@@ -44,6 +44,7 @@
     viewH: window.innerHeight,
     time: 0,
     hitStop: 0,
+    hitStopCooldown: 0,
 
     // 摄像机（支持平滑缩放，便于 M 键全图俯瞰拓扑）
     camera: {
@@ -52,6 +53,8 @@
       zoom: 1,
       targetZoom: 1,
       shake: 0,
+      shakeHeat: 0,
+      shakePhase: 0,
     },
 
     // 统一输入状态（单一核心工具：轻点静音点射 / 按住蓄力物理重弹）
@@ -265,6 +268,7 @@
       defeatedGuards: {},
       autoPlayIntro: true,
       aimMode: 'auto', // 'auto' (默认土豆兄弟式自瞄) | 'manual' (纯手动)
+      screenShake: 'soft', // 'soft' (柔和默认) | 'normal' (标准) | 'off' (关闭)
       deepestLeg: 0,
       maxAltitude: 0,
       bossesCleared: 0,
@@ -317,5 +321,48 @@
     footprints: [],
     particles: [],
     popups: [],
+  };
+
+  // ==================== v9.10.1 全局震屏衰减器 & 顿帧节流阀（杜绝连击高频抖动与眩晕） ====================
+  function getShakeScale() {
+    const mode = CB.game && CB.game.meta ? CB.game.meta.screenShake : 'soft';
+    if (mode === 'off') return 0;
+    if (mode === 'normal') return 1.0;
+    return 0.55;
+  }
+
+  function addShake(amount, opts = {}) {
+    const cam = CB.game && CB.game.camera;
+    if (!cam || !amount || amount <= 0) return;
+    const scale = getShakeScale();
+    if (scale <= 0) {
+      cam.shake = 0;
+      return;
+    }
+    const important = !!opts.important;
+    const heat = cam.shakeHeat || 0;
+    const fatigue = important ? 1 / (1 + heat * 0.25) : 1 / (1 + heat * 0.72);
+    const eff = amount * scale * fatigue;
+    const cap = (important ? 6.0 : 4.6) * scale;
+    if (eff > 0.22) {
+      cam.shake = Math.min(cap, Math.max(cam.shake || 0, eff));
+    }
+    cam.shakeHeat = Math.min(3.5, heat + (important ? 0.45 : 0.78));
+  }
+
+  function addHitStop(duration, opts = {}) {
+    const g = CB.game;
+    if (!g || !duration || duration <= 0) return;
+    const important = !!opts.important;
+    if (!important && (g.hitStopCooldown || 0) > 0) return;
+    const capped = Math.min(important ? 0.044 : 0.032, duration);
+    g.hitStop = Math.max(g.hitStop || 0, capped);
+    g.hitStopCooldown = Math.max(g.hitStopCooldown || 0, opts.cooldown || (important ? 0.12 : 0.22));
+  }
+
+  CB.fx = {
+    getShakeScale,
+    addShake,
+    addHitStop,
   };
 })();

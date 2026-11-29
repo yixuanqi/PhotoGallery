@@ -417,7 +417,17 @@ function runSuite() {
     });
     assert(resBrk && resBrk.armorJustBroken && leg1Shield.hp < hp0 - 40, 'Heavy shot (>=0.55 charge) must shatter front shield!');
   }
-  console.log(`✓ [4/6] v9.10 Balance (Leg1 curve, Heavy Break, Auto-Aim ${autoGuards} vs ${manualGuards}), 5-Skill Suite: PASSED!`);
+  // v9.10.1 Anti-Jitter Shake Governor & HitStop Throttle check
+  assert(CB.fx && CB.fx.addShake && CB.fx.addHitStop, 'CB.fx shake governor missing');
+  game.camera.shake = 0;
+  game.camera.shakeHeat = 0;
+  game.meta.screenShake = 'off';
+  CB.fx.addShake(8.0);
+  assert(game.camera.shake === 0, 'screenShake=off must keep camera.shake at 0');
+  game.meta.screenShake = 'soft';
+  for (let s = 0; s < 8; s++) CB.fx.addShake(4.0);
+  assert(game.camera.shake <= 3.0, `Soft shake cap exceeded under rapid hits: ${game.camera.shake}`);
+  console.log(`✓ [4/6] v9.10.1 Balance & Shake Governor (maxSoft=${game.camera.shake.toFixed(2)}px, Auto-Aim ${autoGuards} vs ${manualGuards}): PASSED!`);
 
   // ==================== [5/6] Cross-Disciplinary Physics & 4 Discipline Synergies ====================
   const slide = game.map.dewSlides && game.map.dewSlides[0];

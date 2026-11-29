@@ -704,8 +704,7 @@
 
       if (CB.audio && CB.audio.playShieldClang) CB.audio.playShieldClang();
       if (CB.audio) CB.audio.playGuardState('stun');
-      game.hitStop = Math.max(game.hitStop, 0.045);
-      game.camera.shake = Math.max(game.camera.shake, 8.5);
+      if (CB.fx) { CB.fx.addHitStop(0.032, { cooldown: 0.22 }); CB.fx.addShake(4.8); }
       CB.player.spawnDust(g.x, g.y - 10, '#ffd859', 16, 1.65);
       CB.player.spawnPopup(
         g.x,
@@ -749,8 +748,7 @@
     });
 
     if (CB.audio && CB.audio.playCliffDrop) CB.audio.playCliffDrop();
-    game.hitStop = Math.max(game.hitStop, g.isElite ? 0.055 : 0.036);
-    game.camera.shake = Math.max(game.camera.shake, g.isElite ? 9.5 : 6.4);
+    if (CB.fx) { CB.fx.addHitStop(g.isElite ? 0.038 : 0.024, { cooldown: 0.22 }); CB.fx.addShake(g.isElite ? 5.2 : 3.4); }
 
     // 掉落战利品与金币自动向岛内安全地面弹出，绝不让玩家损失收益！
     const hasCliffChime = !!(CB.extraction && CB.extraction.hasCurio('cliff_chime'));
@@ -1136,14 +1134,22 @@
       g.aiState = 'stunned';
       g.stateTimer = Math.max(g.stateTimer, g.isElite ? 1.8 : 2.1);
       g.shellClosed = false;
-      game.hitStop = Math.max(game.hitStop, 0.052);
-      game.camera.shake = Math.max(game.camera.shake, 7.2);
+      if (CB.fx) {
+        CB.fx.addHitStop(0.034, { cooldown: 0.22 });
+        CB.fx.addShake(4.4);
+      }
       CB.player.spawnDust(g.x, g.y - 12, '#ffe475', 16, 1.75);
       CB.player.spawnDust(g.x, g.y - 12, '#80ecff', 10, 1.5);
     } else {
       if (CB.audio && !skipHitSfx) CB.audio.playHit(finalCrit);
-      game.hitStop = Math.max(game.hitStop, finalCrit ? 0.038 : 0.018);
-      game.camera.shake = Math.max(game.camera.shake, finalCrit ? 5.0 : 2.4);
+      if (CB.fx) {
+        if (isNeedle) {
+          if (finalCrit) CB.fx.addShake(1.3);
+        } else {
+          CB.fx.addHitStop(finalCrit ? 0.026 : 0.014, { cooldown: 0.24 });
+          CB.fx.addShake(finalCrit ? 3.2 : 1.7);
+        }
+      }
     }
 
     const dmgColor = blocked ? '#7a8a96' : (armorJustBroken ? '#e07a18' : (finalCrit ? '#e03e2d' : '#2d4b52'));
@@ -1168,7 +1174,7 @@
       if (game.run) game.run.guardsDefeated += 1;
       if (CB.extraction && CB.extraction.recordGuardDefeated) CB.extraction.recordGuardDefeated(g.kind);
       if (CB.audio) CB.audio.playGuardDefeat();
-      game.camera.shake = Math.max(game.camera.shake, g.isElite ? 9.0 : 6.0);
+      if (CB.fx) CB.fx.addShake(g.isElite ? 5.2 : 2.8);
       CB.player.spawnDust(g.x, g.y - 10, g.bodyColor, 14, 1.7);
       CB.player.spawnDust(g.x, g.y - 10, '#ffe07d', 8, 1.4);
 
@@ -1760,7 +1766,7 @@
             g.knockVx = res.nx * 175;
             g.knockVy = res.ny * 175;
           }
-          game.camera.shake = Math.max(game.camera.shake, wasSkid ? 9.0 : 7.5);
+          if (CB.fx) CB.fx.addShake(wasSkid ? 4.8 : 3.8);
           CB.combat.emitSoundRipple(g.x, g.y, 240, 'slam');
           CB.player.spawnDust(g.x, g.y - 10, '#ffd870', 14, 1.6);
           CB.player.spawnPopup(
@@ -2194,7 +2200,7 @@
         if (bounceCircle(prop.x, prop.y, prop.r, 0.76, isSuper) && isSuper) {
           prop.hitFlash = 1;
           if (CB.audio) CB.audio.playRicochet(1, true);
-          game.camera.shake = Math.max(game.camera.shake, 5.4);
+          if (CB.fx) CB.fx.addShake(2.8);
           CB.player.spawnDust(prop.x, prop.y - 10, '#ffe278', 10, 1.45);
           CB.player.spawnPopup(prop.x, prop.y - 34, '🔔 风铃弹射!', '#2494a8');
         }
@@ -2203,7 +2209,7 @@
         if (bounceRect(prop.x, prop.y, prop.w, prop.h, 0.76, isSuper) && isSuper) {
           prop.hitFlash = 1;
           if (CB.audio) CB.audio.playRicochet(1, true);
-          game.camera.shake = Math.max(game.camera.shake, 5.4);
+          if (CB.fx) CB.fx.addShake(2.8);
           CB.player.spawnDust(g.x, g.y - 10, '#ff9db2', 10, 1.45);
           CB.player.spawnPopup(g.x, g.y - 34, '💥 菌伞弹射!', '#e06488');
         }
@@ -2305,8 +2311,7 @@
       if (CB.audio && CB.audio.playMonsterClack) CB.audio.playMonsterClack(nextChain);
       else if (CB.audio && CB.audio.playCrateClack) CB.audio.playCrateClack(true);
 
-      game.hitStop = Math.max(game.hitStop, Math.min(0.052, 0.032 + (nextChain - 2) * 0.006));
-      game.camera.shake = Math.max(game.camera.shake, Math.min(9.0, 5.2 + (nextChain - 2) * 1.1));
+      if (CB.fx) { CB.fx.addHitStop(Math.min(0.034, 0.022 + (nextChain - 2) * 0.004), { cooldown: 0.24 }); CB.fx.addShake(Math.min(5.0, 3.0 + (nextChain - 2) * 0.6)); }
       CB.player.spawnDust((g.x + other.x) / 2, (g.y + other.y) / 2 - 10, '#ffe278', 12, 1.55);
       CB.player.spawnDust((g.x + other.x) / 2, (g.y + other.y) / 2 - 10, '#72e8ff', 7, 1.35);
       CB.combat.emitSoundRipple((g.x + other.x) / 2, (g.y + other.y) / 2, 195, 'slam');

@@ -288,6 +288,7 @@
     const btnSetAudio = document.getElementById('btnSetAudio');
     const btnSetLayout = document.getElementById('btnSetLayout');
     const btnSetAimMode = document.getElementById('btnSetAimMode');
+    const btnSetShake = document.getElementById('btnSetShake');
     const btnSetAutoIntro = document.getElementById('btnSetAutoIntro');
     if (btnSetAudio) {
       btnSetAudio.textContent = game.audioMuted ? '静音' : '开启';
@@ -306,6 +307,12 @@
       const isAuto = !game.meta || game.meta.aimMode !== 'manual';
       btnSetAimMode.textContent = isAuto ? '自动瞄准' : '手动瞄准';
       btnSetAimMode.classList.toggle('active', isAuto);
+    }
+    if (btnSetShake) {
+      const mode = (game.meta && game.meta.screenShake) || 'soft';
+      const lbl = { soft: '柔和', normal: '标准', off: '关闭' }[mode] || '柔和';
+      btnSetShake.textContent = lbl;
+      btnSetShake.classList.toggle('active', mode !== 'off');
     }
     if (btnSetAutoIntro) {
       const autoOn = game.meta.autoPlayIntro !== false;
@@ -521,6 +528,9 @@
     game.fallingGuards = [];
     game.fallingCrates = [];
     game.hitStop = 0;
+    game.hitStopCooldown = 0;
+    game.camera.shake = 0;
+    game.camera.shakeHeat = 0;
     game.stageBannerTimer = stayOnTitle ? 0 : 3.4;
 
     if (!stayOnTitle) {
@@ -681,6 +691,7 @@
     const btnSetAudio = document.getElementById('btnSetAudio');
     const btnSetLayout = document.getElementById('btnSetLayout');
     const btnSetAimMode = document.getElementById('btnSetAimMode');
+    const btnSetShake = document.getElementById('btnSetShake');
     const btnSetAutoIntro = document.getElementById('btnSetAutoIntro');
     const btnSetReplayIntro = document.getElementById('btnSetReplayIntro');
     const btnSetResetSave = document.getElementById('btnSetResetSave');
@@ -956,6 +967,18 @@
     if (btnSetAudio) btnSetAudio.addEventListener('click', toggleAudio);
     if (btnSetLayout) btnSetLayout.addEventListener('click', cycleTouchMode);
     if (btnSetAimMode) btnSetAimMode.addEventListener('click', toggleAimMode);
+    if (btnSetShake) {
+      btnSetShake.addEventListener('click', () => {
+        const order = ['soft', 'normal', 'off'];
+        const cur = (game.meta && game.meta.screenShake) || 'soft';
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        game.meta.screenShake = next;
+        if (next === 'off') game.camera.shake = 0;
+        if (CB.extraction && CB.extraction.saveMeta) CB.extraction.saveMeta();
+        if (CB.audio && CB.audio.playUiClick) CB.audio.playUiClick();
+        syncSettingsUI();
+      });
+    }
     if (btnSetAutoIntro) {
       btnSetAutoIntro.addEventListener('click', () => {
         game.meta.autoPlayIntro = !(game.meta.autoPlayIntro !== false);
@@ -1331,7 +1354,11 @@
     camera.x += (targetX - camera.x) * smooth;
     camera.y += (targetY - camera.y) * smooth;
     camera.zoom += (camera.targetZoom - camera.zoom) * (1 - Math.exp(-(game.titleOpen ? 3.5 : 7) * dt));
-    camera.shake *= Math.exp(-16 * dt);
+    camera.shake *= Math.exp(-24 * dt);
+    if (camera.shake < 0.08) camera.shake = 0;
+    camera.shakeHeat = Math.max(0, (camera.shakeHeat || 0) - dt * 2.6);
+    camera.shakePhase = (camera.shakePhase || 0) + dt;
+    if ((game.hitStopCooldown || 0) > 0) game.hitStopCooldown = Math.max(0, game.hitStopCooldown - dt);
   }
 
   // 轻量级真机异常诊断浮层（仅在出现未捕获 JS 异常时显现，正常运行时完全零存在感）
@@ -1428,7 +1455,9 @@
 
     if (game.hitStop > 0) {
       game.hitStop = Math.max(0, game.hitStop - rawDt);
-      game.camera.shake *= Math.exp(-16 * rawDt);
+      game.camera.shake *= Math.exp(-22 * rawDt);
+      if (game.camera.shake < 0.08) game.camera.shake = 0;
+      game.camera.shakePhase = (game.camera.shakePhase || 0) + rawDt * 0.45;
       renderWorld(ctx);
       if (!game.titleOpen) renderMinimap(mctx, miniCanvas);
       requestAnimationFrame(loop);

@@ -135,8 +135,7 @@
 
     if (CB.audio && CB.audio.playThermalBlast) CB.audio.playThermalBlast();
     if (CB.extraction && CB.extraction.recordDailyLabTrigger) CB.extraction.recordDailyLabTrigger();
-    game.hitStop = Math.max(game.hitStop, 0.048);
-    game.camera.shake = Math.max(game.camera.shake, 8.8);
+    if (CB.fx) { CB.fx.addHitStop(0.034, { cooldown: 0.22 }); CB.fx.addShake(5.2); }
     CB.player.spawnDust(cx, cy - 10, '#ff8648', 22, 1.9);
     CB.player.spawnDust(cx, cy - 10, '#ffe478', 16, 1.7);
     CB.player.spawnDust(cx, cy - 10, '#ffffff', 12, 1.55);

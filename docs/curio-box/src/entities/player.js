@@ -176,14 +176,14 @@
       p.goldenBodyTimer = p.goldenBodyMaxDuration;
       p.squash = -0.3;
       p.squashVel = -3.0;
-      game.camera.shake = Math.max(game.camera.shake, 7.0);
+      if (CB.fx) CB.fx.addShake(4.2);
       spawnDust(p.x, p.y - 12, '#ffd859', 20, 1.75);
       spawnDust(p.x, p.y - 12, '#fff6c2', 12, 1.5);
       spawnPopup(p.x, p.y - 54, '✨ 鎏金撞球金身（5.5s 无敌撞飞）!', '#c98212');
     } else if (sk.id === 'chrono_watch') {
       p.chronoWatchMaxDuration = sk.duration || 4.0;
       p.chronoWatchTimer = p.chronoWatchMaxDuration;
-      game.camera.shake = Math.max(game.camera.shake, 5.5);
+      if (CB.fx) CB.fx.addShake(3.2);
       spawnDust(p.x, p.y - 12, '#8cb8ff', 18, 1.55);
       spawnDust(p.x, p.y - 12, '#ffe07d', 10, 1.3);
       spawnPopup(p.x, p.y - 54, '⏳ 时停怀表开启（4s 全场慢放）!', '#4c5ed4');
@@ -210,8 +210,7 @@
       p.vy += pushY * 145;
       p.squash = -0.22;
       p.squashVel = -2.4;
-      game.camera.shake = Math.max(game.camera.shake, 5.2);
-      game.hitStop = Math.max(game.hitStop, 0.032);
+      if (CB.fx) { CB.fx.addShake(3.4, { important: true }); CB.fx.addHitStop(0.024, { important: true }); }
 
       // 护膜震荡波：弹开周围 138px 内的敌弹
       for (const eb of game.enemyBullets) {
@@ -239,8 +238,7 @@
     p.squashVel = -3.4;
     p.expr = 'shock';
     p.exprTimer = 0.55;
-    game.camera.shake = Math.max(game.camera.shake, 7.5);
-    game.hitStop = Math.max(game.hitStop, 0.045);
+    if (CB.fx) { CB.fx.addShake(5.0, { important: true }); CB.fx.addHitStop(0.034, { important: true }); }
 
     if (CB.audio) CB.audio.playPlayerHurt();
     spawnPopup(p.x, p.y - 42, `-${amount}`, '#c9382b');
@@ -531,7 +529,7 @@
         p.squashVel = 2.0;
         p.expr = 'dash';
         p.exprTimer = 0.26;
-        game.camera.shake = Math.max(game.camera.shake, 3.6);
+        if (CB.fx) CB.fx.addShake(2.0);
         spawnDust(p.x, p.y, p.inInkColor || (p.onDewSlide ? '#8ae8f7' : '#d6eef5'), 7);
         if (CB.audio) CB.audio.playDash();
         if (CB.combat) CB.combat.emitSoundRipple(p.x, p.y, 130, 'dash');
@@ -619,8 +617,7 @@
               relGamma: 1.65,
             });
           }
-          game.hitStop = Math.max(game.hitStop, 0.036);
-          game.camera.shake = Math.max(game.camera.shake, 7.0);
+          if (CB.fx) { CB.fx.addHitStop(0.024, { cooldown: 0.22 }); CB.fx.addShake(3.8); }
           spawnDust(g.x, g.y - 10, '#ffe066', 12, 1.5);
         }
       }
@@ -882,7 +879,7 @@
         p.vy -= vn * ny * 1.25;
         p.dashTimer = 0;
         p.squash = -0.28;
-        game.camera.shake = Math.max(game.camera.shake, 4.2);
+        if (CB.fx) CB.fx.addShake(2.2);
         spawnPopup(crate.x + crate.w / 2, crate.y - 20, '🎱 冲撞开球!', '#2a8eb8');
       } else {
         p.vx -= vn * nx * 0.72;
@@ -915,7 +912,7 @@
       p.squashVel = -3.2;
       p.expr = isSuperBounce ? 'dash' : 'shock';
       p.exprTimer = 0.36;
-      game.camera.shake = Math.max(game.camera.shake, isSuperBounce ? 7.5 : 4);
+      if (CB.fx) CB.fx.addShake(isSuperBounce ? 4.2 : 2.2);
       spawnDust(cx, cy, isSuperBounce ? '#ff9db2' : '#d6c3a5', 7);
       return true;
     } else if (vn < 0) {
@@ -948,7 +945,7 @@
       p.squashVel = -4;
       p.expr = 'dash';
       p.exprTimer = 0.35;
-      game.camera.shake = Math.max(game.camera.shake, 7);
+      if (CB.fx) CB.fx.addShake(3.8);
       spawnDust(cx + nx * cr, cy + ny * cr, '#ffd76a', 9, 1.3);
       return true;
     } else if (vn < 0) {

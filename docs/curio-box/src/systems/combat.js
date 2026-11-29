@@ -28,7 +28,7 @@
       trailColor: '#3ea3b5',
       bouncedColor: '#e05848',
       recoilKick: 0.48,
-      shake: 0.9,
+      shake: 0,
     },
     heavy: {
       cooldown: 0.27,
@@ -53,7 +53,7 @@
       trailColor: '#de9524',
       bouncedColor: '#e04838',
       recoilKick: 1.05,
-      shake: 2.6,
+      shake: 1.4,
     },
   };
 
@@ -128,7 +128,7 @@
     sing.activeTimer = sing.maxDuration;
     if (CB.audio && CB.audio.playSingularityDilate) CB.audio.playSingularityDilate();
               if (CB.extraction && CB.extraction.recordDailyLabTrigger) CB.extraction.recordDailyLabTrigger();
-    game.camera.shake = Math.max(game.camera.shake, 4.2);
+    if (CB.fx) CB.fx.addShake(2.4);
     CB.player.spawnDust(sing.x, sing.y - 10, '#a875ff', 16, 1.55);
     CB.player.spawnDust(sing.x, sing.y - 10, '#ffe478', 8, 1.25);
     CB.player.spawnPopup(sing.x, sing.y - 38, '⏳ 引力时间膨胀 · 0.15× 冻结局!', '#7c48d6');
@@ -206,8 +206,7 @@
     }
 
     if (CB.audio && CB.audio.playSingularityCollapse) CB.audio.playSingularityCollapse();
-    game.hitStop = Math.max(game.hitStop, releasedCount > 0 ? 0.055 : 0.032);
-    game.camera.shake = Math.max(game.camera.shake, releasedCount > 0 ? 8.5 : 5.2);
+    if (CB.fx) { CB.fx.addHitStop(releasedCount > 0 ? 0.036 : 0.022, { cooldown: 0.22 }); CB.fx.addShake(releasedCount > 0 ? 5.0 : 3.0); }
     CB.player.spawnDust(sing.x, sing.y - 10, '#c99eff', 22, 1.9);
     CB.player.spawnDust(sing.x, sing.y - 10, '#ffe475', 14, 1.7);
     emitSoundRipple(sing.x, sing.y, 260, 'slam', '#9b6ee8');
@@ -265,8 +264,7 @@
       if (CB.audio && CB.audio.playOrbitLaunch) CB.audio.playOrbitLaunch();
       if (CB.extraction && CB.extraction.addStuntBounty) CB.extraction.addStuntBounty(25 * released);
       grantOrbRefund(1, orrery.x, orrery.y, '甩射回珠');
-      game.hitStop = Math.max(game.hitStop, 0.042);
-      game.camera.shake = Math.max(game.camera.shake, 6.8);
+      if (CB.fx) { CB.fx.addHitStop(0.028, { cooldown: 0.22 }); CB.fx.addShake(3.8); }
     }
     return released;
   }
@@ -545,7 +543,7 @@
     if (game.galeWaves.length >= 6) game.galeWaves.shift();
     game.galeWaves.push({ x, y, angle, range, life: 0.48, maxLife: 0.48 });
 
-    game.camera.shake = Math.max(game.camera.shake, 7.2);
+    if (CB.fx) CB.fx.addShake(4.2);
     emitSoundRipple(x, y, 280, 'dash', '#46d2e8');
     CB.player.spawnDust(x + dirX * 26, y - 10 + dirY * 26, '#b8f7ff', 16, 1.8);
 
@@ -1512,7 +1510,7 @@
     const cy = hitY ?? (edge.y + edge.h / 2);
 
     if (CB.audio && CB.audio.playRailingBreak) CB.audio.playRailingBreak();
-    game.camera.shake = Math.max(game.camera.shake, 4.8);
+    if (CB.fx) CB.fx.addShake(2.6);
 
     // 沿整段木花栏飞溅木屑、绿叶与花瓣
     const count = 14;
@@ -2009,8 +2007,7 @@
               if (CB.extraction && CB.extraction.addStuntBounty) CB.extraction.addStuntBounty(12);
               grantOrbRefund(1, g.x, g.y, '台球回珠');
               if (CB.audio && CB.audio.playCrateClack) CB.audio.playCrateClack(true);
-              game.hitStop = Math.max(game.hitStop, 0.042);
-              game.camera.shake = Math.max(game.camera.shake, 6.4);
+              if (CB.fx) { CB.fx.addHitStop(0.028, { cooldown: 0.22 }); CB.fx.addShake(3.6); }
               CB.player.spawnDust((cx + g.x) / 2, (cy + g.y) / 2 - 10, '#ffe278', 13, 1.6);
               emitSoundRipple(cx, cy, 210, 'slam');
 
@@ -2260,7 +2257,7 @@
     const kick = isHeavy ? cfg.recoilKick * (0.75 + 0.55 * t) : cfg.recoilKick;
     p.recoil = Math.min(1.45, kick);
     p.squashVel -= 2.0 * kick;
-    game.camera.shake = Math.max(game.camera.shake, isHeavy ? cfg.shake * (0.75 + 0.65 * t) : cfg.shake);
+    if (CB.fx && cfg.shake > 0) CB.fx.addShake(isHeavy ? cfg.shake * (0.75 + 0.55 * t) : cfg.shake);
 
     const dx0 = Math.cos(p.aimAngle);
     const dy0 = Math.sin(p.aimAngle);
@@ -2387,7 +2384,7 @@
     }
 
     if (CB.audio) CB.audio.playPrismSplit();
-    game.camera.shake = Math.max(game.camera.shake, 3.0);
+    if (CB.fx) CB.fx.addShake(1.6);
     CB.player.spawnDust(prism.x, prism.y - 14, '#fff29c', 11, 1.5);
     CB.player.spawnDust(prism.x, prism.y - 14, '#7ae8ff', 6, 1.25);
     emitSoundRipple(prism.x, prism.y, 155, 'ricochet', '#f2b705');
@@ -2426,7 +2423,7 @@
     if (game.run) game.run.gatesOpened += 1;
 
     if (CB.audio) CB.audio.playGateOpen();
-    game.camera.shake = Math.max(game.camera.shake, 4.5);
+    if (CB.fx) CB.fx.addShake(2.4);
     CB.player.spawnDust(prop.x, prop.y - 14, '#ffd84d', 14, 1.55);
     CB.player.spawnPopup(prop.x, prop.y - 34, '🌻 向日葵绽放 · 花闸开启!', '#c98212');
 
@@ -2491,7 +2488,7 @@
     if (prop.type === 'crate') {
       if (game.run) game.run.cratesBroken += 1;
       if (CB.audio) CB.audio.playBreak('crate');
-      game.camera.shake = Math.max(game.camera.shake, 4.2);
+      if (CB.fx) CB.fx.addShake(2.2);
       CB.player.spawnDust(cx, cy - 8, '#c89258', 12, 1.6);
       CB.player.spawnDust(cx, cy - 8, '#6ec27e', 6, 1.3);
       emitSoundRipple(cx, cy, 235, 'break');
@@ -2501,7 +2498,7 @@
       if (!droppedPack) CB.player.spawnPopup(cx, cy - 26, '藤箱碎裂!', '#9c6c2d');
     } else if (prop.type === 'inkwell') {
       if (CB.audio) CB.audio.playBreak('inkwell');
-      game.camera.shake = Math.max(game.camera.shake, 4.5);
+      if (CB.fx) CB.fx.addShake(2.4);
       CB.player.spawnDust(cx, cy - 8, prop.color || '#3cb6c9', 14, 1.75);
       CB.player.spawnDust(cx, cy - 8, '#eef6ff', 5, 1.4);
       emitSoundRipple(cx, cy, 285, 'ink', prop.color || '#3cb6c9');
@@ -2510,7 +2507,7 @@
       CB.player.spawnPopup(cx, cy - 26, '秘露飞溅!', prop.color || '#2b95a8');
     } else if (prop.type === 'pollen_bud') {
       if (CB.audio) CB.audio.playPollenBurst();
-      game.camera.shake = Math.max(game.camera.shake, 3.6);
+      if (CB.fx) CB.fx.addShake(1.8);
       CB.player.spawnDust(cx, cy - 10, '#ffe26a', 18, 1.65);
       CB.player.spawnDust(cx, cy - 10, '#fff7cc', 10, 1.3);
       spawnPollenCloud(cx, cy);

@@ -585,6 +585,7 @@
     if (!m.defeatedGuards || typeof m.defeatedGuards !== 'object') m.defeatedGuards = {};
     if (typeof m.autoPlayIntro !== 'boolean') m.autoPlayIntro = true;
     if (m.aimMode !== 'auto' && m.aimMode !== 'manual') m.aimMode = 'auto';
+    if (m.screenShake !== 'soft' && m.screenShake !== 'normal' && m.screenShake !== 'off') m.screenShake = 'soft';
   }
 
   function getMetaBonuses() {
@@ -777,6 +778,9 @@
           if (parsed.aimMode === 'auto' || parsed.aimMode === 'manual') {
             game.meta.aimMode = parsed.aimMode;
           }
+          if (parsed.screenShake === 'soft' || parsed.screenShake === 'normal' || parsed.screenShake === 'off') {
+            game.meta.screenShake = parsed.screenShake;
+          }
           if (parsed.deepestLeg) game.meta.deepestLeg = Number(parsed.deepestLeg) || 0;
           if (parsed.maxAltitude) game.meta.maxAltitude = Number(parsed.maxAltitude) || 0;
           if (parsed.bossesCleared) game.meta.bossesCleared = Number(parsed.bossesCleared) || 0;
@@ -813,6 +817,7 @@
     game.meta.defeatedGuards = {};
     game.meta.autoPlayIntro = true;
     game.meta.aimMode = 'auto';
+    game.meta.screenShake = 'soft';
     game.meta.deepestLeg = 0;
     game.meta.maxAltitude = 0;
     game.meta.bossesCleared = 0;
@@ -1089,8 +1094,7 @@
       game.run.vaultOpened = true;
       game.run.alarmActive = true;
       game.run.alarmPulseTimer = 1.6;
-      game.camera.shake = Math.max(game.camera.shake, 9.5);
-      game.hitStop = Math.max(game.hitStop, 0.055);
+      if (CB.fx) { CB.fx.addShake(5.4, { important: true }); CB.fx.addHitStop(0.038, { important: true }); }
 
       const p = game.player;
       p.expr = 'happy';
@@ -1108,7 +1112,7 @@
       if (CB.guards && CB.guards.alertAllToward) CB.guards.alertAllToward(cx, cy, 880);
       summonPursuitSquad(game.map.vaultRoomId, cx, cy, ['charger', 'magnet']);
     } else {
-      game.camera.shake = Math.max(game.camera.shake, 4.2);
+      if (CB.fx) CB.fx.addShake(2.2);
       CB.player.spawnDust(cx, cy - 12, prop.isStarterChest ? '#78d4f5' : '#ffe08a', 12, 1.4);
       if (!prop.isStarterChest) {
         CB.combat.emitSoundRipple(cx, cy, 225, 'ricochet');
@@ -1367,7 +1371,7 @@
           ex.gust = { active: false, dirX: 1, dirY: 0, strength: 0, label: '' };
 
           if (CB.audio) CB.audio.playWatchStart();
-          game.camera.shake = Math.max(game.camera.shake, 5.2);
+          if (CB.fx) CB.fx.addShake(3.0);
           CB.player.spawnDust(ext.x, ext.y, '#6bc5e8', 16, 1.6);
           CB.player.spawnPopup(ext.x, ext.y - 54, `🎈 热气球点火充气！坚守 ${dur} 秒`, '#1c7ea6');
           CB.combat.emitSoundRipple(ext.x, ext.y, 440, 'loud', '#3b8fb0');
@@ -1409,7 +1413,7 @@
         ex.gust.label = picked.label;
         if (CB.audio && CB.audio.playGustStart) CB.audio.playGustStart();
         if (CB.audio && CB.audio.setAmbienceGust) CB.audio.setAmbienceGust(true);
-        game.camera.shake = Math.max(game.camera.shake, 5.0);
+        if (CB.fx) CB.fx.addShake(2.8);
         CB.player.spawnDust(ext.x, ext.y - 10, '#bff4ff', 18, 1.85);
         CB.player.spawnPopup(
           ext.x,

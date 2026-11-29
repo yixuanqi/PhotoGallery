@@ -176,8 +176,11 @@
     } = game;
     if (!map) return;
 
-    const sx = (Math.random() - 0.5) * camera.shake * 2;
-    const sy = (Math.random() - 0.5) * camera.shake * 2;
+    const rawShake = camera.shake > 0.08 ? Math.min(6.2, camera.shake) : 0;
+    const shakeAmp = rawShake * (game.hitStop > 0 ? 0.35 : 1.0);
+    const sp = camera.shakePhase || 0;
+    const sx = shakeAmp > 0 ? (Math.sin(sp * 37) * 0.72 + Math.sin(sp * 61 + 1.4) * 0.28) * shakeAmp : 0;
+    const sy = shakeAmp > 0 ? (Math.cos(sp * 43 + 0.7) * 0.72 + Math.sin(sp * 53 + 2.6) * 0.28) * shakeAmp : 0;
 
     // 1. 明快水彩云海晴空背景
     drawSkyBackdrop(ctx, viewW, viewH, camera, time);
