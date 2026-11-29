@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 17,
+  "catalogVersion": 18,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-11-27",
+  "updatedAt": "2026-11-29",
   "projects": [
     {
       "id": "galaxy",
@@ -958,7 +958,7 @@
         "icon": "🌸",
         "category": "online",
         "description": "十二花神主题的沉浸式数字艺术展演。抽取花签，欣赏四季水墨绘卷、花卉唤醒动效、雅乐与诗意签文。",
-        "note": "V1.1 网页展演版。支持点击随机抽签、选择十二花神、归境复位与声音开关；未附视频，自动使用程序化水墨绘卷。",
+        "note": "V1.2 网页展演版。支持点击随机抽签、选择十二花神、归境复位与声音开关；未附视频，自动使用程序化水墨绘卷。",
         "linkText": "↗ 进入花神启境",
         "sourceUrl": null,
         "palette": [
@@ -975,7 +975,8 @@
           44
         ],
         "radius": 1.85
-      }
+      },
+      "lastUpdated": "2026-11-29"
     }
   ]
 }
