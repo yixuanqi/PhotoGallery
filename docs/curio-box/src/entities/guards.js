@@ -12,7 +12,7 @@
     // Stage 1: 晨露荷塘
     shield_charger: {
       name: '荷叶盾甲冲锋卫',
-      hp: 105,
+      hp: 72,
       speed: 82,
       chaseSpeed: 102,
       radius: 21,
@@ -21,7 +21,7 @@
       hearingBonus: 18,
       bodyColor: '#4e8a72',
       accentColor: '#e8c15a',
-      touchDamage: 16,
+      touchDamage: 13,
       baseCoins: 5,
       hasFrontShield: true,
       mass: 1.25,
@@ -32,7 +32,7 @@
     },
     dew_hopper: {
       name: '露泡跳蛙偶',
-      hp: 68,
+      hp: 48,
       speed: 85,
       chaseSpeed: 110,
       radius: 17,
@@ -41,7 +41,7 @@
       hearingBonus: 24,
       bodyColor: '#58b09c',
       accentColor: '#8ee8f7',
-      touchDamage: 12,
+      touchDamage: 10,
       baseCoins: 4,
       mass: 0.9,
       stageTag: '第 1 关 · 晨露荷塘',
@@ -53,7 +53,7 @@
     // Stage 2: 星象天文台
     astro_sentinel: {
       name: '占星光盾偶',
-      hp: 92,
+      hp: 66,
       speed: 86,
       chaseSpeed: 108,
       radius: 19,
@@ -62,7 +62,7 @@
       hearingBonus: 28,
       bodyColor: '#364d8a',
       accentColor: '#ffd866',
-      touchDamage: 13,
+      touchDamage: 11,
       baseCoins: 5,
       hasStarMembrane: true,
       mass: 1.0,
@@ -73,7 +73,7 @@
     },
     comet_orbiter: {
       name: '彗星双子偶',
-      hp: 76,
+      hp: 54,
       speed: 124,
       chaseSpeed: 148,
       radius: 17,
@@ -82,7 +82,7 @@
       hearingBonus: 30,
       bodyColor: '#5278b8',
       accentColor: '#8cf0ff',
-      touchDamage: 12,
+      touchDamage: 10,
       baseCoins: 5,
       mass: 0.9,
       stageTag: '第 2 关 · 星象天文台',
@@ -94,7 +94,7 @@
     // Stage 3: 暮光古藤廊
     vine_stalker: {
       name: '荆棘警哨眼',
-      hp: 84,
+      hp: 62,
       speed: 96,
       chaseSpeed: 118,
       radius: 18,
@@ -103,7 +103,7 @@
       hearingBonus: 48,
       bodyColor: '#3a6652',
       accentColor: '#ffba42',
-      touchDamage: 14,
+      touchDamage: 12,
       baseCoins: 5,
       hasThornShell: true,
       mass: 1.0,
@@ -114,7 +114,7 @@
     },
     vine_magnet: {
       name: '吸金藤妖偶',
-      hp: 74,
+      hp: 52,
       speed: 114,
       chaseSpeed: 136,
       radius: 18,
@@ -123,7 +123,7 @@
       hearingBonus: 42,
       bodyColor: '#2e7d6c',
       accentColor: '#ff8a5c',
-      touchDamage: 10,
+      touchDamage: 9,
       baseCoins: 5,
       mass: 0.95,
       stageTag: '第 3 关 · 暮光古藤廊',
@@ -135,7 +135,7 @@
     // Stage 1~3 金库专属主题精英（共享破甲/残血崖杀规则）
     lotus_warden: {
       name: '荷叶巨盾领主',
-      hp: 175,
+      hp: 125,
       speed: 78,
       chaseSpeed: 98,
       radius: 25,
@@ -144,7 +144,7 @@
       hearingBonus: 26,
       bodyColor: '#36755d',
       accentColor: '#ffd659',
-      touchDamage: 18,
+      touchDamage: 15,
       baseCoins: 9,
       isElite: true,
       hasFrontShield: true,
@@ -156,7 +156,7 @@
     },
     astro_archon: {
       name: '双环占星仪偶',
-      hp: 165,
+      hp: 118,
       speed: 82,
       chaseSpeed: 104,
       radius: 24,
@@ -165,7 +165,7 @@
       hearingBonus: 34,
       bodyColor: '#293e7a',
       accentColor: '#ffe066',
-      touchDamage: 16,
+      touchDamage: 14,
       baseCoins: 9,
       isElite: true,
       hasStarMembrane: true,
@@ -177,7 +177,7 @@
     },
     vine_elder: {
       name: '古藤警哨长老',
-      hp: 160,
+      hp: 115,
       speed: 88,
       chaseSpeed: 112,
       radius: 24,
@@ -186,7 +186,7 @@
       hearingBonus: 54,
       bodyColor: '#2b5442',
       accentColor: '#ffb845',
-      touchDamage: 16,
+      touchDamage: 14,
       baseCoins: 9,
       isElite: true,
       hasThornShell: true,
@@ -200,7 +200,7 @@
     // Stage 4: 落日鎏金穹 精英 Boss
     colossus: {
       name: '花穹守卫巨像',
-      hp: 240,
+      hp: 180,
       speed: 78,
       chaseSpeed: 98,
       radius: 27,
@@ -209,7 +209,7 @@
       hearingBonus: 45,
       bodyColor: '#b85c52',
       accentColor: '#ffd659',
-      touchDamage: 20,
+      touchDamage: 17,
       baseCoins: 12,
       isElite: true,
       hasColossusArmor: true,
@@ -223,7 +223,7 @@
     // v9.6a 热学专属守卫：霜壳蜗卫（先热融壳化水 -> 再电击感电秒杀！）
     frost_snail: {
       name: '霜壳蜗卫',
-      hp: 118,
+      hp: 82,
       speed: 58,
       chaseSpeed: 76,
       radius: 22,
@@ -232,7 +232,7 @@
       hearingBonus: 15,
       bodyColor: '#76c8e4',
       accentColor: '#e6fbff',
-      touchDamage: 14,
+      touchDamage: 12,
       baseCoins: 7,
       hasFrostShell: true,
       mass: 1.65,
@@ -245,7 +245,7 @@
     // v9.6a 光学专属守卫：折光镜蛛（正面抗直弹 -> 镜面光网/星轨/木箱破镜甲！）
     prism_weaver: {
       name: '折光镜蛛',
-      hp: 96,
+      hp: 68,
       speed: 82,
       chaseSpeed: 108,
       radius: 19,
@@ -254,7 +254,7 @@
       hearingBonus: 25,
       bodyColor: '#f2c85b',
       accentColor: '#aef2ff',
-      touchDamage: 12,
+      touchDamage: 10,
       baseCoins: 7,
       hasPrismCarapace: true,
       mass: 0.95,
@@ -267,7 +267,7 @@
     // v9.6a 电学专属守卫：蓄电铜偶（受电超载成活体电荷炸弹 -> 借它同极爆斥/异极拉怪！）
     volt_automaton: {
       name: '蓄电铜偶',
-      hp: 104,
+      hp: 74,
       speed: 78,
       chaseSpeed: 104,
       radius: 20,
@@ -276,7 +276,7 @@
       hearingBonus: 30,
       bodyColor: '#c98842',
       accentColor: '#78ecff',
-      touchDamage: 14,
+      touchDamage: 12,
       baseCoins: 8,
       isVoltBody: true,
       mass: 1.1,
@@ -531,10 +531,13 @@
       let plan = [];
 
       const isAutoAim = !game.meta || game.meta.aimMode !== 'manual';
+      const curLeg = (stage && stage.leg) || 1;
+      const fullHorde = isAutoAim && curLeg >= 2;
+      const lightExtra = isAutoAim && curLeg === 1;
 
       if (room.role === 'atrium') {
         plan = isAutoAim
-          ? ['colossus', 'astro_sentinel', 'dew_hopper', pair[0]]
+          ? ['colossus', 'astro_sentinel', 'dew_hopper', pair[1 % pair.length]]
           : ['colossus', 'astro_sentinel', 'dew_hopper'];
       } else if (room.role === 'vault') {
         const isBoss = !!(stage && stage.nodeType === 'boss');
@@ -548,24 +551,24 @@
           ? 'vine_magnet'
           : 'dew_hopper';
         plan = [eliteKind, escortKind];
-        if (isAutoAim) {
-          plan.push(pair[0]);
+        if (fullHorde) {
+          plan.push(pair[1 % pair.length]);
         }
         if (isBoss || hasDoubleVault) {
           plan.push(eliteKind === 'colossus' ? 'astro_archon' : 'lotus_warden');
         }
       } else if (room.role === 'gallery') {
-        plan = isAutoAim ? [pair[0], pair[1], pair[cursor % pair.length]] : [pair[0], pair[1]];
+        plan = (fullHorde || lightExtra) ? [pair[0], pair[1], pair[1 % pair.length]] : [pair[0], pair[1]];
         cursor++;
       } else if (room.role === 'corridor') {
-        plan = isAutoAim ? [pair[0], pair[1], pair[(cursor + 1) % pair.length]] : [pair[0], pair[1]];
+        plan = (fullHorde || lightExtra) ? [pair[0], pair[1], pair[(cursor + 1) % pair.length]] : [pair[0], pair[1]];
         cursor++;
       } else if (room.role === 'extract') {
-        plan = isAutoAim ? [pair[0], pair[1 % pair.length]] : [pair[0]];
+        plan = fullHorde ? [pair[0], pair[1 % pair.length]] : [pair[0]];
       } else if (room.role === 'treasure') {
-        plan = isAutoAim ? [pair[0], pair[1 % pair.length]] : [pair[1 % pair.length]];
+        plan = fullHorde ? [pair[0], pair[1 % pair.length]] : [pair[1 % pair.length]];
       } else {
-        plan = isAutoAim ? [pair[cursor % pair.length], pair[(cursor + 1) % pair.length]] : [pair[cursor % pair.length]];
+        plan = fullHorde ? [pair[cursor % pair.length], pair[(cursor + 1) % pair.length]] : [pair[cursor % pair.length]];
         cursor++;
       }
 
@@ -576,8 +579,19 @@
       }
     }
 
+    const curLegScale = (() => {
+      const leg = (stage && stage.leg) || 1;
+      if (leg <= 1) return 0.82;
+      if (leg === 2) return 0.95;
+      return Math.min(1.75, 1.05 + (leg - 3) * 0.12);
+    })();
+    for (const g of guards) {
+      g.maxHp = Math.max(28, Math.round(g.maxHp * curLegScale));
+      g.hp = g.maxHp;
+    }
+
     if (stage && stage.nodeType === 'boss') {
-      const hpScale = 1.28 + Math.max(0, ((stage.leg || 3) - 3) * 0.08);
+      const hpScale = 1.24 + Math.max(0, ((stage.leg || 3) - 3) * 0.08);
       for (const g of guards) {
         if (g.isElite) {
           g.maxHp = Math.round(g.maxHp * hpScale);
@@ -892,26 +906,34 @@
       return { blocked: false, armorJustBroken, killed: false, dilatedStored: true };
     }
 
-    // ===== 1. 荷叶盾甲冲锋卫：正面举盾格挡直线弹！ =====
+    const isHeavyBreak = !!(hitMeta.isHeavy && ((hitMeta.chargeRatio || 0) >= 0.55 || hitMeta.isOverclock));
+
+    // ===== 1. 荷叶盾甲冲锋卫：木箱台球/蓄力重弹/绕背皆可破盾，轻弹正面穿透 45% =====
     if (g.hasFrontShield && !isVulnerable && !armorJustBroken) {
       if (isBilliard) {
-        // 台球木箱高速直接砸碎青铜荷叶大盾！
-        g.armorBrokenTimer = 5.2;
+        g.armorBrokenTimer = 5.6;
         armorJustBroken = true;
-        dmg = Math.round(dmg * 1.65);
+        dmg = Math.round(dmg * 1.75);
         finalTag = '💥 砸碎荷叶大盾!';
         finalCrit = true;
-      } else if (isFrontHit) {
-        // 正面直线命中直接被大盾弹开！
-        blocked = true;
-        dmg = 2;
-        finalCrit = false;
-        finalTag = g.hintCooldown <= 0 ? '🛡️ 举盾格挡! 用滑道木箱/绕背' : '🛡️ 格挡!';
-        g.hintCooldown = 1.6;
+      } else if (isHeavyBreak) {
+        g.armorBrokenTimer = 4.4;
+        armorJustBroken = true;
+        dmg = Math.round(dmg * 1.18);
+        finalTag = '💥 重弹震碎大盾!';
+        finalCrit = true;
       } else if (isBackHit || isBounced) {
+        g.armorBrokenTimer = 3.2;
+        armorJustBroken = true;
         dmg = Math.round(dmg * 1.55);
         finalTag = '⚡ 绕背破盾!';
         finalCrit = true;
+      } else if (isFrontHit) {
+        blocked = true;
+        dmg = Math.max(5, Math.round(dmg * 0.45));
+        finalCrit = false;
+        finalTag = g.hintCooldown <= 0 ? '🛡️ 盾抗! 蓄力重弹/推箱可破' : '🛡️ 盾抗';
+        g.hintCooldown = 1.8;
       }
     }
 
@@ -922,26 +944,26 @@
       finalCrit = true;
     }
 
-    // ===== 3. 占星光盾偶：折光膜抵御 80% 直线子弹，星轨弯道/棱镜一击破膜！ =====
-    if (g.hasStarMembrane && !isVulnerable) {
+    // ===== 3. 占星光盾偶：星轨/棱镜超高破膜，蓄力重弹亦可震裂，常规直击 50% =====
+    if (g.hasStarMembrane && !isVulnerable && !armorJustBroken) {
       if (isSlingshot || isPrism) {
         g.armorBrokenTimer = 6.2;
         armorJustBroken = true;
         dmg = Math.round(dmg * 1.85);
         finalTag = isSlingshot ? '🪐 星轨击碎光膜!' : '✦ 棱镜穿透光膜!';
         finalCrit = true;
-      } else if (isBounced) {
-        g.armorBrokenTimer = 3.2;
+      } else if (isBounced || isHeavyBreak) {
+        g.armorBrokenTimer = 3.8;
         armorJustBroken = true;
         dmg = Math.round(dmg * 1.25);
-        finalTag = '✨ 折射裂膜!';
+        finalTag = isBounced ? '✨ 折射裂膜!' : '💥 重弹震裂光膜!';
         finalCrit = true;
       } else if (!isBilliard) {
         blocked = true;
-        dmg = Math.max(3, Math.round(dmg * 0.2));
+        dmg = Math.max(6, Math.round(dmg * 0.50));
         finalCrit = false;
-        finalTag = g.hintCooldown <= 0 ? '✨ 光膜抗直! 用星轨弯道/棱镜' : '✨ 光膜抵御!';
-        g.hintCooldown = 1.6;
+        finalTag = g.hintCooldown <= 0 ? '✨ 光膜抗直! 重弹/星轨破膜' : '✨ 光膜减伤';
+        g.hintCooldown = 1.8;
       }
     }
 
@@ -952,7 +974,7 @@
       finalCrit = true;
     }
 
-    // ===== 4.5. 霜壳蜗卫：冰壳硬抗常规直击(-70%)，融壳湿身后遭受电击触发 ×2.25 感电暴击！ =====
+    // ===== 4.5. 霜壳蜗卫：冰壳减伤 48%，蓄力重弹震裂/热融化水后电击 ×2.25！ =====
     if (g.hasFrostShell) {
       if (hitMeta.electro && (g.meltedWetTimer || 0) > 0) {
         dmg = Math.round(dmg * 2.25);
@@ -961,20 +983,23 @@
         g.armorBrokenTimer = Math.max(g.armorBrokenTimer || 0, 5.0);
         if (CB.extraction && CB.extraction.addStuntBounty) CB.extraction.addStuntBounty(22);
       } else if ((g.meltedWetTimer || 0) <= 0 && !isVulnerable && !armorJustBroken && !hitMeta.thermal) {
-        if (isBilliard) {
-          dmg = Math.round(dmg * 0.72);
-          finalTag = '🧊 冰壳震颤 (加热融壳!)';
+        if (isHeavyBreak || isBilliard) {
+          g.armorBrokenTimer = 3.8;
+          armorJustBroken = true;
+          dmg = Math.round(dmg * 1.1);
+          finalTag = '🧊 震裂冰壳!';
+          finalCrit = true;
         } else {
           blocked = true;
-          dmg = Math.max(2, Math.round(dmg * 0.3));
+          dmg = Math.max(6, Math.round(dmg * 0.52));
           finalCrit = false;
-          finalTag = g.hintCooldown <= 0 ? '🧊 冰壳硬抗! 聚光/热爆融壳' : '🧊 冰壳抵御!';
-          g.hintCooldown = 1.6;
+          finalTag = g.hintCooldown <= 0 ? '🧊 冰壳减伤! 聚光/重弹破壳' : '🧊 冰壳减伤';
+          g.hintCooldown = 1.8;
         }
       }
     }
 
-    // ===== 4.6. 折光镜蛛：棱镜背甲抵御正面直线弹(-75%)，光网/聚光/星轨/木箱一击碎甲！ =====
+    // ===== 4.6. 折光镜蛛：光网/聚光/星轨/木箱高倍碎甲，重弹震裂，常规 50% =====
     if (g.hasPrismCarapace && !isVulnerable && !armorJustBroken) {
       if (isPrism || isSlingshot || isBilliard || hitMeta.laserWeb) {
         g.armorBrokenTimer = 5.8;
@@ -982,16 +1007,22 @@
         dmg = Math.round(dmg * 1.8);
         finalTag = hitMeta.laserWeb ? '🪞 光网碎镜甲!' : isPrism ? '🔆 聚光碎镜甲!' : '💥 击碎棱镜甲!';
         finalCrit = true;
-      } else if (isFrontHit && !isBounced) {
+      } else if (isHeavyBreak || isBounced) {
+        g.armorBrokenTimer = 3.8;
+        armorJustBroken = true;
+        dmg = Math.round(dmg * 1.2);
+        finalTag = '💥 震碎棱镜甲!';
+        finalCrit = true;
+      } else if (isFrontHit) {
         blocked = true;
-        dmg = Math.max(2, Math.round(dmg * 0.25));
+        dmg = Math.max(6, Math.round(dmg * 0.50));
         finalCrit = false;
-        finalTag = g.hintCooldown <= 0 ? '🔆 棱镜反直! 用光网/聚光/木箱' : '🔆 棱镜偏折!';
-        g.hintCooldown = 1.6;
+        finalTag = g.hintCooldown <= 0 ? '🔆 棱镜减伤! 光网/重弹破甲' : '🔆 棱镜减伤';
+        g.hintCooldown = 1.8;
       }
     }
 
-    // ===== 4.7. 蓄电铜偶：感电后超载加速成为高能活体电荷体（便于同极爆斥/异极拉怪） =====
+    // ===== 4.7. 蓄电铜偶：感电后超载加速成为高能活体电荷体 =====
     if (g.isVoltBody && hitMeta.electro) {
       g.voltOverloadTimer = 6.5;
       g.chargeTimer = 10.0;
@@ -1000,37 +1031,52 @@
       CB.player.spawnDust(g.x, g.y - 12, '#7ceeff', 12, 1.45);
     }
 
-    // ===== 5. 荆棘警哨眼：未警觉/花粉偷袭触发绝杀伏击；正面硬刚则缩壳减伤 75%！ =====
+    // ===== 5. 荆棘警哨眼：伏击绝杀，重弹破壳，缩壳减伤 48% =====
     if (g.hasThornShell) {
       const unaware = g.aiState === 'patrol' || g.aiState === 'investigate';
       if ((isStealth || unaware) && !g.shellClosed) {
-        dmg = Math.round(dmg * 2.45);
+        dmg = Math.round(dmg * 2.2);
         finalTag = '🌼 绝杀伏击!';
         finalCrit = true;
         armorJustBroken = true;
-      } else if (g.shellClosed && !isVulnerable && !isBilliard) {
-        blocked = true;
-        dmg = Math.max(3, Math.round(dmg * 0.25));
-        finalCrit = false;
-        finalTag = g.hintCooldown <= 0 ? '🌵 缩壳硬甲! 用花粉雾/风铃偷袭' : '🌵 荆棘硬甲!';
-        g.hintCooldown = 1.6;
+      } else if (g.shellClosed && !isVulnerable && !armorJustBroken) {
+        if (isHeavyBreak || isBilliard) {
+          g.shellClosed = false;
+          g.armorBrokenTimer = 4.0;
+          armorJustBroken = true;
+          dmg = Math.round(dmg * 1.2);
+          finalTag = '💥 轰开荆棘壳!';
+          finalCrit = true;
+        } else {
+          blocked = true;
+          dmg = Math.max(6, Math.round(dmg * 0.52));
+          finalCrit = false;
+          finalTag = g.hintCooldown <= 0 ? '🌵 缩壳减伤! 重弹/花粉破壳' : '🌵 荆棘减伤';
+          g.hintCooldown = 1.8;
+        }
       }
     }
 
-    // ===== 6. 花穹守卫巨像（第 4 关精英）：吃全部三种物理破防！ =====
-    if (g.hasColossusArmor && !isVulnerable) {
+    // ===== 6. 花穹守卫巨像：物理破防超高增伤，满蓄重弹可裂甲，常规 58% =====
+    if (g.hasColossusArmor && !isVulnerable && !armorJustBroken) {
       if (isBilliard || isSlingshot || isPrism || isStealth) {
-        g.armorBrokenTimer = 4.6;
+        g.armorBrokenTimer = 5.0;
         armorJustBroken = true;
         dmg = Math.round(dmg * 1.65);
         finalTag = '👑 物理破防巨像!';
         finalCrit = true;
+      } else if (isHeavyBreak) {
+        g.armorBrokenTimer = 3.5;
+        armorJustBroken = true;
+        dmg = Math.round(dmg * 1.15);
+        finalTag = '💥 重弹震裂金甲!';
+        finalCrit = true;
       } else {
         blocked = true;
-        dmg = Math.max(4, Math.round(dmg * 0.35));
+        dmg = Math.max(7, Math.round(dmg * 0.58));
         finalCrit = false;
-        finalTag = g.hintCooldown <= 0 ? '👑 金甲抗直! 用滑道/星轨/花粉破防' : '👑 金甲减伤!';
-        g.hintCooldown = 1.6;
+        finalTag = g.hintCooldown <= 0 ? '👑 金甲减伤! 重弹/滑道破防' : '👑 金甲减伤';
+        g.hintCooldown = 1.8;
       }
     }
 
@@ -1781,7 +1827,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 6,
-        damage: 9,
+        damage: 7,
         traveled: 0,
         maxRange: 210,
         style: 'bubble',
@@ -1803,7 +1849,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 6.5,
-        damage: 9,
+        damage: 7,
         traveled: 0,
         maxRange: 300,
         style: 'bubble',
@@ -1827,7 +1873,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 5.8,
-        damage: 10,
+        damage: 8,
         traveled: 0,
         maxRange: 440,
         style: 'star',
@@ -1851,7 +1897,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 5.5,
-        damage: 10,
+        damage: 8,
         traveled: 0,
         maxRange: 390,
         style: 'star',
@@ -1877,7 +1923,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 4.8,
-        damage: 11,
+        damage: 7,
         traveled: 0,
         maxRange: 420,
         style: 'thorn',
@@ -3163,6 +3209,10 @@
     const spec = GUARD_SPECS[resolved] || GUARD_SPECS.shield_charger;
     const spot = findSpawnSpotInRoom(room, spec.radius, map, game.guards);
     const g = makeGuard(resolved, spot.x, spot.y, room);
+    const curLegR = (map.stage && map.stage.leg) || 1;
+    const legScR = curLegR <= 1 ? 0.82 : curLegR === 2 ? 0.95 : Math.min(1.75, 1.05 + (curLegR - 3) * 0.12);
+    g.maxHp = Math.max(28, Math.round(g.maxHp * legScR));
+    g.hp = g.maxHp;
     g.aiState = 'investigate';
     g.investigatePos = { x: targetX, y: targetY };
     g.stateTimer = 10.0;

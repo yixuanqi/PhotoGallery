@@ -49,7 +49,7 @@
     p.maxOrbs = metaB && metaB.maxOrbs ? metaB.maxOrbs : 3;
     p.orbs = isTrial ? 2 : p.maxOrbs;
     p.orbRechargeTimer = 0;
-    p.orbRechargeDuration = metaB ? metaB.orbRecharge : 4.2;
+    p.orbRechargeDuration = metaB ? metaB.orbRecharge : 3.2;
     p.overclockOrb = !!(game.voyage && game.voyage.nextStartOverclock);
     p.overclockTimer = p.overclockOrb ? 12.0 : 0;
     if (game.voyage && game.voyage.nextStartOverclock) game.voyage.nextStartOverclock = false;
@@ -372,7 +372,7 @@
 
     const metaBonuses = CB.extraction && CB.extraction.getMetaBonuses ? CB.extraction.getMetaBonuses() : null;
     const hasOverchargeMut = !!(CB.stages && CB.stages.hasMutator && CB.stages.hasMutator('static_overcharge'));
-    const baseRechargeDur = (metaBonuses ? metaBonuses.orbRecharge : 4.2) * (hasOverchargeMut ? 0.8 : 1.0);
+    const baseRechargeDur = (metaBonuses ? metaBonuses.orbRecharge : 3.2) * (hasOverchargeMut ? 0.8 : 1.0);
     p.orbRechargeDuration = baseRechargeDur;
     p.orbSpinAngle = (p.orbSpinAngle || 0) + dt * (p.overclockOrb ? 3.2 : 1.9);
     if (p.orbEmptyFlash > 0) p.orbEmptyFlash = Math.max(0, p.orbEmptyFlash - dt * 3.5);

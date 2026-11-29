@@ -853,7 +853,7 @@
         ctx.setLineDash([]);
 
         if (isRecharging) {
-          const pct = Math.max(0.08, Math.min(1, (p.orbRechargeTimer || 0) / (p.orbRechargeDuration || 4.2)));
+          const pct = Math.max(0.08, Math.min(1, (p.orbRechargeTimer || 0) / (p.orbRechargeDuration || 3.2)));
           ctx.fillStyle = 'rgba(110, 224, 248, 0.72)';
           ctx.beginPath();
           ctx.arc(ox, oy, 3.6 * pct, 0, Math.PI * 2);

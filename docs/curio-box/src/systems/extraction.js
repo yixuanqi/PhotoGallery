@@ -286,8 +286,8 @@
       costs: [140, 290, 480],
       mults: [1.0, 0.90, 0.80, 0.70],
       tapMults: [1.0, 0.95, 0.90, 0.85],
-      orbRecharge: [4.2, 3.7, 3.2, 2.7],
-      labels: ['蓄力标准 · 4.2s回珠', '蓄力-10% · 3.7s回珠', '蓄力-20% · 3.2s回珠', '蓄力-30% · 2.7s回珠'],
+      orbRecharge: [3.2, 2.8, 2.4, 2.0],
+      labels: ['蓄力标准 · 3.2s回珠', '蓄力-10% · 2.8s回珠', '蓄力-20% · 2.4s回珠', '蓄力-30% · 2.0s回珠'],
       shortPerk: '重弹蓄力 & 星珠回充',
     },
     {
@@ -601,7 +601,7 @@
       maxHp: hpDef.values[u.maxHp] || 100,
       chargeMult: chDef.mults[u.chargeSpeed] || 1.0,
       tapMult: chDef.tapMults[u.chargeSpeed] || 1.0,
-      orbRecharge: chDef.orbRecharge[u.chargeSpeed] || 4.2,
+      orbRecharge: chDef.orbRecharge[u.chargeSpeed] || 3.2,
       dashCdMult: dsDef.mults[u.dashCd] || 1.0,
       coinPickupR: mgDef.coinRadius[u.magnet] || 68,
       curioPickupR: mgDef.curioRadius[u.magnet] || 115,
@@ -1134,7 +1134,8 @@
     const neighborIds = Array.from(room.neighbors).filter((nid) => map.rooms[nid].role !== 'spawn');
     if (neighborIds.length === 0) return;
 
-    const spawnList = isAutoAim && kinds.length > 0 ? [...kinds, kinds[0]] : kinds;
+    const curLegEx = (map.stage && map.stage.leg) || 1;
+    const spawnList = isAutoAim && curLegEx >= 2 && kinds.length > 0 ? [...kinds, kinds[0]] : kinds;
     spawnList.forEach((kind, idx) => {
       if (game.guards.length >= maxGuards) return;
       const nid = neighborIds[idx % neighborIds.length];

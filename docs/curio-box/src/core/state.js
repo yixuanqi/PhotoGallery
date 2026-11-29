@@ -158,7 +158,7 @@
       orbs: 3,
       maxOrbs: 3,
       orbRechargeTimer: 0,
-      orbRechargeDuration: 4.2,
+      orbRechargeDuration: 3.2,
       overclockOrb: false,
       overclockTimer: 0,
       orbSpinAngle: 0,

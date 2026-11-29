@@ -400,7 +400,24 @@ function runSuite() {
   game.map = CB.mapGen.generateMap(testSpec, 424242);
   CB.player.placePlayerAtSpawn(true);
   CB.guards.populateGuardsForMap(game.map);
-  console.log(`✓ [4/6] Auto-Aim Balance (${autoGuards} vs ${manualGuards} guards), 5-Skill Suite & Upgrades: PASSED!`);
+  // v9.10 Combat Balance assertions: Leg 1 HP scaling, buffed light needle, heavy shield break, trial auto-aim yield
+  assert(CB.combat.LAUNCHER.light.damage >= 12, 'Light needle damage should be >= 12');
+  assert(CB.combat.LAUNCHER.heavy.baseDamage + CB.combat.LAUNCHER.heavy.maxBonusDamage >= 55, 'Full heavy damage should be >= 55');
+  const leg1Spec = CB.stages.buildSectorSpec({ leg: 1, anomalies: ['friction'] });
+  const leg1Map = CB.mapGen.generateMap(leg1Spec, 101010);
+  const leg1Guards = CB.guards.populateGuardsForMap(leg1Map);
+  const leg1Shield = leg1Guards.find((g) => g.kind === 'shield_charger');
+  if (leg1Shield) {
+    assert(leg1Shield.maxHp <= 65, `Leg 1 shield_charger HP too high: ${leg1Shield.maxHp}`);
+    const hp0 = leg1Shield.hp;
+    const resBrk = CB.guards.damageGuard(leg1Shield, 48, -Math.cos(leg1Shield.facing), -Math.sin(leg1Shield.facing), true, null, true, {
+      source: 'bullet',
+      isHeavy: true,
+      chargeRatio: 0.75,
+    });
+    assert(resBrk && resBrk.armorJustBroken && leg1Shield.hp < hp0 - 40, 'Heavy shot (>=0.55 charge) must shatter front shield!');
+  }
+  console.log(`✓ [4/6] v9.10 Balance (Leg1 curve, Heavy Break, Auto-Aim ${autoGuards} vs ${manualGuards}), 5-Skill Suite: PASSED!`);
 
   // ==================== [5/6] Cross-Disciplinary Physics & 4 Discipline Synergies ====================
   const slide = game.map.dewSlides && game.map.dewSlides[0];

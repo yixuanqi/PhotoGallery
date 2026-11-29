@@ -9,51 +9,51 @@
 
   // 单一核心标志性工具：星露弹射器（轻点 = 静音点射 | 按住蓄力 = 物理重弹）
   const LAUNCHER = {
-    tapThreshold: 0.20,
-    maxCharge: 0.64,
+    tapThreshold: 0.19,
+    maxCharge: 0.54,
     light: {
-      cooldown: 0.19,
-      speed: 920,
-      damage: 4,
-      executionDamage: 28,
-      ricochetMult: 1.4,
-      sneakMult: 4.5,
+      cooldown: 0.17,
+      speed: 940,
+      damage: 12,
+      executionDamage: 36,
+      ricochetMult: 1.45,
+      sneakMult: 2.4,
       maxBounces: 1,
-      range: 760,
-      previewRange: 290,
+      range: 780,
+      previewRange: 300,
       noiseRadius: 62,
-      bulletRadius: 3.2,
-      crateImpulse: 125,
+      bulletRadius: 3.4,
+      crateImpulse: 135,
       color: '#5cc4d6',
       trailColor: '#3ea3b5',
       bouncedColor: '#e05848',
-      recoilKick: 0.52,
-      shake: 1.0,
+      recoilKick: 0.48,
+      shake: 0.9,
     },
     heavy: {
-      cooldown: 0.30,
-      baseSpeed: 780,
-      maxBonusSpeed: 200,
-      baseDamage: 25,
-      maxBonusDamage: 18,
+      cooldown: 0.27,
+      baseSpeed: 800,
+      maxBonusSpeed: 210,
+      baseDamage: 34,
+      maxBonusDamage: 26,
       ricochetMult: 1.55,
-      sneakMult: 1.25,
+      sneakMult: 1.3,
       maxBounces: 2,
       fullChargeBonusBounce: 1,
-      baseRange: 980,
+      baseRange: 1000,
       maxBonusRange: 260,
-      basePreviewRange: 540,
+      basePreviewRange: 560,
       maxBonusPreviewRange: 210,
       baseNoiseRadius: 175,
       maxBonusNoiseRadius: 95,
-      bulletRadius: 5.2,
-      baseCrateImpulse: 410,
-      maxBonusCrateImpulse: 210,
+      bulletRadius: 5.4,
+      baseCrateImpulse: 430,
+      maxBonusCrateImpulse: 220,
       color: '#f2b838',
       trailColor: '#de9524',
       bouncedColor: '#e04838',
-      recoilKick: 1.15,
-      shake: 2.8,
+      recoilKick: 1.05,
+      shake: 2.6,
     },
   };
 
@@ -397,7 +397,7 @@
   function rollSkillPackDrop(x, y, isPhysicsBreak = false, pushVx = 0, pushVy = 0) {
     const run = game.run;
     const drought = run ? (run.crateSkillDrought || 0) : 0;
-    const baseRate = isPhysicsBreak ? 0.32 : 0.18;
+    const baseRate = isPhysicsBreak ? 0.38 : 0.22;
     const pityBonus = drought >= 6 ? Math.min(0.25, (drought - 5) * 0.05) : 0;
     const chance = Math.min(0.68, baseRate + pityBonus);
 
@@ -866,6 +866,8 @@
   function findAutoAimTarget(p, maxRange = 480) {
     const map = game.map;
     if (!p || !game.guards || game.guards.length === 0) return null;
+    // 单房物理试炼靶场禁用自动锁怪，方便自由瞄准木箱与机关一杆清台
+    if (game.run && game.run.nodeType === 'trial') return null;
 
     const prevId = p.autoAimTarget && !p.autoAimTarget.dead ? p.autoAimTarget.id : null;
     let bestLos = null;
@@ -894,7 +896,12 @@
       });
       const hasLos = !ray.hit;
       const hysteresis = g.id === prevId ? -42 : 0;
-      const score = d + hysteresis;
+      // 目标优先级优化：优先锁定已破防/残血目标，略微降低正面举盾硬甲的抢锁权重
+      const isVuln = g.aiState === 'stunned' || (g.armorBrokenTimer || 0) > 0;
+      const faceDot = nx * Math.cos(g.facing) + ny * Math.sin(g.facing);
+      const frontArmored = !isVuln && faceDot < -0.18 && (g.hasFrontShield || g.hasPrismCarapace || (g.hasFrostShell && (g.meltedWetTimer || 0) <= 0));
+      const priorityAdj = (isVuln ? -55 : 0) + (g.hp <= g.maxHp * 0.4 ? -32 : 0) + (frontArmored ? 58 : 0);
+      const score = d + hysteresis + priorityAdj;
 
       if (hasLos) {
         if (score < bestLosScore) {
@@ -2878,7 +2885,7 @@
 
             if (isNeedleExecute) {
               dmg = LAUNCHER.light.executionDamage;
-            } else if (isNeedle && !isPollenAmbush && !isSneakCrit && !isSlingshotHit && !isPrismHit) {
+            } else if (isNeedle && !isPollenAmbush && !isSneakCrit && !isSlingshotHit && !isPrismHit && !isRicochetCrit && !isStunCrit) {
               dmg = LAUNCHER.light.damage;
             } else {
               if (isSlingshotHit) {

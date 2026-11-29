@@ -323,7 +323,7 @@
       const maxOrbs = p.maxOrbs || 3;
       const curOrbs = Math.max(0, p.orbs || 0);
       const rechPct = curOrbs < maxOrbs
-        ? Math.round(Math.max(0, Math.min(1, (p.orbRechargeTimer || 0) / (p.orbRechargeDuration || 4.2))) * 20) * 5
+        ? Math.round(Math.max(0, Math.min(1, (p.orbRechargeTimer || 0) / (p.orbRechargeDuration || 3.2))) * 20) * 5
         : 0;
       const emptyFlag = (p.orbEmptyFlash || 0) > 0.15 ? 1 : 0;
       const ocFlag = p.overclockOrb ? 1 : 0;
