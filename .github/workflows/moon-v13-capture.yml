@@ -1,0 +1,73 @@
+name: Moon Tide V13 screenshots
+on:
+  push:
+    branches: [capture/moon-v13]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 15e53720a229dfff588252cfaa627602d2da7ea0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Capture V13 gameplay and native render scenes
+        run: |
+          python3 -m http.server 8765 --directory docs/moon-tide-boat > /tmp/moon-server.log 2>&1 &
+          mkdir -p moon-v13-output
+          cat > capture.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('fs');
+          (async()=>{
+            const browser=await chromium.launch({args:['--no-sandbox']});
+            const ctx=await browser.newContext({viewport:{width:1920,height:1080},recordVideo:{dir:'moon-v13-output',size:{width:1920,height:1080}}});
+            const p=await ctx.newPage();
+            const errors=[];
+            p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto('http://127.0.0.1:8765/',{waitUntil:'load'});
+            await p.waitForTimeout(1000);
+            await p.screenshot({path:'moon-v13-output/01-title.png'});
+            await p.locator('#btn-play').click();
+            await p.waitForTimeout(1200);
+            await p.screenshot({path:'moon-v13-output/02-harbor.png'});
+            await p.keyboard.down('d');
+            await p.waitForTimeout(4500);
+            await p.screenshot({path:'moon-v13-output/03-voyage.png'});
+            await p.keyboard.down('s');
+            await p.waitForTimeout(4000);
+            await p.screenshot({path:'moon-v13-output/04-dive.png'});
+            await p.keyboard.up('s');
+            await p.keyboard.press('q');
+            await p.waitForTimeout(2500);
+            await p.screenshot({path:'moon-v13-output/05-sonar.png'});
+            await p.keyboard.up('d');
+            await p.keyboard.press('g');
+            await p.waitForTimeout(600);
+            await p.screenshot({path:'moon-v13-output/06-codex.png'});
+            await ctx.close();
+            const qa=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+            qa.on('pageerror',e=>errors.push(String(e)));
+            for(const id of ['01_harbor_twilight','02_biolum_turn','03_clear_dive','04_impact_boil','05_murky_ash','06_dawn_clear']){
+              await qa.goto('http://127.0.0.1:8765/tools/qa-runner.html?shot='+id,{waitUntil:'load'});
+              await qa.waitForFunction(()=>window.__QA_READY__===true,{timeout:15000});
+              await qa.locator('#headless-out').screenshot({path:'moon-v13-output/qa-'+id+'.png'});
+            }
+            await browser.close();
+            fs.writeFileSync('moon-v13-output/provenance.txt','Commit: 15e53720a229dfff588252cfaa627602d2da7ea0\n01-06: normal gameplay UI. qa-*: native QA renderer preset states (not normal progression). Video: browser recording, no audio.\nPage errors: '+JSON.stringify(errors));
+            if(errors.length) throw new Error(errors.join('\n'));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node capture.cjs
+      - name: Upload screenshots and recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moon-v13-capture
+          path: moon-v13-output/
+          if-no-files-found: error
