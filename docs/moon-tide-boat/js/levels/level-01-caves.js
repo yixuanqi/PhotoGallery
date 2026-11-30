@@ -218,7 +218,7 @@ window.MT.Caves = (function () {
     // 东坡柔和上升洋流（顺着自然山谷坡势优雅上浮回中层海域！）
     if (Math.abs(boat.x - cv.exitX) < 62 && boat.y > 315 && boat.y < getBedY(boat.x) - 10) {
       boat.vy += (-240 - boat.vy) * Math.min(1, dt * 3.8);
-      boat.vx += 45 * dt;
+      if (Math.abs(boat.vx) > 20) boat.vx += (boat.vx > 0 ? 35 : -35) * dt;
       boat.breath = Math.min(1.0, (boat.breath || 0) + 0.55 * dt);
       boat.fuel = Math.min(window.MT.Config.SURF.MAX_FUEL, boat.fuel + 0.35 * dt);
       if (exitBurstCd <= 0 && boat.y < 460) {

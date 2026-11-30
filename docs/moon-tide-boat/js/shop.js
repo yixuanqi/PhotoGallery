@@ -34,10 +34,13 @@ window.MT.Shop = (function () {
       frostShrines: {},
       harborIlluminated: false,
       harborFinaleWitnessed: false,
+      moonRelicsRewarded: false,
+      frostRelicsRewarded: false,
       frostUnlocked: false,
       frostSanctuaryAwake: false,
       frostFinaleWitnessed: false,
-      timeWatchUnlocked: false,
+      moonVaultCracked: false,
+      satchel: { time_bottle: 0, coral_bubble: 1, star_lure: 1 },
       settings: { musicVol: 0.85, sfxVol: 0.90, quality: 'high' },
       tutorials: { dive: false, sonar: false },
       commissions: {},
@@ -119,7 +122,16 @@ window.MT.Shop = (function () {
       data.frostUnlocked = !!(parsed.frostUnlocked || parsed.harborIlluminated);
       data.frostSanctuaryAwake = !!parsed.frostSanctuaryAwake;
       data.frostFinaleWitnessed = !!parsed.frostFinaleWitnessed;
-      data.timeWatchUnlocked = !!(parsed.timeWatchUnlocked || parsed.harborIlluminated || parsed.rebirthWitnessed);
+      data.moonRelicsRewarded = !!parsed.moonRelicsRewarded;
+      data.frostRelicsRewarded = !!parsed.frostRelicsRewarded;
+      data.moonVaultCracked = !!(parsed.moonVaultCracked || parsed.harborIlluminated || (data.shrines && data.shrines.shrine_vault));
+      if (parsed.satchel && typeof parsed.satchel === 'object') {
+        data.satchel = {
+          time_bottle:  Math.max(0, Math.min(3, Math.floor(Number(parsed.satchel.time_bottle)  || 0))),
+          coral_bubble: Math.max(0, Math.min(3, Math.floor(Number(parsed.satchel.coral_bubble) || 0))),
+          star_lure:    Math.max(0, Math.min(3, Math.floor(Number(parsed.satchel.star_lure)    || 0)))
+        };
+      }
       if (parsed.settings && typeof parsed.settings === 'object') {
         data.settings = {
           musicVol: Math.max(0, Math.min(1, typeof parsed.settings.musicVol === 'number' ? parsed.settings.musicVol : 0.85)),
@@ -291,6 +303,48 @@ window.MT.Shop = (function () {
     return n;
   }
 
+  // 检查并发放全遗物集齐里程碑大礼（月潮 5/5 -> +150✦ + 2×时沙瓶 + 永久续航祝福；冰海 4/4 -> +200✦ + 极光琉璃涂装 + 极寒护佑！）
+  function checkAndGrantRelicMilestone(realmId) {
+    if (realmId === 'moon_sea') {
+      if (getRelicCount('moon_sea') >= 5 && !data.moonRelicsRewarded) {
+        data.moonRelicsRewarded = true;
+        data.bank += 150;
+        addItem('time_bottle', 2);
+        save();
+        return {
+          realm: 'moon_sea',
+          stars: 150,
+          title: '集齐月潮 5/5 遗物！',
+          desc: '获赠 +150✦、2×「时沙漂流瓶」与永久航速/省气祝福！'
+        };
+      }
+    } else if (realmId === 'frost_sea') {
+      if (getRelicCount('frost_sea') >= 4 && !data.frostRelicsRewarded) {
+        data.frostRelicsRewarded = true;
+        data.bank += 200;
+        if (!data.unlockedSkins) data.unlockedSkins = { cream: true };
+        data.unlockedSkins.aurora = true;
+        data.selectedSubSkin = 'aurora';
+        save();
+        return {
+          realm: 'frost_sea',
+          stars: 200,
+          title: '集齐冰海 4/4 遗物！',
+          desc: '获赠 +200✦、解锁典藏涂装「极光琉璃」与永久冰海极寒护佑！'
+        };
+      }
+    }
+    return null;
+  }
+
+  function hasMoonRelicBlessing() {
+    return !!(data.moonRelicsRewarded || getRelicCount('moon_sea') >= 5);
+  }
+
+  function hasFrostRelicBlessing() {
+    return !!(data.frostRelicsRewarded || getRelicCount('frost_sea') >= 4);
+  }
+
   function discoverFauna(faunaId) {
     if (!faunaId) return false;
     if (!data.fauna) data.fauna = {};
@@ -385,7 +439,7 @@ window.MT.Shop = (function () {
     if (!data.harborIlluminated) {
       data.harborIlluminated = true;
       data.frostUnlocked = true;
-      data.timeWatchUnlocked = true;
+      data.moonVaultCracked = true;
       save();
       return true;
     }
@@ -447,17 +501,83 @@ window.MT.Shop = (function () {
     return false;
   }
 
-  function unlockTimeWatch() {
-    if (!data.timeWatchUnlocked) {
-      data.timeWatchUnlocked = true;
+  // 裂窟「一裂永开」：亲历过一次落月撞击后，永久记住秘窟已震裂，不再随新循环重新合上！
+  function markMoonVaultCracked() {
+    if (!data.moonVaultCracked) {
+      data.moonVaultCracked = true;
       save();
       return true;
     }
     return false;
   }
 
-  function isTimeWatchUnlocked() {
-    return !!(data.timeWatchUnlocked || data.harborIlluminated);
+  function isMoonVaultCracked() {
+    return !!(data.moonVaultCracked || data.harborIlluminated || (data.shrines && data.shrines.shrine_vault));
+  }
+
+  function getSatchelItemConfig(itemId) {
+    var list = (window.MT.Config && window.MT.Config.SATCHEL_ITEMS) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === itemId) return list[i];
+    }
+    return null;
+  }
+
+  function getItemCount(itemId) {
+    if (!data.satchel) data.satchel = { time_bottle: 0, coral_bubble: 0, star_lure: 0 };
+    return Math.max(0, Math.floor(Number(data.satchel[itemId]) || 0));
+  }
+
+  function getSatchel() {
+    if (!data.satchel) data.satchel = { time_bottle: 0, coral_bubble: 0, star_lure: 0 };
+    return Object.assign({}, data.satchel);
+  }
+
+  function getSatchelTotalCount() {
+    return getItemCount('time_bottle') + getItemCount('coral_bubble') + getItemCount('star_lure');
+  }
+
+  function addItem(itemId, qty) {
+    var cfgI = getSatchelItemConfig(itemId);
+    if (!cfgI) return false;
+    if (!data.satchel) data.satchel = { time_bottle: 0, coral_bubble: 0, star_lure: 0 };
+    var cur = getItemCount(itemId);
+    var cap = cfgI.maxCount || 3;
+    if (cur >= cap) return false;
+    data.satchel[itemId] = Math.min(cap, cur + Math.max(1, Math.floor(qty || 1)));
+    save();
+    return true;
+  }
+
+  function useItem(itemId) {
+    var cur = getItemCount(itemId);
+    if (cur <= 0) return false;
+    data.satchel[itemId] = cur - 1;
+    save();
+    return true;
+  }
+
+  function isItemShopUnlocked(itemId) {
+    var cfgI = getSatchelItemConfig(itemId);
+    if (!cfgI) return false;
+    if (cfgI.requiresImpact && !isMoonVaultCracked()) return false;
+    return true;
+  }
+
+  function canBuyItem(itemId) {
+    var cfgI = getSatchelItemConfig(itemId);
+    if (!cfgI || !isItemShopUnlocked(itemId)) return false;
+    if (getItemCount(itemId) >= (cfgI.maxCount || 3)) return false;
+    return data.bank >= (cfgI.cost || 0);
+  }
+
+  function buyItem(itemId) {
+    var cfgI = getSatchelItemConfig(itemId);
+    if (!cfgI || !canBuyItem(itemId)) return false;
+    data.bank -= cfgI.cost;
+    data.satchel[itemId] = Math.min(cfgI.maxCount || 3, getItemCount(itemId) + 1);
+    save();
+    return true;
   }
 
   function markTutorialDone(key) {
@@ -541,8 +661,8 @@ window.MT.Shop = (function () {
       unlockSkin(comm.rewardSkin);
       data.selectedSubSkin = comm.rewardSkin;
     }
-    if (comm.rewardWatch) {
-      data.timeWatchUnlocked = true;
+    if (comm.rewardItem && comm.rewardItem.id) {
+      addItem(comm.rewardItem.id, comm.rewardItem.qty || 1);
     }
     save();
     return comm;
@@ -709,7 +829,7 @@ window.MT.Shop = (function () {
       skySailLv: ssLv,
       tideSonarLv: tsLv,
       warmBreakerLv: wbLv,
-      frostChillResist: wbLv >= 3 ? 1.0 : (wbLv === 2 ? 0.75 : (wbLv === 1 ? 0.45 : 0.0)),
+      frostChillResist: hasFrostRelicBlessing() ? 1.0 : (wbLv >= 3 ? 1.0 : (wbLv === 2 ? 0.75 : (wbLv === 1 ? 0.45 : 0.0))),
       canBreakThinIce: wbLv >= 1,
       canBreakThickIce: wbLv >= 3,
       iceBreakRefills: wbLv >= 2,
@@ -719,8 +839,10 @@ window.MT.Shop = (function () {
       gliderLv: gLv,
       prowLv: pLv,
 
-      // 三套海洋专属流派 Build 属性
-      breathDrainMult: breathDrainTable[dfLv] || 1.0,
+      // 三套海洋专属流派 Build 属性 + 全遗物集齐永久祝福加成！
+      hasMoonRelicBlessing: hasMoonRelicBlessing(),
+      hasFrostRelicBlessing: hasFrostRelicBlessing(),
+      breathDrainMult: (breathDrainTable[dfLv] || 1.0) * (hasMoonRelicBlessing() ? 0.82 : 1.0),
       diveChargeMult: diveChargeTable[dfLv] || 1.0,
       breachPowerMult: breachPowerTable[dfLv] || 1.0,
       breachShockRadius: shockRadTable[dfLv] || 0,
@@ -742,7 +864,7 @@ window.MT.Shop = (function () {
       thrustMult: 1 + rLv * 0.18,
       liftMult: 1 + rLv * 0.14,
       burnRateMult: Math.max(0.58, 1 - rLv * 0.13),
-      maxSpeed: cfg.MAX_SPEED + rLv * 48 + (pLv >= 2 ? 22 : 0) + (dfLv >= 2 ? 20 : 0) + (ssLv >= 2 ? 18 : 0),
+      maxSpeed: cfg.MAX_SPEED + rLv * 48 + (pLv >= 2 ? 22 : 0) + (dfLv >= 2 ? 20 : 0) + (ssLv >= 2 ? 18 : 0) + (hasMoonRelicBlessing() ? 38 : 0),
       magnetRadius: (magnetTable[mLv] || cfg.MAGNET_RADIUS) + (tsLv >= 2 ? 56 : (tsLv === 1 ? 24 : 0)),
       starMult: Math.round(baseStarMult * (sonarStarTable[tsLv] || 1.0) * 100) / 100,
 
@@ -790,6 +912,9 @@ window.MT.Shop = (function () {
     collectRelic: collectRelic,
     hasRelic: hasRelic,
     getRelicCount: getRelicCount,
+    checkAndGrantRelicMilestone: checkAndGrantRelicMilestone,
+    hasMoonRelicBlessing: hasMoonRelicBlessing,
+    hasFrostRelicBlessing: hasFrostRelicBlessing,
     discoverFauna: discoverFauna,
     hasFauna: hasFauna,
     getFaunaCount: getFaunaCount,
@@ -814,8 +939,16 @@ window.MT.Shop = (function () {
     isFrostSanctuaryAwake: function () { return !!data.frostSanctuaryAwake; },
     markFrostFinaleWitnessed: markFrostFinaleWitnessed,
     isFrostFinaleWitnessed: function () { return !!data.frostFinaleWitnessed; },
-    unlockTimeWatch: unlockTimeWatch,
-    isTimeWatchUnlocked: isTimeWatchUnlocked,
+    markMoonVaultCracked: markMoonVaultCracked,
+    isMoonVaultCracked: isMoonVaultCracked,
+    getItemCount: getItemCount,
+    getSatchel: getSatchel,
+    getSatchelTotalCount: getSatchelTotalCount,
+    addItem: addItem,
+    useItem: useItem,
+    isItemShopUnlocked: isItemShopUnlocked,
+    canBuyItem: canBuyItem,
+    buyItem: buyItem,
     markTutorialDone: markTutorialDone,
     getSettings: getSettings,
     updateSettings: updateSettings,

@@ -758,15 +758,13 @@ window.MT.Abyss = (function () {
 
     if (fracturedVault && exp) {
       var wClkV = eras.getWorldClock ? eras.getWorldClock() : 0;
-      var tImpV = (window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.T_IMPACT) || 210;
-      var shouldOpen = wClkV >= tImpV;
+      var tImpV = (window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.T_IMPACT) || 170;
+      var crackedSaved = !!(window.MT.Shop && window.MT.Shop.isMoonVaultCracked && window.MT.Shop.isMoonVaultCracked());
+      var shouldOpen = crackedSaved || (wClkV >= tImpV);
       if (shouldOpen && !fracturedVault.opened) {
         fracturedVault.opened = true;
+        if (window.MT.Shop && window.MT.Shop.markMoonVaultCracked) window.MT.Shop.markMoonVaultCracked();
         emitSilt(fracturedVault.x, fracturedVault.bedY, 12, 0, '124, 114, 108');
-      } else if (!shouldOpen && fracturedVault.opened && wClkV < 30) {
-        fracturedVault.opened = false;
-        fracturedVault.openAnim = 0;
-        fracturedVault.stars.forEach(function (stV) { stV.collected = false; });
       }
       var targetO = fracturedVault.opened ? 1.0 : 0.0;
       fracturedVault.openAnim += (targetO - fracturedVault.openAnim) * Math.min(1, dt * 1.8);
@@ -883,7 +881,7 @@ window.MT.Abyss = (function () {
             var rDmg = Math.max(5, Math.round(11 * st.crashDamageMult));
             boat.hull = Math.max(0, boat.hull - rDmg);
             boat.hurtFlash = 0.85;
-            boat.vx = Math.max(130, boat.vx * 0.60);
+            boat.vx = exp ? (boat.vx * 0.60) : Math.max(130, boat.vx * 0.60);
             emitSilt(rk.x, rk.y, 7, 0, '124, 108, 102');
             eras.addPopup(boat.x, boat.y - 44, '擦撞沉落月陨 -' + rDmg + '（空格冲刺可震碎！）', '#ffaa8e');
             if (window.MT.Audio) window.MT.Audio.playSplash(1.1);
@@ -930,11 +928,11 @@ window.MT.Abyss = (function () {
         boat.breath = Math.min(1.0, (boat.breath || 0) + 0.55 * dt);
         boat.vy -= 145 * dt;
         if (bv.boostCd <= 0) {
-          bv.boostCd = 1.4;
+          bv.boostCd = 3.2;
           var vStar = Math.round(5 * st.starMult);
           boat.runStars += vStar;
           if (window.MT.Audio) window.MT.Audio.playHookCatch();
-          eras.addPopup(bv.x, boat.y - 34, '气泡幕续气 +' + vStar + '✦', '#b8f4ff');
+          eras.addPopup(bv.x, boat.y - 32, '+' + vStar + '✦', '#b8f4ff');
         }
       }
     }

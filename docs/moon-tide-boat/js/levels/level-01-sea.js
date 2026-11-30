@@ -271,7 +271,7 @@ window.MT = window.MT || {};
         phase: Math.random() * 6
       };
       if (opts.relicIdx === 0) {
-        addRelic(0, tx - 10, 'air', -228);
+        addRelic(0, tx - 10, 'air', -182);
       }
       return cB;
     }
@@ -283,7 +283,7 @@ window.MT = window.MT || {};
       return {
         id: id, type: 'lighthouse_pier', x0: x0, x1: x0 + lLen,
         towerX: x0 + 445,
-        deck: { x0: deckX0, x1: deckX1, y0: -22, cy: -38, y1: -96, kind: 'stone_wharf', launched: false },
+        deck: { x0: deckX0, x1: deckX1, y0: -22, cy: -38, y1: -96, kind: 'stone_wharf', launched: false, noRide: !!(opts && opts.noRide) },
         airStars: makeAirStars(deckX1 - 12, 280, -138, 102, 6, 2),
         deepPearls: makeDeepPearls(x0 + 54, 310, 88, 16, 5, 2),
         phase: Math.random() * 6
@@ -315,7 +315,8 @@ window.MT = window.MT || {};
 
     // 西端大本营「暮光灯塔港」-> 浅海荧光水母沟 -> 沉海钟楼（遗物 I）-> 半沉旧镇高架桥（遗物 III）
     // -> 暗礁海蚀柱与深海秘沟（遗物 II）-> 月下蓝鲸群 -> 东端深渊海角
-    chunks.push(buildChunk('lighthouse_pier', 360));
+    // 西端灯塔港石拱在自由探索模式下作为平静背景建筑，不再吸船弹飞！
+    chunks.push(buildChunk('lighthouse_pier', 360, { noRide: true }));
     chunks.push(buildChunk('jelly_trench',    1580, { len: 680, deep: false }));
     chunks.push(buildChunk('bell_tower',      2860, { relicIdx: 0 }));
     chunks.push(buildChunk('viaduct',         4260, { len: 820, relicIdx: 2 }));
@@ -780,15 +781,16 @@ window.MT = window.MT || {};
           boat.inAbyss = false;
           boat.submergeDepth = Math.max(0, boat.y - waveY);
           if (boat.vy < -185 || boat.abyssDashTimer > 0) {
-            // 高速破水冲天！
+            // 优雅克制的破水跃浪（限幅防冲出屏幕或水平飞太远！）
             boat.inWater = false;
             boat.y = waveY - 10;
-            boat.vy = Math.min(boat.vy * 1.16, -315 - finLv * 28);
-            boat.breachSmashTimer = 0.58 + finLv * 0.12;
-            spawnBreachPlume(boat.x, waveY, 0.78);
-            eras.emitSplash(boat.x, waveY, 22, '#e8f8ff', 84);
+            boat.vy = clamp(boat.vy * 0.84, -335, -260);
+            boat.vx = clamp(boat.vx, -255, 255);
+            boat.breachSmashTimer = 0.52 + finLv * 0.10;
+            spawnBreachPlume(boat.x, waveY, 0.72);
+            eras.emitSplash(boat.x, waveY, 20, '#e8f8ff', 72);
             eras.emitRing(boat.x, waveY, '#b8f0ff');
-            if (window.MT.Audio && window.MT.Audio.playBreach) window.MT.Audio.playBreach(0.78);
+            if (window.MT.Audio && window.MT.Audio.playBreach) window.MT.Audio.playBreach(0.72);
           } else {
             // 丝滑浮回海面（保留自然位置与速度惯性，绝不瞬移！）
             boat.inWater = true;
@@ -865,48 +867,63 @@ window.MT = window.MT || {};
 
       var boostSurf = !!(input.boost && boat.fuel > 0.015);
       boat.boosting = boostSurf;
-      var maxSurfSpd = (boostSurf ? 385 : 255) + (st.rocketLv || 0) * 28;
+      // 空格加速严格贴海面航行（克制上限，不再把船一键弹飞上天！）
+      var maxSurfSpd = (boostSurf ? 335 : 245) + (st.rocketLv || 0) * 18;
       if (boostSurf) {
-        boat.fuel = Math.max(0, boat.fuel - cfg.FUEL_BURN_RATE * 0.45 * st.burnRateMult * dt);
+        boat.fuel = Math.max(0, boat.fuel - cfg.FUEL_BURN_RATE * 0.50 * st.burnRateMult * dt);
       } else {
         boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.38 * dt);
       }
 
       var targetSurfVx = ix * maxSurfSpd;
-      var surfDrag = Math.abs(ix) > 0.05 ? 4.4 : 2.5;
+      var surfDrag = Math.abs(ix) > 0.05 ? 4.4 : 2.6;
       boat.vx += (targetSurfVx - boat.vx) * Math.min(1, dt * surfDrag);
 
-      // 按 W 或空格点火可轻盈跃离浪峰飞向高空云带！
-      if ((iy < -0.55 || rawBoostEdge) && (Math.abs(boat.vx) > 130 || boostSurf)) {
+      // 仅按 W / 向上主动起跳时轻盈跃离浪峰；单按空格加速永远稳稳贴海面！
+      if (iy < -0.55 && Math.abs(boat.vx) > 90) {
         boat.inWater = false;
-        boat.vy = -(285 + (boostSurf ? 65 : 0) + (st.rocketLv || 0) * 18);
-        boat.y = waveY - 13;
-        eras.emitSplash(boat.x, waveY, 12, '#e8f8ff', 42);
-        if (window.MT.Audio) window.MT.Audio.playSplash(0.55);
+        boat.vy = -(228 + (st.rocketLv || 0) * 12);
+        boat.vx = clamp(boat.vx, -265, 265);
+        boat.y = waveY - 12;
+        eras.emitSplash(boat.x, waveY, 12, '#e8f8ff', 36);
+        if (window.MT.Audio) window.MT.Audio.playSplash(0.52);
       } else {
-        // 温柔真实浮力贴合海浪起伏，松开按键即原地随波静静漂浮！
+        // 温柔真实浮力贴合海浪起伏，加速航行也稳稳贴浪不乱飞！
         var sub = boat.y - waveY;
-        var buoy = -sub * 26 - boat.vy * 6.5;
+        var buoy = -sub * 38 - boat.vy * 8.2;
         boat.vy += buoy * dt;
         var localWaveSlope = slopeAngle * fTarget;
         boat.localPitch = (boat.localPitch || 0) + (clamp(localWaveSlope, -0.45, 0.45) - (boat.localPitch || 0)) * Math.min(1, dt * 8.0);
         boat.angle = boat.localPitch;
       }
     } else {
-      // 空中自由御风滑翔（支持左右微调 + 随时落海无缝入水，绝不翻船磕碰扣血！）
+      // 空中克制微滑翔：彻底移除空中“喷气背包持续上升”与无上限水平飞窜，自然优美落回海面！
       var boostAir = !!(input.boost && boat.fuel > 0.015);
       boat.boosting = boostAir;
+      var maxAirVx = 270 + (st.rocketLv || 0) * 15;
       if (boostAir) {
-        boat.fuel = Math.max(0, boat.fuel - cfg.FUEL_BURN_RATE * 0.55 * st.burnRateMult * dt);
-        boat.vx += ix * 360 * dt;
-        boat.vy -= 420 * dt;
+        boat.fuel = Math.max(0, boat.fuel - cfg.FUEL_BURN_RATE * 0.60 * st.burnRateMult * dt);
+        boat.vx += ix * 165 * dt;
+        // 空中按加速仅轻微缓降，绝不提供向上喷射升力！
+        if (boat.vy > 65) boat.vy -= 105 * dt;
       } else {
-        boat.vx += ix * 170 * dt;
+        boat.vx += ix * 125 * dt;
       }
-      var effG = boat.cloudGliding ? (cfg.GRAVITY * 0.28) : (st.skySailLv >= 1 && boat.vy > -20 ? cfg.GRAVITY * (1 - (st.sailGlideFrac || 0) * 0.72) : cfg.GRAVITY * 0.85);
+      var effG = cfg.GRAVITY * 1.05;
+      if (boat.vy > 10) {
+        if (boat.cloudGliding) effG = cfg.GRAVITY * 0.62;
+        else if (st.skySailLv >= 1) effG = cfg.GRAVITY * (1.0 - (st.sailGlideFrac || 0) * 0.32);
+      }
       boat.vy += effG * dt;
-      boat.vx *= Math.pow(0.92, dt);
-      if (boat.y < cfg.SOFT_CEILING) boat.vy += (cfg.SOFT_CEILING - boat.y) * 4.5 * dt;
+      var airDrag = Math.abs(ix) > 0.05 ? 0.64 : 0.38;
+      boat.vx *= Math.pow(airDrag, dt);
+      boat.vx = clamp(boat.vx, -maxAirVx, maxAirVx);
+      // 探索模式柔和高度顶限（可从容够到钟楼顶遗物与断桥，绝不飞出画面外！）
+      var expCeil = -245;
+      if (boat.y < expCeil) {
+        boat.vy += (expCeil - boat.y) * 9.5 * dt;
+        if (boat.y < -275) { boat.y = -275; if (boat.vy < 0) boat.vy = 0; }
+      }
 
       var airPitch = clamp(boat.vy / 460, -0.55, 0.55);
       boat.localPitch = (boat.localPitch || 0) + (airPitch - (boat.localPitch || 0)) * Math.min(1, dt * 7);
@@ -1187,48 +1204,83 @@ window.MT = window.MT || {};
     }
 
     // 1. 正在滑行于上层实体桥面/木栈桥（打破单层曲线拓扑！）
+    var isExpC = !!(window.MT.Config && window.MT.Config.EXPLORE_MODE);
+    var curDir = Math.abs(boat.vx) > 16 ? (boat.vx > 0 ? 1 : -1) : (boat.facing || 1);
+
     if (activeDeck) {
+      var inpD = ctxObj.input || {};
       var offRight = boat.x > activeDeck.x1;
       var offLeft = boat.x < activeDeck.x0 - 16;
-      var jumpOff = wantBoost && boostJustStarted;
+      var expWantUp = isExpC && (inpD.up || (typeof inpD.joyY === 'number' && inpD.joyY < -0.45));
+      var expWantDown = isExpC && (inpD.down || (typeof inpD.joyY === 'number' && inpD.joyY > 0.35));
+      var jumpOff = (wantBoost && boostJustStarted) || expWantUp;
 
-      if (offRight || offLeft || jumpOff || boat.isDiving) {
-        if (offRight && !activeDeck.launched) {
+      if (offRight || offLeft || jumpOff || expWantDown || boat.isDiving) {
+        var launchOffEdge = isExpC
+          ? ((offRight && boat.vx > 140) || (offLeft && boat.vx < -140))
+          : offRight;
+        if (launchOffEdge && !activeDeck.launched) {
           activeDeck.launched = true;
           var isWharf = activeDeck.kind === 'stone_wharf' || activeDeck.kind === 'wood_pier';
           var bonus = Math.round((isWharf ? 9 : 10) * st.starMult);
+          var lDir = offLeft ? -1 : 1;
           boat.runStars += bonus;
-          boat.vy = Math.min(boat.vy, isWharf ? -295 : -248);
-          boat.vx = Math.min(st.maxSpeed + 140, boat.vx + 88);
+          boat.vy = Math.min(boat.vy, isWharf ? -275 : -235);
+          boat.vx = clamp(boat.vx + lDir * 72, -(st.maxSpeed + 120), st.maxSpeed + 120);
           boat.trickAura = 0.90;
           eras.emitRing(boat.x, boat.y, '#ffe6a2');
-          eras.addPopup(boat.x, boat.y - 46, (isWharf ? '石堤冲天跃 +' : '断桥飞跃 +') + bonus + '✦', '#ffeaa4');
+          eras.addPopup(boat.x, boat.y - 46, (isWharf ? '石堤飞跃 +' : '断桥飞跃 +') + bonus + '✦', '#ffeaa4');
           if (window.MT.Audio) window.MT.Audio.playMountChord('lantern', true);
           if (window.MT.RenderWorld && window.MT.RenderWorld.triggerImpact) {
-            window.MT.RenderWorld.triggerImpact(0.026, 0.038, 4.0);
+            window.MT.RenderWorld.triggerImpact(0.024, 0.034, 3.6);
           }
-          ctxObj.addComboAndCheckFever(1, 6.2);
+          if (!isExpC) ctxObj.addComboAndCheckFever(1, 6.2);
         } else if (jumpOff) {
-          boat.vy = -240;
+          boat.vy = -255;
+        } else if (expWantDown) {
+          boat.y += 28;
+          boat.vy = Math.max(boat.vy, 95);
         }
         activeDeck = null;
         boat.ridingDeck = false;
-        boat.deckGrace = 0.24;
+        boat.deckGrace = 0.32;
       } else {
         var dy = getDeckY(activeDeck, boat.x);
         var dSlope = getDeckSlope(activeDeck, boat.x);
         boat.ridingDeck = true;
         boat.inWater = false;
         boat.y = dy - 7;
-        var deckSprint = ctxObj.input && ctxObj.input.right ? 165 : 95;
-        boat.vx = Math.max(boat.vx + deckSprint * dt, 325 + st.rocketLv * 26);
-        boat.vy = boat.vx * dSlope;
-        boat.angle += ctxObj.normalizeAngle(Math.atan(dSlope) - boat.angle) * Math.min(1, dt * 20);
-        boat.angularVel = 0;
-        boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.36 * dt);
-        boat.comboTimer = Math.max(boat.comboTimer, 4.0);
-        if (Math.random() < dt * 26) {
-          eras.emitSpark(boat.x - 14, dy - 1, -boat.vx * 0.28, -32 - Math.random() * 48, activeDeck.kind === 'wood_pier' ? '#f2cfa0' : '#ffe6a8', 2.0, 0.34);
+
+        if (isExpC) {
+          // 自由探索模式：桥面/石堤支持完全双向自由行驶与停靠，绝不强行推向右方倒车！
+          var ixD = (typeof inpD.joyX === 'number' && Math.abs(inpD.joyX) > 0.06)
+            ? inpD.joyX
+            : ((inpD.right ? 1 : 0) - (inpD.left ? 1 : 0));
+          var maxDeckSpd = (wantBoost ? 385 : 270) + (st.rocketLv || 0) * 26;
+          var targetDeckVx = ixD * maxDeckSpd;
+          var deckDrag = Math.abs(ixD) > 0.05 ? 5.2 : 3.4;
+          boat.vx += (targetDeckVx - boat.vx) * Math.min(1, dt * deckDrag);
+          boat.vy = boat.vx * dSlope;
+          var fDirD = boat.facing || 1;
+          var targetPitchD = clamp(Math.atan(dSlope) * fDirD, -0.42, 0.42);
+          boat.localPitch = (boat.localPitch || 0) + (targetPitchD - (boat.localPitch || 0)) * Math.min(1, dt * 16);
+          boat.angle = boat.localPitch;
+          boat.angularVel = 0;
+          boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.36 * dt);
+          if (Math.abs(boat.vx) > 65 && Math.random() < dt * 20) {
+            eras.emitSpark(boat.x - fDirD * 14, dy - 1, -boat.vx * 0.25, -28 - Math.random() * 40, activeDeck.kind === 'wood_pier' ? '#f2cfa0' : '#ffe6a8', 1.8, 0.30);
+          }
+        } else {
+          var deckSprint = ctxObj.input && ctxObj.input.right ? 165 : 95;
+          boat.vx = Math.max(boat.vx + deckSprint * dt, 325 + st.rocketLv * 26);
+          boat.vy = boat.vx * dSlope;
+          boat.angle += ctxObj.normalizeAngle(Math.atan(dSlope) - boat.angle) * Math.min(1, dt * 20);
+          boat.angularVel = 0;
+          boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.36 * dt);
+          boat.comboTimer = Math.max(boat.comboTimer, 4.0);
+          if (Math.random() < dt * 26) {
+            eras.emitSpark(boat.x - 14, dy - 1, -boat.vx * 0.28, -32 - Math.random() * 48, activeDeck.kind === 'wood_pier' ? '#f2cfa0' : '#ffe6a8', 2.0, 0.34);
+          }
         }
       }
     }
@@ -1238,12 +1290,15 @@ window.MT = window.MT || {};
       var ch = chunks[i];
       if (boat.x < ch.x0 - 160 || boat.x > ch.x1 + 160) continue;
 
-      // A) 上层桥面/木栈桥着陆检测（放宽微斜边缘捕获窗，接桥丝滑不漏判）
-      if (ch.deck && !activeDeck && !boat.isDiving && boat.deckGrace <= 0 && boat.vy >= -65) {
+      // A) 上层桥面着陆检测（跳过灯塔港 noRide 建筑；自由探索模式仅在跃出水面下落时接桥，水面路过绝不误吸！）
+      var allowDeckCatch = isExpC ? (!boat.inWater && boat.vy >= -10) : (boat.vy >= -65);
+      if (ch.deck && !ch.deck.noRide && !activeDeck && !boat.isDiving && boat.deckGrace <= 0 && allowDeckCatch) {
         var dk = ch.deck;
-        if (boat.x >= dk.x0 - 18 && boat.x <= dk.x1 - 14) {
+        if (boat.x >= dk.x0 - 14 && boat.x <= dk.x1 - 14) {
           var targetDy = getDeckY(dk, boat.x);
-          if (boat.y >= targetDy - 28 && boat.y <= targetDy + 26) {
+          var catchLo = isExpC ? (targetDy - 22) : (targetDy - 28);
+          var catchHi = isExpC ? (targetDy + 10) : (targetDy + 26);
+          if (boat.y >= catchLo && boat.y <= catchHi) {
             activeDeck = dk;
             boat.ridingDeck = true;
             boat.y = targetDy - 7;
@@ -1276,14 +1331,18 @@ window.MT = window.MT || {};
           var ar = ch.archTriggers[a];
           if (!ar.passed && Math.abs(boat.x - ar.x) < 34) {
             ar.passed = true;
-            boat.vx = Math.min(st.maxSpeed + 120, boat.vx + 42);
+            if (isExpC) {
+              boat.vx = clamp(boat.vx + curDir * 42, -(st.maxSpeed + 100), st.maxSpeed + 100);
+            } else {
+              boat.vx = Math.min(st.maxSpeed + 120, boat.vx + 42);
+            }
             boat.diveCharge = Math.min(1.0, boat.diveCharge + 0.22);
             var aStar = Math.round(3 * st.starMult);
             boat.runStars += aStar;
             if (window.MT.Audio) window.MT.Audio.playHookCatch();
             eras.emitRing(boat.x, boat.y, '#9eeeff');
             if (a === ch.archTriggers.length - 1) {
-              eras.addPopup(boat.x, boat.y - 44, '穿拱潜行圆满! 松开 D 破水', '#b4f4ff');
+              eras.addPopup(boat.x, boat.y - 44, isExpC ? '✦ 穿拱潜行圆满!' : '穿拱潜行圆满! 松开 D 破水', '#b4f4ff');
             }
           }
         }
@@ -1299,7 +1358,9 @@ window.MT = window.MT || {};
           if (dJ < jl.radius + 22) {
             jl.bounceCd = 0.7;
             jl.flash = 1.0;
-            boat.vx = Math.min(st.maxSpeed + 135, boat.vx + 72);
+            boat.vx = isExpC
+              ? clamp(boat.vx + curDir * 64, -(st.maxSpeed + 100), st.maxSpeed + 100)
+              : Math.min(st.maxSpeed + 135, boat.vx + 72);
             boat.diveCharge = Math.min(1.0, boat.diveCharge + 0.36);
             boat.breath = Math.min(1.0, (boat.breath || 0) + 0.42);
             boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.22);
@@ -1330,7 +1391,13 @@ window.MT = window.MT || {};
         if (boat.isDiving && boat.x >= ch.x0 && boat.x <= ch.x1) {
           var streamY = eras.getSurfaceY(boat.x, t) + ch.streamDepth;
           if (Math.abs(boat.y - streamY) < ch.streamRadius + 24) {
-            boat.vx = Math.min(st.maxSpeed + 165, Math.max(boat.vx + 420 * dt, 460));
+            if (isExpC) {
+              var rDir = Math.abs(boat.vx) > 20 ? (boat.vx > 0 ? 1 : -1) : (boat.facing || 1);
+              var rCap = Math.min(440, st.maxSpeed + 80);
+              boat.vx = clamp(boat.vx + rDir * 240 * dt, -rCap, rCap);
+            } else {
+              boat.vx = Math.min(st.maxSpeed + 165, Math.max(boat.vx + 420 * dt, 460));
+            }
             boat.diveCharge = Math.min(1.0, boat.diveCharge + 0.85 * dt);
             boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.45 * dt);
             if (!ch.boostedMsg) {
@@ -1357,7 +1424,7 @@ window.MT = window.MT || {};
                 var rDmg = Math.max(5, Math.round(10 * st.crashDamageMult));
                 boat.hull = Math.max(0, boat.hull - rDmg);
                 boat.hurtFlash = 0.85;
-                boat.vx = Math.max(120, boat.vx * 0.56);
+                boat.vx = isExpC ? (boat.vx * 0.56) : Math.max(120, boat.vx * 0.56);
                 boat.vy = -145;
                 eras.emitSplash(sp.x, spTop + 12, 16, '#cfe8ff', 48);
                 eras.addPopup(sp.x, spTop - 24, '擦撞暗礁 -' + rDmg + '（可潜海穿越）', '#ffb69c');
@@ -1383,7 +1450,8 @@ window.MT = window.MT || {};
           var bellBonus = Math.round(18 * st.starMult * (st.sonarRelicMult || 1));
           boat.runStars += bellBonus;
           boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.60);
-          boat.vy = Math.min(boat.vy, -245);
+          boat.vy = isExpC ? Math.max(-295, Math.min(boat.vy, -285)) : Math.min(boat.vy, -245);
+          if (isExpC) boat.vx = clamp(boat.vx, -190, 190);
           boat.trickAura = 1.0;
           if (window.MT.Audio && window.MT.Audio.playBellChime) window.MT.Audio.playBellChime();
           eras.emitRing(bxHit, ch.bellY, '#ffe69e');
@@ -1408,8 +1476,12 @@ window.MT = window.MT || {};
             wh.flash = 1.0;
             whaleChain += 1;
             whaleChainTimer = 4.5;
-            boat.vy = -(335 + Math.min(2, whaleChain - 1) * 40);
-            boat.vx = Math.min(st.maxSpeed + 125, Math.max(boat.vx + 78, 320));
+            boat.vy = isExpC ? -(265 + Math.min(2, whaleChain - 1) * 20) : -(335 + Math.min(2, whaleChain - 1) * 40);
+            if (isExpC) {
+              boat.vx = clamp(boat.vx + curDir * 45, -275, 275);
+            } else {
+              boat.vx = Math.min(st.maxSpeed + 125, Math.max(boat.vx + 78, 320));
+            }
             boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.48);
             boat.trickAura = 0.95;
             boat.runWhalesBounced += 1;
@@ -1446,14 +1518,17 @@ window.MT = window.MT || {};
       var fhY = eras.getSurfaceY(fh.x, t);
       if (boat.isDiving && boat.submergeDepth > 32) continue; // 潜海可从下方安全钻过准备蓄力反击
       if (boat.y >= fhY - 46 && boat.y <= fhY + 34) {
-        var canSmash = boat.breachSmashTimer > 0 || boat.feverTimer > 0 || (boat.boosting && boat.vx > 320) || boat.vx > 410;
+        var absVx = Math.abs(boat.vx);
+        var canSmash = boat.breachSmashTimer > 0 || boat.feverTimer > 0 || (boat.boosting && absVx > 240) || absVx > 360;
         if (canSmash) {
           fh.smashed = true;
           boat.runDebrisSmashed = (boat.runDebrisSmashed || 0) + 1;
           var smBonus = Math.round(16 * st.starMult * (st.sonarRelicMult || 1));
           boat.runStars += smBonus;
           boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.36);
-          boat.vx = Math.min(st.maxSpeed + 145, boat.vx + 55);
+          boat.vx = isExpC
+            ? clamp(boat.vx + curDir * 55, -(st.maxSpeed + 110), st.maxSpeed + 110)
+            : Math.min(st.maxSpeed + 145, boat.vx + 55);
           boat.trickAura = 0.96;
           spawnWoodSplinters(fh.x, fhY - 6, boat.vx);
           eras.emitSplash(fh.x, fhY, 22, '#e4f6ff', 76);
@@ -1470,7 +1545,7 @@ window.MT = window.MT || {};
           var bDmg = Math.max(4, Math.round(7 * st.crashDamageMult));
           boat.hull = Math.max(0, boat.hull - bDmg);
           boat.hurtFlash = 0.72;
-          boat.vx = Math.max(125, boat.vx * 0.62);
+          boat.vx = isExpC ? (boat.vx * 0.62) : Math.max(125, boat.vx * 0.62);
           boat.vy = -120;
           eras.emitSplash(fh.x, fhY, 14, '#d8f0ff', 42);
           eras.addPopup(fh.x, fhY - 46, '擦碰漂浮残木 -' + bDmg + '（潜海破水可直接撞碎！）', '#ffbe9c');
@@ -1506,8 +1581,11 @@ window.MT = window.MT || {};
             boat.runCloudRings = (boat.runCloudRings || 0) + 1;
             var rBonus = Math.round(14 * st.starMult * (st.cloudBonusMult || 1));
             boat.runStars += rBonus;
-            boat.vx = Math.min(st.maxSpeed + 155, boat.vx + 86 + (st.skySailLv || 0) * 18);
-            boat.vy = Math.min(boat.vy, -152 - (st.skySailLv || 0) * 14);
+            var ringDelta = isExpC ? 42 : (86 + (st.skySailLv || 0) * 18);
+            boat.vx = isExpC
+              ? clamp(boat.vx + curDir * ringDelta, -280, 280)
+              : Math.min(st.maxSpeed + 155, boat.vx + ringDelta);
+            boat.vy = isExpC ? Math.min(boat.vy, -120) : Math.min(boat.vy, -152 - (st.skySailLv || 0) * 14);
             boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.42);
             if (st.cloudDoubleJump) boat.cloudJumpReady = true;
             boat.trickAura = 0.96;
@@ -1552,6 +1630,12 @@ window.MT = window.MT || {};
         }
         if (isNew && typeof window.MT.onCodexDiscover === 'function') {
           window.MT.onCodexDiscover({ kind: 'relic', id: rel.id, name: rel.name, snapshot: relSnap });
+        }
+        if (window.MT.Shop && window.MT.Shop.checkAndGrantRelicMilestone) {
+          var mRes = window.MT.Shop.checkAndGrantRelicMilestone('moon_sea');
+          if (mRes && typeof window.MT.onRelicMilestone === 'function') {
+            window.MT.onRelicMilestone(mRes);
+          }
         }
         eras.addPopup(
           rel.x, ry - 48,
@@ -1612,52 +1696,40 @@ window.MT = window.MT || {};
 
       var homeX = (window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.HOME_X) || 520;
       if (harborMoorCd > 0) harborMoorCd = Math.max(0, harborMoorCd - dt);
-      var inHarborZone = Math.abs(boat.x - homeX) < 230 && !boat.isDiving && boat.y < eras.getSurfaceY(boat.x, t) + 26;
+      var inHarborZone = Math.abs(boat.x - homeX) < 210 && !boat.isDiving && boat.y < eras.getSurfaceY(boat.x, t) + 26;
       boat.inHarborZone = inHarborZone;
-      if (inHarborZone && harborMoorCd <= 0 && Math.abs(boat.vx) < 75) {
-        harborMoorProg = Math.min(1.0, harborMoorProg + dt / 1.25);
-        if (harborMoorProg >= 1.0) {
-          harborMoorProg = 0;
-          harborMoorCd = 3.2;
-          if (typeof onLevelEvent === 'function') {
-            onLevelEvent('harbor_moor', { x: boat.x });
-          }
-        }
-      } else {
-        harborMoorProg = Math.max(0, harborMoorProg - dt * 1.8);
+      // 取消容易误触的“慢停自动弹窗”，港湾内自动修船补气，仅按 E 或点右上按钮主动打开船坞！
+      if (inHarborZone) {
+        boat.hull = Math.min(boat.maxHull, boat.hull + 18 * dt);
+        boat.fuel = Math.min(window.MT.Config.SURF.MAX_FUEL, boat.fuel + 0.65 * dt);
+        boat.breath = 1.0;
       }
-      boat.harborMoorProg = harborMoorProg;
+      harborMoorProg = 0;
+      boat.harborMoorProg = 0;
 
       if (activeSonarCd > 0) activeSonarCd = Math.max(0, activeSonarCd - dt);
+      if ((boat.shrineGuideTimer || 0) > 0) boat.shrineGuideTimer = Math.max(0, boat.shrineGuideTimer - dt);
       if (boundHintCd > 0) boundHintCd = Math.max(0, boundHintCd - dt);
       if (eastPortalCd > 0) eastPortalCd = Math.max(0, eastPortalCd - dt);
 
-      // 东端「星潮跨海洋流门」（x=9640）：唤醒全 3 座沉海共鸣碑（或已解锁冰海）后开启，慢停或按 E 直抵第 2 海域《霜穹冰海》！
+      // 东端「星潮跨海洋流门」（x=9640）：唤醒全 3 座共鸣碑后开启，主动按 E 或点右上按钮启航《霜穹冰海》！
       var frostOpen = !!((window.MT.Shop && window.MT.Shop.isFrostUnlocked && window.MT.Shop.isFrostUnlocked())
         || (window.MT.Shrines && window.MT.Shrines.isHarborIlluminated && window.MT.Shrines.isHarborIlluminated()));
-      var nearEastGate = Math.abs(boat.x - 9640) < 125;
+      var nearEastGate = Math.abs(boat.x - 9640) < 155;
       boat.inPortalZone = (frostOpen && nearEastGate) ? 'frost_sea' : null;
-      if (frostOpen && nearEastGate && eastPortalCd <= 0 && Math.abs(boat.vx) < 95) {
-        eastPortalProg = Math.min(1.0, eastPortalProg + dt / 0.95);
-        if (eastPortalProg >= 1.0) {
-          eastPortalProg = 0;
-          eastPortalCd = 3.5;
-          if (typeof onLevelEvent === 'function') {
-            onLevelEvent('realm_transit', { targetRealm: 'frost_sea', spawnX: 540 });
-          }
-        }
-      } else {
-        eastPortalProg = Math.max(0, eastPortalProg - dt * 1.8);
-      }
-      boat.portalProg = eastPortalProg;
+      eastPortalProg = 0;
+      boat.portalProg = 0;
 
       var wcLim = window.MT.Config.WORLD_CYCLE || { MIN_X: 160, MAX_X: 9840 };
-      if (boat.x >= wcLim.MAX_X - 35 && boat.facing > 0 && boundHintCd <= 0) {
-        boundHintCd = 6.0;
+      if (boat.x >= wcLim.MAX_X - 65 && boat.facing > 0 && boundHintCd <= 0) {
+        boundHintCd = 5.5;
+        var awakeNow = (window.MT.Shrines && window.MT.Shrines.getAwakenedCount) ? window.MT.Shrines.getAwakenedCount() : 0;
         eras.addPopup(
-          boat.x - 55,
+          boat.x - 60,
           boat.y - 52,
-          frostOpen ? '◈ 星潮跨海航门已开启 · 靠近拱门按 E 驶往《霜穹冰海》' : '◈ 远海石门尚未苏醒 · 唤醒 3 座沉海共鸣碑即可开启航道',
+          frostOpen
+            ? '◈ 星潮航门已开启 · 按 E 启航第 2 海域《霜穹冰海》'
+            : ('◈ 远海石门尚待苏醒（古碑 ' + awakeNow + '/3）· 点左上「❖」或按 G 查看 3 座古碑位置与解法'),
           '#d4f6ff'
         );
       } else if (boat.x <= wcLim.MIN_X + 35 && boat.facing < 0 && boundHintCd <= 0) {
@@ -1675,14 +1747,8 @@ window.MT = window.MT || {};
           wCand = { id: 'wonder_boil', name: '沸海沉陨' };
         } else if ((seaPhase.ashSea || 0) > 0.55 && (boat.isDiving || boat.inAbyss)) {
           wCand = { id: 'wonder_ash', name: '尘幕灰海' };
-        } else if ((seaPhase.dawn || 0) > 0.55 && !boat.isDiving) {
+        } else if ((seaPhase.dawn || 0) > 0.45 && (!boat.isDiving || (boat.submergeDepth || 0) < 95)) {
           wCand = { id: 'wonder_dawn', name: '破晓晨海' };
-          // 自然完整见证破晓时，永久获赠「潮汐怀表」（可自由拨动天象时轮！）
-          if (window.MT.Shop.unlockTimeWatch && window.MT.Shop.unlockTimeWatch()) {
-            if (typeof onLevelEvent === 'function') {
-              onLevelEvent('time_watch_unlocked', {});
-            }
-          }
         }
         if (wCand && window.MT.Shop.discoverWonder(wCand.id)) {
           var wSnapUrl = (window.MT.Snapshot && window.MT.Snapshot.captureFromLiveCanvas)
@@ -3116,7 +3182,7 @@ window.MT = window.MT || {};
           ctx.fillStyle = '#d4fff6';
           ctx.font = '500 12px "PingFang SC", "Microsoft YaHei", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(pp2 > 0.08 ? '正在穿越星潮航门…' : '慢停或按 E 启航「霜穹冰海」', bPortal.x, bPortal.y - 92);
+          ctx.fillText('按 E 或点右上「✦ 启航冰海」', bPortal.x, bPortal.y - 92);
           if (pp2 > 0.02) {
             ctx.strokeStyle = '#9efce8';
             ctx.lineWidth = 3.2;
@@ -3547,7 +3613,7 @@ window.MT = window.MT || {};
             ctx.fillStyle = 'rgba(255, 244, 214, 0.92)';
             ctx.font = '500 11.5px "PingFang SC", "Microsoft YaHei", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(moorP > 0.08 ? '正在系缆入港…' : '慢停或按 E 泊港整备', bxH, byH - 16);
+            ctx.fillText('按 E 或点右上「⚓ 泊港整备」', bxH, byH - 16);
 
             if (moorP > 0.02) {
               ctx.strokeStyle = 'rgba(255, 232, 168, 0.24)';
@@ -4145,6 +4211,49 @@ window.MT = window.MT || {};
       }
     }
 
+    // === v13.2 未唤醒共鸣碑方向信标（按 Q 声呐显示 7s，集齐 5/5 遗物常驻显示，彻底解决找不到古碑！）===
+    if (boat && window.MT.Config && window.MT.Config.EXPLORE_MODE && window.MT.Shrines && window.MT.Shrines.getShrineListForCompass) {
+      var showGuideBeacon = (boat.shrineGuideTimer || 0) > 0.05 || (boat.stats && boat.stats.hasMoonRelicBlessing);
+      if (showGuideBeacon) {
+        var sList = window.MT.Shrines.getShrineListForCompass();
+        var bestSh = null, bestShD = 99999, bestShDir = 1;
+        for (var si = 0; si < sList.length; si++) {
+          if (sList[si].awake) continue;
+          var sdx = sList[si].x - boat.x;
+          var sadx = Math.abs(sdx);
+          if (sadx > 170 && sadx < bestShD) {
+            bestShD = sadx;
+            bestShDir = sdx >= 0 ? 1 : -1;
+            bestSh = sList[si];
+          }
+        }
+        if (bestSh) {
+          var sDistM = Math.max(1, Math.round(bestShD / 14));
+          var bxS = bestShDir >= 0 ? (W - 96) : 96;
+          var byS = H * 0.44;
+          var sPulse = 0.78 + 0.22 * Math.sin(t * 4.2);
+          ctx.save();
+          ctx.globalAlpha = 0.90 * sPulse;
+          ctx.strokeStyle = 'rgba(255, 236, 168, 0.88)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(bxS, byS, 14, 0, Math.PI * 2); ctx.stroke();
+
+          ctx.fillStyle = '#fff5cf';
+          ctx.font = '600 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('❖ ' + bestSh.name, bxS, byS - 20);
+          ctx.fillText(sDistM + 'm', bxS, byS + 28);
+
+          ctx.beginPath();
+          ctx.moveTo(bxS - bestShDir * 3, byS - 5);
+          ctx.lineTo(bxS + bestShDir * 5, byS);
+          ctx.lineTo(bxS - bestShDir * 3, byS + 5);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
     // 深渊水压区柔和感知边晕（未装深潜鱼鳍潜至最深海床时浮现深蓝压迫微晕）
     if (boat && (boat.deepPressure || 0) > 0.12) {
       var dp = boat.deepPressure;
@@ -4183,10 +4292,15 @@ window.MT = window.MT || {};
     id: 'moon_sea',
     // v12 Step 2：Q 版小潜艇主动声呐共振（Q 键 / 触屏微键触发，与全海域生态、洞窟、钟楼、鲸群音乐回响并可自动抓拍实景邮票！）
     triggerActiveSonar: function (boat, eras, onLevelEvent) {
-      if (!boat || !eras || activeSonarCd > 0) return false;
+      if (!boat || !eras) return false;
+      var inDuet = !!(window.MT.Shrines && window.MT.Shrines.isDuetActiveNear && window.MT.Shrines.isDuetActiveNear(boat.x));
+      if (activeSonarCd > 0) {
+        // 晶洞二重唱节拍期间放行 Q 键回应（仅保留 0.35s 防抖），让 Lv.0 声呐也能零阻力完成三拍合拍！
+        if (!inDuet || (activeSonarMaxCd - activeSonarCd) < 0.35) return false;
+      }
       var st = boat.stats || { tideSonarLv: 0, starMult: 1 };
       var sLv = st.tideSonarLv || 0;
-      activeSonarMaxCd = Math.max(1.35, 2.45 - sLv * 0.35);
+      activeSonarMaxCd = inDuet ? 0.55 : Math.max(1.35, 2.45 - sLv * 0.35);
       activeSonarCd = activeSonarMaxCd;
       boat.activeSonarCdFrac = 1.0;
 
@@ -4212,9 +4326,14 @@ window.MT = window.MT || {};
         window.MT.Abyss.triggerSonarReveal();
       }
 
+      boat.shrineGuideTimer = 7.0;
       // 0. 沉海月潮共鸣碑唤醒与港湾蓝鲸共鸣！
       if (window.MT.Shrines && window.MT.Shrines.onActiveSonar) {
         window.MT.Shrines.onActiveSonar(boat.x, boat.y, range, boat, eras, onLevelEvent);
+      }
+      // 0b. 各幕专属动态事件声呐交互（蓝眼泪水母烟花环 / 灰海盲探埋藏点！）
+      if (window.MT.PhaseEvents && window.MT.PhaseEvents.onActiveSonar) {
+        window.MT.PhaseEvents.onActiveSonar(boat.x, boat.y, range, boat, eras, onLevelEvent);
       }
 
       // 1. 洞窟岩壁回声照亮 & 沉钟/月核母晶音乐共振

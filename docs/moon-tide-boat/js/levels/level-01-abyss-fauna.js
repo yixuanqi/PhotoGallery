@@ -12,6 +12,7 @@ window.MT.AbyssFauna = (function () {
   var echoRings = []; // 鲸群与鱼群回应声呐释放的柔和光环
   var whaleSongCd = 4.5;
   var nextId = 1;
+  var wasHazardCycle = false;
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -166,7 +167,7 @@ window.MT.AbyssFauna = (function () {
     });
 
     var ventSpecs = isExp ? [
-      { x: 2060, h: 86,  plumeH: 225, phase: 0.3 },
+      { x: 1660, h: 86,  plumeH: 225, phase: 0.3 },
       { x: 3780, h: 98,  plumeH: 240, phase: 1.5 },
       { x: 4920, h: 108, plumeH: 255, phase: 2.4 },
       { x: 6680, h: 112, plumeH: 260, phase: 0.9 },
@@ -302,7 +303,7 @@ window.MT.AbyssFauna = (function () {
             var sB = Math.round(12 * sm);
             boat.runStars += sB;
             boat.breath = Math.min(1.0, (boat.breath || 0) + 0.16);
-            if (eras && eras.addPopup) eras.addPopup(sc.x, sc.y - 46, '✦ 银鱼流光伴游! +' + sB + '✦', '#d4faff');
+            if (eras && eras.addPopup) eras.addPopup(sc.x, sc.y - 42, '+' + sB + '✦', '#d4faff');
           }
           tryDiscoverFauna('fauna_sardine', '银光沙丁鱼群', boat, onLevelEvent, sc.x, sc.y);
         }
@@ -449,15 +450,21 @@ window.MT.AbyssFauna = (function () {
         tryDiscoverFauna('fauna_sardine', '银光沙丁鱼群', boat, onLevelEvent);
       }
       if (inSub && nearSchool && sc.boostCd <= 0) {
-        sc.boostCd = 2.8;
+        sc.boostCd = sc.followTimer > 0 ? 7.5 : 4.5;
         sc.shimmer = 1.0;
-        boat.vx = Math.min((st.maxSpeed || 560) + 120, boat.vx + 72);
+        if (isExpU) {
+          var sDir = Math.abs(boat.vx) > 15 ? (boat.vx > 0 ? 1 : -1) : (boat.facing || 1);
+          var sLim = (st.maxSpeed || 560) + 100;
+          boat.vx = clamp(boat.vx + sDir * 68, -sLim, sLim);
+        } else {
+          boat.vx = Math.min((st.maxSpeed || 560) + 120, boat.vx + 72);
+        }
         boat.breath = Math.min(1.0, (boat.breath || 0) + 0.14);
         var sStar = Math.round(10 * st.starMult);
         boat.runStars += sStar;
         boat.runSchoolsPassed = (boat.runSchoolsPassed || 0) + 1;
         if (window.MT.Audio && window.MT.Audio.playSardineShimmer) window.MT.Audio.playSardineShimmer();
-        eras.addPopup(sc.x, sc.y - 38, '✦ 银鱼群引路顺流! +' + sStar + '✦', '#ccf6ff');
+        eras.addPopup(sc.x, sc.y - 36, '+' + sStar + '✦', '#ccf6ff');
       }
 
       if (sc.resonanceTimer > 0) {
@@ -523,11 +530,20 @@ window.MT.AbyssFauna = (function () {
         if (inSub && Math.hypot(dxM, dyM) < 185) {
           tryDiscoverFauna('fauna_manta', '月影蝠鲼', boat, onLevelEvent);
         }
-        if (inSub && dxM > -165 && dxM < 65 && Math.abs(dyM) < 62) {
+        if (inSub && Math.abs(dxM) < 115 && Math.abs(dyM) < 62) {
           mt.glow = 1.0;
           boat.mantaSlipTimer = 0.55;
           var sailMult = 1 + (st.skySailLv || 0) * 0.25;
-          boat.vx = Math.min((st.maxSpeed || 560) + 140, Math.max(boat.vx + 165 * sailMult * dt, 355));
+          if (isExpU) {
+            // 双向自由探索：顺着潜艇自身当前行进方向轻柔加速，绝不强行推向右方挡路！
+            if (Math.abs(boat.vx) > 24) {
+              var mDir = boat.vx > 0 ? 1 : -1;
+              var mCap = (st.maxSpeed || 560) + 95;
+              boat.vx = clamp(boat.vx + mDir * 145 * sailMult * dt, -mCap, mCap);
+            }
+          } else {
+            boat.vx = Math.min((st.maxSpeed || 560) + 140, Math.max(boat.vx + 165 * sailMult * dt, 355));
+          }
           // 贴着蝠鲼尾流大幅减缓耗气甚至微回气！
           boat.breath = Math.min(1.0, (boat.breath || 0) + 0.14 * sailMult * dt);
           boat.fuel = Math.min(window.MT.Config.SURF.MAX_FUEL, boat.fuel + 0.22 * dt);
@@ -538,13 +554,31 @@ window.MT.AbyssFauna = (function () {
             boat.runMantaGlides = (boat.runMantaGlides || 0) + 1;
             if (window.MT.Audio && window.MT.Audio.playMantaGlide) window.MT.Audio.playMantaGlide();
             eras.emitRing(boat.x, boat.y, '#9ef4ff');
-            eras.addPopup(mt.x, mt.y - 44, '✦ 蝠鲼尾流滑翔! +' + mStar + '✦', '#c0f6ff');
+            eras.addPopup(mt.x, mt.y - 40, '+' + mStar + '✦', '#c0f6ff');
           }
         }
       }
     }
 
-    // 3. 深渊提灯鱼：暖灯诱饵博弈 + 声呐/探照灯识破 + 鱼鳍冲刺反制！
+    // 3. 深渊提灯鱼：新一轮沸海/灰海降临时，此前被击退的提灯鱼自动复位归来，绝不永久错过图鉴！
+    var inHazardNow = ecoNow.isExp && ecoNow.hazard >= 0.25;
+    if (inHazardNow && !wasHazardCycle) {
+      wasHazardCycle = true;
+      for (var ra = 0; ra < anglerFish.length; ra++) {
+        var rAf = anglerFish[ra];
+        if (rAf.state === 'banished') {
+          rAf.state = 'lurk';
+          rAf.x = rAf.baseX;
+          rAf.y = rAf.baseY;
+          rAf.exposed = 0;
+          rAf.lungeTimer = 0;
+          rAf.warnedSonar = false;
+        }
+      }
+    } else if (ecoNow.isExp && ecoNow.hazard < 0.12) {
+      wasHazardCycle = false;
+    }
+
     for (var ai = 0; ai < anglerFish.length; ai++) {
       var af = anglerFish[ai];
       af.phase += dt * 2.6;
@@ -621,7 +655,7 @@ window.MT.AbyssFauna = (function () {
           boat.hull = Math.max(0, boat.hull - aDmg);
           boat.breath = Math.max(0, (boat.breath || 0) - 0.18);
           boat.hurtFlash = 0.9;
-          boat.vx = Math.max(130, boat.vx * 0.62);
+          boat.vx = isExpU ? (boat.vx * 0.62) : Math.max(130, boat.vx * 0.62);
           eras.addPopup(boat.x, boat.y - 48, '提灯鱼伏击 -' + aDmg + '（空格冲刺可反杀！）', '#ff9e86');
           if (window.MT.Audio) window.MT.Audio.playSplash(1.2);
           if (window.MT.RenderWorld && window.MT.RenderWorld.triggerImpact) {
@@ -643,7 +677,14 @@ window.MT.AbyssFauna = (function () {
       if (ventAct > 0.32 && inSub && Math.abs(boat.x - vt.x) < 52 && boat.y < ventMouthY + 12 && boat.y > ventMouthY - effPlumeH) {
         var sailLift = (1 + (st.skySailLv || 0) * 0.22) * ventAct;
         boat.vy -= 420 * sailLift * dt;
-        boat.vx = Math.min((st.maxSpeed || 560) + 135, boat.vx + 115 * dt);
+        if (isExpU) {
+          if (Math.abs(boat.vx) > 25) {
+            var vDir = boat.vx > 0 ? 1 : -1;
+            boat.vx = clamp(boat.vx + vDir * 70 * dt, -((st.maxSpeed || 560) + 100), (st.maxSpeed || 560) + 100);
+          }
+        } else {
+          boat.vx = Math.min((st.maxSpeed || 560) + 135, boat.vx + 115 * dt);
+        }
         boat.fuel = Math.min(window.MT.Config.SURF.MAX_FUEL, boat.fuel + 0.45 * dt);
         if (vt.boostCd <= 0) {
           vt.boostCd = 2.0;
@@ -651,7 +692,7 @@ window.MT.AbyssFauna = (function () {
           boat.runStars += vStar;
           if (window.MT.Audio) window.MT.Audio.playUpdraft();
           eras.emitRing(vt.x, boat.y, '#ffd894');
-          eras.addPopup(vt.x, boat.y - 40, '✦ 热泉上升洋流! +' + vStar + '✦', '#ffe6a2');
+          eras.addPopup(vt.x, boat.y - 38, '+' + vStar + '✦', '#ffe6a2');
         }
       }
     }
@@ -689,7 +730,7 @@ window.MT.AbyssFauna = (function () {
           var kStar = Math.round(8 * st.starMult);
           boat.runStars += kStar;
           if (window.MT.Audio) window.MT.Audio.playHookCatch();
-          eras.addPopup(boat.x, boat.y - 42, '✦ 发光巨藻磷光护佑 +' + kStar + '✦', '#a8f8e8');
+          eras.addPopup(boat.x, boat.y - 38, '+' + kStar + '✦', '#a8f8e8');
         }
       }
     }
@@ -1199,10 +1240,25 @@ window.MT.AbyssFauna = (function () {
     return false;
   }
 
+  function attractByLure(lx, ly, boat, eras, onLevelEvent) {
+    summonNearestSchool(lx, ly);
+    var ecoL = getEcoState(eras);
+    for (var i = 0; i < anglerFish.length; i++) {
+      var af = anglerFish[i];
+      if (af.state === 'banished') continue;
+      if (ecoL.isExp && ecoL.hazard < 0.20) continue;
+      if (Math.hypot(af.x - lx, af.y - ly) <= 320) {
+        af.exposed = 1.0;
+        tryDiscoverFauna('fauna_angler', '深渊提灯鱼', boat, onLevelEvent, af.x, af.y);
+      }
+    }
+  }
+
   return {
     reset: reset,
     isSardineSchoolNear: isSardineSchoolNear,
     summonNearestSchool: summonNearestSchool,
+    attractByLure: attractByLure,
     onSonarSweep: onSonarSweep,
     update: update,
     drawFarBackground: drawFarBackground,

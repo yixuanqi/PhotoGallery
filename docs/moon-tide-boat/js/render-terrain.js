@@ -82,6 +82,9 @@ window.MT.RenderTerrain = (function () {
     if (window.MT.LevelEngine && window.MT.LevelEngine.drawWorldStructures) {
       window.MT.LevelEngine.drawWorldStructures(ctx, state);
     }
+    if (window.MT.PhaseEvents && window.MT.PhaseEvents.drawWorldStructures) {
+      window.MT.PhaseEvents.drawWorldStructures(ctx, state);
+    }
 
     // 5. 海面浮鲸、三纪元高速滑轨、林海藤帘、补给浮灯与星火弧
     drawWhales(eras, t, viewLeft, viewRight);
@@ -878,6 +881,19 @@ window.MT.RenderTerrain = (function () {
         ctx.restore();
       });
       ctx.restore();
+    }
+
+    // 水下各幕专属动态事件（蓝眼泪暗流/水母烟花、血月秘匣、炽金月陨、灰海盲探点、珊瑚花、极光暖流与冰潮秘宝！）
+    if ((frostMix > 0.05 || seaMix > 0.05) && window.MT.PhaseEvents && window.MT.PhaseEvents.drawUnderWater) {
+      window.MT.PhaseEvents.drawUnderWater(ctx, {
+        t: t, eb: eb, boat: boat, viewLeft: viewLeft, viewRight: viewRight, viewBottom: viewBottom
+      });
+    }
+    // 水下星潮漂流物、星辉萤饵暖光场与珊瑚气泡绽放（绘于双海域海床与浑水之上！）
+    if ((frostMix > 0.05 || seaMix > 0.05) && window.MT.Items && window.MT.Items.drawUnderWater) {
+      window.MT.Items.drawUnderWater(ctx, {
+        t: t, eb: eb, boat: boat, viewLeft: viewLeft, viewRight: viewRight, viewBottom: viewBottom
+      });
     }
 
     // B. 纪元 II 陨落火海：广域柔和熔岩底火微光（无重复巧克力豆！）

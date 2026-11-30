@@ -37,6 +37,8 @@ window.MT.Main = (function () {
     dom.starCount = document.getElementById('star-count');
     dom.relicPill = document.getElementById('relic-pill');
     dom.relicCount = document.getElementById('relic-count');
+    dom.shrinePill = document.getElementById('shrine-pill');
+    dom.shrineCount = document.getElementById('shrine-count');
     dom.comboPill = document.getElementById('combo-pill');
     dom.comboCount = document.getElementById('combo-count');
     dom.envPill = document.getElementById('env-pill');
@@ -48,7 +50,23 @@ window.MT.Main = (function () {
     dom.compassDepth = document.getElementById('compass-depth');
     dom.climaxBarWrap = document.getElementById('climax-bar-wrap');
     dom.climaxBarFill = document.getElementById('climax-bar-fill');
-    dom.btnPhaseDial = document.getElementById('btn-phase-dial');
+    dom.phaseGlyph = document.getElementById('phase-glyph');
+    dom.satchelBar = document.getElementById('satchel-bar');
+    dom.satchelSlots = [
+      document.getElementById('satchel-slot-1'),
+      document.getElementById('satchel-slot-2'),
+      document.getElementById('satchel-slot-3')
+    ];
+    dom.satchelIcos = [
+      document.getElementById('satchel-ico-1'),
+      document.getElementById('satchel-ico-2'),
+      document.getElementById('satchel-ico-3')
+    ];
+    dom.satchelCnts = [
+      document.getElementById('satchel-cnt-1'),
+      document.getElementById('satchel-cnt-2'),
+      document.getElementById('satchel-cnt-3')
+    ];
     dom.btnCodex = document.getElementById('btn-codex');
     dom.codexHudCount = document.getElementById('codex-hud-count');
     dom.codexToast = document.getElementById('codex-toast');
@@ -56,14 +74,42 @@ window.MT.Main = (function () {
     dom.codexToastText = document.getElementById('codex-toast-text');
     dom.codexScreen = document.getElementById('codex-screen');
     dom.codexTotalProg = document.getElementById('codex-total-prog');
+    dom.codexRelicBlessing = document.getElementById('codex-relic-blessing');
+    dom.codexShrineSub = document.getElementById('codex-shrine-sub');
+    dom.codexShrineGrid = document.getElementById('codex-shrine-grid');
     dom.codexRelicSub = document.getElementById('codex-relic-sub');
     dom.codexFaunaSub = document.getElementById('codex-fauna-sub');
     dom.codexWonderSub = document.getElementById('codex-wonder-sub');
     dom.codexRelicGrid = document.getElementById('codex-relic-grid');
     dom.codexFaunaGrid = document.getElementById('codex-fauna-grid');
     dom.codexWonderGrid = document.getElementById('codex-wonder-grid');
+    dom.codexTabs = document.getElementById('codex-tabs');
+    dom.codexTabShrineCnt = document.getElementById('codex-tab-shrine-cnt');
+    dom.codexTabRelicCnt = document.getElementById('codex-tab-relic-cnt');
+    dom.codexTabFaunaCnt = document.getElementById('codex-tab-fauna-cnt');
+    dom.codexTabWonderCnt = document.getElementById('codex-tab-wonder-cnt');
+    dom.codexPaneShrines = document.getElementById('codex-pane-shrines');
+    dom.codexPaneRelics = document.getElementById('codex-pane-relics');
+    dom.codexPaneFauna = document.getElementById('codex-pane-fauna');
+    dom.codexPaneWonders = document.getElementById('codex-pane-wonders');
+    dom.btnCodexTopClose = document.getElementById('btn-codex-top-close');
     dom.btnCodexClose = document.getElementById('btn-codex-close');
     dom.btnExportPoster = document.getElementById('btn-export-poster');
+
+    dom.detailModal = document.getElementById('detail-modal');
+    dom.btnDetailBack = document.getElementById('btn-detail-back');
+    dom.btnDetailClose = document.getElementById('btn-detail-close');
+    dom.detailKicker = document.getElementById('detail-kicker');
+    dom.detailHero = document.getElementById('detail-hero');
+    dom.detailTitle = document.getElementById('detail-title');
+    dom.detailBadge = document.getElementById('detail-badge');
+    dom.detailSubtitle = document.getElementById('detail-subtitle');
+    dom.detailBody = document.getElementById('detail-body');
+    dom.detailNavGroup = document.getElementById('detail-nav-group');
+    dom.btnDetailPrev = document.getElementById('btn-detail-prev');
+    dom.detailNavIdx = document.getElementById('detail-nav-idx');
+    dom.btnDetailNext = document.getElementById('btn-detail-next');
+    dom.btnDetailAction = document.getElementById('btn-detail-action');
     dom.btnSettings = document.getElementById('btn-settings');
     dom.settingsScreen = document.getElementById('settings-screen');
     dom.setMusicVol = document.getElementById('set-music-vol');
@@ -73,6 +119,7 @@ window.MT.Main = (function () {
     dom.setQualityHint = document.getElementById('set-quality-hint');
     dom.btnQualHigh = document.getElementById('btn-qual-high');
     dom.btnQualEco = document.getElementById('btn-qual-eco');
+    dom.btnSettingsTopClose = document.getElementById('btn-settings-top-close');
     dom.btnSettingsClose = document.getElementById('btn-settings-close');
     dom.btnSettingsReset = document.getElementById('btn-settings-reset');
     dom.realmTransition = document.getElementById('realm-transition');
@@ -106,8 +153,14 @@ window.MT.Main = (function () {
 
     dom.titleScreen = document.getElementById('title-screen');
     dom.titleRebirthBadge = document.getElementById('title-rebirth-badge');
+    dom.titleMenuList = document.getElementById('title-menu-list');
+    dom.titleMenuDesc = document.getElementById('title-menu-desc');
+    dom.titleCodexMeta = document.getElementById('title-codex-meta');
     dom.btnPlay = document.getElementById('btn-play');
     dom.btnPlayEndless = document.getElementById('btn-play-endless');
+    dom.btnTitleCodex = document.getElementById('btn-title-codex');
+    dom.btnReplayIntro = document.getElementById('btn-replay-intro');
+    dom.btnTitleSettings = document.getElementById('btn-title-settings');
     dom.rotateHint = document.getElementById('rotate-hint');
 
     dom.dockScreen = document.getElementById('dock-screen');
@@ -127,8 +180,16 @@ window.MT.Main = (function () {
     dom.shopEraSub = document.getElementById('shop-era-sub');
     dom.shopEraEmpty = document.getElementById('shop-era-empty');
     dom.shopEraGrid = document.getElementById('shop-era-grid');
+    dom.supplyGrid = document.getElementById('supply-grid');
     dom.commissionGrid = document.getElementById('commission-grid');
     dom.skinBar = document.getElementById('skin-bar');
+    dom.dockTabs = document.getElementById('dock-tabs');
+    dom.dockTabSupplyCnt = document.getElementById('dock-tab-supply-cnt');
+    dom.dockTabCommDot = document.getElementById('dock-tab-comm-dot');
+    dom.dockPaneUpgrades = document.getElementById('dock-pane-upgrades');
+    dom.dockPaneSupply = document.getElementById('dock-pane-supply');
+    dom.dockPaneCosmetics = document.getElementById('dock-pane-cosmetics');
+    dom.btnDockClose = document.getElementById('btn-dock-close');
     dom.btnRelaunch = document.getElementById('btn-relaunch');
     dom.btnDockEndless = document.getElementById('btn-dock-endless');
     dom.btnResetSave = document.getElementById('btn-reset-save');
@@ -383,10 +444,14 @@ window.MT.Main = (function () {
 
   function setTouchMode(flag) {
     touchMode = !!flag;
+    document.body.classList.toggle('touch-active', !!touchMode);
     if (running && !docked && touchMode) {
       dom.touchControls.classList.remove('hidden');
     } else {
       dom.touchControls.classList.add('hidden');
+    }
+    if (dom.satchelBar) {
+      dom.satchelBar.classList.toggle('hidden', !running || docked);
     }
   }
 
@@ -420,13 +485,14 @@ window.MT.Main = (function () {
       dom.waypointBar.innerHTML = '';
       var curRealm = (window.MT.Eras && window.MT.Eras.getActiveRealm) ? window.MT.Eras.getActiveRealm() : 'moon_sea';
       [
-        { id: 'moon_sea', label: '第一海域 · 月潮之海', spawnX: 520 },
-        { id: 'frost_sea', label: '第二海域 · 霜穹冰海', spawnX: 540 }
+        { id: 'moon_sea', icon: '◐', label: '第一海域 · 月潮之海', spawnX: 520, cls: 'moon-realm' },
+        { id: 'frost_sea', icon: '❄', label: '第二海域 · 霜穹冰海', spawnX: 540, cls: 'frost-realm' }
       ].forEach(function (rm) {
+        var isCur = curRealm === rm.id;
         var b = document.createElement('button');
         b.type = 'button';
-        b.className = 'waypoint-btn' + (curRealm === rm.id ? ' active' : '');
-        b.textContent = rm.label;
+        b.className = 'wp-btn waypoint-btn ' + rm.cls + (isCur ? ' selected active' : '');
+        b.innerHTML = '<span>' + rm.icon + ' ' + rm.label + '</span>' + (isCur ? '<span class="wp-now-tag">当前</span>' : '');
         b.addEventListener('click', function () {
           if (curRealm !== rm.id) {
             resumeExploreFromDock();
@@ -505,48 +571,33 @@ window.MT.Main = (function () {
     var cost = shop.getNextCost(item.id);
     var maxed = cost === null;
     var affordable = shop.canBuy(item.id);
-    var desc = maxed ? item.descs[item.maxLevel - 1] : item.descs[lv];
-    var cat = item.category || 'era';
-    var isEra = cat === 'era';
-    var isOcean = cat === 'ocean';
-    var isFresh = isEra && shop.isBlueprintFresh(item.id);
-    var recommended = item.eraReq && shop.isEraUnlocked(item.eraReq) && lv === 0;
 
     var card = document.createElement('div');
-    card.className = 'shop-item'
-      + (isFresh ? ' fresh-bp' : (recommended ? ' recommended' : ''))
-      + (isOcean && lv >= 1 ? ' ocean-active' : (isEra && lv >= 1 ? ' active-mod' : ''))
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.className = 'visual-tile'
+      + (affordable && !maxed ? ' tile-ready' : '')
+      + (maxed ? ' tile-active' : '')
       + (justBoughtId === item.id ? ' bought' : '');
 
     var pipsHtml = '';
     for (var i = 0; i < item.maxLevel; i++) {
       pipsHtml += '<i class="' + (i < lv ? 'filled' : '') + '"></i>';
     }
+    var cornerBadge = maxed
+      ? '<span class="tile-corner-badge mint">MAX</span>'
+      : (affordable ? ('<span class="tile-corner-badge gold">' + cost + '✦</span>') : ('<span class="tile-corner-badge">' + cost + '✦</span>'));
 
-    var tagClass = isOcean ? 'shop-tag ocean-tag' : (isEra ? 'shop-tag era-tag' : 'shop-tag core-tag');
-    var freshHtml = isFresh ? '<span class="fresh-pill">新图纸</span>' : '';
     card.innerHTML =
-      '<div class="shop-item-top">' +
-        '<div><span class="shop-name">' + item.name + '</span> <span class="' + tagClass + '">' + item.tag + '</span>' + freshHtml + '</div>' +
-        '<span class="shop-pips">' + pipsHtml + '</span>' +
+      '<div class="tile-visual-stage">' +
+        getShopItemSvg(item.id) +
+        cornerBadge +
       '</div>' +
-      '<div class="shop-desc">' + desc + '</div>' +
-      '<button type="button" class="shop-buy-btn' + (maxed ? ' maxed' : '') + '"' +
-        (maxed || !affordable ? ' disabled' : '') + '>' +
-        (maxed ? '已满级 Lv.' + item.maxLevel : ('升级至 Lv.' + (lv + 1) + ' · ' + cost + ' ✦')) +
-      '</button>';
+      '<div class="tile-name">' + item.name + '</div>' +
+      '<div class="tile-foot-row"><span class="tile-pips">' + pipsHtml + '</span><span>Lv.' + lv + '</span></div>';
 
-    var btn = card.querySelector('.shop-buy-btn');
-    btn.addEventListener('click', function () {
-      if (shop.buy(item.id)) {
-        window.MT.Physics.refreshStats();
-        if (item.id === 'tide_sonar' && window.MT.Audio.playSonarPing) {
-          window.MT.Audio.playSonarPing();
-        } else {
-          window.MT.Audio.playMountChord(item.id === 'rocket' || item.id === 'deep_fins' ? 'thruster' : (item.id === 'glider' || item.id === 'sky_sail' ? 'balloon' : 'lantern'), true);
-        }
-        renderShopGrid(item.id);
-      }
+    card.addEventListener('click', function () {
+      openShopItemDetail(item);
     });
     return card;
   }
@@ -566,8 +617,8 @@ window.MT.Main = (function () {
     }
     if (dom.shopEraSub) {
       dom.shopEraSub.textContent = singleSea
-        ? '深潜鱼鳍 / 高空风帆 / 潮汐声呐 · 自由搭配改变手感与外观'
-        : '随远航见闻逐步构思 · 进入对应地貌自动展开';
+        ? '深潜 · 风帆 · 声呐 · 破冰'
+        : '随远航见闻逐步构思';
     }
     dom.shopEraGrid.classList.toggle('shop-grid-ocean', singleSea);
     dom.shopEraGrid.classList.toggle('shop-grid-era', !singleSea);
@@ -658,7 +709,7 @@ window.MT.Main = (function () {
       dom.dockKicker.textContent = '暮光船坞 · 整备工坊';
       dom.dockTitle.textContent = '暂泊暮光船坞';
       dom.dockNote.textContent = window.MT.Config.SINGLE_SCENE_MODE === 'moon_sea'
-        ? '自由搭配「深潜鱼鳍」「高空风帆」与「潮汐声呐」三大海洋流派，探索四幕海域并收集全部沉海遗物。'
+        ? '星火强化潜艇 · 交付邮票换涂装'
         : (shop.getUnlockedBlueprintCount() > 0
           ? '每件生态改装件都会在对应地貌自动展开，在水面则自动收纳，保持木舟轻盈清爽。'
           : '先用沿途拾得的星火强化推进、船体与拾光星环，继续驶向海平线彼端探索未知。');
@@ -672,11 +723,12 @@ window.MT.Main = (function () {
         var shN = curR2 === 'frost_sea'
           ? ((window.MT.IceShrines && window.MT.IceShrines.getAwakenedCount) ? window.MT.IceShrines.getAwakenedCount() : (shop.getFrostShrineCount ? shop.getFrostShrineCount() : 0))
           : ((window.MT.Shrines && window.MT.Shrines.getAwakenedCount) ? window.MT.Shrines.getAwakenedCount() : (shop.getShrineCount ? shop.getShrineCount() : 0));
+        var sTot = shop.getSatchelTotalCount ? shop.getSatchelTotalCount() : 0;
         dockSum.innerHTML =
           '<span>' + (curR2 === 'frost_sea' ? '冰海古碑' : '月潮古碑') + ' <strong>' + shN + ' / 3</strong></span>' +
           '<span>博物手记 <strong>' + cpD.found + ' / ' + cpD.total + '</strong></span>' +
           '<span>沉海遗物 <strong>' + cpD.relicsFound + ' / ' + cpD.relicsTotal + '</strong></span>' +
-          '<span>潮汐怀表 <strong>' + (shop.isTimeWatchUnlocked && shop.isTimeWatchUnlocked() ? '已获赠' : '未解锁') + '</strong></span>';
+          '<span>航海行囊 <strong>' + sTot + ' / 9</strong></span>';
       }
     } else {
       dom.statDist.textContent = boat.distanceM + ' m';
@@ -699,6 +751,7 @@ window.MT.Main = (function () {
     if (dom.climaxBarWrap) dom.climaxBarWrap.classList.add('hidden');
     if (dom.stageClearScreen) dom.stageClearScreen.classList.add('hidden');
     dom.finaleScreen.classList.add('hidden');
+    if (dom.satchelBar) dom.satchelBar.classList.add('hidden');
     dom.dockScreen.classList.remove('hidden');
   }
 
@@ -804,6 +857,84 @@ window.MT.Main = (function () {
     updateHUD();
   }
 
+  function getShopItemSvg(id) {
+    var c1 = '#ffe8a4', c2 = '#9ef2ff';
+    var m = {
+      rocket:       '<path d="M5 14l4-6 10-3-3 10-6 4-2-3-3-2z" fill="none" stroke="' + c1 + '" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 18l3-3" stroke="' + c2 + '" stroke-width="1.6" stroke-linecap="round"/>',
+      hull:         '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" fill="none" stroke="' + c1 + '" stroke-width="1.6" stroke-linejoin="round"/>',
+      magnet:       '<path d="M7 5v7a5 5 0 0010 0V5" fill="none" stroke="' + c2 + '" stroke-width="2" stroke-linecap="round"/><path d="M6 6h3M15 6h3" stroke="' + c1 + '" stroke-width="2.2"/>',
+      deep_fins:    '<ellipse cx="13" cy="12" rx="7" ry="4.5" fill="none" stroke="' + c2 + '" stroke-width="1.6"/><path d="M3 9v6M6 12h-3M11 16.5h5" stroke="' + c1 + '" stroke-width="1.6" stroke-linecap="round"/>',
+      sky_sail:     '<path d="M5 17C8 8 15 5 20 7c-3 5-7 8-15 10z" fill="none" stroke="' + c1 + '" stroke-width="1.6" stroke-linejoin="round"/>',
+      tide_sonar:   '<circle cx="12" cy="12" r="2.2" fill="' + c1 + '"/><circle cx="12" cy="12" r="6" fill="none" stroke="' + c2 + '" stroke-width="1.4"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="' + c2 + '" stroke-width="1.1" stroke-dasharray="3 2"/>',
+      warm_breaker: '<path d="M14 5a7 7 0 010 14" fill="none" stroke="' + c1 + '" stroke-width="2.4" stroke-linecap="round"/><path d="M5 9l4 3-4 3M10 12h4" stroke="' + c2 + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    };
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (m[id] || m.hull) + '</svg>';
+  }
+
+  // 古碑纯图解流程图 SVG（一眼看懂解谜动作，告别大段说明文字！）
+  function getShrineDiagramSvg(kind, awake) {
+    var g = awake ? '#9efce8' : '#ffe89e';
+    var b = '#9ef2ff';
+    var dim = 'rgba(220,242,255,0.45)';
+    if (kind === 'fish_rings') {
+      return '<svg viewBox="0 0 180 56" aria-hidden="true">' +
+        '<ellipse cx="24" cy="28" rx="14" ry="8" fill="none" stroke="' + g + '" stroke-width="1.8"/>' +
+        '<circle cx="30" cy="27" r="2.2" fill="' + b + '"/>' +
+        '<path d="M44 24c4-2 8-2 12 0-4 2-8 2-12 0zm0 8c4-2 8-2 12 0-4 2-8 2-12 0z" fill="' + b + '"/>' +
+        '<path d="M62 28h16m-4-4l4 4-4 4" fill="none" stroke="' + dim + '" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<ellipse cx="94" cy="28" rx="6" ry="17" fill="none" stroke="' + b + '" stroke-width="2.2"/>' +
+        '<ellipse cx="116" cy="28" rx="6" ry="17" fill="none" stroke="' + g + '" stroke-width="2.2"/>' +
+        '<path d="M128 28h14m-4-4l4 4-4 4" fill="none" stroke="' + g + '" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M150 46V20a8 8 0 0116 0v26z" fill="none" stroke="' + g + '" stroke-width="2"/>' +
+        '<circle cx="158" cy="22" r="3" fill="' + g + '"/>' +
+        '</svg>';
+    }
+    if (kind === 'vault_motes') {
+      return '<svg viewBox="0 0 180 56" aria-hidden="true">' +
+        '<circle cx="24" cy="18" r="9" fill="none" stroke="' + g + '" stroke-width="1.8"/>' +
+        '<path d="M24 30v12m-4-4l4 4 4-4" fill="none" stroke="' + g + '" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M42 28h12" stroke="' + dim + '" stroke-width="1.4" stroke-dasharray="3 3"/>' +
+        '<circle cx="68" cy="20" r="4" fill="' + g + '"/><circle cx="82" cy="34" r="4" fill="' + g + '"/><circle cx="96" cy="20" r="4" fill="' + g + '"/>' +
+        '<path d="M108 28h26m-5-4l5 4-5 4" fill="none" stroke="' + b + '" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<path d="M148 46V20a8 8 0 0116 0v26z" fill="none" stroke="' + g + '" stroke-width="2"/>' +
+        '<circle cx="156" cy="22" r="2.6" fill="' + g + '"/><circle cx="156" cy="30" r="2.2" fill="' + g + '"/><circle cx="156" cy="38" r="2.2" fill="' + g + '"/>' +
+        '</svg>';
+    }
+    if (kind === 'echo_duet') {
+      return '<svg viewBox="0 0 180 56" aria-hidden="true">' +
+        '<circle cx="38" cy="28" r="20" fill="none" stroke="' + dim + '" stroke-width="1.3" stroke-dasharray="4 3"/>' +
+        '<circle cx="38" cy="28" r="12" fill="none" stroke="' + g + '" stroke-width="2.2"/>' +
+        '<text x="38" y="32" text-anchor="middle" font-size="12" font-weight="700" fill="' + g + '">Q</text>' +
+        '<path d="M68 28h20m-4-4l4 4-4 4" fill="none" stroke="' + b + '" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<circle cx="104" cy="28" r="4" fill="' + g + '"/><circle cx="118" cy="28" r="4" fill="' + g + '"/><circle cx="132" cy="28" r="4" fill="' + g + '"/>' +
+        '<path d="M148 46V20a8 8 0 0116 0v26z" fill="none" stroke="' + g + '" stroke-width="2"/>' +
+        '<circle cx="156" cy="22" r="3" fill="' + g + '"/>' +
+        '</svg>';
+    }
+    if (kind === 'narwhal_strike') {
+      return '<svg viewBox="0 0 180 56" aria-hidden="true">' +
+        '<circle cx="24" cy="28" r="11" fill="none" stroke="' + g + '" stroke-width="1.8"/>' +
+        '<text x="24" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="' + g + '">Q</text>' +
+        '<path d="M44 28h12" stroke="' + dim + '" stroke-width="1.5"/>' +
+        '<path d="M64 31c4-8 14-10 24-6l20-3-18 6c-6 4-16 6-26 3z" fill="none" stroke="' + b + '" stroke-width="1.8"/>' +
+        '<path d="M114 28h20m-4-4l4 4-4 4" fill="none" stroke="' + g + '" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M144 46l4-24 8-8 8 8 4 24z" fill="none" stroke="' + b + '" stroke-width="1.8" stroke-dasharray="3 2"/>' +
+        '<path d="M150 46V22a6 6 0 0112 0v24z" fill="none" stroke="' + g + '" stroke-width="2"/>' +
+        '</svg>';
+    }
+    // prism_2 / prism_3
+    var pCnt = kind === 'prism_3' ? 3 : 2;
+    return '<svg viewBox="0 0 180 56" aria-hidden="true">' +
+      '<path d="M26 4v26l34 10 38-18' + (pCnt === 3 ? ' 30 12 22-8' : ' 52 4') + '" fill="none" stroke="' + b + '" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<polygon points="26,22 33,30 26,38 19,30" fill="' + g + '"/>' +
+      '<polygon points="60,32 67,40 60,48 53,40" fill="' + g + '"/>' +
+      (pCnt === 3 ? '<polygon points="98,14 105,22 98,30 91,22" fill="' + g + '"/>' : '') +
+      '<text x="60" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="' + g + '">Q转</text>' +
+      '<path d="M148 46V20a8 8 0 0116 0v26z" fill="none" stroke="' + g + '" stroke-width="2"/>' +
+      '<circle cx="156" cy="22" r="3" fill="' + g + '"/>' +
+      '</svg>';
+  }
+
   function getCodexSvg(icon, found) {
     var col = found ? '#ffe8a4' : 'rgba(182, 198, 222, 0.32)';
     var col2 = found ? '#9ef2ff' : 'rgba(156, 174, 202, 0.24)';
@@ -871,30 +1002,366 @@ window.MT.Main = (function () {
     }, 3200);
   }
 
-  function buildCodexCard(item, found, extraClass, hiddenLabel, hintPrefix) {
+  var activeDockTab = 'upgrades';
+  var activeCodexTab = 'shrines';
+  var detailState = null;
+
+  function isDetailModalOpen() {
+    return !!(dom.detailModal && !dom.detailModal.classList.contains('hidden'));
+  }
+
+  function closeDetailModal() {
+    if (!dom.detailModal) return;
+    dom.detailModal.classList.add('hidden');
+    detailState = null;
+  }
+
+  function setDockTab(tabName) {
+    activeDockTab = tabName || 'upgrades';
+    if (dom.dockTabs) {
+      var btns = dom.dockTabs.querySelectorAll('.modal-tab');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', btns[i].getAttribute('data-dock-tab') === activeDockTab);
+      }
+    }
+    if (dom.dockPaneUpgrades) dom.dockPaneUpgrades.classList.toggle('hidden', activeDockTab !== 'upgrades');
+    if (dom.dockPaneSupply) dom.dockPaneSupply.classList.toggle('hidden', activeDockTab !== 'supply');
+    if (dom.dockPaneCosmetics) dom.dockPaneCosmetics.classList.toggle('hidden', activeDockTab !== 'cosmetics');
+  }
+
+  function setCodexTab(tabName) {
+    activeCodexTab = tabName || 'shrines';
+    if (dom.codexTabs) {
+      var btns = dom.codexTabs.querySelectorAll('.modal-tab');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', btns[i].getAttribute('data-codex-tab') === activeCodexTab);
+      }
+    }
+    if (dom.codexPaneShrines) dom.codexPaneShrines.classList.toggle('hidden', activeCodexTab !== 'shrines');
+    if (dom.codexPaneRelics) dom.codexPaneRelics.classList.toggle('hidden', activeCodexTab !== 'relics');
+    if (dom.codexPaneFauna) dom.codexPaneFauna.classList.toggle('hidden', activeCodexTab !== 'fauna');
+    if (dom.codexPaneWonders) dom.codexPaneWonders.classList.toggle('hidden', activeCodexTab !== 'wonders');
+  }
+
+  function getSubSkinPreviewSvg(sk) {
+    var h0 = (sk.hull && sk.hull[0]) || '#fff3be';
+    var h1 = (sk.hull && sk.hull[1]) || '#f6ca6e';
+    var h2 = (sk.hull && sk.hull[2]) || '#db8f52';
+    var acc = sk.accent || '#e5725a';
+    var rim = sk.rim || '#e6b466';
+    var gid = 'subg_' + (sk.id || 'cream');
+    return '<svg viewBox="0 0 120 76" aria-hidden="true">' +
+      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="' + h0 + '"/><stop offset="52%" stop-color="' + h1 + '"/><stop offset="100%" stop-color="' + h2 + '"/>' +
+      '</linearGradient></defs>' +
+      '<path d="M52 24V15c0-3 3-5 6-5h5" fill="none" stroke="' + rim + '" stroke-width="2.8" stroke-linecap="round"/>' +
+      '<rect x="44" y="21" width="24" height="12" rx="6" fill="url(#' + gid + ')" stroke="' + rim + '" stroke-width="1.6"/>' +
+      '<ellipse cx="62" cy="44" rx="34" ry="18" fill="url(#' + gid + ')" stroke="' + rim + '" stroke-width="2"/>' +
+      '<path d="M32 44h60" stroke="' + acc + '" stroke-width="3.4" stroke-linecap="round" opacity="0.88"/>' +
+      '<circle cx="67" cy="42" r="7.5" fill="#18324e" stroke="' + rim + '" stroke-width="2.2"/>' +
+      '<circle cx="69" cy="40" r="2.2" fill="#e8fbff" opacity="0.85"/>' +
+      '<circle cx="48" cy="42" r="5.5" fill="#18324e" stroke="' + rim + '" stroke-width="1.8"/>' +
+      '<circle cx="49.5" cy="40.5" r="1.6" fill="#e8fbff" opacity="0.8"/>' +
+      '<circle cx="95" cy="43" r="4" fill="#fff4bd"/>' +
+      '<path d="M25 36l-8 8 8 8" fill="none" stroke="' + acc + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg>';
+  }
+
+  function renderDetailView(cfg) {
+    if (!dom.detailModal) return;
+    if (dom.detailKicker) dom.detailKicker.textContent = cfg.kicker || '详情';
+    if (dom.detailHero) {
+      dom.detailHero.className = 'detail-hero' + (cfg.heroClass ? (' ' + cfg.heroClass) : '');
+      dom.detailHero.innerHTML = cfg.heroHtml || '';
+    }
+    if (dom.detailTitle) dom.detailTitle.textContent = cfg.title || '';
+    if (dom.detailBadge) {
+      dom.detailBadge.textContent = cfg.badge || '';
+      dom.detailBadge.className = 'detail-badge' + (cfg.badgeGold ? ' gold' : '') + (cfg.badge ? '' : ' hidden');
+    }
+    if (dom.detailSubtitle) {
+      dom.detailSubtitle.textContent = cfg.subtitle || '';
+      dom.detailSubtitle.classList.toggle('hidden', !cfg.subtitle);
+    }
+    if (dom.detailBody) dom.detailBody.innerHTML = cfg.bodyHtml || '';
+
+    if (dom.btnDetailAction) {
+      if (cfg.actionLabel) {
+        dom.btnDetailAction.textContent = cfg.actionLabel;
+        dom.btnDetailAction.disabled = !!cfg.actionDisabled;
+        dom.btnDetailAction.classList.remove('hidden');
+      } else {
+        dom.btnDetailAction.classList.add('hidden');
+      }
+    }
+
+    if (dom.detailNavGroup) {
+      var hasNav = !!(detailState && detailState.navList && detailState.navList.length > 1);
+      dom.detailNavGroup.classList.toggle('hidden', !hasNav);
+      if (hasNav && dom.detailNavIdx) {
+        dom.detailNavIdx.textContent = (detailState.navIdx + 1) + ' / ' + detailState.navList.length;
+      }
+    }
+    dom.detailModal.classList.remove('hidden');
+  }
+
+  function openShopItemDetail(item) {
+    var shop = window.MT.Shop;
+    function refresh() {
+      var lv = shop.getLevel(item.id);
+      var cost = shop.getNextCost(item.id);
+      var maxed = cost === null;
+      var affordable = shop.canBuy(item.id);
+      var fullList = item.fullDescs || item.descs || [];
+      var tiersHtml = '<div class="detail-tier-list">';
+      for (var i = 0; i < item.maxLevel; i++) {
+        var cls = (i < lv) ? 'done' : (i === lv ? 'next' : '');
+        var tagT = (i < lv) ? '已装配 ✓' : (i === lv ? ('下阶 · ' + item.costs[i] + '✦') : (item.costs[i] + '✦'));
+        tiersHtml +=
+          '<div class="detail-tier ' + cls + '">' +
+            '<span class="detail-tier-lv">Lv.' + (i + 1) + ' · ' + tagT + '</span>' +
+            '<span>' + (fullList[i] || item.descs[i] || '') + '</span>' +
+          '</div>';
+      }
+      tiersHtml += '</div>';
+
+      detailState = {
+        actionHandler: function () {
+          if (shop.buy(item.id)) {
+            window.MT.Physics.refreshStats();
+            if (item.id === 'tide_sonar' && window.MT.Audio.playSonarPing) window.MT.Audio.playSonarPing();
+            else window.MT.Audio.playMountChord(item.id === 'rocket' || item.id === 'deep_fins' ? 'thruster' : (item.id === 'sky_sail' ? 'balloon' : 'lantern'), true);
+            renderShopGrid(item.id);
+            renderCommissionsAndSkins();
+            updateHUD();
+            refresh();
+          }
+        }
+      };
+
+      renderDetailView({
+        kicker: item.category === 'core' ? '船体核心强化' : '海洋流派改装',
+        heroHtml: getShopItemSvg(item.id),
+        title: item.name,
+        badge: maxed ? ('已满级 Lv.' + item.maxLevel) : ('当前 Lv.' + lv + ' / ' + item.maxLevel),
+        badgeGold: maxed || affordable,
+        subtitle: item.tag + (item.lore ? (' · ' + item.lore) : ''),
+        bodyHtml: tiersHtml,
+        actionLabel: maxed ? '已升级至满级' : ('升级至 Lv.' + (lv + 1) + ' · ' + cost + ' ✦'),
+        actionDisabled: maxed || !affordable
+      });
+    }
+    refresh();
+  }
+
+  function openSupplyItemDetail(it) {
+    var shop = window.MT.Shop;
+    function refresh() {
+      var cnt = shop.getItemCount ? shop.getItemCount(it.id) : 0;
+      var cap = it.maxCount || 3;
+      var unlocked = shop.isItemShopUnlocked ? shop.isItemShopUnlocked(it.id) : true;
+      var canBuy = shop.canBuyItem ? shop.canBuyItem(it.id) : false;
+
+      detailState = {
+        actionHandler: function () {
+          if (shop.buyItem(it.id)) {
+            if (window.MT.Audio && window.MT.Audio.playItemPickup) window.MT.Audio.playItemPickup();
+            renderShopGrid(null);
+            renderCommissionsAndSkins();
+            renderSatchelHud();
+            updateHUD();
+            refresh();
+          }
+        }
+      };
+
+      renderDetailView({
+        kicker: '航海行囊 · 快捷键 [' + it.key + ']',
+        heroHtml: getSatchelItemSvg(it.id),
+        title: it.name,
+        badge: '持有 ' + cnt + ' / ' + cap,
+        badgeGold: cnt > 0,
+        subtitle: it.desc,
+        bodyHtml:
+          '<p class="detail-lore">' + (it.detailDesc || it.desc) + '</p>' +
+          '<div class="detail-note-box"><strong>获取途径：</strong>' + (it.obtainHint || '船坞补给与海域星潮漂流物拾取。') + '</div>',
+        actionLabel: !unlocked ? '亲历一次落月后解锁' : (cnt >= cap ? '行囊已满 (' + cnt + '/' + cap + ')' : ('补给 +1 · ' + it.cost + ' ✦')),
+        actionDisabled: !canBuy
+      });
+    }
+    refresh();
+  }
+
+  function openCommissionDetail(cm) {
+    var shop = window.MT.Shop;
+    function refresh() {
+      var claimed = shop.isCommissionClaimed && shop.isCommissionClaimed(cm.id);
+      var ready = shop.isCommissionReady && shop.isCommissionReady(cm);
+      var cSnap = (shop.getSnapshot && shop.getSnapshot(cm.reqId)) || null;
+
+      detailState = {
+        actionHandler: function () {
+          if (shop.claimCommission(cm.id)) {
+            if (window.MT.Audio && window.MT.Audio.playBountyComplete) window.MT.Audio.playBountyComplete();
+            renderShopGrid(null);
+            renderCommissionsAndSkins();
+            renderSatchelHud();
+            updateHUD();
+            refresh();
+          }
+        }
+      };
+
+      renderDetailView({
+        kicker: '守望者博物委托',
+        heroClass: cSnap ? 'hero-stamp' : '',
+        heroHtml: cSnap ? ('<img src="' + cSnap + '" alt="' + cm.title + '" />') : getCodexSvg(cm.icon || 'crystal', ready || claimed),
+        title: cm.title,
+        badge: claimed ? '已交付 ✓' : (ready ? '可交付领奖!' : '待拍摄留影'),
+        badgeGold: ready || claimed,
+        subtitle: '委托报酬：' + cm.rewardLabel,
+        bodyHtml:
+          '<p class="detail-lore">' + (cm.detailDesc || cm.desc) + '</p>' +
+          '<div class="detail-note-box"><strong>验收奖励：</strong>' + cm.rewardLabel + '</div>',
+        actionLabel: claimed ? '已交付邮票 ✓' : (ready ? '交付邮票 · 领取奖励' : '尚未拍得对应实景邮票'),
+        actionDisabled: !ready || claimed
+      });
+    }
+    refresh();
+  }
+
+  function openSubSkinDetail(sk) {
+    var shop = window.MT.Shop;
+    function refresh() {
+      var unlocked = shop.isSkinUnlocked ? shop.isSkinUnlocked(sk.id) : (sk.id === 'cream');
+      var curSkin = shop.getSelectedSubSkin ? shop.getSelectedSubSkin() : 'cream';
+      var active = curSkin === sk.id;
+
+      detailState = {
+        actionHandler: function () {
+          if (unlocked && shop.selectSubSkin(sk.id)) {
+            if (window.MT.Audio) window.MT.Audio.playHookCatch();
+            renderCommissionsAndSkins();
+            refresh();
+          }
+        }
+      };
+
+      renderDetailView({
+        kicker: 'Q 版小潜艇水彩涂装',
+        heroClass: 'hero-sub',
+        heroHtml: getSubSkinPreviewSvg(sk),
+        title: sk.name,
+        badge: active ? '当前使用中' : (unlocked ? '已拥有' : '未解锁'),
+        badgeGold: active || unlocked,
+        subtitle: sk.tag || '纯净水彩机身涂装',
+        bodyHtml:
+          '<div class="detail-note-box"><strong>解锁方式：</strong>' + (sk.unlockHint || '初始自带') + '</div>' +
+          '<p class="detail-lore">更换涂装不影响任何属性，可在任意泊港整备时随时免费切换机身配色。</p>',
+        actionLabel: active ? '当前正在使用 ✓' : (unlocked ? '换上「' + sk.name + '」涂装' : '尚未解锁此涂装'),
+        actionDisabled: !unlocked || active
+      });
+    }
+    refresh();
+  }
+
+  function openShrineDetail(gList, idx, curRGuide) {
+    var shop = window.MT.Shop;
+    function showAt(i) {
+      var norm = ((i % gList.length) + gList.length) % gList.length;
+      var gd = gList[norm];
+      var isAw = curRGuide === 'frost_sea'
+        ? !!(shop && shop.hasFrostShrine && shop.hasFrostShrine(gd.id))
+        : !!(shop && shop.hasShrine && shop.hasShrine(gd.id));
+      detailState = { navList: gList, navIdx: norm, renderAt: showAt };
+
+      var steps = gd.detailSteps || [gd.how];
+      var stepHtml = '<ol class="detail-step-list">' + steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>';
+      if (gd.payoff) {
+        stepHtml += '<div class="detail-note-box"><strong>唤醒效果：</strong>' + gd.payoff + '</div>';
+      }
+
+      renderDetailView({
+        kicker: curRGuide === 'frost_sea' ? '霜穹冰海 · 共鸣古碑' : '月潮之海 · 共鸣古碑',
+        heroClass: 'hero-diagram',
+        heroHtml: getShrineDiagramSvg(gd.diagram, isAw),
+        title: gd.name,
+        badge: isAw ? '已唤醒 ✓' : '休眠中',
+        badgeGold: isAw,
+        subtitle: gd.loc + ' · ' + gd.how,
+        bodyHtml: stepHtml,
+        actionLabel: ''
+      });
+    }
+    showAt(idx);
+  }
+
+  function openCodexDetailList(entries, idx, meta) {
+    var shop = window.MT.Shop;
+    function showAt(i) {
+      var norm = ((i % entries.length) + entries.length) % entries.length;
+      var item = entries[norm];
+      var found = meta.isFound(item);
+      var snapUrl = found && shop && shop.getSnapshot ? shop.getSnapshot(item.id) : null;
+      var realmName = item.realm === 'frost_sea' ? '第二海域 · 霜穹冰海' : '第一海域 · 月潮之海';
+
+      detailState = { navList: entries, navIdx: norm, renderAt: showAt };
+
+      var heroClass = (found && snapUrl) ? 'hero-stamp' : '';
+      var heroHtml = (found && snapUrl)
+        ? ('<img src="' + snapUrl + '" alt="' + item.name + '" />')
+        : getCodexSvg(item.icon, found);
+
+      var bodyHtml = '';
+      if (found) {
+        bodyHtml += '<p class="detail-lore">' + (item.lore || '') + '</p>';
+        bodyHtml += '<div class="detail-note-box"><strong>发现方位：</strong>' + (item.hint || realmName) + '</div>';
+      } else {
+        bodyHtml += '<div class="detail-note-box"><strong>' + meta.hintPrefix + '</strong>' + (item.hint || '继续深入探索这片海域即可发现。') + '</div>';
+        bodyHtml += '<p class="detail-lore">尚未收录此条目。抵达对应海域后靠近观察或按 Q 发出主动声呐即可拍录实景水彩邮票。</p>';
+      }
+
+      renderDetailView({
+        kicker: meta.kicker + ' · ' + realmName,
+        heroClass: heroClass,
+        heroHtml: heroHtml,
+        title: found ? item.name : meta.hiddenLabel,
+        badge: found ? '已收录 ✓' : '未发现',
+        badgeGold: found,
+        subtitle: found ? (snapUrl ? '实景手绘水彩邮票 · 支持 ← → 键翻阅' : '已收录博物条目 · 亲临现场按 P 可补拍邮票') : '探索线索详情',
+        bodyHtml: bodyHtml,
+        actionLabel: ''
+      });
+    }
+    showAt(idx);
+  }
+
+  function buildCodexCard(item, found, extraClass, hiddenLabel, hintPrefix, onOpen) {
     var shop = window.MT.Shop;
     var snapUrl = found && shop && shop.getSnapshot ? shop.getSnapshot(item.id) : null;
     var card = document.createElement('div');
-    card.className = 'codex-entry' + (extraClass ? (' ' + extraClass) : '') + (found ? ' found' : '');
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.className = 'visual-tile codex-gallery-tile' + (extraClass ? (' ' + extraClass) : '') + (found ? ' tile-active' : ' tile-locked');
 
     if (found && snapUrl) {
       card.innerHTML =
-        '<div class="codex-stamp-wrap" title="点击放大赏析实景邮票">' +
-          '<img class="codex-stamp-img" src="' + snapUrl + '" alt="' + item.name + '" />' +
+        '<div class="tile-visual-stage stamp-stage">' +
+          '<img src="' + snapUrl + '" alt="' + item.name + '" />' +
+          '<span class="tile-corner-badge gold">邮票</span>' +
         '</div>' +
-        '<div class="codex-entry-title">' + item.name + '</div>' +
-        '<div class="codex-entry-body">' + item.lore + '</div>';
-      var sw = card.querySelector('.codex-stamp-wrap');
-      if (sw) {
-        sw.addEventListener('click', function () { openStampLightbox(item, snapUrl); });
-      }
+        '<div class="tile-name">' + item.name + '</div>';
     } else {
       card.innerHTML =
-        '<div class="codex-entry-head">' +
-          '<div class="codex-svg-wrap">' + getCodexSvg(item.icon, found) + '</div>' +
-          '<div class="codex-entry-title">' + (found ? item.name : hiddenLabel) + '</div>' +
+        '<div class="tile-visual-stage">' +
+          getCodexSvg(item.icon, found) +
+          (found ? '<span class="tile-corner-badge mint">已录</span>' : '<span class="tile-corner-badge">线索</span>') +
         '</div>' +
-        '<div class="codex-entry-body">' + (found ? item.lore : (hintPrefix + item.hint)) + '</div>';
+        '<div class="tile-name">' + (found ? item.name : hiddenLabel) + '</div>';
+    }
+
+    if (typeof onOpen === 'function') {
+      card.addEventListener('click', onOpen);
     }
     return card;
   }
@@ -902,48 +1369,139 @@ window.MT.Main = (function () {
   function renderCodexModal() {
     var ce = (window.MT.Config && window.MT.Config.CODEX_ENTRIES) || { relics: [], fauna: [], wonders: [] };
     var shop = window.MT.Shop;
-    var prog = shop && shop.getCodexProgress ? shop.getCodexProgress() : { found: 0, total: 14, relicsFound: 0, relicsTotal: 5, faunaFound: 0, faunaTotal: 6, wondersFound: 0, wondersTotal: 3 };
+    var prog = shop && shop.getCodexProgress ? shop.getCodexProgress() : { found: 0, total: 26, relicsFound: 0, relicsTotal: 9, faunaFound: 0, faunaTotal: 10, wondersFound: 0, wondersTotal: 7 };
 
     if (dom.codexTotalProg) dom.codexTotalProg.textContent = prog.found + ' / ' + prog.total;
-    if (dom.codexRelicSub) dom.codexRelicSub.textContent = prog.relicsFound + '/' + prog.relicsTotal + ' · 散落于海空与深渊之间';
-    if (dom.codexFaunaSub) dom.codexFaunaSub.textContent = prog.faunaFound + '/' + prog.faunaTotal + ' · 靠近观察或按 Q 声呐共振即可拍录';
-    if (dom.codexWonderSub) dom.codexWonderSub.textContent = prog.wondersFound + '/' + prog.wondersTotal + ' · 亲历落月剧变与破晓晨海自动留影';
+    if (dom.codexTabRelicCnt) dom.codexTabRelicCnt.textContent = prog.relicsFound + '/' + prog.relicsTotal;
+    if (dom.codexTabFaunaCnt) dom.codexTabFaunaCnt.textContent = prog.faunaFound + '/' + prog.faunaTotal;
+    if (dom.codexTabWonderCnt) dom.codexTabWonderCnt.textContent = prog.wondersFound + '/' + prog.wondersTotal;
+
+    if (dom.codexRelicSub) dom.codexRelicSub.textContent = prog.relicsFound + '/' + prog.relicsTotal + ' · 点击任意图卡赏析邮票或查看线索';
+    if (dom.codexFaunaSub) dom.codexFaunaSub.textContent = prog.faunaFound + '/' + prog.faunaTotal + ' · 点击任意图卡查看生态志与线索';
+    if (dom.codexWonderSub) dom.codexWonderSub.textContent = prog.wondersFound + '/' + prog.wondersTotal + ' · 点击任意图卡查看奇观与天象时机';
+
+    if (dom.codexRelicBlessing) {
+      var bMsgs = [];
+      if (shop && shop.hasMoonRelicBlessing && shop.hasMoonRelicBlessing()) {
+        bMsgs.push('✦ 月潮全遗物祝福：航速 +12% · 耗气 -18%');
+      }
+      if (shop && shop.hasFrostRelicBlessing && shop.hasFrostRelicBlessing()) {
+        bMsgs.push('✦ 冰海全遗物祝福：免疫极寒 · 已得「极光琉璃」');
+      }
+      if (bMsgs.length > 0) {
+        dom.codexRelicBlessing.textContent = bMsgs.join('　｜　');
+        dom.codexRelicBlessing.classList.remove('hidden');
+      } else {
+        dom.codexRelicBlessing.classList.add('hidden');
+      }
+    }
+
+    if (dom.codexShrineGrid) {
+      var curRGuide = (window.MT.Eras && window.MT.Eras.getActiveRealm) ? window.MT.Eras.getActiveRealm() : 'moon_sea';
+      var guidesAll = (window.MT.Config && window.MT.Config.SHRINE_GUIDES) || {};
+      var gList = guidesAll[curRGuide] || guidesAll.moon_sea || [];
+      var awakeCntG = 0;
+      dom.codexShrineGrid.innerHTML = '';
+      gList.forEach(function (gd, idxG) {
+        var isAw = curRGuide === 'frost_sea'
+          ? !!(shop && shop.hasFrostShrine && shop.hasFrostShrine(gd.id))
+          : !!(shop && shop.hasShrine && shop.hasShrine(gd.id));
+        if (isAw) awakeCntG++;
+        var scard = document.createElement('div');
+        scard.className = 'shrine-guide-card' + (isAw ? ' awake' : '');
+        scard.innerHTML =
+          '<div class="sg-head"><span>' + gd.name + '</span><span class="sg-badge">' + (isAw ? '已唤醒 ✓' : gd.loc.split('·')[0].trim()) + '</span></div>' +
+          '<div class="sg-diagram">' + getShrineDiagramSvg(gd.diagram, isAw) + '</div>' +
+          '<div class="sg-how">' + gd.how + '</div>' +
+          '<div class="sg-more-hint">点击查看详尽步骤 ›</div>';
+        scard.addEventListener('click', function () {
+          openShrineDetail(gList, idxG, curRGuide);
+        });
+        dom.codexShrineGrid.appendChild(scard);
+      });
+      if (dom.codexTabShrineCnt) dom.codexTabShrineCnt.textContent = awakeCntG + '/3';
+      if (dom.codexShrineSub) {
+        dom.codexShrineSub.textContent = awakeCntG >= 3
+          ? (curRGuide === 'frost_sea' ? '3/3 · 极光冰穹圣殿已永恒盛放' : '3/3 · 东海跨海石门已苏醒，点击图卡仍可回顾')
+          : (awakeCntG + '/3 · 点击图卡看详尽攻略，水下按 Q 指引方向');
+      }
+    }
 
     if (dom.codexRelicGrid) {
       dom.codexRelicGrid.innerHTML = '';
-      (ce.relics || []).forEach(function (item) {
-        var rKey = item.realm || 'moon_sea';
-        var found = shop && shop.hasRelic && shop.hasRelic(rKey, item.id);
-        dom.codexRelicGrid.appendChild(buildCodexCard(item, found, '', '？？？', '线索：'));
+      var relicsArr = ce.relics || [];
+      var relicMeta = {
+        kicker: '沉海遗物',
+        hiddenLabel: '未知遗物',
+        hintPrefix: '寻宝线索：',
+        isFound: function (it) { return !!(shop && shop.hasRelic && shop.hasRelic(it.realm || 'moon_sea', it.id)); }
+      };
+      relicsArr.forEach(function (item, idx) {
+        var found = relicMeta.isFound(item);
+        dom.codexRelicGrid.appendChild(buildCodexCard(item, found, '', '？？？', '线索：', function () {
+          openCodexDetailList(relicsArr, idx, relicMeta);
+        }));
       });
     }
 
     if (dom.codexFaunaGrid) {
       dom.codexFaunaGrid.innerHTML = '';
-      (ce.fauna || []).forEach(function (item) {
-        var found = shop && shop.hasFauna && shop.hasFauna(item.id);
-        dom.codexFaunaGrid.appendChild(buildCodexCard(item, found, 'fauna-entry', '未记录生灵', '栖息：'));
+      var faunaArr = ce.fauna || [];
+      var faunaMeta = {
+        kicker: '深海生态',
+        hiddenLabel: '未记录生灵',
+        hintPrefix: '栖息海域：',
+        isFound: function (it) { return !!(shop && shop.hasFauna && shop.hasFauna(it.id)); }
+      };
+      faunaArr.forEach(function (item, idx) {
+        var found = faunaMeta.isFound(item);
+        dom.codexFaunaGrid.appendChild(buildCodexCard(item, found, 'fauna-entry', '未记录生灵', '栖息：', function () {
+          openCodexDetailList(faunaArr, idx, faunaMeta);
+        }));
       });
     }
 
     if (dom.codexWonderGrid) {
       dom.codexWonderGrid.innerHTML = '';
-      (ce.wonders || []).forEach(function (item) {
-        var found = shop && shop.hasWonder && shop.hasWonder(item.id);
-        dom.codexWonderGrid.appendChild(buildCodexCard(item, found, 'wonder-entry', '未见证天象', '时机：'));
+      var wonderArr = ce.wonders || [];
+      var wonderMeta = {
+        kicker: '天象奇观',
+        hiddenLabel: '未见证天象',
+        hintPrefix: '出现时机：',
+        isFound: function (it) { return !!(shop && shop.hasWonder && shop.hasWonder(it.id)); }
+      };
+      wonderArr.forEach(function (item, idx) {
+        var found = wonderMeta.isFound(item);
+        dom.codexWonderGrid.appendChild(buildCodexCard(item, found, 'wonder-entry', '未见证天象', '时机：', function () {
+          openCodexDetailList(wonderArr, idx, wonderMeta);
+        }));
       });
     }
+
+    setCodexTab(activeCodexTab);
   }
 
   function openCodex() {
-    if (!running || docked || codexOpen) return;
+    if (docked || codexOpen) return;
+    if (!running) {
+      window.MT.Audio.init();
+      applySavedSettingsToEngine();
+      if (dom.titleScreen) {
+        dom.titleScreen.classList.remove('title-ready');
+        dom.titleScreen.classList.add('hidden');
+      }
+    }
     codexOpen = true;
     docked = true;
     input.left = false; input.right = false; input.up = false; input.down = false; input.boost = false;
     input.joyX = 0; input.joyY = 0;
     window.MT.Audio.setBoosting(false, 0);
     renderCodexModal();
+    if (dom.btnCodexClose) {
+      dom.btnCodexClose.textContent = running ? '合上手记 · 继续探索' : '合上手记 · 返回标题';
+    }
     dom.touchControls.classList.add('hidden');
+    if (dom.satchelBar) dom.satchelBar.classList.add('hidden');
     if (dom.codexScreen) dom.codexScreen.classList.remove('hidden');
     window.MT.Audio.playHookCatch();
   }
@@ -953,7 +1511,11 @@ window.MT.Main = (function () {
     codexOpen = false;
     docked = false;
     if (dom.codexScreen) dom.codexScreen.classList.add('hidden');
-    setTouchMode(touchMode);
+    if (!running) {
+      revealTitleMenu();
+    } else {
+      setTouchMode(touchMode);
+    }
     window.MT.Audio.playHookCatch();
   }
 
@@ -977,18 +1539,29 @@ window.MT.Main = (function () {
   }
 
   function openSettings() {
-    if (!running || docked || settingsOpen) return;
+    if (docked || settingsOpen) return;
+    if (!running) {
+      window.MT.Audio.init();
+      if (dom.titleScreen) {
+        dom.titleScreen.classList.remove('title-ready');
+        dom.titleScreen.classList.add('hidden');
+      }
+    }
     settingsOpen = true;
     docked = true;
     input.left = false; input.right = false; input.up = false; input.down = false; input.boost = false;
     input.joyX = 0; input.joyY = 0;
     window.MT.Audio.setBoosting(false, 0);
     applySavedSettingsToEngine();
+    if (dom.btnSettingsClose) {
+      dom.btnSettingsClose.textContent = running ? '返回海域' : '返回标题';
+    }
     if (dom.btnSettingsReset) {
       dom.btnSettingsReset.classList.remove('arming');
       dom.btnSettingsReset.textContent = '清空全部存档';
     }
     dom.touchControls.classList.add('hidden');
+    if (dom.satchelBar) dom.satchelBar.classList.add('hidden');
     if (dom.settingsScreen) dom.settingsScreen.classList.remove('hidden');
     window.MT.Audio.playHookCatch();
   }
@@ -998,43 +1571,137 @@ window.MT.Main = (function () {
     settingsOpen = false;
     docked = false;
     if (dom.settingsScreen) dom.settingsScreen.classList.add('hidden');
-    setTouchMode(touchMode);
+    if (!running) {
+      revealTitleMenu();
+    } else {
+      setTouchMode(touchMode);
+    }
     window.MT.Audio.playHookCatch();
+  }
+
+  function getSatchelItemSvg(id) {
+    var c1 = '#ffe8a4', c2 = '#9ef2ff', c3 = '#ffb8d4';
+    if (id === 'time_bottle') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path d="M9.5 4h5v3l2.8 3.6A5.5 5.5 0 0112 20a5.5 5.5 0 01-5.3-9.4L9.5 7V4z" fill="none" stroke="' + c2 + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M9.2 14.2c1.6-1 4-1 5.6 0 .4 2-1.2 3.6-2.8 3.6s-3.2-1.6-2.8-3.6z" fill="' + c1 + '" opacity="0.88"/>' +
+        '<path d="M10 3h4" stroke="' + c1 + '" stroke-width="1.8" stroke-linecap="round"/>' +
+        '</svg>';
+    }
+    if (id === 'coral_bubble') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+        '<circle cx="11" cy="13" r="6.5" fill="none" stroke="' + c3 + '" stroke-width="1.7"/>' +
+        '<circle cx="17.2" cy="7.5" r="2.6" fill="none" stroke="' + c2 + '" stroke-width="1.4"/>' +
+        '<circle cx="9.2" cy="11.2" r="1.6" fill="#ffffff" opacity="0.85"/>' +
+        '</svg>';
+    }
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="4.2" fill="' + c1 + '" opacity="0.92"/>' +
+      '<circle cx="12" cy="12" r="8.2" fill="none" stroke="' + c2 + '" stroke-width="1.3" stroke-dasharray="3 2.5"/>' +
+      '<path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2" stroke="' + c1 + '" stroke-width="1.4" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+
+  function renderSatchelHud() {
+    if (!dom.satchelBar) return;
+    dom.satchelBar.classList.toggle('hidden', !running || docked);
+    var shop = window.MT.Shop;
+    var items = (window.MT.Config && window.MT.Config.SATCHEL_ITEMS) || [];
+    var busyTime = !!(window.MT.Items && window.MT.Items.isTimelapseActive && window.MT.Items.isTimelapseActive());
+    for (var i = 0; i < 3; i++) {
+      var slot = dom.satchelSlots && dom.satchelSlots[i];
+      var cntEl = dom.satchelCnts && dom.satchelCnts[i];
+      var icoEl = dom.satchelIcos && dom.satchelIcos[i];
+      var meta = items[i];
+      if (!slot || !meta) continue;
+      if (icoEl && !icoEl.dataset.inited) {
+        icoEl.innerHTML = getSatchelItemSvg(meta.id);
+        icoEl.dataset.inited = '1';
+      }
+      var cnt = shop && shop.getItemCount ? shop.getItemCount(meta.id) : 0;
+      if (cntEl) cntEl.textContent = String(cnt);
+      slot.classList.toggle('empty', cnt <= 0);
+      slot.classList.toggle('busy', meta.id === 'time_bottle' && busyTime);
+    }
+  }
+
+  function triggerSatchelUse(itemId) {
+    if (!running || docked || !window.MT.Items || !window.MT.Items.useItem) return;
+    var boat = window.MT.Physics.getBoat();
+    if (window.MT.Items.useItem(itemId, boat, window.MT.Eras, onLevelEvent)) {
+      renderSatchelHud();
+      updateHUD();
+    }
   }
 
   function renderCommissionsAndSkins() {
     var shop = window.MT.Shop;
     var comms = (window.MT.Config && window.MT.Config.COMMISSIONS) || [];
     var skins = (window.MT.Config && window.MT.Config.SUB_SKINS) || [];
+    var sItems = (window.MT.Config && window.MT.Config.SATCHEL_ITEMS) || [];
 
+    if (dom.dockTabSupplyCnt && shop.getSatchelTotalCount) {
+      dom.dockTabSupplyCnt.textContent = shop.getSatchelTotalCount() + '/9';
+    }
+
+    if (dom.supplyGrid) {
+      dom.supplyGrid.innerHTML = '';
+      sItems.forEach(function (it) {
+        var cnt = shop.getItemCount ? shop.getItemCount(it.id) : 0;
+        var cap = it.maxCount || 3;
+        var unlocked = shop.isItemShopUnlocked ? shop.isItemShopUnlocked(it.id) : true;
+        var canBuy = shop.canBuyItem ? shop.canBuyItem(it.id) : false;
+        var card = document.createElement('div');
+        card.setAttribute('role', 'button');
+        card.tabIndex = 0;
+        card.className = 'visual-tile' + (!unlocked ? ' tile-locked' : (canBuy ? ' tile-ready' : ''));
+        var corner = !unlocked
+          ? '<span class="tile-corner-badge">待解锁</span>'
+          : (cnt >= cap ? '<span class="tile-corner-badge mint">已满</span>' : ('<span class="tile-corner-badge gold">' + it.cost + '✦</span>'));
+        card.innerHTML =
+          '<div class="tile-visual-stage">' +
+            getSatchelItemSvg(it.id) +
+            corner +
+          '</div>' +
+          '<div class="tile-name">' + it.shortName + '</div>' +
+          '<div class="tile-foot-row"><span>[' + it.key + '] 键</span><span>·</span><span>' + cnt + ' / ' + cap + '</span></div>';
+        card.addEventListener('click', function () {
+          openSupplyItemDetail(it);
+        });
+        dom.supplyGrid.appendChild(card);
+      });
+    }
+
+    var anyCommReady = false;
     if (dom.commissionGrid) {
       dom.commissionGrid.innerHTML = '';
       comms.forEach(function (cm) {
         var claimed = shop.isCommissionClaimed && shop.isCommissionClaimed(cm.id);
         var ready = shop.isCommissionReady && shop.isCommissionReady(cm);
+        if (ready && !claimed) anyCommReady = true;
+        var cSnap = (shop.getSnapshot && shop.getSnapshot(cm.reqId)) || null;
         var card = document.createElement('div');
-        card.className = 'comm-card' + (claimed ? ' claimed' : (ready ? ' ready' : ''));
+        card.setAttribute('role', 'button');
+        card.tabIndex = 0;
+        card.className = 'visual-tile' + (claimed ? ' tile-active' : (ready ? ' tile-ready' : ' tile-locked'));
+        var badgeHtml = claimed
+          ? '<span class="tile-corner-badge mint">已领 ✓</span>'
+          : (ready ? '<span class="tile-corner-badge gold">可领奖!</span>' : '<span class="tile-corner-badge">待拍</span>');
+        var stageHtml = cSnap
+          ? ('<div class="tile-visual-stage stamp-stage"><img src="' + cSnap + '" alt="' + cm.title + '" />' + badgeHtml + '</div>')
+          : ('<div class="tile-visual-stage">' + getCodexSvg(cm.icon || 'crystal', ready || claimed) + badgeHtml + '</div>');
         card.innerHTML =
-          '<div class="comm-head">' +
-            '<span class="comm-title">' + cm.title + '</span>' +
-            '<span class="comm-reward">' + cm.rewardLabel + '</span>' +
-          '</div>' +
-          '<div class="comm-desc">' + cm.desc + '</div>' +
-          '<button class="comm-btn" type="button">' + (claimed ? '已交付 ✓' : (ready ? '交付邮票领奖' : '待拍摄留影')) + '</button>';
-        var btn = card.querySelector('.comm-btn');
-        if (ready && btn) {
-          btn.addEventListener('click', function () {
-            var res = shop.claimCommission(cm.id);
-            if (res) {
-              if (window.MT.Audio && window.MT.Audio.playBountyComplete) window.MT.Audio.playBountyComplete();
-              renderShopGrid(null);
-              renderCommissionsAndSkins();
-              updateHUD();
-            }
-          });
-        }
+          stageHtml +
+          '<div class="tile-name">' + cm.title + '</div>' +
+          '<div class="tile-foot-row"><span>' + cm.rewardLabel.split('·')[0].trim() + '</span></div>';
+        card.addEventListener('click', function () {
+          openCommissionDetail(cm);
+        });
         dom.commissionGrid.appendChild(card);
       });
+    }
+    if (dom.dockTabCommDot) {
+      dom.dockTabCommDot.classList.toggle('hidden', !anyCommReady);
     }
 
     if (dom.skinBar) {
@@ -1043,24 +1710,26 @@ window.MT.Main = (function () {
       skins.forEach(function (sk) {
         var unlocked = shop.isSkinUnlocked ? shop.isSkinUnlocked(sk.id) : (sk.id === 'cream');
         var active = curSkin === sk.id;
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'skin-pill' + (unlocked ? ' unlocked' : '') + (active ? ' active' : '');
-        btn.title = unlocked ? ('切换涂装：' + sk.name) : ('未解锁：' + sk.unlockHint);
-        btn.innerHTML =
-          '<span class="skin-swatch" style="background:linear-gradient(135deg,' + sk.swatch[0] + ' 55%,' + sk.swatch[1] + ' 55%)"></span>' +
-          '<span>' + sk.name + (active ? ' · 使用中' : (unlocked ? '' : '（未解锁）')) + '</span>';
-        if (unlocked) {
-          btn.addEventListener('click', function () {
-            if (shop.selectSubSkin(sk.id)) {
-              if (window.MT.Audio) window.MT.Audio.playHookCatch();
-              renderCommissionsAndSkins();
-            }
-          });
-        }
-        dom.skinBar.appendChild(btn);
+        var card = document.createElement('div');
+        card.setAttribute('role', 'button');
+        card.tabIndex = 0;
+        card.className = 'visual-tile' + (active ? ' tile-active' : (unlocked ? '' : ' tile-locked'));
+        var badge = active
+          ? '<span class="tile-corner-badge gold">使用中</span>'
+          : (unlocked ? '<span class="tile-corner-badge mint">已拥有</span>' : '<span class="tile-corner-badge">未解锁</span>');
+        card.innerHTML =
+          '<div class="tile-visual-stage sub-preview-stage">' +
+            getSubSkinPreviewSvg(sk) +
+            badge +
+          '</div>' +
+          '<div class="tile-name">' + sk.name + '</div>';
+        card.addEventListener('click', function () {
+          openSubSkinDetail(sk);
+        });
+        dom.skinBar.appendChild(card);
       });
     }
+    setDockTab(activeDockTab);
   }
 
   // v13 Step 2：双海域丝滑跨海航门切换（保留全部船体强化、星火与博物手记存档！）
@@ -1085,6 +1754,8 @@ window.MT.Main = (function () {
       var sx = typeof spawnX === 'number' ? spawnX : 540;
       window.MT.Eras.reset(sx, 'story');
       if (window.MT.LevelEngine) window.MT.LevelEngine.reset(sx, 'story');
+      if (window.MT.Items && window.MT.Items.reset) window.MT.Items.reset(nextRealm);
+      if (window.MT.PhaseEvents && window.MT.PhaseEvents.reset) window.MT.PhaseEvents.reset(nextRealm);
       var newBoat = window.MT.Physics.reset(sx);
       newBoat.runStars = carriedStars;
       newBoat.facing = nextRealm === 'frost_sea' ? 1 : -1;
@@ -1131,7 +1802,94 @@ window.MT.Main = (function () {
     dom.finaleScreen.classList.remove('hidden');
   }
 
+  var titleMenuIdx = 0;
+
+  function getVisibleTitleMenuRows() {
+    if (!dom.titleMenuList) return [];
+    var all = dom.titleMenuList.querySelectorAll('.menu-row');
+    var list = [];
+    for (var i = 0; i < all.length; i++) {
+      if (!all[i].classList.contains('hidden')) list.push(all[i]);
+    }
+    return list;
+  }
+
+  function selectTitleMenuIndex(idx, playTick) {
+    var rows = getVisibleTitleMenuRows();
+    if (!rows.length) return;
+    var norm = ((idx % rows.length) + rows.length) % rows.length;
+    var changed = norm !== titleMenuIdx;
+    titleMenuIdx = norm;
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('is-selected', i === norm);
+    }
+    if (dom.titleMenuDesc) {
+      dom.titleMenuDesc.textContent = rows[norm].getAttribute('data-desc') || '';
+    }
+    if (playTick && changed && window.MT.Audio && window.MT.Audio.playMenuTick) {
+      window.MT.Audio.playMenuTick();
+    }
+  }
+
+  function syncTitleMenuMeta() {
+    if (dom.titleCodexMeta && window.MT.Shop && window.MT.Shop.getCodexProgress) {
+      var cpT = window.MT.Shop.getCodexProgress();
+      dom.titleCodexMeta.textContent = cpT.found + ' / ' + cpT.total;
+    }
+  }
+
+  function isTitleMenuVisible() {
+    return !running && !docked && !codexOpen && !settingsOpen && dom.titleScreen && !dom.titleScreen.classList.contains('hidden');
+  }
+
+  function revealTitleMenu() {
+    if (!dom.titleScreen || running) return;
+    if (window.MT.RenderWorld && window.MT.RenderWorld.setTitleMenuView) {
+      window.MT.RenderWorld.setTitleMenuView(true);
+    }
+    syncTitleMenuMeta();
+    updateRebirthBadges();
+    selectTitleMenuIndex(titleMenuIdx, false);
+    dom.titleScreen.classList.remove('hidden');
+    requestAnimationFrame(function () {
+      if (dom.titleScreen && !running) {
+        dom.titleScreen.classList.add('title-ready');
+      }
+    });
+  }
+
+  function playOpeningCutscene(fromReplayBtn) {
+    if (!window.MT.IntroCutscene || !window.MT.IntroCutscene.start) {
+      revealTitleMenu();
+      return;
+    }
+    if (fromReplayBtn) {
+      window.MT.Audio.init();
+      applySavedSettingsToEngine();
+    }
+    if (dom.titleScreen) {
+      dom.titleScreen.classList.remove('title-ready');
+      dom.titleScreen.classList.add('hidden');
+    }
+    if (dom.hudTop) dom.hudTop.classList.add('hidden');
+    if (dom.satchelBar) dom.satchelBar.classList.add('hidden');
+    window.MT.IntroCutscene.start({
+      onRevealMenu: function () {
+        revealTitleMenu();
+      },
+      onComplete: function () {
+        revealTitleMenu();
+      }
+    });
+  }
+
   function startRun(modeOrFlag) {
+    if (window.MT.RenderWorld && window.MT.RenderWorld.setTitleMenuView) {
+      window.MT.RenderWorld.setTitleMenuView(false);
+    }
+    if (window.MT.IntroCutscene && window.MT.IntroCutscene.cancelImmediate) {
+      window.MT.IntroCutscene.cancelImmediate();
+    }
     window.MT.Audio.init();
     applySavedSettingsToEngine();
     window.MT.Shop.clearFreshBlueprints();
@@ -1152,6 +1910,9 @@ window.MT.Main = (function () {
 
     window.MT.Eras.reset(spawnX, isEndless ? 'endless' : 'story');
     if (window.MT.LevelEngine) window.MT.LevelEngine.reset(spawnX, isEndless ? 'endless' : 'story');
+    var initRealm = window.MT.Eras.getActiveRealm ? window.MT.Eras.getActiveRealm() : 'moon_sea';
+    if (window.MT.Items && window.MT.Items.reset) window.MT.Items.reset(initRealm);
+    if (window.MT.PhaseEvents && window.MT.PhaseEvents.reset) window.MT.PhaseEvents.reset(initRealm);
     var boat = window.MT.Physics.reset(spawnX);
     window.MT.RenderWorld.snapCameraTo(boat.x, boat.y);
 
@@ -1196,6 +1957,12 @@ window.MT.Main = (function () {
     } else {
       pickNextBounty(boat, startEraNow ? startEraNow.id : 'moon_sea');
     }
+    if (window.MT.Shop && window.MT.Shop.checkAndGrantRelicMilestone) {
+      var mOld = window.MT.Shop.checkAndGrantRelicMilestone('moon_sea') || window.MT.Shop.checkAndGrantRelicMilestone('frost_sea');
+      if (mOld && typeof window.MT.onRelicMilestone === 'function') {
+        setTimeout(function () { window.MT.onRelicMilestone(mOld); }, 550);
+      }
+    }
     updateHUD();
   }
 
@@ -1206,8 +1973,8 @@ window.MT.Main = (function () {
       return;
     }
     if (window.MT.Config && window.MT.Config.EXPLORE_MODE) {
-      if (kind === 'time_watch_unlocked') {
-        showCodexToast({ kind: 'shrine', name: '获赠「潮汐怀表」· 可自由拨动天象' });
+      if (kind === 'satchel_changed') {
+        renderSatchelHud();
         updateHUD();
         return;
       }
@@ -1365,22 +2132,36 @@ window.MT.Main = (function () {
             : (boat.inHarborZone ? '暮光灯塔港' : '海面');
         }
       }
-      if (dom.btnPhaseDial) {
-        var watchOpen = shop && shop.isTimeWatchUnlocked && shop.isTimeWatchUnlocked();
-        dom.btnPhaseDial.classList.toggle('hidden', !watchOpen);
+      if (dom.phaseGlyph) {
         var fpHud = ebHud && ebHud.frostPhase;
-        if (watchOpen && fpHud) {
-          var fIcons = { polar_mist: '❄', aurora_night: '✧', ice_thaw: '☀' };
-          dom.btnPhaseDial.textContent = (fIcons[fpHud.actId] || '❄') + ' 怀表';
-        } else if (watchOpen && spHud) {
-          var icons = { twilight: '◐', biolum: '✦', storm: '◉', boil_abyss: '◈', ash_sea: '◌', kelp_abyss: '✧', dawn: '☀' };
-          var ic = icons[spHud.actId] || '⏱';
-          dom.btnPhaseDial.textContent = ic + ' 怀表';
+        if (fpHud) {
+          var fIcons = { polar_mist: '❄冰雾', aurora_night: '✧极光', ice_thaw: '☀冰潮' };
+          dom.phaseGlyph.textContent = fIcons[fpHud.actId] || '❄冰海';
+        } else if (spHud) {
+          var pIcons = { twilight: '◐暮光', biolum: '✦蓝潮', storm: '◉血月', boil_abyss: '◈沸海', ash_sea: '◌灰海', kelp_abyss: '✧回清', dawn: '☀破晓' };
+          dom.phaseGlyph.textContent = pIcons[spHud.actId] || '◐暮光';
         }
       }
+      renderSatchelHud();
+      if (dom.shrinePill && dom.shrineCount) {
+        dom.shrinePill.classList.remove('hidden');
+        var shAwNow = curRealmHud === 'frost_sea'
+          ? ((window.MT.IceShrines && window.MT.IceShrines.getAwakenedCount) ? window.MT.IceShrines.getAwakenedCount() : (shop.getFrostShrineCount ? shop.getFrostShrineCount() : 0))
+          : ((window.MT.Shrines && window.MT.Shrines.getAwakenedCount) ? window.MT.Shrines.getAwakenedCount() : (shop.getShrineCount ? shop.getShrineCount() : 0));
+        dom.shrineCount.textContent = shAwNow + '/3';
+        dom.shrinePill.classList.toggle('complete', shAwNow >= 3);
+      }
       if (dom.btnDock) {
-        dom.btnDock.textContent = boat.inHarborZone ? '⚓ 泊港整备' : '船坞整备';
-        dom.btnDock.classList.toggle('harbor-ready', !!boat.inHarborZone);
+        if (boat.inPortalZone === 'frost_sea') {
+          dom.btnDock.textContent = '✦ 启航冰海';
+          dom.btnDock.classList.add('harbor-ready');
+        } else if (boat.inPortalZone === 'moon_sea') {
+          dom.btnDock.textContent = '✦ 返航月潮';
+          dom.btnDock.classList.add('harbor-ready');
+        } else {
+          dom.btnDock.textContent = boat.inHarborZone ? '⚓ 泊港整备' : '船坞整备';
+          dom.btnDock.classList.toggle('harbor-ready', !!boat.inHarborZone);
+        }
       }
       if (dom.codexHudCount && shop && shop.getCodexProgress) {
         var cp = shop.getCodexProgress();
@@ -1482,14 +2263,131 @@ window.MT.Main = (function () {
   }
 
   function bindEvents() {
-    dom.btnPlay.addEventListener('click', function () { startRun('story'); });
-    dom.btnRelaunch.addEventListener('click', function () {
+    dom.btnPlay.addEventListener('click', function () {
+      if (window.MT.Audio && window.MT.Audio.playMenuConfirm) window.MT.Audio.playMenuConfirm();
+      startRun('story');
+    });
+    if (dom.btnTitleCodex) {
+      dom.btnTitleCodex.addEventListener('click', function () {
+        openCodex();
+      });
+    }
+    if (dom.btnReplayIntro) {
+      dom.btnReplayIntro.addEventListener('click', function () {
+        if (window.MT.Audio && window.MT.Audio.playMenuConfirm) window.MT.Audio.playMenuConfirm();
+        playOpeningCutscene(true);
+      });
+    }
+    if (dom.btnTitleSettings) {
+      dom.btnTitleSettings.addEventListener('click', function () {
+        openSettings();
+      });
+    }
+    if (dom.titleMenuList) {
+      var mRows = dom.titleMenuList.querySelectorAll('.menu-row');
+      for (var mr = 0; mr < mRows.length; mr++) {
+        (function (rowEl) {
+          rowEl.addEventListener('pointerenter', function () {
+            var vis = getVisibleTitleMenuRows();
+            var idx = vis.indexOf(rowEl);
+            if (idx >= 0) selectTitleMenuIndex(idx, true);
+          });
+          rowEl.addEventListener('focus', function () {
+            var vis = getVisibleTitleMenuRows();
+            var idx = vis.indexOf(rowEl);
+            if (idx >= 0) selectTitleMenuIndex(idx, false);
+          });
+        })(mRows[mr]);
+      }
+    }
+    if (dom.canvas) {
+      dom.canvas.addEventListener('pointerdown', function () {
+        if (!running && window.MT.IntroCutscene && window.MT.IntroCutscene.isActive && window.MT.IntroCutscene.isActive()) {
+          window.MT.Audio.init();
+          applySavedSettingsToEngine();
+          window.MT.IntroCutscene.skip();
+        }
+      });
+    }
+    function closeDockOverlay() {
       if (window.MT.Config && window.MT.Config.EXPLORE_MODE && running) {
         resumeExploreFromDock();
       } else {
         startRun('story');
       }
-    });
+    }
+
+    dom.btnRelaunch.addEventListener('click', closeDockOverlay);
+    if (dom.btnDockClose) {
+      dom.btnDockClose.addEventListener('click', closeDockOverlay);
+    }
+    if (dom.dockScreen) {
+      dom.dockScreen.addEventListener('click', function (e) {
+        if (e.target === dom.dockScreen) closeDockOverlay();
+      });
+    }
+    if (dom.btnCodexTopClose) {
+      dom.btnCodexTopClose.addEventListener('click', closeCodex);
+    }
+    if (dom.codexScreen) {
+      dom.codexScreen.addEventListener('click', function (e) {
+        if (e.target === dom.codexScreen) closeCodex();
+      });
+    }
+    if (dom.btnSettingsTopClose) {
+      dom.btnSettingsTopClose.addEventListener('click', closeSettings);
+    }
+    if (dom.settingsScreen) {
+      dom.settingsScreen.addEventListener('click', function (e) {
+        if (e.target === dom.settingsScreen) closeSettings();
+      });
+    }
+    if (dom.dockTabs) {
+      var dTabBtns = dom.dockTabs.querySelectorAll('.modal-tab');
+      for (var dti = 0; dti < dTabBtns.length; dti++) {
+        (function (tb) {
+          tb.addEventListener('click', function () {
+            if (window.MT.Audio && window.MT.Audio.playMenuTick) window.MT.Audio.playMenuTick();
+            setDockTab(tb.getAttribute('data-dock-tab'));
+          });
+        })(dTabBtns[dti]);
+      }
+    }
+    if (dom.codexTabs) {
+      var cTabBtns = dom.codexTabs.querySelectorAll('.modal-tab');
+      for (var cti = 0; cti < cTabBtns.length; cti++) {
+        (function (tb) {
+          tb.addEventListener('click', function () {
+            if (window.MT.Audio && window.MT.Audio.playMenuTick) window.MT.Audio.playMenuTick();
+            setCodexTab(tb.getAttribute('data-codex-tab'));
+          });
+        })(cTabBtns[cti]);
+      }
+    }
+    if (dom.btnDetailBack) dom.btnDetailBack.addEventListener('click', closeDetailModal);
+    if (dom.btnDetailClose) dom.btnDetailClose.addEventListener('click', closeDetailModal);
+    if (dom.detailModal) {
+      dom.detailModal.addEventListener('click', function (e) {
+        if (e.target === dom.detailModal) closeDetailModal();
+      });
+    }
+    if (dom.btnDetailPrev) {
+      dom.btnDetailPrev.addEventListener('click', function () {
+        if (detailState && detailState.renderAt) detailState.renderAt(detailState.navIdx - 1);
+      });
+    }
+    if (dom.btnDetailNext) {
+      dom.btnDetailNext.addEventListener('click', function () {
+        if (detailState && detailState.renderAt) detailState.renderAt(detailState.navIdx + 1);
+      });
+    }
+    if (dom.btnDetailAction) {
+      dom.btnDetailAction.addEventListener('click', function () {
+        if (detailState && typeof detailState.actionHandler === 'function') {
+          detailState.actionHandler();
+        }
+      });
+    }
     if (dom.btnPlayEndless) {
       dom.btnPlayEndless.addEventListener('click', function () { startRun('endless'); });
     }
@@ -1542,13 +2440,13 @@ window.MT.Main = (function () {
         startRun('story');
       });
     }
-    if (dom.btnPhaseDial) {
-      dom.btnPhaseDial.addEventListener('click', function () {
-        if (window.MT.Shop && window.MT.Shop.isTimeWatchUnlocked && !window.MT.Shop.isTimeWatchUnlocked()) return;
-        if (window.MT.Eras && window.MT.Eras.advanceWorldPhase) {
-          window.MT.Eras.advanceWorldPhase();
-          window.MT.Audio.playHookCatch();
-        }
+    if (dom.satchelSlots) {
+      dom.satchelSlots.forEach(function (slotEl) {
+        if (!slotEl) return;
+        slotEl.addEventListener('click', function () {
+          var itemId = slotEl.getAttribute('data-item');
+          if (itemId) triggerSatchelUse(itemId);
+        });
       });
     }
 
@@ -1704,8 +2602,34 @@ window.MT.Main = (function () {
       });
     }
 
+    window.MT.onRelicMilestone = function (mRes) {
+      if (!mRes) return;
+      window.MT.Physics.refreshStats();
+      if (window.MT.Audio && window.MT.Audio.playShrineAwaken) window.MT.Audio.playShrineAwaken(3);
+      showCodexToast({ kind: 'shrine', name: mRes.title + ' ' + mRes.desc });
+      updateHUD();
+    };
+
+    if (dom.relicPill) {
+      dom.relicPill.addEventListener('click', function () {
+        if (running && !docked) openCodex();
+      });
+    }
+    if (dom.shrinePill) {
+      dom.shrinePill.addEventListener('click', function () {
+        if (running && !docked) openCodex();
+      });
+    }
+
     dom.btnDock.addEventListener('click', function () {
-      if (running && !docked) openDock('manual');
+      if (!running || docked) return;
+      var bNow = window.MT.Physics.getBoat();
+      if (bNow && bNow.inPortalZone) {
+        var tgt = bNow.inPortalZone;
+        switchRealm(tgt, tgt === 'frost_sea' ? 540 : 9380);
+        return;
+      }
+      openDock(bNow && bNow.inHarborZone ? 'harbor' : 'manual');
     });
 
     dom.btnMute.addEventListener('click', function () {
@@ -1745,10 +2669,49 @@ window.MT.Main = (function () {
 
     window.addEventListener('keydown', function (e) {
       if (touchMode) setTouchMode(false);
+      if (!running && window.MT.IntroCutscene && window.MT.IntroCutscene.isActive && window.MT.IntroCutscene.isActive()) {
+        if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+          e.preventDefault();
+          window.MT.Audio.init();
+          applySavedSettingsToEngine();
+          window.MT.IntroCutscene.skip();
+        }
+        return;
+      }
       if (e.code === 'KeyG' && !e.repeat && codexOpen) { closeCodex(); return; }
-      if (e.code === 'Escape' && dom.stampLightbox && !dom.stampLightbox.classList.contains('hidden')) { closeStampLightbox(); return; }
-      if (e.code === 'Escape' && settingsOpen) { closeSettings(); return; }
-      if (e.code === 'Escape' && codexOpen) { closeCodex(); return; }
+      if (isDetailModalOpen()) {
+        if (e.code === 'Escape') { e.preventDefault(); closeDetailModal(); return; }
+        if (e.code === 'ArrowLeft' && detailState && detailState.renderAt) { e.preventDefault(); detailState.renderAt(detailState.navIdx - 1); return; }
+        if (e.code === 'ArrowRight' && detailState && detailState.renderAt) { e.preventDefault(); detailState.renderAt(detailState.navIdx + 1); return; }
+      }
+      if (e.code === 'Escape') {
+        if (dom.stampLightbox && !dom.stampLightbox.classList.contains('hidden')) { e.preventDefault(); closeStampLightbox(); return; }
+        if (settingsOpen) { e.preventDefault(); closeSettings(); return; }
+        if (codexOpen) { e.preventDefault(); closeCodex(); return; }
+        if (docked && dom.dockScreen && !dom.dockScreen.classList.contains('hidden')) { e.preventDefault(); closeDockOverlay(); return; }
+      }
+      if (isTitleMenuVisible()) {
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          e.preventDefault();
+          window.MT.Audio.init();
+          applySavedSettingsToEngine();
+          selectTitleMenuIndex(titleMenuIdx + 1, true);
+          return;
+        }
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          window.MT.Audio.init();
+          applySavedSettingsToEngine();
+          selectTitleMenuIndex(titleMenuIdx - 1, true);
+          return;
+        }
+        if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
+          e.preventDefault();
+          var vRows = getVisibleTitleMenuRows();
+          if (vRows[titleMenuIdx]) vRows[titleMenuIdx].click();
+          return;
+        }
+      }
       if (e.code === 'Escape' && running && !docked) { openSettings(); return; }
       if (!running || docked) return;
       var expK = !!(window.MT.Config && window.MT.Config.EXPLORE_MODE);
@@ -1784,12 +2747,11 @@ window.MT.Main = (function () {
           if (codexOpen) closeCodex();
           else openCodex();
         }
-        if (e.code === 'KeyT' && !e.repeat && window.MT.Eras && window.MT.Eras.advanceWorldPhase) {
-          var canDial = e.shiftKey || (window.MT.Shop && window.MT.Shop.isTimeWatchUnlocked && window.MT.Shop.isTimeWatchUnlocked());
-          if (canDial) {
-            window.MT.Eras.advanceWorldPhase();
-            window.MT.Audio.playHookCatch();
-          }
+        // 航海行囊快捷键 1 / 2 / 3（无 Shift 时使用道具；Shift+1/2 保留开发期切海域）
+        if (!e.shiftKey && !e.repeat) {
+          if (e.code === 'Digit1') triggerSatchelUse('time_bottle');
+          else if (e.code === 'Digit2') triggerSatchelUse('coral_bubble');
+          else if (e.code === 'Digit3') triggerSatchelUse('star_lure');
         }
       } else if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         e.preventDefault();
@@ -1880,14 +2842,21 @@ window.MT.Main = (function () {
         });
         eras.update(dt, boat, onEraEvent);
         if (window.MT.LevelEngine) window.MT.LevelEngine.update(dt, boat, eras, onLevelEvent);
+        if (window.MT.Items && window.MT.Items.update) window.MT.Items.update(dt, boat, eras, onLevelEvent);
+        if (window.MT.PhaseEvents && window.MT.PhaseEvents.update) window.MT.PhaseEvents.update(dt, boat, eras, onLevelEvent);
         updateContextualCoach(dt, boat, eras);
         updateBounty(boat, eras);
       }
       updateHUD();
     } else if (!running) {
-      eras.update(dt * 0.55, boat, null);
-      boat.y = eras.getSurfaceY(boat.x, eras.getTime());
-      boat.angle = Math.atan(eras.getSurfaceSlope(boat.x, eras.getTime())) * 0.8;
+      if (window.MT.IntroCutscene && window.MT.IntroCutscene.isActive && window.MT.IntroCutscene.isActive()) {
+        window.MT.IntroCutscene.update(dt);
+      } else {
+        eras.update(dt * 0.55, boat, null);
+        boat.y = eras.getSurfaceY(boat.x, eras.getTime());
+        boat.localPitch = Math.atan(eras.getSurfaceSlope(boat.x, eras.getTime())) * 0.8;
+        boat.angle = boat.localPitch;
+      }
     }
 
     var musicLv = boat.feverTimer > 0 ? 3 : (1 + Math.min(2, Math.floor(boat.trickCombo / 2)));
@@ -1918,6 +2887,7 @@ window.MT.Main = (function () {
     window.MT.Physics.reset(120);
     window.MT.RenderWorld.init(dom.canvas);
     bindEvents();
+    playOpeningCutscene(false);
     requestAnimationFrame(loop);
   }
 

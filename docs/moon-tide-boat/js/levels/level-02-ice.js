@@ -76,8 +76,8 @@ window.MT = window.MT || {};
     //    开放冰间湖位于: 0..1180, 2420..2980, 4780..5360, 7380..7960, 9420..10000
     var capSpecs = [
       { x0: 1180, x1: 1660, kind: 'thick', thick: 34, peakH: 38 },
-      { x0: 1660, x1: 1940, kind: 'thin',  thick: 16, peakH: 10 },
-      { x0: 1940, x1: 2420, kind: 'thick', thick: 36, peakH: 46 },
+      { x0: 1660, x1: 1960, kind: 'thin',  thick: 16, peakH: 10 },
+      { x0: 1960, x1: 2330, kind: 'thick', thick: 36, peakH: 46 },
 
       { x0: 2980, x1: 3700, kind: 'thick', thick: 40, peakH: 52 },
       { x0: 3700, x1: 4020, kind: 'thin',  thick: 16, peakH: 11 },
@@ -103,7 +103,7 @@ window.MT = window.MT || {};
     });
 
     // 2. 6 处海底地热暖泉绿洲（暖琥珀火山裂隙 + 温柔暖流，瞬间融化寒意与补气！）
-    var springXs = [1420, 2680, 3860, 5680, 6540, 8360];
+    var springXs = [1420, 2500, 3480, 5680, 7020, 8210];
     springXs.forEach(function (sx, idx) {
       warmSprings.push({
         id: nextId++,
@@ -198,9 +198,9 @@ window.MT = window.MT || {};
 
     // 6b. 4 枚霜穹冰海专属沉海遗物（高空冰桅 / 蓝冰拱廊 / 极光冰殿 / 暖泉崖畔）
     frostRelics = [
-      { id: 'relic_ice_compass',   name: '极光星盘',   x: 2215, yMode: 'sky',   yVal: -86, pickedThisRun: false, phase: 0.4 },
-      { id: 'relic_narwhal_tusk',  name: '螺旋冰牙笛', x: 3860, yMode: 'depth', yVal: 555, pickedThisRun: false, phase: 1.5 },
-      { id: 'relic_aurora_prism',  name: '折光寒晶核', x: 6480, yMode: 'depth', yVal: 530, pickedThisRun: false, phase: 2.7 },
+      { id: 'relic_ice_compass',   name: '极光星盘',   x: 2350, yMode: 'sky',   yVal: -72, pickedThisRun: false, phase: 0.4 },
+      { id: 'relic_narwhal_tusk',  name: '螺旋冰牙笛', x: 3800, yMode: 'depth', yVal: 560, pickedThisRun: false, phase: 1.5 },
+      { id: 'relic_aurora_prism',  name: '折光寒晶核', x: 6310, yMode: 'depth', yVal: 515, pickedThisRun: false, phase: 2.7 },
       { id: 'relic_frost_lantern', name: '雪夜守望灯', x: 8360, yMode: 'depth', yVal: 245, pickedThisRun: false, phase: 3.9 }
     ];
 
@@ -466,9 +466,10 @@ window.MT = window.MT || {};
           if (boat.vy < -185 || boat.abyssDashTimer > 0) {
             boat.inWater = false;
             boat.y = waveY - 10;
-            boat.vy = Math.min(boat.vy * 1.15, -310);
-            eras.emitSplash(boat.x, waveY, 20, '#e8fbff', 76);
-            if (window.MT.Audio && window.MT.Audio.playBreach) window.MT.Audio.playBreach(0.74);
+            boat.vy = clamp(boat.vy * 0.82, -315, -245);
+            boat.vx = clamp(boat.vx, -250, 250);
+            eras.emitSplash(boat.x, waveY, 18, '#e8fbff', 68);
+            if (window.MT.Audio && window.MT.Audio.playBreach) window.MT.Audio.playBreach(0.72);
           } else {
             boat.inWater = true;
             boat.vy *= 0.35;
@@ -544,29 +545,37 @@ window.MT = window.MT || {};
 
       var boostSurf = !!(input.boost && boat.fuel > 0.015);
       boat.boosting = boostSurf;
-      var maxSurfSpd = (boostSurf ? 380 : 255) + (st.rocketLv || 0) * 28;
-      if (boostSurf) boat.fuel = Math.max(0, boat.fuel - cfg.FUEL_BURN_RATE * 0.45 * st.burnRateMult * dt);
+      var maxSurfSpd = (boostSurf ? 330 : 245) + (st.rocketLv || 0) * 18;
+      if (boostSurf) boat.fuel = Math.max(0, boat.fuel - cfg.FUEL_BURN_RATE * 0.50 * st.burnRateMult * dt);
       else boat.fuel = Math.min(cfg.MAX_FUEL, boat.fuel + 0.38 * dt);
 
       var targetSurfVx = ix * maxSurfSpd;
-      boat.vx += (targetSurfVx - boat.vx) * Math.min(1, dt * (Math.abs(ix) > 0.05 ? 4.4 : 2.5));
+      boat.vx += (targetSurfVx - boat.vx) * Math.min(1, dt * (Math.abs(ix) > 0.05 ? 4.4 : 2.6));
 
-      if ((iy < -0.55 || rawBoostEdge) && (Math.abs(boat.vx) > 130 || boostSurf)) {
+      // 冰间湖同样仅按 W 主动跃起，空格加速稳贴海面！
+      if (iy < -0.55 && Math.abs(boat.vx) > 90) {
         boat.inWater = false;
-        boat.vy = -(280 + (boostSurf ? 60 : 0) + (st.rocketLv || 0) * 18);
-        boat.y = waveY - 13;
-        eras.emitSplash(boat.x, waveY, 12, '#e8fbff', 40);
+        boat.vy = -(225 + (st.rocketLv || 0) * 12);
+        boat.vx = clamp(boat.vx, -260, 260);
+        boat.y = waveY - 12;
+        eras.emitSplash(boat.x, waveY, 12, '#e8fbff', 36);
       } else {
         var sub = boat.y - waveY;
-        boat.vy += (-sub * 26 - boat.vy * 6.5) * dt;
+        boat.vy += (-sub * 38 - boat.vy * 8.2) * dt;
         boat.localPitch = (boat.localPitch || 0) + (clamp(slopeAngle * fTarget, -0.42, 0.42) - (boat.localPitch || 0)) * Math.min(1, dt * 8);
         boat.angle = boat.localPitch;
       }
     } else {
-      // 空中微滑翔
-      boat.vx += ix * 180 * dt;
-      boat.vy += cfg.GRAVITY * 0.85 * dt;
-      boat.vx *= Math.pow(0.92, dt);
+      // 空中克制微滑翔（严格水平限速与高度顶限，杜绝飞出很远！）
+      var maxIceAirVx = 265 + (st.rocketLv || 0) * 14;
+      boat.vx += ix * 130 * dt;
+      boat.vy += cfg.GRAVITY * 1.05 * dt;
+      boat.vx *= Math.pow(Math.abs(ix) > 0.05 ? 0.64 : 0.38, dt);
+      boat.vx = clamp(boat.vx, -maxIceAirVx, maxIceAirVx);
+      if (boat.y < -230) {
+        boat.vy += (-230 - boat.y) * 9.5 * dt;
+        if (boat.y < -265) { boat.y = -265; if (boat.vy < 0) boat.vy = 0; }
+      }
       boat.localPitch = (boat.localPitch || 0) + (clamp(boat.vy / 460, -0.52, 0.52) - (boat.localPitch || 0)) * Math.min(1, dt * 7);
       boat.angle = boat.localPitch;
       if (boat.y >= waveY - 2 && boat.vy > 0) {
@@ -602,35 +611,24 @@ window.MT = window.MT || {};
     var wantSpot = inSub ? clamp(0.42 + clamp((boat.submergeDepth - 30) / 180, 0, 0.50), 0.42, 0.94) : 0;
     boat.spotlightStrength = (boat.spotlightStrength || 0) + (wantSpot - (boat.spotlightStrength || 0)) * Math.min(1, dt * 3.2);
 
-    // 1. 西端冰港补给锚桩（x=580，与第 1 海域完全一致的慢停系缆整备手感！）
-    var inOutpost = Math.abs(boat.x - 580) < 155 && !boat.isDiving && boat.y < eras.getSurfaceY(boat.x, t) + 26;
+    // 1. 西端冰港补给锚桩（x=580）：自动温柔修船回暖，仅按 E 或点右上按钮主动进船坞！
+    var inOutpost = Math.abs(boat.x - 580) < 145 && !boat.isDiving && boat.y < eras.getSurfaceY(boat.x, t) + 26;
     boat.inHarborZone = inOutpost;
-    if (inOutpost && harborMoorCd <= 0 && Math.abs(boat.vx) < 75) {
-      harborMoorProg = Math.min(1.0, harborMoorProg + dt / 1.25);
-      if (harborMoorProg >= 1.0) {
-        harborMoorProg = 0;
-        harborMoorCd = 3.2;
-        if (typeof onLevelEvent === 'function') onLevelEvent('harbor_moor', { x: boat.x });
-      }
-    } else {
-      harborMoorProg = Math.max(0, harborMoorProg - dt * 1.8);
+    if (inOutpost) {
+      boat.hull = Math.min(boat.maxHull, boat.hull + 18 * dt);
+      boat.fuel = Math.min(window.MT.Config.SURF.MAX_FUEL, boat.fuel + 0.65 * dt);
+      boat.frostChill = Math.max(0, (boat.frostChill || 0) - 0.8 * dt);
+      boat.breath = 1.0;
     }
-    boat.harborMoorProg = harborMoorProg;
+    harborMoorProg = 0;
+    boat.harborMoorProg = 0;
 
-    // 2. 西端「星潮跨海返航门」（x=320）：驶入慢停 0.9s 或按 E 丝滑返回第 1 海域《月潮之海》！
-    var inPortal = Math.abs(boat.x - 320) < 110;
+    // 2. 西端「星潮跨海返航门」（x=320）：靠近按 E 或点右上按钮主动返航！
+    var inPortal = Math.abs(boat.x - 320) < 120;
     boat.inPortalZone = inPortal ? 'moon_sea' : null;
-    if (inPortal && portalCd <= 0 && Math.abs(boat.vx) < 95) {
-      portalProg = Math.min(1.0, portalProg + dt / 0.95);
-      if (portalProg >= 1.0) {
-        portalProg = 0;
-        portalCd = 3.5;
-        if (typeof onLevelEvent === 'function') onLevelEvent('realm_transit', { targetRealm: 'moon_sea', spawnX: 9380 });
-      }
-    } else {
-      portalProg = Math.max(0, portalProg - dt * 1.8);
-    }
-    boat.portalProg = portalProg;
+    portalProg = 0;
+    boat.portalProg = 0;
+    if ((boat.shrineGuideTimer || 0) > 0) boat.shrineGuideTimer = Math.max(0, boat.shrineGuideTimer - dt);
 
     // 3. 东端极地边界柔提示
     var wcLim = window.MT.Config.WORLD_CYCLE || { MIN_X: 160, MAX_X: 9840 };
@@ -781,6 +779,12 @@ window.MT = window.MT || {};
         if (isNew && typeof window.MT.onCodexDiscover === 'function') {
           window.MT.onCodexDiscover({ kind: 'relic', id: rl.id, name: rl.name, snapshot: snapUrl });
         }
+        if (window.MT.Shop && window.MT.Shop.checkAndGrantRelicMilestone) {
+          var fmRes = window.MT.Shop.checkAndGrantRelicMilestone('frost_sea');
+          if (fmRes && typeof window.MT.onRelicMilestone === 'function') {
+            window.MT.onRelicMilestone(fmRes);
+          }
+        }
       }
     });
 
@@ -838,10 +842,14 @@ window.MT = window.MT || {};
         ia.pocketGlow = 0.9;
       }
     });
+    boat.shrineGuideTimer = 7.0;
     // 1. 优先响应 3 座冰海共鸣碑与 2 组声呐控角冰棱镜折光解谜！
     var shrineHandled = false;
     if (window.MT.IceShrines && window.MT.IceShrines.onActiveSonar) {
       shrineHandled = !!window.MT.IceShrines.onActiveSonar(boat.x, boat.y, range, boat, eras, onLevelEvent);
+    }
+    if (window.MT.PhaseEvents && window.MT.PhaseEvents.onActiveSonar) {
+      window.MT.PhaseEvents.onActiveSonar(boat.x, boat.y, range, boat, eras, onLevelEvent);
     }
 
     // 2. 高亮周边薄冰裂纹；若未触发古碑且潜艇正下方/前方有未碎薄冰，可唤醒附近独角鲸助你撞碎薄冰！
@@ -1363,7 +1371,7 @@ window.MT = window.MT || {};
         ctx.fillStyle = 'rgba(255, 246, 220, 0.94)';
         ctx.font = '500 11.5px "PingFang SC", "Microsoft YaHei", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(moorP > 0.08 ? '正在系缆整备…' : '慢停或按 E 冰港整备', boat.x, boat.y - 96);
+        ctx.fillText('按 E 或点右上「⚓ 泊港整备」', boat.x, boat.y - 96);
         if (moorP > 0.02) {
           ctx.strokeStyle = '#ffe89c';
           ctx.lineWidth = 3.2;
@@ -1384,7 +1392,7 @@ window.MT = window.MT || {};
       ctx.fillStyle = '#d4fff6';
       ctx.font = '500 12px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(pp > 0.08 ? '正在穿越星潮航门…' : '慢停或按 E 返航「月潮之海」', boat.x, boat.y - 92);
+      ctx.fillText('按 E 或点右上「✦ 返航月潮」', boat.x, boat.y - 92);
       if (pp > 0.02) {
         ctx.strokeStyle = '#9efce8';
         ctx.lineWidth = 3.2;
@@ -1412,7 +1420,44 @@ window.MT = window.MT || {};
     ctx.restore();
   }
 
-  function drawHudOverlay() {}
+  function drawHudOverlay(ctx, state) {
+    var boat = state.boat;
+    var W = state.W, H = state.H, t = state.t;
+    if (!boat || !window.MT.IceShrines || !window.MT.IceShrines.getShrineListForCompass) return;
+    if ((boat.shrineGuideTimer || 0) <= 0.05 && !(boat.stats && boat.stats.hasFrostRelicBlessing)) return;
+
+    var list = window.MT.IceShrines.getShrineListForCompass();
+    var best = null, bestD = 99999, bestDir = 1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].awake) continue;
+      var dx = list[i].x - boat.x;
+      var adx = Math.abs(dx);
+      if (adx > 170 && adx < bestD) {
+        bestD = adx; bestDir = dx >= 0 ? 1 : -1; best = list[i];
+      }
+    }
+    if (!best) return;
+    var distM = Math.max(1, Math.round(bestD / 14));
+    var bx = bestDir >= 0 ? (W - 96) : 96;
+    var by = H * 0.44;
+    var pulse = 0.78 + 0.22 * Math.sin(t * 4.2);
+    ctx.save();
+    ctx.globalAlpha = 0.90 * pulse;
+    ctx.strokeStyle = 'rgba(156, 252, 236, 0.88)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(bx, by, 14, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#d8fff8';
+    ctx.font = '600 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('❖ ' + best.name, bx, by - 20);
+    ctx.fillText(distM + 'm', bx, by + 28);
+    ctx.beginPath();
+    ctx.moveTo(bx - bestDir * 3, by - 5);
+    ctx.lineTo(bx + bestDir * 5, by);
+    ctx.lineTo(bx - bestDir * 3, by + 5);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   function getCompassLandmarks() {
     var shList = (window.MT.IceShrines && window.MT.IceShrines.getShrineListForCompass)

@@ -14,6 +14,11 @@ window.MT.RenderWorld = (function () {
   var shakeAmp = 0;
   var zoomPunch = 0;
   var hitstopTimer = 0;
+  var titleMenuView = false;
+
+  function setTitleMenuView(flag) {
+    titleMenuView = !!flag;
+  }
 
   function addShake(amt) {
     shakeAmp = Math.min(14, Math.max(shakeAmp, amt || 0));
@@ -76,9 +81,24 @@ window.MT.RenderWorld = (function () {
     var alt = Math.max(0, -boat.y);
     var spdFactor = Math.max(0, (boat.vx - 200) / 360);
     var inFinale = eras.isFinaleActive && eras.isFinaleActive();
+    var introCam = (window.MT.IntroCutscene && window.MT.IntroCutscene.getCameraOverride)
+      ? window.MT.IntroCutscene.getCameraOverride()
+      : null;
     var targetZoom, targetCamX, targetCamY;
 
-    if (inFinale) {
+    if (introCam) {
+      camX = introCam.x;
+      camY = introCam.y;
+      camZoom = introCam.zoom;
+    } else if (titleMenuView) {
+      // 左下角起始菜单专属构图：让孤舟居中偏右、灯塔与巨月舒展于右半景，左下留出静谧海面承载菜单！
+      targetZoom = 0.94;
+      targetCamX = boat.x - Math.min(72, W * 0.055);
+      targetCamY = -10;
+      camZoom += (targetZoom - camZoom) * Math.min(1, dt * 2.2);
+      camX += (targetCamX - camX) * Math.min(1, dt * 2.6);
+      camY += (targetCamY - camY) * Math.min(1, dt * 2.6);
+    } else if (inFinale) {
       // 终章电影广角构图：左中停泊孤舟，右中巍峨新生世界树，天际舒展翡翠晨曦！
       targetZoom = Math.max(0.60, Math.min(0.76, W / 1680));
       targetCamX = eras.getFinaleX() + 145;
@@ -233,6 +253,15 @@ window.MT.RenderWorld = (function () {
       ctx.fillStyle = fVig; ctx.fillRect(0, 0, W, H);
     }
 
+    // 4b. 时沙漂流瓶全屏水彩星沙延时流转演出层
+    if (window.MT.Items && window.MT.Items.drawScreenOverlay) {
+      window.MT.Items.drawScreenOverlay(ctx, { W: W, H: H, t: t, boat: boat, eb: eb });
+    }
+    // 4c. 引擎内实时手绘水彩开篇过场遮幅与书名《月潮孤舟》浮现层
+    if (window.MT.IntroCutscene && window.MT.IntroCutscene.drawOverlay) {
+      window.MT.IntroCutscene.drawOverlay(ctx, { W: W, H: H, t: t, boat: boat, eb: eb });
+    }
+
     // 5. 冷压水彩画纸肌理（省电流畅档跳过全屏叠加节省像素填充！）
     if (!isEcoQuality()) {
       var paper = art.getPaperPattern();
@@ -251,6 +280,7 @@ window.MT.RenderWorld = (function () {
     triggerImpact: triggerImpact,
     consumeHitstop: consumeHitstop,
     snapCameraTo: snapCameraTo,
+    setTitleMenuView: setTitleMenuView,
     applyQualitySettings: resize,
     getCameraInfo: function () {
       return {

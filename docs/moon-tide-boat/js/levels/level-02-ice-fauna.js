@@ -591,9 +591,29 @@ window.MT.IceFauna = (function () {
     ctx.restore();
   }
 
+  function attractByLure(lx, ly, boat, eras, onLevelEvent) {
+    for (var i = 0; i < angelFlocks.length; i++) {
+      var fl = angelFlocks[i];
+      if (Math.hypot(fl.x - lx, fl.y - ly) < 420) {
+        fl.glow = 1.0;
+        fl.x += (lx - fl.x) * 0.22;
+        fl.baseY += (clamp(ly, 110, 340) - fl.baseY) * 0.22;
+        tryDiscoverPolarFauna('fauna_sea_angel', '冰海天使群', boat, onLevelEvent, fl.x, fl.y);
+      }
+    }
+    for (var j = 0; j < narwhals.length; j++) {
+      var nw = narwhals[j];
+      if (!nw.charge && Math.abs(nw.x - lx) < 620) {
+        nw.dir = lx >= nw.x ? 1 : -1;
+        nw.flash = 1.0;
+      }
+    }
+  }
+
   return {
     reset: reset,
     summonNarwhalStrike: summonNarwhalStrike,
+    attractByLure: attractByLure,
     isInsideTurtleSanctuary: isInsideTurtleSanctuary,
     onActiveSonar: onActiveSonar,
     update: update,

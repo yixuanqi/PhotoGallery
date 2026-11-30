@@ -255,6 +255,7 @@ window.MT.Physics = (function () {
     }
 
     function addComboAndCheckFever(amount, refreshTime) {
+      if (window.MT.Config && window.MT.Config.EXPLORE_MODE) return; // 自由探索模式禁用跑酷连技狂热
       var prevFever = boat.feverTimer > 0;
       boat.trickCombo = Math.min(6, boat.trickCombo + amount);
       boat.comboTimer = Math.max(boat.comboTimer, refreshTime || 6.5);

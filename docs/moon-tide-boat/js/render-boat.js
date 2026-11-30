@@ -38,43 +38,29 @@ window.MT.RenderBoat = (function () {
       ctx.fillStyle = fg;
       ctx.beginPath(); ctx.arc(boat.x, boat.y - 8, fRad, 0, Math.PI * 2); ctx.fill();
 
-      ctx.strokeStyle = 'rgba(255, 236, 168, ' + (0.48 * fVis) + ')';
-      ctx.lineWidth = 3.4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(boat.x - 24, boat.y - 4);
-      ctx.quadraticCurveTo(boat.x - 68, boat.y - 10 + Math.sin(t * 14) * 8, boat.x - 118, boat.y - 2 + Math.cos(t * 12) * 10);
-      ctx.stroke();
       ctx.restore();
     }
 
-    // 1b-0. 高空月雾云带滑翔银白流光托翼 + 破水撞碎冲刺水矛光环
+    // 1b-0. 高空月雾云带滑翔银白柔光晕（已移除写死向左的孤立“绳子”线条！）
     if (boat.cloudGlideFade > 0.04) {
       ctx.save();
-      ctx.globalAlpha = boat.cloudGlideFade * 0.72;
-      var cg = ctx.createRadialGradient(boat.x, boat.y - 4, 8, boat.x, boat.y - 4, 62);
-      cg.addColorStop(0, 'rgba(232, 248, 255, 0.36)');
-      cg.addColorStop(0.6, 'rgba(182, 224, 255, 0.14)');
+      ctx.globalAlpha = boat.cloudGlideFade * 0.65;
+      var cg = ctx.createRadialGradient(boat.x, boat.y - 4, 8, boat.x, boat.y - 4, 58);
+      cg.addColorStop(0, 'rgba(232, 248, 255, 0.32)');
+      cg.addColorStop(0.6, 'rgba(182, 224, 255, 0.12)');
       cg.addColorStop(1, 'rgba(182, 224, 255, 0)');
       ctx.fillStyle = cg;
-      ctx.beginPath(); ctx.arc(boat.x, boat.y - 4, 62, 0, Math.PI * 2); ctx.fill();
-
-      // 船底托举银白云气飘带
-      ctx.strokeStyle = 'rgba(244, 250, 255, 0.62)';
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(boat.x + 28, boat.y + 8);
-      ctx.quadraticCurveTo(boat.x - 16, boat.y + 18 + Math.sin(t * 10) * 4, boat.x - 94, boat.y + 12 + Math.cos(t * 8) * 6);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(boat.x, boat.y - 4, 58, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
     if (boat.breachSmashTimer > 0.04) {
       ctx.save();
       var bRatio = Math.min(1, boat.breachSmashTimer / 0.42);
+      var bFace = (window.MT.Config && window.MT.Config.EXPLORE_MODE && typeof boat.facing === 'number') ? boat.facing : 1;
       ctx.translate(boat.x, boat.y);
-      ctx.rotate(boat.angle);
+      ctx.scale(bFace, 1);
+      ctx.rotate((window.MT.Config && window.MT.Config.EXPLORE_MODE) ? (boat.localPitch || 0) : boat.angle);
       ctx.strokeStyle = 'rgba(218, 250, 255, ' + (0.68 * bRatio) + ')';
       ctx.lineWidth = 2.8;
       ctx.lineCap = 'round';

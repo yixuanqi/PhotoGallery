@@ -31,10 +31,13 @@ window.MT.Shrines = (function () {
   }
 
   function isVaultOpenNow() {
+    if (window.MT.Shop && window.MT.Shop.isMoonVaultCracked && window.MT.Shop.isMoonVaultCracked()) {
+      return true;
+    }
     var eras = window.MT.Eras;
     if (!eras || !eras.getWorldClock) return true;
     var wc = (window.MT.Config && window.MT.Config.WORLD_CYCLE) || {};
-    var tImp = wc.T_IMPACT || 210;
+    var tImp = wc.T_IMPACT || 170;
     return eras.getWorldClock() >= tImp;
   }
 
@@ -44,10 +47,10 @@ window.MT.Shrines = (function () {
     var sh1Awake = !!(sh1 && sh1.awake);
     var sh2Awake = !!(sh2 && sh2.awake);
 
-    // 碑① 潮汐浅海碑前 2 道古石门环
+    // 碑① 潮汐浅海碑前 2 道宽阔发光古石门环（视野开阔无黑烟囱遮挡！）
     tideRings = [
-      { id: 0, x: 1845, y: getBedY(1845) - 118, r: 46, lit: sh1Awake, glow: sh1Awake ? 1 : 0, phase: 0.3 },
-      { id: 1, x: 1965, y: getBedY(1965) - 102, r: 44, lit: sh1Awake, glow: sh1Awake ? 1 : 0, phase: 1.7 }
+      { id: 0, x: 1815, y: getBedY(1815) - 118, r: 54, lit: sh1Awake, glow: sh1Awake ? 1 : 0, phase: 0.3 },
+      { id: 1, x: 1945, y: getBedY(1945) - 106, r: 52, lit: sh1Awake, glow: sh1Awake ? 1 : 0, phase: 1.7 }
     ];
 
     // 碑② 裂窟月核碑周边 3 颗游离月核光尘（撞击裂窟后浮现）
@@ -66,13 +69,13 @@ window.MT.Shrines = (function () {
       };
     });
 
-    // 碑③ 晶洞深渊碑声呐回声节拍状态机（慢 2.1s -> 快 1.25s -> 慢 2.0s）
+    // 碑③ 晶洞深渊碑声呐回声节拍状态机（宽容舒适节拍窗口 ±0.95s，游近即自动起拍！）
     duet = {
       active: false,
-      step: 0,        // 0..2
+      step: 0,
       timer: 0,
-      cueTimes: [1.9, 1.25, 1.9],
-      hitWindow: 0.72,
+      cueTimes: [1.85, 1.45, 1.85],
+      hitWindow: 0.95,
       cueFired: false,
       pulseRing: 0
     };
@@ -350,10 +353,17 @@ window.MT.Shrines = (function () {
     }
 
     // ---------------------------------------------------------
-    // 解谜 ①：潮汐浅海碑（带领银光沙丁鱼群穿过 2 道古石门环）
+    // 解谜 ①：潮汐浅海碑（靠近自动吸引银鱼伴游，带鱼穿过 2 道发光石门环即亮，零挫败！）
     // ---------------------------------------------------------
     var sh1 = shrines[0];
     if (sh1 && !sh1.awake && Math.abs(boat.x - sh1.x) < 700) {
+      // 游近石碑或门环时自动温柔唤来银鱼群伴游，让玩家直接凭画面看到鱼群跟在身后！
+      if (inSub && Math.abs(boat.x - 1940) < 320 && !sh1._autoSummoned) {
+        sh1._autoSummoned = true;
+        if (window.MT.AbyssFauna && window.MT.AbyssFauna.summonNearestSchool) {
+          window.MT.AbyssFauna.summonNearestSchool(boat.x, boat.y);
+        }
+      }
       var litNow = 0;
       for (var r = 0; r < tideRings.length; r++) {
         var rg = tideRings[r];
@@ -363,8 +373,8 @@ window.MT.Shrines = (function () {
           litNow++;
           continue;
         }
-        var fishThrough = window.MT.AbyssFauna && window.MT.AbyssFauna.isSardineSchoolNear && window.MT.AbyssFauna.isSardineSchoolNear(rg.x, rg.y, rg.r + 36);
-        var boatThrough = inSub && Math.hypot(boat.x - rg.x, boat.y - rg.y) < rg.r + 38;
+        var fishThrough = window.MT.AbyssFauna && window.MT.AbyssFauna.isSardineSchoolNear && window.MT.AbyssFauna.isSardineSchoolNear(rg.x, rg.y, rg.r + 135);
+        var boatThrough = inSub && Math.hypot(boat.x - rg.x, boat.y - rg.y) < rg.r + 48;
         if (fishThrough && boatThrough) {
           rg.lit = true;
           rg.glow = 1.0;
@@ -386,7 +396,8 @@ window.MT.Shrines = (function () {
     // ---------------------------------------------------------
     var sh2 = shrines[1];
     if (sh2 && !sh2.awake && isVaultOpenNow() && Math.abs(boat.x - sh2.x) < 760) {
-      var dropAll = (boat.hurtFlash > 0.55) || (boat.breath <= 0.02);
+      // 仅气息彻底归零才松开光尘，普通擦碰不再惩罚重跑！
+      var dropAll = (boat.breath <= 0.01);
       var carriedIdx = 0;
       var slottedCount = 0;
       var sh2Y = getBedY(sh2.x) - sh2.h * 0.52;
@@ -444,9 +455,18 @@ window.MT.Shrines = (function () {
     }
 
     // ---------------------------------------------------------
-    // 解谜 ③：晶洞深渊碑（3 拍声呐回声二重唱计时器）
+    // 解谜 ③：晶洞深渊碑（游近 290px 自动起拍，无需猜“先按 Q 开启”！）
     // ---------------------------------------------------------
     var sh3 = shrines[2];
+    if (sh3 && !sh3.awake && duet && !duet.active && inSub) {
+      var sh3InitY = getBedY(sh3.x) - sh3.h * 0.52;
+      if (Math.hypot(boat.x - sh3.x, boat.y - sh3InitY) < 290) {
+        duet.active = true;
+        duet.step = 0;
+        duet.timer = duet.cueTimes[0];
+        duet.cueFired = false;
+      }
+    }
     if (sh3 && !sh3.awake && duet && duet.active) {
       var sh3Y = getBedY(sh3.x) - sh3.h * 0.52;
       if (Math.hypot(boat.x - sh3.x, boat.y - sh3Y) > 560) {
@@ -587,21 +607,34 @@ window.MT.Shrines = (function () {
         ctx.fillStyle = '#2d3a50';
         ctx.fillRect(rg.x - 6, rg.y + rg.r - 4, 12, Math.max(20, bedR - (rg.y + rg.r) + 22));
 
-        // 门环柔光光晕
-        var gR = ctx.createRadialGradient(rg.x, rg.y, rg.r * 0.5, rg.x, rg.y, rg.r * 1.45);
-        gR.addColorStop(0, rg.lit ? ('rgba(255, 236, 174, ' + (0.28 * pul) + ')') : ('rgba(148, 240, 255, ' + (0.12 * pul) + ')'));
+        // 门环醒目水彩柔光光晕（未点亮也散发清晰水青召唤光，一眼认出这是机关门环！）
+        var gR = ctx.createRadialGradient(rg.x, rg.y, rg.r * 0.35, rg.x, rg.y, rg.r * 1.65);
+        gR.addColorStop(0, rg.lit ? ('rgba(255, 242, 182, ' + (0.42 * pul) + ')') : ('rgba(148, 244, 255, ' + (0.28 * pul) + ')'));
         gR.addColorStop(1, 'rgba(148, 240, 255, 0)');
         ctx.fillStyle = gR;
-        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r * 1.45, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r * 1.65, 0, Math.PI * 2); ctx.fill();
 
-        // 椭圆透视古石环体（侧视 3D 环质感，潜艇和银鱼群穿中而过！）
-        ctx.strokeStyle = rg.lit ? '#4c5c72' : '#323f54';
-        ctx.lineWidth = 7.5;
-        ctx.beginPath(); ctx.ellipse(rg.x, rg.y, rg.r * 0.36, rg.r, 0, 0, Math.PI * 2); ctx.stroke();
+        // 椭圆透视古石环体
+        ctx.strokeStyle = rg.lit ? '#5e6e84' : '#3a4c66';
+        ctx.lineWidth = 8.5;
+        ctx.beginPath(); ctx.ellipse(rg.x, rg.y, rg.r * 0.38, rg.r, 0, 0, Math.PI * 2); ctx.stroke();
 
-        ctx.strokeStyle = rg.lit ? ('rgba(255, 242, 186, ' + (0.88 * pul) + ')') : ('rgba(154, 242, 255, ' + (0.42 * pul) + ')');
-        ctx.lineWidth = rg.lit ? 2.4 : 1.5;
-        ctx.beginPath(); ctx.ellipse(rg.x, rg.y, rg.r * 0.36, rg.r, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = rg.lit ? ('rgba(255, 246, 194, ' + (0.95 * pul) + ')') : ('rgba(166, 248, 255, ' + (0.78 * pul) + ')');
+        ctx.lineWidth = rg.lit ? 3.0 : 2.2;
+        ctx.beginPath(); ctx.ellipse(rg.x, rg.y, rg.r * 0.38, rg.r, 0, 0, Math.PI * 2); ctx.stroke();
+
+        // 未点亮门环中心：动态向右游动的银光人字流标，纯视觉指引「带鱼穿过双环流向石碑」！
+        if (!rg.lit) {
+          var chevShift = ((t * 28 + rg.id * 12) % 24) - 12;
+          ctx.strokeStyle = 'rgba(220, 252, 255, ' + (0.72 * pul) + ')';
+          ctx.lineWidth = 2.0;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(rg.x - 5 + chevShift, rg.y - 7);
+          ctx.lineTo(rg.x + 3 + chevShift, rg.y);
+          ctx.lineTo(rg.x - 5 + chevShift, rg.y + 7);
+          ctx.stroke();
+        }
 
         // 已点亮门环向碑①输送一道细柔银光丝
         if (rg.lit) {
@@ -627,6 +660,22 @@ window.MT.Shrines = (function () {
       ctx.save();
       ctx.translate(sh.x, bedY + 12);
       ctx.rotate(sh.tilt);
+
+      // 休眠古碑竖向柔和月光信标柱（直通浅水层，远离文字纯靠光影一眼发现古碑！）
+      if (!sh.awake) {
+        var pillarG = ctx.createLinearGradient(0, -sh.h, 0, -sh.h - 240);
+        pillarG.addColorStop(0.0, 'rgba(' + sh.runeCol + ', ' + (0.28 * breathe) + ')');
+        pillarG.addColorStop(0.55, 'rgba(' + sh.accentCol + ', ' + (0.11 * breathe) + ')');
+        pillarG.addColorStop(1.0, 'rgba(' + sh.runeCol + ', 0)');
+        ctx.fillStyle = pillarG;
+        ctx.beginPath();
+        ctx.moveTo(-22, -sh.h + 10);
+        ctx.lineTo(-42, -sh.h - 240);
+        ctx.lineTo(42, -sh.h - 240);
+        ctx.lineTo(22, -sh.h + 10);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       if (glowStr > 0.18) {
         var rGlow = 56 + wa * 78;
@@ -707,23 +756,66 @@ window.MT.Shrines = (function () {
           ctx.lineWidth = 2.0;
           ctx.beginPath(); ctx.arc(sh.x, cy3, ringR, 0, Math.PI * 2); ctx.stroke();
         }
-        // 上方 3 颗节拍进度点
-        for (var b3 = 0; b3 < 3; b3++) {
-          var bx3 = sh.x + (b3 - 1) * 14;
-          var by3 = bedY - sh.h - 24;
-          ctx.fillStyle = b3 < duet.step ? '#ffe99c' : (b3 === duet.step && hotWin ? '#a8f8ff' : 'rgba(200, 232, 248, 0.32)');
-          ctx.beginPath(); ctx.arc(bx3, by3, b3 < duet.step ? 3.5 : 2.8, 0, Math.PI * 2); ctx.fill();
+        // 节拍窗口命中瞬间：在碑心直接跳出醒目暖金 Q 微键帽（零文字，看见亮起就按 Q！）
+        if (hotWin) {
+          ctx.fillStyle = 'rgba(255, 242, 178, 0.28)';
+          ctx.beginPath(); ctx.arc(sh.x, cy3, 24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(14, 24, 46, 0.84)';
+          ctx.strokeStyle = '#ffe99c';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.arc(sh.x, cy3, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff8d4';
+          ctx.font = '700 12px "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Q', sh.x, cy3 + 4.5);
         }
+
+        // 上方 3 颗大音符节拍进度珠
+        for (var b3 = 0; b3 < 3; b3++) {
+          var bx3 = sh.x + (b3 - 1) * 16;
+          var by3 = bedY - sh.h - 26;
+          ctx.fillStyle = b3 < duet.step ? '#ffe99c' : (b3 === duet.step && hotWin ? '#a8f8ff' : 'rgba(200, 232, 248, 0.36)');
+          ctx.beginPath(); ctx.arc(bx3, by3, b3 < duet.step ? 4.4 : 3.4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 碑② 撞击前纯视觉「落月封印图腾」（无须长字提示，一眼看出待落月解锁！）
+      if (sh.puzzleKind === 'vault_motes' && !sh.awake && !isVaultOpenNow()) {
+        var myI = bedY - sh.h - 32;
+        ctx.save();
+        ctx.globalAlpha = 0.78 * breathe;
+        ctx.strokeStyle = 'rgba(255, 224, 152, 0.72)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(sh.x, myI - 10, 7.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sh.x, myI); ctx.lineTo(sh.x, myI + 12);
+        ctx.moveTo(sh.x - 4, myI + 8); ctx.lineTo(sh.x, myI + 13); ctx.lineTo(sh.x + 4, myI + 8);
+        ctx.stroke();
         ctx.restore();
       }
     });
 
-    // 4. 碑② 裂窟月核碑的 3 颗游离月核光尘（撞击裂窟后显现，牵引时带柔和光丝连向小潜艇！）
+    // 4. 碑② 裂窟月核碑的 3 颗游离月核光尘（带柔和发光虚线星轨直连碑座，纯画面引导“把3颗光球带回碑座”！）
     var sh2 = shrines[1];
     if (sh2 && isVaultOpenNow() && viewLeft < 6600 && viewRight > 5650) {
+      var sh2SockY = getBedY(sh2.x) - sh2.h * 0.56;
       ctx.save();
       vaultMotes.forEach(function (mt) {
         if (mt.state === 'slotted' && sh2.awake) return;
+        if (mt.state === 'idle' && !sh2.awake) {
+          // 从游离光尘指向碑座的极淡金色星尘指引轨（一眼明白要把光球带去哪！）
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 232, 162, 0.24)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([5, 7]);
+          ctx.beginPath();
+          ctx.moveTo(mt.x, mt.y);
+          ctx.quadraticCurveTo((mt.x + sh2.x) * 0.5, Math.min(mt.y, sh2SockY) - 24, sh2.x, sh2SockY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
         var tw = 0.84 + 0.16 * Math.sin(mt.phase * 1.5);
         if (mt.state === 'carried' && boat) {
           ctx.strokeStyle = 'rgba(255, 240, 184, 0.36)';
@@ -880,8 +972,14 @@ window.MT.Shrines = (function () {
     ctx.restore();
   }
 
+  function isDuetActiveNear(x) {
+    if (!duet || !duet.active || !shrines[2] || shrines[2].awake) return false;
+    return Math.abs((x || 0) - shrines[2].x) < 560;
+  }
+
   return {
     reset: reset,
+    isDuetActiveNear: isDuetActiveNear,
     getAwakenedCount: getAwakenedCount,
     isHarborIlluminated: isHarborIlluminated,
     getFinaleCinematicFactor: getFinaleCinematicFactor,

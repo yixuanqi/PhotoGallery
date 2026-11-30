@@ -1006,6 +1006,91 @@ window.MT.Audio = (function () {
     playIceChime(1174.66, 0.032, 3.2, 0.44);
   }
 
+  function playTimeBottleChime() {
+    if (!initialized || muted) return;
+    playWarmString(220.00, 0.052, 2.8, 0.00);
+    playIceChime(587.33, 0.044, 1.9, 0.02);
+    playIceChime(739.99, 0.040, 2.0, 0.14);
+    playIceChime(880.00, 0.042, 2.2, 0.28);
+    playIceChime(1174.66, 0.036, 2.5, 0.44);
+  }
+
+  function playCoralBubblePop() {
+    if (!initialized || muted) return;
+    playIceChime(523.25, 0.046, 0.9, 0.00);
+    playIceChime(659.25, 0.046, 1.0, 0.07);
+    playIceChime(783.99, 0.050, 1.2, 0.14);
+    playIceChime(1046.50, 0.042, 1.4, 0.22);
+  }
+
+  function playStarLureCast() {
+    if (!initialized || muted) return;
+    playFeltNote(587.33, 0.048, 1.6, 0.00, 1750);
+    playIceChime(880.00, 0.038, 1.8, 0.08);
+    playIceChime(1318.51, 0.026, 2.0, 0.18);
+  }
+
+  // 水母烟花 & 破晓晨雾星环清澈琶音铃
+  function playFireworkChime() {
+    if (!initialized || muted) return;
+    playIceChime(659.25, 0.044, 1.3, 0.00);
+    playIceChime(880.00, 0.042, 1.5, 0.07);
+    playIceChime(1174.66, 0.040, 1.7, 0.14);
+    playIceChime(1318.51, 0.036, 1.9, 0.22);
+  }
+
+  // 巨藻授粉珊瑚花绽放渐升三和弦
+  function playCoralBloom(step) {
+    if (!initialized || muted) return;
+    var base = step >= 3 ? 587.33 : (step === 2 ? 523.25 : 440.00);
+    playFeltNote(base, 0.046, 1.6, 0.00, 1800);
+    playIceChime(base * 1.25, 0.038, 1.8, 0.09);
+    if (step >= 3) playIceChime(base * 1.5, 0.044, 2.2, 0.18);
+  }
+
+  // 截击炽金月陨 & 冰潮秘宝清脆金晶碎裂音
+  function playGoldenMeteorBreak() {
+    if (!initialized || muted) return;
+    playCrystalShatter();
+    playIceChime(987.77, 0.044, 1.6, 0.05);
+    playIceChime(1318.51, 0.040, 1.9, 0.12);
+  }
+
+  // v14.1 引擎内开篇序幕配乐：柔和毛毡钢琴分解和弦 + 书名浮现空灵月潮铃
+  function playIntroCue(stage) {
+    if (!initialized || muted) return;
+    if (stage === 'open') {
+      playWarmString(146.83, 0.044, 4.4, 0.00);
+      playFeltNote(293.66, 0.036, 2.2, 0.10, 1180);
+      playFeltNote(369.99, 0.032, 2.1, 0.75, 1240);
+      playFeltNote(440.00, 0.034, 2.3, 1.45, 1320);
+      playFeltNote(554.37, 0.030, 2.4, 2.25, 1400);
+    } else if (stage === 'title') {
+      playWarmString(220.00, 0.046, 3.2, 0.00);
+      playIceChime(587.33, 0.038, 2.4, 0.04);
+      playIceChime(880.00, 0.034, 2.6, 0.22);
+      playIceChime(1174.66, 0.026, 2.8, 0.44);
+    }
+  }
+
+  // v14.3 起始菜单选行微交互轻响（温润木琴拨音 + 确认清铃）
+  function playMenuTick() {
+    if (!initialized || muted) return;
+    playFeltNote(523.25, 0.022, 0.18, 0.00, 1450);
+  }
+
+  function playMenuConfirm() {
+    if (!initialized || muted) return;
+    playFeltNote(587.33, 0.036, 0.55, 0.00, 1650);
+    playIceChime(880.00, 0.032, 0.72, 0.05);
+  }
+
+  function playItemPickup() {
+    if (!initialized || muted) return;
+    playIceChime(659.25, 0.044, 1.1, 0.00);
+    playIceChime(987.77, 0.046, 1.4, 0.08);
+  }
+
   function playShutterSnap() {
     if (!initialized || muted) return;
     var now = ctx.currentTime;
@@ -1520,6 +1605,16 @@ window.MT.Audio = (function () {
     playIceCrack: playIceCrack,
     playPrismRotate: playPrismRotate,
     playPortalTransit: playPortalTransit,
+    playTimeBottleChime: playTimeBottleChime,
+    playCoralBubblePop: playCoralBubblePop,
+    playStarLureCast: playStarLureCast,
+    playFireworkChime: playFireworkChime,
+    playCoralBloom: playCoralBloom,
+    playGoldenMeteorBreak: playGoldenMeteorBreak,
+    playIntroCue: playIntroCue,
+    playMenuTick: playMenuTick,
+    playMenuConfirm: playMenuConfirm,
+    playItemPickup: playItemPickup,
     playShutterSnap: playShutterSnap,
     playSubMorph: playSubMorph,
     playHarborMoor: playHarborMoor,

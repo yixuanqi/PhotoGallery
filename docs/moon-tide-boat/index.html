@@ -24,10 +24,14 @@
         <span class="star-icon">✦</span>
         <span id="star-count">0</span>
       </div>
-      <div id="relic-pill" class="hud-pill relic-pill hidden" title="本海域隐藏的沉海遗物">
+      <button id="relic-pill" class="hud-pill relic-pill clickable-pill hidden" type="button" title="本海域沉海遗物（集齐 5/5 获赠 150✦ + 2×时沙瓶 + 永久祝福，点击打开手记）">
         <span class="relic-icon">◈</span>
-        <span id="relic-count">0/3</span>
-      </div>
+        <span id="relic-count">0/5</span>
+      </button>
+      <button id="shrine-pill" class="hud-pill shrine-pill clickable-pill hidden" type="button" title="本海域沉海共鸣碑（全唤醒 3/3 开启东海跨海石门，点击查看方位与解法）">
+        <span class="shrine-icon">❖</span>
+        <span id="shrine-count">0/3</span>
+      </button>
       <div id="combo-pill" class="hud-pill combo-pill hidden">连技 ×<span id="combo-count">1</span></div>
       <div id="env-pill" class="hud-pill env-pill hidden">环境状态</div>
     </div>
@@ -55,7 +59,7 @@
     </div>
 
     <div class="hud-right">
-      <button id="btn-phase-dial" class="hud-btn phase-dial-btn hidden" type="button" title="潮汐怀表（轻点或按 T 可轻柔拨动天象时轮）">⏱ 怀表</button>
+      <div id="phase-glyph" class="hud-pill phase-glyph-pill" title="当前海域自然天象">◐ 暮光</div>
       <button id="btn-codex" class="hud-btn codex-btn" type="button" title="打开月潮博物手记（快捷键 G）">手记 <span id="codex-hud-count">0/26</span></button>
       <button id="btn-dock" class="hud-btn dock-btn" type="button">船坞整备</button>
       <button id="btn-mute" class="hud-btn" type="button">声景：开</button>
@@ -96,6 +100,28 @@
     <span id="codex-toast-text">手记收录 · 新发现</span>
   </div>
 
+  <!-- v14 极简 3 格航海行囊（快捷键 1/2/3 或轻点使用） -->
+  <div id="satchel-bar" class="satchel-bar hidden" aria-label="航海行囊">
+    <button id="satchel-slot-1" class="satchel-slot empty" data-item="time_bottle" type="button" title="时沙漂流瓶 [1]：流转天象至下一幕">
+      <span class="satchel-key">1</span>
+      <span class="satchel-ico" id="satchel-ico-1"></span>
+      <span class="satchel-name">时沙瓶</span>
+      <span class="satchel-cnt" id="satchel-cnt-1">0</span>
+    </button>
+    <button id="satchel-slot-2" class="satchel-slot" data-item="coral_bubble" type="button" title="珊瑚气泡囊 [2]：瞬间满气去寒并微修船体">
+      <span class="satchel-key">2</span>
+      <span class="satchel-ico" id="satchel-ico-2"></span>
+      <span class="satchel-name">气泡囊</span>
+      <span class="satchel-cnt" id="satchel-cnt-2">1</span>
+    </button>
+    <button id="satchel-slot-3" class="satchel-slot" data-item="star_lure" type="button" title="星辉萤饵 [3]：投出 12s 暖金光球，照明灰海并吸引生灵">
+      <span class="satchel-key">3</span>
+      <span class="satchel-ico" id="satchel-ico-3"></span>
+      <span class="satchel-name">星辉饵</span>
+      <span class="satchel-cnt" id="satchel-cnt-3">1</span>
+    </button>
+  </div>
+
   <!-- 移动端自由探索触控：左侧单指浮标摇杆 + 右侧推进冲刺单键 -->
   <div id="touch-controls" class="touch-controls hidden">
     <div id="joy-zone" class="joy-zone" aria-label="全向游弋摇杆">
@@ -119,22 +145,48 @@
   <!-- 竖屏窄屏非阻塞横握轻提示 -->
   <div id="rotate-hint" class="rotate-hint" role="button" aria-label="横屏提示">横屏冲浪视野更佳 · 轻触关闭</div>
 
-  <!-- 开篇标题遮罩 -->
-  <div id="title-screen" class="overlay-screen">
-    <div class="paper-card title-card">
-      <div class="card-kicker">MOON TIDE SKIFF</div>
-      <h1>月潮孤舟</h1>
-      <p class="card-poem">
-        月亮正缓缓沉向这片寂静的大洋。<br />
-        不必赶路，自在驾着小小木舟往返海面与深海——<br />
-        看天色流转、潮汐起落，在月陨沉渊与沉船气室间静静探索。
-      </p>
-      <div id="title-rebirth-badge" class="rebirth-badge hidden">✦ 已见证月潮轮回</div>
-      <div class="title-actions">
-        <button id="btn-play" class="primary-btn" type="button">解缆探索</button>
-        <button id="btn-play-endless" class="endless-btn hidden" type="button">无尽月潮</button>
+  <!-- v14.3 沉浸式无边框纵向起始菜单（左下角逐条可选列表，支持键鼠/悬停/上下键微交互） -->
+  <div id="title-screen" class="overlay-screen title-overlay-immersive title-screen-fade hidden">
+    <div class="title-menu-stack">
+      <div class="title-brand-block">
+        <div class="title-top-meta">
+          <span class="title-kicker">MOON TIDE SKIFF</span>
+          <span id="title-rebirth-badge" class="rebirth-badge title-rebirth-inline hidden">✦ 已见证月潮轮回</span>
+        </div>
+        <h1 class="title-logo">月潮孤舟</h1>
+        <div class="title-brass-rule" aria-hidden="true"></div>
       </div>
-      <div class="card-hint">WASD 航行潜海 · 空格 推进冲刺 · Q 声呐共振 · P 拍实景快照 · G 博物手记 · E 泊港整备</div>
+
+      <nav id="title-menu-list" class="title-menu-list" aria-label="主菜单">
+        <button id="btn-play" class="menu-row is-selected" type="button" data-desc="驶入暮光灯塔港，自由往返海面与深海静听潮汐">
+          <span class="menu-row-cursor" aria-hidden="true">✦</span>
+          <span class="menu-row-label">解缆探索</span>
+          <span class="menu-row-meta">启航 ›</span>
+        </button>
+        <button id="btn-play-endless" class="menu-row hidden" type="button" data-desc="四幕昼夜无尽轮回，自在御风深潜">
+          <span class="menu-row-cursor" aria-hidden="true">✦</span>
+          <span class="menu-row-label">无尽月潮</span>
+          <span class="menu-row-meta">轮回 ›</span>
+        </button>
+        <button id="btn-title-codex" class="menu-row" type="button" data-desc="翻阅已拍录的实景水彩邮票与古碑图解">
+          <span class="menu-row-cursor" aria-hidden="true">✦</span>
+          <span class="menu-row-label">博物手记</span>
+          <span id="title-codex-meta" class="menu-row-meta">0 / 26</span>
+        </button>
+        <button id="btn-replay-intro" class="menu-row" type="button" data-desc="重温 7.4 秒手绘水彩开篇过场与序幕配乐">
+          <span class="menu-row-cursor" aria-hidden="true">✦</span>
+          <span class="menu-row-label">重播序幕</span>
+          <span class="menu-row-meta">序幕 ›</span>
+        </button>
+        <button id="btn-title-settings" class="menu-row" type="button" data-desc="调节海洋配乐音量、画质档位与查看操作键位">
+          <span class="menu-row-cursor" aria-hidden="true">✦</span>
+          <span class="menu-row-label">航行设置</span>
+          <span class="menu-row-meta">选项 ›</span>
+        </button>
+      </nav>
+
+      <div id="title-menu-desc" class="title-menu-desc">驶入暮光灯塔港，自由往返海面与深海静听潮汐</div>
+      <div class="title-menu-foot">↑↓ / WS 选择 · Enter 确认</div>
     </div>
   </div>
 
@@ -152,44 +204,61 @@
             <span class="star-icon">✦</span>
             <strong id="dock-bank">0</strong>
           </div>
+          <button id="btn-dock-close" class="modal-close-btn" type="button" title="返回海域 (Esc)" aria-label="关闭船坞">✕</button>
         </div>
       </div>
 
-      <p id="dock-note" class="dock-note">
-        用沿途拾得的月尘星火整备木舟，再向更远的未知海域进发。
-      </p>
+      <p id="dock-note" class="dock-note hidden">星火强化潜艇 · 点击卡片看详情</p>
 
-      <div class="dock-summary">
+      <div class="dock-summary dock-summary-compact">
         <span>本次航程 <strong id="stat-dist">0 m</strong></span>
         <span>收获星火 <strong id="stat-stars">+0 ✦</strong></span>
         <span>特技 <strong id="stat-tricks">0</strong></span>
         <span>最远纪录 <strong id="stat-best">0 m</strong></span>
       </div>
 
-      <!-- 跨海域快速切航栏（解锁第 2 海域《霜穹冰海》后浮现，可随时在两片开放海域间自由切换） -->
+      <!-- 跨海域快速切航栏（解锁第 2 海域《霜穹冰海》后浮现） -->
       <div id="waypoint-section" class="waypoint-section hidden">
-        <div class="waypoint-label">已探明开放海域（跨海航道已贯通）</div>
+        <div class="waypoint-label">跨海航道已贯通</div>
         <div id="waypoint-bar" class="waypoint-bar"></div>
       </div>
 
-      <!-- 船坞工坊：上栏 3 项基础强化 + 下栏未知构思图纸（随探索逐件解锁） -->
-      <div class="shop-sections">
-        <div class="shop-group">
-          <div class="shop-section-title">一 · 船体核心强化 <span>全程生效</span></div>
-          <div id="shop-core-grid" class="shop-grid shop-grid-core"></div>
+      <!-- v14.5 船坞一级分页签（单屏免长滚动 · 点任意大图卡展开二级详情） -->
+      <div id="dock-tabs" class="modal-tabs" role="tablist" aria-label="船坞分栏">
+        <button class="modal-tab active" data-dock-tab="upgrades" type="button">⚓ 船体改装</button>
+        <button class="modal-tab" data-dock-tab="supply" type="button">✦ 航海行囊 <em id="dock-tab-supply-cnt" class="tab-pill">0/9</em></button>
+        <button class="modal-tab" data-dock-tab="cosmetics" type="button">❖ 委托与涂装 <em id="dock-tab-comm-dot" class="tab-pill tab-pill-gold hidden">可领</em></button>
+      </div>
+
+      <div class="shop-sections modal-tab-body">
+        <div id="dock-pane-upgrades" class="tab-pane active">
+          <div class="shop-group">
+            <div class="shop-section-title">核心强化 <span>点击图标查看三级详情与升级</span></div>
+            <div id="shop-core-grid" class="tile-grid tile-grid-3"></div>
+          </div>
+          <div id="shop-era-group" class="shop-group">
+            <div class="shop-section-title"><span id="shop-era-heading">海洋流派改装</span> <span id="shop-era-sub">点击展开详尽机制</span></div>
+            <div id="shop-era-empty" class="shop-fog-hint hidden">亲历未知天象后，小船夫会在此构思新的应对图纸。</div>
+            <div id="shop-era-grid" class="tile-grid tile-grid-4"></div>
+          </div>
         </div>
-        <div id="shop-era-group" class="shop-group">
-          <div class="shop-section-title"><span id="shop-era-heading">二 · 月潮海洋流派改装</span> <span id="shop-era-sub">三套专属流派自由搭配 · 改变手感与木舟外观</span></div>
-          <div id="shop-era-empty" class="shop-fog-hint hidden">远海彼端尚笼罩在迷雾之中——亲历未知天象后，小船夫会在此构思新的应对图纸。</div>
-          <div id="shop-era-grid" class="shop-grid shop-grid-ocean"></div>
+
+        <div id="dock-pane-supply" class="tab-pane hidden">
+          <div id="dock-supply-group" class="shop-group">
+            <div class="shop-section-title">航海行囊补给 <span>每项上限 3 个 · 点击看用法与掉落来源</span></div>
+            <div id="supply-grid" class="tile-grid tile-grid-3"></div>
+          </div>
         </div>
-        <div id="dock-commission-group" class="shop-group">
-          <div class="shop-section-title">三 · 守望者博物委托 <span>提交实景邮票解锁潜艇涂装与潮汐怀表</span></div>
-          <div id="commission-grid" class="commission-grid"></div>
-        </div>
-        <div id="dock-skin-group" class="shop-group">
-          <div class="shop-section-title">四 · Q 版小潜艇涂装 <span>纯净水彩机身配色 · 随时免费换装</span></div>
-          <div id="skin-bar" class="skin-bar"></div>
+
+        <div id="dock-pane-cosmetics" class="tab-pane hidden">
+          <div id="dock-commission-group" class="shop-group">
+            <div class="shop-section-title">守望者博物委托 <span>点击查看拍摄指引与领奖</span></div>
+            <div id="commission-grid" class="tile-grid tile-grid-4"></div>
+          </div>
+          <div id="dock-skin-group" class="shop-group">
+            <div class="shop-section-title">Q 版小潜艇涂装 <span>点击预览机身配色并免费换装</span></div>
+            <div id="skin-bar" class="tile-grid tile-grid-5"></div>
+          </div>
         </div>
       </div>
 
@@ -209,27 +278,82 @@
           <div class="card-kicker">MOON TIDE FIELD GUIDE</div>
           <h2>月潮博物手记</h2>
         </div>
-        <div class="codex-progress-pill">已收录 <strong id="codex-total-prog">0 / 26</strong></div>
+        <div class="dock-header-right">
+          <div class="codex-progress-pill">已收录 <strong id="codex-total-prog">0 / 26</strong></div>
+          <button id="btn-codex-top-close" class="modal-close-btn" type="button" title="合上手记 (Esc)" aria-label="关闭手记">✕</button>
+        </div>
       </div>
 
-      <div class="codex-sections">
-        <div class="codex-group">
-          <div class="shop-section-title">一 · 沉海遗物 <span id="codex-relic-sub">0/9 · 散落于月潮之海与霜穹冰海之间</span></div>
-          <div id="codex-relic-grid" class="codex-grid"></div>
+      <div id="codex-relic-blessing" class="codex-blessing codex-blessing-slim hidden"></div>
+
+      <!-- v14.5 博物手记一级分页签（大图画廊为主 · 点击任意图卡展开二级图文详情与线索） -->
+      <div id="codex-tabs" class="modal-tabs" role="tablist" aria-label="手记分栏">
+        <button class="modal-tab active" data-codex-tab="shrines" type="button">◈ 共鸣古碑 <em id="codex-tab-shrine-cnt" class="tab-pill">0/3</em></button>
+        <button class="modal-tab" data-codex-tab="relics" type="button">✦ 沉海遗物 <em id="codex-tab-relic-cnt" class="tab-pill">0/9</em></button>
+        <button class="modal-tab" data-codex-tab="fauna" type="button">◌ 深海生态 <em id="codex-tab-fauna-cnt" class="tab-pill">0/10</em></button>
+        <button class="modal-tab" data-codex-tab="wonders" type="button">☀ 天象奇观 <em id="codex-tab-wonder-cnt" class="tab-pill">0/7</em></button>
+      </div>
+
+      <div class="codex-sections modal-tab-body">
+        <div id="codex-pane-shrines" class="tab-pane active">
+          <div class="codex-group">
+            <div class="shop-section-title">共鸣古碑与航门指引 <span id="codex-shrine-sub">点击古碑图卡查看详尽分步解谜指南</span></div>
+            <div id="codex-shrine-grid" class="shrine-guide-grid shrine-guide-large"></div>
+          </div>
         </div>
-        <div class="codex-group">
-          <div class="shop-section-title">二 · 深海生态 <span id="codex-fauna-sub">0/10 · 靠近观察或按 Q 声呐共振即可拍录</span></div>
-          <div id="codex-fauna-grid" class="codex-grid"></div>
+        <div id="codex-pane-relics" class="tab-pane hidden">
+          <div class="codex-group">
+            <div class="shop-section-title">沉海遗物画廊 <span id="codex-relic-sub">0/9 · 点击大图赏析邮票或查看探索线索</span></div>
+            <div id="codex-relic-grid" class="codex-gallery-grid"></div>
+          </div>
         </div>
-        <div class="codex-group">
-          <div class="shop-section-title">三 · 天象奇观 <span id="codex-wonder-sub">0/7 · 亲历双海域天象剧变与圣殿终章留影</span></div>
-          <div id="codex-wonder-grid" class="codex-grid"></div>
+        <div id="codex-pane-fauna" class="tab-pane hidden">
+          <div class="codex-group">
+            <div class="shop-section-title">深海生态画廊 <span id="codex-fauna-sub">0/10 · 点击大图查看生态志与互动提示</span></div>
+            <div id="codex-fauna-grid" class="codex-gallery-grid"></div>
+          </div>
+        </div>
+        <div id="codex-pane-wonders" class="tab-pane hidden">
+          <div class="codex-group">
+            <div class="shop-section-title">天象奇观画廊 <span id="codex-wonder-sub">0/7 · 点击大图赏析奇观与触发天象</span></div>
+            <div id="codex-wonder-grid" class="codex-gallery-grid"></div>
+          </div>
         </div>
       </div>
 
       <div class="card-actions codex-actions">
         <button id="btn-export-poster" class="endless-btn" type="button">导出水彩邮票长图</button>
         <button id="btn-codex-close" class="primary-btn" type="button">合上手记 · 继续探索</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v14.5 统一二级详情浮层（叠加在一级菜单之上，点击卡片看大图与完整详情，Esc 退回一级） -->
+  <div id="detail-modal" class="overlay-screen detail-overlay hidden" role="dialog" aria-modal="true">
+    <div class="paper-card detail-card">
+      <div class="detail-topbar">
+        <button id="btn-detail-back" class="detail-back-btn" type="button">‹ 返回列表</button>
+        <span id="detail-kicker" class="detail-kicker">详情</span>
+        <button id="btn-detail-close" class="modal-close-btn" type="button" title="返回一级菜单 (Esc)" aria-label="关闭详情">✕</button>
+      </div>
+
+      <div id="detail-hero" class="detail-hero"></div>
+
+      <div class="detail-head-row">
+        <h3 id="detail-title" class="detail-title">项目名称</h3>
+        <span id="detail-badge" class="detail-badge">状态</span>
+      </div>
+      <div id="detail-subtitle" class="detail-subtitle"></div>
+
+      <div id="detail-body" class="detail-body"></div>
+
+      <div class="detail-footer">
+        <div id="detail-nav-group" class="detail-nav-group hidden">
+          <button id="btn-detail-prev" class="detail-nav-btn" type="button" title="上一项 (←)">‹ 上一项</button>
+          <span id="detail-nav-idx" class="detail-nav-idx">1 / 9</span>
+          <button id="btn-detail-next" class="detail-nav-btn" type="button" title="下一项 (→)">下一项 ›</button>
+        </div>
+        <button id="btn-detail-action" class="primary-btn detail-action-btn hidden" type="button">确认</button>
       </div>
     </div>
   </div>
@@ -251,6 +375,9 @@
         <div>
           <div class="card-kicker">SYSTEM SETTINGS · MOON TIDE SKIFF</div>
           <h2>航行设置与声画选项</h2>
+        </div>
+        <div class="dock-header-right">
+          <button id="btn-settings-top-close" class="modal-close-btn" type="button" title="返回 (Esc)" aria-label="关闭设置">✕</button>
         </div>
       </div>
 
@@ -286,8 +413,8 @@
           <div><span>WASD / 方向键</span> 自由航行与潜海</div>
           <div><span>空格 / Shift</span> 推进与水下冲刺破冰</div>
           <div><span>Q / 触屏 ◌</span> 主动声呐共鸣与控棱镜</div>
-          <div><span>P / 触屏 ❖</span> 抓拍实景水彩邮票</div>
-          <div><span>G · E · Esc</span> 博物手记 · 泊港/跨海 · 设置</div>
+          <div><span>1 · 2 · 3</span> 使用航海行囊（时沙瓶 / 气泡囊 / 星辉饵）</div>
+          <div><span>P · G · E · Esc</span> 拍照 · 手记 · 泊港/跨海 · 设置</div>
         </div>
       </div>
 
@@ -356,6 +483,8 @@
   <script defer src="js/audio.js"></script>
   <script defer src="js/storage-db.js"></script>
   <script defer src="js/shop.js"></script>
+  <script defer src="js/items.js"></script>
+  <script defer src="js/phase-events.js"></script>
   <script defer src="js/snapshot.js"></script>
   <script defer src="js/eras.js"></script>
   <script defer src="js/level-engine.js"></script>
@@ -372,6 +501,7 @@
   <script defer src="js/render-terrain.js"></script>
   <script defer src="js/render-world.js"></script>
   <script defer src="js/render-boat.js"></script>
+  <script defer src="js/intro-cutscene.js"></script>
   <script defer src="js/main.js"></script>
 </body>
 </html>

@@ -324,17 +324,19 @@ window.MT.IceShrines = (function () {
       }
 
       if (sh.puzzleKind === 'narwhal_strike') {
-        var struck = window.MT.IceFauna && window.MT.IceFauna.summonNarwhalStrike && window.MT.IceFauna.summonNarwhalStrike(
-          sh.x, sy,
-          function () {
-            if (window.MT.Audio && window.MT.Audio.playIceCrack) window.MT.Audio.playIceCrack();
-            awakenOneShrine(sh, boat, eras, onLevelEvent);
-          },
-          eras
-        );
-        if (!struck) {
-          awakenOneShrine(sh, boat, eras, onLevelEvent);
-        }
+        (function (targetSh, targetY) {
+          var struck = window.MT.IceFauna && window.MT.IceFauna.summonNarwhalStrike && window.MT.IceFauna.summonNarwhalStrike(
+            targetSh.x, targetY,
+            function () {
+              if (window.MT.Audio && window.MT.Audio.playIceCrack) window.MT.Audio.playIceCrack();
+              awakenOneShrine(targetSh, boat, eras, onLevelEvent);
+            },
+            eras
+          );
+          if (!struck) {
+            awakenOneShrine(targetSh, boat, eras, onLevelEvent);
+          }
+        })(sh, sy);
       } else if (!bestPrism && eras && eras.addPopup) {
         eras.addPopup(sh.x, sy - 48, '◈ 古碑被厚冰封锁 · 用 Q 旋转深谷冰棱镜折射极光融冰', '#c8f8ff');
       }
@@ -521,6 +523,22 @@ window.MT.IceShrines = (function () {
         ctx.fillStyle = '#ffe89e';
         ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
+
+        // 潜艇靠近未对齐棱镜时直接浮现极简旋转弧 + Q 微图标（纯画面引导，无需文字！）
+        var bP = state.boat;
+        if (bP && !shrines[ch.shrineIdx].awake && Math.hypot(bP.x - pr.x, bP.y - pr.y) < 225) {
+          var isAl = pr.stateIdx === pr.correctState;
+          ctx.save();
+          ctx.fillStyle = 'rgba(12, 24, 44, 0.80)';
+          ctx.strokeStyle = isAl ? '#9efce8' : '#ffe89e';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(pr.x, pr.y - 32, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = isAl ? '#c8fff4' : '#fff5cf';
+          ctx.font = '700 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(isAl ? '✓' : 'Q', pr.x, pr.y - 28);
+          ctx.restore();
+        }
       }
     });
 
@@ -535,6 +553,19 @@ window.MT.IceShrines = (function () {
       ctx.save();
       ctx.translate(sh.x, bedY + 12);
       ctx.rotate(sh.tilt);
+
+      // 休眠冰碑竖向柔和极光信标柱（远距一眼发现冰封古碑！）
+      if (!sh.awake) {
+        var ipG = ctx.createLinearGradient(0, -sh.h, 0, -sh.h - 235);
+        ipG.addColorStop(0.0, 'rgba(' + sh.runeCol + ', ' + (0.28 * breathe) + ')');
+        ipG.addColorStop(0.55, 'rgba(' + sh.accentCol + ', ' + (0.11 * breathe) + ')');
+        ipG.addColorStop(1.0, 'rgba(' + sh.runeCol + ', 0)');
+        ctx.fillStyle = ipG;
+        ctx.beginPath();
+        ctx.moveTo(-22, -sh.h + 10); ctx.lineTo(-42, -sh.h - 235);
+        ctx.lineTo(42, -sh.h - 235); ctx.lineTo(22, -sh.h + 10);
+        ctx.closePath(); ctx.fill();
+      }
 
       if (wa > 0.12 || melt > 0.12 || sh.pulse > 0.1) {
         var rG = 56 + Math.max(wa, melt) * 86;

@@ -35,6 +35,7 @@ window.MT.Eras = (function () {
   var forestSpores = [];
   var particles = [];
   var popups = [];
+  var popupDedupe = {};
   var nextPatternX = 420;
   var nextLandmarkX = 240;
   var nextId = 1;
@@ -157,41 +158,52 @@ window.MT.Eras = (function () {
     return worldClock;
   }
 
+  function getActiveCycleDuration() {
+    if (activeRealm === 'frost_sea') {
+      return (window.MT.Config && window.MT.Config.FROST_VOYAGE && window.MT.Config.FROST_VOYAGE.DURATION) || 360;
+    }
+    return (window.MT.Config && window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.DURATION) || 370;
+  }
+
   function setWorldClock(sec) {
-    var dur = (window.MT.Config && window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.DURATION) || 450;
+    var dur = getActiveCycleDuration();
     worldClock = ((Number(sec) || 0) % dur + dur) % dur;
   }
 
-  function advanceWorldPhase() {
+  function getNextPhaseTarget() {
+    var dur = getActiveCycleDuration();
+    var tC = ((worldClock % dur) + dur) % dur;
+    var stops;
     if (activeRealm === 'frost_sea') {
       var fv = (window.MT.Config && window.MT.Config.FROST_VOYAGE) || {};
-      var fStops = [25, (fv.T_AURORA || 150) + 35, (fv.T_THAW || 320) + 35];
-      for (var fi = 0; fi < fStops.length; fi++) {
-        if (worldClock < fStops[fi] - 5) {
-          worldClock = fStops[fi];
-          return worldClock;
-        }
-      }
-      worldClock = fStops[0];
-      return worldClock;
+      stops = [
+        { t: 22,                          name: '极昼冰雾' },
+        { t: (fv.T_AURORA || 120) + 28,   name: '翡翠粉紫极光' },
+        { t: (fv.T_THAW   || 260) + 24,   name: '冰潮碎裂' }
+      ];
+    } else {
+      var wc = (window.MT.Config && window.MT.Config.WORLD_CYCLE) || {};
+      stops = [
+        { t: 12,                          name: '暮光浅海' },
+        { t: (wc.T_BIOLUM || 65)  + 14,   name: '蓝眼泪深潮' },
+        { t: (wc.T_OMEN   || 135) + 12,   name: '血月前兆' },
+        { t: (wc.T_IMPACT || 170) + 6,    name: '撞击沸海' },
+        { t: (wc.T_ASH    || 215) + 16,   name: '尘幕灰海' },
+        { t: (wc.T_KELP   || 275) + 14,   name: '沉降回清' },
+        { t: (wc.T_DAWN   || 320) + 14,   name: '破晓晨海' }
+      ];
     }
-    var wc = (window.MT.Config && window.MT.Config.WORLD_CYCLE) || {};
-    var stops = [
-      10,
-      (wc.T_BIOLUM || 75) + 12,
-      (wc.T_OMEN || 150) + 18,
-      (wc.T_IMPACT || 210) + 4,
-      (wc.T_ASH || 275) + 18,
-      (wc.T_KELP || 355) + 16,
-      (wc.T_DAWN || 405) + 12
-    ];
     for (var i = 0; i < stops.length; i++) {
-      if (worldClock < stops[i] - 4) {
-        worldClock = stops[i];
-        return worldClock;
+      if (tC < stops[i].t - 4) {
+        return { targetClock: stops[i].t, delta: stops[i].t - tC, actName: stops[i].name };
       }
     }
-    worldClock = stops[0];
+    return { targetClock: stops[0].t, delta: (dur - tC) + stops[0].t, actName: stops[0].name };
+  }
+
+  function advanceWorldPhase() {
+    var nxt = getNextPhaseTarget();
+    worldClock = nxt.targetClock;
     return worldClock;
   }
 
@@ -239,10 +251,10 @@ window.MT.Eras = (function () {
     var fv = window.MT.Config.FROST_VOYAGE;
     if (!fv || !fv.ACTS) return null;
     var acts = fv.ACTS;
-    var dur = fv.DURATION || 450;
+    var dur = fv.DURATION || 360;
     var tC = ((worldClock % dur) + dur) % dur;
-    var tAu = fv.T_AURORA || 150;
-    var tTh = fv.T_THAW || 320;
+    var tAu = fv.T_AURORA || 120;
+    var tTh = fv.T_THAW || 260;
 
     var m12 = smoothstep(tAu - 16, tAu + 16, tC);
     var m23 = smoothstep(tTh - 16, tTh + 16, tC);
@@ -294,14 +306,14 @@ window.MT.Eras = (function () {
     if (isExploreMode()) {
       // === v11 自由探索时间时钟驱动（完全解耦距离，整片开放海域随真实时间缓缓演化！）===
       var wc = window.MT.Config.WORLD_CYCLE || {};
-      var dur = wc.DURATION || 450;
+      var dur = wc.DURATION || 370;
       var tC = ((worldClock % dur) + dur) % dur;
-      var t2 = wc.T_BIOLUM || 75;
-      var t3 = wc.T_OMEN   || 150;
-      var t4 = wc.T_IMPACT || 210;
-      var t5 = wc.T_ASH    || 275;
-      var t6 = wc.T_KELP   || 355;
-      var t7 = wc.T_DAWN   || 405;
+      var t2 = wc.T_BIOLUM || 65;
+      var t3 = wc.T_OMEN   || 135;
+      var t4 = wc.T_IMPACT || 170;
+      var t5 = wc.T_ASH    || 215;
+      var t6 = wc.T_KELP   || 275;
+      var t7 = wc.T_DAWN   || 320;
 
       var m12 = smoothstep(t2 - 14, t2 + 14, tC);
       var m23 = smoothstep(t3 - 14, t3 + 14, tC);
@@ -399,7 +411,7 @@ window.MT.Eras = (function () {
       dawn: w.dawn,
       worldClock: worldClock,
       cycleProgress: isExploreMode()
-        ? clamp01(worldClock / ((window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.DURATION) || 450))
+        ? clamp01(worldClock / ((window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.DURATION) || 370))
         : clamp01(x / (sv.TOTAL_X || 26400)),
       progress: clamp01(x / (sv.TOTAL_X || 26400)),
       palette: pal
@@ -537,7 +549,7 @@ window.MT.Eras = (function () {
     var frostPhase = isFrost ? computeFrostPhase() : null;
     if (frostPhase && frostPhase.palette) {
       pal = frostPhase.palette;
-      eraProgress = clamp01(worldClock / 450);
+      eraProgress = clamp01(worldClock / ((window.MT.Config.FROST_VOYAGE && window.MT.Config.FROST_VOYAGE.DURATION) || 360));
     } else if (seaPhase && seaPhase.palette) {
       pal = seaPhase.palette;
       eraProgress = seaPhase.progress;
@@ -981,6 +993,7 @@ window.MT.Eras = (function () {
     forestSpores = [];
     particles = [];
     popups = [];
+    popupDedupe = {};
     nextId = 1;
     nextPatternX = sx + 320;
     nextLandmarkX = sx - 200;
@@ -1080,14 +1093,27 @@ window.MT.Eras = (function () {
     if (iceScratches.length > 96) iceScratches.shift();
   }
 
+  // v13.3 商业级防刷屏浮字队列：3.2s 同类去重 + 同屏最多 2 条 + 绝不重叠成文字墙！
   function addPopup(x, y, text, color) {
+    if (!text) return;
+    var key = String(text).replace(/[0-9+✦/()\s]/g, '').slice(0, 12);
+    var lastT = popupDedupe[key];
+    if (typeof lastT === 'number' && (time - lastT) < 3.2) {
+      return;
+    }
+    popupDedupe[key] = time;
+
+    // 限制同屏最多 2 条浮字，保证画面永远干净通透！
+    while (popups.length >= 2) {
+      popups.shift();
+    }
     var py = y;
     for (var i = 0; i < popups.length; i++) {
-      if (Math.abs(popups[i].x - x) < 150 && Math.abs(popups[i].y - py) < 24) {
-        py = popups[i].y - 26;
+      if (Math.abs(popups[i].x - x) < 220 && Math.abs(popups[i].y - py) < 30) {
+        py = popups[i].y - 32;
       }
     }
-    popups.push({ x: x, y: py, text: text, color: color || '#ffe7a8', life: 1.35, maxLife: 1.35 });
+    popups.push({ x: x, y: py, text: text, color: color || '#ffe7a8', life: 1.15, maxLife: 1.15 });
   }
 
   function update(dt, boat, onEraEvent) {
@@ -1096,8 +1122,14 @@ window.MT.Eras = (function () {
 
     if (isSingleSeaMode()) {
       if (isExploreMode()) {
-        var wcDur = (window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.DURATION) || 450;
+        var wcDur = getActiveCycleDuration();
         worldClock = (worldClock + dt) % wcDur;
+        if (activeRealm === 'moon_sea') {
+          var tImpC = (window.MT.Config.WORLD_CYCLE && window.MT.Config.WORLD_CYCLE.T_IMPACT) || 170;
+          if (worldClock >= tImpC && window.MT.Shop && window.MT.Shop.markMoonVaultCracked) {
+            window.MT.Shop.markMoonVaultCracked();
+          }
+        }
       }
       var spNow = computeSeaPhase(boat.x);
       var targetM;
@@ -1378,6 +1410,7 @@ window.MT.Eras = (function () {
     getTime: function () { return time; },
     getWorldClock: getWorldClock,
     setWorldClock: setWorldClock,
+    getNextPhaseTarget: getNextPhaseTarget,
     advanceWorldPhase: advanceWorldPhase,
     isExploreMode: isExploreMode,
     getActiveRealm: getActiveRealm,

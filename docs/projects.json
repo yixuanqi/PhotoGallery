@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 21,
+  "catalogVersion": 22,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-11-30",
@@ -864,7 +864,7 @@
         "icon": "🌙",
         "category": "online",
         "description": "在三百六十度环形月海中航行，打捞碎片升级灯火、共振、推进与浮空挂件，点亮灯塔、古钟、推月塔和观月台，唤醒潮汐光柱。",
-        "note": "V13：新增霜穹冰海第二海域并支持跨海切航；包含双海域探索、遗物与生态图鉴、潜艇涂装和博物委托。支持键鼠与触屏。",
+        "note": "V14.5：新增图示化古碑解谜卡、船坞与博物手记分页详情、三格航海行囊；可跨海探索月潮之海和霜穹冰海，支持键鼠与触屏。",
         "linkText": "↗ 解缆出海",
         "sourceUrl": null,
         "palette": [
@@ -881,7 +881,8 @@
           35
         ],
         "radius": 2.1
-      }
+      },
+      "lastUpdated": "2026-11-30"
     },
     {
       "id": "jin-shang-dunhuang",
