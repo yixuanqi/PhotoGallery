@@ -26,6 +26,8 @@
     closeMarketModal,
     openDailyModal,
     closeDailyModal,
+    openBoonModal,
+    closeBoonModal,
   } = CB.ui;
 
   const canvas = document.getElementById('gameCanvas');
@@ -234,12 +236,12 @@
     document.body.classList.toggle('platform-pc', !isMobile);
     document.body.classList.toggle('platform-mobile', isMobile);
 
-    const showTouch = isMobile && !game.introGateOpen && !game.introActive && !game.titleOpen && !game.hubOpen && !game.paused && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.portraitBlocked && game.run.phase === 'playing';
+    const showTouch = isMobile && !game.introGateOpen && !game.introActive && !game.titleOpen && !game.hubOpen && !game.paused && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.boonOpen && !game.portraitBlocked && game.run.phase === 'playing';
     if (touchControlsEl) {
       touchControlsEl.classList.toggle('hidden', !showTouch);
     }
     if (pcHintBarEl) {
-      const showPcHint = !isMobile && !game.introGateOpen && !game.introActive && !game.titleOpen && !game.hubOpen && !game.paused && !game.chartOpen && !game.marketOpen && !game.dailyOpen && game.run.phase === 'playing';
+      const showPcHint = !isMobile && !game.introGateOpen && !game.introActive && !game.titleOpen && !game.hubOpen && !game.paused && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.boonOpen && game.run.phase === 'playing';
       pcHintBarEl.classList.toggle('hud-hidden', !showPcHint);
     }
     if (btnTouchModeRef) {
@@ -391,6 +393,7 @@
     if (game.chartOpen) closeChartModal();
     if (game.marketOpen) closeMarketModal();
     if (game.dailyOpen) closeDailyModal();
+    if (game.boonOpen) closeBoonModal();
     if (game.hubOpen) closeHub();
     setDrawerOpen(false);
     setSettingsOpen(false);
@@ -425,6 +428,7 @@
     if (game.chartOpen) closeChartModal();
     if (game.marketOpen) closeMarketModal();
     if (game.dailyOpen) closeDailyModal();
+    if (game.boonOpen) closeBoonModal();
     if (game.hubOpen) closeHub();
     reopenPauseAfterHub = false;
     setGamePaused(false, true);
@@ -521,6 +525,7 @@
     game.orbReturnFlies = [];
     game.skillPacks = [];
     game.galeWaves = [];
+    game.siegeDrops = [];
     game.focusSpots = [];
     game.laserWebs = [];
     game.lightningArcs = [];
@@ -558,6 +563,7 @@
     if (game.chartOpen) closeChartModal();
     if (game.marketOpen) closeMarketModal();
     if (game.dailyOpen) closeDailyModal();
+    if (game.boonOpen) closeBoonModal();
     if (game.hubOpen) closeHub();
     setDrawerOpen(false);
     lastMinimapTime = 0;
@@ -576,8 +582,8 @@
         game.player.x,
         game.player.y - 46,
         keepCurios
-          ? `飞抵第 ${sectorSpec.leg} 航段 · ${sectorSpec.altitude}m（续航 +30HP）`
-          : `第 ${sectorSpec.leg} 航段 · 海拔 ${sectorSpec.altitude}m · ${sectorSpec.omenIcons}`,
+          ? `飞抵第 ${sectorSpec.leg} 航段 · ${(sectorSpec.difficulty && sectorSpec.difficulty.label) || ('Lv.' + sectorSpec.leg)}（续航 +30HP）`
+          : `第 ${sectorSpec.leg} 航段 · ${(sectorSpec.difficulty && sectorSpec.difficulty.label) || 'Lv.1'} · ${sectorSpec.omenIcons}`,
         '#24808f'
       );
     }
@@ -630,7 +636,20 @@
 
   function advanceAfterSummary() {
     if (game.run.phase === 'extracted') {
-      openVoyageChart();
+      const v = game.voyage;
+      const needBoon = v && Array.isArray(v.boonChoices) && v.boonChoices.length > 0 && (v.boonPickedForLeg || 0) < (v.leg || 1);
+      if (needBoon) {
+        openBoonModal(
+          () => {
+            openVoyageChart();
+          },
+          () => {
+            handleBankAndReturnToPort();
+          }
+        );
+      } else {
+        openVoyageChart();
+      }
     } else {
       startStage(null, { keepCurios: false, stayOnTitle: false });
     }
@@ -1177,7 +1196,7 @@
         if (code === 'KeyV') toggleAudio();
         return;
       }
-      if (game.chartOpen || game.marketOpen || game.dailyOpen) return;
+      if (game.chartOpen || game.marketOpen || game.dailyOpen || game.boonOpen) return;
       if (code === 'KeyR') startStage(null, { keepCurios: false });
       if (code === 'Enter' && game.run.phase !== 'playing') advanceAfterSummary();
       if (code === 'KeyM') toggleOverview();
@@ -1335,13 +1354,22 @@
     } else {
       camera.targetZoom = computePlayZoom();
       if (input.useTouchAim) {
-        if (input.aimStickActive) {
-          targetX = player.x + Math.cos(input.aimStickAngle) * 56;
-          targetY = player.y + Math.sin(input.aimStickAngle) * 40;
-        } else if (Math.hypot(player.vx || 0, player.vy || 0) > 40) {
-          targetX = player.x + Math.max(-38, Math.min(38, player.vx * 0.11));
-          targetY = player.y + Math.max(-26, Math.min(26, player.vy * 0.09));
+        // v10.0a 移动端镜头去抖：轻点连射绝不前移镜头！仅在主动拖拽精瞄(>22px)或蓄力重弹时平滑缓移前瞻
+        const isManualDragAim = input.aimStickActive && ((input.aimStickDragDist || 0) > 22 || (player.charging && (player.chargeTime || 0) >= 0.16));
+        let wantOffX = 0;
+        let wantOffY = 0;
+        if (isManualDragAim) {
+          wantOffX = Math.cos(input.aimStickAngle) * 48;
+          wantOffY = Math.sin(input.aimStickAngle) * 34;
+        } else if (Math.hypot(player.vx || 0, player.vy || 0) > 55) {
+          wantOffX = Math.max(-26, Math.min(26, player.vx * 0.08));
+          wantOffY = Math.max(-18, Math.min(18, player.vy * 0.065));
         }
+        const lookBlend = 1 - Math.exp(-5.5 * dt);
+        camera.lookOffsetX = (camera.lookOffsetX || 0) + (wantOffX - (camera.lookOffsetX || 0)) * lookBlend;
+        camera.lookOffsetY = (camera.lookOffsetY || 0) + (wantOffY - (camera.lookOffsetY || 0)) * lookBlend;
+        targetX = player.x + camera.lookOffsetX;
+        targetY = player.y + camera.lookOffsetY;
       } else {
         const lookAheadX = (input.mouseWorldX - player.x) * 0.1;
         const lookAheadY = (input.mouseWorldY - player.y) * 0.1;
@@ -1499,7 +1527,7 @@
       return;
     }
 
-    if (game.run.phase === 'playing' && !game.introGateOpen && !game.hubOpen && !game.titleOpen && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.portraitBlocked) {
+    if (game.run.phase === 'playing' && !game.introGateOpen && !game.hubOpen && !game.titleOpen && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.boonOpen && !game.portraitBlocked) {
       updatePlayer(rawDt);
       updateCombat(rawDt);
       updateGuards(rawDt);
@@ -1513,11 +1541,11 @@
     if (!game.titleOpen) {
       updateCombatHud(hudEls);
       if (game.touchActive) {
-        const shouldShowTouch = !game.hubOpen && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.paused && !game.portraitBlocked && game.run.phase === 'playing';
+        const shouldShowTouch = !game.hubOpen && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.boonOpen && !game.paused && !game.portraitBlocked && game.run.phase === 'playing';
         if (touchControlsEl) touchControlsEl.classList.toggle('hidden', !shouldShowTouch);
         if (shouldShowTouch) updateTouchHud(touchEls);
       } else if (pcHintBarEl) {
-        const shouldShowPc = !game.hubOpen && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.paused && game.run.phase === 'playing';
+        const shouldShowPc = !game.hubOpen && !game.chartOpen && !game.marketOpen && !game.dailyOpen && !game.boonOpen && !game.paused && game.run.phase === 'playing';
         pcHintBarEl.classList.toggle('hud-hidden', !shouldShowPc);
       }
       syncStageUI();

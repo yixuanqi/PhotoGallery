@@ -268,6 +268,8 @@
   const UPGRADE_DEFS = [
     {
       id: 'maxHp',
+      statTag: '生命上限',
+      shortLabels: ['100♥', '115♥', '130♥', '145♥'],
       name: '发条护心',
       icon: '♥',
       color: '#e05a5a',
@@ -279,6 +281,8 @@
     },
     {
       id: 'chargeSpeed',
+      statTag: '蓄力/回珠',
+      shortLabels: ['3.2s', '2.8s', '2.4s', '2.0s'],
       name: '星露快充',
       icon: '⚡',
       color: '#e69f24',
@@ -292,6 +296,8 @@
     },
     {
       id: 'dashCd',
+      statTag: '冲刺冷却',
+      shortLabels: ['标准', '-10%', '-18%', '-25%'],
       name: '轻风踏靴',
       icon: '💨',
       color: '#2fa0bf',
@@ -303,6 +309,8 @@
     },
     {
       id: 'magnet',
+      statTag: '吸物/起手',
+      shortLabels: ['12🪙', '16🪙+', '20🪙++', '25🪙+++'],
       name: '磁吸花囊',
       icon: '🧲',
       color: '#349c7e',
@@ -317,6 +325,8 @@
     },
     {
       id: 'orbCap',
+      statTag: '弹珠上限',
+      shortLabels: ['3珠', '4珠'],
       name: '星露珠匣扩容',
       icon: '💠',
       color: '#1e9cd4',
@@ -328,6 +338,8 @@
     },
     {
       id: 'salvagePod',
+      statTag: '失利打捞',
+      shortLabels: ['20%', '30%', '40%', '50%'],
       name: '云海打捞保险舱',
       icon: '🛡️',
       color: '#4f8c68',
@@ -339,6 +351,8 @@
     },
     {
       id: 'chartScope',
+      statTag: '航线重抽',
+      shortLabels: ['0次', '1次', '2次'],
       name: '深空航图望远镜',
       icon: '🔭',
       color: '#8856d6',
@@ -870,6 +884,8 @@
         tickAccum: 0,
         tickParity: true,
         midWaveSpawned: false,
+        climaxWaveSpawned: false,
+        waveCount: 0,
         ringPulse: 0,
         gust: { active: false, dirX: 1, dirY: 0, strength: 0, label: '' },
       },
@@ -971,6 +987,181 @@
     return Math.round((getCurioHaulValue() + game.player.coins * 2 + getStuntBounty()) * sectorMult * chainMult * dblVaultMult * bossBonus);
   }
 
+  // ==================== v10.0 过关「云海战备三选一」局内强化系统 ====================
+  const BOON_DEFS = [
+    {
+      id: 'phys_mastery',
+      statVal: '+35%',
+      effectTags: ['🎱 推箱', '🔥 热爆', '⚡ 导电'],
+      category: 'physics',
+      catLabel: '物理大师',
+      icon: '⚗️',
+      name: '物理专精',
+      color: '#e0662a',
+      desc: '推箱台球、热爆、导电、星轨与棱镜伤害 +35%（可叠加）',
+      short: '物理+35%',
+    },
+    {
+      id: 'billiard_force',
+      statVal: '+30%',
+      effectTags: ['🎱 推箱冲量', '☁ 击退推崖'],
+      category: 'physics',
+      catLabel: '物理大师',
+      icon: '🎱',
+      name: '势能增幅',
+      color: '#d9881c',
+      desc: '木箱冲量与怪物击退速度 +30%，更容易连撞破盾与推崖',
+      short: '击退+30%',
+    },
+    {
+      id: 'cliff_vampiric',
+      statVal: '+15 ♥',
+      effectTags: ['☁ 崖杀回血', '🎱 连撞回血'],
+      category: 'physics',
+      catLabel: '物理大师',
+      icon: '🌿',
+      name: '顺风续航',
+      color: '#2e9e6e',
+      desc: '每次击落云海或触发怪物台球连撞，立即回复 +15 HP',
+      short: '特技回血',
+    },
+    {
+      id: 'heavy_amp',
+      statVal: '+25%',
+      effectTags: ['💥 蓄力重弹', '🛡️ 破盾增伤'],
+      category: 'firepower',
+      catLabel: '弹射火力',
+      icon: '💥',
+      name: '重弹增压',
+      color: '#c94c38',
+      desc: '星露蓄力重弹基础与满蓄伤害 +25%（可叠加）',
+      short: '重弹+25%',
+    },
+    {
+      id: 'needle_exec',
+      statVal: '+8% 线',
+      effectTags: ['⚡ 处决+14伤', '🔵 轻弹收割'],
+      category: 'firepower',
+      catLabel: '弹射火力',
+      icon: '⚡',
+      name: '绝杀点穴',
+      color: '#9b4ad6',
+      desc: '轻点星针处决阈值放宽 +8% HP，处决伤害额外 +14',
+      short: '处决强化',
+    },
+    {
+      id: 'orb_turbo',
+      statVal: '-18% CD',
+      effectTags: ['💠 弹珠快充', '🔄 火力不断'],
+      category: 'firepower',
+      catLabel: '弹射火力',
+      icon: '💠',
+      name: '星露涡轮',
+      color: '#1e96c9',
+      desc: '星露弹珠自然回充耗时 -18%，高密度连战不断珠',
+      short: '回珠+18%',
+    },
+    {
+      id: 'vital_core',
+      statVal: '+20 上限',
+      effectTags: ['💚 立刻+35♥', '🛡️ 高容错'],
+      category: 'survival',
+      catLabel: '生存机动',
+      icon: '❤️',
+      name: '秘露扩容',
+      color: '#d4485c',
+      desc: '本趟生命上限永久 +20，并立即恢复 +35 HP',
+      short: '上限+20',
+    },
+    {
+      id: 'wind_step',
+      statVal: '-16% CD',
+      effectTags: ['💨 冲刺更快', '🏃 冲后+22%速'],
+      category: 'survival',
+      catLabel: '生存机动',
+      icon: '💨',
+      name: '疾风踏步',
+      color: '#2694b8',
+      desc: '冲刺冷却 -16%，冲刺后获得 1.05s 的 +22% 移速爆发',
+      short: '疾风冲刺',
+    },
+    {
+      id: 'crate_fortune',
+      statVal: '+12% 掉率',
+      effectTags: ['📦 碎箱出包', '✨ 护盾/金身'],
+      category: 'survival',
+      catLabel: '生存机动',
+      icon: '🎁',
+      name: '碎箱寻宝',
+      color: '#c98e16',
+      desc: '打碎木箱掉落技能包触发率 +12%，更容易摸出护盾与金身',
+      short: '掉包+12%',
+    },
+  ];
+
+  function getVoyageBoonMods() {
+    const list = (game.voyage && Array.isArray(game.voyage.boons)) ? game.voyage.boons : [];
+    const mods = {
+      count: list.length,
+      physDmgMult: 1.0,
+      knockbackMult: 1.0,
+      cliffHeal: 0,
+      heavyDmgMult: 1.0,
+      execThreshold: 0.45,
+      execBonus: 0,
+      orbRechargeMult: 1.0,
+      maxHpBonus: 0,
+      dashCdMult: 1.0,
+      windStep: false,
+      skillDropBonus: 0,
+    };
+    for (let i = 0; i < list.length; i++) {
+      const id = list[i].id;
+      if (id === 'phys_mastery') mods.physDmgMult += 0.35;
+      else if (id === 'billiard_force') mods.knockbackMult += 0.30;
+      else if (id === 'cliff_vampiric') mods.cliffHeal += 15;
+      else if (id === 'heavy_amp') mods.heavyDmgMult += 0.25;
+      else if (id === 'needle_exec') {
+        mods.execThreshold = Math.min(0.62, mods.execThreshold + 0.08);
+        mods.execBonus += 14;
+      } else if (id === 'orb_turbo') mods.orbRechargeMult *= 0.82;
+      else if (id === 'vital_core') mods.maxHpBonus += 20;
+      else if (id === 'wind_step') {
+        mods.dashCdMult *= 0.84;
+        mods.windStep = true;
+      } else if (id === 'crate_fortune') mods.skillDropBonus += 0.12;
+    }
+    return mods;
+  }
+
+  function rollVoyageBoons() {
+    const cats = ['physics', 'firepower', 'survival'];
+    const picks = [];
+    for (let i = 0; i < cats.length; i++) {
+      const pool = BOON_DEFS.filter((b) => b.category === cats[i]);
+      if (pool.length > 0) {
+        picks.push({ ...pool[Math.floor(Math.random() * pool.length)] });
+      }
+    }
+    return picks;
+  }
+
+  function applyVoyageBoon(boonId) {
+    const def = BOON_DEFS.find((b) => b.id === boonId);
+    if (!def || !game.voyage) return { ok: false };
+    if (!Array.isArray(game.voyage.boons)) game.voyage.boons = [];
+    game.voyage.boons.push({ ...def });
+    game.voyage.boonPickedForLeg = game.voyage.leg || 1;
+    game.voyage.boonChoices = [];
+
+    if (def.id === 'vital_core' && game.player) {
+      game.player.maxHp += 20;
+      game.player.hp = Math.min(game.player.maxHp, game.player.hp + 35);
+    }
+    if (CB.audio && CB.audio.playTrialWin) CB.audio.playTrialWin();
+    return { ok: true, boon: def };
+  }
+
   function startNewVoyage(firstNode = null) {
     const isFirst = (game.meta.runs || 0) === 0;
     const node = firstNode || (CB.stages ? CB.stages.createInitialVoyageNode(isFirst) : null);
@@ -986,6 +1177,9 @@
       nextStartOverclock: false,
       rerollsLeft: getMetaBonuses().chartRerolls || 0,
       isDaily: !!(node && node.isDaily),
+      boons: [],
+      boonChoices: [],
+      boonPickedForLeg: 0,
     };
     return node;
   }
@@ -1018,6 +1212,9 @@
     v.pendingHaul = 0;
     v.chainMult = 1.0;
     v.nextChoices = [];
+    v.boons = [];
+    v.boonChoices = [];
+    v.boonPickedForLeg = 0;
     v.nextStartOverclock = false;
     saveMeta();
     return banked;
@@ -1146,6 +1343,110 @@
       const spawnRoom = map.rooms[nid];
       CB.guards.spawnReinforcement(kind, spawnRoom, tx, ty);
     });
+  }
+
+  // ==================== v10.0a 热气球围城突围：就近门洞预警空降多波追兵 ====================
+  function buildSiegeEntryPoints(extRoom, extX, extY) {
+    const map = game.map;
+    const pts = [];
+    if (map && map.doorways) {
+      for (let i = 0; i < map.doorways.length; i++) {
+        const d = map.doorways[i];
+        if (d.roomA === extRoom.id || d.roomB === extRoom.id) {
+          const dx = extX - d.cx;
+          const dy = extY - d.cy;
+          const len = Math.hypot(dx, dy) || 1;
+          pts.push({
+            x: Math.max(extRoom.x + 56, Math.min(extRoom.x + extRoom.w - 56, d.cx + (dx / len) * 58)),
+            y: Math.max(extRoom.y + 56, Math.min(extRoom.y + extRoom.h - 56, d.cy + (dy / len) * 58)),
+          });
+        }
+      }
+    }
+    // 若撤离房门洞较少，补充四角安全边缘空降点（远离主角，保证围城压迫感与公平预警）
+    const corners = [
+      { x: extRoom.x + 76, y: extRoom.y + 76 },
+      { x: extRoom.x + extRoom.w - 76, y: extRoom.y + 76 },
+      { x: extRoom.x + 76, y: extRoom.y + extRoom.h - 76 },
+      { x: extRoom.x + extRoom.w - 76, y: extRoom.y + extRoom.h - 76 },
+    ];
+    for (let i = 0; i < corners.length; i++) {
+      const c = corners[i];
+      if (Math.hypot(c.x - extX, c.y - extY) >= 135) {
+        pts.push(c);
+      }
+    }
+    return pts;
+  }
+
+  function queueSiegeWave(extRoom, tx, ty, kinds, bannerText = '') {
+    if (!extRoom || !kinds || kinds.length === 0) return;
+    if (!game.siegeDrops) game.siegeDrops = [];
+    const maxSiegeGuards = 26;
+    const activeTotal = game.guards.length + game.siegeDrops.length;
+    if (activeTotal >= maxSiegeGuards) return;
+
+    const pts = buildSiegeEntryPoints(extRoom, tx, ty);
+    if (pts.length === 0) return;
+    const p = game.player;
+
+    // 优先挑选离玩家稍远的空降点，避免贴脸秒伤
+    pts.sort((a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y));
+
+    let queued = 0;
+    for (let i = 0; i < kinds.length; i++) {
+      if (game.guards.length + game.siegeDrops.length >= maxSiegeGuards) break;
+      if (game.siegeDrops.length >= 14) break;
+      const basePt = pts[i % pts.length];
+      const jitterAng = (i * 2.1 + game.time) % (Math.PI * 2);
+      const jx = Math.max(extRoom.x + 50, Math.min(extRoom.x + extRoom.w - 50, basePt.x + Math.cos(jitterAng) * 24));
+      const jy = Math.max(extRoom.y + 50, Math.min(extRoom.y + extRoom.h - 50, basePt.y + Math.sin(jitterAng) * 24));
+      game.siegeDrops.push({
+        kind: kinds[i],
+        x: jx,
+        y: jy,
+        roomId: extRoom.id,
+        targetX: tx,
+        targetY: ty,
+        delay: 0.85 + i * 0.14,
+        maxDelay: 0.85 + i * 0.14,
+      });
+      queued++;
+    }
+    if (queued > 0 && bannerText) {
+      CB.player.spawnPopup(tx, ty - 76, bannerText, '#d44835');
+    }
+  }
+
+  function pickSiegeKindsForStage(count, includeElite = false) {
+    const st = getCurrentSectorSpec();
+    const pool = (st && Array.isArray(st.guardPool) && st.guardPool.length > 0)
+      ? st.guardPool
+      : ['shield_charger', 'dew_hopper', 'astro_sentinel'];
+    const out = [];
+    if (includeElite) {
+      out.push((st && st.vaultElite) || 'lotus_warden');
+    }
+    while (out.length < count) {
+      out.push(pool[out.length % pool.length]);
+    }
+    return out;
+  }
+
+  function updateSiegeDrops(dt) {
+    const drops = game.siegeDrops;
+    if (!drops || drops.length === 0) return;
+    const map = game.map;
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      d.delay -= dt;
+      if (d.delay <= 0) {
+        drops.splice(i, 1);
+        if (map && map.rooms[d.roomId] && CB.guards && CB.guards.spawnSiegeGuardAt) {
+          CB.guards.spawnSiegeGuardAt(d.kind, d.x, d.y, map.rooms[d.roomId], d.targetX, d.targetY);
+        }
+      }
+    }
   }
 
   function updateChests(dt) {
@@ -1347,16 +1648,20 @@
     ex.inside = dist <= ext.radius + 8;
     ex.ringPulse += dt * (ex.active ? 5.5 : 2.4);
 
+    const stSpec = getCurrentSectorSpec();
+    const curLeg = (stSpec && stSpec.leg) || 1;
+
     if (!ex.active) {
       if (ex.inside && !game.interactHint) {
-        const dur = game.run.hasGrandCurio || game.run.vaultOpened ? 10 : 7;
+        const baseDur = curLeg <= 2 ? 12 : curLeg <= 5 ? 14 : 15;
+        const dur = Math.min(15, baseDur + (game.run.hasGrandCurio ? 1 : 0));
         game.interactHint = {
           x: ext.x,
           y: ext.y - 68,
           key: 'E',
           text: game.run.hasGrandCurio
-            ? `点燃热气球升空 (${dur}秒 · 携带大金)`
-            : `点燃热气球升空 (${dur}秒 · 当前估值 ${getTotalHaulValue()})`,
+            ? `点燃热气球突围 (${dur}秒 · 围城大金守点)`
+            : `点燃热气球突围 (${dur}秒 · 当前估值 ${getTotalHaulValue()})`,
           accent: '#2b7a9c',
           progress: 0,
         };
@@ -1368,15 +1673,18 @@
           ex.tickAccum = 0;
           ex.tickParity = true;
           ex.midWaveSpawned = false;
+          ex.climaxWaveSpawned = false;
+          ex.waveCount = 1;
           ex.gust = { active: false, dirX: 1, dirY: 0, strength: 0, label: '' };
 
           if (CB.audio) CB.audio.playWatchStart();
           if (CB.fx) CB.fx.addShake(3.0);
           CB.player.spawnDust(ext.x, ext.y, '#6bc5e8', 16, 1.6);
-          CB.player.spawnPopup(ext.x, ext.y - 54, `🎈 热气球点火充气！坚守 ${dur} 秒`, '#1c7ea6');
-          CB.combat.emitSoundRipple(ext.x, ext.y, 440, 'loud', '#3b8fb0');
-          if (CB.guards && CB.guards.alertAllToward) CB.guards.alertAllToward(ext.x, ext.y, 760);
-          summonPursuitSquad(ext.room.id, ext.x, ext.y, game.run.hasGrandCurio ? ['charger', 'patrol'] : ['patrol']);
+          CB.player.spawnPopup(ext.x, ext.y - 54, `🎈 热气球点火！坚守 ${dur}s 抵御围城`, '#1c7ea6');
+          CB.combat.emitSoundRipple(ext.x, ext.y, 520, 'loud', '#d95342');
+          if (CB.guards && CB.guards.alertAllToward) CB.guards.alertAllToward(ext.x, ext.y, 2600);
+          const wave1Cnt = 2 + Math.min(2, Math.floor((curLeg - 1) / 2)) + (game.run.hasGrandCurio ? 1 : 0);
+          queueSiegeWave(ext.room, ext.x, ext.y, pickSiegeKindsForStage(wave1Cnt, false), `⚠️ 第 1 波围城追兵空降 ×${wave1Cnt}!`);
         }
       }
       return;
@@ -1396,11 +1704,22 @@
         }
       }
 
-      if (!ex.midWaveSpawned && ex.timeLeft <= ex.duration * 0.5) {
+      const elapsedSiege = ex.duration - ex.timeLeft;
+      if (!ex.midWaveSpawned && elapsedSiege >= 4.4) {
         ex.midWaveSpawned = true;
-        CB.combat.emitSoundRipple(ext.x, ext.y, 400, 'ricochet', '#3b8fb0');
-        if (CB.guards && CB.guards.alertAllToward) CB.guards.alertAllToward(ext.x, ext.y, 680);
-        if (game.run.hasGrandCurio) summonPursuitSquad(ext.room.id, ext.x, ext.y, ['magnet']);
+        ex.waveCount = 2;
+        CB.combat.emitSoundRipple(ext.x, ext.y, 480, 'ricochet', '#d95342');
+        if (CB.guards && CB.guards.alertAllToward) CB.guards.alertAllToward(ext.x, ext.y, 2400);
+        const wave2Cnt = 3 + Math.min(2, Math.floor(curLeg / 2));
+        queueSiegeWave(ext.room, ext.x, ext.y, pickSiegeKindsForStage(wave2Cnt, false), `⚠️ 第 2 波混编围城 ×${wave2Cnt} · 借阵风推崖!`);
+      }
+
+      if (!ex.climaxWaveSpawned && (curLeg >= 2 || game.run.hasGrandCurio) && elapsedSiege >= 8.8) {
+        ex.climaxWaveSpawned = true;
+        ex.waveCount = 3;
+        CB.combat.emitSoundRipple(ext.x, ext.y, 500, 'loud', '#c9382b');
+        const wave3Cnt = curLeg >= 5 ? 4 : 3;
+        queueSiegeWave(ext.room, ext.x, ext.y, pickSiegeKindsForStage(wave3Cnt, true), `🔥 终盘精英压哨突袭 ×${wave3Cnt}!`);
       }
 
       // 撤离最后 5.5 秒触发「高空阵风」：朝向云海崖口吹起顺风，顺风击退/台球 +45%！
@@ -1464,6 +1783,7 @@
 
     let salvagedHaul = 0;
     let lostPending = 0;
+    let isNewRecord = false;
 
     if (outcome === 'extracted') {
       game.meta.extractions += 1;
@@ -1472,8 +1792,14 @@
       v.active = true;
       v.pendingHaul = Math.round((v.pendingHaul || 0) + totalHaul);
       if (v.pendingHaul > game.meta.bestHaul) game.meta.bestHaul = v.pendingHaul;
-      if (curLeg > (game.meta.deepestLeg || 0)) game.meta.deepestLeg = curLeg;
+      if (curLeg > (game.meta.deepestLeg || 0)) {
+        game.meta.deepestLeg = curLeg;
+        isNewRecord = true;
+      }
       if (curAlt > (game.meta.maxAltitude || 0)) game.meta.maxAltitude = curAlt;
+      if (stage && stage.nodeType !== 'market') {
+        v.boonChoices = rollVoyageBoons();
+      }
 
       for (const c of game.player.curios) {
         if (!game.meta.unlockedCurios.includes(c.id)) game.meta.unlockedCurios.push(c.id);
@@ -1506,6 +1832,9 @@
       v.pendingHaul = 0;
       v.chainMult = 1.0;
       v.nextChoices = [];
+      v.boons = [];
+      v.boonChoices = [];
+      v.boonPickedForLeg = 0;
       if (CB.audio) CB.audio.playRunFail();
     }
 
@@ -1515,6 +1844,10 @@
       CB.ui.showRunSummary({
         stageId: curLeg,
         leg: curLeg,
+        isNewRecord,
+        deepestLeg: game.meta.deepestLeg || 0,
+        boonsCount: (v && Array.isArray(v.boons)) ? v.boons.length : 0,
+        nextDifficulty: CB.stages && CB.stages.getLegDifficulty ? CB.stages.getLegDifficulty(curLeg + 1) : null,
         nodeType: (stage && stage.nodeType) || 'standard',
         isDaily: !!game.run.isDaily,
         dailyBountiesClaimed: dailyEval.newlyClaimed,
@@ -1839,6 +2172,7 @@
       }
     }
 
+    updateSiegeDrops(dt);
     updateChests(dt);
     updateCurioDrops(dt);
     updateExtractionZone(dt);
@@ -1889,6 +2223,11 @@
     fuseMarketCurios,
     getDailyChallengeSpec,
     recordDailyLabTrigger,
+    queueSiegeWave,
+    BOON_DEFS,
+    getVoyageBoonMods,
+    rollVoyageBoons,
+    applyVoyageBoon,
     getExtractCenter,
     getActiveGust,
     getVaultCenter,

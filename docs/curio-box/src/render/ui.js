@@ -246,8 +246,9 @@
     const leg = (st && st.leg) || (game.voyage && game.voyage.leg) || 1;
     const alt = (st && st.altitude) || (game.voyage && game.voyage.altitude) || 1200;
     const multTxt = st && st.haulMult > 1 ? ` · ×${st.haulMult}` : '';
+    const diffLbl = st && st.difficulty ? ` · ${st.difficulty.label}` : '';
     el.textContent = st
-      ? `第 ${leg} 航段 · ${alt}m${multTxt}`
+      ? `第 ${leg} 航段${diffLbl} · ${alt}m${multTxt}`
       : `云岛 #${m.seed}`;
 
     const dTitle = document.getElementById('drawerSectorTitle');
@@ -405,9 +406,13 @@
           const mutStr = st && st.mutatorObjs && st.mutatorObjs.length > 0
             ? ' · ' + st.mutatorObjs.map((mu) => mu.short).join(' ')
             : '';
+          const diffLv = st && st.difficulty ? `Lv.${st.difficulty.leg}` : `Lv.${(st && st.leg) || 1}`;
+          const isMob = game.platform === 'mobile' || !!game.touchActive;
           els.objEl.textContent = st
-            ? `第 ${st.leg || 1} 航段 · ${st.omenIcons || '☁'} ${st.name}${mutStr} · 搜寻 ☀ 金库`
-            : '☁ 探索未知空域 · 搜寻 ☀ 太阳花穹金库';
+            ? (isMob
+              ? `第${st.leg || 1}段 · ${st.omenIcons || '☁'} 搜寻☀金库`
+              : `第 ${st.leg || 1} 航段 (${diffLv}) · ${st.omenIcons || '☁'} ${st.name}${mutStr} · 搜寻 ☀ 金库`)
+            : '☁ 搜寻 ☀ 金库';
         }
       }
     }
@@ -416,6 +421,7 @@
       const key = p.curios.map((c) => c.id).join(',');
       if (key !== lastCurioKey) {
         lastCurioKey = key;
+        els.curioTray.classList.toggle('is-empty', p.curios.length === 0);
         if (p.curios.length === 0) {
           els.curioTray.innerHTML = '<span class="curio-empty">奇物篮空 · 集齐 2 件同学科奇物激活共鸣</span>';
         } else {
@@ -454,6 +460,7 @@
     const bankLabelEl = document.getElementById('summaryBankLabel');
     const haulEl = document.getElementById('summaryHaul');
     const bankEl = document.getElementById('summaryBank');
+    const curiosLabelEl = document.getElementById('summaryCuriosLabel');
     const curiosEl = document.getElementById('summaryCurios');
     const statsEl = document.getElementById('summaryStats');
     const btnNext = document.getElementById('btnNextRun');
@@ -463,80 +470,89 @@
     modal.classList.remove('hidden', 'modal-win', 'modal-fail');
     modal.classList.add(isWin ? 'modal-win' : 'modal-fail');
 
-    stampEl.textContent = isWin ? data.grade : 'FAIL';
+    stampEl.textContent = isWin ? data.grade : '✕';
     const dailyGold = data.dailyRewardGold || 0;
-    const dailyNote = dailyGold > 0 ? ` · 📅 每日悬赏入库 +${dailyGold} 🏛!` : '';
-    const stuntNote = (data.stuntBounty > 0 ? `（含 ✨ 特技赏金 +${data.stuntBounty}）` : '') + dailyNote;
+    const bestLeg = data.deepestLeg || game.meta.deepestLeg || leg;
+    const badges = [];
 
     if (isWin) {
       if (data.nodeType === 'trial') {
-        titleEl.textContent = data.trialPerfect
-          ? `🎯 第 ${leg} 航段 · 一杆完美清台！`
-          : `🎯 第 ${leg} 航段 · 试炼靶场通关！`;
-        subEl.textContent = data.trialPerfect
-          ? `仅用 ${data.trialHeavyShots || 0} 发重弹全清目标，额外颁赠传说大金奇物${stuntNote}！`
-          : `共消耗 ${data.trialHeavyShots || 0} 发重弹清空试炼场${stuntNote}，可继续深入未知云海`;
+        titleEl.textContent = data.trialPerfect ? `🎯 第 ${leg} 航段 · 完美清台` : `🎯 第 ${leg} 航段 · 试炼通关`;
+        badges.push(`💠 ${data.trialHeavyShots || 0} 重弹`);
+        if (data.trialPerfect) badges.push('☀ 赠传说大金');
       } else if (data.nodeType === 'boss') {
-        titleEl.textContent = `👑 第 ${leg} 航段霸主空域凯旋！`;
-        subEl.textContent = `${data.omenIcons || '👑'} ${data.stageName} · 霸主秘宝已暂存货舱${stuntNote}，可展开航图冲向更深空域或见好就收入库`;
+        titleEl.textContent = `👑 第 ${leg} 航段 · 霸主凯旋`;
+        badges.push(`${data.omenIcons || '👑'} ${data.stageName}`);
       } else {
-        titleEl.textContent = `第 ${leg} 航段（${alt}m）撤离成功！`;
-        subEl.textContent = `${data.omenIcons || '☁'} ${data.stageName} · 战利品已暂存飞艇货舱${stuntNote}，可展开航图深入深空或立即返航入库`;
+        titleEl.textContent = `第 ${leg} 航段突围${data.isNewRecord ? ' 🏆' : ''}`;
+        badges.push(`${data.omenIcons || '☁'} ${data.stageName}`);
       }
+      badges.push(`🏆 最高 ${bestLeg} 段`);
+      if (dailyGold > 0) badges.push(`📅 +${dailyGold}🏛`);
     } else {
-      titleEl.textContent = `第 ${leg} 航段（${alt}m）发条停摆`;
-      subEl.textContent = data.salvagedHaul > 0
-        ? `紧急打捞回 ${data.salvagedHaul} 💎 入库，母港原有金库资产安全保留`
-        : `本航段未入库战利品散落在云海中，母港金库资产安全保留`;
+      titleEl.textContent = `止步第 ${leg} 航段`;
+      badges.push(`🏆 最高 ${bestLeg} 段`);
+      if (data.salvagedHaul > 0) badges.push(`🛡️ 打捞 +${data.salvagedHaul}🏛`);
+      else badges.push('🏛 母港金库安全');
     }
+    if (subEl) subEl.textContent = badges.join(' · ');
 
-    if (haulLabelEl) haulLabelEl.textContent = isWin ? '本航段估值' : '散落战利品估值';
-    if (bankLabelEl) bankLabelEl.textContent = isWin ? '本趟货舱暂存（未入库）' : '飞艇母港金库资产';
+    if (haulLabelEl) haulLabelEl.textContent = isWin ? '💎 本段估值' : '💎 散落估值';
+    if (bankLabelEl) bankLabelEl.textContent = isWin ? '📦 货舱暂存' : '🏛 母港金库';
     haulEl.textContent = isWin ? `+${data.totalHaul}` : `-${data.lostPending || data.totalHaul}`;
     bankEl.textContent = isWin ? `${data.pendingHaul || data.totalHaul}` : `${game.meta.bankValue}`;
 
     if (btnNext) {
+      const hasBoonsPending = isWin && game.voyage && Array.isArray(game.voyage.boonChoices) && game.voyage.boonChoices.length > 0;
       btnNext.textContent = isWin
-        ? '🧭 展开云海航图 · 深入未知空域 (Enter)'
-        : '🎈 开启新一趟云海航程 (Enter / R)';
+        ? (hasBoonsPending ? '✨ 战备三选一' : '🧭 下一航段')
+        : '🎈 再次启航';
     }
     if (btnBankReturn) {
       btnBankReturn.classList.toggle('hidden', !isWin);
       if (isWin) {
-        btnBankReturn.textContent = `⚓ 返航入库 (+${data.pendingHaul || data.totalHaul} 🏛)`;
+        btnBankReturn.textContent = `⚓ 返航 +${data.pendingHaul || data.totalHaul}🏛`;
       }
     }
     if (btnRetry) {
       btnRetry.classList.toggle('hidden', isWin);
-      btnRetry.textContent = '⚓ 飞艇母港整备 (H)';
+      btnRetry.textContent = '⚓ 母港整备';
     }
 
-    if (data.curios.length === 0) {
-      curiosEl.innerHTML = '<span class="summary-empty">本航段未拾取奇物（启封秘境花匣或太阳花神匣即可获取物理构筑词条）</span>';
-    } else {
-      curiosEl.innerHTML = data.curios
-        .map(
-          (c) =>
-            `<div class="summary-curio ${c.rarity === 'legendary' ? 'is-grand' : ''}" title="${c.perk}">` +
-            `<span class="sc-icon">${c.icon}</span>` +
-            `<span class="sc-name">${c.name}</span>` +
-            `<span class="sc-val">${c.shortPerk || ('+' + c.value)}</span></div>`
-        )
-        .join('');
+    const voyageBoons = (game.voyage && Array.isArray(game.voyage.boons)) ? game.voyage.boons : [];
+    const hasLoadoutItems = data.curios.length > 0 || voyageBoons.length > 0;
+    if (curiosLabelEl) curiosLabelEl.classList.toggle('hidden', !hasLoadoutItems);
+    if (curiosEl) {
+      curiosEl.classList.toggle('hidden', !hasLoadoutItems);
+      if (hasLoadoutItems) {
+        const curHtml = data.curios
+          .map(
+            (c) =>
+              `<div class="summary-curio ${c.rarity === 'legendary' ? 'is-grand' : ''}" title="${c.name}：${c.perk}">` +
+              `<span class="sc-icon">${c.icon}</span>` +
+              `<span class="sc-val">${c.shortPerk || c.name}</span></div>`
+          )
+          .join('');
+        const boonHtml = voyageBoons
+          .map(
+            (b) =>
+              `<div class="summary-curio is-boon" title="${b.name}：${b.desc}">` +
+              `<span class="sc-icon">${b.icon}</span>` +
+              `<span class="sc-val">${b.short || b.name}</span></div>`
+          )
+          .join('');
+        curiosEl.innerHTML = curHtml + boonHtml;
+      }
     }
 
     const mm = Math.floor(data.elapsed / 60);
     const ss = String(Math.floor(data.elapsed % 60)).padStart(2, '0');
+    const physHits = (data.cliffDrops || 0) + (data.monsterChains || 0) + (data.billiardHits || 0) + (data.slingshotCrits || 0);
     statsEl.innerHTML = `
-      <div><span>✨ 特技赏金</span><strong>+${data.stuntBounty || 0}</strong></div>
-      <div><span>☁ 崖边击落</span><strong>${data.cliffDrops || 0}</strong></div>
-      <div><span>🎱 怪物连撞</span><strong>${data.monsterChains || 0}</strong></div>
-      <div><span>📦 木箱台球</span><strong>${data.billiardHits || 0}</strong></div>
-      <div><span>🪐 星轨/折射</span><strong>${data.slingshotCrits || 0}/${data.ricochetCrits}</strong></div>
-      <div><span>击倒守卫</span><strong>${data.guardsDefeated}</strong></div>
-      <div><span>航段耗时</span><strong>${mm}:${ss}</strong></div>
-      <div><span>空域深度</span><strong>${alt}m</strong></div>
-      <div><span>奇物收录</span><strong>${game.meta.unlockedCurios.length} 件</strong></div>
+      <div><span>⚙ 击倒</span><strong>${data.guardsDefeated}</strong></div>
+      <div><span>✨ 物理特技</span><strong>${physHits}次 / +${data.stuntBounty || 0}</strong></div>
+      <div><span>☁ 崖杀</span><strong>${data.cliffDrops || 0}</strong></div>
+      <div><span>⏱ 耗时</span><strong>${mm}:${ss}</strong></div>
     `;
   }
 
@@ -736,12 +752,16 @@
           const pips = Array.from({ length: def.maxLv }, (_, idx) =>
             `<span class="upg-pip ${idx < lv ? 'filled' : ''}"></span>`
           ).join('');
-          const curTxt = def.labels[lv] || '';
-          const nextTxt = !isMax ? ` → ${def.labels[lv + 1]}` : ' · 已满级';
+          const sArr = def.shortLabels || def.labels;
+          const curVal = sArr[lv] || '';
+          const nextVal = !isMax ? sArr[lv + 1] : '';
+          const formulaHtml = isMax
+            ? `<span class="upg-val-now is-max">${curVal} ✓</span>`
+            : `<span class="upg-val-now">${curVal}</span><span class="upg-arrow">➜</span><span class="upg-val-next">${nextVal}</span>`;
           const btnClass = isMax ? 'upg-btn is-max' : (canAfford ? 'upg-btn' : 'upg-btn cant-afford');
-          const btnLabel = isMax ? '✓ MAX' : `🏛 ${cost}`;
+          const btnLabel = isMax ? 'MAX' : `🏛 ${cost}`;
           return `
-            <div class="upg-card">
+            <div class="upg-card" title="${def.shortPerk || def.name}">
               <div class="upg-left">
                 <div class="upg-icon" style="color:${def.color}">${def.icon}</div>
                 <div class="upg-info">
@@ -749,7 +769,10 @@
                     <span class="upg-name">${def.name}</span>
                     <span class="upg-pips">${pips}</span>
                   </div>
-                  <span class="upg-sub">${curTxt}${nextTxt}</span>
+                  <div class="upg-formula-row">
+                    <span class="upg-stat-tag">${def.statTag || ''}</span>
+                    ${formulaHtml}
+                  </div>
                 </div>
               </div>
               <button class="${btnClass}" data-buy-upg="${def.id}" ${isMax ? 'disabled' : ''}>${btnLabel}</button>
@@ -974,8 +997,8 @@
 
     if (voyageBadge) {
       voyageBadge.textContent = deepest > 0
-        ? `🧭 历史最深航迹：第 ${deepest} 航段 · 海拔 ${maxAlt}m · 云海深处仍有未知法则等待发掘`
-        : '🧭 3 颗星露弹珠物理循环 · 滑道台球 / 星轨弯道 / 崖边秒杀瞬回弹珠';
+        ? `🏆 无尽云海最高纪录：第 ${deepest} 航段（${maxAlt}m）· 逐级攀升 + 过关战备三选一`
+        : '🏆 无尽云海连续闯关 · 借物理机关破阵突围，看你能冲到第几航段！';
     }
 
     if (startBtn) {
@@ -1031,13 +1054,19 @@
     const metaB = CB.extraction && CB.extraction.getMetaBonuses ? CB.extraction.getMetaBonuses() : null;
     const salvPct = Math.round(((metaB && metaB.salvageRatio) || 0.20) * 100);
     if (riskEl) {
-      riskEl.textContent = `⚠ 若在深空失利，云海打捞保险舱将紧急打捞 ${salvPct}% 未入库暂存战利品`;
+      riskEl.textContent = `🛡️ 失利打捞 ${salvPct}%`;
     }
 
-    if (titleEl) titleEl.textContent = `第 ${nextLeg} 航段 · 罗盘侦测到 ${choices.length} 条未知云海航线`;
+    if (titleEl) titleEl.textContent = `🧭 第 ${nextLeg} 航段 · 选航线`;
     if (altEl) altEl.textContent = `${v.altitude || 1200}m`;
     if (pendEl) pendEl.textContent = `${v.pendingHaul || 0} 💎`;
     if (chainEl) chainEl.textContent = `×${nextChainMult}`;
+    const diffBanner = document.getElementById('chartDiffBanner');
+    if (diffBanner && CB.stages && CB.stages.getLegDifficulty) {
+      const nd = CB.stages.getLegDifficulty(nextLeg);
+      const eliteNote = nd.extraElites > 0 ? ` · 👑+${nd.extraElites}` : '';
+      diffBanner.textContent = `🔥 ${nd.label} · ♥×${nd.hpMult.toFixed(2)} · ⚔×${nd.dmgMult.toFixed(2)} · 💨×${nd.speedMult.toFixed(2)}${eliteNote}`;
+    }
 
     if (btnReroll) {
       const hasScope = (metaB && metaB.chartRerolls > 0) || (v.rerollsLeft || 0) > 0;
@@ -1055,7 +1084,7 @@
     }
 
     if (btnBank) {
-      btnBank.textContent = `⚓ 见好就收 · 返航入库 (+${v.pendingHaul || 0} 🏛)`;
+      btnBank.textContent = `⚓ 返航 +${v.pendingHaul || 0}🏛`;
       btnBank.onclick = () => {
         closeChartModal();
         if (onBankReturn) onBankReturn();
@@ -1080,12 +1109,12 @@
               .join('')
           : '';
         const altTag = isBoss
-          ? `👑 海拔 ${node.altitude}m · 阶段霸主`
+          ? `👑 ${node.altitude}m · 霸主`
           : isTrial
-          ? `🎯 海拔 ${node.altitude}m · 单房谜题`
+          ? `🎯 ${node.altitude}m · 试炼`
           : isMarket
-          ? `⚖️ 海拔 ${node.altitude}m · 零战斗黑市`
-          : `▲ 海拔 ${node.altitude}m · 未知空域`;
+          ? `⚖️ ${node.altitude}m · 黑市`
+          : `▲ ${node.altitude}m`;
         const multBadge = isMarket
           ? '<span class="cn-badge cn-mult">购奇物 · 熔传说</span>'
           : `<span class="cn-badge cn-mult">估值 ×${effMult}</span>`;
@@ -1163,7 +1192,7 @@
       if (curCntEl) curCntEl.textContent = `${game.player.curios.length} 件`;
 
       if (btnBank) {
-        btnBank.textContent = `⚓ 见好就收 · 返航入库 (+${v.pendingHaul || 0} 🏛)`;
+        btnBank.textContent = `⚓ 返航 +${v.pendingHaul || 0}🏛`;
       }
 
       if (btnRest) {
@@ -1207,7 +1236,7 @@
               <div class="mo-icon">${c.icon}</div>
               <div class="mo-name">${c.name}</div>
               ${discBadge}
-              <div class="mo-perk">${c.perk}</div>
+              <div class="mo-perk" title="${c.perk}">${c.shortPerk || c.perk}</div>
               <span class="mo-price">${item.bought ? '✓ 已装入奇物篮' : `💎 ${item.cost} 购入`}</span>
             </button>
           `;
@@ -1351,6 +1380,82 @@
     game.dailyOpen = false;
   }
 
+  // ==================== v10.0 过关「云海战备三选一」弹窗 ====================
+  function openBoonModal(onPicked, onBankReturn) {
+    const modal = document.getElementById('boonModal');
+    if (!modal || !CB.extraction) return;
+    hideRunSummary();
+    game.boonOpen = true;
+    modal.classList.remove('hidden');
+
+    const v = game.voyage || {};
+    const curLeg = v.leg || 1;
+    const choices = (Array.isArray(v.boonChoices) && v.boonChoices.length > 0)
+      ? v.boonChoices
+      : (CB.extraction.rollVoyageBoons ? CB.extraction.rollVoyageBoons() : []);
+    v.boonChoices = choices;
+
+    const titleEl = document.getElementById('boonTitle');
+    const clearedEl = document.getElementById('boonClearedVal');
+    const recEl = document.getElementById('boonRecordVal');
+    const ownedEl = document.getElementById('boonOwnedVal');
+    const nextDiffEl = document.getElementById('boonNextDiffVal');
+    const grid = document.getElementById('boonCardsGrid');
+    const btnBank = document.getElementById('btnBoonBank');
+
+    const nextDiff = CB.stages && CB.stages.getLegDifficulty ? CB.stages.getLegDifficulty(curLeg + 1) : null;
+    if (titleEl) titleEl.textContent = `✨ 战备三选一`;
+    if (clearedEl) clearedEl.textContent = `第 ${curLeg} 段`;
+    if (recEl) recEl.textContent = `最高 ${game.meta.deepestLeg || curLeg} 段`;
+    if (ownedEl) ownedEl.textContent = `已叠 ${(v.boons && v.boons.length) || 0}`;
+    if (nextDiffEl) nextDiffEl.textContent = nextDiff ? `Lv.${nextDiff.leg} ♥×${nextDiff.hpMult.toFixed(2)}` : `Lv.${curLeg + 1}`;
+
+    if (btnBank) {
+      btnBank.textContent = `⚓ 返航 +${v.pendingHaul || 0}🏛`;
+      btnBank.onclick = () => {
+        closeBoonModal();
+        if (onBankReturn) onBankReturn();
+      };
+    }
+
+    if (grid) {
+      grid.innerHTML = choices
+        .map((b, idx) => {
+          const tagsHtml = (b.effectTags || [b.short || ''])
+            .map((t) => `<span class="bc-tag">${t}</span>`)
+            .join('');
+          return `
+            <button class="boon-choice-card cat-${b.category}" data-boon-idx="${idx}" title="${b.desc}">
+              <span class="bc-cat">${b.catLabel}</span>
+              <div class="bc-icon">${b.icon}</div>
+              <div class="bc-name">${b.name}</div>
+              <div class="bc-stat" style="color:${b.color || '#1f6f82'}">${b.statVal || b.short}</div>
+              <div class="bc-tags">${tagsHtml}</div>
+            </button>
+          `;
+        })
+        .join('');
+
+      grid.querySelectorAll('[data-boon-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = choices[Number(btn.dataset.boonIdx)];
+          if (!picked) return;
+          if (CB.extraction && CB.extraction.applyVoyageBoon) {
+            CB.extraction.applyVoyageBoon(picked.id);
+          }
+          closeBoonModal();
+          if (onPicked) onPicked(picked);
+        });
+      });
+    }
+  }
+
+  function closeBoonModal() {
+    const modal = document.getElementById('boonModal');
+    if (modal) modal.classList.add('hidden');
+    game.boonOpen = false;
+  }
+
   function updateTouchHud(els) {
     if (!els) return;
     const p = game.player;
@@ -1416,5 +1521,7 @@
     closeMarketModal,
     openDailyModal,
     closeDailyModal,
+    openBoonModal,
+    closeBoonModal,
   };
 })();

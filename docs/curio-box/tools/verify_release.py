@@ -962,6 +962,8 @@ def run_verification(project_root: str, bundle_zip: str = None) -> dict:
     cb_src = raw_by_file['src/systems/combat.js']
     assert 'game.skillPacks.length >= 12' in cb_src, "combat.js missing skillPacks pool cap!"
     assert 'game.galeWaves.length >= 6' in cb_src, "combat.js missing galeWaves pool cap!"
+    ex_src = raw_by_file['src/systems/extraction.js']
+    assert 'game.siegeDrops.length >= 14' in ex_src, "extraction.js missing siegeDrops pool cap!"
 
     # 8. Optional TapTap Bundle ZIP Verification
     bundle_info = None
@@ -1012,7 +1014,7 @@ def main():
 
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     res = run_verification(project_root, bundle_zip=args.bundle)
-    print("✓ Curio Box v9.10.1 Automated Release Verification PASSED!")
+    print("✓ Curio Box v10.2 Automated Release Verification PASSED!")
     print(f"  - JS Modules verified     : {res['scripts']} (syntax / IIFE / full no-undef / zero-ESM)")
     print(f"  - CB.* Namespaces checked : {res['modules']} (load order & symbols 100%)")
     print(f"  - DOM IDs matched         : {res['dom_ids']}/{res['dom_ids']}")

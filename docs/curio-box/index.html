@@ -28,18 +28,18 @@
         <span class="orb-pip filled"></span>
         <span class="orb-pip filled"></span>
       </span>
-      <span class="divider"></span>
-      <span class="metric" title="本关金币">🪙 <strong id="coinCount">10</strong></span>
-      <span class="divider"></span>
-      <span class="metric stunt-metric" title="本关物理特技赏金（崖杀/连撞/台球/星轨，计入撤离估值）">✨ <strong id="stuntValue">0</strong></span>
+      <span class="divider mobile-hide"></span>
+      <span class="metric mobile-hide" title="本关金币">🪙 <strong id="coinCount">10</strong></span>
+      <span class="divider mobile-hide"></span>
+      <span class="metric stunt-metric mobile-hide" title="本关物理特技赏金（崖杀/连撞/台球/星轨，计入撤离估值）">✨ <strong id="stuntValue">0</strong></span>
       <span class="divider"></span>
       <span class="metric haul-metric" title="本关战利品总估值（含特技赏金与关卡倍率）">💎 <strong id="haulValue">20</strong></span>
-      <span class="divider"></span>
-      <span class="metric bank-metric" title="飞艇母港累计金库资产">🏛 <strong id="bankValue">0</strong></span>
+      <span class="divider mobile-hide"></span>
+      <span class="metric bank-metric mobile-hide" title="飞艇母港累计金库资产">🏛 <strong id="bankValue">0</strong></span>
       <span class="divider"></span>
       <span class="metric" title="浮岛剩余守卫">⚙ <strong id="guardCount">0</strong></span>
     </div>
-    <div class="pill curio-tray" id="curioTray">
+    <div class="pill curio-tray is-empty" id="curioTray">
       <span class="curio-empty">构筑栏空 · 启封花匣装填词条</span>
     </div>
     <button id="btnOpenHub" class="pill hub-btn" title="打开飞艇母港：消耗金库资产永久升级、装填出发奇物、解锁皮肤 (H)">⚓ 母港<span id="hubBadge" class="hub-badge hidden"></span></button>
@@ -369,7 +369,7 @@
         </div>
       </div>
 
-      <div class="summary-section-label">当前携带物理构筑奇物</div>
+      <div id="summaryCuriosLabel" class="summary-section-label">携带奇物 & 战备</div>
       <div class="summary-curios" id="summaryCurios"></div>
 
       <div class="summary-stats" id="summaryStats"></div>
@@ -383,6 +383,35 @@
   </div>
 
 
+  <!-- v10.0 过关「云海战备三选一」局内强化弹窗（物理大师 / 弹射火力 / 生存机动） -->
+  <div id="boonModal" class="run-modal boon-modal hidden">
+    <div class="chart-card boon-card">
+      <div class="chart-header">
+        <div class="chart-title-block">
+          <span class="chart-crest">✨ VOYAGE TACTICAL BOON · 过关战备三选一</span>
+          <h2 id="boonTitle">选择一项本趟连续挑战强化</h2>
+          <p id="boonSub" class="modal-sub-hide-mobile">选 1 项战备叠加（本趟生效）</p>
+        </div>
+      </div>
+
+      <div class="chart-voyage-strip boon-strip">
+        <span>🚩 已通关 <strong id="boonClearedVal">第 1 航段</strong></span>
+        <span>🏆 历史最高 <strong id="boonRecordVal">第 1 航段</strong></span>
+        <span>✨ 已叠战备 <strong id="boonOwnedVal">0 项</strong></span>
+        <span>🔥 下一层难度 <strong id="boonNextDiffVal">Lv.2 渐起云澜</strong></span>
+      </div>
+
+      <div id="boonCardsGrid" class="boon-cards-grid"></div>
+
+      <div class="chart-footer">
+        <span class="boon-note modal-sub-hide-mobile">✨ 选定后进入航图</span>
+        <div class="chart-footer-actions">
+          <button id="btnBoonBank" class="btn-hub">⚓ 见好就收 · 返航入库</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 未知云海罗盘航图（撤离后分支抉择：深入未知空域 vs 返航母港入库） -->
   <div id="chartModal" class="run-modal chart-modal hidden">
     <div class="chart-card">
@@ -390,7 +419,7 @@
         <div class="chart-title-block">
           <span class="chart-crest">🧭 CLOUD SEA COMPASS · 未知空域侦测</span>
           <h2 id="chartTitle">前方云海出现 3 条未知航线</h2>
-          <p id="chartSub">选择一条异常征兆航线继续深入，连航估值再享加成；或携当前战利品安全返航母港</p>
+          <p id="chartSub" class="modal-sub-hide-mobile">选一条航线继续深入，或见好就收返航入库</p>
         </div>
       </div>
 
@@ -401,8 +430,10 @@
         <span>♥ 航渡休整 <strong>+30 HP · 满弹珠</strong></span>
       </div>
 
+      <div id="chartDiffBanner" class="chart-diff-banner">🔥 下一航段难度：Lv.2 · 守卫血量 ×1.08 · 伤害 ×1.00 · 移速 ×1.04</div>
+
       <div class="chart-compass-horizon">
-        <div class="chart-fog-ribbon">☁ ☁ 更深处的云海仍被厚雾遮蔽 · 仅侦测到近邻异常波动 ☁ ☁</div>
+        <div class="chart-fog-ribbon modal-sub-hide-mobile">☁ 侦测到近邻异常空域 ☁</div>
         <div id="chartNodesGrid" class="chart-nodes-grid"></div>
       </div>
 
@@ -474,8 +505,8 @@
         <button id="btnMarketRest" class="market-service-btn is-rest">
           <span class="ms-icon">🍵</span>
           <div class="ms-info">
-            <strong>满血休整 + 下段开局超频金珠</strong>
-            <small>立即回满生命，下一航段起手附带 12s ✦ 超频金珠</small>
+            <strong>满血 + ✦超频金珠</strong>
+            <small>回满♥ · 下段起手12s超频</small>
           </div>
           <span class="ms-cost">35 💎</span>
         </button>
@@ -483,7 +514,7 @@
         <button id="btnMarketFuse" class="market-service-btn is-fuse">
           <span class="ms-icon">⚗️</span>
           <div class="ms-info">
-            <strong>奇物熔铸 · 2 合 1 传说大金</strong>
+            <strong>2合1 熔铸传说大金</strong>
             <small id="marketFuseSub">消耗 2 件普通/史诗奇物，随机熔铸 1 件未持有传说大金</small>
           </div>
           <span class="ms-cost">40 💎</span>

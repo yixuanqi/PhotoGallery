@@ -29,6 +29,8 @@
     drawSkillPack,
     drawGaleWave,
     drawAutoAimReticle,
+    drawPhysicsOpportunityGuides,
+    drawSiegeDrops,
     drawInteractPrompt,
   } = CB.brush;
   const { drawMochiPlayer } = CB.drawPlayer;
@@ -167,6 +169,7 @@
       orbReturnFlies,
       skillPacks,
       galeWaves,
+      siegeDrops,
       guards,
       fallingGuards,
       fallingCrates,
@@ -323,6 +326,9 @@
     }
 
     // 4.5. 1 次墙面折射预判线 + 日光折射棱镜/虫洞预判
+    if (siegeDrops && siegeDrops.length > 0 && game.run.phase === 'playing' && !game.titleOpen) {
+      drawSiegeDrops(ctx, siegeDrops, time);
+    }
     if (!game.mapOverview && !game.titleOpen && !game.paused && !game.input.aimCancelHover && game.run.phase === 'playing' && CB.combat) {
       const preview = CB.combat.computeAimPreview();
       drawAimPreview(ctx, preview, time);
@@ -450,6 +456,9 @@
     }
     if (player && player.autoAimTarget && !player.autoAimTarget.dead && game.run.phase === 'playing' && !game.titleOpen && !game.mapOverview) {
       drawAutoAimReticle(ctx, player.autoAimTarget, time);
+    }
+    if (game.run.phase === 'playing' && !game.titleOpen && !game.mapOverview && !game.paused) {
+      drawPhysicsOpportunityGuides(ctx, map, player, guards, time);
     }
 
     // 5.5. 弹射子弹、棱镜光束、守卫弹丸与打击火花粒子
@@ -1992,35 +2001,39 @@
     const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
     if (alpha <= 0.01) return;
 
+    const isMob = !!(game.touchActive || game.platform === 'mobile' || W < 920);
     const cx = W / 2;
-    const cy = 112 - (1 - alpha) * 10;
+    const cy = (isMob ? 74 : 112) - (1 - alpha) * 8;
 
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
 
-    const title = `第 ${stage.leg || 1} 航段 · 海拔 ${stage.altitude || 1200}m · ${stage.omenIcons || ''} ${stage.name}`;
+    const title = isMob
+      ? `第 ${stage.leg || 1} 航段 · ${stage.omenIcons || ''} ${stage.name}`
+      : `第 ${stage.leg || 1} 航段 · 海拔 ${stage.altitude || 1200}m · ${stage.omenIcons || ''} ${stage.name}`;
     const sub = stage.introHint || stage.tagline;
 
-    ctx.font = '700 13px "PingFang SC", sans-serif';
-    const boxW = Math.max(320, ctx.measureText(sub).width + 52);
-    const boxH = 62;
+    ctx.font = isMob ? '700 11px "PingFang SC", sans-serif' : '700 13px "PingFang SC", sans-serif';
+    const rawW = Math.max(isMob ? 240 : 320, ctx.measureText(sub).width + (isMob ? 34 : 52));
+    const boxW = isMob ? Math.min(W - 210, rawW) : rawW;
+    const boxH = isMob ? 46 : 62;
 
-    ctx.fillStyle = 'rgba(255, 253, 248, 0.93)';
+    ctx.fillStyle = 'rgba(255, 253, 248, 0.92)';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = isMob ? 2.0 : 2.4;
     ctx.beginPath();
-    ctx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, 16);
+    ctx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, isMob ? 12 : 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#24454d';
-    ctx.font = '800 18px "PingFang SC", sans-serif';
-    ctx.fillText(title, cx, cy - 5);
+    ctx.font = isMob ? '800 14.5px "PingFang SC", sans-serif' : '800 18px "PingFang SC", sans-serif';
+    ctx.fillText(title, cx, cy - (isMob ? 4 : 5), boxW - 18);
 
     ctx.fillStyle = '#3c7a88';
-    ctx.font = '600 12.5px "PingFang SC", sans-serif';
-    ctx.fillText(sub, cx, cy + 17);
+    ctx.font = isMob ? '600 10.5px "PingFang SC", sans-serif' : '600 12.5px "PingFang SC", sans-serif';
+    ctx.fillText(sub, cx, cy + (isMob ? 13 : 17), boxW - 18);
     ctx.restore();
   }
 

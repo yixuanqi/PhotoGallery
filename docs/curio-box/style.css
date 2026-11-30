@@ -3826,3 +3826,656 @@ body.platform-mobile .mini-tool-btn {
   color: #6b3c00;
   box-shadow: 0 0 20px rgba(255, 208, 64, 0.82), 0 4px 0 rgba(168, 108, 12, 0.36);
 }
+
+/* ==================== v10.0 无尽连续闯关 · 过关战备三选一 & 难度阶梯样式 ==================== */
+.boon-modal {
+  z-index: 47;
+}
+
+.boon-card {
+  width: min(780px, 95vw);
+}
+
+.boon-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.boon-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  padding: 15px 12px 13px;
+  border-radius: 16px;
+  border: 2.4px solid #6b9da8;
+  background: linear-gradient(180deg, rgba(255, 254, 249, 0.98), rgba(242, 250, 252, 0.96));
+  color: #21454d;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(36, 74, 92, 0.22);
+  transition: transform 0.12s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.boon-choice-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 14px rgba(36, 74, 92, 0.24);
+}
+
+.boon-choice-card.cat-physics {
+  border-color: #d97828;
+  background: linear-gradient(180deg, #fffaf0, #fff0db);
+}
+
+.boon-choice-card.cat-firepower {
+  border-color: #b858d6;
+  background: linear-gradient(180deg, #fcf7ff, #f2e5ff);
+}
+
+.boon-choice-card.cat-survival {
+  border-color: #2e9e7e;
+  background: linear-gradient(180deg, #f3fff9, #e1f8ee);
+}
+
+.bc-cat {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(34, 72, 86, 0.08);
+  color: #2a5966;
+}
+
+.boon-choice-card.cat-physics .bc-cat {
+  background: rgba(217, 120, 40, 0.16);
+  color: #9e4808;
+}
+
+.boon-choice-card.cat-firepower .bc-cat {
+  background: rgba(155, 74, 214, 0.16);
+  color: #6b22a3;
+}
+
+.boon-choice-card.cat-survival .bc-cat {
+  background: rgba(46, 158, 126, 0.16);
+  color: #166e50;
+}
+
+.bc-icon {
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.bc-name {
+  font-size: 15px;
+  font-weight: 900;
+  color: #1c3d45;
+}
+
+.bc-desc {
+  font-size: 11.8px;
+  line-height: 1.45;
+  color: #466d78;
+  min-height: 36px;
+}
+
+.bc-cta {
+  margin-top: auto;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 900;
+  background: #24788c;
+  color: #fffef8;
+}
+
+.boon-note {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #3d7582;
+}
+
+.chart-diff-banner {
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(255, 244, 224, 0.94), rgba(255, 232, 214, 0.94));
+  border: 1.8px solid #d98d36;
+  color: #824408;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .boon-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== v10.1 移动端精简 HUD & 零交叠弧形触控布局（避让小游戏系统胶囊与小地图） ==================== */
+body.platform-mobile .mobile-hide {
+  display: none !important;
+}
+
+/* 1. 顶部 HUD 极简瘦身：收纳冗余母港/图鉴至暂停页，单行展示 暂停 + 核心战斗状态 + 精简目标 */
+body.platform-mobile .hud-top {
+  top: max(6px, env(safe-area-inset-top, 6px));
+  left: max(8px, env(safe-area-inset-left, 8px));
+  right: 112px;
+  gap: 5px;
+  align-items: center;
+}
+
+body.platform-mobile #btnOpenHub,
+body.platform-mobile #btnOpenCodex {
+  display: none !important;
+}
+
+body.platform-mobile #btnPauseGame {
+  order: -3;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+body.platform-mobile .combat-pill {
+  order: -2;
+  padding: 3px 9px;
+  gap: 6px;
+}
+
+body.platform-mobile .objective-pill {
+  order: -1;
+  padding: 4px 10px;
+  font-size: 11px;
+  max-width: 196px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 移动端已有独立动态技能浮钮，待机态不重复在顶部占格，仅在技能生效倒计时期间显示余时 */
+body.platform-mobile .active-skill-pill:not(.is-running) {
+  display: none !important;
+}
+
+/* 奇物栏为空时完全隐藏；有奇物/共鸣时缩成精巧图标条，贴在第二行 */
+body.platform-mobile .curio-tray {
+  order: 2;
+  padding: 2px 7px;
+  gap: 4px;
+  max-width: 100%;
+}
+
+body.platform-mobile .curio-tray.is-empty {
+  display: none !important;
+}
+
+body.platform-mobile .curio-chip {
+  padding: 1px 5px;
+  font-size: 12px;
+}
+
+body.platform-mobile .curio-chip small {
+  display: none;
+}
+
+body.platform-mobile .hp-bar {
+  width: 40px;
+  height: 7px;
+}
+
+/* 2. 右上角小地图彻底瘦身并下移至系统胶囊（•••|◎）下方，移除冗余 3 按钮行，点击地图即切全图 */
+body.platform-mobile .minimap-wrap {
+  top: max(46px, calc(env(safe-area-inset-top, 6px) + 40px)) !important;
+  right: max(10px, env(safe-area-inset-right, 10px)) !important;
+  padding: 4px !important;
+  border-radius: 11px !important;
+  gap: 0 !important;
+  background: rgba(255, 253, 248, 0.88);
+}
+
+body.platform-mobile .minimap-wrap::after {
+  content: '🗺';
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 3px;
+  border-radius: 6px;
+  background: rgba(255, 253, 248, 0.86);
+  border: 1px solid rgba(53, 94, 104, 0.35);
+  pointer-events: none;
+}
+
+body.platform-mobile #minimapCanvas {
+  width: 80px !important;
+  height: 80px !important;
+  border-radius: 8px;
+}
+
+body.platform-mobile .minimap-legend,
+body.platform-mobile .minimap-tools {
+  display: none !important;
+}
+
+/* 3. 右下触控区重排为贴底扇形弧（最高点距底 <= 142px），与右上角小地图永不相交！ */
+body.platform-mobile .touch-move-zone {
+  width: 104px !important;
+  height: 104px !important;
+  left: max(16px, env(safe-area-inset-left, 16px));
+  bottom: max(18px, calc(env(safe-area-inset-bottom, 6px) + 12px));
+}
+
+body.platform-mobile .touch-right-cluster {
+  right: max(14px, env(safe-area-inset-right, 14px)) !important;
+  bottom: max(18px, calc(env(safe-area-inset-bottom, 6px) + 12px)) !important;
+  width: 238px !important;
+  height: 146px !important;
+}
+
+body.platform-mobile .touch-aim-zone {
+  width: 104px !important;
+  height: 104px !important;
+  right: 0 !important;
+  bottom: 0 !important;
+}
+
+body.platform-mobile .touch-stick-knob {
+  width: 42px !important;
+  height: 42px !important;
+  font-size: 16px;
+}
+
+body.platform-mobile .touch-stick-label {
+  bottom: -15px;
+  font-size: 9.5px;
+  opacity: 0.8;
+}
+
+body.platform-mobile .touch-action-btn {
+  width: 54px !important;
+  height: 54px !important;
+}
+
+body.platform-mobile .touch-action-btn .ta-icon {
+  font-size: 17px;
+}
+
+body.platform-mobile .touch-action-btn small {
+  font-size: 9.5px;
+}
+
+body.platform-mobile .touch-dash-btn {
+  left: auto !important;
+  right: 116px !important;
+  bottom: 4px !important;
+}
+
+body.platform-mobile .touch-interact-btn {
+  top: auto !important;
+  left: auto !important;
+  right: 110px !important;
+  bottom: 68px !important;
+  width: 50px !important;
+  height: 50px !important;
+  opacity: 0.34;
+  transform: scale(0.92);
+}
+
+body.platform-mobile .touch-interact-btn.hint-active {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+body.platform-mobile .touch-skill-btn {
+  left: auto !important;
+  right: 176px !important;
+  bottom: 16px !important;
+  width: 52px !important;
+  height: 52px !important;
+}
+
+body.platform-mobile .touch-cancel-zone {
+  top: auto !important;
+  left: auto !important;
+  right: 28px !important;
+  bottom: 112px !important;
+  width: 46px !important;
+  height: 46px !important;
+}
+
+/* ==================== v10.2 一屏图形化结算 / 战备 / 航图 / 工坊重塑（零滚动、零长文） ==================== */
+.summary-card {
+  width: min(560px, 92vw);
+  padding: 14px 18px;
+  gap: 10px;
+}
+
+.summary-header {
+  gap: 11px;
+}
+
+.summary-stamp {
+  width: 48px;
+  height: 48px;
+  font-size: 23px;
+}
+
+.summary-titles h2 {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.summary-titles p {
+  font-size: 12px;
+  margin-top: 2px;
+  color: #46727d;
+  font-weight: 700;
+}
+
+.summary-ledger {
+  gap: 10px;
+}
+
+.ledger-box {
+  padding: 8px 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ledger-box span {
+  font-size: 12px;
+  font-weight: 800;
+  margin: 0;
+}
+
+.ledger-box strong {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.summary-section-label {
+  font-size: 11px;
+  margin-bottom: -4px;
+}
+
+.summary-curios {
+  gap: 6px;
+  padding: 6px 8px;
+  min-height: 0;
+}
+
+.summary-curio {
+  padding: 3px 8px;
+  gap: 4px;
+  font-size: 11.5px;
+}
+
+.summary-curio.is-boon {
+  background: linear-gradient(135deg, #f3e8ff, #e4d1ff);
+  border-color: #8c4fd6;
+  color: #4e1f8c;
+}
+
+.summary-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 7px;
+}
+
+.summary-stats > div {
+  padding: 6px 6px;
+  border-radius: 10px;
+}
+
+.summary-stats span {
+  font-size: 10.5px;
+  margin-bottom: 1px;
+}
+
+.summary-stats strong {
+  font-size: 13.5px;
+}
+
+.summary-actions {
+  gap: 10px;
+}
+
+.summary-actions button {
+  padding: 9px 12px;
+  font-size: 13.5px;
+  border-radius: 12px;
+}
+
+/* 战备三选一：大数值视觉块 + 图标作用胶囊 */
+.bc-stat {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.08;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1.5px solid rgba(53, 94, 104, 0.22);
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.bc-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(34, 72, 86, 0.08);
+  color: #2b5966;
+  white-space: nowrap;
+}
+
+/* 工坊升级：一眼看懂的属性箭头公式 */
+.upg-formula-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.upg-stat-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #547d88;
+}
+
+.upg-val-now {
+  font-size: 11.5px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #edf6f9;
+  color: #285562;
+}
+
+.upg-val-now.is-max {
+  background: #dff7eb;
+  color: #16754e;
+}
+
+.upg-arrow {
+  font-size: 11px;
+  font-weight: 900;
+  color: #d98218;
+}
+
+.upg-val-next {
+  font-size: 12px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #fff3cc;
+  border: 1px solid #d99b26;
+  color: #854d04;
+}
+
+/* 手机横屏 / 矮屏（<=540px 高）全弹窗一屏零滚动极致紧凑化 */
+@media (max-height: 540px), (max-width: 860px) {
+  .modal-sub-hide-mobile,
+  body.platform-mobile .chart-crest,
+  body.platform-mobile .chart-node-cue {
+    display: none !important;
+  }
+
+  .summary-card {
+    width: min(540px, 90vw);
+    padding: 10px 14px;
+    gap: 7px;
+    border-radius: 16px;
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+
+  .summary-stamp {
+    width: 40px;
+    height: 40px;
+    font-size: 19px;
+  }
+
+  .summary-titles h2 {
+    font-size: 15.5px;
+  }
+
+  .summary-titles p {
+    font-size: 11px;
+  }
+
+  .ledger-box {
+    padding: 6px 10px;
+  }
+
+  .ledger-box strong {
+    font-size: 17px;
+  }
+
+  .summary-stats > div {
+    padding: 5px 4px;
+  }
+
+  .summary-stats strong {
+    font-size: 12.5px;
+  }
+
+  .summary-actions button {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  /* 战备三选一 & 航图：保持 3 列横排、单屏展示绝不滚动！ */
+  .boon-card,
+  .chart-card {
+    width: min(680px, 94vw);
+    padding: 10px 14px;
+    gap: 7px;
+    border-radius: 16px;
+    max-height: 92dvh;
+  }
+
+  .chart-header h2 {
+    font-size: 15.5px;
+  }
+
+  .chart-voyage-strip {
+    padding: 4px 8px;
+    font-size: 11px;
+    gap: 6px;
+  }
+
+  .chart-diff-banner {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .boon-cards-grid,
+  .chart-nodes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+  }
+
+  .boon-choice-card {
+    padding: 8px 7px;
+    gap: 4px;
+    border-radius: 13px;
+  }
+
+  .bc-icon {
+    font-size: 24px;
+  }
+
+  .bc-name {
+    font-size: 13px;
+  }
+
+  .bc-stat {
+    font-size: 17px;
+    padding: 2px 8px;
+  }
+
+  .bc-tag {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+
+  .chart-node-card {
+    padding: 8px 7px;
+    gap: 3px;
+    border-radius: 13px;
+  }
+
+  .chart-node-icons {
+    font-size: 22px;
+    margin: 0;
+  }
+
+  .chart-node-title {
+    font-size: 12px;
+  }
+
+  .chart-node-cue {
+    display: none !important;
+  }
+
+  .chart-footer-actions button {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .market-offer-card {
+    padding: 7px 6px;
+    gap: 3px;
+  }
+
+  .mo-icon {
+    font-size: 22px;
+  }
+
+  .mo-perk {
+    font-size: 10.5px;
+    min-height: 0;
+  }
+}
+
+/* 仅极窄竖屏 (<460px 宽) 才将 3 列折行 */
+@media (max-width: 460px) {
+  .boon-cards-grid,
+  .chart-nodes-grid {
+    grid-template-columns: 1fr !important;
+  }
+}

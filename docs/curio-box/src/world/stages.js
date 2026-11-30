@@ -422,6 +422,38 @@
     buildSectorSpec({ leg: 4, altitude: 4600, climateId: 'sunset_dome', anomalies: ['friction', 'gravity', 'stealth'], haulMult: 2.0, dangerLabel: '深空秘境', wantAtrium: true }),
   ];
 
+  // ==================== v10.0 无尽连续闯关 · 六维难度阶梯模型 ====================
+  function getLegDifficulty(rawLeg = 1) {
+    const leg = Math.max(1, Math.floor(Number(rawLeg) || 1));
+    const table = [
+      null,
+      { hpMult: 0.85, dmgMult: 0.85, speedMult: 1.00, bulletSpeedMult: 1.00, fireRateMult: 1.00, sightMult: 1.00, extraElites: 0, label: 'Lv.1 轻风启程' },
+      { hpMult: 1.08, dmgMult: 1.00, speedMult: 1.04, bulletSpeedMult: 1.04, fireRateMult: 1.05, sightMult: 1.04, extraElites: 0, label: 'Lv.2 渐起云澜' },
+      { hpMult: 1.32, dmgMult: 1.15, speedMult: 1.08, bulletSpeedMult: 1.08, fireRateMult: 1.10, sightMult: 1.08, extraElites: 0, label: 'Lv.3 霸主试炼' },
+      { hpMult: 1.60, dmgMult: 1.30, speedMult: 1.12, bulletSpeedMult: 1.14, fireRateMult: 1.14, sightMult: 1.12, extraElites: 1, label: 'Lv.4 深空高压' },
+      { hpMult: 1.95, dmgMult: 1.45, speedMult: 1.16, bulletSpeedMult: 1.20, fireRateMult: 1.18, sightMult: 1.16, extraElites: 1, label: 'Lv.5 暗流涌动' },
+      { hpMult: 2.35, dmgMult: 1.60, speedMult: 1.20, bulletSpeedMult: 1.24, fireRateMult: 1.22, sightMult: 1.20, extraElites: 2, label: 'Lv.6 双王压境' },
+      { hpMult: 2.80, dmgMult: 1.75, speedMult: 1.24, bulletSpeedMult: 1.27, fireRateMult: 1.25, sightMult: 1.22, extraElites: 2, label: 'Lv.7 裂空风暴' },
+      { hpMult: 3.35, dmgMult: 1.92, speedMult: 1.26, bulletSpeedMult: 1.29, fireRateMult: 1.27, sightMult: 1.24, extraElites: 2, label: 'Lv.8 极境余晖' },
+      { hpMult: 3.95, dmgMult: 2.10, speedMult: 1.28, bulletSpeedMult: 1.30, fireRateMult: 1.28, sightMult: 1.25, extraElites: 2, label: 'Lv.9 穹顶终焉' },
+    ];
+    if (leg < table.length) {
+      return { leg, ...table[leg] };
+    }
+    const over = leg - 9;
+    return {
+      leg,
+      hpMult: Number((3.95 * Math.pow(1.20, over)).toFixed(2)),
+      dmgMult: Number((2.10 + over * 0.14).toFixed(2)),
+      speedMult: Math.min(1.32, Number((1.28 + over * 0.015).toFixed(3))),
+      bulletSpeedMult: Math.min(1.32, Number((1.30 + over * 0.01).toFixed(3))),
+      fireRateMult: Math.min(1.32, Number((1.28 + over * 0.015).toFixed(3))),
+      sightMult: Math.min(1.30, Number((1.25 + over * 0.015).toFixed(3))),
+      extraElites: Math.min(3, 2 + Math.floor((over + 1) / 2)),
+      label: `Lv.${leg} 无尽绝巅`,
+    };
+  }
+
   function buildSectorSpec(node = {}) {
     const leg = Math.max(1, Number(node.leg) || 1);
     const nodeType = node.nodeType || 'standard';
@@ -522,6 +554,7 @@
       guardPool: Array.from(mergedGuards),
       vaultElite,
       haulMult,
+      difficulty: getLegDifficulty(leg),
       mapSpec: {
         minCells,
         maxCells,
@@ -755,6 +788,7 @@
     MUTATORS,
     ANOMALIES,
     STAGES,
+    getLegDifficulty,
     buildSectorSpec,
     createInitialVoyageNode,
     generateNextChoices,

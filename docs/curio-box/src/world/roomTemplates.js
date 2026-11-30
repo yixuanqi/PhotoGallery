@@ -501,38 +501,47 @@
       return props;
     }
 
-    // 3. 热气球撤离坞：中央留足清晰撤离圈，角落按主题配 2~3 件防守机关
+    // 3. 热气球撤离坞（v10.0a 围城突围专用：四角必配 2 台球木箱 + 高能物理防守机关，远离门洞且中央留足撤离圈）
     if (role === 'extract') {
       if (theme === 'friction') {
         props.push(makeCrate(x + 106, y + 92, 44));
         props.push(makeCrate(x + w - 106, y + h - 92, 44));
+        props.push(makePressureCan(x + 108, y + h - 92));
         props.push(makeInkwell(x + w - 106, y + 92, dew()));
       } else if (theme === 'gravity') {
-        props.push(makeOrrery(x + 116, y + 96, -1)); // 斥力星轨偏折敌弹
+        props.push(makeOrrery(x + 116, y + 96, -1));
+        props.push(makeCrate(x + 108, y + h - 92, 44));
+        props.push(makeCrate(x + w - 108, y + 92, 44));
         props.push(makePrism(x + w - 114, y + h - 96, Math.PI * 0.75));
       } else if (theme === 'stealth') {
         props.push(makePollenBud(x + 110, y + 92));
-        props.push(makeChime(x + w - 110, y + h - 92));
-        props.push(makePollenBud(x + w - 110, y + 92));
+        props.push(makeCrate(x + 108, y + h - 92, 44));
+        props.push(makePressureCan(x + w - 110, y + 92));
+        props.push(makeCrate(x + w - 108, y + h - 92, 44));
       } else if (theme === 'relativity') {
         props.push(makeSingularity(x + 118, y + 96));
+        props.push(makeCrate(x + 108, y + h - 92, 44));
         const [whA, whB] = makeWormholePair(x + w - 112, y + 96, x + w - 112, y + h - 92);
         props.push(whA, whB);
       } else if (theme === 'thermal') {
         props.push(makePressureCan(x + 112, y + 92));
         props.push(makePressureCan(x + w - 112, y + h - 92));
+        props.push(makeCrate(x + 108, y + h - 92, 44));
         props.push(makeConvexLens(x + w - 112, y + 92, Math.PI));
       } else if (theme === 'optics') {
         const [m1, m2] = makeMirrorPair(x + 112, y + 92, x + w - 112, y + 92);
         props.push(m1, m2);
+        props.push(makeCrate(x + 108, y + h - 92, 44));
         props.push(makeConvexLens(x + w - 112, y + h - 92, -Math.PI * 0.75));
       } else if (theme === 'electro') {
         props.push(makeChargePylon(x + 112, y + 92, 1));
         props.push(makeChargePylon(x + w - 112, y + h - 92, -1));
+        props.push(makeCrate(x + 108, y + h - 92, 44));
         props.push(makeInkwell(x + w - 112, y + 92, '#3cb6c9'));
       } else {
-        props.push(makeOrrery(x + 116, y + 96, -1));
-        props.push(makePollenBud(x + w - 110, y + 92));
+        props.push(makePressureCan(x + 112, y + 92));
+        props.push(makeCrate(x + 108, y + h - 92, 44));
+        props.push(makeChargePylon(x + w - 112, y + 92, 1));
         props.push(makeCrate(x + w - 108, y + h - 92, 44));
       }
       return props;

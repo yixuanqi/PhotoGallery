@@ -55,6 +55,8 @@
       shake: 0,
       shakeHeat: 0,
       shakePhase: 0,
+      lookOffsetX: 0,
+      lookOffsetY: 0,
     },
 
     // 统一输入状态（单一核心工具：轻点静音点射 / 按住蓄力物理重弹）
@@ -105,6 +107,7 @@
     chartOpen: false,
     marketOpen: false,
     dailyOpen: false,
+    boonOpen: false,
 
     // 当前关卡制进度（1~4 关）
     currentStageId: 1,
@@ -146,6 +149,7 @@
       dashCooldown: 0,
       dashDirX: 1,
       dashDirY: 0,
+      postDashBoostTimer: 0,
       inInkColor: null,
       inPollen: false,
       onDewSlide: false,
@@ -233,6 +237,8 @@
         tickAccum: 0,
         tickParity: true,
         midWaveSpawned: false,
+        climaxWaveSpawned: false,
+        waveCount: 0,
         ringPulse: 0,
         gust: { active: false, dirX: 1, dirY: 0, strength: 0, label: '' },
       },
@@ -288,6 +294,9 @@
       nextStartOverclock: false,
       rerollsLeft: 0,
       isDaily: false,
+      boons: [],
+      boonChoices: [],
+      boonPickedForLeg: 0,
     },
 
     // 当前画面交互浮标提示
@@ -305,6 +314,7 @@
     orbReturnFlies: [],
     skillPacks: [],
     galeWaves: [],
+    siegeDrops: [],
     focusSpots: [],
     laserWebs: [],
     lightningArcs: [],

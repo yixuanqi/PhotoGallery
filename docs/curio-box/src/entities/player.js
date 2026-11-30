@@ -41,9 +41,11 @@
     p.currentRoomId = game.map ? game.map.spawnRoomId : -1;
 
     const metaB = CB.extraction && CB.extraction.getMetaBonuses ? CB.extraction.getMetaBonuses() : null;
+    const boonB = CB.extraction && CB.extraction.getVoyageBoonMods ? CB.extraction.getVoyageBoonMods() : null;
     if (metaB) {
-      p.maxHp = metaB.maxHp;
+      p.maxHp = metaB.maxHp + ((boonB && boonB.maxHpBonus) || 0);
     }
+    p.postDashBoostTimer = 0;
     const curStage = game.map && game.map.stage;
     const isTrial = !!(curStage && curStage.nodeType === 'trial');
     p.maxOrbs = metaB && metaB.maxOrbs ? metaB.maxOrbs : 3;
@@ -370,7 +372,8 @@
 
     const metaBonuses = CB.extraction && CB.extraction.getMetaBonuses ? CB.extraction.getMetaBonuses() : null;
     const hasOverchargeMut = !!(CB.stages && CB.stages.hasMutator && CB.stages.hasMutator('static_overcharge'));
-    const baseRechargeDur = (metaBonuses ? metaBonuses.orbRecharge : 3.2) * (hasOverchargeMut ? 0.8 : 1.0);
+    const boonMods = CB.extraction && CB.extraction.getVoyageBoonMods ? CB.extraction.getVoyageBoonMods() : null;
+    const baseRechargeDur = Math.max(1.2, (metaBonuses ? metaBonuses.orbRecharge : 3.2) * (hasOverchargeMut ? 0.8 : 1.0) * ((boonMods && boonMods.orbRechargeMult) || 1.0));
     p.orbRechargeDuration = baseRechargeDur;
     p.orbSpinAngle = (p.orbSpinAngle || 0) + dt * (p.overclockOrb ? 3.2 : 1.9);
     if (p.orbEmptyFlash > 0) p.orbEmptyFlash = Math.max(0, p.orbEmptyFlash - dt * 3.5);
@@ -500,8 +503,10 @@
     const grandDrag = game.run.hasGrandCurio ? 0.94 : 1.0;
     const weightFactor = Math.max(0.84, 1 - p.lootCount * 0.007) * grandDrag;
     const chargeSlow = (p.charging && p.chargeTime >= 0.16) ? 0.82 : 1.0;
+    if ((p.postDashBoostTimer || 0) > 0) p.postDashBoostTimer = Math.max(0, p.postDashBoostTimer - dt);
+    const windStepMult = (p.postDashBoostTimer || 0) > 0 ? 1.22 : 1.0;
     const goldenSpdMult = isGoldenBody ? 1.26 : 1.0;
-    const maxSpeed = 335 * weightFactor * inkSlow * featherBoost * slideSpeedMult * chargeSlow * goldenSpdMult;
+    const maxSpeed = 335 * weightFactor * inkSlow * featherBoost * slideSpeedMult * chargeSlow * goldenSpdMult * windStepMult;
 
     // 4. 冲刺触发（冲刺附带短暂闪避无敌与轻度声波涟漪）
     if (p.dashCooldown > 0) p.dashCooldown -= dt;
@@ -518,7 +523,9 @@
         p.dashStartY = p.y;
         const aeroCd = (CB.extraction && CB.extraction.hasCurio('aero_feather')) ? 0.85 : 1.0;
         const metaDashCd = (CB.extraction && CB.extraction.getMetaBonuses) ? CB.extraction.getMetaBonuses().dashCdMult : 1.0;
-        p.dashCooldown = 0.42 * aeroCd * metaDashCd;
+        const boonDashCd = (boonMods && boonMods.dashCdMult) || 1.0;
+        p.dashCooldown = 0.42 * aeroCd * metaDashCd * boonDashCd;
+        if (boonMods && boonMods.windStep) p.postDashBoostTimer = 1.05;
         const activeGust = CB.extraction && CB.extraction.getActiveGust ? CB.extraction.getActiveGust() : null;
         const gustAlign = activeGust ? Math.max(0, p.dashDirX * activeGust.dirX + p.dashDirY * activeGust.dirY) : 0;
         const gustDashMult = activeGust && gustAlign > 0.2 ? 1 + 0.16 * gustAlign : 1.0;

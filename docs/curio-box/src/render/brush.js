@@ -1277,6 +1277,36 @@
       ctx.restore();
     }
 
+    // v10.0a 瞄准线扫过高压罐/电荷桩/黑洞奇点时，提前画出波及范围虚线圈与命中数标签！
+    if (preview.aoePreview) {
+      const aoe = preview.aoePreview;
+      const pulse = 1 + Math.sin(time * 7) * 0.025;
+      ctx.save();
+      ctx.strokeStyle = aoe.color;
+      ctx.fillStyle = aoe.kind === 'pressure_can'
+        ? 'rgba(255, 118, 62, 0.09)'
+        : aoe.kind === 'charge_pylon'
+        ? 'rgba(56, 204, 248, 0.09)'
+        : 'rgba(156, 100, 240, 0.09)';
+      ctx.lineWidth = aoe.count > 0 ? 2.4 : 1.7;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(aoe.x, aoe.y, aoe.r * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = '900 11.5px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.strokeStyle = 'rgba(255, 253, 246, 0.94)';
+      ctx.lineWidth = 3.6;
+      ctx.strokeText(aoe.label, aoe.x, aoe.y - 30);
+      ctx.fillStyle = aoe.color;
+      ctx.fillText(aoe.label, aoe.x, aoe.y - 30);
+      ctx.restore();
+    }
+
     // 携带「引力漩涡核」时，在首个命中/反弹点绘制柔和微型漩涡落点预判环
     if (preview.vortexPreviewPoint) {
       const vp = preview.vortexPreviewPoint;
@@ -3553,6 +3583,270 @@
     ctx.restore();
   }
 
+
+  // ==================== v10.0a 物理道具主动视觉引导（零 GC 机会脉冲环 + 引导连线） ====================
+  const oppSlots = [
+    { score: 0, x: 0, y: 0, tx: 0, ty: 0, r: 0, color: '', tag: '', kind: '' },
+    { score: 0, x: 0, y: 0, tx: 0, ty: 0, r: 0, color: '', tag: '', kind: '' },
+    { score: 0, x: 0, y: 0, tx: 0, ty: 0, r: 0, color: '', tag: '', kind: '' },
+  ];
+
+  function drawPhysicsOpportunityGuides(ctx, map, player, guards, time) {
+    if (!map || !map.props || !player || !guards || guards.length === 0) return;
+
+    let count = 0;
+    const tryPushOpp = (score, x, y, tx, ty, r, color, tag, kind) => {
+      let slotIdx = -1;
+      if (count < 3) {
+        slotIdx = count++;
+      } else {
+        let worst = 0;
+        for (let k = 1; k < 3; k++) {
+          if (oppSlots[k].score < oppSlots[worst].score) worst = k;
+        }
+        if (score <= oppSlots[worst].score) return;
+        slotIdx = worst;
+      }
+      const s = oppSlots[slotIdx];
+      s.score = score;
+      s.x = x;
+      s.y = y;
+      s.tx = tx;
+      s.ty = ty;
+      s.r = r;
+      s.color = color;
+      s.tag = tag;
+      s.kind = kind;
+    };
+
+    const props = map.props;
+    const rooms = map.rooms || [];
+    for (let i = 0; i < props.length; i++) {
+      const prop = props[i];
+      if (prop.broken) continue;
+      const pt = prop.type;
+      if (pt !== 'pressure_can' && pt !== 'charge_pylon' && pt !== 'crate' && pt !== 'convex_lens' && pt !== 'singularity') {
+        continue;
+      }
+      const px = prop.shape === 'circle' ? prop.x : prop.x + prop.w * 0.5;
+      const py = prop.shape === 'circle' ? prop.y : prop.y + prop.h * 0.5;
+      const distP = Math.hypot(px - player.x, py - player.y);
+      if (distP > 560) continue;
+
+      if (pt === 'pressure_can') {
+        let hitG = 0;
+        let nearX = px;
+        let nearY = py;
+        let bestGD = 999;
+        for (let gi = 0; gi < guards.length; gi++) {
+          const g = guards[gi];
+          if (g.dead) continue;
+          if (rooms[g.roomId] && rooms[g.roomId].fogAlpha >= 0.85) continue;
+          const gd = Math.hypot(g.x - px, g.y - py);
+          if (gd <= 188 + g.radius) {
+            hitG++;
+            if (gd < bestGD) {
+              bestGD = gd;
+              nearX = g.x;
+              nearY = g.y;
+            }
+          }
+        }
+        if (hitG > 0) {
+          tryPushOpp(120 + hitG * 35 - distP * 0.08, px, py, nearX, nearY, 30, '#f25c2a', `🔥 引爆×${hitG}`, 'can');
+        }
+      } else if (pt === 'charge_pylon') {
+        let hitG = 0;
+        let nearX = px;
+        let nearY = py;
+        let bestGD = 999;
+        for (let gi = 0; gi < guards.length; gi++) {
+          const g = guards[gi];
+          if (g.dead) continue;
+          if (rooms[g.roomId] && rooms[g.roomId].fogAlpha >= 0.85) continue;
+          const gd = Math.hypot(g.x - px, g.y - py);
+          if (gd <= 205 + g.radius) {
+            hitG++;
+            if (gd < bestGD) {
+              bestGD = gd;
+              nearX = g.x;
+              nearY = g.y;
+            }
+          }
+        }
+        if (hitG > 0) {
+          tryPushOpp(110 + hitG * 30 - distP * 0.08, px, py, nearX, nearY, 30, '#1da4d9', `⚡ 导电×${hitG}`, 'pylon');
+        }
+      } else if (pt === 'crate') {
+        let bestG = null;
+        let bestPriority = -1;
+        for (let gi = 0; gi < guards.length; gi++) {
+          const g = guards[gi];
+          if (g.dead) continue;
+          if (rooms[g.roomId] && rooms[g.roomId].fogAlpha >= 0.85) continue;
+          const gd = Math.hypot(g.x - px, g.y - py);
+          if (gd > 225 || gd < 22) continue;
+          const shielded = !!(g.hasFrontShield || g.hasPrismCarapace || g.hasColossusArmor);
+          const prio = (shielded ? 105 : 68) - gd * 0.16;
+          if (prio > bestPriority) {
+            bestPriority = prio;
+            bestG = g;
+          }
+        }
+        if (bestG) {
+          const isShielded = !!(bestG.hasFrontShield || bestG.hasPrismCarapace || bestG.hasColossusArmor);
+          const tag = isShielded ? '🎱 推箱破盾' : '🎱 撞飞';
+          tryPushOpp(bestPriority - distP * 0.06, px, py, bestG.x, bestG.y, 28, isShielded ? '#e88a1e' : '#3a9c86', tag, 'crate');
+        }
+      } else if (pt === 'convex_lens') {
+        const lx = Math.cos(prop.angle || 0);
+        const ly = Math.sin(prop.angle || 0);
+        const fx = px + lx * 145;
+        const fy = py + ly * 145;
+        let hitG = 0;
+        let nearX = fx;
+        let nearY = fy;
+        for (let gi = 0; gi < guards.length; gi++) {
+          const g = guards[gi];
+          if (g.dead) continue;
+          if (rooms[g.roomId] && rooms[g.roomId].fogAlpha >= 0.85) continue;
+          if (Math.hypot(g.x - fx, g.y - fy) <= 105) {
+            hitG++;
+            nearX = g.x;
+            nearY = g.y;
+          }
+        }
+        if (hitG > 0) {
+          tryPushOpp(100 + hitG * 25 - distP * 0.08, px, py, nearX, nearY, 28, '#d99814', `🔆 聚光×${hitG}`, 'lens');
+        }
+      } else if (pt === 'singularity' && (prop.activeTimer || 0) <= 0 && (prop.cooldown || 0) <= 0) {
+        let hitG = 0;
+        let nearX = px;
+        let nearY = py;
+        for (let gi = 0; gi < guards.length; gi++) {
+          const g = guards[gi];
+          if (g.dead) continue;
+          if (rooms[g.roomId] && rooms[g.roomId].fogAlpha >= 0.85) continue;
+          if (Math.hypot(g.x - px, g.y - py) <= (prop.fieldRadius || 195)) {
+            hitG++;
+            nearX = g.x;
+            nearY = g.y;
+          }
+        }
+        if (hitG >= 2) {
+          tryPushOpp(115 + hitG * 24 - distP * 0.08, px, py, nearX, nearY, 32, '#884ee0', `🕳️ 时停×${hitG}`, 'sing');
+        }
+      }
+    }
+
+    if (count === 0) return;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < count; i++) {
+      const o = oppSlots[i];
+      const pulse = 0.5 + 0.5 * Math.sin(time * 6.2 + i * 1.4);
+      const ringR = o.r + pulse * 6;
+
+      // 1. 道具脚下呼吸光环
+      ctx.globalAlpha = 0.48 + pulse * 0.36;
+      ctx.strokeStyle = o.color;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, ringR, time * 1.4, time * 1.4 + Math.PI * 2);
+      ctx.stroke();
+
+      // 2. 道具 → 目标守卫轻柔引导虚线与箭头
+      const dx = o.tx - o.x;
+      const dy = o.ty - o.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 34) {
+        const nx = dx / d;
+        const ny = dy / d;
+        const sx = o.x + nx * (o.r * 0.85);
+        const sy = o.y + ny * (o.r * 0.85);
+        const ex = o.tx - nx * 24;
+        const ey = o.ty - ny * 24;
+        ctx.globalAlpha = 0.36 + pulse * 0.24;
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        // 箭头尖端
+        ctx.setLineDash([]);
+        const ang = Math.atan2(ny, nx);
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - Math.cos(ang - 0.5) * 8, ey - Math.sin(ang - 0.5) * 8);
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - Math.cos(ang + 0.5) * 8, ey - Math.sin(ang + 0.5) * 8);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // 3. 道具上方极简 4 字浮标（柔和悬浮）
+      const bob = Math.sin(time * 4.2 + i) * 2.5;
+      const tagY = o.y - 34 + bob;
+      ctx.globalAlpha = 0.92;
+      ctx.font = '900 11px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.strokeStyle = 'rgba(255, 253, 246, 0.94)';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(o.tag, o.x, tagY);
+      ctx.fillStyle = o.color;
+      ctx.fillText(o.tag, o.x, tagY);
+    }
+    ctx.restore();
+  }
+
+  // ==================== v10.0a 热气球围城空降门洞预警圈 ====================
+  function drawSiegeDrops(ctx, siegeDrops, time) {
+    if (!siegeDrops || siegeDrops.length === 0) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < siegeDrops.length; i++) {
+      const d = siegeDrops[i];
+      const frac = Math.max(0, Math.min(1, 1 - d.delay / (d.maxDelay || 0.85)));
+      const R = 28 - frac * 6;
+      const pulse = 0.65 + 0.35 * Math.abs(Math.sin(time * 16 + i));
+
+      ctx.fillStyle = `rgba(226, 72, 54, ${0.14 + frac * 0.22})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(218, 62, 46, ${0.65 * pulse + 0.25})`;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, R, time * 3.5, time * 3.5 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 实心倒计时收缩进度弧
+      ctx.strokeStyle = '#ffcf52';
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, R + 3.5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * frac);
+      ctx.stroke();
+
+      // 中心感叹号
+      ctx.font = '900 13px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#c92e20';
+      ctx.fillText('!', d.x, d.y);
+    }
+    ctx.restore();
+  }
+
+
   CB.brush = {
     createPaperPattern,
     drawSoftShadow,
@@ -3583,6 +3877,8 @@
     drawSkillPack,
     drawGaleWave,
     drawAutoAimReticle,
+    drawPhysicsOpportunityGuides,
+    drawSiegeDrops,
     drawInteractPrompt,
   };
 })();

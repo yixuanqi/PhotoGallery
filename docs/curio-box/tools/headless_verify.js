@@ -401,7 +401,7 @@ function runSuite() {
   CB.player.placePlayerAtSpawn(true);
   CB.guards.populateGuardsForMap(game.map);
   // v9.10 Combat Balance assertions: Leg 1 HP scaling, buffed light needle, heavy shield break, trial auto-aim yield
-  assert(CB.combat.LAUNCHER.light.damage >= 12, 'Light needle damage should be >= 12');
+  assert(CB.combat.LAUNCHER.light.damage >= 8 && CB.combat.LAUNCHER.light.damage <= 11, 'v10.0a light needle damage should encourage physics plays');
   assert(CB.combat.LAUNCHER.heavy.baseDamage + CB.combat.LAUNCHER.heavy.maxBonusDamage >= 55, 'Full heavy damage should be >= 55');
   const leg1Spec = CB.stages.buildSectorSpec({ leg: 1, anomalies: ['friction'] });
   const leg1Map = CB.mapGen.generateMap(leg1Spec, 101010);
@@ -427,7 +427,33 @@ function runSuite() {
   game.meta.screenShake = 'soft';
   for (let s = 0; s < 8; s++) CB.fx.addShake(4.0);
   assert(game.camera.shake <= 3.0, `Soft shake cap exceeded under rapid hits: ${game.camera.shake}`);
-  console.log(`✓ [4/6] v9.10.1 Balance & Shake Governor (maxSoft=${game.camera.shake.toFixed(2)}px, Auto-Aim ${autoGuards} vs ${manualGuards}): PASSED!`);
+  // v10.0a Hot-Air Balloon Siege Wave & Physics Opportunity Guides smoke test
+  const extRm = game.map.rooms[game.map.extractRoomId];
+  assert(extRm && CB.extraction.queueSiegeWave, 'Extract room or queueSiegeWave missing');
+  game.siegeDrops = [];
+  const gBeforeSiege = game.guards.length;
+  CB.extraction.queueSiegeWave(extRm, extRm.x + extRm.w * 0.5, extRm.y + extRm.h * 0.5, ['shield_charger', 'dew_hopper'], 'test siege');
+  assert(game.siegeDrops.length === 2, `Expected 2 queued siege drops, got ${game.siegeDrops.length}`);
+  CB.renderer.renderWorld(mockCtx);
+  for (let s = 0; s < 15; s++) CB.extraction.updateExtractionLoop(0.1);
+  assert(game.siegeDrops.length === 0 && game.guards.length >= gBeforeSiege + 2, 'Siege doorway drops failed to spawn chasing guards!');
+  // v10.0 Endless 6-Dim Difficulty Curve & 3-Choose-1 Voyage Boons assertions
+  const d1 = CB.stages.getLegDifficulty(1);
+  const d4 = CB.stages.getLegDifficulty(4);
+  const d10 = CB.stages.getLegDifficulty(10);
+  assert(d1.hpMult < d4.hpMult && d4.hpMult < d10.hpMult, 'Endless HP curve must strictly increase');
+  assert(d1.dmgMult < d4.dmgMult && d4.dmgMult < d10.dmgMult, 'Endless DMG curve must strictly increase');
+  assert(d1.speedMult < d4.speedMult && d10.speedMult <= 1.32, 'Endless speed curve must scale and cap cleanly');
+  assert(d4.extraElites >= 1 && d10.extraElites >= 2, 'Leg 4+ must introduce roaming elites');
+
+  const boons3 = CB.extraction.rollVoyageBoons();
+  assert(boons3.length === 3 && new Set(boons3.map((b) => b.category)).size === 3, 'rollVoyageBoons must pick 1 from each of 3 categories');
+  game.voyage.boons = [];
+  const hpCapBefore = game.player.maxHp;
+  assert(CB.extraction.applyVoyageBoon('vital_core').ok && game.player.maxHp === hpCapBefore + 20, 'vital_core boon must raise maxHp +20');
+  assert(CB.extraction.applyVoyageBoon('phys_mastery').ok && CB.extraction.getVoyageBoonMods().physDmgMult >= 1.35, 'phys_mastery boon must boost physics damage +35%');
+  game.voyage.boons = [];
+  console.log(`✓ [4/6] v10.0 Endless 6-Dim Curve (Lv1=${d1.hpMult}x -> Lv10=${d10.hpMult}x), 3-Choose-1 Boons & Siege Waves: PASSED!`);
 
   // ==================== [5/6] Cross-Disciplinary Physics & 4 Discipline Synergies ====================
   const slide = game.map.dewSlides && game.map.dewSlides[0];

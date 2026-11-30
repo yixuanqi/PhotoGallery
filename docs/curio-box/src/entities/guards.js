@@ -491,6 +491,24 @@
     return { x: c0.gx * map.cellW + map.cellW / 2, y: c0.gy * map.cellH + map.cellH / 2 };
   }
 
+  function getLegDiffForStage(stage) {
+    const leg = (stage && stage.leg) || 1;
+    if (CB.stages && CB.stages.getLegDifficulty) return CB.stages.getLegDifficulty(leg);
+    return { leg, hpMult: 1, dmgMult: 1, speedMult: 1, bulletSpeedMult: 1, fireRateMult: 1, sightMult: 1, extraElites: 0, label: `Lv.${leg}` };
+  }
+
+  function applyLegDifficultyToGuard(g, stage) {
+    const diff = getLegDiffForStage(stage);
+    g.legDiff = diff;
+    g.maxHp = Math.max(28, Math.round(g.maxHp * diff.hpMult));
+    g.hp = g.maxHp;
+    g.touchDamage = Math.max(6, Math.round(g.touchDamage * diff.dmgMult));
+    g.speed = Math.round(g.speed * diff.speedMult);
+    g.chaseSpeed = Math.round(g.chaseSpeed * diff.speedMult);
+    g.sightRange = Math.round(g.sightRange * diff.sightMult);
+    return g;
+  }
+
   // 根据关卡与房间所属物理主题投放专属守卫（第 4 关在金库/大中庭部署花穹巨像！）
   function populateGuardsForMap(map) {
     const guards = [];
@@ -579,19 +597,25 @@
       }
     }
 
-    const curLegScale = (() => {
-      const leg = (stage && stage.leg) || 1;
-      if (leg <= 1) return 0.82;
-      if (leg === 2) return 0.95;
-      return Math.min(1.75, 1.05 + (leg - 3) * 0.12);
-    })();
+    const legDiff = getLegDiffForStage(stage);
+    if (legDiff.extraElites > 0 && (!stage || stage.nodeType !== 'trial')) {
+      const elitePool = ['lotus_warden', 'astro_archon', 'vine_elder'];
+      const candidateRooms = nonSpawnRooms.filter((r) => r.role === 'gallery' || r.role === 'corridor');
+      for (let ei = 0; ei < Math.min(legDiff.extraElites, candidateRooms.length); ei++) {
+        const rm = candidateRooms[ei];
+        const eKind = elitePool[(legDiff.leg + ei) % elitePool.length];
+        const eSpec = GUARD_SPECS[eKind];
+        const spot = findSpawnSpotInRoom(rm, eSpec.radius, map, guards);
+        guards.push(makeGuard(eKind, spot.x, spot.y, rm));
+      }
+    }
+
     for (const g of guards) {
-      g.maxHp = Math.max(28, Math.round(g.maxHp * curLegScale));
-      g.hp = g.maxHp;
+      applyLegDifficultyToGuard(g, stage);
     }
 
     if (stage && stage.nodeType === 'boss') {
-      const hpScale = 1.24 + Math.max(0, ((stage.leg || 3) - 3) * 0.08);
+      const hpScale = 1.26 + Math.max(0, ((stage.leg || 3) - 3) * 0.06);
       for (const g of guards) {
         if (g.isElite) {
           g.maxHp = Math.round(g.maxHp * hpScale);
@@ -691,7 +715,7 @@
       g.x = safe.x;
       g.y = safe.y;
 
-      const slamDmg = 42;
+      const slamDmg = Math.max(42, Math.round(g.maxHp * 0.30));
       g.hp = Math.max(1, g.hp - slamDmg);
       g.hitFlash = 1;
       g.squash = -0.46;
@@ -772,6 +796,15 @@
     }
 
     // 云海悬赏风铃：击落云海额外回 8 血 + 绿金星尘粒子！
+    const cliffBoonM = CB.extraction && CB.extraction.getVoyageBoonMods ? CB.extraction.getVoyageBoonMods() : null;
+    if (cliffBoonM && cliffBoonM.cliffHeal > 0 && game.player && game.player.hp > 0) {
+      const bh = Math.min(cliffBoonM.cliffHeal, game.player.maxHp - game.player.hp);
+      game.player.hp = Math.min(game.player.maxHp, game.player.hp + cliffBoonM.cliffHeal);
+      if (bh > 0) {
+        CB.player.spawnDust(game.player.x, game.player.y - 12, '#62e8a0', 8, 1.2);
+        CB.player.spawnPopup(game.player.x, game.player.y - 62, `🌿 顺风续航 +${Math.round(bh)}HP`, '#1d9960');
+      }
+    }
     if (hasCliffChime && game.player && game.player.hp > 0) {
       const healed = Math.min(8, game.player.maxHp - game.player.hp);
       game.player.hp = Math.min(game.player.maxHp, game.player.hp + 8);
@@ -905,6 +938,17 @@
     }
 
     const isHeavyBreak = !!(hitMeta.isHeavy && ((hitMeta.chargeRatio || 0) >= 0.55 || hitMeta.isOverclock));
+    const isNeedleHit = !!hitMeta.isNeedle;
+    const isPhysicsPlay = isBilliard || isSlingshot || isPrism || !!hitMeta.thermal || !!hitMeta.electro || !!hitMeta.laserWeb;
+    // v10.0a 物理做局比例真实增伤：确保物理机关/推箱/星轨/电链伤害显著凌驾于无脑普攻（后期高层也能稳定清群！）
+    const boonM = CB.extraction && CB.extraction.getVoyageBoonMods ? CB.extraction.getVoyageBoonMods() : null;
+    if (isPhysicsPlay && !blocked) {
+      const pctBonus = isBilliard ? 0.24 : (hitMeta.thermal || hitMeta.electro ? 0.22 : 0.16);
+      dmg += Math.round((g.maxHp || 60) * pctBonus);
+      if (boonM && boonM.physDmgMult > 1.0) {
+        dmg = Math.round(dmg * boonM.physDmgMult);
+      }
+    }
 
     // ===== 1. 荷叶盾甲冲锋卫：木箱台球/蓄力重弹/绕背皆可破盾，轻弹正面穿透 45% =====
     if (g.hasFrontShield && !isVulnerable && !armorJustBroken) {
@@ -928,9 +972,9 @@
         finalCrit = true;
       } else if (isFrontHit) {
         blocked = true;
-        dmg = Math.max(5, Math.round(dmg * 0.45));
+        dmg = isNeedleHit ? Math.max(2, Math.round(dmg * 0.28)) : Math.max(5, Math.round(dmg * 0.48));
         finalCrit = false;
-        finalTag = g.hintCooldown <= 0 ? '🛡️ 盾抗! 蓄力重弹/推箱可破' : '🛡️ 盾抗';
+        finalTag = g.hintCooldown <= 0 ? '🛡️ 盾抗! 推木箱/蓄力重弹破盾' : '🛡️ 盾抗';
         g.hintCooldown = 1.8;
       }
     }
@@ -958,7 +1002,7 @@
         finalCrit = true;
       } else if (!isBilliard) {
         blocked = true;
-        dmg = Math.max(6, Math.round(dmg * 0.50));
+        dmg = isNeedleHit ? Math.max(3, Math.round(dmg * 0.30)) : Math.max(6, Math.round(dmg * 0.50));
         finalCrit = false;
         finalTag = g.hintCooldown <= 0 ? '✨ 光膜抗直! 重弹/星轨破膜' : '✨ 光膜减伤';
         g.hintCooldown = 1.8;
@@ -989,9 +1033,9 @@
           finalCrit = true;
         } else {
           blocked = true;
-          dmg = Math.max(6, Math.round(dmg * 0.52));
+          dmg = isNeedleHit ? Math.max(3, Math.round(dmg * 0.30)) : Math.max(6, Math.round(dmg * 0.52));
           finalCrit = false;
-          finalTag = g.hintCooldown <= 0 ? '🧊 冰壳减伤! 聚光/重弹破壳' : '🧊 冰壳减伤';
+          finalTag = g.hintCooldown <= 0 ? '🧊 冰壳硬抗! 热爆/聚光/重弹破壳' : '🧊 冰壳减伤';
           g.hintCooldown = 1.8;
         }
       }
@@ -1013,9 +1057,9 @@
         finalCrit = true;
       } else if (isFrontHit) {
         blocked = true;
-        dmg = Math.max(6, Math.round(dmg * 0.50));
+        dmg = isNeedleHit ? Math.max(3, Math.round(dmg * 0.30)) : Math.max(6, Math.round(dmg * 0.50));
         finalCrit = false;
-        finalTag = g.hintCooldown <= 0 ? '🔆 棱镜减伤! 光网/重弹破甲' : '🔆 棱镜减伤';
+        finalTag = g.hintCooldown <= 0 ? '🔆 棱镜偏折! 光网/推箱/重弹破甲' : '🔆 棱镜减伤';
         g.hintCooldown = 1.8;
       }
     }
@@ -1047,9 +1091,9 @@
           finalCrit = true;
         } else {
           blocked = true;
-          dmg = Math.max(6, Math.round(dmg * 0.52));
+          dmg = isNeedleHit ? Math.max(3, Math.round(dmg * 0.30)) : Math.max(6, Math.round(dmg * 0.52));
           finalCrit = false;
-          finalTag = g.hintCooldown <= 0 ? '🌵 缩壳减伤! 重弹/花粉破壳' : '🌵 荆棘减伤';
+          finalTag = g.hintCooldown <= 0 ? '🌵 缩壳硬甲! 重弹/花粉破壳' : '🌵 荆棘减伤';
           g.hintCooldown = 1.8;
         }
       }
@@ -1116,7 +1160,8 @@
           : 400 * massInv;
         const gustInfo = getGustBoostForDir(dirX, dirY);
         const lowGravBoost = (CB.stages && CB.stages.hasMutator && CB.stages.hasMutator('low_gravity')) ? 1.35 : 1.0;
-        launchSpd *= dewBoost * gustInfo.mult * lowGravBoost;
+        const boonKb = (boonM && boonM.knockbackMult) || 1.0;
+        launchSpd *= dewBoost * gustInfo.mult * lowGravBoost * boonKb;
         const stunDur = isBilliard ? 1.85 : (isHeavyShot && (chargeRatio >= 0.72 || isOverclock) ? 0.95 : 0);
         launchGuardBilliard(g, dirX * launchSpd + gustInfo.addVx, dirY * launchSpd + gustInfo.addVy, { stunDuration: stunDur });
       } else if (!isNeedle) {
@@ -1257,7 +1302,7 @@
       if (g.chargeCooldown > 0) g.chargeCooldown -= gDt;
       if (g.siphonCooldown > 0) g.siphonCooldown -= gDt;
       if (g.snareCooldown > 0) g.snareCooldown -= gDt;
-      if (g.fireCooldown > 0) g.fireCooldown -= gDt;
+      if (g.fireCooldown > 0) g.fireCooldown -= gDt * ((g.legDiff && g.legDiff.fireRateMult) || 1.0);
       if (g.sneezeCooldown > 0) g.sneezeCooldown -= gDt;
       if (g.hintCooldown > 0) g.hintCooldown -= gDt;
       if (g.orreryLaunchCd > 0) g.orreryLaunchCd = Math.max(0, g.orreryLaunchCd - gDt);
@@ -1825,7 +1870,7 @@
     const offsets = count >= 5 ? [-0.52, -0.26, 0, 0.26, 0.52] : [-0.32, 0, 0.32];
     offsets.forEach((off) => {
       const a = baseA + off;
-      const spd = 250;
+      const spd = Math.round(250 * ((g.legDiff && g.legDiff.bulletSpeedMult) || 1.0));
       game.enemyBullets.push({
         x: g.x + Math.cos(a) * (g.radius + 6),
         y: g.y + Math.sin(a) * (g.radius + 6),
@@ -1833,7 +1878,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 6,
-        damage: 7,
+        damage: Math.max(5, Math.round(7 * ((g.legDiff && g.legDiff.dmgMult) || 1.0))),
         traveled: 0,
         maxRange: 210,
         style: 'bubble',
@@ -1847,7 +1892,7 @@
     const base = Math.random() * Math.PI * 0.5;
     for (let k = 0; k < 4; k++) {
       const a = base + (k * Math.PI) / 2;
-      const spd = 225;
+      const spd = Math.round(225 * ((g.legDiff && g.legDiff.bulletSpeedMult) || 1.0));
       game.enemyBullets.push({
         x: g.x + Math.cos(a) * 14,
         y: g.y + Math.sin(a) * 14,
@@ -1855,7 +1900,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 6.5,
-        damage: 7,
+        damage: Math.max(5, Math.round(7 * ((g.legDiff && g.legDiff.dmgMult) || 1.0))),
         traveled: 0,
         maxRange: 300,
         style: 'bubble',
@@ -1871,7 +1916,7 @@
     for (let k = 0; k < count; k++) {
       const off = ((k - (count - 1) / 2) * 0.24);
       const a = baseA + off;
-      const spd = 290;
+      const spd = Math.round(290 * ((g.legDiff && g.legDiff.bulletSpeedMult) || 1.0));
       game.enemyBullets.push({
         x: g.x + Math.cos(a) * (g.radius + 6),
         y: g.y + Math.sin(a) * (g.radius + 6),
@@ -1879,7 +1924,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 5.8,
-        damage: 8,
+        damage: Math.max(6, Math.round(8 * ((g.legDiff && g.legDiff.dmgMult) || 1.0))),
         traveled: 0,
         maxRange: 440,
         style: 'star',
@@ -1892,7 +1937,8 @@
     if (CB.audio && CB.audio.playStarVolley) CB.audio.playStarVolley();
   }
 
-  function fireStarRing(g, count = 6, spd = 235, color = '#8cf0ff') {
+  function fireStarRing(g, count = 6, baseSpd = 235, color = '#8cf0ff') {
+    const spd = Math.round(baseSpd * ((g.legDiff && g.legDiff.bulletSpeedMult) || 1.0));
     const offset = game.time * 1.1;
     for (let k = 0; k < count; k++) {
       const a = offset + (k * Math.PI * 2) / count;
@@ -1903,7 +1949,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 5.5,
-        damage: 8,
+        damage: Math.max(6, Math.round(8 * ((g.legDiff && g.legDiff.dmgMult) || 1.0))),
         traveled: 0,
         maxRange: 390,
         style: 'star',
@@ -1921,7 +1967,7 @@
     const offsets = count >= 5 ? [-0.30, -0.15, 0, 0.15, 0.30] : [-0.14, 0, 0.14];
     offsets.forEach((off) => {
       const a = baseA + off;
-      const spd = 385;
+      const spd = Math.round(385 * ((g.legDiff && g.legDiff.bulletSpeedMult) || 1.0));
       game.enemyBullets.push({
         x: g.x + Math.cos(a) * (g.radius + 6),
         y: g.y + Math.sin(a) * (g.radius + 6),
@@ -1929,7 +1975,7 @@
         vy: Math.sin(a) * spd,
         speed: spd,
         radius: 4.8,
-        damage: 7,
+        damage: Math.max(5, Math.round(7 * ((g.legDiff && g.legDiff.dmgMult) || 1.0))),
         traveled: 0,
         maxRange: 420,
         style: 'thorn',
@@ -2273,6 +2319,12 @@
       g.billiardChain = nextChain;
       other.billiardChain = nextChain;
       if (game.run) game.run.monsterChains += 1;
+      const chainBoonM = CB.extraction && CB.extraction.getVoyageBoonMods ? CB.extraction.getVoyageBoonMods() : null;
+      if (chainBoonM && chainBoonM.cliffHeal > 0 && game.player && game.player.hp > 0 && game.player.hp < game.player.maxHp) {
+        const ch = Math.min(chainBoonM.cliffHeal, game.player.maxHp - game.player.hp);
+        game.player.hp = Math.min(game.player.maxHp, game.player.hp + ch);
+        CB.player.spawnPopup(game.player.x, game.player.y - 58, `🌿 连撞续航 +${Math.round(ch)}HP`, '#1d9960');
+      }
 
       const chainBounty = nextChain >= 4 ? 38 : nextChain === 3 ? 28 : 18;
       if (CB.extraction && CB.extraction.addStuntBounty) {
@@ -3214,15 +3266,29 @@
     const spec = GUARD_SPECS[resolved] || GUARD_SPECS.shield_charger;
     const spot = findSpawnSpotInRoom(room, spec.radius, map, game.guards);
     const g = makeGuard(resolved, spot.x, spot.y, room);
-    const curLegR = (map.stage && map.stage.leg) || 1;
-    const legScR = curLegR <= 1 ? 0.82 : curLegR === 2 ? 0.95 : Math.min(1.75, 1.05 + (curLegR - 3) * 0.12);
-    g.maxHp = Math.max(28, Math.round(g.maxHp * legScR));
-    g.hp = g.maxHp;
+    applyLegDifficultyToGuard(g, map.stage);
     g.aiState = 'investigate';
     g.investigatePos = { x: targetX, y: targetY };
     g.stateTimer = 10.0;
     game.guards.push(g);
     CB.player.spawnDust(g.x, g.y - 10, '#f29b6e', 8, 1.3);
+    return g;
+  }
+
+  function spawnSiegeGuardAt(kind, x, y, room, targetX, targetY) {
+    const map = game.map;
+    if (!map || !room) return null;
+    const resolved = resolveKind(kind);
+    const g = makeGuard(resolved, x, y, room);
+    applyLegDifficultyToGuard(g, map.stage);
+    g.aiState = 'chase';
+    g.investigatePos = { x: targetX, y: targetY };
+    g.lastSeenPos = { x: targetX, y: targetY };
+    g.stateTimer = 14.0;
+    g.facing = Math.atan2(targetY - y, targetX - x);
+    g.squash = -0.35;
+    game.guards.push(g);
+    CB.player.spawnDust(g.x, g.y - 10, '#ff8e62', 12, 1.45);
     return g;
   }
 
@@ -3414,6 +3480,7 @@
     notifySound,
     alertAllToward,
     spawnReinforcement,
+    spawnSiegeGuardAt,
     applyExternalPull,
     stunNearbyGuards,
     repelGuardsFrom,

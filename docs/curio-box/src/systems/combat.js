@@ -14,8 +14,8 @@
     light: {
       cooldown: 0.17,
       speed: 940,
-      damage: 12,
-      executionDamage: 36,
+      damage: 9,
+      executionDamage: 38,
       ricochetMult: 1.45,
       sneakMult: 2.4,
       maxBounces: 1,
@@ -395,9 +395,10 @@
   function rollSkillPackDrop(x, y, isPhysicsBreak = false, pushVx = 0, pushVy = 0) {
     const run = game.run;
     const drought = run ? (run.crateSkillDrought || 0) : 0;
-    const baseRate = isPhysicsBreak ? 0.38 : 0.22;
+    const baseRate = isPhysicsBreak ? 0.42 : 0.22;
     const pityBonus = drought >= 6 ? Math.min(0.25, (drought - 5) * 0.05) : 0;
-    const chance = Math.min(0.68, baseRate + pityBonus);
+    const boonDropBonus = (CB.extraction && CB.extraction.getVoyageBoonMods) ? (CB.extraction.getVoyageBoonMods().skillDropBonus || 0) : 0;
+    const chance = Math.min(0.78, baseRate + pityBonus + boonDropBonus);
 
     if (Math.random() >= chance) {
       if (run) run.crateSkillDrought = drought + 1;
@@ -954,6 +955,7 @@
     const cratePreviews = [];
     const guardPreviews = [];
     let vortexPreviewPoint = null;
+    let aoePreview = null;
 
     const isLockable = (kind) =>
       kind === 'guard' || kind === 'destructible' || kind === 'chime' || kind === 'sunflower_switch' || kind === 'singularity' || kind === 'pressure_can' || kind === 'convex_lens' || kind === 'mirror_post' || kind === 'charge_pylon';
@@ -1260,7 +1262,33 @@
         if (isLockable(hit.kind)) {
           lockTargets.push({ x: hit.x, y: hit.y, kind: hit.kind, bounced, isPrism, slingshot });
           if (hit.kind === 'destructible' && hit.target && hit.target.type === 'crate' && !state.isSecondary) {
-            if (isHeavyPreview) buildCrateSlidePreview(hit.target, ndx, ndy);
+            buildCrateSlidePreview(hit.target, ndx, ndy);
+          } else if (!aoePreview && hit.target && (hit.kind === 'pressure_can' || hit.kind === 'charge_pylon' || hit.kind === 'singularity')) {
+            const tx = hit.target.x;
+            const ty = hit.target.y;
+            const aoeR = hit.kind === 'pressure_can'
+              ? (hasBuildCurio('thermo_valve') ? 244 : 188)
+              : hit.kind === 'charge_pylon'
+              ? (hasBuildCurio('faraday_coil') ? 287 : 205)
+              : (hit.target.fieldRadius || 195);
+            let cnt = 0;
+            for (let gi = 0; gi < game.guards.length; gi++) {
+              const g = game.guards[gi];
+              if (!g.dead && Math.hypot(g.x - tx, g.y - ty) <= aoeR + g.radius) cnt++;
+            }
+            aoePreview = {
+              x: tx,
+              y: ty,
+              r: aoeR,
+              kind: hit.kind,
+              count: cnt,
+              color: hit.kind === 'pressure_can' ? '#ff6d3b' : hit.kind === 'charge_pylon' ? '#36c8f5' : '#9c64f0',
+              label: hit.kind === 'pressure_can'
+                ? (cnt > 0 ? `🔥 引爆波及 ×${cnt}` : '🔥 热爆范围')
+                : hit.kind === 'charge_pylon'
+                ? (cnt > 0 ? `⚡ 跳电波及 ×${cnt}` : '⚡ 导电范围')
+                : (cnt > 0 ? `🕳️ 时停冻结 ×${cnt}` : '🕳️ 时间膨胀区'),
+            };
           } else if (hit.kind === 'guard' && hit.target) {
             buildGuardKnockbackPreview(hit.target, ndx, ndy, {
               slingshot,
@@ -1417,6 +1445,7 @@
       cratePreviews,
       guardPreviews,
       vortexPreviewPoint,
+      aoePreview,
     };
   }
 
@@ -2272,13 +2301,16 @@
     const spd = (isHeavy ? cfg.baseSpeed + cfg.maxBonusSpeed * t : cfg.speed) * speedMult;
     const ocDmgMult = useOverclock ? 1.25 : 1.0;
     const ocImpMult = useOverclock ? 1.30 : 1.0;
-    const dmg = isHeavy ? Math.round((cfg.baseDamage + cfg.maxBonusDamage * t) * ocDmgMult) : cfg.damage;
+    const boonM = CB.extraction && CB.extraction.getVoyageBoonMods ? CB.extraction.getVoyageBoonMods() : null;
+    const heavyBoonMult = (boonM && boonM.heavyDmgMult) || 1.0;
+    const kbBoonMult = (boonM && boonM.knockbackMult) || 1.0;
+    const dmg = isHeavy ? Math.round((cfg.baseDamage + cfg.maxBonusDamage * t) * ocDmgMult * heavyBoonMult) : cfg.damage;
     const bounces = isHeavy
       ? cfg.maxBounces + (t >= 0.85 || useOverclock ? cfg.fullChargeBonusBounce : 0) + extraBounce
       : cfg.maxBounces + extraBounce;
     const range = isHeavy ? cfg.baseRange + cfg.maxBonusRange * t : cfg.range;
     const fanCrateBoost = isHeavy && hasBuildCurio('gale_fan') ? 1.25 : 1.0;
-    const crateImpulse = (isHeavy ? cfg.baseCrateImpulse + cfg.maxBonusCrateImpulse * t : cfg.crateImpulse) * fanCrateBoost * ocImpMult;
+    const crateImpulse = (isHeavy ? cfg.baseCrateImpulse + cfg.maxBonusCrateImpulse * t : cfg.crateImpulse) * fanCrateBoost * ocImpMult * kbBoonMult;
     const noiseR = isHeavy ? cfg.baseNoiseRadius + cfg.maxBonusNoiseRadius * t : cfg.noiseRadius;
 
     game.bullets.push({
@@ -2874,14 +2906,16 @@
             const isVulnerableGuard = g.aiState === 'stunned' || g.armorBrokenTimer > 0;
             const isPollenAmbush = b.fromPollen && (isNeedle || wasUnaware);
             const isSneakCrit = isNeedle && wasUnaware;
-            const isNeedleExecute = isNeedle && isVulnerableGuard && g.hp <= g.maxHp * 0.45;
+            const hitBoonM = CB.extraction && CB.extraction.getVoyageBoonMods ? CB.extraction.getVoyageBoonMods() : null;
+            const execThresh = (hitBoonM && hitBoonM.execThreshold) || 0.45;
+            const isNeedleExecute = isNeedle && isVulnerableGuard && g.hp <= g.maxHp * execThresh;
             const isStunCrit = g.aiState === 'stunned';
 
             let dmg = b.damage;
             const monocleBoost = hasMonocle ? 1.25 : 1.0;
 
             if (isNeedleExecute) {
-              dmg = LAUNCHER.light.executionDamage;
+              dmg = LAUNCHER.light.executionDamage + ((hitBoonM && hitBoonM.execBonus) || 0);
             } else if (isNeedle && !isPollenAmbush && !isSneakCrit && !isSlingshotHit && !isPrismHit && !isRicochetCrit && !isStunCrit) {
               dmg = LAUNCHER.light.damage;
             } else {
