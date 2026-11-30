@@ -1,0 +1,3409 @@
+window.Changbai2D = window.Changbai2D || {};
+
+(function (NS) {
+  'use strict';
+
+  const Audio = NS.Audio;
+  const Sprites = NS.Sprites.buildAll();
+  const Actors = NS.Actors;
+  const Scenes = NS.Scenes;
+  const SnowPhysics = NS.SnowPhysics;
+  const Harvest = NS.Harvest;
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  let zoom = 1.0;
+  let effectiveZoom = 1.0;
+  let minZoomAllowed = 0.68;
+  let curScene = null;
+
+  function updateZoomLimit() {
+    const sw = curScene ? curScene.def.width : 3400;
+    const sh = curScene ? curScene.def.height : 2800;
+    minZoomAllowed = Math.max(0.68, viewW / (sw - 24), viewH / (sh - 24));
+    const zSlider = document.getElementById('zoomSlider');
+    const zVal = document.getElementById('zoomVal');
+    if (zSlider) {
+      zSlider.min = minZoomAllowed.toFixed(2);
+      if (zoom < minZoomAllowed) {
+        zoom = minZoomAllowed;
+        zSlider.value = zoom.toFixed(2);
+        if (zVal) zVal.textContent = zoom.toFixed(2) + '×';
+      }
+    }
+  }
+
+  function resize() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    updateZoomLimit();
+  }
+  window.addEventListener('resize', resize);
+
+  // ============================================================
+  // 1. 双幕立体山体实例化工厂（第一幕 3400×2800 三阶大纵深 + 顶幕天池崖）
+  // ============================================================
+  function buildSceneInstance(def) {
+    const layout = def.buildLayout();
+    const backdropCanvas = def.createBackdropCanvas();
+    const terrainCanvas = def.createTerrainCanvas(layout.floorPatches);
+
+    const trackScale = (window.innerWidth <= 900 || (navigator.deviceMemory && navigator.deviceMemory <= 4)) ? 0.5 : 1.0;
+    const trackCanvas = document.createElement('canvas');
+    trackCanvas.width = Math.ceil(def.width * trackScale);
+    trackCanvas.height = Math.ceil(def.height * trackScale);
+    const trCtx = trackCanvas.getContext('2d');
+    if (trackScale !== 1.0) trCtx.setTransform(trackScale, 0, 0, trackScale, 0, 0);
+
+    const groundClip = new Path2D();
+    for (let x = 0; x <= def.width; x += 18) {
+      const y = def.northWallY(x) + 2;
+      if (x === 0) groundClip.moveTo(x, y); else groundClip.lineTo(x, y);
+    }
+    for (let x = def.width; x >= 0; x -= 18) {
+      groundClip.lineTo(x, def.southCliffY(x) - 2);
+    }
+    groundClip.closePath();
+
+    const staticProps = [];
+    const circleColliders = [];
+    const boxColliders = [];
+    const droppedItems = [];
+
+    function addProp(kind, sprite, x, y, opts = {}) {
+      const isTree = (kind === 'birch' || opts.isTree);
+      const p = {
+        kind,
+        sprite,
+        x, y,
+        scale: opts.scale || 1.0,
+        flip: opts.flip || 1,
+        isTree,
+        isAlpine: !!opts.isAlpine,
+        buryable: !!opts.buryable,
+        buryRadius: opts.buryRadius || 28,
+        swayAmp: opts.swayAmp || 0,
+        swayPhase: opts.swayPhase || Math.random() * 6.28,
+        contactRx: opts.contactRx || 28,
+        contactRy: opts.contactRy || 11,
+        castOblique: opts.castOblique !== false,
+        foregroundFade: !!opts.foregroundFade,
+        canopyAlpha: 1.0,
+        bodyAlpha: 1.0,
+        snowLoad: isTree ? (0.45 + Math.random() * 0.35) : 0,
+        bounceVel: 0,
+        bounceOff: 0,
+        shakeCooldown: 0
+      };
+      staticProps.push(p);
+      if (opts.collideR) circleColliders.push({ x, y, r: opts.collideR });
+      return p;
+    }
+
+    let cabinProp = null;
+    let dugoutProp = null;
+    let heroBirchProp = null;
+
+    // 规则约束对称门桩（全部由 scenes.js 按路径法向统一派生，绝不压踏板或错位！）
+    if (def.gatePosts) {
+      def.gatePosts.forEach(gp => {
+        addProp('prop', Sprites.post, gp.x, gp.y, { scale: 0.96, flip: gp.flip || 1, contactRx: 14, contactRy: 6, collideR: 8 });
+      });
+    }
+
+    if (def.id === 'valley') {
+      // 上阶：爷爷暖炉木屋
+      const cp = def.cabinPos;
+      cabinProp = addProp('cabin', Sprites.cabin, cp.x, cp.y, { scale: 1.06, contactRx: 118, contactRy: 28 });
+      boxColliders.push({ minX: cp.x - 114, maxX: cp.x + 106, minY: cp.y - 82, maxY: cp.y + 8 });
+      addProp('prop', Sprites.bush, cp.x - 138, cp.y - 8, { scale: 0.92, swayAmp: 0.02, contactRx: 24, contactRy: 9, collideR: 15, buryable: true, buryRadius: 28 });
+      addProp('prop', Sprites.stump, cp.x + 146, cp.y + 42, { scale: 0.92, contactRx: 22, contactRy: 9, collideR: 15, buryable: true, buryRadius: 24 });
+
+      // 上阶：高茸老白桦
+      const hb = def.heroBirchPos;
+      heroBirchProp = addProp('birch', Sprites.heroBirch, hb.x, hb.y, { scale: 1.06, swayAmp: 0.018, contactRx: 34, contactRy: 12, collideR: 16, isTree: true });
+
+      // 中阶：中央玄武岩观景崖敖包
+      if (def.overlookPos) {
+        addProp('prop', Sprites.overlookCairn, def.overlookPos.x, def.overlookPos.y, { scale: 1.02, contactRx: 28, contactRy: 10, collideR: 16 });
+      }
+
+      // 下阶：红松深谷地窨子（避风暖点）
+      if (def.dugoutPos) {
+        const dp = def.dugoutPos;
+        dugoutProp = addProp('prop', Sprites.dugoutShelter, dp.x, dp.y, { scale: 1.10, contactRx: 90, contactRy: 24, buryable: true, buryRadius: 72 });
+        boxColliders.push({ minX: dp.x - 76, maxX: dp.x + 76, minY: dp.y - 46, maxY: dp.y + 8 });
+        addProp('prop', Sprites.stump, dp.x + 114, dp.y + 26, { scale: 0.88, contactRx: 20, contactRy: 8, collideR: 13, buryable: true, buryRadius: 22 });
+      }
+
+      // 下阶多处老枯松蜜树洞
+      const honeyList = def.honeyTreePositions || (def.honeyTreePos ? [def.honeyTreePos] : []);
+      honeyList.forEach(hp => {
+        addProp('prop', Sprites.honeyTree, hp.x, hp.y, { scale: 1.08, contactRx: 44, contactRy: 16, collideR: 26, buryable: true, buryRadius: 36 });
+      });
+
+      // 下阶西南：巨型风倒红松老参窝
+      const gp = def.giantPinePos;
+      addProp('prop', Sprites.giantFallenPine, gp.x, gp.y, { scale: 1.08, contactRx: 92, contactRy: 22, buryable: true, buryRadius: 72 });
+      boxColliders.push({ minX: gp.x - 90, maxX: gp.x + 86, minY: gp.y - 34, maxY: gp.y + 6 });
+      addProp('prop', Sprites.saltRock, gp.x + 158, gp.y + 112, { scale: 1.02, contactRx: 46, contactRy: 16, collideR: 30, buryable: true, buryRadius: 42 });
+
+      // 下阶多处深雪倒木老参窝地标
+      (def.extraFallenLogs || []).forEach(fl => {
+        addProp('prop', Sprites.fallenLog, fl.x, fl.y, { scale: 1.05, flip: fl.flip || -1, contactRx: 56, contactRy: 16, collideR: 22, buryable: true, buryRadius: 50 });
+        addProp('prop', Sprites.bush, fl.x + 76, fl.y + 62, { scale: 0.94, swayAmp: 0.022, contactRx: 24, contactRy: 9, collideR: 14, buryable: true, buryRadius: 26 });
+      });
+
+      // 最南端云海绝壁敖包
+      addProp('prop', Sprites.overlookCairn, 2600, def.southCliffY(2600) - 48, { scale: 1.0, contactRx: 26, contactRy: 10, collideR: 16 });
+    } else if (def.id === 'lake') {
+      if (def.frozenBoatPos) {
+        const bp = def.frozenBoatPos;
+        addProp('prop', Sprites.frozenBoat, bp.x, bp.y, { scale: 1.08, contactRx: 66, contactRy: 18 });
+        boxColliders.push({ minX: bp.x - 54, maxX: bp.x + 54, minY: bp.y - 24, maxY: bp.y + 6 });
+      }
+      if (def.hotSpring) {
+        const hs = def.hotSpring;
+        circleColliders.push({ x: hs.x, y: hs.y, r: hs.ry - 10 });
+        addProp('prop', Sprites.basaltScrees[0], hs.x - 165, hs.y - 32, { scale: 0.98, contactRx: 44, contactRy: 14, collideR: 22, buryable: true, buryRadius: 42 });
+        addProp('prop', Sprites.basaltScrees[1], hs.x + 162, hs.y - 52, { scale: 0.94, contactRx: 42, contactRy: 14, collideR: 22, buryable: true, buryRadius: 40 });
+      }
+      addProp('prop', Sprites.overlookCairn, 2100, def.southCliffY(2100) - 46, { scale: 1.0, contactRx: 26, contactRy: 10, collideR: 16 });
+      addProp('prop', Sprites.fallenLog, 3310, 1955, { scale: 1.02, flip: 1, contactRx: 52, contactRy: 15, collideR: 20, buryable: true, buryRadius: 46 });
+      addProp('prop', Sprites.fallenLog, 2540, 755,  { scale: 1.0, flip: -1, contactRx: 52, contactRy: 15, collideR: 20, buryable: true, buryRadius: 46 });
+    } else {
+      const cr = def.cairnPos;
+      addProp('prop', Sprites.overlookCairn, cr.x, cr.y, { scale: 1.08, contactRx: 28, contactRy: 10, collideR: 18 });
+      addProp('prop', Sprites.alpineBirches[0], cr.x - 240, cr.y + 26, { scale: 1.06, swayAmp: 0.020, contactRx: 36, contactRy: 12, collideR: 16, isTree: true, isAlpine: true, foregroundFade: true });
+      addProp('prop', Sprites.alpineBirches[1], cr.x + 250, cr.y + 34, { scale: 1.02, swayAmp: 0.020, contactRx: 34, contactRy: 12, collideR: 16, isTree: true, isAlpine: true, foregroundFade: true });
+      addProp('prop', Sprites.basaltScrees[0],  cr.x - 165, cr.y + 145, { scale: 0.98, contactRx: 46, contactRy: 14, collideR: 24, buryable: true, buryRadius: 46 });
+      addProp('prop', Sprites.basaltScrees[1],  2450, 960, { scale: 1.02, contactRx: 48, contactRy: 15, collideR: 25, buryable: true, buryRadius: 48 });
+    }
+
+    layout.trees.forEach(tr => {
+      if (tr.kind === 'alpineBirch') {
+        addProp('prop', Sprites.alpineBirches[tr.variant % Sprites.alpineBirches.length], tr.x, tr.y, {
+          scale: tr.scale, flip: tr.flip, swayAmp: 0.020,
+          contactRx: 36 * tr.scale, contactRy: 12 * tr.scale,
+          castOblique: tr.castOblique, collideR: tr.collideR,
+          isTree: true, isAlpine: true, foregroundFade: true
+        });
+      } else if (tr.kind === 'basaltScree') {
+        addProp('prop', Sprites.basaltScrees[tr.variant % Sprites.basaltScrees.length], tr.x, tr.y, {
+          scale: tr.scale, flip: tr.flip,
+          contactRx: 46 * tr.scale, contactRy: 14 * tr.scale,
+          castOblique: tr.castOblique, collideR: tr.collideR,
+          buryable: true, buryRadius: 46 * tr.scale
+        });
+      } else if (tr.kind === 'birch') {
+        addProp('birch', Sprites.birches[tr.variant % Sprites.birches.length], tr.x, tr.y, {
+          scale: tr.scale, flip: tr.flip, swayAmp: 0.020,
+          contactRx: 30 * tr.scale, contactRy: 11 * tr.scale,
+          castOblique: tr.castOblique, collideR: tr.collideR,
+          isTree: true
+        });
+      } else if (tr.kind === 'tallPine') {
+        addProp('prop', Sprites.tallOldPine, tr.x, tr.y, {
+          scale: tr.scale, flip: tr.flip, swayAmp: 0.014,
+          contactRx: 48 * tr.scale, contactRy: 16 * tr.scale,
+          castOblique: tr.castOblique, collideR: tr.collideR,
+          isTree: true, foregroundFade: tr.foregroundFade
+        });
+      } else if (tr.kind === 'seedling') {
+        addProp('prop', Sprites.pineSeedling, tr.x, tr.y, {
+          scale: tr.scale, flip: tr.flip, swayAmp: 0.022,
+          contactRx: 26 * tr.scale, contactRy: 10 * tr.scale,
+          castOblique: tr.castOblique, collideR: tr.collideR,
+          isTree: true, buryable: true, buryRadius: 28 * tr.scale
+        });
+      } else {
+        addProp('prop', Sprites.pines[tr.variant % Sprites.pines.length], tr.x, tr.y, {
+          scale: tr.scale, flip: tr.flip, swayAmp: 0.016,
+          contactRx: 44 * tr.scale, contactRy: 14 * tr.scale,
+          castOblique: tr.castOblique, collideR: tr.collideR,
+          isTree: true, foregroundFade: tr.foregroundFade
+        });
+      }
+    });
+
+    layout.groundProps.forEach(gp => {
+      if (gp.kind === 'bush') {
+        addProp('prop', Sprites.bush, gp.x, gp.y, {
+          scale: gp.scale, flip: gp.flip, swayAmp: 0.024,
+          contactRx: 24 * gp.scale, contactRy: 9 * gp.scale, collideR: 13,
+          buryable: true, buryRadius: 26 * gp.scale
+        });
+      } else {
+        addProp('prop', Sprites.stoneGrassCluster, gp.x, gp.y, {
+          scale: gp.scale, flip: gp.flip,
+          contactRx: 38 * gp.scale, contactRy: 13 * gp.scale, collideR: 20,
+          buryable: true, buryRadius: 38 * gp.scale
+        });
+      }
+    });
+
+    const snowField = SnowPhysics.createSnowField(def, staticProps);
+
+    const sketchCols = Math.max(52, Math.round(def.width / 62));
+    const sketchRows = Math.max(36, Math.round(def.height / 62));
+    const visited = new Uint8Array(sketchCols * sketchRows);
+    let visitedCount = 0;
+    let totalWalkCells = 0;
+    for (let r = 0; r < sketchRows; r++) {
+      const wy = ((r + 0.5) / sketchRows) * def.height;
+      for (let c = 0; c < sketchCols; c++) {
+        const wx = ((c + 0.5) / sketchCols) * def.width;
+        if (def.isWalkableGround(wx, wy)) totalWalkCells++;
+      }
+    }
+
+    function markVisited(wx, wy, rad) {
+      const c0 = Math.max(0, Math.floor(((wx - rad) / def.width) * sketchCols));
+      const c1 = Math.min(sketchCols - 1, Math.ceil(((wx + rad) / def.width) * sketchCols));
+      const r0 = Math.max(0, Math.floor(((wy - rad) / def.height) * sketchRows));
+      const r1 = Math.min(sketchRows - 1, Math.ceil(((wy + rad) / def.height) * sketchRows));
+      for (let r = r0; r <= r1; r++) {
+        const cy = ((r + 0.5) / sketchRows) * def.height;
+        for (let c = c0; c <= c1; c++) {
+          const idx = r * sketchCols + c;
+          if (visited[idx]) continue;
+          const cx = ((c + 0.5) / sketchCols) * def.width;
+          if (Math.hypot(cx - wx, cy - wy) <= rad && def.isWalkableGround(cx, cy)) {
+            visited[idx] = 1;
+            visitedCount++;
+          }
+        }
+      }
+    }
+
+    function restoreVisited(hex) {
+      visited.fill(0);
+      visitedCount = 0;
+      if (NS.Save && hex) {
+        NS.Save.unpackBits(hex, visited);
+        for (let i = 0; i < visited.length; i++) if (visited[i]) visitedCount++;
+      }
+    }
+
+    function resetVisited() {
+      visited.fill(0);
+      visitedCount = 0;
+    }
+
+    function resetTracks() {
+      trCtx.save();
+      trCtx.setTransform(1, 0, 0, 1, 0, 0);
+      trCtx.clearRect(0, 0, trackCanvas.width, trackCanvas.height);
+      trCtx.restore();
+      droppedItems.length = 0;
+    }
+
+    return {
+      def,
+      backdropCanvas,
+      terrainCanvas,
+      trackCanvas,
+      trackScale,
+      trCtx,
+      groundClip,
+      staticProps,
+      circleColliders,
+      boxColliders,
+      droppedItems,
+      cabinProp,
+      dugoutProp,
+      heroBirchProp,
+      snowField,
+      sketchCols,
+      sketchRows,
+      visited,
+      getExplorePct: () => totalWalkCells > 0 ? Math.min(100, Math.round((visitedCount / totalWalkCells) * 100)) : 0,
+      markVisited,
+      restoreVisited,
+      resetVisited,
+      resetTracks
+    };
+  }
+
+  const sceneBank = {
+    valley: buildSceneInstance(Scenes.buildValleyScene()),
+    lake:   buildSceneInstance(Scenes.buildLakeScene()),
+    summit: buildSceneInstance(Scenes.buildSummitScene())
+  };
+  curScene = sceneBank.valley;
+  resize();
+
+  // ============================================================
+  // 2. 实体、雪沟落笔、树冠砸雪团与跨幕/同幕滑道状态
+  // ============================================================
+  let sledHeavy = false;
+
+  const player = {
+    x: curScene.def.defaultSpawn.x,
+    y: curScene.def.defaultSpawn.y,
+    vx: 0, vy: 0,
+    facing: 1, heading: 0.4,
+    walkPhase: 0, stepAccum: 0, leftFoot: true,
+    breathTimer: 0,
+    slopeClimb: 0,
+    snowDepthHere: 0.45,
+    warmth: 1.0,
+    shelterName: '',
+    shelterRatio: 0,
+    leeShelter: 0,
+    headwind: 0
+  };
+  const sled = {
+    x: player.x - 68, y: player.y + 18,
+    prevX: player.x - 68, prevY: player.y + 18,
+    facing: 1
+  };
+  const playerRig = Actors.createPlayerRig(player);
+
+  let activePet = null;
+  NS.PetSlot = {
+    mountPet: (petDef) => { activePet = petDef || null; },
+    unmountPet: () => { activePet = null; },
+    getActivePet: () => activePet
+  };
+
+  const sledTrailBreadcrumbs = [];
+  function resetSledBehindPlayer(dx, dy) {
+    sled.x = player.x + dx;
+    sled.y = player.y + dy;
+    sled.prevX = sled.x; sled.prevY = sled.y;
+    sledTrailBreadcrumbs.length = 0;
+    for (let s = 0; s <= 3; s++) {
+      const u = s / 3;
+      sledTrailBreadcrumbs.push({ x: sled.x + (player.x - sled.x) * u, y: sled.y + (player.y - sled.y) * u });
+    }
+  }
+  resetSledBehindPlayer(-68, 18);
+
+  const transition = {
+    alpha: 0,
+    phase: 'idle',
+    targetId: null,
+    spawnPos: null,
+    afterLandingRide: false
+  };
+
+  function switchScene(targetId, spawnPos, afterLandingRide = false) {
+    if (transition.phase !== 'idle') return;
+    transition.phase = 'out';
+    transition.targetId = targetId;
+    transition.spawnPos = spawnPos;
+    transition.afterLandingRide = afterLandingRide;
+  }
+
+  function applySceneSwap() {
+    const target = sceneBank[transition.targetId];
+    if (!target) return;
+    curScene = target;
+    updateZoomLimit();
+
+    const sp = transition.spawnPos || curScene.def.defaultSpawn;
+    player.x = sp.x; player.y = sp.y;
+    player.vx = 0; player.vy = 0;
+    resetSledBehindPlayer(-62, 16);
+    curScene.markVisited(player.x, player.y, 205);
+    cam.x = player.x; cam.y = player.y - 24;
+    const cl = clampCamera(cam.x, cam.y);
+    cam.x = cl.x; cam.y = cl.y;
+
+    document.querySelectorAll('.act-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.act === curScene.def.id);
+    });
+
+    if (activePet && typeof activePet.teleportNear === 'function') {
+      activePet.teleportNear(player.x, player.y);
+    }
+
+    if (transition.afterLandingRide && curScene.def.landingChute) {
+      startSledRide(curScene.def.landingChute, false);
+    } else if (NS.Gameplay) {
+      NS.Gameplay.showToast(`${curScene.def.name} · ${curScene.def.getDisplayAltitudeMeters(player.x, player.y)}m`);
+    }
+    requestAutoSave();
+  }
+
+  const sledRide = {
+    active: false,
+    chute: null,
+    crossToValley: false,
+    dist: 0,
+    speed: 0,
+    tx: 0, ty: 1,
+    sprayTimer: 0,
+    cooldown: 0
+  };
+
+  function startSledRide(chute, crossToValley = false) {
+    if (!chute || sledRide.active) return;
+    sledRide.active = true;
+    sledRide.chute = chute;
+    sledRide.crossToValley = crossToValley;
+    sledRide.dist = 0;
+    sledRide.speed = crossToValley ? 260 : 340;
+    sledRide.sprayTimer = 0;
+    const s0 = Scenes.sampleChuteAtDist(chute, 0);
+    player.x = s0.x; player.y = s0.y;
+    sled.x = s0.x; sled.y = s0.y; sled.prevX = s0.x; sled.prevY = s0.y;
+    sledRide.tx = s0.tx; sledRide.ty = s0.ty;
+    Audio.playFootstep('heavySnow');
+  }
+
+  function finishSledRide() {
+    if (!sledRide.active) return;
+    const tx = sledRide.tx, ty = sledRide.ty;
+    const shouldCross = sledRide.crossToValley;
+    const chuteId = sledRide.chute ? sledRide.chute.id : '';
+    sledRide.active = false;
+    sledRide.chute = null;
+    sledRide.crossToValley = false;
+    sledRide.cooldown = 0.65;
+    Audio.setSledGlideAudio(false, 0);
+
+    if (shouldCross) {
+      switchScene('valley', sceneBank.valley.def.landingChute.start, true);
+      return;
+    }
+
+    Audio.playFootstep('heavySnow');
+    for (let k = 0; k < 14; k++) {
+      snowDigPuffs.push({
+        x: player.x + (Math.random() - 0.5) * 30, y: player.y + (Math.random() - 0.5) * 16,
+        vx: tx * (35 + Math.random() * 65) + (Math.random() - 0.5) * 70,
+        vy: -28 - Math.random() * 38, age: 0.05
+      });
+    }
+    resetSledBehindPlayer(-tx * 72, -ty * 72);
+    player.vx = tx * 80; player.vy = ty * 80;
+    if (NS.Gameplay) {
+      NS.Gameplay.showToast(chuteId === 'valleyWestSlide' ? '滑进下阶红松深谷！' : '俯冲滑回爷爷木屋前院！');
+    }
+  }
+
+  function isPointInObstacle(x, y, pad = 2) {
+    const cs = curScene.circleColliders;
+    for (let i = 0; i < cs.length; i++) {
+      const c = cs[i];
+      const dx = x - c.x, dy = (y - c.y) * 1.25;
+      const rr = c.r + pad;
+      if (dx * dx + dy * dy < rr * rr) return true;
+    }
+    const bs = curScene.boxColliders;
+    for (let i = 0; i < bs.length; i++) {
+      const b = bs[i];
+      if (x > b.minX - pad && x < b.maxX + pad && y > b.minY - pad && y < b.maxY + pad) return true;
+    }
+    return false;
+  }
+
+  function stampBootOrTrench(x, y, prevX, prevY, angle, heavy, depth) {
+    if (isPointInObstacle(x, y, 1) || depth < 0.20) return;
+    const tc = curScene.trCtx;
+    if (depth > 0.54) {
+      const w = 13 + (depth - 0.54) * 18;
+      tc.save();
+      tc.lineCap = 'round';
+      tc.strokeStyle = 'rgba(255, 253, 248, 0.88)';
+      tc.lineWidth = w + 10;
+      tc.beginPath(); tc.moveTo(prevX, prevY + 1.5); tc.lineTo(x, y + 1.5); tc.stroke();
+      tc.strokeStyle = 'rgba(130, 166, 208, 0.68)';
+      tc.lineWidth = w;
+      tc.beginPath(); tc.moveTo(prevX, prevY); tc.lineTo(x, y); tc.stroke();
+      tc.restore();
+      curScene.snowField.plowAt(x, y, 0.20);
+    } else {
+      tc.save();
+      tc.translate(x, y); tc.rotate(angle);
+      const s = (heavy ? 1.18 : 1.0) * (0.85 + depth * 0.4);
+      tc.fillStyle = 'rgba(255, 253, 248, 0.72)';
+      tc.beginPath(); tc.ellipse(1.6, 1.8, 8.2 * s, 5.5 * s, 0, 0, Math.PI * 2); tc.fill();
+      tc.fillStyle = heavy ? 'rgba(128, 162, 204, 0.68)' : 'rgba(146, 178, 214, 0.56)';
+      tc.beginPath(); tc.ellipse(0, 0, 6.8 * s, 4.4 * s, 0, 0, Math.PI * 2); tc.fill();
+      tc.restore();
+    }
+  }
+
+  function stampSledTrack(x1, y1, x2, y2, heavy, depth) {
+    const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5;
+    if (isPointInObstacle(mx, my, 2) || depth < 0.18) return;
+    const tc = curScene.trCtx;
+    const w = (heavy ? 8.2 : 5.0) * (0.75 + depth * 0.65);
+    tc.save();
+    tc.lineCap = 'round';
+    tc.strokeStyle = 'rgba(255, 253, 248, 0.82)';
+    tc.lineWidth = w * 2.0;
+    tc.beginPath(); tc.moveTo(x1 + 1.5, y1 + 1.8); tc.lineTo(x2 + 1.5, y2 + 1.8); tc.stroke();
+    tc.strokeStyle = heavy ? 'rgba(116, 152, 198, 0.72)' : 'rgba(142, 176, 214, 0.54)';
+    tc.lineWidth = w;
+    tc.beginPath(); tc.moveTo(x1, y1); tc.lineTo(x2, y2); tc.stroke();
+    tc.restore();
+    if (depth > 0.56) curScene.snowField.plowAt(mx, my, 0.14);
+  }
+
+  function stampSnowCrater(x, y, rad) {
+    const tc = curScene.trCtx;
+    tc.save();
+    tc.fillStyle = 'rgba(255, 253, 249, 0.90)';
+    tc.beginPath(); tc.ellipse(x, y + 2, rad + 6, rad * 0.60 + 4, 0, 0, Math.PI * 2); tc.fill();
+    tc.fillStyle = 'rgba(134, 168, 208, 0.52)';
+    tc.beginPath(); tc.ellipse(x, y, rad * 0.78, rad * 0.44, 0, 0, Math.PI * 2); tc.fill();
+    tc.restore();
+  }
+
+  function stampExcavation(x, y, kind) {
+    const tc = curScene.trCtx;
+    tc.save();
+    if (kind === 'ginseng') {
+      tc.fillStyle = 'rgba(255, 253, 249, 0.90)';
+      tc.beginPath(); tc.ellipse(x, y + 2, 34, 21, 0, 0, Math.PI * 2); tc.fill();
+      tc.fillStyle = 'rgba(84, 58, 42, 0.72)';
+      tc.beginPath(); tc.ellipse(x, y, 22, 14, 0, 0, Math.PI * 2); tc.fill();
+    } else if (kind === 'treeFall') {
+      tc.fillStyle = 'rgba(255, 253, 249, 0.88)';
+      tc.beginPath(); tc.ellipse(x, y + 3, 86, 26, 0.04, 0, Math.PI * 2); tc.fill();
+      tc.fillStyle = 'rgba(134, 168, 208, 0.46)';
+      tc.beginPath(); tc.ellipse(x, y, 72, 16, 0.04, 0, Math.PI * 2); tc.fill();
+    } else if (kind === 'icehole') {
+      tc.fillStyle = 'rgba(232, 246, 255, 0.90)';
+      tc.beginPath(); tc.ellipse(x, y + 2, 32, 21, 0, 0, Math.PI * 2); tc.fill();
+      tc.fillStyle = 'rgba(28, 92, 122, 0.85)';
+      tc.beginPath(); tc.ellipse(x, y, 22, 14, 0, 0, Math.PI * 2); tc.fill();
+    } else {
+      tc.fillStyle = 'rgba(196, 232, 252, 0.72)';
+      tc.beginPath(); tc.ellipse(x, y + 2, 28, 17, 0, 0, Math.PI * 2); tc.fill();
+      tc.fillStyle = 'rgba(62, 72, 92, 0.65)';
+      tc.beginPath(); tc.ellipse(x, y, 18, 11, 0, 0, Math.PI * 2); tc.fill();
+    }
+    tc.restore();
+  }
+
+  function stampDogPaw(x, y, angle) {
+    if (isPointInObstacle(x, y, 1)) return;
+    const tc = curScene.trCtx;
+    tc.save();
+    tc.translate(x, y); tc.rotate(angle);
+    tc.fillStyle = 'rgba(148, 179, 214, 0.54)';
+    tc.beginPath();
+    tc.arc(0, 0, 3.2, 0, Math.PI * 2);
+    tc.arc(4.2, -2.5, 1.7, 0, Math.PI * 2);
+    tc.arc(4.8, 0, 1.7, 0, Math.PI * 2);
+    tc.arc(4.2, 2.5, 1.7, 0, Math.PI * 2);
+    tc.fill();
+    tc.restore();
+  }
+
+  let refillTimer = 0;
+  function decaySnowTracks(dt, snowDensityVal, gustStrength) {
+    if (snowDensityVal < 0.16) return;
+    refillTimer += dt;
+    const interval = snowDensityVal >= 1.25 ? 0.22 : 0.42;
+    if (refillTimer < interval) return;
+    refillTimer = 0;
+    const bliz = Math.max(0, (snowDensityVal - 0.9) / 1.1);
+    const alpha = snowDensityVal < 1.0 ? (0.0055 * snowDensityVal) : (0.016 + bliz * 0.044 + gustStrength * 0.024);
+    const tc = curScene.trCtx;
+    tc.save();
+    tc.globalCompositeOperation = 'destination-out';
+    tc.fillStyle = `rgba(0, 0, 0, ${Math.min(0.11, alpha)})`;
+    tc.fillRect(0, 0, curScene.def.width, curScene.def.height);
+    tc.restore();
+  }
+
+  const fallingClumps = [];
+  function triggerTreeSnowDrop(treeProp, byPlayerTap) {
+    if (!treeProp || !treeProp.isTree || treeProp.snowLoad < 0.22 || treeProp.shakeCooldown > 0) return false;
+    const dropAmt = Math.min(treeProp.snowLoad, byPlayerTap ? 0.68 : 0.48);
+    treeProp.snowLoad = Math.max(0.04, treeProp.snowLoad - dropAmt);
+    treeProp.bounceVel = byPlayerTap ? (0.28 + dropAmt * 0.12) : (0.16 + dropAmt * 0.10);
+    treeProp.shakeCooldown = byPlayerTap ? 1.3 : 2.2;
+
+    const canopyH = (treeProp.kind === 'birch' ? 155 : (treeProp.isAlpine ? 105 : 145)) * treeProp.scale;
+    const landX = treeProp.x + (Math.random() - 0.5) * 68 * treeProp.scale;
+    const landY = treeProp.y + 14 + Math.random() * 24;
+    const naturalConeChance = !byPlayerTap && !treeProp.isAlpine && treeProp.kind !== 'birch' && curScene.droppedItems.length < 8 && Math.random() < 0.24;
+    fallingClumps.push({
+      x: landX + (Math.random() - 0.5) * 14,
+      y: treeProp.y - canopyH,
+      landX, landY,
+      vy: 45,
+      r: 11 + dropAmt * 13,
+      fromPlayer: byPlayerTap,
+      mayDropCone: (byPlayerTap && !treeProp.isAlpine && curScene.droppedItems.length < 8 && Math.random() < 0.68) || naturalConeChance
+    });
+
+    for (let k = 0; k < 7; k++) {
+      branchSnowPuffs.push({
+        x: landX + (Math.random() - 0.5) * 44,
+        y: treeProp.y - canopyH + (Math.random() - 0.5) * 28,
+        vx: (Math.random() - 0.5) * 60 - weather.blizzard * 65,
+        vy: 15 + Math.random() * 45,
+        r: 2.6 + Math.random() * 3.0,
+        age: 0, life: 0.75 + Math.random() * 0.4
+      });
+    }
+    return true;
+  }
+
+  // ============================================================
+  // 3. 碰撞解析（含三阶中段悬崖阻挡）与气候粒子状态
+  // ============================================================
+  function clampToMountainGround(nx, ny, padX = 185) {
+    nx = Math.max(padX, Math.min(curScene.def.width - padX, nx));
+    const minY = curScene.def.northWallY(nx) + 22;
+    const maxY = curScene.def.southCliffY(nx) - 18;
+    ny = Math.max(minY, Math.min(maxY, ny));
+    if (curScene.def.resolveMidCliffCollision) {
+      [nx, ny] = curScene.def.resolveMidCliffCollision(nx, ny, 14);
+    }
+    return [nx, ny];
+  }
+
+  function resolveBoxCollisions(nx, ny, radius) {
+    const bs = curScene.boxColliders;
+    for (let i = 0; i < bs.length; i++) {
+      const b = bs[i];
+      const cx = Math.max(b.minX, Math.min(b.maxX, nx));
+      const cy = Math.max(b.minY, Math.min(b.maxY, ny));
+      const dx = nx - cx, dy = ny - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < radius) {
+        if (dist > 0.001) {
+          nx = cx + (dx / dist) * radius;
+          ny = cy + (dy / dist) * radius;
+        } else {
+          const dTop = Math.abs(ny - b.minY), dBot = Math.abs(b.maxY - ny);
+          const dLeft = Math.abs(nx - b.minX), dRight = Math.abs(b.maxX - nx);
+          const m = Math.min(dTop, dBot, dLeft, dRight);
+          if (m === dBot) ny = b.maxY + radius;
+          else if (m === dTop) ny = b.minY - radius;
+          else if (m === dLeft) nx = b.minX - radius;
+          else nx = b.maxX + radius;
+        }
+      }
+    }
+    return [nx, ny];
+  }
+
+  function resolveCircleCollisions(nx, ny, radius, desiredDx = 0, desiredDy = 0, slideStrength = 0) {
+    const cs = curScene.circleColliders;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i];
+        const dx = nx - c.x, dy = (ny - c.y) * 1.25;
+        const dist = Math.hypot(dx, dy);
+        const minD = c.r + radius;
+        if (dist < minD) {
+          const ux = dist > 0.001 ? dx / dist : 1;
+          const uy = dist > 0.001 ? dy / dist : 0;
+          const push = minD - dist;
+          nx += ux * push;
+          ny += (uy * push) / 1.25;
+          if (slideStrength > 0 && (desiredDx !== 0 || desiredDy !== 0)) {
+            const tx = -uy, ty = ux;
+            const dotT = desiredDx * tx + desiredDy * ty;
+            const sign = Math.abs(dotT) > 0.01 ? (dotT > 0 ? 1 : -1) : 1;
+            nx += tx * sign * slideStrength;
+            ny += (ty * sign * slideStrength) / 1.25;
+          }
+        }
+      }
+    }
+    return [nx, ny];
+  }
+
+  const flakes = [];
+  for (let i = 0; i < 340; i++) {
+    const layer = i < 85 ? 1 : 0;
+    flakes.push({
+      x: Math.random() * 1920, y: Math.random() * 1080,
+      r: layer ? (3.0 + Math.random() * 2.5) : (1.4 + Math.random() * 1.8),
+      vx: -(22 + Math.random() * 26) * (layer ? 1.35 : 0.85),
+      vy: (38 + Math.random() * 34) * (layer ? 1.3 : 0.85),
+      wobble: Math.random() * 6.28, layer
+    });
+  }
+
+  const driftStreaks = [];
+  for (let i = 0; i < 42; i++) {
+    driftStreaks.push({
+      x: Math.random() * 1920, y: Math.random() * 1080,
+      len: 120 + Math.random() * 200, speed: 340 + Math.random() * 300,
+      thickness: 1.6 + Math.random() * 2.4, alpha: 0.15 + Math.random() * 0.22,
+      phase: Math.random() * 6.28
+    });
+  }
+
+  const weather = {
+    blizzard: 0, gust: 0, gustTarget: 0, gustTimer: 2.2,
+    gustWaveX: 0, clumpDropTimer: 0, warmMoteTimer: 0,
+    lakeSnowCover: 0.28
+  };
+
+  const frostCornerCanvas = document.createElement('canvas');
+  frostCornerCanvas.width = 512; frostCornerCanvas.height = 384;
+  (function paintFrostCorners() {
+    const fc = frostCornerCanvas.getContext('2d');
+    const W = 512, H = 384;
+    [[0, 0], [W, 0], [0, H], [W, H]].forEach(([cx, cy]) => {
+      const g = fc.createRadialGradient(cx, cy, 10, cx, cy, 190);
+      g.addColorStop(0.0, 'rgba(225, 243, 255, 0.84)');
+      g.addColorStop(0.45, 'rgba(182, 218, 248, 0.42)');
+      g.addColorStop(1.0, 'rgba(154, 198, 236, 0)');
+      fc.fillStyle = g; fc.fillRect(0, 0, W, H);
+    });
+  })();
+
+  const smokePuffs = [];
+  for (let i = 0; i < 10; i++) smokePuffs.push({ age: i / 10 });
+  const breathPuffs = [];
+  const snowDigPuffs = [];
+  const branchSnowPuffs = [];
+  const warmthMotes = [];
+  const steamPuffs = [];
+  const sonarRings = [];
+
+  function spawnSonar(x, y, type) {
+    sonarRings.push({
+      x, y, age: 0,
+      maxR: type === 'treasure' ? 165 : 108,
+      color: type === 'treasure' ? '#f3a43b' : '#7ba4d8'
+    });
+  }
+
+  // ============================================================
+  // 4. 氛围调参、纯图形移动端动作键与环境视觉暗示
+  // ============================================================
+  const MOODS = {
+    morning: {
+      skyHex: [200, 214, 235], shadowVec: [142, 148, 194], overlayRgba: [255, 224, 178, 0.11],
+      skyBg: '#c8d6eb', shadowRgb: '142, 148, 194', shadowAlpha: 0.34, overlay: 'rgba(255, 224, 178, 0.11)',
+      lanternAlpha: 0.42, sunAngle: -38, sunLen: 1.25
+    },
+    noon: {
+      skyHex: [183, 210, 239], shadowVec: [118, 152, 196], overlayRgba: [255, 255, 255, 0.0],
+      skyBg: '#b7d2ef', shadowRgb: '118, 152, 196', shadowAlpha: 0.30, overlay: 'rgba(255, 255, 255, 0)',
+      lanternAlpha: 0.25, sunAngle: 32, sunLen: 1.10
+    },
+    dusk: {
+      skyHex: [157, 160, 200], shadowVec: [101, 104, 158], overlayRgba: [132, 112, 176, 0.19],
+      skyBg: '#9da0c8', shadowRgb: '101, 104, 158', shadowAlpha: 0.42, overlay: 'rgba(132, 112, 176, 0.19)',
+      lanternAlpha: 0.68, sunAngle: 52, sunLen: 1.40
+    }
+  };
+
+  // ============================================================
+  // 4.0 动态天象演化系统（五阶真实山岳气候 + 连续冬日日照循环）
+  // ============================================================
+  const WEATHER_REGIMES = [
+    { id: 'sunny',    name: '晴雪微风', density: 0.06, minDur: 38, maxDur: 64 },
+    { id: 'flurry',   name: '林间轻雪', density: 0.56, minDur: 44, maxDur: 78 },
+    { id: 'snowfall', name: '鹅毛大雪', density: 1.06, minDur: 38, maxDur: 66 },
+    { id: 'squall',   name: '山谷风雪', density: 1.48, minDur: 32, maxDur: 54 },
+    { id: 'blizzard', name: '长白白毛风', density: 1.92, minDur: 28, maxDur: 46 }
+  ];
+
+  const WEATHER_PILL_SVGS = {
+    clear: `<svg viewBox="0 0 28 28" fill="none">
+      <circle cx="14" cy="14" r="5.5" fill="#ffd466" stroke="#3b261d" stroke-width="2"/>
+      <path d="M14 3.5v2.8M14 21.7v2.8M3.5 14h2.8M21.7 14h2.8M6.6 6.6l2 2M19.4 19.4l2 2M21.4 6.6l-2 2M8.6 19.4l-2 2" stroke="#ffe599" stroke-width="2" stroke-linecap="round"/>
+    </svg>`,
+    light: `<svg viewBox="0 0 28 28" fill="none">
+      <path d="M7.5 16.5h13a3.6 3.6 0 0 0 .3-7.2 4.8 4.8 0 0 0-9.1-1.3A3.5 3.5 0 0 0 7.5 16.5Z" fill="#eef6ff" stroke="#3b261d" stroke-width="1.9" stroke-linejoin="round"/>
+      <circle cx="10" cy="21" r="1.7" fill="#fffdf8"/><circle cx="15" cy="23" r="1.7" fill="#fffdf8"/><circle cx="19.5" cy="20.5" r="1.7" fill="#fffdf8"/>
+    </svg>`,
+    heavy: `<svg viewBox="0 0 28 28" fill="none">
+      <path d="M7 15.5h14a3.5 3.5 0 0 0 .3-7 4.7 4.7 0 0 0-9-1.2A3.4 3.4 0 0 0 7 15.5Z" fill="#d3e6f8" stroke="#3b261d" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M9.5 19l-1 4.5M14.5 19l-1 5M19.5 19l-1 4.5" stroke="#fffdf8" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`,
+    blizzard: `<svg viewBox="0 0 28 28" fill="none">
+      <path d="M4.5 10.5h14.5a3 3 0 1 0-2.5-4.6M3.5 15h18a3 3 0 1 1-2.5 4.6M6 19.5h10" stroke="#e6f5ff" stroke-width="2.3" stroke-linecap="round"/>
+      <circle cx="8" cy="7" r="1.5" fill="#fffdf8"/><circle cx="22.5" cy="10.5" r="1.6" fill="#fffdf8"/><circle cx="20" cy="22.5" r="1.5" fill="#fffdf8"/>
+    </svg>`
+  };
+
+  let currentMoodName = 'noon';
+  let currentMood = Object.assign({}, MOODS.noon);
+  let sunAngleDeg = 32;
+  let sunLenFactor = 1.10;
+  let snowDensity = 0.62;
+
+  const dynClimate = {
+    enabled: true,
+    regimeId: 'flurry',
+    targetDensity: 0.62,
+    holdTimer: 48,
+    dayClock: 0.28, // 0=清晨暖金, 0.35=晴雪正午, 0.72=暮色粉紫, 1.0=循环回清晨
+    lastShadowRgbVec: [118, 152, 196],
+    lastPillTier: '',
+    uiSyncAccum: 0
+  };
+
+  function pickNextWeatherRegime(sceneId, prevId) {
+    // 海拔越高的幕，强风雪权重越高：顶幕会自然吹起白毛风裸露黑曜岩矿脉！
+    const weights = sceneId === 'summit'
+      ? { sunny: 10, flurry: 18, snowfall: 22, squall: 26, blizzard: 28 }
+      : (sceneId === 'lake'
+        ? { sunny: 18, flurry: 26, snowfall: 26, squall: 20, blizzard: 12 }
+        : { sunny: 24, flurry: 32, snowfall: 24, squall: 14, blizzard: 8 });
+    let total = 0;
+    const pool = WEATHER_REGIMES.map(r => {
+      const w = (weights[r.id] || 10) * (r.id === prevId ? 0.25 : 1.0);
+      total += w;
+      return { r, w };
+    });
+    let roll = Math.random() * total;
+    for (let i = 0; i < pool.length; i++) {
+      roll -= pool[i].w;
+      if (roll <= 0) return pool[i].r;
+    }
+    return WEATHER_REGIMES[1];
+  }
+
+  function lerpNum(a, b, u) { return a + (b - a) * u; }
+
+  function updateWeatherPillVisual() {
+    const pill = document.getElementById('weatherPill');
+    if (!pill) return;
+    const tier = snowDensity < 0.22 ? 'clear'
+      : (snowDensity < 0.88 ? 'light'
+      : (snowDensity < 1.38 ? 'heavy' : 'blizzard'));
+    if (tier !== dynClimate.lastPillTier) {
+      dynClimate.lastPillTier = tier;
+      pill.innerHTML = WEATHER_PILL_SVGS[tier] || WEATHER_PILL_SVGS.light;
+    }
+  }
+
+  function syncAutoWeatherUI() {
+    const onBtn = document.getElementById('autoWeatherOnBtn');
+    const offBtn = document.getElementById('autoWeatherOffBtn');
+    const lbl = document.getElementById('autoWeatherVal');
+    if (onBtn) onBtn.classList.toggle('active', dynClimate.enabled);
+    if (offBtn) offBtn.classList.toggle('active', !dynClimate.enabled);
+    if (lbl) lbl.textContent = dynClimate.enabled ? '自动' : '手动';
+  }
+
+  function applyBlendedDaylight(clockU) {
+    // 0.00..0.38: morning -> noon | 0.38..0.76: noon -> dusk | 0.76..1.00: dusk -> morning
+    let mA, mB, u;
+    if (clockU < 0.38) {
+      mA = MOODS.morning; mB = MOODS.noon; u = clockU / 0.38;
+      currentMoodName = u < 0.45 ? 'morning' : 'noon';
+    } else if (clockU < 0.76) {
+      mA = MOODS.noon; mB = MOODS.dusk; u = (clockU - 0.38) / 0.38;
+      currentMoodName = u < 0.55 ? 'noon' : 'dusk';
+    } else {
+      mA = MOODS.dusk; mB = MOODS.morning; u = (clockU - 0.76) / 0.24;
+      currentMoodName = u < 0.5 ? 'dusk' : 'morning';
+    }
+    const smooth = u * u * (3 - 2 * u);
+    const skyR = Math.round(lerpNum(mA.skyHex[0], mB.skyHex[0], smooth));
+    const skyG = Math.round(lerpNum(mA.skyHex[1], mB.skyHex[1], smooth));
+    const skyB = Math.round(lerpNum(mA.skyHex[2], mB.skyHex[2], smooth));
+    const shR  = Math.round(lerpNum(mA.shadowVec[0], mB.shadowVec[0], smooth));
+    const shG  = Math.round(lerpNum(mA.shadowVec[1], mB.shadowVec[1], smooth));
+    const shB  = Math.round(lerpNum(mA.shadowVec[2], mB.shadowVec[2], smooth));
+    const ovR  = Math.round(lerpNum(mA.overlayRgba[0], mB.overlayRgba[0], smooth));
+    const ovG  = Math.round(lerpNum(mA.overlayRgba[1], mB.overlayRgba[1], smooth));
+    const ovB  = Math.round(lerpNum(mA.overlayRgba[2], mB.overlayRgba[2], smooth));
+    const ovA  = lerpNum(mA.overlayRgba[3], mB.overlayRgba[3], smooth);
+
+    currentMood.skyBg = `rgb(${skyR}, ${skyG}, ${skyB})`;
+    currentMood.shadowRgb = `${shR}, ${shG}, ${shB}`;
+    currentMood.shadowAlpha = lerpNum(mA.shadowAlpha, mB.shadowAlpha, smooth);
+    currentMood.overlay = ovA > 0.004 ? `rgba(${ovR}, ${ovG}, ${ovB}, ${ovA.toFixed(3)})` : 'rgba(255, 255, 255, 0)';
+    currentMood.lanternAlpha = lerpNum(mA.lanternAlpha, mB.lanternAlpha, smooth);
+    sunAngleDeg = lerpNum(mA.sunAngle, mB.sunAngle, smooth);
+    sunLenFactor = lerpNum(mA.sunLen, mB.sunLen, smooth);
+
+    // 仅当阴影色相明显变化时刷新阴影离屏色板（保障 144Hz 零卡顿！）
+    const lv = dynClimate.lastShadowRgbVec;
+    if (Math.abs(shR - lv[0]) + Math.abs(shG - lv[1]) + Math.abs(shB - lv[2]) >= 8) {
+      lv[0] = shR; lv[1] = shG; lv[2] = shB;
+      Sprites.recolorAllShadows(currentMood.shadowRgb);
+    }
+  }
+
+  function stepDynamicClimate(dt) {
+    if (!dynClimate.enabled) {
+      updateWeatherPillVisual();
+      return;
+    }
+
+    // 1) 自然演化的五阶风雪天气状态机
+    dynClimate.holdTimer -= dt;
+    if (dynClimate.holdTimer <= 0) {
+      const next = pickNextWeatherRegime(curScene.def.id, dynClimate.regimeId);
+      dynClimate.regimeId = next.id;
+      dynClimate.targetDensity = next.density;
+      dynClimate.holdTimer = next.minDur + Math.random() * (next.maxDur - next.minDur);
+      if (!titleMode && NS.Gameplay && (next.id === 'blizzard' || next.id === 'sunny')) {
+        NS.Gameplay.showToast(next.id === 'blizzard' ? '山风骤紧，白毛风将至' : '云开雪霁，暖阳照林');
+      }
+    }
+    // 12~16 秒温和自然过渡，绝不突兀跳变
+    snowDensity += (dynClimate.targetDensity - snowDensity) * Math.min(1, dt * 0.12);
+
+    // 2) 缓慢流畅的冬日日照推移（~4.5 分钟完整清晨→晴雪→暮色循环）
+    dynClimate.dayClock = (dynClimate.dayClock + dt / 270) % 1;
+    applyBlendedDaylight(dynClimate.dayClock);
+
+    // 3) 同步右上角纯图形天象徽章与展开态调参滑块
+    updateWeatherPillVisual();
+    dynClimate.uiSyncAccum += dt;
+    if (dynClimate.uiSyncAccum >= 0.45) {
+      dynClimate.uiSyncAccum = 0;
+      if (snowSlider) snowSlider.value = snowDensity.toFixed(2);
+      syncSnowUI();
+      if (sunAngleSlider) sunAngleSlider.value = Math.round(sunAngleDeg);
+      if (sunLenSlider) sunLenSlider.value = sunLenFactor.toFixed(2);
+      const sa = document.getElementById('sunAngleVal');
+      const sl = document.getElementById('sunLenVal');
+      if (sa) sa.textContent = Math.round(sunAngleDeg) + '°';
+      if (sl) sl.textContent = sunLenFactor.toFixed(2) + '×';
+      document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('active', b.dataset.mood === currentMoodName));
+    }
+  }
+  let showSketchMap = true;
+  let sketchCollapsed = window.innerWidth < 520;
+  let titleMode = true;
+  let autoSaveTimer = 0;
+
+  // 移动端左手半透明手绘浮动虚拟摇杆状态（仅触控激活，平时完全隐身）
+  const vJoy = {
+    active: false,
+    pointerId: null,
+    originX: 0, originY: 0,
+    curX: 0, curY: 0,
+    dx: 0, dy: 0,
+    mag: 0,
+    maxR: 56
+  };
+
+  const cam = { x: player.x, y: player.y - 24 };
+
+  function clampCamera(cx, cy, z = effectiveZoom) {
+    const sw = curScene.def.width, sh = curScene.def.height;
+    const halfW = (viewW * 0.5) / z;
+    const halfH = (viewH * 0.5) / z;
+    const minX = Math.min(sw * 0.5, halfW);
+    const maxX = Math.max(sw * 0.5, sw - halfW);
+    const minY = Math.min(sh * 0.5, halfH);
+    const maxY = Math.max(sh * 0.5, sh - halfH);
+    return { x: Math.max(minX, Math.min(maxX, cx)), y: Math.max(minY, Math.min(maxY, cy)) };
+  }
+
+  function screenToWorld(sx, sy) {
+    return { x: cam.x + (sx - viewW * 0.5) / effectiveZoom, y: cam.y + (sy - viewH * 0.5) / effectiveZoom };
+  }
+
+  // 右下角大号圆形按钮纯手绘 SVG 图形集（无字、无 Emoji）
+  const CTX_ACTION_SVGS = {
+    cabin: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <polygon points="8,21 22,10 36,21" fill="#fffdf8" stroke="#3b261d" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="11" y="20" width="22" height="14" rx="2" fill="#a8673e" stroke="#3b261d" stroke-width="2.4"/>
+      <rect x="18" y="24" width="8" height="10" rx="1.5" fill="#ffd978" stroke="#3b261d" stroke-width="2.0"/>
+    </svg>`,
+    portalUp: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <polygon points="6,34 18,16 28,34" fill="#eef6ff" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="18,34 29,12 39,34" fill="#cfe4f8" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M22 28 V14 M16 19 L22 13 L28 19" fill="none" stroke="#fff9ea" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+    portalDown: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <polygon points="6,32 18,16 28,32" fill="#eef6ff" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="18,32 29,14 39,32" fill="#cfe4f8" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M22 14 V28 M16 23 L22 29 L28 23" fill="none" stroke="#fff9ea" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+    chute: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <path d="M8 14 L26 24 C30 26 34 25 36 22" fill="none" stroke="#3b261d" stroke-width="4.4" stroke-linecap="round"/>
+      <path d="M8 14 L26 24 C30 26 34 25 36 22" fill="none" stroke="#fff2d6" stroke-width="2.0" stroke-linecap="round"/>
+      <path d="M12 12 L27 20 L25 23 L10 15 Z" fill="#c47a42" stroke="#3b261d" stroke-width="2.0" stroke-linejoin="round"/>
+      <path d="M9 26 L21 32 M7 31 L16 35" stroke="#fff9eb" stroke-width="2.4" stroke-linecap="round" opacity="0.9"/>
+    </svg>`,
+    chagaLadder: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <path d="M14 9 L14 35 M25 9 L25 35 M14 15 H25 M14 22 H25 M14 29 H25" stroke="#3b261d" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M14 9 L14 35 M25 9 L25 35 M14 15 H25 M14 22 H25 M14 29 H25" stroke="#f5d49c" stroke-width="1.9" stroke-linecap="round"/>
+      <circle cx="31" cy="17" r="5.5" fill="#46332c" stroke="#2a1d19" stroke-width="2"/>
+      <circle cx="31" cy="17" r="2.4" fill="#d9873d"/>
+    </svg>`,
+    chagaAxe: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <path d="M12 34 L28 14" stroke="#3b261d" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M12 34 L28 14" stroke="#c9864c" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M21 11 C28 9 34 12 34 19 C29 20 24 19 20 16 Z" fill="#e6eff8" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+    </svg>`,
+    ginseng: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <path d="M11 33 L28 14" stroke="#3b261d" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M11 33 L28 14" stroke="#faf0de" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="29" cy="13" r="3.4" fill="#faf0de" stroke="#3b261d" stroke-width="2.0"/>
+      <path d="M21 22 Q29 24 31 32" fill="none" stroke="#e4483a" stroke-width="3.0" stroke-linecap="round"/>
+      <circle cx="15" cy="14" r="3.2" fill="#e4483a" stroke="#3b261d" stroke-width="1.8"/>
+    </svg>`,
+    stone: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <polygon points="22,8 34,17 29,34 15,34 10,17" fill="#7ec9b0" stroke="#3b261d" stroke-width="2.6" stroke-linejoin="round"/>
+      <polygon points="22,12 29,18 22,23 15,18" fill="#d8fff0"/>
+      <path d="M32 9 L35 6 M36 14 L39 14" stroke="#fff8d6" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>`,
+    brake: `<svg viewBox="0 0 44 44" width="36" height="36">
+      <rect x="13" y="13" width="18" height="18" rx="4" fill="#fff6e2" stroke="#3b261d" stroke-width="2.8"/>
+    </svg>`,
+    icefish: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <ellipse cx="22" cy="31" rx="13" ry="6" fill="#3a86a8" stroke="#fff6e2" stroke-width="2.2"/>
+      <path d="M10 14 Q22 8 30 14 L23 29" fill="none" stroke="#3b261d" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M10 14 Q22 8 30 14" fill="none" stroke="#d89452" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M30 14 L23 29" fill="none" stroke="#f0f9ff" stroke-width="1.8"/>
+      <circle cx="23" cy="28" r="3.6" fill="#e84b3c" stroke="#3b261d" stroke-width="1.8"/>
+    </svg>`,
+    honey: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <ellipse cx="23" cy="23" rx="11" ry="12" fill="#f0a638" stroke="#3b261d" stroke-width="2.6"/>
+      <circle cx="20" cy="19" r="2.6" fill="#ffe17a"/><circle cx="26" cy="22" r="2.6" fill="#ffe17a"/><circle cx="21" cy="27" r="2.6" fill="#ffe17a"/>
+      <path d="M10 31 L16 25" stroke="#3b261d" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M10 31 L16 25" stroke="#e4cbb0" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="15" cy="14" r="3.2" fill="#edf4fa" opacity="0.88"/>
+    </svg>`,
+    antler: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <path d="M9 31 Q19 24 34 19 M18 26 Q14 15 11 10 M26 22 Q29 13 34 9" fill="none" stroke="#3b261d" stroke-width="6.4" stroke-linecap="round"/>
+      <path d="M9 31 Q19 24 34 19 M18 26 Q14 15 11 10 M26 22 Q29 13 34 9" fill="none" stroke="#f5ead6" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>`,
+    antique: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <path d="M9 32 L28 16" stroke="#3b261d" stroke-width="5.8" stroke-linecap="round"/>
+      <path d="M9 32 L28 16" stroke="#8f5c3a" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="30" cy="14" rx="7" ry="5.2" fill="#ebb048" stroke="#3b261d" stroke-width="2.4"/>
+      <path d="M15 13 L18 10 M20 9 L20 6" stroke="#fff7d6" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`,
+    sulfur: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <polygon points="13,34 11,19 18,9 24,17 21,34" fill="#f3d249" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="21,34 23,15 29,7 33,18 29,34" fill="#ffe878" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M12 10 Q14 5 18 6 M26 6 Q30 3 33 7" fill="none" stroke="#eef9fb" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`
+  };
+
+  const ctxActionBtn = document.getElementById('ctxActionBtn');
+  const tapActionBtn = document.getElementById('tapActionBtn');
+  let lastActionKey = '';
+  let lastTreeReady = false;
+
+  function syncActionButtons(treeReady) {
+    if (tapActionBtn && treeReady !== lastTreeReady) {
+      lastTreeReady = treeReady;
+      tapActionBtn.classList.toggle('tree-ready', treeReady);
+    }
+    if (!ctxActionBtn) return;
+
+    let key = '';
+    if (sledRide.active) {
+      key = 'brake';
+    } else if (currentContextPrompt) {
+      const cp = currentContextPrompt;
+      if (cp.kind === 'portal') key = (cp.portal.direction === 'up' || cp.portal.targetScene === 'summit') ? 'portalUp' : 'portalDown';
+      else if (cp.kind === 'chute' || cp.kind === 'localChute') key = 'chute';
+      else if (cp.kind === 'cabin') key = 'cabin';
+      else if (cp.kind === 'chaga') key = cp.mode === 'ladder' ? 'chagaLadder' : 'chagaAxe';
+      else if (cp.kind === 'ginseng') key = 'ginseng';
+      else if (cp.kind === 'stone') key = 'stone';
+      else if (cp.kind === 'icefish') key = 'icefish';
+      else if (cp.kind === 'honey') key = 'honey';
+      else if (cp.kind === 'antler') key = 'antler';
+      else if (cp.kind === 'antique') key = 'antique';
+      else if (cp.kind === 'sulfur') key = 'sulfur';
+    }
+
+    if (key !== lastActionKey) {
+      lastActionKey = key;
+      if (key) {
+        ctxActionBtn.innerHTML = CTX_ACTION_SVGS[key] || '';
+        ctxActionBtn.classList.remove('hidden');
+      } else {
+        ctxActionBtn.classList.add('hidden');
+      }
+    }
+  }
+
+  let currentContextPrompt = null;
+
+  function updateContextInteraction() {
+    currentContextPrompt = null;
+    if (sledRide.active || transition.phase !== 'idle' || (NS.Gameplay && NS.Gameplay.isBlockingWorld())) {
+      syncActionButtons(false);
+      return;
+    }
+
+    // 检查身旁是否有可敲落积雪的大树（点亮次级敲棍键提示）
+    let nearSnowTree = false;
+    for (let i = 0; i < curScene.staticProps.length; i++) {
+      const p = curScene.staticProps[i];
+      if (p.isTree && p.snowLoad >= 0.22 && p.shakeCooldown <= 0 && Math.hypot(player.x - p.x, player.y - p.y) < 92) {
+        nearSnowTree = true;
+        break;
+      }
+    }
+
+    const gp = NS.Gameplay;
+    const def = curScene.def;
+
+    // 1) 山口跨幕传送点（支持单幕双山口：下山/上山！）
+    const portals = def.passPortals || (def.passPortal ? [def.passPortal] : []);
+    for (let i = 0; i < portals.length; i++) {
+      const pt = portals[i];
+      if (Math.hypot(player.x - pt.x, player.y - pt.y) < pt.r) {
+        currentContextPrompt = {
+          kind: 'portal',
+          portal: pt,
+          x: pt.x, y: pt.y - 54,
+          groundX: pt.x, groundY: pt.y
+        };
+        syncActionButtons(nearSnowTree);
+        return;
+      }
+    }
+
+    // 2) 顶幕跨幕速降雪槽
+    if (def.expressChute && sledRide.cooldown <= 0 && Math.hypot(player.x - def.expressChute.start.x, player.y - def.expressChute.start.y) < 92) {
+      currentContextPrompt = {
+        kind: 'chute',
+        chute: def.expressChute,
+        x: def.expressChute.start.x, y: def.expressChute.start.y - 52,
+        groundX: def.expressChute.start.x, groundY: def.expressChute.start.y
+      };
+      syncActionButtons(nearSnowTree);
+      return;
+    }
+
+    // 3) 同幕自然雪坡滑道（第一幕西侧上阶→下阶红松深谷）
+    if (def.localChutes && sledRide.cooldown <= 0) {
+      for (let i = 0; i < def.localChutes.length; i++) {
+        const ch = def.localChutes[i];
+        if (Math.hypot(player.x - ch.start.x, player.y - ch.start.y) < 92) {
+          currentContextPrompt = {
+            kind: 'localChute',
+            chute: ch,
+            x: ch.start.x, y: ch.start.y - 52,
+            groundX: ch.start.x, groundY: ch.start.y
+          };
+          syncActionButtons(nearSnowTree);
+          return;
+        }
+      }
+    }
+
+    // 4) 爷爷木屋门口 -> 进屋围炉交易
+    if (def.cabinPos && Math.hypot(player.x - def.cabinPos.x, player.y - (def.cabinPos.y + 30)) < 120) {
+      currentContextPrompt = {
+        kind: 'cabin',
+        x: def.cabinPos.x, y: def.cabinPos.y - 122,
+        groundX: def.cabinPos.x, groundY: def.cabinPos.y + 24
+      };
+      syncActionButtons(nearSnowTree);
+      return;
+    }
+
+    // 5) 第一幕高茸老白桦
+    if (def.heroBirchPos && gp && gp.state.birchState === 'intact' && Math.hypot(player.x - def.heroBirchPos.x, player.y - def.heroBirchPos.y) < 114) {
+      const useLadder = gp.state.ladderLoaded && gp.state.equippedTool !== 'axe';
+      currentContextPrompt = {
+        kind: 'chaga',
+        mode: useLadder ? 'ladder' : 'axe',
+        x: def.heroBirchPos.x, y: def.heroBirchPos.y - 116,
+        groundX: def.heroBirchPos.x, groundY: def.heroBirchPos.y
+      };
+      syncActionButtons(nearSnowTree);
+      return;
+    }
+
+    // 6) 宝点采挖
+    for (let i = 0; i < def.treasures.length; i++) {
+      const sp = def.treasures[i];
+      if (sp.kind === 'chaga' || sp.harvested) continue;
+      const d = Math.hypot(player.x - sp.x, player.y - sp.y);
+      const localSnow = curScene.snowField.sampleDepth(sp.x, sp.y);
+      const exposedByWind = sp.windReveal && localSnow < 0.34;
+      if (exposedByWind) sp.discovered = true;
+
+      const detectR = sp.kind === 'honey' ? 116 : (sp.discovered ? 108 : 78);
+      if (d < detectR) {
+        sp.discovered = true;
+        const kindMap = {
+          ginseng: 'ginseng',
+          icefish: 'icefish',
+          honey: 'honey',
+          antler: 'antler',
+          antique: 'antique',
+          sulfur: 'sulfur'
+        };
+        const pKind = kindMap[sp.kind] || 'stone';
+        const yOff = sp.kind === 'honey' ? 92 : 44;
+        currentContextPrompt = {
+          kind: pKind,
+          spot: sp,
+          x: sp.x, y: sp.y - yOff,
+          groundX: sp.x, groundY: sp.y
+        };
+        syncActionButtons(nearSnowTree);
+        return;
+      }
+    }
+
+    syncActionButtons(nearSnowTree);
+  }
+
+  function triggerContextInteraction() {
+    if (sledRide.active) {
+      finishSledRide();
+      return true;
+    }
+    if (!currentContextPrompt) return false;
+    const cp = currentContextPrompt;
+    const gp = NS.Gameplay;
+    movePointerId = null; pointerTarget = null; vJoy.active = false; vJoy.pointerId = null; vJoy.mag = 0;
+    for (const k in keys) keys[k] = false;
+
+    if (cp.kind === 'portal') {
+      const tgt = cp.portal.targetScene;
+      const tgtSc = sceneBank[tgt];
+      const sp = (tgtSc && cp.portal.spawnKey && tgtSc.def[cp.portal.spawnKey])
+        ? tgtSc.def[cp.portal.spawnKey]
+        : (tgtSc ? tgtSc.def.defaultSpawn : null);
+      switchScene(tgt, sp, false);
+      return true;
+    }
+    if (cp.kind === 'chute') {
+      startSledRide(cp.chute, true);
+      return true;
+    }
+    if (cp.kind === 'localChute') {
+      startSledRide(cp.chute, false);
+      return true;
+    }
+    if (cp.kind === 'cabin' && gp) {
+      gp.openCabin();
+      return true;
+    }
+    if (cp.kind === 'chaga' && gp && Harvest) {
+      player.vx = 0; player.vy = 0;
+      player.facing = (cp.groundX > player.x) ? -1 : 1;
+      Harvest.startChaga({
+        x: cp.groundX,
+        y: cp.groundY,
+        mode: cp.mode,
+        onComplete(items, usedMode) {
+          gp.addItemsToBag(items);
+          const sp = curScene.def.treasures.find(t => t.kind === 'chaga');
+          if (sp) { sp.discovered = true; sp.harvested = true; }
+          if (usedMode === 'axe' && curScene.heroBirchProp) {
+            gp.state.birchState = 'chopped';
+            curScene.heroBirchProp.kind = 'prop';
+            curScene.heroBirchProp.isTree = false;
+            curScene.heroBirchProp.sprite = Sprites.stump;
+            curScene.heroBirchProp.scale = 1.02;
+            curScene.heroBirchProp.swayAmp = 0;
+          } else if (curScene.heroBirchProp) {
+            gp.state.birchState = 'harvested';
+            curScene.heroBirchProp.sprite = Sprites.birches[0];
+          }
+        }
+      });
+      return true;
+    }
+    if (cp.kind === 'ginseng' && gp && Harvest) {
+      const sp = cp.spot;
+      player.vx = 0; player.vy = 0;
+      player.facing = (sp.x > player.x) ? -1 : 1;
+      Harvest.startGinseng({
+        x: sp.x,
+        y: sp.y,
+        hasRootPouch: gp.state.upgrades.rootPouch,
+        onComplete(items) { sp.harvested = true; gp.addItemsToBag(items); }
+      });
+      return true;
+    }
+    if (cp.kind === 'stone' && gp && Harvest) {
+      const sp = cp.spot;
+      player.vx = 0; player.vy = 0;
+      player.facing = (sp.x > player.x) ? -1 : 1;
+      Harvest.startStone({
+        x: sp.x,
+        y: sp.y,
+        kind: sp.kind,
+        onComplete(items) { sp.harvested = true; gp.addItemsToBag(items); }
+      });
+      return true;
+    }
+    if (cp.kind === 'icefish' && gp && Harvest) {
+      const sp = cp.spot;
+      player.vx = 0; player.vy = 0;
+      player.facing = (sp.x > player.x) ? -1 : 1;
+      Harvest.startIceFish({
+        x: sp.x, y: sp.y,
+        deepLake: !!sp.deepLake,
+        onComplete(items) { sp.harvested = true; gp.addItemsToBag(items); }
+      });
+      return true;
+    }
+    if (cp.kind === 'honey' && gp && Harvest) {
+      const sp = cp.spot;
+      player.vx = 0; player.vy = 0;
+      player.facing = (sp.x > player.x) ? -1 : 1;
+      Harvest.startHoney({
+        x: sp.x, y: sp.y,
+        onComplete(items) { sp.harvested = true; gp.addItemsToBag(items); }
+      });
+      return true;
+    }
+    if (cp.kind === 'antler' && gp && Harvest) {
+      const sp = cp.spot;
+      player.vx = 0; player.vy = 0;
+      player.facing = (sp.x > player.x) ? -1 : 1;
+      Harvest.startAntler({
+        x: sp.x, y: sp.y,
+        onComplete(items) { sp.harvested = true; gp.addItemsToBag(items); }
+      });
+      return true;
+    }
+    if (cp.kind === 'antique' && gp && Harvest) {
+      const sp = cp.spot;
+      player.vx = 0; player.vy = 0;
+      player.facing = (sp.x > player.x) ? -1 : 1;
+      Harvest.startAntique({
+        x: sp.x, y: sp.y,
+        onComplete(items) { sp.harvested = true; gp.addItemsToBag(items); }
+      });
+      return true;
+    }
+    if (cp.kind === 'sulfur' && gp && Harvest) {
+      const sp = cp.spot;
+      player.vx = 0; player.vy = 0;
+      player.facing = (sp.x > player.x) ? -1 : 1;
+      Harvest.startSulfur({
+        x: sp.x, y: sp.y,
+        onComplete(items) { sp.harvested = true; gp.addItemsToBag(items); }
+      });
+      return true;
+    }
+    return false;
+  }
+
+  function triggerStickTap() {
+    let shookTree = false;
+    for (let i = 0; i < curScene.staticProps.length; i++) {
+      const p = curScene.staticProps[i];
+      if (!p.isTree) continue;
+      if (Math.hypot(player.x - p.x, player.y - p.y) < 94) {
+        if (triggerTreeSnowDrop(p, true)) {
+          shookTree = true;
+          Audio.playFootstep('wood');
+          break;
+        }
+      }
+    }
+
+    let hitSpot = null;
+    for (let i = 0; i < curScene.def.treasures.length; i++) {
+      const sp = curScene.def.treasures[i];
+      if (sp.harvested) continue;
+      if (Math.hypot(player.x - sp.x, player.y - sp.y) < 170) { hitSpot = sp; break; }
+    }
+    const type = hitSpot ? 'treasure' : 'normal';
+    if (hitSpot) {
+      hitSpot.discovered = true;
+      spawnSonar(hitSpot.x, hitSpot.y, 'treasure');
+    }
+    playerRig.triggerTap();
+    if (hitSpot && hitSpot.kind === 'antique' && Audio.playMetalPing) {
+      Audio.playMetalPing();
+    } else {
+      Audio.playStickTap(type);
+    }
+    spawnSonar(player.x, player.y, type);
+    return shookTree;
+  }
+
+  // 右下角动作键绑定
+  if (tapActionBtn) {
+    tapActionBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      Audio.ensure();
+      if (NS.Gameplay && NS.Gameplay.isBlockingWorld()) return;
+      if (sledRide.active) finishSledRide();
+      else triggerStickTap();
+    });
+  }
+  if (ctxActionBtn) {
+    ctxActionBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      Audio.ensure();
+      if (NS.Gameplay && NS.Gameplay.isBlockingWorld()) return;
+      triggerContextInteraction();
+    });
+  }
+
+  const harvestCancelBtn = document.getElementById('harvestCancelBtn');
+  if (harvestCancelBtn) {
+    harvestCancelBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (Harvest) Harvest.cancel();
+    });
+  }
+  if (Harvest) {
+    Harvest.setWorldHooks({
+      onStateChange(inHarvest) {
+        document.body.classList.toggle('in-harvest', !!inHarvest);
+        if (harvestCancelBtn) harvestCancelBtn.classList.toggle('hidden', !inHarvest);
+        if (inHarvest) setHudOpen(false);
+      },
+      stampExcavation
+    });
+  }
+
+  // 输入与调参开关绑定
+  const keys = {};
+  let pointerTarget = null;
+  let movePointerId = null;
+
+  window.addEventListener('keydown', (e) => {
+    if (titleMode) return;
+    Audio.ensure();
+    if (e.code === 'Escape') {
+      if (NS.Journal && NS.Journal.isOpen()) NS.Journal.close();
+      else if (Harvest && Harvest.isActive()) Harvest.cancel();
+      else if (NS.Gameplay && NS.Gameplay.state.cabinOpen) NS.Gameplay.closeCabin();
+      else setHudOpen(false);
+      return;
+    }
+    if (e.code === 'KeyJ') {
+      if (!(Harvest && Harvest.isActive()) && NS.Journal) NS.Journal.toggle();
+      return;
+    }
+    if (e.code === 'KeyM') {
+      showSketchMap = !showSketchMap;
+      if (sketchToggleBtn) sketchToggleBtn.textContent = showSketchMap ? '隐藏速写山图 (M)' : '显示速写山图 (M)';
+      return;
+    }
+    if (NS.Gameplay && NS.Gameplay.isBlockingWorld()) return;
+
+    const toolMap = { Digit1: 'stick', Digit2: 'bonePin', Digit3: 'axe', Digit4: 'ladder', Digit5: 'tea' };
+    if (toolMap[e.code] && NS.Gameplay) { NS.Gameplay.selectTool(toolMap[e.code]); return; }
+
+    keys[e.code] = true;
+    if (e.code === 'KeyE') {
+      e.preventDefault();
+      triggerContextInteraction();
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      if (sledRide.active) finishSledRide();
+      else triggerStickTap();
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  function getMiniMapRect() {
+    if (!showSketchMap) return null;
+    if (sketchCollapsed) return { x: 12, y: 12, w: 36, h: 36 };
+    const mw = viewW < 680 ? 124 : 158;
+    const mh = viewW < 680 ? 96 : 122;
+    return { x: 12, y: 12, w: mw, h: mh };
+  }
+
+  let harvestPointerId = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (titleMode) return;
+    Audio.ensure();
+    if (Harvest && Harvest.isActive()) {
+      harvestPointerId = e.pointerId;
+      const wp = screenToWorld(e.clientX, e.clientY);
+      Harvest.handlePointerDown(wp.x, wp.y);
+      return;
+    }
+    if (NS.Gameplay && NS.Gameplay.isBlockingWorld()) return;
+
+    // 点击左上角手绘小地图直接切换展开/收起
+    const mr = getMiniMapRect();
+    if (mr && e.clientX >= mr.x && e.clientX <= mr.x + mr.w && e.clientY >= mr.y && e.clientY <= mr.y + mr.h) {
+      sketchCollapsed = !sketchCollapsed;
+      return;
+    }
+
+    const wp = screenToWorld(e.clientX, e.clientY);
+    if (currentContextPrompt) {
+      const cp = currentContextPrompt;
+      if (Math.hypot(wp.x - cp.x, wp.y - cp.y) < 68 || Math.hypot(wp.x - cp.groundX, wp.y - cp.groundY) < 76) {
+        triggerContextInteraction();
+        return;
+      }
+    }
+
+    // 移动端触控启用半透明浮动虚拟摇杆（手指不遮挡主角，360° 精准调速）；桌面端保留指针拖走
+    if (e.pointerType === 'touch') {
+      if (!vJoy.active) {
+        vJoy.active = true;
+        vJoy.pointerId = e.pointerId;
+        vJoy.originX = e.clientX; vJoy.originY = e.clientY;
+        vJoy.curX = e.clientX; vJoy.curY = e.clientY;
+        vJoy.dx = 0; vJoy.dy = 0; vJoy.mag = 0;
+      }
+    } else if (movePointerId === null) {
+      movePointerId = e.pointerId;
+      pointerTarget = wp;
+    }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (Harvest && Harvest.isActive()) {
+      if (harvestPointerId === null || e.pointerId === harvestPointerId) {
+        const wp = screenToWorld(e.clientX, e.clientY);
+        Harvest.handlePointerMove(wp.x, wp.y);
+      }
+      return;
+    }
+    if (vJoy.active && e.pointerId === vJoy.pointerId) {
+      const rx = e.clientX - vJoy.originX;
+      const ry = e.clientY - vJoy.originY;
+      const d = Math.hypot(rx, ry);
+      const clamped = Math.min(vJoy.maxR, d);
+      if (d > 8) {
+        vJoy.dx = rx / d; vJoy.dy = ry / d;
+        vJoy.mag = Math.min(1, (d - 8) / (vJoy.maxR - 8));
+        vJoy.curX = vJoy.originX + (rx / d) * clamped;
+        vJoy.curY = vJoy.originY + (ry / d) * clamped;
+      } else {
+        vJoy.dx = 0; vJoy.dy = 0; vJoy.mag = 0;
+        vJoy.curX = e.clientX; vJoy.curY = e.clientY;
+      }
+      return;
+    }
+    if (movePointerId !== null && e.pointerId === movePointerId) {
+      pointerTarget = screenToWorld(e.clientX, e.clientY);
+    }
+  });
+  function endMovePointer(e) {
+    if (harvestPointerId !== null && e.pointerId === harvestPointerId) {
+      harvestPointerId = null;
+      if (Harvest) Harvest.handlePointerUp();
+    }
+    if (vJoy.active && e.pointerId === vJoy.pointerId) {
+      vJoy.active = false; vJoy.pointerId = null;
+      vJoy.dx = 0; vJoy.dy = 0; vJoy.mag = 0;
+    }
+    if (movePointerId !== null && e.pointerId === movePointerId) {
+      movePointerId = null;
+      pointerTarget = null;
+    }
+  }
+  window.addEventListener('pointerup', endMovePointer);
+  window.addEventListener('pointercancel', endMovePointer);
+
+  canvas.addEventListener('wheel', (e) => {
+    zoom = Math.max(minZoomAllowed, Math.min(1.45, zoom - e.deltaY * 0.0008));
+    if (zoomSlider) zoomSlider.value = zoom.toFixed(2);
+    const zv = document.getElementById('zoomVal');
+    if (zv) zv.textContent = zoom.toFixed(2) + '×';
+  }, { passive: true });
+
+  const sunAngleSlider = document.getElementById('sunAngleSlider');
+  const sunLenSlider = document.getElementById('sunLenSlider');
+  const zoomSlider = document.getElementById('zoomSlider');
+  const snowSlider = document.getElementById('snowSlider');
+  const hudPanel = document.getElementById('hudPanel');
+  const gearToggleBtn = document.getElementById('gearToggleBtn');
+
+  function setHudOpen(open) {
+    if (!hudPanel || !gearToggleBtn) return;
+    hudPanel.classList.toggle('hidden', !open);
+    gearToggleBtn.classList.toggle('open', open);
+  }
+  if (gearToggleBtn) {
+    gearToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setHudOpen(hudPanel.classList.contains('hidden'));
+    });
+  }
+  const weatherPill = document.getElementById('weatherPill');
+  if (weatherPill) {
+    weatherPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setHudOpen(hudPanel.classList.contains('hidden'));
+    });
+  }
+  const autoWeatherOnBtn = document.getElementById('autoWeatherOnBtn');
+  const autoWeatherOffBtn = document.getElementById('autoWeatherOffBtn');
+  if (autoWeatherOnBtn) {
+    autoWeatherOnBtn.addEventListener('click', () => {
+      dynClimate.enabled = true;
+      dynClimate.holdTimer = Math.min(dynClimate.holdTimer, 18);
+      syncAutoWeatherUI();
+      requestAutoSave();
+    });
+  }
+  if (autoWeatherOffBtn) {
+    autoWeatherOffBtn.addEventListener('click', () => {
+      dynClimate.enabled = false;
+      syncAutoWeatherUI();
+      requestAutoSave();
+    });
+  }
+  const hudToggle = document.getElementById('hudToggle');
+  if (hudToggle) {
+    hudToggle.addEventListener('click', () => setHudOpen(false));
+  }
+
+  function applyMood(name) {
+    if (!MOODS[name]) name = 'noon';
+    currentMoodName = name;
+    currentMood = Object.assign({}, MOODS[name]);
+    dynClimate.lastShadowRgbVec = MOODS[name].shadowVec.slice();
+    sunAngleDeg = currentMood.sunAngle;
+    sunLenFactor = currentMood.sunLen;
+    document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('active', b.dataset.mood === name));
+    if (sunAngleSlider) sunAngleSlider.value = sunAngleDeg;
+    if (sunLenSlider) sunLenSlider.value = sunLenFactor;
+    const sa = document.getElementById('sunAngleVal');
+    const sl = document.getElementById('sunLenVal');
+    if (sa) sa.textContent = sunAngleDeg + '°';
+    if (sl) sl.textContent = sunLenFactor.toFixed(2) + '×';
+    Sprites.recolorAllShadows(currentMood.shadowRgb);
+  }
+
+  document.querySelectorAll('.mood-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      dynClimate.enabled = false;
+      syncAutoWeatherUI();
+      document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyMood(btn.dataset.mood);
+    });
+  });
+
+  document.querySelectorAll('.act-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      Audio.ensure();
+      const targetId = btn.dataset.act;
+      if (targetId !== curScene.def.id) {
+        switchScene(targetId, sceneBank[targetId].def.defaultSpawn, false);
+      }
+    });
+  });
+
+  if (sunAngleSlider) sunAngleSlider.addEventListener('input', () => { sunAngleDeg = parseFloat(sunAngleSlider.value); document.getElementById('sunAngleVal').textContent = sunAngleDeg + '°'; });
+  if (sunLenSlider) sunLenSlider.addEventListener('input', () => { sunLenFactor = parseFloat(sunLenSlider.value); document.getElementById('sunLenVal').textContent = sunLenFactor.toFixed(2) + '×'; });
+  if (zoomSlider) zoomSlider.addEventListener('input', () => { zoom = Math.max(minZoomAllowed, parseFloat(zoomSlider.value)); document.getElementById('zoomVal').textContent = zoom.toFixed(2) + '×'; });
+
+  function syncSnowUI() {
+    const label = snowDensity < 0.2 ? '晴雪' : (snowDensity < 1.15 ? '轻雪' : '暴风雪');
+    const sv = document.getElementById('snowVal');
+    if (sv) sv.textContent = label;
+    const tier = snowDensity < 0.2 ? 'clear' : (snowDensity < 1.15 ? 'light' : 'blizzard');
+    document.querySelectorAll('.weather-btn').forEach(b => b.classList.toggle('active', b.dataset.weather === tier));
+  }
+  if (snowSlider) snowSlider.addEventListener('input', () => { Audio.ensure(); dynClimate.enabled = false; syncAutoWeatherUI(); snowDensity = parseFloat(snowSlider.value); syncSnowUI(); updateWeatherPillVisual(); });
+  document.querySelectorAll('.weather-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      Audio.ensure();
+      dynClimate.enabled = false; syncAutoWeatherUI();
+      const p = btn.dataset.weather;
+      snowDensity = p === 'clear' ? 0.0 : (p === 'light' ? 0.7 : 1.85);
+      if (snowSlider) snowSlider.value = snowDensity.toFixed(2);
+      syncSnowUI();
+      updateWeatherPillVisual();
+    });
+  });
+  syncSnowUI();
+
+  const sledLightBtn = document.getElementById('sledLightBtn');
+  const sledHeavyBtn = document.getElementById('sledHeavyBtn');
+  function syncSledHeavyUI(isHeavy) {
+    sledHeavy = !!isHeavy;
+    if (sledLightBtn) sledLightBtn.classList.toggle('active', !sledHeavy);
+    if (sledHeavyBtn) sledHeavyBtn.classList.toggle('active', sledHeavy);
+  }
+  if (sledLightBtn) sledLightBtn.addEventListener('click', () => { if (NS.Gameplay) NS.Gameplay.setLadderLoaded(false); else syncSledHeavyUI(false); });
+  if (sledHeavyBtn) sledHeavyBtn.addEventListener('click', () => { if (NS.Gameplay) NS.Gameplay.setLadderLoaded(true); else syncSledHeavyUI(true); });
+
+  const sketchToggleBtn = document.getElementById('sketchToggleBtn');
+  if (sketchToggleBtn) {
+    sketchToggleBtn.addEventListener('click', () => {
+      showSketchMap = !showSketchMap;
+      sketchToggleBtn.textContent = showSketchMap ? '隐藏速写山图 (M)' : '显示速写山图 (M)';
+    });
+  }
+
+  const galleryModal = document.getElementById('galleryModal');
+  const galleryGrid = document.getElementById('galleryGrid');
+  let galleryDone = false;
+  const openGalleryBtn = document.getElementById('openGalleryBtn');
+  if (openGalleryBtn) {
+    openGalleryBtn.addEventListener('click', () => {
+      if (!galleryDone) {
+        const all = Actors.buildActorGalleryPreviews().concat(Sprites.galleryList);
+        all.forEach(item => {
+          const div = document.createElement('div'); div.className = 'sprite-item';
+          const img = document.createElement('img'); img.src = item.canvas.toDataURL('image/png');
+          const span = document.createElement('span'); span.textContent = item.name;
+          div.appendChild(img); div.appendChild(span); galleryGrid.appendChild(div);
+        });
+        galleryDone = true;
+      }
+      setHudOpen(false);
+      galleryModal.classList.add('open');
+    });
+  }
+  const closeGalleryBtn = document.getElementById('closeGalleryBtn');
+  if (closeGalleryBtn) closeGalleryBtn.addEventListener('click', () => galleryModal.classList.remove('open'));
+  if (galleryModal) galleryModal.addEventListener('click', (e) => { if (e.target === galleryModal) galleryModal.classList.remove('open'); });
+
+  applyMood('noon');
+  syncAutoWeatherUI();
+  updateWeatherPillVisual();
+  curScene.markVisited(player.x, player.y, 205);
+
+  if (NS.Gameplay) {
+    NS.Gameplay.init({
+      setSledHeavy: (heavy) => syncSledHeavyUI(heavy),
+      requestSave: () => requestAutoSave(),
+      getSceneExploreStats: () => [
+        { id: 'valley', shortName: '① 红松木屋谷', pct: sceneBank.valley.getExplorePct() },
+        { id: 'lake',   shortName: '② 冰封冻湖湾', pct: sceneBank.lake.getExplorePct() },
+        { id: 'summit', shortName: '④ 岳桦天池崖', pct: sceneBank.summit.getExplorePct() }
+      ],
+      getPlayerPos: () => ({ x: player.x, y: player.y }),
+      restoreWarmthFull: () => {
+        player.warmth = 1.0;
+        for (let k = 0; k < 12; k++) {
+          warmthMotes.push({ x: player.x + (Math.random() - 0.5) * 44, y: player.y - 12 - Math.random() * 34, vx: (Math.random() - 0.5) * 20, vy: -28 - Math.random() * 24, age: 0 });
+        }
+      },
+      revealFog: (x, y, r) => curScene.markVisited(x, y, r),
+      spawnSonar: (x, y, type) => spawnSonar(x, y, type),
+      spawnSnowPuff: (x, y) => snowDigPuffs.push({ x, y, vx: (Math.random() - 0.5) * 40, vy: -38 - Math.random() * 24, age: 0 }),
+      stampDogPaw: (x, y, ang) => stampDogPaw(x, y, ang),
+      findNearestUnharvestedSpot: (px, py, maxR) => {
+        let best = null, bestD = maxR;
+        const list = curScene.def.treasures;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].harvested) continue;
+          const d = Math.hypot(px - list[i].x, py - list[i].y);
+          if (d < bestD) { bestD = d; best = list[i]; }
+        }
+        return best;
+      },
+      movePetWithCollisions: (x, y, dx, dy, vx, vy) => {
+        const len = Math.hypot(vx, vy) || 1;
+        let [nx, ny] = clampToMountainGround(x + dx, y + dy, 185);
+        [nx, ny] = resolveBoxCollisions(nx, ny, 13);
+        [nx, ny] = resolveCircleCollisions(nx, ny, 12, vx / len, vy / len, 2.0);
+        return { x: nx, y: ny };
+      },
+      onAdvanceDay: (birchStateAfterRest) => {
+        Object.values(sceneBank).forEach(sc => {
+          sc.def.treasures.forEach(sp => {
+            if (sp.kind === 'chaga' && birchStateAfterRest === 'chopped') sp.harvested = true;
+            else {
+              sp.harvested = false;
+              sp.discovered = (sp.kind === 'icefish' || sp.kind === 'honey' || sp.kind === 'sulfur' || sp.id === 'valleyCliffJade' || sp.id === 'lakeThinIceJade');
+            }
+          });
+        });
+        const vSc = sceneBank.valley;
+        if (birchStateAfterRest === 'intact' && vSc.heroBirchProp) {
+          vSc.heroBirchProp.kind = 'birch';
+          vSc.heroBirchProp.isTree = true;
+          vSc.heroBirchProp.sprite = Sprites.heroBirch;
+          vSc.heroBirchProp.scale = 1.06;
+          vSc.heroBirchProp.swayAmp = 0.018;
+        }
+        player.warmth = 1.0;
+        dynClimate.dayClock = 0.04;
+        dynClimate.holdTimer = 36;
+        if (dynClimate.enabled) applyBlendedDaylight(dynClimate.dayClock);
+      }
+    });
+  }
+
+  // ============================================================
+  // 4.5 v1.0 本地自动存档（localStorage）与手绘实景开屏标题界面
+  // ============================================================
+  function syncBirchVisual(birchState) {
+    const vSc = sceneBank.valley;
+    if (!vSc || !vSc.heroBirchProp) return;
+    if (birchState === 'chopped') {
+      vSc.heroBirchProp.kind = 'prop';
+      vSc.heroBirchProp.isTree = false;
+      vSc.heroBirchProp.sprite = Sprites.stump;
+      vSc.heroBirchProp.scale = 1.02;
+      vSc.heroBirchProp.swayAmp = 0;
+    } else if (birchState === 'harvested') {
+      vSc.heroBirchProp.kind = 'birch';
+      vSc.heroBirchProp.isTree = true;
+      vSc.heroBirchProp.sprite = Sprites.birches[0];
+      vSc.heroBirchProp.scale = 1.06;
+      vSc.heroBirchProp.swayAmp = 0.018;
+    } else {
+      vSc.heroBirchProp.kind = 'birch';
+      vSc.heroBirchProp.isTree = true;
+      vSc.heroBirchProp.sprite = Sprites.heroBirch;
+      vSc.heroBirchProp.scale = 1.06;
+      vSc.heroBirchProp.swayAmp = 0.018;
+    }
+  }
+
+  function buildSavePayload() {
+    const scenesData = {};
+    Object.keys(sceneBank).forEach(id => {
+      const sc = sceneBank[id];
+      const trState = {};
+      sc.def.treasures.forEach(sp => {
+        trState[sp.id] = { d: sp.discovered ? 1 : 0, h: sp.harvested ? 1 : 0 };
+      });
+      scenesData[id] = {
+        visited: NS.Save ? NS.Save.packBits(sc.visited) : '',
+        treasures: trState
+      };
+    });
+
+    return {
+      sceneId: curScene.def.id,
+      player: { x: Math.round(player.x), y: Math.round(player.y), warmth: Number(player.warmth.toFixed(2)) },
+      settings: {
+        mood: currentMoodName,
+        snowDensity: Number(snowDensity.toFixed(2)),
+        zoom: Number(zoom.toFixed(2)),
+        showSketchMap: !!showSketchMap,
+        autoWeather: !!dynClimate.enabled,
+        dayClock: Number(dynClimate.dayClock.toFixed(3))
+      },
+      gameplay: NS.Gameplay ? NS.Gameplay.exportState() : null,
+      journal: NS.Journal ? NS.Journal.exportData() : null,
+      scenes: scenesData
+    };
+  }
+
+  function requestAutoSave() {
+    if (titleMode || !NS.Save) return;
+    NS.Save.save(buildSavePayload());
+  }
+
+  function applyLoadedSave(data) {
+    if (!data || typeof data !== 'object') return false;
+
+    // 恢复每幕速写探索与宝点状态
+    if (data.scenes) {
+      Object.keys(sceneBank).forEach(id => {
+        const sc = sceneBank[id];
+        const savedSc = data.scenes[id];
+        if (!savedSc) return;
+        if (savedSc.visited) sc.restoreVisited(savedSc.visited);
+        if (savedSc.treasures) {
+          sc.def.treasures.forEach(sp => {
+            const st = savedSc.treasures[sp.id];
+            if (st) {
+              sp.discovered = !!st.d;
+              sp.harvested = !!st.h;
+            }
+          });
+        }
+      });
+    }
+
+    // 恢复场景与主角位置
+    const targetSc = sceneBank[data.sceneId] || sceneBank.valley;
+    curScene = targetSc;
+    updateZoomLimit();
+
+    if (data.player && typeof data.player.x === 'number' && typeof data.player.y === 'number') {
+      const [px, py] = clampToMountainGround(data.player.x, data.player.y);
+      player.x = px; player.y = py;
+      if (typeof data.player.warmth === 'number') player.warmth = Math.max(0.25, Math.min(1, data.player.warmth));
+    } else {
+      player.x = curScene.def.defaultSpawn.x;
+      player.y = curScene.def.defaultSpawn.y;
+    }
+    player.vx = 0; player.vy = 0;
+    resetSledBehindPlayer(-62, 16);
+    curScene.markVisited(player.x, player.y, 178);
+
+    // 恢复画面偏好
+    if (data.settings) {
+      if (data.settings.mood && MOODS[data.settings.mood]) applyMood(data.settings.mood);
+      if (typeof data.settings.snowDensity === 'number') {
+        snowDensity = Math.max(0, Math.min(2, data.settings.snowDensity));
+        weather.lakeSnowCover = snowDensity < 0.24 ? 0.0 : (snowDensity <= 1.52 ? Math.min(0.92, snowDensity * 0.62) : 0.32);
+        if (snowSlider) snowSlider.value = snowDensity.toFixed(2);
+        syncSnowUI();
+      }
+      if (typeof data.settings.zoom === 'number') {
+        zoom = Math.max(minZoomAllowed, Math.min(1.45, data.settings.zoom));
+        effectiveZoom = zoom;
+        if (zoomSlider) zoomSlider.value = zoom.toFixed(2);
+        const zv = document.getElementById('zoomVal');
+        if (zv) zv.textContent = zoom.toFixed(2) + '×';
+      }
+      if (typeof data.settings.showSketchMap === 'boolean') {
+        showSketchMap = data.settings.showSketchMap;
+        if (sketchToggleBtn) sketchToggleBtn.textContent = showSketchMap ? '隐藏速写山图 (M)' : '显示速写山图 (M)';
+      }
+      if (typeof data.settings.autoWeather === 'boolean') {
+        dynClimate.enabled = data.settings.autoWeather;
+        syncAutoWeatherUI();
+      }
+      if (typeof data.settings.dayClock === 'number') {
+        dynClimate.dayClock = Math.max(0, Math.min(0.999, data.settings.dayClock));
+        if (dynClimate.enabled) applyBlendedDaylight(dynClimate.dayClock);
+      }
+      updateWeatherPillVisual();
+    }
+
+    // 恢复《拾冬手账》与玩法状态（含大黄自动入队）
+    if (NS.Journal && data.journal) NS.Journal.importData(data.journal);
+    if (NS.Gameplay && data.gameplay) {
+      NS.Gameplay.importState(data.gameplay);
+      syncBirchVisual(NS.Gameplay.state.birchState);
+    }
+
+    document.querySelectorAll('.act-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.act === curScene.def.id);
+    });
+    cam.x = player.x; cam.y = player.y - 24;
+    const cl = clampCamera(cam.x, cam.y);
+    cam.x = cl.x; cam.y = cl.y;
+    return true;
+  }
+
+  function resetAllProgress() {
+    if (NS.Save) NS.Save.clear();
+    if (Harvest && Harvest.isActive()) Harvest.cancel();
+    if (NS.Gameplay) NS.Gameplay.resetState();
+
+    // 重置三幕宝点、雪辙与速写图
+    Object.values(sceneBank).forEach(sc => {
+      sc.resetVisited();
+      sc.resetTracks();
+      sc.def.treasures.forEach(sp => {
+        sp.harvested = false;
+        sp.discovered = (sp.kind === 'icefish' || sp.kind === 'honey' || sp.kind === 'sulfur' || sp.id === 'valleyCliffJade' || sp.id === 'lakeThinIceJade');
+      });
+    });
+    syncBirchVisual('intact');
+
+    curScene = sceneBank.valley;
+    updateZoomLimit();
+    player.x = curScene.def.defaultSpawn.x;
+    player.y = curScene.def.defaultSpawn.y;
+    player.vx = 0; player.vy = 0; player.warmth = 1.0;
+    resetSledBehindPlayer(-68, 18);
+    curScene.markVisited(player.x, player.y, 205);
+    document.querySelectorAll('.act-btn').forEach(b => b.classList.toggle('active', b.dataset.act === 'valley'));
+    cam.x = player.x; cam.y = player.y - 24;
+    const cl = clampCamera(cam.x, cam.y);
+    cam.x = cl.x; cam.y = cl.y;
+  }
+
+  // 页面切后台或关闭前自动落盘一次
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') requestAutoSave();
+  });
+  window.addEventListener('pagehide', () => requestAutoSave());
+
+  // 调参面板内「重置本地存档」两段点击防误触按钮
+  const resetSaveBtn = document.getElementById('resetSaveBtn');
+  let resetConfirmTimer = 0;
+  if (resetSaveBtn) {
+    resetSaveBtn.addEventListener('click', () => {
+      if (!resetSaveBtn.classList.contains('confirm')) {
+        resetSaveBtn.classList.add('confirm');
+        resetSaveBtn.textContent = '再次点击确认清空存档';
+        if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = setTimeout(() => {
+          resetSaveBtn.classList.remove('confirm');
+          resetSaveBtn.textContent = '重置本地存档';
+        }, 3200);
+      } else {
+        resetSaveBtn.classList.remove('confirm');
+        resetSaveBtn.textContent = '重置本地存档';
+        resetAllProgress();
+        setHudOpen(false);
+        if (NS.Gameplay) NS.Gameplay.showToast('已清空存档，回到红松木屋第 1 日');
+      }
+    });
+  }
+
+  // 实景开屏标题层控制
+  const titleOverlay = document.getElementById('titleOverlay');
+  const titleStartBtn = document.getElementById('titleStartBtn');
+  const titleStartTxt = document.getElementById('titleStartTxt');
+  const titleSaveMeta = document.getElementById('titleSaveMeta');
+  const titleNewBtn = document.getElementById('titleNewBtn');
+
+  function refreshTitleScreen() {
+    const sum = NS.Save ? NS.Save.getSummary() : null;
+    if (sum) {
+      if (titleStartTxt) titleStartTxt.textContent = '继续冬拾';
+      if (titleSaveMeta) {
+        titleSaveMeta.textContent = `第 ${sum.day} 日 · ${sum.sceneName} · ${sum.unlocked}/${sum.total} 录 · ${sum.coins}文`;
+        titleSaveMeta.classList.remove('hidden');
+      }
+      if (titleNewBtn) titleNewBtn.classList.remove('hidden');
+    } else {
+      if (titleStartTxt) titleStartTxt.textContent = '推门进山';
+      if (titleSaveMeta) titleSaveMeta.classList.add('hidden');
+      if (titleNewBtn) titleNewBtn.classList.add('hidden');
+    }
+  }
+  refreshTitleScreen();
+
+  function dismissTitleScreen(loadExisting) {
+    Audio.ensure();
+    if (loadExisting && NS.Save) {
+      const saved = NS.Save.load();
+      if (saved) applyLoadedSave(saved);
+    } else if (!loadExisting) {
+      resetAllProgress();
+    }
+    titleMode = false;
+    document.body.classList.remove('in-title');
+    if (titleOverlay) {
+      titleOverlay.classList.add('fade-out');
+      setTimeout(() => { titleOverlay.classList.add('gone'); }, 560);
+    }
+    requestAutoSave();
+  }
+
+  if (titleStartBtn) {
+    titleStartBtn.addEventListener('click', () => {
+      dismissTitleScreen(!!(NS.Save && NS.Save.hasSave()));
+    });
+  }
+  if (titleNewBtn) {
+    let newConfirm = false;
+    let newTimer = 0;
+    titleNewBtn.addEventListener('click', () => {
+      if (!newConfirm) {
+        newConfirm = true;
+        titleNewBtn.textContent = '再点一次确认重开';
+        if (newTimer) clearTimeout(newTimer);
+        newTimer = setTimeout(() => { newConfirm = false; titleNewBtn.textContent = '重新启程'; }, 3000);
+      } else {
+        dismissTitleScreen(false);
+      }
+    });
+  }
+
+  // ============================================================
+  // 5. 气候、动态积雪场、树冠砸雪团与避风回暖主更新
+  // ============================================================
+  function updateClimateAndSnow(dt, t, isSledding) {
+    stepDynamicClimate(dt);
+    const targetBliz = Math.max(0, Math.min(1, (snowDensity - 0.85) / 1.0));
+    weather.blizzard += (targetBliz - weather.blizzard) * Math.min(1, dt * 3.0);
+
+    weather.gustTimer -= dt;
+    if (weather.gustTimer <= 0) {
+      if (snowDensity < 0.25) { weather.gustTarget = 0; weather.gustTimer = 2.0; }
+      else if (weather.gustTarget > 0.12) { weather.gustTarget = 0; weather.gustTimer = 1.8 + Math.random() * 2.4; }
+      else { weather.gustTarget = (0.30 + Math.random() * 0.42) * (0.45 + weather.blizzard * 0.78); weather.gustTimer = 1.4 + Math.random() * 1.8; }
+    }
+    weather.gust += (weather.gustTarget - weather.gust) * Math.min(1, dt * (weather.gustTarget > weather.gust ? 2.2 : 1.3));
+    weather.gustWaveX -= (170 + weather.blizzard * 240 + weather.gust * 200) * dt;
+
+    curScene.snowField.update(dt, snowDensity, weather.blizzard, weather.gust);
+
+    // 1) 冻湖浮雪状态演化：晴雪/干强风吹成镜面极滑，鹅毛大雪盖厚浮雪增摩擦并半遮薄冰！
+    let targetLakeSnow;
+    if (snowDensity < 0.24) {
+      targetLakeSnow = 0.0;
+    } else if (snowDensity < 0.75) {
+      targetLakeSnow = 0.18 + ((snowDensity - 0.24) / 0.51) * 0.32;
+    } else if (snowDensity <= 1.52) {
+      targetLakeSnow = 0.50 + ((snowDensity - 0.75) / 0.77) * 0.44;
+    } else {
+      // 白毛风强阵风把部分开阔湖面吹成风蚀滑冰带与雪条纹
+      targetLakeSnow = Math.max(0.18, 0.36 - weather.gust * 0.14);
+    }
+    weather.lakeSnowCover += (targetLakeSnow - weather.lakeSnowCover) * Math.min(1, dt * 0.24);
+
+    // 2) 树冠挂雪大幅提速（3.5×），大雪压弯、晴雪明显消融，挂雪重时回弹更沉！
+    const props = curScene.staticProps;
+    const snowAccumRate = snowDensity > 0.24
+      ? (0.068 * snowDensity)
+      : (-0.088 * (1 - snowDensity / 0.24));
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      if (!p.isTree) continue;
+      p.snowLoad = Math.max(0.04, Math.min(1.0, p.snowLoad + snowAccumRate * dt));
+      if (p.shakeCooldown > 0) p.shakeCooldown = Math.max(0, p.shakeCooldown - dt);
+      if (Math.abs(p.bounceOff) > 0.001 || Math.abs(p.bounceVel) > 0.001) {
+        const stiff = 104 - p.snowLoad * 26;
+        const damp = 8.4 + p.snowLoad * 3.0;
+        p.bounceVel += (-p.bounceOff * stiff - p.bounceVel * damp) * dt;
+        p.bounceOff += p.bounceVel * dt;
+      }
+    }
+
+    // 鹅毛大雪/阵风时树梢自然积重坠落厚雪团与红松塔的频率显著提升！
+    if ((weather.gust > 0.26 || weather.blizzard > 0.38 || snowDensity > 1.05) && fallingClumps.length < 10) {
+      weather.clumpDropTimer -= dt;
+      if (weather.clumpDropTimer <= 0) {
+        weather.clumpDropTimer = (0.38 + Math.random() * 0.65) / (1 + weather.blizzard * 0.65);
+        const halfW = (viewW * 0.5) / effectiveZoom + 140, halfH = (viewH * 0.5) / effectiveZoom + 140;
+        for (let tries = 0; tries < 8; tries++) {
+          const p = props[Math.floor(Math.random() * props.length)];
+          if (p && p.isTree && p.snowLoad > 0.46 && Math.abs(p.x - cam.x) < halfW && Math.abs(p.y - cam.y) < halfH) {
+            triggerTreeSnowDrop(p, false);
+            break;
+          }
+        }
+      }
+    }
+
+    for (let i = fallingClumps.length - 1; i >= 0; i--) {
+      const cl = fallingClumps[i];
+      cl.vy += 520 * dt;
+      cl.y += cl.vy * dt;
+      cl.x += (cl.landX - cl.x) * Math.min(1, dt * 3.5);
+      if (cl.y >= cl.landY) {
+        stampSnowCrater(cl.landX, cl.landY, cl.r * 1.25);
+        curScene.snowField.depositClump(cl.landX, cl.landY, 0.22);
+        if (Math.hypot(cl.landX - player.x, cl.landY - player.y) < 420) {
+          Audio.playSnowThump(cl.fromPlayer ? 0.95 : 0.55);
+        }
+        for (let k = 0; k < 10; k++) {
+          snowDigPuffs.push({
+            x: cl.landX + (Math.random() - 0.5) * 14, y: cl.landY - 2,
+            vx: (Math.random() - 0.5) * 95, vy: -35 - Math.random() * 55, age: 0.05
+          });
+        }
+        if (cl.mayDropCone) {
+          curScene.droppedItems.push({
+            x: cl.landX + (Math.random() - 0.5) * 16,
+            y: cl.landY + 4,
+            bobPhase: Math.random() * 6.28
+          });
+        }
+        fallingClumps.splice(i, 1);
+      }
+    }
+
+    // 爷爷木屋 + 谷底地窨子 + 冻湖火山地热暖泉均为避风回暖点！
+    const inCabinYard = curScene.def.cabinPos && Math.hypot(player.x - curScene.def.cabinPos.x, player.y - (curScene.def.cabinPos.y + 38)) < 185;
+    const inDugout = curScene.def.dugoutPos && Math.hypot(player.x - curScene.def.dugoutPos.x, player.y - (curScene.def.dugoutPos.y + 28)) < 155;
+    const inHotSpring = curScene.def.hotSpring && Math.hypot(player.x - curScene.def.hotSpring.x, player.y - curScene.def.hotSpring.y) < 205;
+    const sheltered = !!(inCabinYard || inDugout || inHotSpring);
+    player.shelterName = inCabinYard ? '爷爷木屋暖院' : (inHotSpring ? '火山地热暖泉' : (inDugout ? '谷底地窨子' : ''));
+    player.shelterRatio += ((sheltered ? 1 : 0) - player.shelterRatio) * Math.min(1, dt * 4.5);
+
+    // 树后 / 建筑背风侧局部挡风计算（风自东向西吹，障碍物在主角东侧即形成背风避风窝！）
+    let localLee = 0;
+    if (sheltered) {
+      localLee = 1.0;
+    } else {
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        if (!p.isTree && p.kind !== 'cabin' && p.contactRx < 34) continue;
+        const dx = p.x - player.x; // >0 表示障碍物在东侧迎风面
+        if (dx < 8 || dx > 132) continue;
+        const dy = Math.abs(p.y - player.y);
+        const halfH = p.kind === 'cabin' ? 84 : 56;
+        if (dy < halfH) {
+          const k = (1 - dx / 132) * (1 - dy / halfH);
+          if (k > localLee) localLee = k;
+        }
+      }
+      localLee = Math.min(0.88, localLee * 1.25);
+    }
+    player.leeShelter += (Math.max(player.shelterRatio, localLee) - player.leeShelter) * Math.min(1, dt * 6.0);
+
+    // 地热暖泉持续升腾的氤氲温泉白雾
+    if (curScene.def.hotSpring && steamPuffs.length < 28 && Math.random() < dt * 9) {
+      const hs = curScene.def.hotSpring;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 0.78;
+      steamPuffs.push({
+        x: hs.x + Math.cos(a) * hs.rx * r,
+        y: hs.y + Math.sin(a) * hs.ry * r,
+        vx: (Math.random() - 0.5) * 14 - weather.blizzard * 26,
+        vy: -18 - Math.random() * 16,
+        r: 12 + Math.random() * 14,
+        age: 0, life: 1.8 + Math.random() * 1.1
+      });
+    }
+    for (let i = steamPuffs.length - 1; i >= 0; i--) {
+      const st = steamPuffs[i];
+      st.age += dt;
+      st.x += st.vx * dt;
+      st.y += st.vy * dt;
+      if (st.age >= st.life) steamPuffs.splice(i, 1);
+    }
+
+    const isSummit = curScene.def.id === 'summit';
+    if (sheltered) {
+      player.warmth = Math.min(1.0, player.warmth + dt * (inHotSpring ? 0.34 : (inCabinYard ? 0.28 : 0.22)));
+      if (player.warmth < 0.96 || weather.blizzard > 0.35) {
+        weather.warmMoteTimer -= dt;
+        if (weather.warmMoteTimer <= 0) {
+          weather.warmMoteTimer = 0.16;
+          warmthMotes.push({ x: player.x + (Math.random() - 0.5) * 44, y: player.y - 12 - Math.random() * 34, vx: (Math.random() - 0.5) * 14, vy: -24 - Math.random() * 20, age: 0 });
+        }
+      }
+    } else if (snowDensity < 0.22) {
+      player.warmth = Math.max(0.76, Math.min(1.0, player.warmth + (isSummit ? 0.01 : 0.04) * dt));
+    } else {
+      const windChillRelief = 1.0 - player.leeShelter * 0.38;
+      const drain = (0.005 * snowDensity + (weather.blizzard * 0.036 + weather.gust * 0.020) * windChillRelief + (isSummit ? 0.014 : 0));
+      player.warmth = Math.max(0, player.warmth - drain * dt);
+    }
+
+    const breezeLvl = (isSummit ? 0.55 : 0.14) + Math.min(0.42, snowDensity * 0.26);
+    if (!isSledding) Audio.setSledGlideAudio(false, 0);
+    Audio.setWeatherAudio(weather.blizzard, weather.gust, breezeLvl, player.shelterRatio);
+
+    const altBoost = isSummit ? 1.38 : 1.0;
+    const gustBoost = 1 + weather.blizzard * 1.15 + weather.gust * 1.40;
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      const spd = (0.35 + snowDensity * 0.65) * altBoost;
+      const wx = -(weather.blizzard * 135 + weather.gust * 185) * (f.layer ? 1.25 : 0.85);
+      f.x += (f.vx * spd + wx + Math.sin(t * 1.6 + f.wobble) * 14) * dt;
+      f.y += (f.vy * spd * (1 + weather.blizzard * 0.35)) * dt;
+      if (f.y > viewH + 24) { f.y = -18; f.x = Math.random() * (viewW + 260); }
+      if (f.x < -30) { f.x = viewW + 24; f.y = Math.random() * viewH; }
+    }
+    if (weather.blizzard > 0.06 || weather.gust > 0.22) {
+      for (let i = 0; i < driftStreaks.length; i++) {
+        const ds = driftStreaks[i];
+        ds.x -= ds.speed * gustBoost * dt;
+        ds.y += (50 + weather.blizzard * 44) * dt;
+        if (ds.x < -ds.len - 40 || ds.y > viewH + 40) { ds.x = viewW + Math.random() * 240; ds.y = Math.random() * (viewH + 120) - 80; }
+      }
+    }
+    for (let i = branchSnowPuffs.length - 1; i >= 0; i--) {
+      const bp = branchSnowPuffs[i]; bp.age += dt; bp.x += bp.vx * dt; bp.y += bp.vy * dt; bp.vy += 45 * dt;
+      if (bp.age >= bp.life) branchSnowPuffs.splice(i, 1);
+    }
+    for (let i = warmthMotes.length - 1; i >= 0; i--) {
+      const wm = warmthMotes[i]; wm.age += dt * 0.95; wm.x += (wm.vx + Math.sin(t * 4 + i) * 8) * dt; wm.y += wm.vy * dt;
+      if (wm.age >= 1) warmthMotes.splice(i, 1);
+    }
+    for (let i = breathPuffs.length - 1; i >= 0; i--) {
+      const b = breathPuffs[i]; b.age += dt * 0.85; b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.age >= 1) breathPuffs.splice(i, 1);
+    }
+    for (let i = snowDigPuffs.length - 1; i >= 0; i--) {
+      const p = snowDigPuffs[i]; p.age += dt * 1.8; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt;
+      if (p.age >= 1) snowDigPuffs.splice(i, 1);
+    }
+    for (let i = sonarRings.length - 1; i >= 0; i--) {
+      sonarRings[i].age += dt * 1.15;
+      if (sonarRings[i].age >= 1) sonarRings.splice(i, 1);
+    }
+    smokePuffs.forEach(sp => { sp.age = (sp.age + dt * 0.16) % 1; });
+    curScene.def.treasures.forEach(sp => { sp.glintPhase += dt * 3.0; });
+    decaySnowTracks(dt, snowDensity, weather.gust);
+  }
+
+  function update(dt, t) {
+    // 实景开屏标题态：镜头轻柔环顾飘雪冒烟的爷爷红松木屋院落，整片雪林鲜活流动
+    if (titleMode) {
+      updateClimateAndSnow(dt, t, false);
+      const windX = -(18 + snowDensity * 38 + weather.blizzard * 65 + weather.gust * 125);
+      playerRig.update(dt, t, player, { sledHeavy: false, windX, onIce: false, chill: 0 });
+      const targetZ = Math.max(minZoomAllowed, viewW < 680 ? 0.88 : 1.02);
+      effectiveZoom += (targetZ - effectiveZoom) * Math.min(1, dt * 4);
+      const cp = sceneBank.valley.def.cabinPos;
+      const aimX = cp.x + 60 + Math.sin(t * 0.22) * 75;
+      const aimY = cp.y + 42 + Math.cos(t * 0.17) * 28;
+      const cl = clampCamera(aimX, aimY, effectiveZoom);
+      cam.x += (cl.x - cam.x) * Math.min(1, dt * 3.5);
+      cam.y += (cl.y - cam.y) * Math.min(1, dt * 3.5);
+      return;
+    }
+
+    autoSaveTimer += dt;
+    if (autoSaveTimer >= 10) {
+      autoSaveTimer = 0;
+      requestAutoSave();
+    }
+
+    if (transition.phase === 'out') {
+      transition.alpha = Math.min(1, transition.alpha + dt * 3.2);
+      if (transition.alpha >= 1) {
+        applySceneSwap();
+        transition.phase = 'in';
+      }
+      return;
+    } else if (transition.phase === 'in') {
+      transition.alpha = Math.max(0, transition.alpha - dt * 2.8);
+      if (transition.alpha <= 0) transition.phase = 'idle';
+    }
+
+    if (NS.Gameplay && (NS.Gameplay.state.cabinOpen || (NS.Journal && NS.Journal.isOpen()))) {
+      Audio.setSledGlideAudio(false, 0);
+      Audio.setWeatherAudio(weather.blizzard * 0.4, weather.gust * 0.25, 0.1, NS.Gameplay.state.cabinOpen ? 0.92 : 0.68);
+      syncActionButtons(false);
+      return;
+    }
+
+    // ---- 分支 H：全大地图镜头推近原地实景交互（风雪、树冠微弯、炊烟与伙伴照常鲜活运行！） ----
+    if (Harvest && Harvest.isActive()) {
+      Harvest.update(dt, t);
+      updateClimateAndSnow(dt, t, false);
+      const shelterScale = 1.0 - player.shelterRatio * 0.55;
+      const windX = -(18 + snowDensity * 38 + (curScene.def.id === 'summit' ? 28 : 0) + weather.blizzard * 65 + weather.gust * 125) * shelterScale;
+      player.vx *= Math.pow(0.001, dt);
+      player.vy *= Math.pow(0.001, dt);
+      playerRig.update(dt, t, player, { sledHeavy, windX, onIce: false, chill: 1 - player.warmth });
+      if (activePet && typeof activePet.update === 'function') {
+        activePet.update(dt, t, player, { windX });
+      }
+      currentContextPrompt = null;
+      syncActionButtons(false);
+
+      const ov = Harvest.getCameraOverride();
+      if (ov) {
+        const mobileFit = Math.min(1.0, Math.min(viewW, viewH) / 520);
+        const goalZoom = Math.max(minZoomAllowed, ov.zoom * (0.86 + 0.14 * mobileFit));
+        effectiveZoom += (goalZoom - effectiveZoom) * Math.min(1, dt * 6.5);
+        const targetCam = clampCamera(ov.x, ov.y, effectiveZoom);
+        cam.x += (targetCam.x - cam.x) * Math.min(1, dt * 7.2);
+        cam.y += (targetCam.y - cam.y) * Math.min(1, dt * 7.2);
+      }
+      return;
+    }
+
+    // 平时平滑恢复到玩家设定的正常镜头倍率
+    effectiveZoom += (zoom - effectiveZoom) * Math.min(1, dt * 6.5);
+
+    if (sledRide.cooldown > 0) sledRide.cooldown = Math.max(0, sledRide.cooldown - dt);
+
+    if (sledRide.active && sledRide.chute) {
+      const ch = sledRide.chute;
+      const prevSX = player.x, prevSY = player.y;
+      const remain = ch.totalLen - sledRide.dist;
+      const maxGlide = sledHeavy ? 540 : 495;
+      const targetSpd = (!sledRide.crossToValley && remain < 135) ? Math.max(155, maxGlide * (remain / 135)) : maxGlide;
+      sledRide.speed += (targetSpd - sledRide.speed) * Math.min(1, dt * 4.5);
+      sledRide.dist += sledRide.speed * dt;
+
+      const pt = Scenes.sampleChuteAtDist(ch, sledRide.dist);
+      sledRide.tx = pt.tx; sledRide.ty = pt.ty;
+      player.x = pt.x; player.y = pt.y;
+      player.vx = pt.tx * sledRide.speed; player.vy = pt.ty * sledRide.speed;
+      player.facing = pt.tx > 0 ? -1 : 1; sled.facing = pt.tx > 0 ? 1 : -1;
+      sled.x = pt.x; sled.y = pt.y;
+      player.snowDepthHere = 0.25;
+
+      const sm = Math.hypot(pt.x - prevSX, pt.y - prevSY);
+      if (sm > 4) {
+        const snx = -(pt.y - prevSY) / sm, sny = (pt.x - prevSX) / sm;
+        stampSledTrack(prevSX + snx * 13, prevSY + sny * 13, pt.x + snx * 13, pt.y + sny * 13, true, 0.85);
+        stampSledTrack(prevSX - snx * 13, prevSY - sny * 13, pt.x - snx * 13, pt.y - sny * 13, true, 0.85);
+      }
+
+      sledRide.sprayTimer += dt;
+      if (sledRide.sprayTimer >= 0.032) {
+        sledRide.sprayTimer = 0;
+        const nx = -pt.ty, ny = pt.tx;
+        for (let k = 0; k < 2; k++) {
+          const side = k === 0 ? -14 : 14;
+          snowDigPuffs.push({ x: pt.x - pt.tx * 16 + nx * side, y: pt.y - pt.ty * 16 + ny * side, vx: -pt.tx * 95 + nx * side * 2, vy: -28 - Math.random() * 24, age: 0.1 });
+        }
+      }
+
+      Audio.setSledGlideAudio(true, sledRide.speed / 480);
+      curScene.markVisited(player.x, player.y, 205);
+      updateClimateAndSnow(dt, t, true);
+      syncActionButtons(false);
+
+      const rideWindX = -player.vx * 0.55 - (20 + snowDensity * 36 + weather.gust * 90);
+      playerRig.update(dt, t, player, { sledHeavy, windX: rideWindX, onIce: false, chill: 1 - player.warmth });
+      playerRig.stridePhase = 0; playerRig.moveBlend = 0;
+
+      if (sledRide.dist >= ch.totalLen - 2) finishSledRide();
+
+      const lead = clampCamera(player.x + pt.tx * 68, player.y + pt.ty * 46 - 18);
+      cam.x += (lead.x - cam.x) * Math.min(1, dt * 7.5);
+      cam.y += (lead.y - cam.y) * Math.min(1, dt * 7.5);
+      const cn = clampCamera(cam.x, cam.y);
+      cam.x = cn.x; cam.y = cn.y;
+      return;
+    }
+
+    let ix = 0, iy = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+    let joySpeedMul = 1.0;
+    if (ix === 0 && iy === 0 && vJoy.active && vJoy.mag > 0.05) {
+      ix = vJoy.dx; iy = vJoy.dy;
+      joySpeedMul = 0.38 + 0.62 * vJoy.mag;
+    } else if (ix === 0 && iy === 0 && pointerTarget) {
+      const dx = pointerTarget.x - player.x, dy = pointerTarget.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 16) { ix = dx / dist; iy = dy / dist; }
+    }
+
+    const moving = ix !== 0 || iy !== 0;
+    const onIce = !!(curScene.def.isOnIce && curScene.def.isOnIce(player.x, player.y));
+    const onTrail = !onIce && curScene.def.distTrail(player.x, player.y) < 52;
+    const rawDepth = curScene.snowField.sampleDepth(player.x, player.y);
+
+    // 放开主路积雪封锁：晴雪主路坚实轻快，大雪/白毛风会逐步掩埋主路！冻湖雪深随浮雪覆盖变化！
+    let effDepth;
+    if (onIce) {
+      effDepth = 0.06 + weather.lakeSnowCover * 0.36;
+    } else if (onTrail) {
+      const trailRelief = Math.max(0.05, 0.28 - weather.blizzard * 0.17 - Math.max(0, snowDensity - 0.85) * 0.09);
+      effDepth = Math.max(0.14, rawDepth - trailRelief);
+    } else {
+      effDepth = rawDepth;
+    }
+    player.snowDepthHere += (effDepth - player.snowDepthHere) * Math.min(1, dt * 8);
+
+    const hasCrampons = !!(NS.Gameplay && NS.Gameplay.state.upgrades.crampons);
+    // 拉开晴雪轻快 (+12%) 与暴雪没膝深雪 (-42%) 的强烈移动手感反差！
+    let snowDrag;
+    if (player.snowDepthHere < 0.34) {
+      snowDrag = 1.0 + (0.34 - player.snowDepthHere) * 0.38;
+    } else if (player.snowDepthHere > 0.46) {
+      const dragPen = hasCrampons ? 0.46 : 0.78;
+      snowDrag = Math.max(0.55, 1.0 - (player.snowDepthHere - 0.46) * dragPen);
+    } else {
+      snowDrag = 1.0;
+    }
+    const trailBoost = onTrail ? (1.0 + Math.max(0, 0.07 * (1 - Math.max(0, player.snowDepthHere - 0.34) / 0.46))) : 1.0;
+
+    let slopeFactor = 1.0;
+    let climbAmt = 0;
+    if (moving) {
+      const len = Math.hypot(ix, iy); ix /= len; iy /= len;
+      climbAmt = -iy * (curScene.def.id === 'summit' ? 0.85 : 0.65);
+      if (climbAmt > 0.05) {
+        const pen = (sledHeavy ? 0.32 : 0.18) * (hasCrampons ? 0.60 : 1.0);
+        slopeFactor = Math.max(0.62, 1.0 - climbAmt * pen);
+      } else if (climbAmt < -0.05) {
+        slopeFactor = 1.0 + (-climbAmt) * 0.14;
+      }
+    }
+    player.slopeClimb += (climbAmt - player.slopeClimb) * Math.min(1, dt * 8);
+
+    // 风向实体阻力：风自东向西吹，顶风往东走(ix>0)明显受阻前倾、顺风往西走(ix<0)微带推背，躲树后/屋院立刻避风！
+    const altWindBoost = curScene.def.id === 'summit' ? 1.25 : (curScene.def.id === 'lake' ? 1.12 : 1.0);
+    const windForce = Math.min(1.0, (weather.blizzard * 0.68 + weather.gust * 0.56 + Math.max(0, snowDensity - 0.72) * 0.22) * altWindBoost) * (1 - player.leeShelter * 0.85);
+    let windSpeedMul = 1.0;
+    let targetHeadwind = 0;
+    if (moving && windForce > 0.05) {
+      if (ix > 0) {
+        windSpeedMul = 1.0 - ix * windForce * 0.28;
+        targetHeadwind = ix * windForce;
+      } else if (ix < 0) {
+        windSpeedMul = 1.0 + (-ix) * windForce * 0.13;
+      }
+    }
+    player.headwind += (targetHeadwind - player.headwind) * Math.min(1, dt * 7);
+
+    const chillSlow = 1.0 - Math.max(0, (0.55 - player.warmth) / 0.55) * 0.14;
+    const baseSpeed = (sledHeavy ? 162 : 212) * joySpeedMul * snowDrag * trailBoost * slopeFactor * windSpeedMul * chillSlow;
+
+    // 冻湖浮雪摩擦联动：镜面裸冰极滑，鹅毛大雪盖上浮雪后摩擦大增不易打滑！
+    const slipLevel = (onIce && !hasCrampons) ? Math.max(0.14, 1.0 - weather.lakeSnowCover * 0.72) : 0;
+    const iceSlip = slipLevel > 0.28;
+    const accelRate = slipLevel > 0 ? (11 - slipLevel * 8.6) : 11;
+    const stopDecay = slipLevel > 0 ? Math.pow(0.0008, 1 - slipLevel * 0.76) : 0.0008;
+
+    if (moving) {
+      player.vx += (ix * baseSpeed - player.vx) * Math.min(1, dt * accelRate);
+      player.vy += (iy * baseSpeed - player.vy) * Math.min(1, dt * accelRate);
+      player.heading = Math.atan2(player.vy, player.vx);
+      if (Math.abs(player.vx) > 12) player.facing = player.vx > 0 ? -1 : 1;
+    } else {
+      player.vx *= Math.pow(stopDecay, dt);
+      player.vy *= Math.pow(stopDecay, dt);
+      // 镜面冰上遭遇狂风阵风会有轻微顺风推滑感
+      if (slipLevel > 0.5 && windForce > 0.35) {
+        player.vx -= windForce * slipLevel * 65 * dt;
+      }
+    }
+
+    const prevX = player.x, prevY = player.y;
+    let [nx, ny] = clampToMountainGround(player.x + player.vx * dt, player.y + player.vy * dt);
+    const mLen = Math.hypot(player.vx, player.vy) || 1;
+    const dirX = player.vx / mLen, dirY = player.vy / mLen;
+    [nx, ny] = resolveBoxCollisions(nx, ny, 15);
+    [nx, ny] = resolveCircleCollisions(nx, ny, 14, dirX, dirY, 1.2);
+    [nx, ny] = clampToMountainGround(nx, ny);
+
+    const stepDist = Math.hypot(nx - player.x, ny - player.y);
+    player.x = nx; player.y = ny;
+
+    curScene.markVisited(player.x, player.y, 178);
+
+    for (let i = curScene.droppedItems.length - 1; i >= 0; i--) {
+      const di = curScene.droppedItems[i];
+      if (Math.hypot(player.x - di.x, player.y - di.y) < 38) {
+        curScene.droppedItems.splice(i, 1);
+        Audio.playHarvestSuccess();
+        if (NS.Gameplay) {
+          NS.Gameplay.addItemsToBag([{ id: 'pine_cone', name: '饱满红松塔', category: 'herb', basePrice: 24, qualityLabel: '枝梢震落', iconType: 'pinecone' }]);
+        }
+      }
+    }
+
+    if (stepDist > 0.2) {
+      player.walkPhase += stepDist * 0.085;
+      player.stepAccum += stepDist;
+      if (player.stepAccum >= (player.snowDepthHere > 0.56 ? 18 : 26)) {
+        player.stepAccum = 0;
+        player.leftFoot = !player.leftFoot;
+        const pnx = -Math.sin(player.heading), pny = Math.cos(player.heading);
+        const side = (player.leftFoot ? 1 : -1) * 7.2;
+        const fx = player.x + pnx * side, fy = player.y + pny * side;
+        stampBootOrTrench(fx, fy, prevX, prevY, player.heading, sledHeavy, player.snowDepthHere);
+        const surf = onIce ? (weather.lakeSnowCover > 0.45 ? 'snow' : 'ice') : (player.snowDepthHere < 0.24 ? 'stone' : (player.snowDepthHere > 0.54 || sledHeavy ? 'heavySnow' : 'snow'));
+        Audio.playFootstep(surf);
+
+        if (player.snowDepthHere > 0.28) {
+          const cnt = player.snowDepthHere > 0.58 ? 4 : 2;
+          for (let k = 0; k < cnt; k++) {
+            snowDigPuffs.push({ x: fx + (Math.random() - 0.5) * 8, y: fy - 2, vx: -player.vx * 0.14 + (Math.random() - 0.5) * 32, vy: -22 - Math.random() * 22, age: 0.2 });
+          }
+        }
+      }
+    }
+
+    const chillNow = 1.0 - player.warmth;
+    player.breathTimer += dt;
+    if (player.breathTimer > Math.max(0.75, 1.75 - chillNow * 0.8)) {
+      player.breathTimer = 0;
+      breathPuffs.push({
+        x: playerRig.mouthWorldX, y: playerRig.mouthWorldY,
+        vx: (playerRig.dir === 'side' ? playerRig.sideSign * 18 : -10) - weather.blizzard * 22 - weather.gust * 28,
+        vy: -16, size: 1.0 + chillNow * 0.55 + weather.blizzard * 0.25, age: 0
+      });
+    }
+
+    const lastCr = sledTrailBreadcrumbs[sledTrailBreadcrumbs.length - 1];
+    if (!lastCr || Math.hypot(player.x - lastCr.x, player.y - lastCr.y) >= 18) {
+      sledTrailBreadcrumbs.push({ x: player.x, y: player.y });
+      if (sledTrailBreadcrumbs.length > 48) sledTrailBreadcrumbs.shift();
+    }
+    const sdx = player.x - sled.x, sdy = player.y - sled.y;
+    const sDist = Math.hypot(sdx, sdy);
+    while (sledTrailBreadcrumbs.length > 1 && Math.hypot(sledTrailBreadcrumbs[0].x - sled.x, sledTrailBreadcrumbs[0].y - sled.y) < 26) {
+      sledTrailBreadcrumbs.shift();
+    }
+    if (sDist > 82) {
+      const gp = sledTrailBreadcrumbs.length > 1 ? sledTrailBreadcrumbs[0] : player;
+      let gdx = gp.x - sled.x, gdy = gp.y - sled.y, gDist = Math.hypot(gdx, gdy);
+      if (gDist < 1) { gdx = sdx; gdy = sdy; gDist = sDist; }
+      const pull = Math.min(gDist, (sDist - 82) * Math.min(1, dt * 10) + 18 * dt);
+      let [sx, sy] = clampToMountainGround(sled.x + (gdx / gDist) * pull, sled.y + (gdy / gDist) * pull);
+      [sx, sy] = resolveBoxCollisions(sx, sy, 16);
+      [sx, sy] = resolveCircleCollisions(sx, sy, 18, gdx / gDist, gdy / gDist, 2.2);
+      if (Math.hypot(player.x - sx, player.y - sy) > 195 && sledTrailBreadcrumbs.length > 0) {
+        const res = sledTrailBreadcrumbs[Math.min(2, sledTrailBreadcrumbs.length - 1)];
+        sx = res.x; sy = res.y;
+      }
+      sled.x = sx; sled.y = sy;
+    }
+    if (Math.abs(sdx) > 10) sled.facing = sdx > 0 ? 1 : -1;
+
+    const smove = Math.hypot(sled.x - sled.prevX, sled.y - sled.prevY);
+    if (smove > 8 && smove < 75) {
+      const snx = -(sled.y - sled.prevY) / smove, sny = (sled.x - sled.prevX) / smove;
+      const sd = curScene.snowField.sampleDepth(sled.x, sled.y);
+      stampSledTrack(sled.prevX + snx * 13, sled.prevY + sny * 13, sled.x + snx * 13, sled.y + sny * 13, sledHeavy, sd);
+      stampSledTrack(sled.prevX - snx * 13, sled.prevY - sny * 13, sled.x - snx * 13, sled.y - sny * 13, sledHeavy, sd);
+      sled.prevX = sled.x; sled.prevY = sled.y;
+    } else if (smove >= 75) {
+      sled.prevX = sled.x; sled.prevY = sled.y;
+    }
+
+    // 薄冰承重裂纹物理（满载木梯压上薄冰会迅速龟裂，逼迫玩家卸梯轻装或快步通过！）
+    if (curScene.def.thinIceZones) {
+      const zones = curScene.def.thinIceZones;
+      const pSpeed = Math.hypot(player.vx, player.vy);
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        if (z.crackCd > 0) z.crackCd = Math.max(0, z.crackCd - dt);
+        if (z.breakFlash > 0) z.breakFlash = Math.max(0, z.breakFlash - dt * 1.8);
+
+        const pIn = Math.hypot((player.x - z.x) / z.rx, (player.y - z.y) / z.ry) < 0.94;
+        const sIn = Math.hypot((sled.x - z.x) / z.rx, (sled.y - z.y) / z.ry) < 0.94;
+
+        if (pIn || sIn) {
+          let rate;
+          if (sledHeavy) rate = (pIn && sIn) ? 0.92 : 0.68;
+          else rate = pSpeed > 90 ? 0.16 : 0.30;
+          z.stress = Math.min(1.05, z.stress + rate * dt);
+
+          const minInterval = sledHeavy ? 0.28 : 0.65;
+          if (z.stress > 0.18 && z.crackCd <= 0) {
+            z.crackCd = Math.max(minInterval, 0.72 - z.stress * 0.44);
+            if (Audio.playIceCrack) Audio.playIceCrack(0.35 + z.stress * 0.65);
+          }
+
+          if (z.stress >= 1.0) {
+            z.stress = 0.28;
+            z.breakFlash = 1.0;
+            if (Audio.playIceCrack) Audio.playIceCrack(1.0);
+            if (Audio.playWaterSplash) Audio.playWaterSplash(1.0);
+            for (let k = 0; k < 16; k++) {
+              snowDigPuffs.push({
+                x: player.x + (Math.random() - 0.5) * 32,
+                y: player.y + (Math.random() - 0.5) * 18,
+                vx: (Math.random() - 0.5) * 130,
+                vy: -45 - Math.random() * 70,
+                age: 0.05
+              });
+            }
+            player.x = z.safeX; player.y = z.safeY;
+            player.vx = 0; player.vy = 0;
+            resetSledBehindPlayer(-48, 12);
+            player.warmth = Math.max(0.15, player.warmth - 0.14);
+            if (NS.Gameplay) {
+              NS.Gameplay.showToast(sledHeavy ? '薄冰承不住木梯重压！先卸梯轻装上湖' : '薄冰开裂！快步绕行实冰');
+            }
+          }
+        } else {
+          z.stress = Math.max(0, z.stress - dt * 0.28);
+        }
+      }
+    }
+
+    updateClimateAndSnow(dt, t, false);
+
+    const shelterScale = 1.0 - player.leeShelter * 0.68;
+    const windX = -(18 + snowDensity * 38 + (curScene.def.id === 'summit' ? 28 : 0) + weather.blizzard * 65 + weather.gust * 125) * shelterScale;
+    playerRig.update(dt, t, player, { sledHeavy, windX, onIce: iceSlip, chill: chillNow });
+    if (player.slopeClimb > 0.12 && playerRig.dir === 'side') {
+      playerRig.leanAngle += playerRig.sideSign * player.slopeClimb * (sledHeavy ? 0.12 : 0.07);
+    }
+    // 顶风前倾护脸姿态（往东逆风时明显身体压低前顶）
+    if (player.headwind > 0.08 && playerRig.dir === 'side') {
+      playerRig.leanAngle += playerRig.sideSign * player.headwind * 0.18;
+    }
+
+    if (activePet && typeof activePet.update === 'function') {
+      activePet.update(dt, t, player, { windX });
+    }
+    updateContextInteraction();
+
+    if (curScene.cabinProp && curScene.def.cabinPos) {
+      const cp = curScene.def.cabinPos;
+      const behind = Math.abs(player.x - cp.x) < 142 && player.y < cp.y - 36 && player.y > cp.y - 220;
+      curScene.cabinProp.bodyAlpha += ((behind ? 0.46 : 1.0) - curScene.cabinProp.bodyAlpha) * Math.min(1, dt * 8);
+    }
+    if (curScene.dugoutProp && curScene.def.dugoutPos) {
+      const dp = curScene.def.dugoutPos;
+      const behind = Math.abs(player.x - dp.x) < 110 && player.y < dp.y - 26 && player.y > dp.y - 170;
+      curScene.dugoutProp.bodyAlpha += ((behind ? 0.48 : 1.0) - curScene.dugoutProp.bodyAlpha) * Math.min(1, dt * 8);
+    }
+    for (let i = 0; i < curScene.staticProps.length; i++) {
+      const p = curScene.staticProps[i];
+      if (p.kind === 'birch') {
+        const near = (Math.abs(player.x - p.x) < 85 && p.y - player.y > -45 && p.y - player.y < 185) || Math.hypot(player.x - p.x, player.y - p.y) < 118;
+        p.canopyAlpha += ((near ? 0.34 : 1.0) - p.canopyAlpha) * Math.min(1, dt * 7);
+      } else if (p.foregroundFade) {
+        const behind = Math.abs(player.x - p.x) < 92 && p.y - player.y > 6 && p.y - player.y < 235;
+        p.bodyAlpha += ((behind ? 0.40 : 1.0) - p.bodyAlpha) * Math.min(1, dt * 8);
+      }
+    }
+
+    const northLook = curScene.def.id === 'summit' ? 95 : 22;
+    const desired = clampCamera(player.x, player.y - northLook);
+    cam.x += (desired.x - cam.x) * Math.min(1, dt * 6.0);
+    cam.y += (desired.y - cam.y) * Math.min(1, dt * 6.0);
+    const cn = clampCamera(cam.x, cam.y);
+    cam.x = cn.x; cam.y = cn.y;
+  }
+
+  // ============================================================
+  // 6. 渲染管线（纯手绘无字环境视觉暗示 + 左上角可折叠无字速写山图）
+  // ============================================================
+  function drawContactAO(x, y, rx, ry) {
+    ctx.drawImage(Sprites.contactShadowDisk, x - rx, y - ry, rx * 2, ry * 2);
+  }
+
+  function drawObliqueShadow(shadowCanvas, anchorX, anchorY, baseScale, x, y, scale, flip) {
+    const shadowVis = Math.max(0.06, 1.0 - weather.blizzard * 0.88);
+    const rad = sunAngleDeg * Math.PI / 180;
+    const skewX = Math.sin(rad) * 1.18 * (0.62 + 0.38 * sunLenFactor);
+    const scaleY = (0.32 + 0.14 * Math.cos(rad)) * sunLenFactor;
+    const totalScale = baseScale * scale;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = currentMood.shadowAlpha * shadowVis;
+    ctx.transform(1, 0, skewX, scaleY, 0, 0);
+    ctx.scale(flip * totalScale, totalScale);
+    ctx.drawImage(shadowCanvas, -anchorX, -anchorY);
+    ctx.restore();
+  }
+
+  function drawSpriteSheared(sp, x, y, scale = 1.0, flip = 1, shear = 0, bounceY = 0, alpha = 1.0) {
+    const s = sp.scale * scale;
+    ctx.save();
+    ctx.translate(x, y);
+    if (shear) ctx.transform(1, 0, shear, 1, 0, 0);
+    if (bounceY) ctx.scale(1 - bounceY * 0.25, 1 + bounceY * 0.35);
+    if (alpha < 0.995) ctx.globalAlpha = alpha;
+    ctx.scale(flip * s, s);
+    ctx.drawImage(sp.canvas, -sp.anchorX, -sp.anchorY);
+    ctx.restore();
+  }
+
+  // 左上角极简无字可折叠羊皮纸速写山图（零 Emoji、零长文本、支持三阶崖线）
+  function drawSketchMiniMap() {
+    const mr = getMiniMapRect();
+    if (!mr) return;
+    const def = curScene.def;
+
+    ctx.save();
+    if (sketchCollapsed) {
+      // 折叠态：小巧手绘折纸地图按钮
+      ctx.fillStyle = 'rgba(249, 241, 224, 0.84)';
+      ctx.strokeStyle = '#584237';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.roundRect(mr.x, mr.y, mr.w, mr.h, 11); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#6c4d3b'; ctx.lineWidth = 2.0; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mr.x + 9, mr.y + 11); ctx.lineTo(mr.x + 15, mr.y + 9);
+      ctx.lineTo(mr.x + 21, mr.y + 12); ctx.lineTo(mr.x + 27, mr.y + 9);
+      ctx.lineTo(mr.x + 27, mr.y + 25); ctx.lineTo(mr.x + 21, mr.y + 27);
+      ctx.lineTo(mr.x + 15, mr.y + 24); ctx.lineTo(mr.x + 9, mr.y + 26);
+      ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = '#e54236';
+      ctx.beginPath(); ctx.arc(mr.x + 18, mr.y + 18, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    const mx = mr.x, my = mr.y, mw = mr.w, mh = mr.h;
+    ctx.fillStyle = 'rgba(249, 242, 228, 0.86)';
+    ctx.strokeStyle = '#584237';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.roundRect(mx, my, mw, mh, 12); ctx.fill(); ctx.stroke();
+
+    const gx0 = mx + 8, gy0 = my + 8, gw = mw - 16, gh = mh - 16;
+    const cw = gw / curScene.sketchCols, ch = gh / curScene.sketchRows;
+    for (let r = 0; r < curScene.sketchRows; r++) {
+      for (let c = 0; c < curScene.sketchCols; c++) {
+        if (!curScene.visited[r * curScene.sketchCols + c]) continue;
+        const wx = ((c + 0.5) / curScene.sketchCols) * def.width;
+        const wy = ((r + 0.5) / curScene.sketchRows) * def.height;
+        const sd = curScene.snowField.sampleDepth(wx, wy);
+        ctx.fillStyle = sd < 0.34 ? 'rgba(92, 102, 120, 0.55)' : (sd > 0.68 ? 'rgba(176, 208, 240, 0.76)' : 'rgba(218, 228, 238, 0.66)');
+        ctx.fillRect(gx0 + c * cw, gy0 + r * ch, cw + 0.6, ch + 0.6);
+      }
+    }
+
+    // 北崖、南崖与第一幕中阶观景崖轮廓线
+    ctx.strokeStyle = 'rgba(104, 86, 76, 0.55)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let x = 0; x <= def.width; x += 100) {
+      const px = gx0 + (x / def.width) * gw;
+      const py = gy0 + (def.northWallY(x) / def.height) * gh;
+      if (x === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    for (let x = 0; x <= def.width; x += 100) {
+      const px = gx0 + (x / def.width) * gw;
+      const py = gy0 + (def.southCliffY(x) / def.height) * gh;
+      if (x === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    if (def.midCliffSpan && def.midCliffY) {
+      const [mx0, mx1] = def.midCliffSpan;
+      ctx.strokeStyle = 'rgba(84, 70, 64, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let x = mx0; x <= mx1; x += 80) {
+        const px = gx0 + (x / def.width) * gw;
+        const py = gy0 + (def.midCliffY(x) / def.height) * gh;
+        if (x === mx0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // 地标色点（无字）
+    const toMap = (x, y) => [gx0 + (x / def.width) * gw, gy0 + (y / def.height) * gh];
+    const dot = (pos, color, r) => {
+      if (!pos) return;
+      const [bx, by] = toMap(pos.x, pos.y);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+    };
+    if (def.iceCove) {
+      const [ix, iy] = toMap(def.iceCove.x, def.iceCove.y);
+      ctx.fillStyle = 'rgba(116, 186, 228, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(ix, iy, (def.iceCove.rx / def.width) * gw, (def.iceCove.ry / def.height) * gh, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (def.frozenLake) {
+      const [ix, iy] = toMap(def.frozenLake.x, def.frozenLake.y);
+      ctx.fillStyle = 'rgba(112, 186, 232, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(ix, iy, (def.frozenLake.rx / def.width) * gw, (def.frozenLake.ry / def.height) * gh, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (def.hotSpring) {
+      const [hx, hy] = toMap(def.hotSpring.x, def.hotSpring.y);
+      ctx.fillStyle = 'rgba(54, 190, 178, 0.88)';
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, Math.max(4, (def.hotSpring.rx / def.width) * gw), Math.max(3, (def.hotSpring.ry / def.height) * gh), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    dot(def.cabinPos, '#d97834', 3.8);
+    dot(def.dugoutPos, '#e8a848', 3.4);
+    (def.honeyTreePositions || (def.honeyTreePos ? [def.honeyTreePos] : [])).forEach(hp => dot(hp, '#f0a638', 3.0));
+    dot(def.frozenBoatPos, '#8b583a', 3.4);
+    (def.passPortals || (def.passPortal ? [def.passPortal] : [])).forEach(pt => dot(pt, '#3f8a6e', 3.6));
+    if (def.expressChute) dot(def.expressChute.start, '#4895cf', 3.4);
+    if (def.localChutes) def.localChutes.forEach(c => dot(c.start, '#4895cf', 3.2));
+
+    // 玩家红点
+    const [px, py] = toMap(player.x, player.y);
+    ctx.fillStyle = '#e54236';
+    ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.stroke();
+
+    // 右上角极小纯数字探索度
+    ctx.fillStyle = 'rgba(84, 59, 47, 0.78)';
+    ctx.font = '700 9.5px "PingFang SC", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${curScene.getExplorePct()}%`, mx + mw - 7, my + 14);
+    ctx.restore();
+  }
+
+  function render(t) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = currentMood.skyBg;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // LAYER 0：远山/冰封天池纯净底图
+    const bd = curScene.backdropCanvas;
+    const panU = Math.max(0, Math.min(1, cam.x / curScene.def.width));
+    const maxPanX = Math.max(0, bd.width - viewW);
+    const srcX = panU * maxPanX * 0.48;
+    const srcW = Math.min(bd.width - srcX, Math.max(viewW, 1280));
+    const bgScaleH = Math.max(viewH, 680);
+    ctx.drawImage(bd, srcX, 0, srcW, bd.height, 0, 0, viewW, bgScaleH);
+
+    ctx.save();
+    ctx.globalAlpha = 0.44 * (1 - weather.blizzard * 0.45);
+    ctx.fillStyle = '#fffdf9';
+    for (let c = 0; c < 5; c++) {
+      const cx = ((t * (9 + c * 3.5) + c * 360) % (viewW + 260)) - 130;
+      const cy = 54 + c * 34;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 85 + c * 16, 13 + c * 2.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    const sw = curScene.def.width, sh = curScene.def.height;
+    const halfW = (viewW * 0.5) / effectiveZoom, halfH = (viewH * 0.5) / effectiveZoom;
+    const visLeft = Math.max(0, Math.floor(cam.x - halfW - 6));
+    const visTop = Math.max(0, Math.floor(cam.y - halfH - 6));
+    const visRight = Math.min(sw, Math.ceil(cam.x + halfW + 6));
+    const visBottom = Math.min(sh, Math.ceil(cam.y + halfH + 6));
+    const visW = Math.max(1, visRight - visLeft), visH = Math.max(1, visBottom - visTop);
+
+    const hOv = (Harvest && Harvest.isActive()) ? Harvest.getCameraOverride() : null;
+    const shX = hOv ? hOv.shakeX : 0;
+    const shY = hOv ? hOv.shakeY : 0;
+
+    ctx.save();
+    ctx.translate(viewW * 0.5 + shX, viewH * 0.5 + shY);
+    ctx.scale(effectiveZoom, effectiveZoom);
+    ctx.translate(-cam.x, -cam.y);
+
+    // LAYER 1~3：地形、动态积雪场、深雪犁痕 + 原地实景交互地面坑/岩窝层
+    const terrScale = curScene.terrainCanvas._worldScale || 1.0;
+    ctx.drawImage(curScene.terrainCanvas, visLeft * terrScale, visTop * terrScale, visW * terrScale, visH * terrScale, visLeft, visTop, visW, visH);
+    curScene.snowField.drawOverlay(ctx, visLeft, visTop, visW, visH);
+
+    // 冻湖 / 冻溪湾浮雪覆盖与晴日镜面反光（下大雪铺浮雪半遮薄冰，晴雪/强风吹净现镜面！）
+    const iceBodies = [];
+    if (curScene.def.frozenLake) iceBodies.push(curScene.def.frozenLake);
+    if (curScene.def.iceCove) iceBodies.push(curScene.def.iceCove);
+    for (let bIdx = 0; bIdx < iceBodies.length; bIdx++) {
+      const ib = iceBodies[bIdx];
+      if (ib.x + ib.rx < visLeft || ib.x - ib.rx > visRight || ib.y + ib.ry < visTop || ib.y - ib.ry > visBottom) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(ib.x, ib.y, ib.rx - 3, ib.ry - 3, -0.04, 0, Math.PI * 2);
+      ctx.clip();
+
+      if (weather.lakeSnowCover > 0.04) {
+        const cov = weather.lakeSnowCover;
+        // 柔和的湖面浮雪毯（半透明遮掩暗碧薄冰区，保留边缘微蓝层次）
+        const sg = ctx.createRadialGradient(ib.x - ib.rx * 0.15, ib.y - ib.ry * 0.1, ib.ry * 0.15, ib.x, ib.y, ib.rx);
+        sg.addColorStop(0.0, `rgba(248, 252, 255, ${(cov * 0.72).toFixed(3)})`);
+        sg.addColorStop(0.7, `rgba(242, 249, 255, ${(cov * 0.80).toFixed(3)})`);
+        sg.addColorStop(1.0, `rgba(236, 246, 254, ${(cov * 0.86).toFixed(3)})`);
+        ctx.fillStyle = sg;
+        ctx.fillRect(ib.x - ib.rx, ib.y - ib.ry, ib.rx * 2, ib.ry * 2);
+
+        // 浮雪风吹波纹条带
+        ctx.fillStyle = `rgba(255, 254, 250, ${(cov * 0.34).toFixed(3)})`;
+        for (let s = -2; s <= 2; s++) {
+          ctx.beginPath();
+          ctx.ellipse(ib.x + s * ib.rx * 0.24, ib.y + s * ib.ry * 0.16, ib.rx * 0.32, ib.ry * 0.10, -0.14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // 晴雪镜面冰反光闪烁（直观暗示极滑！）
+        const glint = 0.5 + 0.5 * Math.sin(t * 2.2 + bIdx);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.14 + glint * 0.14).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(ib.x - ib.rx * 0.45, ib.y + ib.ry);
+        ctx.lineTo(ib.x + ib.rx * 0.05, ib.y - ib.ry);
+        ctx.lineTo(ib.x + ib.rx * 0.22, ib.y - ib.ry);
+        ctx.lineTo(ib.x - ib.rx * 0.28, ib.y + ib.ry);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    const ts = curScene.trackScale || 1.0;
+    ctx.drawImage(curScene.trackCanvas, visLeft * ts, visTop * ts, visW * ts, visH * ts, visLeft, visTop, visW, visH);
+
+    // 冻湖薄冰实时动态承重蛛网裂纹（压力越高裂纹越密越亮！）
+    if (curScene.def.thinIceZones) {
+      const zones = curScene.def.thinIceZones;
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        const intensity = Math.max(z.stress, z.breakFlash);
+        if (intensity < 0.04) continue;
+        ctx.save();
+        ctx.strokeStyle = z.breakFlash > 0.1
+          ? `rgba(255, 250, 220, ${0.5 + 0.5 * z.breakFlash})`
+          : `rgba(235, 249, 255, ${0.32 + intensity * 0.65})`;
+        ctx.lineWidth = 1.6 + intensity * 2.2;
+        const rays = 5 + Math.floor(intensity * 6);
+        for (let k = 0; k < rays; k++) {
+          const a = (k / rays) * Math.PI * 2 + i * 0.7;
+          const r1 = z.rx * (0.28 + intensity * 0.56);
+          const r2 = z.ry * (0.28 + intensity * 0.56);
+          const mx = z.x + Math.cos(a + 0.14) * r1 * 0.52;
+          const my = z.y + Math.sin(a + 0.14) * r2 * 0.52;
+          ctx.beginPath();
+          ctx.moveTo(z.x, z.y);
+          ctx.lineTo(mx, my);
+          ctx.lineTo(z.x + Math.cos(a) * r1, z.y + Math.sin(a) * r2);
+          ctx.stroke();
+        }
+        // 环形崩裂圈
+        if (intensity > 0.35) {
+          ctx.beginPath();
+          ctx.ellipse(z.x, z.y, z.rx * intensity * 0.52, z.ry * intensity * 0.52, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 火山地热暖泉动态水波微光
+    if (curScene.def.hotSpring) {
+      const hs = curScene.def.hotSpring;
+      const wp = (t * 0.55) % 1;
+      ctx.save();
+      ctx.strokeStyle = `rgba(210, 255, 248, ${(1 - wp) * 0.55})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(hs.x, hs.y, 24 + wp * (hs.rx - 30), 14 + wp * (hs.ry - 20), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (Harvest && Harvest.isActive()) Harvest.drawGroundLayer(ctx, t);
+
+    // 宝点自然环境线索微光
+    for (let i = 0; i < curScene.def.treasures.length; i++) {
+      const sp = curScene.def.treasures[i];
+      if (sp.harvested) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(sp.glintPhase);
+      const localSnow = curScene.snowField.sampleDepth(sp.x, sp.y);
+      const windRevealed = sp.windReveal && localSnow < 0.34;
+      ctx.save();
+      if (windRevealed || sp.discovered) {
+        ctx.fillStyle = `rgba(248, 186, 82, ${0.24 + 0.16 * pulse})`;
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 26, 15, 0, 0, Math.PI * 2); ctx.fill();
+        const sz = 6 + pulse * 4;
+        ctx.strokeStyle = windRevealed ? 'rgba(176, 236, 255, 0.94)' : 'rgba(255, 240, 178, 0.92)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(sp.x - sz, sp.y - 10); ctx.lineTo(sp.x + sz, sp.y - 10);
+        ctx.moveTo(sp.x, sp.y - 10 - sz); ctx.lineTo(sp.x, sp.y - 10 + sz);
+        ctx.stroke();
+      } else if (sp.kind === 'ginseng') {
+        ctx.fillStyle = '#df4538';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y - 2, 2.8, 0, Math.PI * 2); ctx.fill();
+      } else if (sp.kind === 'antler') {
+        // 雪窝里微露的一小截骨白鹿角尖（纯环境视觉线索！）
+        ctx.strokeStyle = '#5c4638'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(sp.x - 5, sp.y + 1); ctx.lineTo(sp.x + 7, sp.y - 7); ctx.stroke();
+        ctx.strokeStyle = '#f4e7cf'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(sp.x - 5, sp.y + 1); ctx.lineTo(sp.x + 7, sp.y - 7); ctx.stroke();
+      } else if (sp.kind === 'antique') {
+        // 旧雪堆缝隙偶现的一缕温润铜光
+        ctx.fillStyle = `rgba(242, 188, 76, ${0.35 + 0.45 * pulse})`;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y - 1, 2.6 + pulse * 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+      if (sp.kind === 'icefish') {
+        ctx.strokeStyle = `rgba(218, 246, 255, ${0.38 + 0.32 * pulse})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 16 + pulse * 8, 10 + pulse * 5, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (sp.kind === 'honey') {
+        // 蜜树洞周围悠闲盘旋的小山蜂环境动画
+        for (let b = 0; b < 3; b++) {
+          const ang = t * (2.6 + b * 0.5) + b * 2.1;
+          const bx = sp.x + Math.cos(ang) * (18 + b * 4);
+          const by = sp.y - 56 + Math.sin(ang * 1.4) * 11;
+          ctx.fillStyle = '#f5bf3e';
+          ctx.beginPath(); ctx.arc(bx, by, 2.3, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (sp.kind === 'sulfur') {
+        // 暖泉岩畔金黄硫磺晶簇环境实景
+        ctx.fillStyle = '#f4d44c';
+        ctx.strokeStyle = '#4a3628'; ctx.lineWidth = 1.8;
+        [[-7, 0, 12], [0, -2, 16], [7, 1, 11]].forEach(([ox, oy, h]) => {
+          ctx.beginPath();
+          ctx.moveTo(sp.x + ox - 4, sp.y + oy + 2);
+          ctx.lineTo(sp.x + ox, sp.y + oy - h);
+          ctx.lineTo(sp.x + ox + 4, sp.y + oy + 2);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+      }
+      ctx.restore();
+    }
+
+    // 靠近可交互目标时的地面环境暖金波纹暗示（取代文字弹窗气泡）
+    if (currentContextPrompt) {
+      const cp = currentContextPrompt;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4.8);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 224, 132, ${0.42 + 0.34 * pulse})`;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.ellipse(cp.groundX, cp.groundY, 34 + pulse * 14, 18 + pulse * 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255, 228, 150, ${0.14 + 0.08 * pulse})`;
+      ctx.beginPath();
+      ctx.ellipse(cp.groundX, cp.groundY, 28 + pulse * 8, 14 + pulse * 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    sonarRings.forEach(r => {
+      const rad = 12 + r.age * r.maxR;
+      ctx.save();
+      ctx.strokeStyle = r.color; ctx.globalAlpha = (1 - r.age) * 0.85; ctx.lineWidth = 4 * (1 - r.age * 0.5);
+      ctx.beginPath(); ctx.ellipse(r.x, r.y, rad, rad * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    });
+
+    // LAYER 4：地面阴影
+    const visibleProps = [];
+    for (let i = 0; i < curScene.staticProps.length; i++) {
+      const p = curScene.staticProps[i];
+      if (p.x < visLeft - 380 || p.x > visRight + 380 || p.y < visTop - 160 || p.y > visBottom + 420) continue;
+      visibleProps.push(p);
+    }
+
+    ctx.save();
+    ctx.clip(curScene.groundClip);
+    for (let i = 0; i < visibleProps.length; i++) {
+      const p = visibleProps[i];
+      drawContactAO(p.x, p.y, p.contactRx, p.contactRy);
+      if (!p.castOblique) continue;
+      if (p.kind === 'birch') {
+        drawObliqueShadow(p.sprite.fullShadow, p.sprite.trunk.anchorX, p.sprite.trunk.anchorY, p.sprite.trunk.scale, p.x, p.y, p.scale, p.flip);
+      } else {
+        drawObliqueShadow(p.sprite.shadow, p.sprite.anchorX, p.sprite.anchorY, p.sprite.scale, p.x, p.y, p.scale, p.flip);
+      }
+    }
+    const sledSp = sledHeavy ? Sprites.sledHeavy : Sprites.sledLight;
+    drawContactAO(sled.x, sled.y, 34, 12);
+    drawContactAO(player.x, player.y, 24, 9);
+    drawObliqueShadow(sledSp.shadow, sledSp.anchorX, sledSp.anchorY, sledSp.scale, sled.x, sled.y, 1.0, sled.facing);
+    const ps = playerRig.renderShadow(player, t, currentMood.shadowRgb);
+    drawObliqueShadow(ps.canvas, ps.anchorX, ps.anchorY, 1.0, player.x, player.y, 1.0, 1);
+    if (activePet && typeof activePet.renderShadow === 'function') {
+      const petSh = activePet.renderShadow(t, currentMood.shadowRgb);
+      drawObliqueShadow(petSh.sb.canvas, petSh.sb.anchorX, petSh.sb.anchorY, 1.0, petSh.x, petSh.y, 1.0, 1);
+    }
+    ctx.restore();
+
+    if (!sledRide.active) {
+      ctx.save();
+      ctx.strokeStyle = '#5f402d'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath();
+      const rx1 = playerRig.ropeAnchorX, ry1 = playerRig.ropeAnchorY;
+      const rx2 = sled.x + sled.facing * 26, ry2 = sled.y - 12;
+      ctx.moveTo(rx1, ry1); ctx.quadraticCurveTo((rx1 + rx2) * 0.5, (ry1 + ry2) * 0.5 + 14, rx2, ry2);
+      ctx.stroke(); ctx.restore();
+    }
+
+    // LAYER 5：Y 轴排序渲染景物、弹性剪切树冠、动态半埋积雪与主角
+    const renderList = [];
+    for (let i = 0; i < visibleProps.length; i++) renderList.push({ y: visibleProps[i].y, type: 'static', data: visibleProps[i] });
+    for (let i = 0; i < curScene.droppedItems.length; i++) renderList.push({ y: curScene.droppedItems[i].y, type: 'drop', data: curScene.droppedItems[i] });
+    renderList.push({ y: sled.y, type: 'sled' });
+    renderList.push({ y: player.y, type: 'player' });
+    if (activePet && typeof activePet.draw === 'function') renderList.push({ y: activePet.y, type: 'pet' });
+    renderList.sort((a, b) => a.y - b.y);
+
+    const hideBirch = !!(Harvest && Harvest.hidesHeroBirch());
+    const hidePlayerGround = !!(Harvest && Harvest.hidesGroundPlayer());
+    for (let i = 0; i < renderList.length; i++) {
+      const item = renderList[i];
+      if (item.type === 'static') {
+        const p = item.data;
+        if (hideBirch && p === curScene.heroBirchProp) continue;
+        let shear = 0;
+        if (p.swayAmp) {
+          const wave = 0.5 + 0.5 * Math.sin((p.x - weather.gustWaveX) * 0.0058);
+          const windBend = (weather.blizzard * 0.032 + weather.gust * (0.048 + wave * 0.042));
+          const flutter = Math.sin(t * (1.8 + weather.gust * 1.4) + p.swayPhase) * (p.swayAmp * (0.65 + weather.gust * 0.9));
+          shear = -(windBend + flutter);
+        }
+        // 树冠厚雪压弯：挂雪越重树冠越微微下沉压宽，敲落或晴天消雪后恢复挺拔！
+        const weightDroop = p.isTree ? Math.max(0, (p.snowLoad - 0.30) / 0.70) * 0.11 : 0;
+        const treeBounce = p.bounceOff - weightDroop;
+        if (p.kind === 'birch') {
+          drawSpriteSheared(p.sprite.trunk, p.x, p.y, p.scale, p.flip, shear * 0.35, p.bounceOff * 0.5 - weightDroop * 0.35, 1.0);
+          drawSpriteSheared(p.sprite.canopy, p.x, p.y, p.scale, p.flip, shear, treeBounce, p.canopyAlpha);
+        } else {
+          drawSpriteSheared(p.sprite, p.x, p.y, p.scale, p.flip, shear, treeBounce, p.bodyAlpha);
+        }
+        if (p.isTree) SnowPhysics.drawTreeSnowCapOverlay(ctx, p, shear, weightDroop);
+        if (p.buryable) {
+          const dHere = curScene.snowField.sampleDepth(p.x, p.y);
+          SnowPhysics.drawDynamicBurialMound(ctx, p.x, p.y, p.buryRadius, dHere);
+        }
+      } else if (item.type === 'drop') {
+        const di = item.data;
+        const bob = Math.sin(t * 4.5 + di.bobPhase) * 2.5;
+        drawSpriteSheared(Sprites.pineConeDrop, di.x, di.y + bob, 1.0, 1, 0, 0, 1.0);
+      } else if (item.type === 'sled') {
+        if (!sledRide.active) drawSpriteSheared(sledSp, sled.x, sled.y, 1.0, sled.facing, 0, 0, 1.0);
+      } else if (item.type === 'player') {
+        if (hidePlayerGround) continue;
+        if (sledRide.active) {
+          drawSpriteSheared(sledSp, player.x, player.y + 4, 1.04, sled.facing, 0, 0, 1.0);
+          ctx.save(); ctx.translate(0, -14); playerRig.draw(ctx, player, t, 0); ctx.restore();
+        } else {
+          const subPx = Math.max(0, (player.snowDepthHere - 0.38) / 0.62) * 16.5;
+          playerRig.draw(ctx, player, t, subPx);
+        }
+      } else if (item.type === 'pet') {
+        activePet.draw(ctx, t);
+      }
+    }
+
+    if (Harvest && Harvest.isActive()) {
+      Harvest.drawForegroundLayer(ctx, t, Sprites, playerRig, player);
+    }
+
+    for (let i = 0; i < fallingClumps.length; i++) {
+      const cl = fallingClumps[i];
+      ctx.save();
+      ctx.fillStyle = '#c4daf0';
+      ctx.beginPath(); ctx.ellipse(cl.x, cl.y + 3, cl.r, cl.r * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fffdf9';
+      ctx.beginPath(); ctx.ellipse(cl.x - 1, cl.y, cl.r * 0.92, cl.r * 0.68, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    if (curScene.def.cabinPos && curScene.cabinProp) {
+      const cp = curScene.def.cabinPos;
+      smokePuffs.forEach(sp => {
+        const a = sp.age;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(a * Math.PI) * 0.56 * curScene.cabinProp.bodyAlpha;
+        ctx.fillStyle = '#fffaf2';
+        ctx.beginPath(); ctx.arc(cp.x + 64 + a * 78 + Math.sin(t * 1.4 + a * 6) * 8, cp.y - 196 - a * 135, 10 + a * 26, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(164, 188, 218, 0.48)'; ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.restore();
+      });
+    }
+    breathPuffs.forEach(b => {
+      const sz = b.size || 1.0;
+      ctx.save(); ctx.globalAlpha = (1 - b.age) * 0.58; ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(b.x, b.y, (4 + b.age * 9) * sz, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    });
+    snowDigPuffs.forEach(p => {
+      ctx.save(); ctx.globalAlpha = 1 - p.age; ctx.fillStyle = '#fffdf8'; ctx.strokeStyle = '#92b0d4'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    });
+    branchSnowPuffs.forEach(bp => {
+      const u = bp.age / bp.life;
+      ctx.save(); ctx.globalAlpha = Math.sin(u * Math.PI) * 0.85; ctx.fillStyle = '#fffdf9';
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, bp.r * (1 - u * 0.35), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    });
+    warmthMotes.forEach(wm => {
+      ctx.save(); ctx.globalAlpha = Math.sin(wm.age * Math.PI) * 0.78; ctx.fillStyle = '#ffd57e';
+      ctx.beginPath(); ctx.arc(wm.x, wm.y, 2.6 + (1 - wm.age) * 1.4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    });
+    steamPuffs.forEach(st => {
+      const u = st.age / st.life;
+      ctx.save();
+      ctx.globalAlpha = Math.sin(u * Math.PI) * 0.42;
+      ctx.fillStyle = '#f2fbfc';
+      ctx.beginPath(); ctx.arc(st.x, st.y, st.r * (0.7 + u * 0.9), 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+
+    // 无字环境悬浮星芒指示标（替代文字气泡，配合右下角圆形图形动作键）
+    if (currentContextPrompt) {
+      const cp = currentContextPrompt;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 5.2);
+      const hy = cp.y + Math.sin(t * 4.2) * 4.5;
+      ctx.save();
+      const glow = ctx.createRadialGradient(cp.x, hy, 4, cp.x, hy, 32 + pulse * 10);
+      glow.addColorStop(0, 'rgba(255, 226, 138, 0.65)');
+      glow.addColorStop(1, 'rgba(255, 226, 138, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(cp.x, hy, 32 + pulse * 10, 0, Math.PI * 2); ctx.fill();
+
+      const rx = 8.5 + pulse * 1.6, ry = 12 + pulse * 2.2;
+      ctx.fillStyle = '#fff6d8';
+      ctx.strokeStyle = '#533221';
+      ctx.lineWidth = 2.6;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cp.x, hy - ry);
+      ctx.quadraticCurveTo(cp.x + rx * 0.35, hy - ry * 0.25, cp.x + rx, hy);
+      ctx.quadraticCurveTo(cp.x + rx * 0.35, hy + ry * 0.25, cp.x, hy + ry);
+      ctx.quadraticCurveTo(cp.x - rx * 0.35, hy + ry * 0.25, cp.x - rx, hy);
+      ctx.quadraticCurveTo(cp.x - rx * 0.35, hy - ry * 0.25, cp.x, hy - ry);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 暖光灯塔（主角提灯 + 上阶木屋窗光 + 下阶地窨子炉火微光）
+    const beacon = weather.blizzard * 0.34;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const lRad = 88 + weather.blizzard * 34;
+    ctx.globalAlpha = Math.min(0.92, currentMood.lanternAlpha + beacon);
+    ctx.drawImage(Sprites.warmGlowDisk, playerRig.lanternWorldX - lRad, playerRig.lanternWorldY - lRad, lRad * 2, lRad * 2);
+    if (curScene.def.cabinPos && curScene.cabinProp) {
+      const cp = curScene.def.cabinPos;
+      const cRad = 158 + weather.blizzard * 46;
+      ctx.globalAlpha = Math.min(0.95, currentMood.lanternAlpha + 0.16 + beacon) * curScene.cabinProp.bodyAlpha;
+      ctx.drawImage(Sprites.warmGlowDisk, cp.x - 38 - cRad, cp.y - 68 - cRad, cRad * 2, cRad * 2);
+    }
+    if (curScene.def.dugoutPos && curScene.dugoutProp) {
+      const dp = curScene.def.dugoutPos;
+      const dRad = 118 + weather.blizzard * 36;
+      ctx.globalAlpha = Math.min(0.82, currentMood.lanternAlpha + 0.08 + beacon) * curScene.dugoutProp.bodyAlpha;
+      ctx.drawImage(Sprites.warmGlowDisk, dp.x - 10 - dRad, dp.y - 26 - dRad, dRad * 2, dRad * 2);
+    }
+    if (curScene.def.hotSpring) {
+      const hs = curScene.def.hotSpring;
+      const hRad = 152 + weather.blizzard * 40;
+      ctx.globalAlpha = Math.min(0.68, currentMood.lanternAlpha + 0.10 + beacon * 0.8);
+      ctx.drawImage(Sprites.warmGlowDisk, hs.x - hRad, hs.y - hRad, hRad * 2, hRad * 2);
+    }
+    ctx.restore();
+
+    ctx.restore(); // 退出世界相机变换
+
+    // LAYER 6：屏幕空间气候反馈
+    if (weather.blizzard > 0.06 || weather.gust > 0.24) {
+      const sStr = Math.min(1, weather.blizzard * 0.92 + weather.gust * 0.55);
+      const nSt = Math.floor(driftStreaks.length * sStr);
+      ctx.save(); ctx.lineCap = 'round';
+      for (let i = 0; i < nSt; i++) {
+        const ds = driftStreaks[i];
+        const a = ds.alpha * sStr;
+        const g = ctx.createLinearGradient(ds.x, ds.y, ds.x + ds.len, ds.y - ds.len * 0.14);
+        g.addColorStop(0, 'rgba(242,249,255,0)'); g.addColorStop(0.45, `rgba(246,251,255,${a})`); g.addColorStop(1, 'rgba(242,249,255,0)');
+        ctx.strokeStyle = g; ctx.lineWidth = ds.thickness * (1 + weather.gust * 0.4);
+        ctx.beginPath(); ctx.moveTo(ds.x, ds.y); ctx.lineTo(ds.x + ds.len, ds.y - ds.len * 0.14); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (snowDensity > 0.02) {
+      const count = Math.floor(flakes.length * Math.min(1, snowDensity * 0.54));
+      ctx.save();
+      for (let i = 0; i < count; i++) {
+        const f = flakes[i];
+        ctx.globalAlpha = f.layer ? 0.88 : 0.64;
+        ctx.fillStyle = '#fffdf8';
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+        if (f.layer) { ctx.strokeStyle = 'rgba(154, 184, 218, 0.45)'; ctx.lineWidth = 1.2; ctx.stroke(); }
+      }
+      ctx.restore();
+    }
+
+    if (currentMood.overlay !== 'rgba(255, 255, 255, 0)') {
+      ctx.fillStyle = currentMood.overlay; ctx.fillRect(0, 0, viewW, viewH);
+    }
+    if (weather.blizzard > 0.02) {
+      ctx.fillStyle = `rgba(92, 118, 152, ${weather.blizzard * 0.22 * (1 - player.shelterRatio * 0.35)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+
+    const frostV = Math.max(0, Math.min(1, (0.86 - player.warmth) / 0.86));
+    if (frostV > 0.015) {
+      ctx.save();
+      ctx.globalAlpha = frostV * frostV * (3 - 2 * frostV) * 0.90;
+      ctx.drawImage(frostCornerCanvas, 0, 0, viewW, viewH);
+      ctx.restore();
+    }
+
+    if (!titleMode && !(Harvest && Harvest.isActive())) drawSketchMiniMap();
+
+    // 移动端触控半透明手绘浮动虚拟摇杆（松手自动隐身，零界面杂音）
+    if (!titleMode && vJoy.active && !(Harvest && Harvest.isActive())) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(250, 242, 226, 0.22)';
+      ctx.strokeStyle = 'rgba(255, 240, 210, 0.62)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(vJoy.originX, vJoy.originY, vJoy.maxR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(72, 48, 34, 0.32)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.arc(vJoy.originX, vJoy.originY, vJoy.maxR - 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(244, 174, 82, 0.84)';
+      ctx.strokeStyle = '#3b261d';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(vJoy.curX, vJoy.curY, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 248, 224, 0.65)';
+      ctx.beginPath(); ctx.arc(vJoy.curX - 5, vJoy.curY - 5, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    if (transition.alpha > 0.005) {
+      ctx.fillStyle = `rgba(226, 238, 250, ${transition.alpha})`;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt, now * 0.001);
+    render(now * 0.001);
+  }
+
+  requestAnimationFrame(loop);
+})(window.Changbai2D);
