@@ -1172,6 +1172,12 @@ window.Changbai2D = window.Changbai2D || {};
     curve(ctx, [[95, 116], [160, 112], [220, 124]], '#472c20', 3.4);
     curve(ctx, [[210, 138], [280, 146]], '#472c20', 3.0);
     ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(46, 92);
+    ctx.quadraticCurveTo(188, 72, 356, 118);
+    ctx.lineTo(346, 166);
+    ctx.quadraticCurveTo(184, 134, 42, 152);
+    ctx.closePath();
     stroke(ctx, INK, 5.4);
 
     // 左侧翘起的老树盘根
@@ -1311,6 +1317,11 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.fillStyle = SNOW_HI;
       ctx.beginPath(); ctx.ellipse(rx - 2, ry - rh * 0.89, rw * 0.74, rh * 0.25, -0.05, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(rx - rw, ry);
+      ctx.quadraticCurveTo(rx - rw * 0.9, ry - rh * 0.95, rx - rw * 0.1, ry - rh);
+      ctx.quadraticCurveTo(rx + rw * 0.85, ry - rh * 0.9, rx + rw, ry);
+      ctx.closePath();
       stroke(ctx, INK, 4.8);
       ctx.restore();
     }
@@ -1629,77 +1640,140 @@ window.Changbai2D = window.Changbai2D || {};
     return packed;
   }
 
-  // 16. 高海拔黑玄武岩乱石堆（尖锐棱角火山熔岩块 + 缝隙风积雪 + 灰绿高山地衣）
+  // 16. 高海拔黑玄武岩乱石堆（多面体熔岩块面 + 岩理皴擦 + 高山地衣 + 嵌缝锯齿霜雪 + 伴生碎石）
   function buildBasaltScree(variant) {
     const rng = seededRng(2140 + variant * 59);
-    const W = 280, H = 190;
+    const W = 300, H = 200;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d');
     const baseY = H - 24;
 
-    function drawAngularSlab(pts, fillMain, fillDark, withSnow) {
+    function drawFacetedRock(poly, topRidge, litCol, midCol, darkCol, snowDepth) {
       ctx.save();
       ctx.beginPath();
-      pts.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      poly.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
       ctx.closePath();
-      ctx.fillStyle = fillMain;
+      ctx.fillStyle = midCol;
       ctx.fill();
+
       ctx.save();
       ctx.clip();
-      // 硬朗冷暗切面
-      const cx = pts.reduce((a, b) => a + b[0], 0) / pts.length;
-      ctx.fillStyle = fillDark;
-      ctx.fillRect(cx + 2, 0, W, H);
-      // 顶棱霜雪自然贴合岩石轮廓（彻底修复悬空椭圆白边）
-      if (withSnow) {
-        const minY = Math.min(...pts.map(p => p[1]));
-        const xs = pts.map(p => p[0]);
-        const spanW = (Math.max(...xs) - Math.min(...xs)) * 0.56;
-        ctx.fillStyle = SNOW_EDGE;
+
+      // 1) 左侧/顶坡受光冷灰岩面
+      ctx.fillStyle = litCol;
+      ctx.beginPath();
+      ctx.moveTo(poly[0][0] - 10, poly[0][1]);
+      poly.forEach(([x, y]) => { if (y <= topRidge[1] + 28) ctx.lineTo(x, y); });
+      ctx.lineTo(topRidge[0], topRidge[1] + 24);
+      ctx.lineTo(poly[0][0] + 18, poly[0][1]);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2) 右侧背阴深玄武岩切面（沿脊线自然转折，非一刀切垂直矩形）
+      ctx.fillStyle = darkCol;
+      ctx.beginPath();
+      ctx.moveTo(topRidge[0], topRidge[1] - 6);
+      ctx.lineTo(W, topRidge[1] - 6);
+      ctx.lineTo(W, H);
+      ctx.lineTo(topRidge[0] - 10, H);
+      ctx.quadraticCurveTo(topRidge[0] + 6, (topRidge[1] + baseY) * 0.5, topRidge[0], topRidge[1] - 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3) 火山玄武岩气孔与层理暗纹
+      ctx.strokeStyle = 'rgba(22, 26, 36, 0.48)';
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 4; k++) {
+        const lx = topRidge[0] - 26 + k * 15;
+        const ly = topRidge[1] + 18 + k * 9;
         ctx.beginPath();
-        ctx.moveTo(cx - spanW - 14, minY - 10);
-        ctx.lineTo(cx + spanW + 14, minY - 10);
-        ctx.lineTo(cx + spanW + 14, minY + 28);
-        ctx.quadraticCurveTo(cx + spanW * 0.3, minY + 38, cx, minY + 26);
-        ctx.quadraticCurveTo(cx - spanW * 0.35, minY + 36, cx - spanW - 14, minY + 26);
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx + 14 + (k % 2) * 8, ly + 5);
+        ctx.stroke();
+      }
+
+      // 4) 嵌进岩石顶棱凹槽的锯齿状手绘积雪（自然不规则，绝非光滑椭圆帽！）
+      if (snowDepth > 0) {
+        const minY = Math.min(...poly.map(p => p[1]));
+        const xs = poly.map(p => p[0]);
+        const x0 = Math.min(...xs) - 8, x1 = Math.max(...xs) + 8;
+        const bot = minY + snowDepth;
+        ctx.beginPath();
+        ctx.moveTo(x0, minY - 12);
+        ctx.lineTo(x1, minY - 12);
+        ctx.lineTo(x1, bot - 4);
+        const steps = 6;
+        for (let s = steps; s >= 0; s--) {
+          const sx = x0 + ((x1 - x0) * s) / steps;
+          const jag = (s % 2 === 0 ? 7 : -5) + (rng() - 0.5) * 5;
+          ctx.lineTo(sx, bot + jag);
+        }
         ctx.closePath();
+        ctx.fillStyle = SNOW_EDGE;
         ctx.fill();
         ctx.save();
-        ctx.translate(-2, -7);
+        ctx.translate(-2, -6);
         ctx.fillStyle = SNOW_HI;
         ctx.fill();
         ctx.restore();
+        stroke(ctx, SNOW_LINE, 2.2);
       }
+
       ctx.restore();
-      stroke(ctx, INK, 5.0);
+
+      // 重描岩石外轮廓 + 内部主岩脊线
+      ctx.beginPath();
+      poly.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.closePath();
+      stroke(ctx, INK, 4.4);
+
+      ctx.strokeStyle = 'rgba(26, 30, 40, 0.65)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(topRidge[0], topRidge[1] + 3);
+      ctx.lineTo(topRidge[0] - 8, baseY - 6);
+      ctx.stroke();
+
       ctx.restore();
     }
 
     if (variant === 0) {
-      drawAngularSlab([[42, baseY], [34, 92], [84, 52], [154, 44], [192, 88], [182, baseY]], '#525d72', '#374052', true);
-      drawAngularSlab([[150, baseY + 2], [164, 102], [218, 86], [248, 122], [236, baseY + 2]], '#465064', '#2f3747', true);
-      drawAngularSlab([[18, baseY + 3], [28, 126], [76, 118], [94, baseY + 3]], '#5d697f', '#3f495c', false);
+      drawFacetedRock([[46, baseY], [38, 102], [74, 64], [134, 48], [176, 74], [192, 114], [182, baseY]], [126, 52], '#6c7a92', '#4f5b70', '#323b4d', 22);
+      drawFacetedRock([[154, baseY + 2], [164, 108], [206, 86], [244, 102], [254, 134], [240, baseY + 2]], [208, 88], '#616f86', '#455064', '#2b3343', 16);
+      drawFacetedRock([[20, baseY + 3], [28, 130], [64, 118], [92, 132], [96, baseY + 3]], [62, 120], '#73829a', '#556278', '#384152', 0);
     } else {
-      drawAngularSlab([[74, baseY], [68, 78], [134, 38], [202, 62], [222, 114], [208, baseY]], '#4d586c', '#333b4c', true);
-      drawAngularSlab([[26, baseY + 2], [38, 106], [88, 92], [116, baseY + 2]], '#5a667c', '#3d4759', true);
-      drawAngularSlab([[188, baseY + 3], [204, 126], [250, 120], [260, baseY + 3]], '#444e60', '#2c3444', false);
+      drawFacetedRock([[78, baseY], [70, 86], [122, 42], [178, 52], [218, 94], [208, baseY]], [136, 44], '#68768e', '#4b576c', '#2f3748', 24);
+      drawFacetedRock([[28, baseY + 2], [38, 110], [82, 92], [114, 112], [116, baseY + 2]], [80, 94], '#707f96', '#525f74', '#353e50', 15);
+      drawFacetedRock([[190, baseY + 3], [202, 128], [242, 116], [268, 134], [260, baseY + 3]], [238, 118], '#5e6b82', '#434d60', '#29303f', 0);
     }
 
-    // 几块散落高山地衣斑点（橄榄淡绿，长白山苔原岩石特征）
-    for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = 'rgba(136, 168, 122, 0.52)';
-      ctx.beginPath();
-      ctx.ellipse(88 + i * 28 + (rng() - 0.5) * 14, baseY - 26 - (i % 2) * 20, 7.5, 4.5, rng(), 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // 高山苔原黄绿/暖赭地衣丛（紧贴岩面）
+    [
+      [96, baseY - 34, 9, 5, '#8ca87a'],
+      [114, baseY - 22, 7, 4, '#a69862'],
+      [172, baseY - 28, 8, 4.5, '#7e9c72']
+    ].forEach(([lx, ly, rx, ry, col]) => {
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(lx, ly, rx, ry, 0.2, 0, Math.PI * 2); ctx.fill();
+    });
 
-    // 石脚迎风雪堆
-    ctx.fillStyle = SNOW_HI;
-    ctx.beginPath(); ctx.ellipse(140, baseY + 4, 104, 12, 0, Math.PI, Math.PI * 2); ctx.fill();
-    stroke(ctx, SNOW_LINE, 3.0);
+    // 脚下散落的 4 颗伴生碎石子（增强岩石群落自然感）
+    [
+      [26, baseY + 4, 10, 6],
+      [134, baseY + 5, 13, 7],
+      [258, baseY + 4, 11, 6],
+      [176, baseY + 6, 8, 5]
+    ].forEach(([px, py, rx, ry]) => {
+      ctx.fillStyle = '#4c576b'; ctx.strokeStyle = INK; ctx.lineWidth = 3.0;
+      ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = SNOW_HI;
+      ctx.beginPath(); ctx.ellipse(px - 1, py - 2.5, rx * 0.65, ry * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    });
 
-    return packSprite('黑玄武岩乱石堆 #' + (variant + 1), c, 140, baseY, 0.48);
+    drawSoftBaseSnowCollar(ctx, 146, baseY + 3, 108, 13);
+    return packSprite('黑玄武岩乱石堆 #' + (variant + 1), c, 146, baseY, 0.48);
   }
 
   // 17. 北岭望雪石堆敖包（山巅远眺天池地标：叠放火山石 + 顶雪 + 迎风红布条）
@@ -2033,6 +2107,22 @@ window.Changbai2D = window.Changbai2D || {};
       g.closePath();
     }
 
+    function traceSpireOutline(g, col) {
+      const bx = cx + col.ox;
+      const hw = col.w * 0.5;
+      const topX = bx + col.lean;
+      const topY = baseY - col.h;
+      const midY = baseY - col.h * 0.54;
+      g.beginPath();
+      g.moveTo(bx - hw * 1.10, baseY - 2);
+      g.lineTo(bx - hw * 0.92 + col.lean * 0.35, midY);
+      g.lineTo(topX - hw * 0.56, topY + 26);
+      g.lineTo(topX, topY);
+      g.lineTo(topX + hw * 0.58, topY + 22);
+      g.lineTo(bx + hw * 0.96 + col.lean * 0.35, midY + 12);
+      g.lineTo(bx + hw * 1.12, baseY - 2);
+    }
+
     function paintSpireSnow(g, col, thickness, heavy) {
       const bx = cx + col.ox;
       const hw = col.w * 0.5;
@@ -2067,7 +2157,7 @@ window.Changbai2D = window.Changbai2D || {};
       }
       g.restore();
 
-      traceSpire(g, col);
+      traceSpireOutline(g, col);
       stroke(g, INK, 4.8);
     }
 
@@ -2126,7 +2216,22 @@ window.Changbai2D = window.Changbai2D || {};
       paintSpireSnow(hCtx, col, 0.92, true);
     });
 
-    drawSoftBaseSnowCollar(ctx, cx, baseY, 74, 15);
+    // 浮石柱脚伴生玄武岩碎石墩（打破岩柱与雪地垂直相交的生硬感）
+    [
+      [cx - 66, baseY - 4, 24, 16, '#485366'],
+      [cx + 68, baseY - 3, 26, 17, '#3c4658'],
+      [cx - 28, baseY - 2, 20, 13, '#546075'],
+      [cx + 32, baseY - 2, 18, 12, '#434e62']
+    ].forEach(([bx, by, rx, ry, col]) => {
+      ctx.fillStyle = col; ctx.strokeStyle = INK; ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.ellipse(bx, by, rx, ry, 0, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = SNOW_HI;
+      ctx.beginPath(); ctx.ellipse(bx - 2, by - ry * 0.65, rx * 0.62, ry * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    });
+
+    drawSoftBaseSnowCollar(ctx, cx, baseY + 2, 86, 16);
+    drawSoftBaseSnowCollar(mCtx, cx, baseY + 2, 88, 16);
+    drawSoftBaseSnowCollar(hCtx, cx, baseY + 2, 92, 18);
 
     const preview = document.createElement('canvas');
     preview.width = W; preview.height = H;

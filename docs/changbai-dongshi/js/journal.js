@@ -145,7 +145,7 @@ window.Changbai2D = window.Changbai2D || {};
     { key: 'ginseng',     title: '老山参',   iconType: 'ginseng',  zones: ['①'],                cue: 'dig',   shortTip: '① 红松深谷 · 拨冻土拉红绳',     matchIds: ['ginseng_perfect', 'ginseng_good', 'ginseng_broken'] },
     { key: 'chaga',       title: '桦树茸',   iconType: 'chaga',    zones: ['①'],                cue: 'climb', shortTip: '① 上阶白桦 · 架梯杠杆撬茸',     matchIds: ['chaga_perfect', 'chaga_cracked'] },
     { key: 'pinecone',    title: '红松塔',   iconType: 'pinecone', zones: ['①'],                cue: 'tap',   shortTip: '① 红松林梢 · 敲树干震落',       matchIds: ['pine_cone'] },
-    { key: 'jade',        title: '松花玉',   iconType: 'jade',     zones: ['①', '②', '③', '④'], cue: 'chip',  shortTip: '四幕岩冰 · 敲冰缝晶心',         matchIds: ['songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked'] },
+    { key: 'jade',        title: '松花玉',   iconType: 'jade',     zones: ['①', '②', '③', '④'], cue: 'chip',  shortTip: '四幕岩冰 · 瀑雾虹光/顺水捞玉',   matchIds: ['rainbow_songhua_jade', 'tianchi_drift_jade', 'songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked'] },
     { key: 'obsidian',    title: '黑曜岩',   iconType: 'obsidian', zones: ['③', '④'],           cue: 'wind',  shortTip: '③④ 风口 · 暴雪吹薄显露',        matchIds: ['obsidian_top', 'volcanic_obsidian', 'obsidian_cracked'] },
     { key: 'fish',        title: '冷水冰鱼', iconType: 'fish',     zones: ['①', '②'],           cue: 'fish',  shortTip: '①② 冻冰湾 · 凿窟观黑漂提竿',    matchIds: ['river_jade_fish', 'lenok_fish', 'ice_dace'] },
     { key: 'sunken_jade', title: '湖底沉玉', iconType: 'jade',     zones: ['②'],                cue: 'fish',  shortTip: '② 冰封木船 · 船尾深湖偶获',     matchIds: ['sunken_lake_jade'] },
@@ -157,7 +157,7 @@ window.Changbai2D = window.Changbai2D || {};
   ];
 
   const QUALITY_RANK = {
-    ginseng_perfect: 3, chaga_perfect: 3, songhua_jade_top: 3, obsidian_top: 3,
+    ginseng_perfect: 3, chaga_perfect: 3, rainbow_songhua_jade: 3, tianchi_drift_jade: 3, songhua_jade_top: 3, obsidian_top: 3,
     sunken_lake_jade: 3, river_jade_fish: 3, linden_snow_honey: 3, winter_antler: 3,
     brass_pipe: 3, hot_spring_sulfur_top: 3,
     ginseng_good: 2, lenok_fish: 2, ancient_coins: 2, wild_winter_honey: 2,
@@ -317,9 +317,15 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.fillStyle = '#fffdf8';
       ctx.beginPath(); ctx.moveTo(tx, ty - 24); ctx.lineTo(tx + 4.5, ty - 12); ctx.lineTo(tx - 4.5, ty - 12); ctx.closePath(); ctx.fill();
     });
-    [[378, 166], [422, 166]].forEach(([rx, ry]) => {
-      ctx.fillStyle = '#d4ecfc'; ctx.strokeStyle = '#5f84ab'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(rx, ry - 10, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    [[376, 168], [424, 166]].forEach(([rx, ry]) => {
+      ctx.strokeStyle = '#6c4d3a'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx, ry - 9); ctx.stroke();
+      ctx.fillStyle = '#dff2ff'; ctx.strokeStyle = '#5f84ab'; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(rx - 4, ry - 11, 5.2, 0, Math.PI * 2);
+      ctx.arc(rx + 4, ry - 11, 5.2, 0, Math.PI * 2);
+      ctx.arc(rx, ry - 15, 6.0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     });
     [[518, 126, 26], [546, 118, 32], [588, 114, 28], [616, 112, 24]].forEach(([px, py, ph]) => {
       ctx.fillStyle = '#4f5a6e'; ctx.strokeStyle = '#2d2630'; ctx.lineWidth = 1.5;

@@ -154,6 +154,7 @@ window.Changbai2D = window.Changbai2D || {};
       sideSign: 1,           // +1 面朝右, -1 面朝左
       stridePhase: 0,
       moveBlend: 0,          // 0=待机, 1=满速行走
+      sprintBlend: 0,        // 0=常速, 1=冲刺加速
       leanAngle: 0,          // 满载前倾角
       bodyBob: 0,
       headLagY: 0,
@@ -219,7 +220,7 @@ window.Changbai2D = window.Changbai2D || {};
         const nearHandY = bodyY - 21.5 + tapDip * 0.42;
         const stickTilt = -s * (0.20 + armSwing * 0.016 - tapDip * 0.012);
         const topDist = 48;
-        collarX = -s * 8; collarY = bodyY - 40;
+        collarX = -s * 3.2; collarY = bodyY - 40.5;
         stickTopX = nearHandX + Math.sin(stickTilt) * topDist;
         stickTopY = nearHandY - Math.cos(stickTilt) * topDist;
         lanternHandX = s * 18.5 + s * armSwing * 0.58;
@@ -242,13 +243,15 @@ window.Changbai2D = window.Changbai2D || {};
       const maxSpd = env.sledHeavy ? 150 : 200;
       const targetBlend = clamp(spd / (maxSpd * 0.72), 0, 1);
       rig.moveBlend = lerp(rig.moveBlend, targetBlend, Math.min(1, dt * 11));
+      const targetSprint = clamp(env.sprint || 0, 0, 1) * rig.moveBlend;
+      rig.sprintBlend = lerp(rig.sprintBlend, targetSprint, Math.min(1, dt * 10));
 
-      // 1) 三向朝向判定（带迟滞防斜向抖动）
+      // 1) 三向朝向判定（宽迟滞区间，斜向下/斜向上行走绝不抖动切换朝向）
       if (spd > 14) {
         const ax = Math.abs(p.vx);
         const ay = Math.abs(p.vy);
-        if (ax > 10) rig.sideSign = p.vx > 0 ? 1 : -1;
-        const bias = rig.dir === 'side' ? 0.85 : 1.18;
+        if (ax > 12) rig.sideSign = p.vx > 0 ? 1 : -1;
+        const bias = rig.dir === 'side' ? 0.72 : 1.35;
         if (ax > ay * bias) {
           rig.dir = 'side';
         } else {
@@ -259,34 +262,38 @@ window.Changbai2D = window.Changbai2D || {};
         rig.idleTime += dt;
       }
 
-      // 2) 迈步相位（满载略稳重，冰面步频稍缓）
+      // 2) 迈步相位（满载略稳重，冰面步频稍缓，冲刺时步频轻快但不高频抽动）
       const freqScale = (env.sledHeavy ? 0.88 : 1.0) * (env.onIce ? 0.80 : 1.0);
       if (spd > 8) {
-        rig.stridePhase += (spd * 0.058 * freqScale) * dt * 1.0;
+        const effSpd = Math.min(spd, maxSpd) + Math.max(0, spd - maxSpd) * 0.56;
+        rig.stridePhase += (effSpd * 0.052 * freqScale) * dt;
       } else {
-        // 待机时平滑把脚步相位归位到自然站姿（cos≈0 或 sin≈0）
         const restTarget = Math.round(rig.stridePhase / Math.PI) * Math.PI;
         rig.stridePhase = lerp(rig.stridePhase, restTarget, Math.min(1, dt * 6));
       }
 
-      // 3) 躯干上下弹跳 + 头部弹簧滞后（Q 版软萌感核心）
-      const walkBob = Math.abs(Math.sin(rig.stridePhase)) * (env.sledHeavy ? 3.2 : 4.4) * rig.moveBlend;
-      const idleBreath = Math.sin(t * 2.4) * 1.1 * (1 - rig.moveBlend);
+      // 3) 平滑无尖点上下起伏（用 C1 连续余弦波取代带尖角的 |sin|，彻底消除向下走高频抖动感）
+      const smoothStepWave = (1 - Math.cos(rig.stridePhase * 2)) * 0.5;
+      const walkBob = smoothStepWave * (env.sledHeavy ? 1.8 : 2.3) * rig.moveBlend;
+      const idleBreath = Math.sin(t * 2.2) * 0.9 * (1 - rig.moveBlend);
       rig.bodyBob = walkBob + idleBreath;
 
-      const headForce = (rig.bodyBob - rig.headLagY) * 115 - rig.headLagVel * 14;
+      const headForce = (rig.bodyBob - rig.headLagY) * 76 - rig.headLagVel * 15;
       rig.headLagVel += headForce * dt;
       rig.headLagY += rig.headLagVel * dt;
 
-      // 4) 重载前倾与步伐微晃
+      // 4) 挺拔自然体态（上坡/逆风/冲刺/负重全部汇入稳态 targetLean 并严格限幅，60Hz/144Hz 绝不累加失控前扑！）
       let targetLean = 0;
       if (rig.dir === 'side') {
-        targetLean = rig.sideSign * (env.sledHeavy ? 0.17 : 0.065) * rig.moveBlend;
+        const slopeAdd = Math.max(0, (env.slopeClimb || 0) - 0.12) * (env.sledHeavy ? 0.045 : 0.028);
+        const windAdd = Math.max(0, (env.headwind || 0) - 0.35) * 0.032;
+        const baseLean = (env.sledHeavy ? 0.048 : 0.016) + rig.sprintBlend * 0.028 + slopeAdd + windAdd;
+        targetLean = clamp(rig.sideSign * baseLean * rig.moveBlend, -0.11, 0.11);
       } else {
-        targetLean = Math.sin(rig.stridePhase) * (env.sledHeavy ? 0.055 : 0.042) * rig.moveBlend;
+        targetLean = 0;
       }
-      rig.leanAngle = lerp(rig.leanAngle, targetLean, Math.min(1, dt * 9));
-      rig.headTilt = lerp(rig.headTilt, -rig.leanAngle * 0.35 + Math.sin(t * 1.9) * 0.02, Math.min(1, dt * 8));
+      rig.leanAngle = clamp(lerp(rig.leanAngle, targetLean, Math.min(1, dt * 10)), -0.11, 0.11);
+      rig.headTilt = lerp(rig.headTilt, -rig.leanAngle * 0.65 + Math.sin(t * 1.8) * 0.014 * (1 - rig.moveBlend), Math.min(1, dt * 8));
 
       // 5) 眨眼与敲棍计时
       if (rig.tapTimer > 0) rig.tapTimer = Math.max(0, rig.tapTimer - dt);
@@ -715,8 +722,8 @@ window.Changbai2D = window.Changbai2D || {};
       const idleRub = (mb < 0.08 && rig.idleTime > rubThreshold && dir === 'front')
         ? Math.sin(t * (rig.chill > 0.45 ? 13.0 : 9.0)) * (rig.chill > 0.45 ? 2.4 : 1.8)
         : 0;
-      const shiverX = (!isShadow && rig.chill > 0.52)
-        ? Math.sin(t * 32.0) * ((rig.chill - 0.52) / 0.48) * (mb < 0.15 ? 1.15 : 0.45)
+      const shiverX = (!isShadow && mb < 0.06 && rig.chill > 0.55)
+        ? Math.sin(t * 26.0) * ((rig.chill - 0.55) / 0.45) * 0.95
         : 0;
 
       // ---- Layer A: 后置物理飘带（正面朝向时围巾/红绳在身后） ----
@@ -726,22 +733,22 @@ window.Changbai2D = window.Changbai2D || {};
       }
 
       // ---- Layer B: 双脚迈步抬脚（独立于躯干前倾，牢牢踩在雪面上） ----
+      const strideGain = 1 + rig.sprintBlend * 0.24;
       if (dir === 'side') {
-        // 3/4 侧面椭圆迈步轨迹：步幅更清晰，远近靴前后分明
-        const farX = Math.cos(phase + Math.PI) * 9.6 * mb;
-        const farLift = Math.max(0, Math.sin(phase + Math.PI)) * 6.6 * mb;
-        const nearX = Math.cos(phase) * 9.6 * mb;
-        const nearLift = Math.max(0, Math.sin(phase)) * 6.6 * mb;
-        drawBoot(ctx, s * farX - s * 1.8, -farLift - 1.2, -s * Math.cos(phase + Math.PI) * 0.24 * mb, s, true);
-        drawBoot(ctx, s * nearX + s * 2.2, -nearLift + 1.0, -s * Math.cos(phase) * 0.24 * mb, s, false);
+        const farX = Math.cos(phase + Math.PI) * 9.2 * strideGain * mb;
+        const farLift = Math.max(0, Math.sin(phase + Math.PI)) * 5.6 * strideGain * mb;
+        const nearX = Math.cos(phase) * 9.2 * strideGain * mb;
+        const nearLift = Math.max(0, Math.sin(phase)) * 5.6 * strideGain * mb;
+        drawBoot(ctx, s * farX - s * 1.6, -farLift - 1.2, -s * Math.cos(phase + Math.PI) * 0.20 * mb, s, true);
+        drawBoot(ctx, s * nearX + s * 2.0, -nearLift + 1.0, -s * Math.cos(phase) * 0.20 * mb, s, false);
       } else {
-        // 正面/背面交替抬腿迈步
-        const leftLift = Math.max(0, Math.sin(phase)) * 7.6 * mb;
-        const rightLift = Math.max(0, Math.sin(phase + Math.PI)) * 7.6 * mb;
-        const leftYOff = Math.cos(phase) * 2.2 * mb;
-        const rightYOff = Math.cos(phase + Math.PI) * 2.2 * mb;
-        drawBoot(ctx, -7.2, leftYOff - leftLift, -0.08 * mb, 1, dir === 'back');
-        drawBoot(ctx, 7.2, rightYOff - rightLift, 0.08 * mb, -1, dir === 'back');
+        // 正面/背面平稳交替迈步（柔和抬脚不穿入衣摆，避免上下抽动感）
+        const leftLift = Math.max(0, Math.sin(phase)) * 4.4 * mb;
+        const rightLift = Math.max(0, Math.sin(phase + Math.PI)) * 4.4 * mb;
+        const leftYOff = Math.cos(phase) * 1.8 * mb;
+        const rightYOff = Math.cos(phase + Math.PI) * 1.8 * mb;
+        drawBoot(ctx, -7.0, leftYOff - leftLift, -0.04 * mb, 1, dir === 'back');
+        drawBoot(ctx, 7.0, rightYOff - rightLift, 0.04 * mb, -1, dir === 'back');
       }
 
       // ---- Layer C: 躯干、手臂、索拨棍、提灯与大头（围绕腰部前倾） ----
@@ -750,7 +757,7 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.rotate(rig.leanAngle);
       ctx.translate(0, 24);
 
-      const armSwing = Math.sin(phase) * 5.6 * mb;
+      const armSwing = Math.sin(phase) * 5.6 * strideGain * mb;
 
       if (dir === 'front') {
         // 右后方索拨棍
@@ -881,13 +888,13 @@ window.Changbai2D = window.Changbai2D || {};
         // 2) 背后自然垂荡的围巾布带
         drawChainRibbon(ctx, rig.scarfChain, originX, originY, 6.2, SCARF_LIGHT, false);
 
-        // 3) 3/4 侧面圆润棉袄躯干（含门襟羊羔绒边与三粒小红盘扣，与正面画风高度统一）
+        // 3) 3/4 侧面挺拔棉袄躯干（背部舒展挺直，消除驼背佝偻感）
         ctx.fillStyle = COAT;
         ctx.beginPath();
-        ctx.moveTo(-s * 10.5, bodyY - 40);
-        ctx.quadraticCurveTo(-s * 16.0, bodyY - 21, -s * 13.5, bodyY - 9);
-        ctx.quadraticCurveTo(0, bodyY - 4, s * 14.8, bodyY - 9);
-        ctx.quadraticCurveTo(s * 16.8, bodyY - 22, s * 11.2, bodyY - 40);
+        ctx.moveTo(-s * 9.8, bodyY - 40);
+        ctx.quadraticCurveTo(-s * 12.6, bodyY - 23, -s * 12.8, bodyY - 9);
+        ctx.quadraticCurveTo(0, bodyY - 4.5, s * 14.4, bodyY - 9);
+        ctx.quadraticCurveTo(s * 15.6, bodyY - 22, s * 10.8, bodyY - 40);
         ctx.closePath();
         ctx.fill();
         if (!isShadow) {

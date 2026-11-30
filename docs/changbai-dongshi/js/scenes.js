@@ -3,7 +3,343 @@ window.Changbai2D = window.Changbai2D || {};
 (function (NS) {
   'use strict';
 
-  const { seededRng } = NS.Noise;
+  const { seededRng, fbm } = NS.Noise;
+  const SNOW_HI = '#fffdf8';
+  const SNOW_EDGE = '#bfd6ee';
+  const SNOW_LINE = '#7f9dc0';
+
+  // 预生成冷压水彩纸纤维肌理瓦片（零外部图片，赋予山体、湖水与雪面绘本厚涂质感）
+  let cachedPaperPatternCanvas = null;
+  function getWatercolorPaperCanvas() {
+    if (cachedPaperPatternCanvas) return cachedPaperPatternCanvas;
+    const pc = document.createElement('canvas');
+    pc.width = 256; pc.height = 256;
+    const pctx = pc.getContext('2d');
+    const img = pctx.createImageData(256, 256);
+    const d = img.data;
+    const rng = seededRng(90421);
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 256; x++) {
+        const idx = (y * 256 + x) * 4;
+        const n1 = fbm(x * 0.06, y * 0.06, 2);
+        const grain = (rng() - 0.5) * 14 + (n1 - 0.5) * 18;
+        const base = Math.max(218, Math.min(255, Math.round(244 + grain)));
+        d[idx]     = Math.min(255, base + 2);
+        d[idx + 1] = base;
+        d[idx + 2] = Math.max(210, base - 4);
+        d[idx + 3] = 255;
+      }
+    }
+    pctx.putImageData(img, 0, 0);
+    cachedPaperPatternCanvas = pc;
+    return pc;
+  }
+
+  // 真正无硬边的椭圆径向渐变（先将坐标系压扁为椭圆比例，确保边缘处 100% 衰减至透明）
+  function fillSoftEllipseGradient(ctx2, cx, cy, rx, ry, rot, stops) {
+    if (rx <= 0 || ry <= 0) return;
+    ctx2.save();
+    ctx2.translate(cx, cy);
+    if (rot) ctx2.rotate(rot);
+    ctx2.scale(1, ry / rx);
+    const g = ctx2.createRadialGradient(0, 0, 0, 0, 0, rx);
+    for (let i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+    ctx2.fillStyle = g;
+    ctx2.beginPath();
+    ctx2.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.restore();
+  }
+
+  // 无描边多层水彩雪山远景天幕（统一 ②冰瀑谷 / ③熔岩峡谷 / ④天池 的宫崎骏绘本水彩美学）
+  function paintWatercolorMountainBackdrop(w, h, opts) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    const skyStops = opts.skyStops || [
+      [0.00, '#5a8fd0'], [0.30, '#8dbce8'], [0.60, '#cbe1f6'], [0.82, '#efe7dc'], [1.00, '#c6d8ea']
+    ];
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    skyStops.forEach(([u, col]) => sky.addColorStop(u, col));
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+
+    // 柔和西照暖金天光
+    const sunX = opts.sunX || 340, sunY = opts.sunY || 115;
+    const sunG = g.createRadialGradient(sunX, sunY, 18, sunX, sunY, 560);
+    sunG.addColorStop(0.0, 'rgba(255, 249, 228, 0.54)');
+    sunG.addColorStop(0.45, 'rgba(255, 239, 206, 0.20)');
+    sunG.addColorStop(1.0, 'rgba(255, 239, 206, 0)');
+    g.fillStyle = sunG;
+    g.fillRect(0, 0, w, h);
+
+    // 柔和晕染高原流云（无硬白椭圆）
+    [[290, 88, 1.05], [880, 66, 1.18], [1440, 84, 1.02]].forEach(([cx, cy, s]) => {
+      [[-68, 8, 92, 22], [0, -6, 118, 30], [72, 6, 86, 20]].forEach(([ox, oy, rx, ry]) => {
+        fillSoftEllipseGradient(g, cx + ox * s, cy + oy * s, rx * s, ry * s, 0, [
+          [0.00, 'rgba(255, 252, 246, 0.34)'],
+          [0.55, 'rgba(255, 250, 242, 0.14)'],
+          [1.00, 'rgba(255, 250, 242, 0)']
+        ]);
+      });
+    });
+
+    const seed = opts.seed || 701;
+    const baseLineY = opts.baseLineY || 310;
+    const peaks = opts.peaks || [
+      [180, 185, 280], [540, 132, 320], [920, 148, 290], [1280, 118, 310], [1620, 165, 280]
+    ];
+
+    // 远层紫蓝空气透视雪山（无描边）
+    g.beginPath();
+    g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 18) {
+      const y = (baseLineY - 68) + Math.sin(x * 0.0042 + seed) * 44 + (fbm(x * 0.006, seed * 0.13, 3) - 0.5) * 56;
+      g.lineTo(x, Math.max(62, y));
+    }
+    g.lineTo(w, h);
+    g.closePath();
+    const farG = g.createLinearGradient(0, 80, 0, baseLineY + 120);
+    farG.addColorStop(0.0, 'rgba(220, 234, 249, 0.80)');
+    farG.addColorStop(0.55, 'rgba(176, 202, 234, 0.88)');
+    farG.addColorStop(1.0, 'rgba(140, 170, 210, 0.94)');
+    g.fillStyle = farG;
+    g.fill();
+
+    // 主峰层：长白水彩圆拱雪峰（暖奶油受光坡 + 冰蓝背阴面，零黑描边！）
+    function sampleRidge(x) {
+      let y = baseLineY;
+      for (let i = 0; i < peaks.length; i++) {
+        const [px, py, pw] = peaks[i];
+        const d = Math.abs(x - px) / pw;
+        if (d < 1.32) {
+          const u = 1 - d / 1.32;
+          const lift = (u * u * (3 - 2 * u)) * (baseLineY - py);
+          y = Math.min(y, baseLineY - lift);
+        }
+      }
+      const n = (fbm(x * 0.007, seed * 0.29, 3) - 0.5) * 34 + (fbm(x * 0.021, seed * 0.51, 2) - 0.5) * 12;
+      return Math.max(66, y + n);
+    }
+
+    g.save();
+    g.beginPath();
+    g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 12) g.lineTo(x, sampleRidge(x));
+    g.lineTo(w, h);
+    g.closePath();
+    const mainG = g.createLinearGradient(0, 82, 0, baseLineY + 150);
+    mainG.addColorStop(0.00, '#fffdf8');
+    mainG.addColorStop(0.38, '#edf4fc');
+    mainG.addColorStop(0.75, '#bad3ec');
+    mainG.addColorStop(1.00, '#84a3c8');
+    g.fillStyle = mainG;
+    g.fill();
+    g.clip();
+
+    peaks.forEach(([px, py, pw], idx) => {
+      const topY = sampleRidge(px);
+      // 东侧背阴冰川冷蓝水彩面
+      const shG = g.createLinearGradient(px, topY, px + pw * 0.85, topY + 240);
+      shG.addColorStop(0.0, 'rgba(104, 138, 184, 0.46)');
+      shG.addColorStop(0.55, 'rgba(82, 114, 162, 0.34)');
+      shG.addColorStop(1.0, 'rgba(66, 94, 140, 0.12)');
+      g.fillStyle = shG;
+      g.beginPath();
+      g.moveTo(px, topY);
+      g.quadraticCurveTo(px + pw * 0.36, topY + 95, px + pw * 0.96, topY + 260);
+      g.lineTo(px - pw * 0.10, topY + 270);
+      g.quadraticCurveTo(px + pw * 0.06, topY + 120, px, topY);
+      g.closePath();
+      g.fill();
+
+      // 西侧暖杏奶油受光雪脊
+      const litG = g.createLinearGradient(px - pw * 0.52, topY + 100, px, topY);
+      litG.addColorStop(0.0, 'rgba(255, 250, 238, 0)');
+      litG.addColorStop(1.0, 'rgba(255, 252, 245, 0.62)');
+      g.fillStyle = litG;
+      g.beginPath();
+      g.moveTo(px, topY);
+      g.quadraticCurveTo(px - pw * 0.24, topY + 86, px - pw * 0.56, topY + 195);
+      g.lineTo(px - pw * 0.10, topY + 205);
+      g.closePath();
+      g.fill();
+    });
+    g.restore();
+
+    return c;
+  }
+
+  // 无硬黑格线「水彩火山玄武岩峭壁」（用于 ②冰瀑温泉谷、③熔岩大峡谷南北崖壁及裂谷绝壁）
+  function paintWatercolorCliffWall(ctx2, x0, x1, topYFn, wallH, seed, isAbyssDrop, opts) {
+    const rng = seededRng(seed);
+    const step = 14;
+    const warmTint = !!(opts && opts.warmVolcanic);
+
+    // 1) 非悬崖深渊时，先铺柔和的崖底冷蓝落地影（无硬边）
+    if (!isAbyssDrop) {
+      ctx2.save();
+      ctx2.beginPath();
+      for (let x = x0; x <= x1; x += step) {
+        const y = topYFn(x) + wallH - 4;
+        if (x === x0) ctx2.moveTo(x, y); else ctx2.lineTo(x, y);
+      }
+      for (let x = x1; x >= x0; x -= step) ctx2.lineTo(x, topYFn(x) + wallH + 46);
+      ctx2.closePath();
+      const midY = topYFn((x0 + x1) * 0.5) + wallH;
+      const sg = ctx2.createLinearGradient(0, midY - 4, 0, midY + 46);
+      sg.addColorStop(0.0, 'rgba(84, 114, 154, 0.36)');
+      sg.addColorStop(0.55, 'rgba(116, 146, 184, 0.14)');
+      sg.addColorStop(1.0, 'rgba(116, 146, 184, 0)');
+      ctx2.fillStyle = sg;
+      ctx2.fill();
+      ctx2.restore();
+    }
+
+    function traceFace() {
+      ctx2.beginPath();
+      for (let x = x0; x <= x1; x += step) {
+        const y = topYFn(x);
+        if (x === x0) ctx2.moveTo(x, y); else ctx2.lineTo(x, y);
+      }
+      for (let x = x1; x >= x0; x -= step) {
+        const jag = (fbm(x * 0.018, seed * 0.17, 2) - 0.5) * 14;
+        ctx2.lineTo(x, topYFn(x) + wallH + jag);
+      }
+      ctx2.closePath();
+    }
+
+    // 2) 崖壁底色水彩纵向渐变（去硬黑框！）
+    ctx2.save();
+    traceFace();
+    const midTop = topYFn((x0 + x1) * 0.5);
+    const fg = ctx2.createLinearGradient(0, midTop, 0, midTop + wallH);
+    if (warmTint) {
+      fg.addColorStop(0.00, '#6e7386');
+      fg.addColorStop(0.38, '#5a5866');
+      fg.addColorStop(0.76, '#41475a');
+      fg.addColorStop(1.00, isAbyssDrop ? '#2d374c' : '#353e52');
+    } else {
+      fg.addColorStop(0.00, '#72829a');
+      fg.addColorStop(0.42, '#576780');
+      fg.addColorStop(0.80, '#404e66');
+      fg.addColorStop(1.00, isAbyssDrop ? '#2e3c54' : '#38465e');
+    }
+    ctx2.fillStyle = fg;
+    ctx2.fill();
+    ctx2.clip();
+
+    // 3) 宽笔触水彩斜向玄武岩块面与岩阶薄雪（无僵硬黑线网格！）
+    let rx = x0 - 20;
+    while (rx < x1 + 20) {
+      const bw = 42 + rng() * 54;
+      const bx = rx + bw * 0.5;
+      const ty = topYFn(Math.max(x0, Math.min(x1, bx)));
+      const by = ty + wallH + 14;
+      const splitY = ty + wallH * (0.36 + rng() * 0.28);
+      const tilt = (rng() - 0.5) * 20;
+
+      // 上受光水彩岩面
+      ctx2.fillStyle = rng() > 0.5
+        ? (warmTint ? 'rgba(154, 142, 134, 0.30)' : 'rgba(164, 184, 210, 0.28)')
+        : 'rgba(130, 148, 174, 0.22)';
+      ctx2.beginPath();
+      ctx2.moveTo(rx, ty - 8);
+      ctx2.lineTo(rx + bw, ty - 8);
+      ctx2.lineTo(rx + bw + tilt, splitY);
+      ctx2.lineTo(rx + tilt, splitY + (rng() - 0.5) * 10);
+      ctx2.closePath();
+      ctx2.fill();
+
+      // 下背阴冷靛水彩面
+      ctx2.fillStyle = rng() > 0.45 ? 'rgba(32, 42, 62, 0.34)' : 'rgba(42, 54, 76, 0.24)';
+      ctx2.beginPath();
+      ctx2.moveTo(rx + tilt, splitY);
+      ctx2.lineTo(rx + bw + tilt, splitY + (rng() - 0.5) * 6);
+      ctx2.lineTo(rx + bw + tilt * 0.4, by);
+      ctx2.lineTo(rx - tilt * 0.3, by);
+      ctx2.closePath();
+      ctx2.fill();
+
+      // 柔和岩裂暗笔（半透明软线，非黑框）
+      ctx2.strokeStyle = 'rgba(28, 36, 52, 0.26)';
+      ctx2.lineWidth = 1.6;
+      ctx2.beginPath();
+      ctx2.moveTo(rx, ty);
+      ctx2.lineTo(rx + tilt, splitY);
+      ctx2.lineTo(rx + tilt * 0.5, by);
+      ctx2.stroke();
+
+      // 岩阶积雪微光条
+      if (rng() > 0.44) {
+        ctx2.fillStyle = 'rgba(244, 250, 255, 0.52)';
+        ctx2.beginPath();
+        ctx2.ellipse(bx + tilt * 0.45, splitY, bw * 0.32, 3.0, (rng() - 0.5) * 0.14, 0, Math.PI * 2);
+        ctx2.fill();
+      }
+      rx += bw * 0.86;
+    }
+
+    // 悬崖底部柔化云海雾气（isAbyssDrop）
+    if (isAbyssDrop) {
+      const mist = ctx2.createLinearGradient(0, midTop + wallH * 0.44, 0, midTop + wallH + 16);
+      mist.addColorStop(0.0, 'rgba(196, 220, 244, 0)');
+      mist.addColorStop(0.65, 'rgba(202, 224, 246, 0.58)');
+      mist.addColorStop(1.0, 'rgba(214, 232, 249, 0.92)');
+      ctx2.fillStyle = mist;
+      ctx2.fillRect(x0, midTop + wallH * 0.35, x1 - x0, wallH * 0.85);
+    }
+    ctx2.restore();
+
+    // 4) 崖顶自然垂挂的「奶油水彩厚雪檐 + 冰青微光冰凌」（彻底去除硬描边）
+    ctx2.save();
+    // 雪檐底侧淡冰蓝阴影边
+    ctx2.beginPath();
+    for (let x = x0; x <= x1; x += step) {
+      const y = topYFn(x) - 5;
+      if (x === x0) ctx2.moveTo(x, y); else ctx2.lineTo(x, y);
+    }
+    for (let x = x1; x >= x0; x -= step) {
+      const overhang = 10 + fbm(x * 0.025, seed * 0.31, 2) * 16;
+      ctx2.lineTo(x, topYFn(x) + overhang);
+    }
+    ctx2.closePath();
+    ctx2.fillStyle = 'rgba(182, 210, 238, 0.86)';
+    ctx2.fill();
+
+    // 奶油雪檐主体
+    ctx2.beginPath();
+    for (let x = x0; x <= x1; x += step) {
+      const y = topYFn(x) - 6;
+      if (x === x0) ctx2.moveTo(x, y); else ctx2.lineTo(x, y);
+    }
+    for (let x = x1; x >= x0; x -= step) {
+      const overhang = 5 + fbm(x * 0.025, seed * 0.31, 2) * 13;
+      ctx2.lineTo(x, topYFn(x) + overhang);
+    }
+    ctx2.closePath();
+    ctx2.fillStyle = '#fcfaf4';
+    ctx2.fill();
+
+    // 稀疏晶莹水彩小冰凌（无黑描边）
+    const icRng = seededRng(seed + 19);
+    for (let x = x0 + 28; x < x1 - 28; x += 48 + icRng() * 58) {
+      const ty = topYFn(x) + 8 + fbm(x * 0.025, seed * 0.31, 2) * 10;
+      const ih = 10 + icRng() * 16;
+      const iw = 2.8 + icRng() * 2.2;
+      const ig = ctx2.createLinearGradient(x, ty, x, ty + ih);
+      ig.addColorStop(0.0, 'rgba(240, 250, 255, 0.90)');
+      ig.addColorStop(1.0, 'rgba(154, 210, 242, 0.55)');
+      ctx2.fillStyle = ig;
+      ctx2.beginPath();
+      ctx2.moveTo(x - iw, ty);
+      ctx2.lineTo(x + iw, ty);
+      ctx2.lineTo(x, ty + ih);
+      ctx2.closePath();
+      ctx2.fill();
+    }
+    ctx2.restore();
+  }
 
   // ==================================================================
   // 参数化路径约束与防错位规则引擎（阶梯严格 90° 正交 + 门桩净空对称派生）
@@ -292,6 +628,80 @@ window.Changbai2D = window.Changbai2D || {};
     }
     traceLip(4.5); ctx2.fillStyle = '#b4cee8'; ctx2.fill(); ctx2.strokeStyle = '#5a789e'; ctx2.lineWidth = 2.4; ctx2.stroke();
     traceLip(0);   ctx2.fillStyle = '#fffdf8'; ctx2.fill(); ctx2.strokeStyle = '#7e9ec4'; ctx2.lineWidth = 2.0; ctx2.stroke();
+  }
+
+  // 绘出自然不规则风蚀火山碎石滩（取代生硬的纯灰渐变圆饼）
+  function paintOrganicScouredPatch(tctx, x, y, rx, ry, seed, isVolcanic) {
+    const rng = seededRng(seed);
+    function traceBlob(scale) {
+      const steps = 36;
+      tctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const n = fbm(Math.cos(a) * 1.8 + seed * 0.13, Math.sin(a) * 1.8 + seed * 0.27, 3);
+        const rMul = scale * (0.76 + n * 0.46);
+        const px = x + Math.cos(a) * rx * rMul;
+        const py = y + Math.sin(a) * ry * rMul;
+        if (i === 0) tctx.moveTo(px, py); else tctx.lineTo(px, py);
+      }
+      tctx.closePath();
+    }
+
+    tctx.save();
+    // 外缘柔化冻土/火山灰过渡带
+    traceBlob(1.08);
+    tctx.fillStyle = isVolcanic ? 'rgba(84, 92, 108, 0.22)' : 'rgba(118, 114, 106, 0.20)';
+    tctx.fill();
+
+    // 主体裸露碎砾基床
+    traceBlob(0.92);
+    tctx.fillStyle = isVolcanic ? 'rgba(58, 66, 82, 0.42)' : 'rgba(86, 88, 98, 0.34)';
+    tctx.fill();
+    tctx.clip();
+
+    // 内部水彩明暗斑块
+    for (let m = 0; m < 7; m++) {
+      const mx = x + (rng() - 0.5) * rx * 1.3;
+      const my = y + (rng() - 0.5) * ry * 1.3;
+      tctx.fillStyle = m % 2 === 0 ? 'rgba(38, 44, 56, 0.28)' : 'rgba(132, 122, 106, 0.22)';
+      tctx.beginPath();
+      tctx.ellipse(mx, my, rx * (0.18 + rng() * 0.16), ry * (0.18 + rng() * 0.16), rng() * 2, 0, Math.PI * 2);
+      tctx.fill();
+    }
+
+    // 散落数十块大小不一的多边形黑玄武岩碎石片与残雪斑
+    for (let k = 0; k < 28; k++) {
+      const ang = rng() * Math.PI * 2;
+      const dist = Math.sqrt(rng()) * 0.86;
+      const px = x + Math.cos(ang) * rx * dist;
+      const py = y + Math.sin(ang) * ry * dist;
+      const rw = 4 + rng() * 9;
+      const rh = 2.5 + rng() * 5;
+      tctx.fillStyle = k % 3 === 0 ? '#2f3646' : (k % 3 === 1 ? '#4b5568' : 'rgba(238, 246, 254, 0.65)');
+      tctx.beginPath();
+      tctx.moveTo(px - rw, py + rh * 0.4);
+      tctx.lineTo(px - rw * 0.3, py - rh);
+      tctx.lineTo(px + rw * 0.8, py - rh * 0.5);
+      tctx.lineTo(px + rw, py + rh * 0.6);
+      tctx.closePath();
+      tctx.fill();
+    }
+    tctx.restore();
+  }
+
+  // fbm 扰动有机水池/钙华池轮廓（告别规则几何正椭圆）
+  function traceOrganicPool(ctx2, cx, cy, rx, ry, seed, amp = 0.12) {
+    const steps = 44;
+    ctx2.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const n = fbm(Math.cos(a) * 1.7 + seed * 0.31, Math.sin(a) * 1.7 + seed * 0.19, 3);
+      const rMul = 1.0 - amp * 0.5 + n * amp;
+      const px = cx + Math.cos(a) * rx * rMul;
+      const py = cy + Math.sin(a) * ry * rMul;
+      if (i === 0) ctx2.moveTo(px, py); else ctx2.lineTo(px, py);
+    }
+    ctx2.closePath();
   }
 
   // ==================================================================
@@ -638,15 +1048,17 @@ window.Changbai2D = window.Changbai2D || {};
       ];
       const nearRes = (x, y) => reserved.some(s => Math.hypot(x - s.x, y - s.y) < s.r);
 
-      for (let x = 90; x <= W - 90; x += 116) {
-        const jx = x + (rng() - 0.5) * 42;
-        if (Math.abs(jx - 4480) < 160) continue;
+      // 沿北崖脚下平缓雪带排布林缘红松（树根牢牢扎在雪地上，绝不插进竖直岩壁！）
+      for (let x = 220; x <= W - 220; x += 188) {
+        const jx = x + (rng() - 0.5) * 48;
+        const jy = northWallY(jx) + 36 + rng() * 14;
+        if (Math.abs(jx - 4480) < 190 || nearRes(jx, jy) || distTrail(jx, jy) < 92) continue;
         trees.push({
           kind: rng() > 0.72 ? 'beautyPine' : (rng() > 0.36 ? 'tallPine' : 'pine'),
           variant: Math.floor(rng() * 3),
-          x: jx, y: northWallY(jx) - 52,
-          scale: 1.04 + rng() * 0.24, flip: rng() > 0.5 ? 1 : -1,
-          castOblique: false, collideR: 0
+          x: jx, y: jy,
+          scale: 0.98 + rng() * 0.22, flip: rng() > 0.5 ? 1 : -1,
+          castOblique: true, collideR: 15, foregroundFade: true
         });
       }
 
@@ -758,15 +1170,44 @@ window.Changbai2D = window.Changbai2D || {};
     const W = 4200, H = 3200;
 
     function northWallY(x) {
-      const wfDip = Math.exp(-Math.pow((x - 2100) / 420, 2)) * 90;
-      return 470 + wfDip + Math.sin(x * 0.0018 + 0.6) * 44 + Math.cos(x * 0.0040) * 18 - (x > 3150 ? (x - 3150) * 0.05 : 0);
+      // 瀑布正下方自然向南凹出深邃岩湾（x=2100 时 y≈614，与跌水潭北缘严丝合缝，彻底杜绝从潭后穿进瀑布！）
+      const wfDip = Math.exp(-Math.pow((x - 2100) / 360, 2)) * 192;
+      return 470 + wfDip + Math.sin(x * 0.0018 + 0.6) * 42 + Math.cos(x * 0.0040) * 18 - (x > 3150 ? (x - 3150) * 0.05 : 0);
     }
     function southCliffY(x) {
       return 2780 - Math.sin(x * 0.0017 + 0.4) * 64 + Math.cos(x * 0.0038) * 22;
     }
 
-    const waterfall = { x: 2100, topY: 165, baseY: 562, width: 320 };
-    const plungePool = { x: 2100, y: 655, rx: 166, ry: 82 };
+    const waterfall = { x: 2100, topY: 368, baseY: 668, width: 320 };
+    const plungePool = { x: 2100, y: 678, rx: 178, ry: 82 };
+
+    // 自然不规则山谷跌水潭轮廓（西西南阔湾 + 东北崖湾 + 东南/西北/西南三处天然岩岬内收，彻底告别正圆浴盆感！）
+    function samplePlungeBasinFactor(a) {
+      const wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d));
+      let f = 1.0;
+      f += 0.24 * Math.exp(-Math.pow(wrap(a - 2.75) / 0.52, 2)); // 西西南阔水湾
+      f -= 0.22 * Math.exp(-Math.pow(wrap(a - 0.38) / 0.44, 2)); // 东南岩岬内收（托住东岸虹光黑岩）
+      f += 0.16 * Math.exp(-Math.pow(wrap(a + 0.35) / 0.48, 2)); // 东北贴崖幽湾
+      f -= 0.18 * Math.exp(-Math.pow(wrap(a + 2.35) / 0.46, 2)); // 西北崖肩内收
+      f -= 0.14 * Math.exp(-Math.pow(wrap(a - 2.02) / 0.38, 2)); // 西南微收折角
+      f += 0.055 * Math.sin(a * 3.0 + 0.7) + 0.035 * Math.cos(a * 5.0 - 0.4);
+      return Math.max(0.62, Math.min(1.32, f));
+    }
+
+    function tracePlungeBasin(ctx2, cx, cy, rx, ry, innerBias = 0) {
+      const segs = 72;
+      ctx2.beginPath();
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const baseF = samplePlungeBasinFactor(a);
+        // 内层水色略微柔和收敛，保留自然地形走向而非机械等距套环
+        const f = 1.0 + (baseF - 1.0) * (1.0 - innerBias * 0.32);
+        const px = cx + Math.cos(a) * rx * f;
+        const py = cy + Math.sin(a) * ry * f;
+        if (i === 0) ctx2.moveTo(px, py); else ctx2.lineTo(px, py);
+      }
+      ctx2.closePath();
+    }
 
     const hotSpringTerraces = [
       { id: 'julong1', x: 1090, y: 890,  rx: 108, ry: 60, rimCol: '#d9b84a', mineralCol: '#efe086', waterTop: '#88f0e4', waterBot: '#32b8b5' },
@@ -783,7 +1224,8 @@ window.Changbai2D = window.Changbai2D || {};
       return (dx * dx + dy * dy) < 0.96;
     }
 
-    const waterfallOutflowPts = sampleQuadPath([[2100, 725], [2120, 960], [2130, 1210], [2145, 1465]]);
+    // 自然微曲的冰瀑泄流山溪 + 温泉融水溪（精准穿过观瀑原木桥正下方！）
+    const waterfallOutflowPts = sampleQuadPath([[2100, 730], [2112, 898], [2076, 1110], [2148, 1295], [2145, 1465]]);
     const springOutflowPts = sampleQuadPath([[1680, 1410], [1745, 1490], [1815, 1580]]);
 
     const thinIceZones = [
@@ -793,13 +1235,94 @@ window.Changbai2D = window.Changbai2D || {};
       { id: 'jadeThin',      x: 2560, y: 1900, rx: 195, ry: 115, safeX: 2910, safeY: 1985, stress: 0, crackCd: 0, breakFlash: 0 }
     ];
 
+    // 采样冰瀑泄流山溪任意 y 处的溪芯 x（供观瀑桥外河道防踏水碰撞使用）
+    function sampleWfCreekX(y) {
+      const pts = waterfallOutflowPts;
+      for (let i = 1; i < pts.length; i++) {
+        const p0 = pts[i - 1], p1 = pts[i];
+        if ((y >= p0.y && y <= p1.y) || (y >= p1.y && y <= p0.y)) {
+          const seg = Math.max(0.001, p1.y - p0.y);
+          return p0.x + (p1.x - p0.x) * ((y - p0.y) / seg);
+        }
+      }
+      return y < pts[0].y ? pts[0].x : pts[pts.length - 1].x;
+    }
+
+    const WF_BRIDGE_Y0 = 852;
+    const WF_BRIDGE_Y1 = 944;
+
+    function isInWfCreek(x, y, pad = 0) {
+      if (y < plungePool.y + plungePool.ry - 14 || y > 1440) return false;
+      if (y >= WF_BRIDGE_Y0 && y <= WF_BRIDGE_Y1) return false;
+      return Math.abs(x - sampleWfCreekX(y)) < (22 + pad);
+    }
+
     function isInBlockedPool(x, y) {
-      if (((x - plungePool.x) / (plungePool.rx - 14)) ** 2 + ((y - plungePool.y) / (plungePool.ry - 12)) ** 2 < 1.0) return true;
+      const bAng = Math.atan2((y - plungePool.y) / plungePool.ry, (x - plungePool.x) / plungePool.rx);
+      const bFac = samplePlungeBasinFactor(bAng);
+      if (Math.pow((x - plungePool.x) / (plungePool.rx * bFac + 4), 2) + Math.pow((y - plungePool.y) / (plungePool.ry * bFac + 4), 2) < 1.0) return true;
       for (let i = 0; i < hotSpringTerraces.length; i++) {
         const tp = hotSpringTerraces[i];
-        if (((x - tp.x) / (tp.rx - 18)) ** 2 + ((y - tp.y) / (tp.ry - 14)) ** 2 < 1.0) return true;
+        if (Math.pow((x - tp.x) / (tp.rx - 4), 2) + Math.pow((y - tp.y) / (tp.ry - 4), 2) < 1.0) return true;
       }
+      if (isInWfCreek(x, y, 0)) return true;
       return false;
+    }
+
+    // 真实椭圆水潭/温泉/瀑布岩湾碰撞（彻底杜绝主角或爬犁走进跌水潭、爬上瀑布壁或踩进滚烫温泉！）
+    function resolveMidCliffCollision(nx, ny, radius = 14) {
+      for (let pass = 0; pass < 2; pass++) {
+        // 1) 冰瀑自然多湾跌水潭精确轮廓阻挡（随真实潭岸凹凸精准贴合！）
+        const pAng = Math.atan2((ny - plungePool.y) / plungePool.ry, (nx - plungePool.x) / plungePool.rx);
+        const pFac = samplePlungeBasinFactor(pAng);
+        const prx = plungePool.rx * pFac + radius - 2;
+        const pry = plungePool.ry * pFac + radius - 2;
+        const pdx = (nx - plungePool.x) / prx;
+        const pdy = (ny - plungePool.y) / pry;
+        const pd2 = pdx * pdx + pdy * pdy;
+        if (pd2 < 1.0) {
+          const pd = Math.sqrt(pd2);
+          if (pd > 0.001) {
+            const pushY = pdy < 0.12 ? Math.max(0.28, pdy + 0.45) : pdy;
+            const norm = Math.hypot(pdx, pushY) || 1;
+            nx = plungePool.x + (pdx / norm) * prx;
+            ny = plungePool.y + (pushY / norm) * pry;
+          } else {
+            ny = plungePool.y + pry;
+          }
+        }
+
+        // 2) 聚龙四级五彩温泉真椭圆池岸阻挡（硫磺晶宝点在池岸外缘，完全不受影响！）
+        for (let i = 0; i < hotSpringTerraces.length; i++) {
+          const tp = hotSpringTerraces[i];
+          const rx = tp.rx + radius - 5;
+          const ry = tp.ry + radius - 5;
+          const dx = (nx - tp.x) / rx;
+          const dy = (ny - tp.y) / ry;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < 1.0) {
+            const d = Math.sqrt(d2);
+            if (d > 0.001) {
+              nx = tp.x + (dx / d) * rx;
+              ny = tp.y + (dy / d) * ry;
+            } else {
+              ny = tp.y + ry;
+            }
+          }
+        }
+
+        // 3) 冰瀑泄流溪（观瀑原木桥外平滑阻挡落水）
+        if (isInWfCreek(nx, ny, radius)) {
+          const cx = sampleWfCreekX(ny);
+          const half = 22 + radius;
+          nx = nx < cx ? (cx - half) : (cx + half);
+        }
+
+        // 4) 严守北崖底线，绝不越过瀑布岩脚！
+        const minY = northWallY(nx) + 22;
+        if (ny < minY) ny = minY;
+      }
+      return [nx, ny];
     }
 
     function isWalkableGround(x, y) {
@@ -813,16 +1336,22 @@ window.Changbai2D = window.Changbai2D || {};
       [560, 2420], [1120, 2530], [1880, 2600], [2680, 2570], [3300, 2320], [3560, 1620], [3640, 770]
     ]);
     const northSpringSpline = buildArcChute('lNorth', '温泉冰瀑道', [
-      [560, 2420], [670, 1780], [820, 1180], [1050, 720], [1560, 760], [1860, 880], [2120, 910], [2440, 860], [3080, 840], [3640, 770]
+      [560, 2420], [670, 1780], [820, 1180], [1050, 720], [1560, 760], [1860, 882], [2112, 898], [2440, 862], [3080, 840], [3640, 770]
+    ]);
+    // 专用跨溪短样条：严格居中架在冰瀑泄流溪 (2112, 898) 正上方，彻底杜绝桥偏离河道！
+    const wfBridgeSpline = buildArcChute('lWfBridge', '观瀑原木桥', [
+      [2018, 896], [2112, 898], [2206, 894]
     ]);
 
     const nePassStairs = buildStairFlight(northSpringSpline, northSpringSpline.totalLen - 185, northSpringSpline.totalLen - 28, 26, 84, 11, 'log');
     const swPassStairs = buildStairFlight(southShoreSpline, 28, 172, 26, 84, 11, 'log');
-    const wfBridgeFlight = buildStairFlight(northSpringSpline, 2410, 2595, 22, 82, 11, 'bridge');
+    const wfBridgeFlight = buildStairFlight(wfBridgeSpline, 10, wfBridgeSpline.totalLen - 10, 22, 84, 11, 'bridge');
     const stairFlights = [nePassStairs, swPassStairs, wfBridgeFlight];
 
     const gatePosts = computeFlankingPosts(northSpringSpline, northSpringSpline.totalLen - 18, 64)
-      .concat(computeFlankingPosts(southShoreSpline, 18, 64));
+      .concat(computeFlankingPosts(southShoreSpline, 18, 64))
+      .concat(computeFlankingPosts(wfBridgeSpline, 8, 56))
+      .concat(computeFlankingPosts(wfBridgeSpline, wfBridgeSpline.totalLen - 8, 56));
 
     const allTrailPts = southShoreSpline.pts.concat(northSpringSpline.pts);
     function distTrail(x, y) {
@@ -856,55 +1385,50 @@ window.Changbai2D = window.Changbai2D || {};
     }
 
     function createBackdropCanvas() {
-      const c = document.createElement('canvas');
-      c.width = 1800; c.height = 900;
-      const g = c.getContext('2d');
-      const sky = g.createLinearGradient(0, 0, 0, 900);
-      sky.addColorStop(0.0, '#84b3e3');
-      sky.addColorStop(0.42, '#b9d8f4');
-      sky.addColorStop(0.76, '#d8eaf9');
-      sky.addColorStop(1.0, '#b5cfe8');
-      g.fillStyle = sky; g.fillRect(0, 0, 1800, 900);
-
-      const peaks = [
-        [0, 290], [160, 185], [340, 224], [560, 122], [770, 180],
-        [895, 198], [945, 198], [1065, 108], [1240, 168], [1460, 114], [1650, 178], [1800, 224]
-      ];
-      g.beginPath(); g.moveTo(0, 900);
-      peaks.forEach(([x, y]) => g.lineTo(x, y));
-      g.lineTo(1800, 900); g.closePath();
-      const mg = g.createLinearGradient(0, 108, 0, 360);
-      mg.addColorStop(0.0, '#ffffff');
-      mg.addColorStop(0.50, '#cce2f6');
-      mg.addColorStop(1.0, '#88abd4');
-      g.fillStyle = mg; g.fill();
-      g.strokeStyle = '#688cb8'; g.lineWidth = 2.4; g.stroke();
-      return c;
+      return paintWatercolorMountainBackdrop(1800, 900, {
+        seed: 612,
+        baseLineY: 315,
+        sunX: 360,
+        sunY: 112,
+        skyStops: [
+          [0.00, '#6298d6'],
+          [0.32, '#99c4ec'],
+          [0.64, '#d2e6f8'],
+          [0.85, '#f0e8dd'],
+          [1.00, '#c8dbee']
+        ],
+        peaks: [
+          [160, 195, 310], [520, 136, 350], [880, 178, 300],
+          [1210, 118, 340], [1560, 152, 320]
+        ]
+      });
     }
 
     function createTerrainCanvas(forestPatches) {
       const { canvas: c, ctx: tctx } = createScaledCanvas(W, H);
       const rng = seededRng(14044);
 
+      // (a) 南崖云海雾气与远山红松剪影
       const fogG = tctx.createLinearGradient(0, 2580, 0, H);
-      fogG.addColorStop(0.0, 'rgba(176, 206, 236, 0.24)');
-      fogG.addColorStop(0.5, 'rgba(196, 220, 245, 0.72)');
-      fogG.addColorStop(1.0, 'rgba(218, 234, 250, 0.94)');
+      fogG.addColorStop(0.0, 'rgba(182, 210, 238, 0.16)');
+      fogG.addColorStop(0.5, 'rgba(202, 224, 246, 0.72)');
+      fogG.addColorStop(1.0, 'rgba(220, 236, 251, 0.94)');
       tctx.fillStyle = fogG;
       tctx.fillRect(0, 2560, W, H - 2560);
 
       for (let row = 0; row < 2; row++) {
-        const alpha = 0.36 - row * 0.12;
-        const sc = 0.42 - row * 0.08;
-        for (let tx = 50; tx < W - 50; tx += 64) {
-          const jx = tx + (rng() - 0.5) * 30;
+        const alpha = 0.28 - row * 0.10;
+        const scTree = 0.42 - row * 0.08;
+        for (let tx = 50; tx < W - 50; tx += 68) {
+          const jx = tx + (rng() - 0.5) * 32;
           const by = southCliffY(jx) + 132 + row * 72 + (rng() - 0.5) * 20;
-          const tw = 24 * sc, th = 40 * sc;
-          tctx.fillStyle = `rgba(74, 112, 134, ${alpha})`;
+          const tw = 24 * scTree, th = 40 * scTree;
+          tctx.fillStyle = `rgba(82, 118, 144, ${alpha})`;
           tctx.beginPath(); tctx.moveTo(jx, by - th); tctx.lineTo(jx + tw, by); tctx.lineTo(jx - tw, by); tctx.closePath(); tctx.fill();
         }
       }
 
+      // (b) 谷底主雪地台地（水彩暖白雪面 + 真椭圆柔边风塑雪丘）
       tctx.save();
       tctx.beginPath();
       for (let x = 0; x <= W; x += 26) {
@@ -915,86 +1439,91 @@ window.Changbai2D = window.Changbai2D || {};
       tctx.closePath();
 
       const surfG = tctx.createLinearGradient(0, 440, 0, 2820);
-      surfG.addColorStop(0.0, '#f3f8fd');
-      surfG.addColorStop(0.5, '#f8fafd');
-      surfG.addColorStop(1.0, '#eaf2fc');
+      surfG.addColorStop(0.0, '#f7f8f4');
+      surfG.addColorStop(0.45, '#f5f8fd');
+      surfG.addColorStop(1.0, '#e6effa');
       tctx.fillStyle = surfG;
       tctx.fill();
       tctx.clip();
 
-      for (let i = 0; i < 125; i++) {
+      // 柔和无硬边风塑雪坡明暗
+      for (let i = 0; i < 110; i++) {
         const rx = rng() * W, ry = 480 + rng() * 2280;
         const rw = 190 + rng() * 260;
-        const g = tctx.createRadialGradient(rx, ry, 20, rx, ry, rw);
-        g.addColorStop(0, i % 2 === 0 ? 'rgba(202, 224, 248, 0.34)' : 'rgba(255, 251, 240, 0.42)');
-        g.addColorStop(1, 'rgba(202, 224, 248, 0)');
-        tctx.fillStyle = g;
-        tctx.beginPath(); tctx.ellipse(rx, ry, rw, rw * 0.56, 0, 0, Math.PI * 2); tctx.fill();
+        fillSoftEllipseGradient(tctx, rx, ry, rw, rw * 0.48, -0.10, i % 2 === 0
+          ? [[0, 'rgba(192, 216, 244, 0.30)'], [1, 'rgba(192, 216, 244, 0)']]
+          : [[0, 'rgba(255, 250, 238, 0.48)'], [1, 'rgba(255, 250, 238, 0)']]
+        );
       }
 
+      // 树底柔和冷暖雪影（告别脏褐圆晕！）
       forestPatches.forEach(fp => {
-        const g = tctx.createRadialGradient(fp.x, fp.y, 16, fp.x, fp.y, fp.rx);
-        g.addColorStop(0, 'rgba(98, 86, 74, 0.28)');
-        g.addColorStop(1, 'rgba(98, 86, 74, 0)');
-        tctx.fillStyle = g;
-        tctx.beginPath(); tctx.ellipse(fp.x, fp.y, fp.rx, fp.ry, 0, 0, Math.PI * 2); tctx.fill();
+        fillSoftEllipseGradient(tctx, fp.x, fp.y, fp.rx, fp.ry, 0, [
+          [0.0, 'rgba(148, 168, 194, 0.22)'],
+          [0.6, 'rgba(166, 184, 206, 0.09)'],
+          [1.0, 'rgba(166, 184, 206, 0)']
+        ]);
       });
 
+      // 柔和踩实环湖与温泉雪道
       tctx.lineCap = 'round'; tctx.lineJoin = 'round';
       [southShoreSpline.pts, northSpringSpline.pts].forEach(pts => {
         tctx.beginPath();
         pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
-        tctx.strokeStyle = 'rgba(196, 214, 236, 0.46)'; tctx.lineWidth = 60; tctx.stroke();
-        tctx.strokeStyle = 'rgba(242, 238, 230, 0.52)'; tctx.lineWidth = 34; tctx.stroke();
+        tctx.strokeStyle = 'rgba(186, 208, 234, 0.40)'; tctx.lineWidth = 58; tctx.stroke();
+        tctx.strokeStyle = 'rgba(246, 242, 234, 0.54)'; tctx.lineWidth = 32; tctx.stroke();
       });
 
-      [waterfallOutflowPts, springOutflowPts].forEach((pts, idx) => {
-        tctx.save();
-        tctx.lineCap = 'round'; tctx.lineJoin = 'round';
-        tctx.beginPath();
-        pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
-        tctx.strokeStyle = idx === 0 ? 'rgba(92, 138, 174, 0.52)' : 'rgba(116, 98, 72, 0.52)';
-        tctx.lineWidth = idx === 0 ? 74 : 52; tctx.stroke();
-        tctx.strokeStyle = idx === 0 ? '#4ca8c4' : '#40bdb9';
-        tctx.lineWidth = idx === 0 ? 48 : 30; tctx.stroke();
-        tctx.strokeStyle = 'rgba(220, 250, 255, 0.72)';
-        tctx.lineWidth = idx === 0 ? 18 : 10; tctx.stroke();
-        tctx.restore();
-      });
-
+      // =========================================================================
+      // (b1) 水彩一体化水系：冻潭 + 冰瀑跌水潭 + 冰瀑泄流山溪 + 温泉融水溪（零硬黑环截断！）
+      // =========================================================================
+      // 1) 冻湖主体（fbm 有机湖岸 + 柔化雪冰过渡缘 + 宝石蓝到冰青水彩渐变，无粗描边！）
       tctx.save();
-      tctx.fillStyle = '#e7f2fc';
-      tctx.beginPath();
-      tctx.ellipse(frozenLake.x, frozenLake.y + 10, frozenLake.rx + 46, frozenLake.ry + 34, -0.03, 0, Math.PI * 2);
-      tctx.fill();
-      tctx.strokeStyle = '#9dbcd9'; tctx.lineWidth = 4.4; tctx.stroke();
+      fillSoftEllipseGradient(tctx, frozenLake.x, frozenLake.y + 8, frozenLake.rx + 85, frozenLake.ry + 62, -0.03, [
+        [0.0, 'rgba(194, 224, 246, 0.42)'],
+        [0.7, 'rgba(216, 236, 250, 0.24)'],
+        [1.0, 'rgba(216, 236, 250, 0)']
+      ]);
 
-      const lakeG = tctx.createRadialGradient(frozenLake.x - 160, frozenLake.y - 68, 55, frozenLake.x, frozenLake.y, frozenLake.rx);
-      lakeG.addColorStop(0.0, '#eefaff');
-      lakeG.addColorStop(0.36, '#c2e8fc');
-      lakeG.addColorStop(0.74, '#7ec2ea');
-      lakeG.addColorStop(1.0, '#5a99c4');
-      tctx.beginPath();
-      tctx.ellipse(frozenLake.x, frozenLake.y, frozenLake.rx, frozenLake.ry, -0.03, 0, Math.PI * 2);
-      tctx.fillStyle = lakeG; tctx.fill();
-      tctx.strokeStyle = '#5c8cb6'; tctx.lineWidth = 5.4; tctx.stroke();
+      // 外圈柔化冰岸雪裙
+      traceOrganicPool(tctx, frozenLake.x, frozenLake.y + 4, frozenLake.rx + 28, frozenLake.ry + 22, 622, 0.06);
+      tctx.fillStyle = '#dff0fb';
+      tctx.fill();
+
+      // 冰湖主体
+      traceOrganicPool(tctx, frozenLake.x, frozenLake.y, frozenLake.rx, frozenLake.ry, 622, 0.06);
+      const lakeBaseG = tctx.createLinearGradient(0, frozenLake.y - frozenLake.ry, 0, frozenLake.y + frozenLake.ry);
+      lakeBaseG.addColorStop(0.00, '#5ea9d8');
+      lakeBaseG.addColorStop(0.45, '#8accee');
+      lakeBaseG.addColorStop(0.82, '#bce5fa');
+      lakeBaseG.addColorStop(1.00, '#d8f1fd');
+      tctx.fillStyle = lakeBaseG;
+      tctx.fill();
       tctx.clip();
 
-      tctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-      [[-520, 165], [240, 215]].forEach(([ox, w]) => {
-        tctx.beginPath();
-        tctx.moveTo(frozenLake.x + ox - 260, frozenLake.y + 560);
-        tctx.lineTo(frozenLake.x + ox + 220, frozenLake.y - 560);
-        tctx.lineTo(frozenLake.x + ox + 220 + w, frozenLake.y - 560);
-        tctx.lineTo(frozenLake.x + ox - 260 + w, frozenLake.y + 560);
-        tctx.closePath(); tctx.fill();
-      });
+      // 湖心柔和深蓝水彩光影（真椭圆渐变，零硬弧边）
+      fillSoftEllipseGradient(tctx, frozenLake.x - 120, frozenLake.y - 30, frozenLake.rx * 0.82, frozenLake.ry * 0.78, -0.03, [
+        [0.0, 'rgba(42, 114, 174, 0.34)'],
+        [0.6, 'rgba(66, 142, 198, 0.16)'],
+        [1.0, 'rgba(66, 142, 198, 0)']
+      ]);
+      // 柔和湖面天光晕染（替代生硬斜直白条）
+      fillSoftEllipseGradient(tctx, frozenLake.x - 280, frozenLake.y - 90, 420, 180, -0.22, [
+        [0.0, 'rgba(255, 253, 246, 0.32)'],
+        [0.6, 'rgba(232, 248, 255, 0.14)'],
+        [1.0, 'rgba(232, 248, 255, 0)']
+      ]);
+      fillSoftEllipseGradient(tctx, frozenLake.x + 320, frozenLake.y + 70, 380, 155, -0.18, [
+        [0.0, 'rgba(255, 253, 246, 0.26)'],
+        [1.0, 'rgba(232, 248, 255, 0)']
+      ]);
 
-      tctx.strokeStyle = 'rgba(255, 255, 255, 0.68)'; tctx.lineWidth = 2.4;
+      // 细腻自然冰裂脉络
+      tctx.strokeStyle = 'rgba(244, 252, 255, 0.52)'; tctx.lineWidth = 1.6; tctx.lineCap = 'round';
       [
-        [[-780, 68], [-310, -36], [125, 62], [680, -28]],
-        [[-310, -36], [-90, -245], [210, -310]],
-        [[125, 62], [360, 260], [720, 220]]
+        [[-760, 62], [-300, -34], [120, 58], [670, -24]],
+        [[-300, -34], [-90, -240], [210, -305]],
+        [[120, 58], [355, 255], [710, 215]]
       ].forEach(seg => {
         tctx.beginPath();
         seg.forEach(([ox, oy], i) => {
@@ -1004,80 +1533,110 @@ window.Changbai2D = window.Changbai2D || {};
         tctx.stroke();
       });
 
+      // 薄冰危险区（用真椭圆柔边深水蓝晕染，零硬椭圆边界！）
       thinIceZones.forEach(z => {
-        const tg = tctx.createRadialGradient(z.x, z.y, 16, z.x, z.y, z.rx);
-        tg.addColorStop(0.0, 'rgba(22, 74, 104, 0.56)');
-        tg.addColorStop(0.65, 'rgba(38, 102, 134, 0.32)');
-        tg.addColorStop(1.0, 'rgba(38, 102, 134, 0)');
-        tctx.fillStyle = tg;
-        tctx.beginPath(); tctx.ellipse(z.x, z.y, z.rx, z.ry, 0, 0, Math.PI * 2); tctx.fill();
-
-        tctx.strokeStyle = 'rgba(224, 246, 255, 0.65)'; tctx.lineWidth = 1.6;
+        fillSoftEllipseGradient(tctx, z.x, z.y, z.rx * 1.05, z.ry * 1.05, 0, [
+          [0.00, 'rgba(20, 74, 112, 0.54)'],
+          [0.52, 'rgba(34, 102, 142, 0.28)'],
+          [0.85, 'rgba(46, 120, 158, 0.08)'],
+          [1.00, 'rgba(46, 120, 158, 0)']
+        ]);
+        tctx.strokeStyle = 'rgba(230, 248, 255, 0.56)'; tctx.lineWidth = 1.3;
         for (let k = 0; k < 5; k++) {
           const a = k * 1.25 + 0.3;
           tctx.beginPath();
           tctx.moveTo(z.x, z.y);
-          tctx.lineTo(z.x + Math.cos(a) * z.rx * 0.62, z.y + Math.sin(a) * z.ry * 0.62);
+          tctx.lineTo(z.x + Math.cos(a) * z.rx * 0.58, z.y + Math.sin(a) * z.ry * 0.58);
           tctx.stroke();
         }
       });
 
       [[1890, 2005], [2900, 1785]].forEach(([hx, hy]) => {
-        tctx.fillStyle = 'rgba(18, 66, 94, 0.28)';
-        tctx.beginPath(); tctx.ellipse(hx, hy, 28, 17, 0, 0, Math.PI * 2); tctx.fill();
+        fillSoftEllipseGradient(tctx, hx, hy, 30, 18, 0, [
+          [0.0, 'rgba(18, 66, 98, 0.32)'],
+          [1.0, 'rgba(18, 66, 98, 0)']
+        ]);
       });
       tctx.restore();
 
-      // 聚龙四级五彩阶梯温泉群
+      // =========================================================================
+      // (b2) 聚龙四级五彩阶梯温泉群（无描边水彩钙华彩池 + 柔和矿化融雪晕，彻底去掉蜘蛛脚小圆石！）
+      // =========================================================================
       hotSpringTerraces.forEach((tp, idx) => {
         tctx.save();
-        const thawG = tctx.createRadialGradient(tp.x, tp.y, tp.ry * 0.5, tp.x, tp.y, tp.rx + 84);
-        thawG.addColorStop(0.0, idx === 1 ? 'rgba(156, 86, 48, 0.68)' : (idx === 2 ? 'rgba(72, 118, 76, 0.60)' : 'rgba(134, 112, 66, 0.66)'));
-        thawG.addColorStop(0.6, 'rgba(138, 106, 78, 0.28)');
-        thawG.addColorStop(1.0, 'rgba(138, 106, 78, 0)');
-        tctx.fillStyle = thawG;
-        tctx.beginPath(); tctx.ellipse(tp.x, tp.y, tp.rx + 84, tp.ry + 62, 0, 0, Math.PI * 2); tctx.fill();
+        const seed = 510 + idx * 37;
+        const haloRgb = idx === 0 ? '208, 174, 86'
+          : (idx === 1 ? '194, 118, 72'
+          : (idx === 2 ? '98, 154, 108' : '118, 168, 206'));
 
+        // 柔和的五彩矿化地热融雪水彩晕（真椭圆柔边，温柔渗透进白雪！）
+        fillSoftEllipseGradient(tctx, tp.x, tp.y + 4, tp.rx + 96, tp.ry + 72, 0, [
+          [0.00, `rgba(${haloRgb}, 0.44)`],
+          [0.48, `rgba(${haloRgb}, 0.22)`],
+          [0.80, `rgba(${haloRgb}, 0.06)`],
+          [1.00, `rgba(${haloRgb}, 0)`]
+        ]);
+
+        // 阶梯钙华彩石坝体阴影（柔和落影替代生硬黑边）
+        traceOrganicPool(tctx, tp.x + 3, tp.y + 10, tp.rx + 16, tp.ry + 13, seed, 0.14);
+        tctx.fillStyle = 'rgba(54, 48, 52, 0.26)';
+        tctx.fill();
+
+        // 阶梯钙华彩石外坝（无黑描边，暖彩矿物渐变）
+        traceOrganicPool(tctx, tp.x, tp.y + 6, tp.rx + 15, tp.ry + 12, seed, 0.14);
         tctx.fillStyle = tp.rimCol;
-        tctx.strokeStyle = '#3b2f37'; tctx.lineWidth = 4.0;
-        tctx.beginPath(); tctx.ellipse(tp.x, tp.y + 7, tp.rx + 14, tp.ry + 11, 0, 0, Math.PI * 2); tctx.fill(); tctx.stroke();
+        tctx.fill();
 
+        // 湿润亮色钙华内唇边
+        traceOrganicPool(tctx, tp.x, tp.y + 1, tp.rx + 7, tp.ry + 6, seed, 0.14);
         tctx.fillStyle = tp.mineralCol;
-        tctx.beginPath(); tctx.ellipse(tp.x, tp.y + 1, tp.rx + 6, tp.ry + 5, 0, 0, Math.PI * 2); tctx.fill();
+        tctx.fill();
 
-        const wg = tctx.createRadialGradient(tp.x - 16, tp.y - 10, 12, tp.x, tp.y, tp.rx);
-        wg.addColorStop(0.0, tp.waterTop);
-        wg.addColorStop(0.65, tp.waterBot);
-        wg.addColorStop(1.0, '#1e6e7d');
-        tctx.fillStyle = wg;
-        tctx.strokeStyle = '#3b2f37'; tctx.lineWidth = 3.2;
-        tctx.beginPath(); tctx.ellipse(tp.x, tp.y, tp.rx, tp.ry, 0, 0, Math.PI * 2); tctx.fill(); tctx.stroke();
+        // 晶莹翡翠/松石热泉水面（真椭圆内部高光 + 柔和水波）
+        traceOrganicPool(tctx, tp.x, tp.y, tp.rx, tp.ry, seed, 0.14);
+        tctx.fillStyle = '#1f7484';
+        tctx.fill();
+        tctx.save();
+        tctx.clip();
+        fillSoftEllipseGradient(tctx, tp.x - 14, tp.y - 8, tp.rx * 0.98, tp.ry * 0.96, 0, [
+          [0.00, tp.waterTop],
+          [0.58, tp.waterBot],
+          [1.00, '#1c6979']
+        ]);
+        // 细腻同心温泉水纹
+        tctx.strokeStyle = 'rgba(234, 255, 252, 0.34)'; tctx.lineWidth = 1.5;
+        [0.40, 0.66, 0.85].forEach((s, wi) => {
+          traceOrganicPool(tctx, tp.x - 5, tp.y - 3, tp.rx * s, tp.ry * s, seed + wi * 9, 0.10);
+          tctx.stroke();
+        });
+        tctx.restore();
 
+        // 阶梯溢流暖水丝（柔和微曲渐变，两端自然溶入两池水面！）
         if (idx < hotSpringTerraces.length - 1) {
           const nxt = hotSpringTerraces[idx + 1];
-          tctx.strokeStyle = 'rgba(218, 255, 252, 0.78)'; tctx.lineWidth = 14; tctx.lineCap = 'round';
-          tctx.beginPath(); tctx.moveTo(tp.x + tp.rx * 0.48, tp.y + tp.ry * 0.65); tctx.lineTo(nxt.x - nxt.rx * 0.35, nxt.y - nxt.ry * 0.45); tctx.stroke();
+          const sx0 = tp.x + tp.rx * 0.58, sy0 = tp.y + tp.ry * 0.64;
+          const sx1 = nxt.x - nxt.rx * 0.46, sy1 = nxt.y - nxt.ry * 0.52;
+          const mx = (sx0 + sx1) * 0.5 + (idx % 2 === 0 ? 10 : -8);
+          const my = (sy0 + sy1) * 0.5;
+          const spG1 = tctx.createLinearGradient(sx0, sy0, sx1, sy1);
+          spG1.addColorStop(0.0, 'rgba(116, 224, 218, 0.05)');
+          spG1.addColorStop(0.28, 'rgba(116, 224, 218, 0.62)');
+          spG1.addColorStop(0.72, 'rgba(116, 224, 218, 0.62)');
+          spG1.addColorStop(1.0, 'rgba(116, 224, 218, 0.05)');
+          const spG2 = tctx.createLinearGradient(sx0, sy0, sx1, sy1);
+          spG2.addColorStop(0.0, 'rgba(236, 255, 252, 0)');
+          spG2.addColorStop(0.32, 'rgba(236, 255, 252, 0.82)');
+          spG2.addColorStop(0.68, 'rgba(236, 255, 252, 0.82)');
+          spG2.addColorStop(1.0, 'rgba(236, 255, 252, 0)');
+          tctx.save();
+          tctx.lineCap = 'round';
+          tctx.beginPath(); tctx.moveTo(sx0, sy0); tctx.quadraticCurveTo(mx, my, sx1, sy1);
+          tctx.strokeStyle = spG1; tctx.lineWidth = 18; tctx.stroke();
+          tctx.strokeStyle = spG2; tctx.lineWidth = 7; tctx.stroke();
+          tctx.restore();
         }
         tctx.restore();
       });
-
-      // 瀑下冰瀑跌水潭
-      tctx.save();
-      const pp = plungePool;
-      const pThaw = tctx.createRadialGradient(pp.x, pp.y, 40, pp.x, pp.y, pp.rx + 78);
-      pThaw.addColorStop(0, 'rgba(130, 178, 212, 0.52)'); pThaw.addColorStop(1, 'rgba(130, 178, 212, 0)');
-      tctx.fillStyle = pThaw;
-      tctx.beginPath(); tctx.ellipse(pp.x, pp.y, pp.rx + 78, pp.ry + 55, 0, 0, Math.PI * 2); tctx.fill();
-
-      const pg = tctx.createRadialGradient(pp.x, pp.y - 12, 18, pp.x, pp.y, pp.rx);
-      pg.addColorStop(0.0, '#d8f9ff');
-      pg.addColorStop(0.45, '#5cc2dc');
-      pg.addColorStop(0.85, '#25769c');
-      pg.addColorStop(1.0, '#3a5d7c');
-      tctx.fillStyle = pg;
-      tctx.strokeStyle = '#384e68'; tctx.lineWidth = 4.2;
-      tctx.beginPath(); tctx.ellipse(pp.x, pp.y, pp.rx, pp.ry, 0, 0, Math.PI * 2); tctx.fill(); tctx.stroke();
-      tctx.restore();
 
       const lakeDeerPts = sampleQuadPath([[3180, 2280], [3280, 2210], [3370, 2150], [3445, 2095]]);
       for (let i = 1; i < lakeDeerPts.length; i += 2) {
@@ -1089,81 +1648,621 @@ window.Changbai2D = window.Changbai2D || {};
         tctx.restore();
       }
 
-      stairFlights.forEach(fl => paintStairFlight(tctx, fl));
       tctx.restore();
 
-      // 北侧高耸火山玄武岩壁 + 68米半冻长白冰瀑立面
-      paintCliffWall(tctx, 0, 1835, (x) => northWallY(x) - 72, 82, 601, false);
-      paintCliffWall(tctx, 2365, W, (x) => northWallY(x) - 72, 82, 607, false);
+      // =========================================================================
+      // (c) 方案 A 精修：自然起伏的「天池一角」+ 柔和雪坡溢流口 + 无缝衔接 68 米长白冰瀑
+      //     消除对称“酒杯柄”竖管感、硬剪刀边与浪唇两角暗缝，让天池湖水如真实火山口缺口般顺势溢流而下！
+      // =========================================================================
+      const wx = waterfall.x;
+      const WF_LIP_Y = waterfall.topY; // 368
 
-      tctx.save();
-      const wx = waterfall.x, wTop = waterfall.topY, wBot = waterfall.baseY, wHalf = waterfall.width * 0.5;
-      const drawGorgeWing = (xStart, xEnd) => {
-        const g = tctx.createLinearGradient(0, wTop - 30, 0, wBot + 40);
-        g.addColorStop(0, '#5a687f'); g.addColorStop(0.55, '#3b465c'); g.addColorStop(1, '#262f40');
-        tctx.fillStyle = g;
-        tctx.strokeStyle = '#241e28'; tctx.lineWidth = 3.2;
-        tctx.beginPath();
-        tctx.moveTo(xStart, wTop - 16);
-        tctx.lineTo(xEnd, wTop + 14);
-        tctx.lineTo(xEnd, wBot + 36);
-        tctx.lineTo(xStart, wBot + 24);
-        tctx.closePath();
-        tctx.fill(); tctx.stroke();
-        tctx.fillStyle = '#fffdf8';
-        tctx.beginPath(); tctx.ellipse((xStart + xEnd) * 0.5, wTop, Math.abs(xEnd - xStart) * 0.54, 16, 0, 0, Math.PI * 2); tctx.fill();
-      };
-      drawGorgeWing(wx - wHalf - 115, wx - wHalf + 18);
-      drawGorgeWing(wx + wHalf - 18, wx + wHalf + 115);
-
-      const iceCurtainG = tctx.createLinearGradient(0, wTop, 0, wBot + 30);
-      iceCurtainG.addColorStop(0.0, '#eaf7ff');
-      iceCurtainG.addColorStop(0.35, '#a8dbf8');
-      iceCurtainG.addColorStop(0.78, '#66b2df');
-      iceCurtainG.addColorStop(1.0, '#4489bc');
-      tctx.fillStyle = iceCurtainG;
-      tctx.beginPath();
-      tctx.moveTo(wx - wHalf, wTop + 10);
-      tctx.lineTo(wx + wHalf, wTop + 10);
-      tctx.lineTo(wx + wHalf + 16, wBot + 32);
-      tctx.lineTo(wx - wHalf - 16, wBot + 32);
-      tctx.closePath();
-      tctx.fill();
-
-      for (let k = -6; k <= 6; k++) {
-        if (Math.abs(k) <= 1) continue;
-        const ix = wx + k * 23;
-        const iw = 16 + (Math.abs(k) % 2) * 7;
-        const ih = (wBot - wTop) * (0.72 + ((Math.abs(k) * 19) % 10) * 0.032);
-        const colG = tctx.createLinearGradient(ix - iw, wTop, ix + iw, wTop + ih);
-        colG.addColorStop(0, '#f4fcff'); colG.addColorStop(0.55, '#bce6fc'); colG.addColorStop(1, '#72b9e4');
-        tctx.fillStyle = colG;
-        tctx.strokeStyle = '#4e7ea8'; tctx.lineWidth = 2.2;
-        tctx.beginPath();
-        tctx.moveTo(ix - iw * 0.55, wTop + 6);
-        tctx.lineTo(ix + iw * 0.55, wTop + 6);
-        tctx.lineTo(ix + iw * 0.36, wTop + ih * 0.72);
-        tctx.lineTo(ix, wTop + ih);
-        tctx.lineTo(ix - iw * 0.36, wTop + ih * 0.72);
-        tctx.closePath();
-        tctx.fill(); tctx.stroke();
+      // 1) 北崖顶沿曲线（两侧平稳承接高台雪岭，中央瀑布豁口精确锁在 WF_LIP_Y = 368）
+      function cliffLipY(x) {
+        const baseLip = northWallY(x) - 102;
+        const gorgeLift = Math.exp(-Math.pow((x - wx) / 540, 2)) * 138;
+        const gentleRim = Math.sin(x * 0.0042 + 1.1) * 12 + (fbm(x * 0.012, 4.1, 2) - 0.5) * 14;
+        const mouthBlend = Math.exp(-Math.pow((x - wx) / 96, 2));
+        const rawY = baseLip - gorgeLift + gentleRim;
+        return rawY * (1 - mouthBlend) + WF_LIP_Y * mouthBlend;
       }
 
-      const flowG = tctx.createLinearGradient(wx - 44, 0, wx + 44, 0);
-      flowG.addColorStop(0.0, 'rgba(130, 212, 240, 0.72)');
-      flowG.addColorStop(0.3, 'rgba(232, 252, 255, 0.94)');
-      flowG.addColorStop(0.5, '#ffffff');
-      flowG.addColorStop(0.7, 'rgba(232, 252, 255, 0.94)');
-      flowG.addColorStop(1.0, 'rgba(130, 212, 240, 0.72)');
-      tctx.fillStyle = flowG;
-      tctx.fillRect(wx - 42, wTop + 12, 84, wBot - wTop + 26);
+      // 2) 连续北崖底脚线（自然环抱跌水潭北岸）
+      function cliffFootY(x) {
+        const jag = (fbm(x * 0.016, 6.2, 2) - 0.5) * 10;
+        return northWallY(x) + 18 + jag;
+      }
 
-      tctx.fillStyle = '#fffdf8';
-      tctx.beginPath(); tctx.ellipse(wx - 92, wTop + 6, 78, 18, 0.05, 0, Math.PI * 2); tctx.fill();
-      tctx.beginPath(); tctx.ellipse(wx + 92, wTop + 6, 78, 18, -0.05, 0, Math.PI * 2); tctx.fill();
+      // 3) 自然低缓的「天池南岸环崖雪脊」（靠近出水口柔和前倾至 y ≈ 336，彻底缩短生硬细长竖管！）
+      function upperRimBackY(x) {
+        const lakeWindow = Math.exp(-Math.pow((x - wx) / 335, 2));
+        const flankRise = Math.exp(-Math.pow((Math.abs(x - wx) - 435) / 285, 2)) * 54;
+        const outerBase = 286 - flankRise + Math.sin(x * 0.0026 + 0.6) * 18 + (fbm(x * 0.009, 2.7, 2) - 0.5) * 16;
+        // 越靠近中央出水口南岸自然微微向南低伏，且左右略带自然不对称（西岸略高微探、东岸略缓微阔）
+        const asym = (x < wx ? -4.5 : 3.5) * Math.exp(-Math.pow((Math.abs(x - wx) - 140) / 120, 2));
+        const spillSlope = Math.exp(-Math.pow((x - wx) / 165, 2)) * 22;
+        const lakeSouthShore = 312 + spillSlope + asym + Math.pow((x - wx) / 340, 2) * 12 + (fbm(x * 0.016, 5.2, 2) - 0.5) * 8;
+        return outerBase * (1 - lakeWindow) + lakeSouthShore * lakeWindow;
+      }
+
+      // --- Layer C0: 远景十六峰火山口环抱 + 宝石蓝「天池一角」圣湖 ---
+      (function paintDistantTianchiGlimpse() {
+        const xL = 0, xR = W;
+
+        const craterPeaks = [
+          [wx - 920, 212, 300],
+          [wx - 580, 194, 270],
+          [wx - 335, 152, 265],
+          [wx - 120, 188, 225],
+          [wx + 24,  196, 215],
+          [wx + 175, 184, 225],
+          [wx + 355, 148, 270],
+          [wx + 610, 192, 275],
+          [wx + 940, 210, 300]
+        ];
+        function sampleCraterPeakY(x) {
+          let y = 300;
+          for (let i = 0; i < craterPeaks.length; i++) {
+            const [px, py, pw] = craterPeaks[i];
+            const d = Math.abs(x - px) / pw;
+            if (d < 1.32) {
+              const u = 1 - d / 1.32;
+              const h = (u * u * (3 - 2 * u)) * (300 - py);
+              y = Math.min(y, 300 - h);
+            }
+          }
+          const jag = (fbm(x * 0.011 + 1.4, 3.1, 3) - 0.5) * 20;
+          return Math.max(132, y + jag);
+        }
+
+        function distantLakeNorthY(x) {
+          const u = (x - wx) / 415;
+          const bowl = 250 + Math.min(1.45, u * u) * 58;
+          const bay = (fbm(x * 0.009 + 2.2, 4.7, 2) - 0.5) * 12;
+          return bowl + bay;
+        }
+
+        function sampleInnerRockY(x) {
+          // 东西两翼岩壁顺湖湾柔和收薄，自然隐入远山雪坡，消除硬露灰角
+          const wingFade = Math.exp(-Math.pow((x - wx) / 360, 2));
+          const hRock = 8 + wingFade * 16 + (fbm(x * 0.014 + 3.5, 6.2, 3) - 0.5) * 14 * wingFade;
+          return distantLakeNorthY(x) - hRock;
+        }
+
+        // 0A) 远景十六峰雪山主体
+        tctx.save();
+        tctx.beginPath();
+        tctx.moveTo(xL, 375);
+        for (let x = xL; x <= xR; x += 18) tctx.lineTo(x, sampleCraterPeakY(x));
+        tctx.lineTo(xR, 375);
+        tctx.closePath();
+        const pkG = tctx.createLinearGradient(0, 140, 0, 315);
+        pkG.addColorStop(0.00, '#fffdf8');
+        pkG.addColorStop(0.42, '#eef5fd');
+        pkG.addColorStop(0.82, '#bad3ee');
+        pkG.addColorStop(1.00, '#8ba9ce');
+        tctx.fillStyle = pkG;
+        tctx.fill();
+        tctx.clip();
+
+        craterPeaks.forEach(([px, py, pw]) => {
+          const topY = sampleCraterPeakY(px);
+          const shG = tctx.createLinearGradient(px, topY, px + pw * 0.85, topY + 150);
+          shG.addColorStop(0.0, 'rgba(98, 132, 178, 0.44)');
+          shG.addColorStop(0.6, 'rgba(76, 106, 152, 0.28)');
+          shG.addColorStop(1.0, 'rgba(64, 90, 132, 0.08)');
+          tctx.fillStyle = shG;
+          tctx.beginPath();
+          tctx.moveTo(px, topY);
+          tctx.quadraticCurveTo(px + pw * 0.35, topY + 55, px + pw * 0.95, topY + 155);
+          tctx.lineTo(px - pw * 0.10, topY + 160);
+          tctx.quadraticCurveTo(px + pw * 0.06, topY + 65, px, topY);
+          tctx.closePath();
+          tctx.fill();
+        });
+
+        // 贴合湖湾的内圈火山凝灰岩山脚（柔和收尖隐入雪山）
+        tctx.save();
+        tctx.beginPath();
+        tctx.moveTo(wx - 470, 375);
+        for (let x = wx - 470; x <= wx + 470; x += 14) {
+          tctx.lineTo(x, sampleInnerRockY(x));
+        }
+        tctx.lineTo(wx + 470, 375);
+        tctx.closePath();
+        const caldG = tctx.createLinearGradient(0, 224, 0, 302);
+        caldG.addColorStop(0.00, '#96a2b8');
+        caldG.addColorStop(0.45, '#6e768a');
+        caldG.addColorStop(1.00, '#465570');
+        tctx.fillStyle = caldG;
+        tctx.fill();
+        tctx.clip();
+
+        tctx.beginPath();
+        for (let x = wx - 470; x <= wx + 470; x += 14) {
+          const y = sampleInnerRockY(x) - 4;
+          if (x === wx - 470) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+        }
+        for (let x = wx + 470; x >= wx - 470; x -= 14) {
+          const snowDrop = 6 + fbm(x * 0.024, 3.2, 2) * 13;
+          tctx.lineTo(x, sampleInnerRockY(x) + snowDrop);
+        }
+        tctx.closePath();
+        tctx.fillStyle = 'rgba(234, 244, 254, 0.78)';
+        tctx.fill();
+        tctx.restore();
+
+        tctx.restore(); // 退出远景十六峰裁切
+
+        // 0B) 宝石蓝「天池一角」圣湖 + 自然加速溢流水色（顺势亮青过渡至瀑布 `#3da6d2`，零色阶断层！）
+        tctx.save();
+        tctx.beginPath();
+        for (let x = wx - 460; x <= wx + 460; x += 12) {
+          const y = distantLakeNorthY(x);
+          if (x === wx - 460) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+        }
+        tctx.lineTo(wx + 460, WF_LIP_Y + 20);
+        tctx.lineTo(wx - 460, WF_LIP_Y + 20);
+        tctx.closePath();
+
+        const tcWaterG = tctx.createLinearGradient(0, 248, 0, WF_LIP_Y + 10);
+        tcWaterG.addColorStop(0.00, '#18457e');
+        tcWaterG.addColorStop(0.28, '#215da4');
+        tcWaterG.addColorStop(0.56, '#2d7ec2');
+        tcWaterG.addColorStop(0.80, '#3697ce');
+        tcWaterG.addColorStop(1.00, '#3da6d2');
+        tctx.fillStyle = tcWaterG;
+        tctx.fill();
+        tctx.clip();
+
+        // 湖心柔和幽深宝石蓝暗涡
+        fillSoftEllipseGradient(tctx, wx, 278, 255, 42, 0, [
+          [0.00, 'rgba(12, 42, 92, 0.44)'],
+          [0.60, 'rgba(20, 62, 122, 0.18)'],
+          [1.00, 'rgba(20, 62, 122, 0)']
+        ]);
+
+        // 出水口前柔和扇形浅水加速亮青光晕（与主瀑布 `#80dbf7` 温柔衔接，取代生硬梯形水舌！）
+        fillSoftEllipseGradient(tctx, wx, WF_LIP_Y - 10, 96, 42, 0, [
+          [0.00, 'rgba(128, 219, 247, 0.88)'],
+          [0.48, 'rgba(92, 196, 234, 0.44)'],
+          [0.82, 'rgba(64, 168, 216, 0.14)'],
+          [1.00, 'rgba(64, 168, 216, 0)']
+        ]);
+
+        // 北岸水脚柔和薄冰岚边
+        tctx.beginPath();
+        for (let x = wx - 440; x <= wx + 440; x += 14) {
+          const y = distantLakeNorthY(x) - 2;
+          if (x === wx - 440) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+        }
+        for (let x = wx + 440; x >= wx - 440; x -= 14) {
+          tctx.lineTo(x, distantLakeNorthY(x) + 6);
+        }
+        tctx.closePath();
+        tctx.fillStyle = 'rgba(220, 242, 255, 0.40)';
+        tctx.fill();
+
+        // 天池湖面细腻水平水波纹
+        tctx.strokeStyle = 'rgba(218, 245, 255, 0.28)';
+        tctx.lineWidth = 1.3; tctx.lineCap = 'round';
+        const lRng = seededRng(6099);
+        for (let row = 0; row < 5; row++) {
+          const ry = 258 + row * 11;
+          const cnt = 5 - Math.floor(row / 3);
+          for (let k = 0; k < cnt; k++) {
+            const rx2 = wx - 195 + ((k + 0.35 + lRng() * 0.4) / cnt) * 390;
+            const rLen = 18 + lRng() * 26;
+            tctx.beginPath();
+            tctx.moveTo(rx2 - rLen * 0.5, ry);
+            tctx.quadraticCurveTo(rx2, ry - 1.2, rx2 + rLen * 0.5, ry);
+            tctx.stroke();
+          }
+        }
+        tctx.restore();
+      })();
+
+      // --- Layer C1: 完整连续的柱状玄武岩悬崖立面（从 cliffLipY - 4 垂落至 cliffFootY + 10） ---
+      tctx.save();
+      tctx.beginPath();
+      for (let x = 0; x <= W; x += 14) {
+        const y = cliffLipY(x) - 4;
+        if (x === 0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+      }
+      for (let x = W; x >= 0; x -= 14) {
+        tctx.lineTo(x, cliffFootY(x) + 10);
+      }
+      tctx.closePath();
+
+      tctx.fillStyle = '#4c5b73';
+      tctx.fill();
+      tctx.clip();
+
+      const cRng = seededRng(6019);
+      let rx = -20;
+      while (rx < W + 20) {
+        const bw = 40 + cRng() * 44;
+        const bx = Math.max(0, Math.min(W, rx + bw * 0.5));
+        const ty = cliffLipY(bx) - 4;
+        const by = cliffFootY(bx) + 22;
+        const hSpan = Math.max(40, by - ty);
+        const stepY = ty + hSpan * (0.38 + cRng() * 0.24);
+        const tilt = (cRng() - 0.5) * 10;
+
+        tctx.fillStyle = cRng() > 0.46 ? '#647590' : '#586882';
+        tctx.beginPath();
+        tctx.moveTo(rx, ty - 10);
+        tctx.lineTo(rx + bw, ty - 10);
+        tctx.lineTo(rx + bw + tilt, stepY);
+        tctx.lineTo(rx + tilt, stepY + (cRng() - 0.5) * 8);
+        tctx.closePath();
+        tctx.fill();
+
+        tctx.fillStyle = cRng() > 0.45 ? '#3b4860' : '#44526b';
+        tctx.beginPath();
+        tctx.moveTo(rx + tilt, stepY);
+        tctx.lineTo(rx + bw + tilt, stepY + (cRng() - 0.5) * 6);
+        tctx.lineTo(rx + bw + tilt * 0.3, by);
+        tctx.lineTo(rx - tilt * 0.2, by);
+        tctx.closePath();
+        tctx.fill();
+
+        tctx.strokeStyle = 'rgba(32, 40, 56, 0.40)';
+        tctx.lineWidth = 1.8;
+        tctx.beginPath();
+        tctx.moveTo(rx, ty);
+        tctx.lineTo(rx + tilt, stepY);
+        tctx.lineTo(rx + tilt * 0.35, by);
+        tctx.stroke();
+
+        if (Math.abs(bx - wx) > 105 && cRng() > 0.52) {
+          tctx.fillStyle = '#edf5fd';
+          tctx.beginPath();
+          tctx.moveTo(rx + 6 + tilt, stepY);
+          tctx.quadraticCurveTo(bx + tilt, stepY - 4.5, rx + bw - 6 + tilt, stepY);
+          tctx.quadraticCurveTo(bx + tilt, stepY + 3.5, rx + 6 + tilt, stepY);
+          tctx.closePath();
+          tctx.fill();
+        }
+        rx += bw * 0.88;
+      }
+
+      // 瀑布背后自然润湿的柔和暗岩水影
+      fillSoftEllipseGradient(tctx, wx, 515, 118, 175, 0, [
+        [0.00, 'rgba(22, 34, 54, 0.52)'],
+        [0.62, 'rgba(28, 42, 66, 0.24)'],
+        [1.00, 'rgba(28, 42, 66, 0)']
+      ]);
+      tctx.restore(); // 退出北崖裁切
+
+      // --- Layer C1.2: 溢流口连续水体桥接层（叠在北崖顶沿之上、东西雪翼之下，彻底杜绝浪唇两角透出灰黑岩缝！） ---
+      tctx.save();
+      tctx.beginPath();
+      tctx.moveTo(wx - 155, 310);
+      tctx.lineTo(wx + 155, 310);
+      tctx.lineTo(wx + 45.5, WF_LIP_Y + 10);
+      tctx.lineTo(wx - 45.5, WF_LIP_Y + 10);
+      tctx.closePath();
+      const throatG = tctx.createLinearGradient(0, 248, 0, WF_LIP_Y + 10);
+      throatG.addColorStop(0.00, '#18457e');
+      throatG.addColorStop(0.28, '#215da4');
+      throatG.addColorStop(0.56, '#2d7ec2');
+      throatG.addColorStop(0.80, '#3697ce');
+      throatG.addColorStop(1.00, '#3da6d2');
+      tctx.fillStyle = throatG;
+      tctx.fill();
+      tctx.clip();
+      // 溢流口浅水加速亮青光晕（与主瀑布 `#80dbf7` 无缝衔接）
+      fillSoftEllipseGradient(tctx, wx, WF_LIP_Y - 6, 86, 40, 0, [
+        [0.00, 'rgba(128, 219, 247, 0.90)'],
+        [0.50, 'rgba(92, 196, 234, 0.44)'],
+        [0.85, 'rgba(64, 168, 216, 0.14)'],
+        [1.00, 'rgba(64, 168, 216, 0)']
+      ]);
       tctx.restore();
 
-      paintCliffWall(tctx, 0, W, southCliffY, 138, 619, true);
+      // --- Layer C1.5: 非对称柔和雪坡环崖 + 2.5D 立体冰蓝湿雪岸缘（彻底消除对称“酒杯柄”与剪纸硬边！） ---
+      const mouthHalf = 46;
+      function snowLipBottomY(x, isShadow) {
+        const dFromMouth = Math.max(0, Math.abs(x - wx) - mouthHalf);
+        const taper = Math.min(1, dFromMouth / 38);
+        const baseDip = isShadow ? 20 : 12;
+        const wave = fbm(x * 0.022, 3.8, 2) * (isShadow ? 14 : 11);
+        return cliffLipY(x) + 4 + (baseDip + wave) * (0.28 + 0.72 * taper);
+      }
+
+      // 用非对称长舒展曲线描绘东西环崖雪岸（西岸宽缓长坡、东岸微收折湾，并带立体湿冰岸坡偏移！）
+      function traceRimWing(isLeft, isShadow, shorePad = 0) {
+        tctx.beginPath();
+        if (isLeft) {
+          const xCurveStart = wx - 178;
+          for (let x = 0; x <= xCurveStart; x += 14) {
+            const y = upperRimBackY(x) - shorePad * 0.45;
+            if (x === 0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+          }
+          const yC0 = upperRimBackY(xCurveStart) - shorePad * 0.45;
+          const xMouth = wx - mouthHalf + shorePad * 0.55;
+          // 舒展非对称 S 缓坡入瀑口（西岸带微凸小雪岬再轻折入水，完全打破镜像对称！）
+          tctx.bezierCurveTo(
+            wx - 102 + shorePad * 0.4, yC0 + 10,
+            xMouth - 18, WF_LIP_Y - 14,
+            xMouth, WF_LIP_Y + 5
+          );
+          for (let x = xMouth; x >= 0; x -= 8) {
+            tctx.lineTo(x, snowLipBottomY(x, isShadow));
+          }
+        } else {
+          const xCurveStart = wx + 158;
+          const xMouth = wx + mouthHalf - shorePad * 0.55;
+          const yC0 = upperRimBackY(xCurveStart) - shorePad * 0.45;
+          tctx.moveTo(xMouth, WF_LIP_Y + 5);
+          // 东岸弧度略阔略缓，与西岸形成自然错落的山谷隘口！
+          tctx.bezierCurveTo(
+            xMouth + 14, WF_LIP_Y - 18,
+            wx + 92 - shorePad * 0.4, yC0 + 14,
+            xCurveStart, yC0
+          );
+          for (let x = xCurveStart; x <= W; x += 14) {
+            tctx.lineTo(x, upperRimBackY(x) - shorePad * 0.45);
+          }
+          for (let x = W; x >= xMouth; x -= 8) {
+            tctx.lineTo(x, snowLipBottomY(x, isShadow));
+          }
+        }
+        tctx.closePath();
+      }
+
+      [true, false].forEach(isLeft => {
+        // 1) 紧贴水边的淡冰蓝湿雪岸裙（2.5D 岸坡厚度，柔和过渡天池水色与白雪，零硬剪纸边！）
+        tctx.save();
+        traceRimWing(isLeft, true, 9);
+        tctx.fillStyle = 'rgba(182, 222, 246, 0.78)';
+        tctx.fill();
+        tctx.restore();
+
+        // 2) 下层冰蓝雪檐背阴厚唇
+        tctx.save();
+        traceRimWing(isLeft, true, 0);
+        tctx.fillStyle = '#c8dff4';
+        tctx.fill();
+        tctx.restore();
+
+        // 3) 主体暖白环崖雪台 + 奶油厚雪檐
+        tctx.save();
+        traceRimWing(isLeft, false, 0);
+        const rimG = tctx.createLinearGradient(0, 265, 0, 395);
+        rimG.addColorStop(0.00, '#eaf3fc');
+        rimG.addColorStop(0.45, '#f6f9fd');
+        rimG.addColorStop(1.00, '#fcfaf4');
+        tctx.fillStyle = rimG;
+        tctx.fill();
+        tctx.clip();
+
+        // 环崖雪坡微光起伏
+        const pRng = seededRng(isLeft ? 6111 : 6123);
+        for (let i = 0; i < 12; i++) {
+          const px = isLeft ? (wx - 125 - i * 165) : (wx + 125 + i * 165);
+          const py = 320 + (pRng() - 0.5) * 42;
+          fillSoftEllipseGradient(tctx, px, py, 145, 24, -0.05, [
+            [0.0, i % 2 === 0 ? 'rgba(182, 208, 236, 0.30)' : 'rgba(255, 253, 248, 0.55)'],
+            [1.0, 'rgba(182, 208, 236, 0)']
+          ]);
+        }
+
+        // 外翼雪坡远景小雪松
+        const wingPines = isLeft
+          ? [[wx - 365, 316, 0.52], [wx - 430, 304, 0.46], [wx - 510, 318, 0.54]]
+          : [[wx + 375, 314, 0.52], [wx + 445, 306, 0.48], [wx + 525, 320, 0.56]];
+        wingPines.forEach(([tx, ty, sc]) => {
+          tctx.save();
+          tctx.fillStyle = 'rgba(154, 182, 212, 0.34)';
+          tctx.beginPath(); tctx.ellipse(tx + 10 * sc, ty + 2, 16 * sc, 4.5 * sc, 0, 0, Math.PI * 2); tctx.fill();
+          const h = 40 * sc, w2 = 15 * sc;
+          tctx.fillStyle = '#5c847c';
+          tctx.beginPath(); tctx.moveTo(tx, ty - h); tctx.lineTo(tx + w2, ty); tctx.lineTo(tx - w2, ty); tctx.closePath(); tctx.fill();
+          tctx.fillStyle = '#f2f8fe';
+          tctx.beginPath();
+          tctx.moveTo(tx, ty - h);
+          tctx.lineTo(tx + w2 * 0.58, ty - h * 0.44);
+          tctx.quadraticCurveTo(tx, ty - h * 0.36, tx - w2 * 0.58, ty - h * 0.44);
+          tctx.closePath(); tctx.fill();
+          tctx.restore();
+        });
+        tctx.restore();
+      });
+
+
+
+      // 崖脚干净手绘波浪雪坡衔接（紧贴 cliffFootY(x)，无缝托住岩脚！）
+      [[0, W]].forEach(([sx0, sx1]) => {
+        tctx.save();
+        tctx.beginPath();
+        for (let x = sx0; x <= sx1; x += 16) {
+          const y = cliffFootY(x) - 2;
+          if (x === sx0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+        }
+        for (let x = sx1; x >= sx0; x -= 16) {
+          const wave = 14 + Math.sin(x * 0.032) * 4;
+          tctx.lineTo(x, cliffFootY(x) + wave);
+        }
+        tctx.closePath();
+        tctx.fillStyle = '#dceaf7';
+        tctx.fill();
+
+        tctx.beginPath();
+        for (let x = sx0; x <= sx1; x += 16) {
+          const wave = 8 + Math.sin(x * 0.032) * 3.5;
+          if (x === sx0) tctx.moveTo(x, cliffFootY(x) + wave); else tctx.lineTo(x, cliffFootY(x) + wave);
+        }
+        for (let x = sx1; x >= sx0; x -= 16) {
+          tctx.lineTo(x, cliffFootY(x) + 34);
+        }
+        tctx.closePath();
+        tctx.fillStyle = '#f5f8fc';
+        tctx.fill();
+        tctx.restore();
+      });
+
+      // --- Layer C2: 同色阶一体化「冰瀑跌水潭 + 泄流山溪」（按冰岸 → 深水 → 中水 → 浅青核心逐层合并绘出，彻底消灭出水口水平硬切线！） ---
+      tctx.save();
+      const pp = plungePool;
+      const wfStart = waterfallOutflowPts[0], wfEnd = waterfallOutflowPts[waterfallOutflowPts.length - 1];
+      const makeWfEndFade = (cMid) => {
+        const lg = tctx.createLinearGradient(wfStart.x, wfStart.y, wfEnd.x, wfEnd.y);
+        lg.addColorStop(0.00, `rgba(${cMid}, 1.0)`);
+        lg.addColorStop(0.86, `rgba(${cMid}, 1.0)`);
+        lg.addColorStop(1.00, `rgba(${cMid}, 0)`);
+        return lg;
+      };
+      const traceWfCreek = () => {
+        tctx.beginPath();
+        waterfallOutflowPts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
+      };
+      // 真切线圆角内凹喇叭口（横向顺着潭底圆弧平滑切入竖向溪道，彻底消除左右棱角与台阶！）
+      const fillFilletMouth = (halfTop, halfBot, yTop, yBot, col) => {
+        const yCtrl = yTop + (yBot - yTop) * 0.24;
+        tctx.fillStyle = col;
+        tctx.beginPath();
+        tctx.moveTo(pp.x - halfTop, yTop - 10);
+        tctx.lineTo(pp.x + halfTop, yTop - 10);
+        tctx.lineTo(pp.x + halfTop, yTop);
+        tctx.quadraticCurveTo(pp.x + halfBot + 2, yCtrl, pp.x + halfBot + 2, yBot);
+        tctx.lineTo(pp.x - halfBot + 2, yBot);
+        tctx.quadraticCurveTo(pp.x - halfBot + 2, yCtrl, pp.x - halfTop, yTop);
+        tctx.closePath();
+        tctx.fill();
+      };
+
+      // Tier 0: 外缘淡冰蓝雪岸（自然不规则多湾山谷潭岸 + 圆角切线喇叭口 + 泄流溪岸浑然一体！）
+      tracePlungeBasin(tctx, pp.x, pp.y + 3, pp.rx + 18, pp.ry + 12, 0.0);
+      tctx.fillStyle = '#d4ecfa';
+      tctx.fill();
+      fillFilletMouth(68, 27, 760, 818, '#d4ecfa');
+      tctx.save();
+      tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+      traceWfCreek();
+      tctx.strokeStyle = makeWfEndFade('212, 236, 250');
+      tctx.lineWidth = 54; tctx.stroke();
+      tctx.restore();
+
+      // Tier 1: 外圈深靛蓝水体（不规则自然山谷潭廓，先描柔细水岸线再用切线口无缝接溪）
+      tracePlungeBasin(tctx, pp.x, pp.y, pp.rx, pp.ry, 0.0);
+      tctx.fillStyle = '#1e6492';
+      tctx.fill();
+      tctx.strokeStyle = 'rgba(42, 92, 128, 0.48)';
+      tctx.lineWidth = 2.4;
+      tctx.stroke();
+      fillFilletMouth(54, 21, 746, 814, '#1e6492');
+      tctx.save();
+      tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+      traceWfCreek();
+      tctx.strokeStyle = makeWfEndFade('30, 100, 146');
+      tctx.lineWidth = 42; tctx.stroke();
+      tctx.restore();
+
+      // Tier 2: 中层宝石蔚蓝水色（微偏西南冲刷涡流区，不机械对称！）
+      tracePlungeBasin(tctx, pp.x - 6, pp.y - 3, pp.rx * 0.84, pp.ry * 0.81, 0.30);
+      tctx.fillStyle = '#2f88b8';
+      tctx.fill();
+      fillFilletMouth(42, 17, 732, 810, '#2f88b8');
+      tctx.save();
+      tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+      traceWfCreek();
+      tctx.strokeStyle = makeWfEndFade('47, 136, 184');
+      tctx.lineWidth = 34; tctx.stroke();
+      tctx.restore();
+
+      // Tier 3: 内层清亮松石青落水核心（顺水势偏向瀑底与南出口）
+      tracePlungeBasin(tctx, pp.x - 4, pp.y - 9, pp.rx * 0.58, pp.ry * 0.54, 0.55);
+      tctx.fillStyle = '#52b8dc';
+      tctx.fill();
+      fillFilletMouth(26, 10, 710, 808, '#52b8dc');
+      tctx.save();
+      tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+      traceWfCreek();
+      tctx.strokeStyle = makeWfEndFade('82, 184, 220');
+      tctx.lineWidth = 20; tctx.stroke();
+      tctx.restore();
+
+      // 北岸山崖投射在潭北水面的柔和暗青影 + 两处内收岩岬边的小覆雪卧石（自然交代潭岸弯折的成因！）
+      tctx.save();
+      tracePlungeBasin(tctx, pp.x, pp.y, pp.rx, pp.ry, 0.0);
+      tctx.clip();
+      tctx.fillStyle = 'rgba(20, 52, 84, 0.34)';
+      tctx.beginPath();
+      tctx.ellipse(pp.x + 8, pp.y - pp.ry + 12, pp.rx * 0.96, 26, -0.04, 0, Math.PI * 2);
+      tctx.fill();
+      tctx.restore();
+
+
+
+      // Tier 4: 溪心柔细雪白水流丝（从潭口自然渐显，无平头截断！）
+      tctx.save();
+      tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+      traceWfCreek();
+      const whiteFlowG = tctx.createLinearGradient(wfStart.x, wfStart.y, wfEnd.x, wfEnd.y);
+      whiteFlowG.addColorStop(0.00, 'rgba(236, 252, 255, 0)');
+      whiteFlowG.addColorStop(0.14, 'rgba(236, 252, 255, 0.64)');
+      whiteFlowG.addColorStop(0.86, 'rgba(236, 252, 255, 0.64)');
+      whiteFlowG.addColorStop(1.00, 'rgba(236, 252, 255, 0)');
+      tctx.strokeStyle = whiteFlowG;
+      tctx.lineWidth = 5.5;
+      tctx.stroke();
+      tctx.restore();
+
+      // 聚龙温泉融水溪（保持两端柔和羽化汇入冻湖）
+      (function paintSpringCreek() {
+        const pts = springOutflowPts;
+        const pStart = pts[0], pEnd = pts[pts.length - 1];
+        const makeSpGrad = (cMid) => {
+          const lg = tctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+          lg.addColorStop(0.00, `rgba(${cMid}, 0)`);
+          lg.addColorStop(0.10, `rgba(${cMid}, 1.0)`);
+          lg.addColorStop(0.86, `rgba(${cMid}, 1.0)`);
+          lg.addColorStop(1.00, `rgba(${cMid}, 0)`);
+          return lg;
+        };
+        tctx.save();
+        tctx.lineCap = 'butt'; tctx.lineJoin = 'round';
+        tctx.beginPath();
+        pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
+        tctx.strokeStyle = makeSpGrad('196, 234, 228'); tctx.lineWidth = 32; tctx.stroke();
+        tctx.strokeStyle = makeSpGrad('48, 174, 170'); tctx.lineWidth = 24; tctx.stroke();
+        tctx.strokeStyle = makeSpGrad('116, 224, 214'); tctx.lineWidth = 13; tctx.stroke();
+        tctx.strokeStyle = makeSpGrad('236, 252, 255'); tctx.lineWidth = 4; tctx.stroke();
+        tctx.restore();
+      })();
+
+      // 入冻湖柔和融接
+      fillSoftEllipseGradient(tctx, 2145, 1458, 84, 44, 0, [
+        [0.0, 'rgba(64, 170, 210, 0.62)'],
+        [0.6, 'rgba(104, 196, 228, 0.22)'],
+        [1.0, 'rgba(104, 196, 228, 0)']
+      ]);
+      fillSoftEllipseGradient(tctx, 1808, 1572, 66, 36, 0.45, [
+        [0.0, 'rgba(64, 188, 192, 0.54)'],
+        [0.6, 'rgba(102, 206, 210, 0.20)'],
+        [1.0, 'rgba(102, 206, 210, 0)']
+      ]);
+      tctx.restore();
+
+      // --- Layer C4: 山口木阶与观瀑原木桥（叠在溪流之上！） ---
+      stairFlights.forEach(fl => paintStairFlight(tctx, fl));
+
+      // 南侧云海绝壁（水彩无描边版）
+      paintWatercolorCliffWall(tctx, 0, W, southCliffY, 138, 619, true, { warmVolcanic: false });
+
+      // 全图柔和冷压水彩宣纸纤维肌理叠加（与 ④ 幕天池完全统一！）
+      tctx.save();
+      tctx.globalCompositeOperation = 'multiply';
+      tctx.globalAlpha = 0.08;
+      const paperPat = tctx.createPattern(getWatercolorPaperCanvas(), 'repeat');
+      if (paperPat) {
+        tctx.fillStyle = paperPat;
+        tctx.fillRect(0, 0, W, H);
+      }
+      tctx.restore();
+
       return c;
     }
 
@@ -1177,7 +2276,8 @@ window.Changbai2D = window.Changbai2D || {};
         { x: 560,  y: 2420, r: 165 },
         { x: 3640, y: 770,  r: 165 },
         { x: 2100, y: 690,  r: 310 },
-        { x: 2120, y: 1120, r: 150 },
+        { x: 2112, y: 898,  r: 175 },
+        { x: 2115, y: 1150, r: 155 },
         { x: 1090, y: 890,  r: 175 },
         { x: 1295, y: 1030, r: 185 },
         { x: 1475, y: 1195, r: 195 },
@@ -1187,18 +2287,7 @@ window.Changbai2D = window.Changbai2D || {};
       ];
       const nearRes = (x, y) => reserved.some(s => Math.hypot(x - s.x, y - s.y) < s.r);
 
-      for (let x = 90; x <= W - 90; x += 116) {
-        const jx = x + (rng() - 0.5) * 38;
-        if (Math.abs(jx - 2100) < 310 || Math.abs(jx - 3640) < 155) continue;
-        const nearWf = Math.abs(jx - 2100) < 580;
-        trees.push({
-          kind: nearWf ? 'rimeTree' : (rng() > 0.65 ? 'beautyPine' : (rng() > 0.4 ? 'tallPine' : 'alpineBirch')),
-          variant: Math.floor(rng() * 3),
-          x: jx, y: northWallY(jx) - 52,
-          scale: 1.02 + rng() * 0.24, flip: rng() > 0.5 ? 1 : -1,
-          castOblique: false, collideR: 0
-        });
-      }
+      // 彻底移除插在北侧竖直岩壁上的悬空后排树：所有雾凇、红松与白桦仅生长在雪地台面上！
 
       const rimeAnchors = [
         [1730, 680], [2475, 695], [1615, 965], [910, 995],
@@ -1219,7 +2308,7 @@ window.Changbai2D = window.Changbai2D || {};
         for (let gx = 250; gx <= W - 250; gx += 162) {
           const x = gx + (rng() - 0.5) * 80;
           const y = gy + (rng() - 0.5) * 68;
-          if (!isWalkableGround(x, y) || y < northWallY(x) + 52 || y > southCliffY(x) - 48) continue;
+          if (!isWalkableGround(x, y) || y < northWallY(x) + 64 || y > southCliffY(x) - 48) continue;
           const ldx = (x - frozenLake.x) / (frozenLake.rx + 66);
           const ldy = (y - frozenLake.y) / (frozenLake.ry + 52);
           if (ldx * ldx + ldy * ldy < 1.0) continue;
@@ -1230,9 +2319,9 @@ window.Changbai2D = window.Changbai2D || {};
 
           const nearMist = Math.hypot(x - 1500, y - 1100) < 560 || Math.hypot(x - 2100, y - 750) < 520;
           const roll = rng();
-          const kind = nearMist && roll < 0.52 ? 'rimeTree'
-                     : (roll < 0.20 ? 'beautyPine'
-                     : (roll < 0.44 ? 'alpineBirch'
+          const kind = nearMist && roll < 0.54 ? 'rimeTree'
+                     : (roll < 0.22 ? 'beautyPine'
+                     : (roll < 0.44 ? 'birch'
                      : (roll < 0.68 ? 'pine'
                      : (roll < 0.86 ? 'basaltScree' : 'seedling'))));
           const tObj = {
@@ -1277,6 +2366,7 @@ window.Changbai2D = window.Changbai2D || {};
       northWallY,
       southCliffY,
       isWalkableGround,
+      resolveMidCliffCollision,
       getElevation,
       getDisplayAltitudeMeters,
       getWindExposure,
@@ -1285,6 +2375,9 @@ window.Changbai2D = window.Changbai2D || {};
       gatePosts,
       waterfall,
       plungePool,
+      samplePlungeBasinFactor,
+      waterfallOutflowPts,
+      rainbowSpot: { x: 2324, y: 696 },
       hotSpringTerraces,
       hotSpring,
       frozenLake,
@@ -1304,7 +2397,8 @@ window.Changbai2D = window.Changbai2D || {};
         { id: 'lakeSpringSulfurW',   x: 1410, y: 1320, kind: 'sulfur',  discovered: true,  harvested: false, glintPhase: 4.1 },
         { id: 'lakeBoatAntique',     x: 1610, y: 1875, kind: 'antique', discovered: false, harvested: false, glintPhase: 3.5 },
         { id: 'lakeShoreAntler',     x: 3450, y: 2090, kind: 'antler',  discovered: false, harvested: false, glintPhase: 4.3 },
-        { id: 'lakeNorthGinseng',    x: 2740, y: 920,  kind: 'ginseng', discovered: false, harvested: false, glintPhase: 1.1 }
+        { id: 'lakeNorthGinseng',    x: 2740, y: 920,  kind: 'ginseng', discovered: false, harvested: false, glintPhase: 1.1 },
+        { id: 'lakeRainbowJade',     x: 2324, y: 696,  kind: 'relic',   rainbowOnly: true, discovered: false, harvested: false, glintPhase: 1.4 }
       ],
       createBackdropCanvas,
       createTerrainCanvas,
@@ -1460,53 +2554,47 @@ window.Changbai2D = window.Changbai2D || {};
     }
 
     function createBackdropCanvas() {
-      const c = document.createElement('canvas');
-      c.width = 1800; c.height = 900;
-      const g = c.getContext('2d');
-      const sky = g.createLinearGradient(0, 0, 0, 900);
-      sky.addColorStop(0.0, '#6d9dd8');
-      sky.addColorStop(0.36, '#a4c8ec');
-      sky.addColorStop(0.72, '#cfe3f6');
-      sky.addColorStop(1.0, '#aebfd4');
-      g.fillStyle = sky; g.fillRect(0, 0, 1800, 900);
-
-      // 迫近眼前的锯齿火山口十六峰峭壁（海拔已逼近天池！）
-      const peaks = [
-        [0, 310], [140, 185], [310, 232], [510, 118], [720, 178],
-        [930, 88], [1140, 162], [1360, 102], [1580, 174], [1800, 220]
-      ];
-      g.beginPath(); g.moveTo(0, 900);
-      peaks.forEach(([x, y]) => g.lineTo(x, y));
-      g.lineTo(1800, 900); g.closePath();
-      const mg = g.createLinearGradient(0, 88, 0, 380);
-      mg.addColorStop(0.0, '#ffffff');
-      mg.addColorStop(0.45, '#c6ddf2');
-      mg.addColorStop(1.0, '#7896bc');
-      g.fillStyle = mg; g.fill();
-      g.strokeStyle = '#5878a0'; g.lineWidth = 2.6; g.stroke();
-      return c;
+      return paintWatercolorMountainBackdrop(1800, 900, {
+        seed: 733,
+        baseLineY: 325,
+        sunX: 310,
+        sunY: 108,
+        skyStops: [
+          [0.00, '#5386c8'],
+          [0.30, '#86b6e4'],
+          [0.62, '#c8dff4'],
+          [0.84, '#eee6db'],
+          [1.00, '#bccfe4']
+        ],
+        peaks: [
+          [150, 175, 290], [490, 114, 330], [870, 92, 340],
+          [1250, 108, 330], [1610, 152, 300]
+        ]
+      });
     }
 
     function createTerrainCanvas(forestPatches) {
       const { canvas: c, ctx: tctx } = createScaledCanvas(W, H);
       const rng = seededRng(15033);
 
-      // (a) 南崖外翻涌云海与隐约可见的冰瀑谷白雾
+      // (a) 南崖外翻涌水彩云海
       const abyssG = tctx.createLinearGradient(0, 2380, 0, H);
-      abyssG.addColorStop(0.0, 'rgba(176, 206, 236, 0.18)');
-      abyssG.addColorStop(0.5, 'rgba(196, 220, 245, 0.72)');
-      abyssG.addColorStop(1.0, 'rgba(218, 234, 250, 0.94)');
+      abyssG.addColorStop(0.0, 'rgba(180, 208, 236, 0.16)');
+      abyssG.addColorStop(0.5, 'rgba(200, 222, 245, 0.72)');
+      abyssG.addColorStop(1.0, 'rgba(220, 236, 250, 0.94)');
       tctx.fillStyle = abyssG;
       tctx.fillRect(0, 2360, W, H - 2360);
 
       for (let i = 0; i < 24; i++) {
         const cx = 80 + i * 175 + (rng() - 0.5) * 48;
         const cy = southCliffY(cx) + 150 + (rng() - 0.5) * 52;
-        tctx.fillStyle = 'rgba(248, 252, 255, 0.44)';
-        tctx.beginPath(); tctx.ellipse(cx, cy, 108 + rng() * 76, 26 + rng() * 14, 0, 0, Math.PI * 2); tctx.fill();
+        fillSoftEllipseGradient(tctx, cx, cy, 138, 34, 0, [
+          [0.0, 'rgba(255, 253, 249, 0.44)'],
+          [1.0, 'rgba(255, 253, 249, 0)']
+        ]);
       }
 
-      // (b) 实体高山苔原火山灰雪面（比山下冷峻深邃，带火山浮石碎砾肌理！）
+      // (b) 实体高山苔原水彩雪面（冷暖通透、零脏污圆斑！）
       tctx.save();
       tctx.beginPath();
       for (let x = 0; x <= W; x += 26) {
@@ -1517,106 +2605,158 @@ window.Changbai2D = window.Changbai2D || {};
       tctx.closePath();
 
       const surfG = tctx.createLinearGradient(0, 380, 0, 2620);
-      surfG.addColorStop(0.0, '#edf3fa');
-      surfG.addColorStop(0.5, '#f2f6fb');
+      surfG.addColorStop(0.0, '#f4f6f8');
+      surfG.addColorStop(0.48, '#f3f7fc');
       surfG.addColorStop(1.0, '#e5eef8');
       tctx.fillStyle = surfG;
       tctx.fill();
       tctx.clip();
 
-      // 高海拔风塑雪波纹
-      for (let i = 0; i < 115; i++) {
+      // 高海拔风塑水彩雪波纹（真椭圆柔边渐变）
+      for (let i = 0; i < 110; i++) {
         const rx = rng() * W, ry = 420 + rng() * 2120;
-        const rw = 170 + rng() * 250;
-        const g = tctx.createRadialGradient(rx, ry, 18, rx, ry, rw);
-        g.addColorStop(0, i % 2 === 0 ? 'rgba(186, 208, 236, 0.36)' : 'rgba(255, 253, 248, 0.44)');
-        g.addColorStop(1, 'rgba(186, 208, 236, 0)');
-        tctx.fillStyle = g;
-        tctx.beginPath(); tctx.ellipse(rx, ry, rw, rw * 0.46, -0.12, 0, Math.PI * 2); tctx.fill();
+        const rw = 180 + rng() * 250;
+        fillSoftEllipseGradient(tctx, rx, ry, rw, rw * 0.44, -0.12, i % 2 === 0
+          ? [[0, 'rgba(182, 206, 236, 0.32)'], [1, 'rgba(182, 206, 236, 0)']]
+          : [[0, 'rgba(255, 251, 240, 0.50)'], [1, 'rgba(255, 251, 240, 0)']]
+        );
       }
 
-      // 狭管风口暗灰火山渣砾底床
-      WIND_SCOURED_ZONES.forEach(z => {
-        const g = tctx.createRadialGradient(z.x, z.y, 24, z.x, z.y, z.rx);
-        g.addColorStop(0.0, 'rgba(58, 66, 82, 0.46)');
-        g.addColorStop(0.65, 'rgba(84, 94, 114, 0.20)');
-        g.addColorStop(1.0, 'rgba(84, 94, 114, 0)');
-        tctx.fillStyle = g;
-        tctx.beginPath(); tctx.ellipse(z.x, z.y, z.rx, z.ry, -0.08, 0, Math.PI * 2); tctx.fill();
+      // 狭管风口矿脉：保持雪面洁净，改用冰蓝风塑浅凹雪影 + 3 笔干净露头火山晶棱（与天池一致，彻底去脏泥块！）
+      WIND_SCOURED_ZONES.forEach((z, idx) => {
+        fillSoftEllipseGradient(tctx, z.x, z.y + 2, 86, 32, -0.12, [
+          [0.00, 'rgba(164, 192, 224, 0.30)'],
+          [0.58, 'rgba(188, 212, 238, 0.14)'],
+          [1.00, 'rgba(188, 212, 238, 0)']
+        ]);
+        [[-16, 4, 11, 6.5], [12, -4, 9, 5.5], [2, 9, 8, 4.5]].forEach(([ox, oy, rw, rh], ki) => {
+          const px = z.x + ox, py = z.y + oy;
+          tctx.fillStyle = ki === 0 ? '#48566e' : (ki === 1 ? '#5d6d88' : '#3d4a60');
+          tctx.beginPath();
+          tctx.moveTo(px - rw, py + rh * 0.5);
+          tctx.lineTo(px - rw * 0.22, py - rh);
+          tctx.lineTo(px + rw, py + rh * 0.32);
+          tctx.closePath();
+          tctx.fill();
+        });
       });
 
-      // 浮石柱与岳桦底部火山岩碎石晕
+      // 浮石柱与岳桦底部极克制的冷蓝雪地氛围影（替代原先暗灰泥圆！）
       forestPatches.forEach(fp => {
-        const g = tctx.createRadialGradient(fp.x, fp.y, 16, fp.x, fp.y, fp.rx);
-        g.addColorStop(0, 'rgba(66, 74, 92, 0.36)');
-        g.addColorStop(1, 'rgba(66, 74, 92, 0)');
-        tctx.fillStyle = g;
-        tctx.beginPath(); tctx.ellipse(fp.x, fp.y, fp.rx, fp.ry, 0, 0, Math.PI * 2); tctx.fill();
+        fillSoftEllipseGradient(tctx, fp.x, fp.y, fp.rx, fp.ry, 0, [
+          [0.0, 'rgba(136, 158, 186, 0.22)'],
+          [0.6, 'rgba(156, 178, 204, 0.08)'],
+          [1.0, 'rgba(156, 178, 204, 0)']
+        ]);
       });
 
-      // 背风暖石岩穴地面暖棕砾石晕
-      const ag = tctx.createRadialGradient(alcovePos.x, alcovePos.y + 18, 16, alcovePos.x, alcovePos.y + 18, 128);
-      ag.addColorStop(0, 'rgba(164, 134, 108, 0.48)'); ag.addColorStop(1, 'rgba(164, 134, 108, 0)');
-      tctx.fillStyle = ag;
-      tctx.beginPath(); tctx.ellipse(alcovePos.x, alcovePos.y + 18, 128, 72, 0, 0, Math.PI * 2); tctx.fill();
+      // 背风暖石岩穴地面柔暖水彩砾石晕
+      fillSoftEllipseGradient(tctx, alcovePos.x, alcovePos.y + 18, 138, 76, 0, [
+        [0.00, 'rgba(196, 162, 128, 0.38)'],
+        [0.55, 'rgba(210, 184, 154, 0.16)'],
+        [1.00, 'rgba(210, 184, 154, 0)']
+      ]);
 
       // S 形盘山主道 + 东西双绕行道
       tctx.lineCap = 'round'; tctx.lineJoin = 'round';
       [mainCanyonSpline.pts, westBypassSpline.pts, eastBypassSpline.pts].forEach(pts => {
         tctx.beginPath();
         pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
-        tctx.strokeStyle = 'rgba(180, 200, 226, 0.48)'; tctx.lineWidth = 58; tctx.stroke();
-        tctx.strokeStyle = 'rgba(234, 232, 228, 0.48)'; tctx.lineWidth = 32; tctx.stroke();
+        tctx.strokeStyle = 'rgba(180, 204, 232, 0.42)'; tctx.lineWidth = 58; tctx.stroke();
+        tctx.strokeStyle = 'rgba(244, 240, 232, 0.52)'; tctx.lineWidth = 30; tctx.stroke();
       });
 
-      // --- 中段核心奇观：深邃「锦江火山熔岩大裂谷」（两侧柱状绝壁 + 谷底冰蓝暗流寒雾！） ---
+      // =========================================================================
+      // (b1) 中段核心奇观：水彩无描边「锦江火山熔岩大裂谷」（深邃靛蓝暗流 + 柔雾 + 雕塑感崖壁！）
+      // =========================================================================
       tctx.save();
       tctx.beginPath();
       for (let x = RIFT_X0; x <= RIFT_X1; x += 18) {
         const y = riftY(x);
         if (x === RIFT_X0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
       }
-      tctx.quadraticCurveTo(RIFT_X1 + 48, riftY(RIFT_X1) + RIFT_H * 0.5, RIFT_X1, riftY(RIFT_X1) + RIFT_H);
+      tctx.quadraticCurveTo(RIFT_X1 + 52, riftY(RIFT_X1) + RIFT_H * 0.5, RIFT_X1, riftY(RIFT_X1) + RIFT_H);
       for (let x = RIFT_X1; x >= RIFT_X0; x -= 18) {
         tctx.lineTo(x, riftY(x) + RIFT_H);
       }
-      tctx.quadraticCurveTo(RIFT_X0 - 48, riftY(RIFT_X0) + RIFT_H * 0.5, RIFT_X0, riftY(RIFT_X0));
+      tctx.quadraticCurveTo(RIFT_X0 - 52, riftY(RIFT_X0) + RIFT_H * 0.5, RIFT_X0, riftY(RIFT_X0));
       tctx.closePath();
 
-      const riftG = tctx.createLinearGradient(0, 1420, 0, 1740);
-      riftG.addColorStop(0.0, '#1c2332');
-      riftG.addColorStop(0.5, '#2b3952');
-      riftG.addColorStop(1.0, '#3a4b68');
+      // 深幽靛黑熔岩峡谷底色
+      const riftG = tctx.createLinearGradient(0, 1410, 0, 1740);
+      riftG.addColorStop(0.00, '#182132');
+      riftG.addColorStop(0.48, '#23334c');
+      riftG.addColorStop(1.00, '#334868');
       tctx.fillStyle = riftG;
       tctx.fill();
       tctx.clip();
 
-      // 裂谷深处若隐若现的乘槎河冰蓝地下暗流与寒岚
-      tctx.strokeStyle = 'rgba(116, 198, 236, 0.42)'; tctx.lineWidth = 24;
-      tctx.beginPath();
-      for (let x = RIFT_X0; x <= RIFT_X1; x += 36) {
-        const y = riftY(x) + RIFT_H * 0.72 + Math.sin(x * 0.015) * 10;
-        if (x === RIFT_X0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+      // 谷底奔涌的冰蓝乘槎河地下暗流（多层水彩水流 + 细腻白沫波纹）
+      tctx.save();
+      tctx.lineCap = 'round';
+      for (let s = -1; s <= 1; s++) {
+        tctx.beginPath();
+        for (let x = RIFT_X0 - 20; x <= RIFT_X1 + 20; x += 24) {
+          const y = riftY(x) + RIFT_H * 0.72 + s * 10 + Math.sin(x * 0.016 + s * 1.3) * 8;
+          if (x === RIFT_X0 - 20) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+        }
+        tctx.strokeStyle = s === 0 ? 'rgba(104, 194, 236, 0.52)' : 'rgba(66, 152, 204, 0.34)';
+        tctx.lineWidth = s === 0 ? 28 : 14;
+        tctx.stroke();
       }
+      // 暗流中央清冽微光丝
+      tctx.beginPath();
+      for (let x = RIFT_X0 - 10; x <= RIFT_X1 + 10; x += 24) {
+        const y = riftY(x) + RIFT_H * 0.72 + Math.sin(x * 0.016) * 8;
+        if (x === RIFT_X0 - 10) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+      }
+      tctx.strokeStyle = 'rgba(220, 248, 255, 0.44)';
+      tctx.lineWidth = 4.5;
       tctx.stroke();
+      tctx.restore();
 
-      // 裂谷深处漂浮的冷白峡谷寒雾
-      for (let x = RIFT_X0 + 60; x < RIFT_X1 - 60; x += 140) {
-        tctx.fillStyle = 'rgba(210, 232, 250, 0.28)';
-        tctx.beginPath(); tctx.ellipse(x, riftY(x) + RIFT_H * 0.65, 92, 28, 0, 0, Math.PI * 2); tctx.fill();
+      // 裂谷深处真正柔和羽化的冷白峡谷寒岚（用 fillSoftEllipseGradient 彻底告别圆煎饼叠雾！）
+      for (let x = RIFT_X0 + 40; x <= RIFT_X1 - 40; x += 135) {
+        const my = riftY(x) + RIFT_H * 0.66 + (rng() - 0.5) * 18;
+        fillSoftEllipseGradient(tctx, x, my, 128, 38, (rng() - 0.5) * 0.12, [
+          [0.00, 'rgba(218, 238, 254, 0.36)'],
+          [0.55, 'rgba(196, 224, 248, 0.16)'],
+          [1.00, 'rgba(196, 224, 248, 0)']
+        ]);
       }
       tctx.restore();
 
-      // 裂谷北壁陡峭玄武岩立面与垂挂雪檐
-      paintCliffWall(tctx, RIFT_X0, RIFT_X1, riftY, 72, 741, false);
-      // 裂谷南沿粗岩棱与雪边
+      // 裂谷北壁：水彩无描边玄武岩峭壁与奶油雪檐
+      paintWatercolorCliffWall(tctx, RIFT_X0, RIFT_X1, riftY, 72, 741, false, { warmVolcanic: true });
+
+      // 裂谷南沿：柔和立体雪崖边坡（与天池南岸同款水彩柔边，彻底告别生硬双线描边！）
+      tctx.save();
       tctx.beginPath();
-      for (let x = RIFT_X0; x <= RIFT_X1; x += 18) {
-        const y = riftY(x) + RIFT_H;
+      for (let x = RIFT_X0; x <= RIFT_X1; x += 16) {
+        const y = riftY(x) + RIFT_H - 9;
         if (x === RIFT_X0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
       }
-      tctx.strokeStyle = '#384459'; tctx.lineWidth = 9; tctx.stroke();
-      tctx.strokeStyle = '#fffdf8'; tctx.lineWidth = 5.5; tctx.stroke();
+      for (let x = RIFT_X1; x >= RIFT_X0; x -= 16) {
+        tctx.lineTo(x, riftY(x) + RIFT_H + 14);
+      }
+      tctx.closePath();
+      const sLipG = tctx.createLinearGradient(0, 1560, 0, 1760);
+      sLipG.addColorStop(0.0, 'rgba(92, 114, 146, 0.65)');
+      sLipG.addColorStop(0.45, '#f6fafe');
+      sLipG.addColorStop(1.0, 'rgba(244, 250, 255, 0)');
+      tctx.fillStyle = sLipG;
+      tctx.fill();
+
+      // 裂谷南沿奶油高光雪唇
+      tctx.beginPath();
+      for (let x = RIFT_X0; x <= RIFT_X1; x += 16) {
+        const y = riftY(x) + RIFT_H - 1;
+        if (x === RIFT_X0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+      }
+      tctx.strokeStyle = 'rgba(255, 253, 248, 0.92)';
+      tctx.lineWidth = 4.5; tctx.lineCap = 'round';
+      tctx.stroke();
+      tctx.restore();
 
       // 西岳桦林梅花鹿偶蹄链指向冬落鹿角雪窝
       const deerPts = sampleQuadPath([[1045, 1980], [950, 1890], [870, 1810], [815, 1755]]);
@@ -1633,9 +2773,20 @@ window.Changbai2D = window.Changbai2D || {};
       stairFlights.forEach(fl => paintStairFlight(tctx, fl));
       tctx.restore();
 
-      // (c) 北侧火山峡谷壁 + 南侧云海绝壁
-      paintCliffWall(tctx, 0, W, (x) => northWallY(x) - 64, 76, 701, false);
-      paintCliffWall(tctx, 0, W, southCliffY, 142, 719, true);
+      // (c) 北侧水彩火山峡谷壁 + 南侧云海绝壁
+      paintWatercolorCliffWall(tctx, 0, W, (x) => northWallY(x) - 64, 78, 701, false, { warmVolcanic: true });
+      paintWatercolorCliffWall(tctx, 0, W, southCliffY, 142, 719, true, { warmVolcanic: true });
+
+      // (d) 全图柔和冷压水彩宣纸纤维肌理叠加（统一四幕绘本长卷质感！）
+      tctx.save();
+      tctx.globalCompositeOperation = 'multiply';
+      tctx.globalAlpha = 0.08;
+      const paperPat = tctx.createPattern(getWatercolorPaperCanvas(), 'repeat');
+      if (paperPat) {
+        tctx.fillStyle = paperPat;
+        tctx.fillRect(0, 0, W, H);
+      }
+      tctx.restore();
 
       return c;
     }
@@ -1659,18 +2810,7 @@ window.Changbai2D = window.Changbai2D || {};
       ];
       const nearRes = (x, y) => reserved.some(s => Math.hypot(x - s.x, y - s.y) < s.r);
 
-      // 北崖后排高耸火山浮石尖峰与风吹岳桦
-      for (let x = 90; x <= W - 90; x += 126) {
-        const jx = x + (rng() - 0.5) * 40;
-        if (Math.abs(jx - 3640) < 165) continue;
-        trees.push({
-          kind: rng() < 0.62 ? 'pumicePillar' : 'alpineBirch',
-          variant: Math.floor(rng() * 2),
-          x: jx, y: northWallY(jx) - 46,
-          scale: 0.96 + rng() * 0.26, flip: rng() > 0.5 ? 1 : -1,
-          castOblique: false, collideR: 0
-        });
-      }
+      // 彻底移除插在北崖峭壁里的后排树与石柱，仅在峡谷平地上自然分布浮石柱、直立寒桦与雾凇！
 
       // 狭管风口沿线精心排布的挡风「火山浮石柱群」（天然走位掩体！）
       const tacticalPillars = [
@@ -1697,7 +2837,7 @@ window.Changbai2D = window.Changbai2D || {};
         for (let gx = 240; gx <= W - 240; gx += 164) {
           const x = gx + (rng() - 0.5) * 82;
           const y = gy + (rng() - 0.5) * 70;
-          if (!isWalkableGround(x, y) || y < northWallY(x) + 48 || y > southCliffY(x) - 52) continue;
+          if (!isWalkableGround(x, y) || y < northWallY(x) + 60 || y > southCliffY(x) - 52) continue;
           if (isInLavaRiftBand(x, y, 56, 56)) continue;
           if (isInStairCorridor(x, y, stairFlights, 32)) continue;
           if (nearRes(x, y) || distTrail(x, y) < 88) continue;
@@ -1705,11 +2845,11 @@ window.Changbai2D = window.Changbai2D || {};
           if (interior.some(t => Math.hypot(x - t.x, y - t.y) < 138)) continue;
 
           const roll = rng();
-          const kind = roll < 0.34 ? 'pumicePillar' : (roll < 0.74 ? 'alpineBirch' : 'basaltScree');
+          const kind = roll < 0.38 ? 'pumicePillar' : (roll < 0.60 ? 'birch' : (roll < 0.78 ? 'rimeTree' : 'basaltScree'));
           const tObj = {
             kind, variant: Math.floor(rng() * 2),
             x, y,
-            scale: kind === 'pumicePillar' ? (0.86 + rng() * 0.28) : (0.86 + rng() * 0.24),
+            scale: kind === 'pumicePillar' ? (0.86 + rng() * 0.28) : (kind === 'birch' ? (0.78 + rng() * 0.16) : (0.84 + rng() * 0.22)),
             flip: rng() > 0.5 ? 1 : -1,
             castOblique: true,
             collideR: kind === 'pumicePillar' ? 28 : (kind === 'basaltScree' ? 24 : 15),
@@ -1776,57 +2916,140 @@ window.Changbai2D = window.Changbai2D || {};
   }
 
   // ==================================================================
-  // 第四幕重塑：天池环崖 · 乘槎河口 ('summit', 3800×2500, 海拔 2,189m – 2,580m)
+  // 第四幕彻底重构（路线一）：高崖框景 + 水彩无描边分层「长白山天池 · 乘槎河口」
+  // 设计思路：高架观景木栈台 + 东西火山高崖框景俯瞰 + 天池/乘槎河一体化连续水体 + 零歪树纯高岭苔原
   // ==================================================================
   function buildSummitScene() {
     const W = 3800, H = 2500;
 
-    const tianchiLake = { x: 1850, y: 695, rx: 1280, ry: 410 };
+    // 供小地图与动态湖面微光引用的天池中心包络
+    const tianchiLake = { x: 1850, y: 745, rx: 1120, ry: 270 };
 
+    // 南岸可走台地北沿：左右高崖向北大幅伸出形成“高崖框景”，中央设观景平台，西南设隐秘火山黑砂浅滩
     function northRimY(x) {
-      const u = (x - 1850) / 1650;
-      const crescent = 1135 - Math.min(1, u * u) * 355;
-      const shoreDip = Math.exp(-Math.pow((x - 1560) / 360, 2)) * 105;
-      return crescent - shoreDip + Math.sin(x * 0.0028 + 0.5) * 26;
+      const u = (x - 1850) / 1600;
+      const crescent = 1138 - Math.min(1.05, u * u) * 320;
+      // 西侧隐秘黑砂浅滩缓坡微探入水边 (x ≈ 1340)
+      const coveDip = Math.exp(-Math.pow((x - 1340) / 245, 2)) * 88;
+      // 中央观景栈台略微北探俯瞰天池 (x ≈ 1910)
+      const deckJut = Math.exp(-Math.pow((x - 1910) / 235, 2)) * 34;
+      const ripple = (fbm(x * 0.0045 + 2.1, 1.3, 2) - 0.5) * 32;
+      return crescent - coveDip - deckJut + ripple;
     }
+
     function southCliffY(x) {
       const u = (x - 1850) / 1650;
-      return 2070 - Math.min(1, u * u) * 240 - Math.sin(x * 0.0020 + 0.3) * 48;
+      return 2065 - Math.min(1, u * u) * 235 - Math.sin(x * 0.0020 + 0.3) * 44;
     }
 
-    const tianchiShore = { x: 1560, y: 1095, rx: 320, ry: 95 };
+    // 隐秘火山黑砂浅滩冰水区（贴靠西崖内湾）
+    const tianchiShore = { x: 1340, y: 1098, rx: 215, ry: 68 };
     function isOnIce(x, y) {
       const dx = (x - tianchiShore.x) / tianchiShore.rx;
       const dy = (y - tianchiShore.y) / tianchiShore.ry;
       return (dx * dx + dy * dy) < 1.0;
     }
 
+    // 乘槎河中心线（自天池东南出水豁口一路南泻至南崖绝壁，与天池属同一连续水体！）
     const chengchaRiver = buildArcChute('chengchaRiver', '乘槎河源头', [
-      [2525, 920], [2605, 1180], [2690, 1490], [2760, 1820], [2820, 2120]
+      [2515, 920], [2565, 1110], [2615, 1316], [2675, 1620], [2745, 1920], [2805, 2140]
     ]);
+
+    // 采样任意 y 处乘槎河河芯 x 与半宽（用于把南岸雪崖从中间自然劈开成东西两崖，绝不截断河水！）
+    function sampleRiverAtY(y) {
+      const pts = chengchaRiver.pts;
+      let bestX = 2615;
+      for (let i = 1; i < pts.length; i++) {
+        const p0 = pts[i - 1], p1 = pts[i];
+        if ((y >= p0.y && y <= p1.y) || (y >= p1.y && y <= p0.y)) {
+          const seg = Math.max(0.001, p1.y - p0.y);
+          const u = (y - p0.y) / seg;
+          bestX = p0.x + (p1.x - p0.x) * u;
+          break;
+        }
+      }
+      if (y < pts[0].y) bestX = pts[0].x;
+      if (y > pts[pts.length - 1].y) bestX = pts[pts.length - 1].x;
+      // 越接近天池出水口 (y≈960..1120) 豁口自然敞开成优雅 V 形喇叭口！
+      const funnel = Math.exp(-Math.pow(Math.max(0, y - 950) / 145, 2)) * 108;
+      const organic = (fbm(y * 0.012, 6.4, 2) - 0.5) * 18;
+      const halfW = 46 + funnel + organic;
+      return { cx: bestX, halfW };
+    }
+
+    // 悬空跨河木栈桥通行区间（允许玩家平稳跨过乘槎河峡谷，桥外河水区域平滑阻挡落水）
+    const BRIDGE_Y_MIN = 1264;
+    const BRIDGE_Y_MAX = 1368;
+
+    function isInRiverGorge(x, y, pad = 0) {
+      if (y < northRimY(x) - 10 || y > southCliffY(x) + 10) return false;
+      if (y >= BRIDGE_Y_MIN && y <= BRIDGE_Y_MAX) return false;
+      const rv = sampleRiverAtY(y);
+      return Math.abs(x - rv.cx) < (rv.halfW - 4 + pad);
+    }
 
     function isWalkableGround(x, y) {
       if (x < 210 || x > W - 210) return false;
-      return y >= northRimY(x) + 18 && y <= southCliffY(x) - 14;
+      if (y < northRimY(x) + 18 || y > southCliffY(x) - 14) return false;
+      if (isInRiverGorge(x, y, 0)) return false;
+      return true;
     }
 
-    const mainTrailSpline = buildArcChute('sMain', '天池环崖道', [
-      [560, 1695], [1010, 1480], [1560, 1215], [2120, 1340], [2635, 1315], [3060, 1420]
+    // 复用 midCliff 碰撞钩子，平滑阻止玩家在非木桥段踩进奔涌乘槎河激流
+    function resolveMidCliffCollision(nx, ny, radius = 14) {
+      if (!isInRiverGorge(nx, ny, radius)) return [nx, ny];
+      const rv = sampleRiverAtY(ny);
+      const leftBank = rv.cx - (rv.halfW - 4 + radius);
+      const rightBank = rv.cx + (rv.halfW - 4 + radius);
+      if (Math.abs(nx - leftBank) <= Math.abs(nx - rightBank)) {
+        return [leftBank, ny];
+      }
+      return [rightBank, ny];
+    }
+
+    // 精心编排的登顶动线：西南垭口石阶 → 盘山雪道 → 西湾黑砂秘滩支线 → 中央「天池观景木栈台」 → 乘槎河源悬桥 → 东崖速降雪槽
+    const mainTrailSpline = buildArcChute('sMain', '天池环崖观景道', [
+      [560, 1695], [960, 1510], [1420, 1345], [1910, 1218], [2340, 1295], [2615, 1316], [3060, 1420]
     ]);
+    const coveBranchSpline = buildArcChute('sCove', '黑砂秘滩石阶', [
+      [1420, 1345], [1378, 1235], [1345, 1135]
+    ]);
+    const outletBridgeSpline = buildArcChute('sOutletBridge', '乘槎河源木桥', [
+      [2512, 1314], [2615, 1316], [2718, 1320]
+    ]);
+
     const swDownStairs = buildStairFlight(mainTrailSpline, 28, 176, 26, 84, 11, 'log');
-    const outletBridge = buildStairFlight(mainTrailSpline, 2245, 2450, 22, 86, 11, 'bridge');
-    const stairFlights = [swDownStairs, outletBridge];
+    const coveStoneSteps = buildStairFlight(coveBranchSpline, 28, 168, 26, 62, 10, 'stone');
+    const outletBridge = buildStairFlight(outletBridgeSpline, 10, outletBridgeSpline.totalLen - 10, 22, 90, 11, 'bridge');
+    const stairFlights = [swDownStairs, coveStoneSteps, outletBridge];
 
     const expressChute = buildArcChute('summitExpress', '天池崖速降雪槽', [
       [3060, 1420], [3210, 1610], [3340, 1840], [3420, 2060]
     ]);
-    const gatePosts = computeFlankingPosts(mainTrailSpline, 18, 64)
-      .concat(computeFlankingPosts(expressChute, 0, 56));
 
+    const gatePosts = computeFlankingPosts(mainTrailSpline, 18, 64)
+      .concat(computeFlankingPosts(expressChute, 0, 56))
+      .concat(computeFlankingPosts(outletBridgeSpline, 8, 58))
+      .concat(computeFlankingPosts(outletBridgeSpline, outletBridgeSpline.totalLen - 8, 58));
+
+    // 中央高崖「天池观景木栈台」坐标（视觉与动线双重核心！）
+    const overlookDeck = { x: 1910, y: 1178, w: 300, h: 108 };
+
+    // 随山风飘扬的祈福红布/经幡绳索锚点（观景台两侧 + 乘槎河桥北侧）
+    const prayerFlagSpans = [
+      { x0: 1742, y0: 1138, x1: 1838, y1: 1124 },
+      { x0: 1982, y0: 1124, x1: 2078, y1: 1138 },
+      { x0: 2498, y0: 1244, x1: 2732, y1: 1250 }
+    ];
+
+    const allTrailPts = mainTrailSpline.pts.concat(coveBranchSpline.pts);
     function distTrail(x, y) {
+      if (Math.abs(x - overlookDeck.x) < overlookDeck.w * 0.55 && Math.abs(y - overlookDeck.y) < overlookDeck.h * 0.65) {
+        return 0;
+      }
       let best = 99999;
-      for (let i = 0; i < mainTrailSpline.pts.length; i++) {
-        const d = Math.hypot(x - mainTrailSpline.pts[i].x, y - mainTrailSpline.pts[i].y);
+      for (let i = 0; i < allTrailPts.length; i++) {
+        const d = Math.hypot(x - allTrailPts[i].x, y - allTrailPts[i].y);
         if (d < best) best = d;
       }
       return best;
@@ -1843,14 +3066,14 @@ window.Changbai2D = window.Changbai2D || {};
     }
 
     const WIND_SCOURED_ZONES = [
-      { x: 2295, y: 1275, rx: 190, ry: 105 },
-      { x: 1560, y: 1110, rx: 220, ry: 92  },
-      { x: 1190, y: 1560, rx: 185, ry: 102 },
-      { x: 2880, y: 1210, rx: 175, ry: 95  }
+      { x: 2295, y: 1295, rx: 165, ry: 90 },
+      { x: 1340, y: 1102, rx: 195, ry: 78 },
+      { x: 1180, y: 1575, rx: 165, ry: 88 },
+      { x: 2915, y: 1225, rx: 160, ry: 86 }
     ];
 
     function getWindExposure(x, y) {
-      let exp = 0.48;
+      let exp = 0.46;
       const dNorth = Math.max(0, y - northRimY(x));
       if (dNorth < 240) exp += (1 - dNorth / 240) * 0.34;
       for (let i = 0; i < WIND_SCOURED_ZONES.length; i++) {
@@ -1861,272 +3084,773 @@ window.Changbai2D = window.Changbai2D || {};
       return Math.max(0.10, Math.min(1.0, exp));
     }
 
+    // 绘本水彩天幕：深湛蓝天顶 → 澄澈冰蓝 → 暖金杏色高原地平光晕（零生硬椭圆云！）
     function createBackdropCanvas() {
       const c = document.createElement('canvas');
       c.width = 1800; c.height = 900;
       const vctx = c.getContext('2d');
 
       const sky = vctx.createLinearGradient(0, 0, 0, 900);
-      sky.addColorStop(0.0, '#6298db');
-      sky.addColorStop(0.32, '#9bc3eb');
-      sky.addColorStop(0.68, '#cfe4f8');
-      sky.addColorStop(1.0, '#b5cfe8');
+      sky.addColorStop(0.00, '#4f82c4');
+      sky.addColorStop(0.28, '#81b2e2');
+      sky.addColorStop(0.56, '#c4ddf4');
+      sky.addColorStop(0.78, '#efe7dc');
+      sky.addColorStop(1.00, '#c8d9eb');
       vctx.fillStyle = sky;
       vctx.fillRect(0, 0, 1800, 900);
 
-      vctx.fillStyle = 'rgba(255, 253, 248, 0.48)';
-      [[260, 62, 160, 18], [760, 46, 190, 20], [1300, 58, 175, 18], [1640, 76, 130, 16]].forEach(([cx, cy, rx, ry]) => {
-        vctx.beginPath(); vctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); vctx.fill();
+      // 柔和的冬季西照暖金天光（从左上斜洒下来）
+      const sunGlow = vctx.createRadialGradient(340, 110, 20, 340, 110, 620);
+      sunGlow.addColorStop(0.0, 'rgba(255, 248, 226, 0.58)');
+      sunGlow.addColorStop(0.45, 'rgba(255, 238, 204, 0.22)');
+      sunGlow.addColorStop(1.0, 'rgba(255, 238, 204, 0)');
+      vctx.fillStyle = sunGlow;
+      vctx.fillRect(0, 0, 1800, 900);
+
+      // 极其柔和的晕染高原高积云带（径向柔边叠加，彻底告别硬白椭圆）
+      [[290, 96, 1.1], [860, 72, 1.25], [1420, 88, 1.05]].forEach(([cx, cy, sc]) => {
+        [[-70, 8, 95, 24], [0, -8, 120, 32], [75, 6, 88, 22]].forEach(([ox, oy, rx, ry]) => {
+          const cg = vctx.createRadialGradient(cx + ox * sc, cy + oy * sc, 6, cx + ox * sc, cy + oy * sc, rx * sc);
+          cg.addColorStop(0.0, 'rgba(255, 252, 245, 0.36)');
+          cg.addColorStop(0.55, 'rgba(255, 250, 240, 0.14)');
+          cg.addColorStop(1.0, 'rgba(255, 250, 240, 0)');
+          vctx.fillStyle = cg;
+          vctx.beginPath();
+          vctx.ellipse(cx + ox * sc, cy + oy * sc, rx * sc, ry * sc, 0, 0, Math.PI * 2);
+          vctx.fill();
+        });
       });
+
       return c;
     }
 
     function createTerrainCanvas(forestPatches) {
       const { canvas: c, ctx: tctx } = createScaledCanvas(W, H);
-      const rng = seededRng(14022);
+      const rng = seededRng(21044);
 
-      const backPeaks = [
-        [0, 580], [210, 310], [420, 390], [680, 210], [940, 315],
-        [1240, 155], [1510, 250], [1810, 118], [2080, 235], [2380, 138],
-        [2680, 260], [2980, 175], [3260, 295], [3540, 235], [3800, 440]
-      ];
-      tctx.beginPath();
-      tctx.moveTo(0, 1280);
-      backPeaks.forEach(([x, y]) => tctx.lineTo(x, y));
-      tctx.lineTo(W, 1280);
-      tctx.closePath();
-      const pkG = tctx.createLinearGradient(0, 118, 0, 720);
-      pkG.addColorStop(0.0, '#ffffff');
-      pkG.addColorStop(0.42, '#dcecf9');
-      pkG.addColorStop(0.82, '#8faed6');
-      pkG.addColorStop(1.0, '#6785ac');
-      tctx.fillStyle = pkG; tctx.fill();
-      tctx.strokeStyle = '#5c7da8'; tctx.lineWidth = 3.8; tctx.lineJoin = 'round'; tctx.stroke();
-
-      for (let i = 1; i < backPeaks.length - 1; i += 2) {
-        const [px, py] = backPeaks[i], [nx, ny] = backPeaks[i + 1];
-        tctx.fillStyle = 'rgba(72, 102, 144, 0.38)';
-        tctx.beginPath();
-        tctx.moveTo(px, py); tctx.lineTo(nx, ny);
-        tctx.lineTo(px + (nx - px) * 0.58, ny + 210);
-        tctx.closePath(); tctx.fill();
+      // =========================================================================
+      // LAYER A: 远景无描边水彩「十六峰环形火山口剧场」（U形环抱 + 大气纵深，零黑线！）
+      // =========================================================================
+      // 天池北岸实际水岸线：中央沉深（y≈570），左右两翼向南收拢环抱成碗状（y≈860）！
+      function lakeNorthY(x) {
+        const u = (x - 1850) / 1420;
+        const bowl = 572 + Math.min(1.55, u * u) * 295;
+        const bay = (fbm(x * 0.0026 + 1.2, 2.5, 3) - 0.5) * 74
+                  + (fbm(x * 0.009 + 4.3, 6.1, 2) - 0.5) * 22;
+        return bowl + bay;
       }
 
-      const tc = tianchiLake;
-      tctx.save();
-      tctx.fillStyle = '#eaf5fd';
-      tctx.beginPath(); tctx.ellipse(tc.x, tc.y + 12, tc.rx + 56, tc.ry + 32, 0, 0, Math.PI * 2); tctx.fill();
+      // 1) 极远大气紫蓝雪山脉（最远层，营造深远高原空气透视）
+      function sampleMistPeakY(x) {
+        const arch = 340 - Math.sin((x / W) * Math.PI) * 145;
+        const wave = Math.sin(x * 0.0038 + 0.6) * 58 + Math.cos(x * 0.0079) * 32;
+        const n = (fbm(x * 0.0045, 0.9, 3) - 0.5) * 68;
+        return Math.max(92, arch + wave + n);
+      }
 
-      const tcG = tctx.createRadialGradient(tc.x - 180, tc.y - 60, 60, tc.x, tc.y, tc.rx);
-      tcG.addColorStop(0.0, '#f4fcff');
-      tcG.addColorStop(0.35, '#bee6fc');
-      tcG.addColorStop(0.72, '#6eb8e6');
-      tcG.addColorStop(1.0, '#4682b4');
-      tctx.beginPath(); tctx.ellipse(tc.x, tc.y, tc.rx, tc.ry, 0, 0, Math.PI * 2);
-      tctx.fillStyle = tcG; tctx.fill();
-      tctx.strokeStyle = '#4c7ba6'; tctx.lineWidth = 5.0; tctx.stroke();
+      // 2) 中远十六主峰群（左右偏高环抱、正中留出高阔天池垭口天际线，无尖齿锯条！）
+      const amphitheaterPeaks = [
+        [220, 210, 420], [720, 175, 450], [1230, 220, 390],
+        [1690, 248, 360], [2110, 226, 370], [2590, 185, 430],
+        [3120, 165, 460], [3580, 215, 420]
+      ];
+      function sampleMainPeakY(x) {
+        let y = 520;
+        for (let i = 0; i < amphitheaterPeaks.length; i++) {
+          const [px, py, pw] = amphitheaterPeaks[i];
+          const d = Math.abs(x - px) / pw;
+          if (d < 1.35) {
+            const u = 1 - d / 1.35;
+            // 柔和的火山圆锥拱肩（不是生硬尖三角！）
+            const h = (u * u * (3 - 2 * u)) * (520 - py);
+            y = Math.min(y, 520 - h);
+          }
+        }
+        const ridgeN = (fbm(x * 0.0052, 3.1, 4) - 0.5) * 58 + (fbm(x * 0.017, 7.2, 2) - 0.5) * 18;
+        return Math.max(115, y + ridgeN);
+      }
+
+      // 3) 内圈火山凝灰岩峭壁麓坡（直插天池湖水，东西两翼高耸收拢，中央略低托出远方白雪主峰！）
+      function sampleInnerCalderaY(x) {
+        const u = (x - 1850) / 1450;
+        const flankRise = Math.min(1.2, u * u) * 125;
+        const base = lakeNorthY(x) - 108 - flankRise;
+        const rocky = (fbm(x * 0.0065 + 4.2, 8.1, 4) - 0.5) * 86 + (fbm(x * 0.022, 1.9, 2) - 0.5) * 24;
+        return Math.min(lakeNorthY(x) - 16, base + rocky);
+      }
+
+      // 在离屏画布 mtnCanvas 绘出无描边水彩群峰（供正画 + 水面柔和倒影复用！）
+      const mtnW = W, mtnH = 1080;
+      const mtnCanvas = document.createElement('canvas');
+      mtnCanvas.width = Math.ceil(mtnW * 0.5);
+      mtnCanvas.height = Math.ceil(mtnH * 0.5);
+      const mctx = mtnCanvas.getContext('2d');
+      mctx.scale(0.5, 0.5);
+
+      // (A1) 极远层：淡紫蓝空气透视远峰（无描边）
+      mctx.beginPath();
+      mctx.moveTo(0, mtnH);
+      for (let x = 0; x <= W; x += 20) mctx.lineTo(x, sampleMistPeakY(x));
+      mctx.lineTo(W, mtnH);
+      mctx.closePath();
+      const mistG = mctx.createLinearGradient(0, 110, 0, 520);
+      mistG.addColorStop(0.0, 'rgba(218, 232, 248, 0.78)');
+      mistG.addColorStop(0.55, 'rgba(176, 201, 232, 0.85)');
+      mistG.addColorStop(1.0, 'rgba(142, 172, 210, 0.92)');
+      mctx.fillStyle = mistG;
+      mctx.fill();
+
+      // (A2) 主峰层：长白十六峰水彩雪山（暖奶油受光坡 + 淡靛青冰川背阴坡，零黑线！）
+      const mainPts = [];
+      for (let x = 0; x <= W; x += 14) mainPts.push([x, sampleMainPeakY(x)]);
+
+      mctx.save();
+      mctx.beginPath();
+      mctx.moveTo(0, mtnH);
+      mainPts.forEach(([x, y]) => mctx.lineTo(x, y));
+      mctx.lineTo(W, mtnH);
+      mctx.closePath();
+      const mainG = mctx.createLinearGradient(0, 150, 0, 620);
+      mainG.addColorStop(0.00, '#fffdf8');
+      mainG.addColorStop(0.32, '#f3f7fc');
+      mainG.addColorStop(0.68, '#c5d9ef');
+      mainG.addColorStop(1.00, '#8ba8cd');
+      mctx.fillStyle = mainG;
+      mctx.fill();
+      mctx.clip();
+
+      // 逐峰水彩晕染背阴冷蓝面（阳光自左上西侧斜射）
+      amphitheaterPeaks.forEach(([px, py, pw], idx) => {
+        const peakY = sampleMainPeakY(px);
+        // 东侧柔和水彩阴影面
+        const shG = mctx.createLinearGradient(px - 10, peakY, px + pw * 0.9, peakY + 320);
+        shG.addColorStop(0.0, 'rgba(112, 144, 188, 0.48)');
+        shG.addColorStop(0.5, 'rgba(88, 120, 168, 0.36)');
+        shG.addColorStop(1.0, 'rgba(72, 102, 148, 0.14)');
+        mctx.fillStyle = shG;
+        mctx.beginPath();
+        mctx.moveTo(px, peakY);
+        for (let s = 1; s <= 10; s++) {
+          const u = s / 10;
+          const rx = px + u * pw * 0.96;
+          const ry = peakY + u * 310 + (fbm(u * 4 + idx, 2.2, 2) - 0.5) * 30;
+          mctx.lineTo(rx, ry);
+        }
+        mctx.lineTo(px - pw * 0.08, peakY + 360);
+        for (let s = 9; s >= 1; s--) {
+          const u = s / 10;
+          const rx = px - u * 18 + Math.sin(u * 5 + idx) * 22;
+          const ry = peakY + u * 320;
+          mctx.lineTo(rx, ry);
+        }
+        mctx.closePath();
+        mctx.fill();
+
+        // 西侧暖杏奶油受光雪脊晕染
+        const litG = mctx.createLinearGradient(px - pw * 0.55, peakY + 120, px, peakY);
+        litG.addColorStop(0.0, 'rgba(255, 250, 238, 0)');
+        litG.addColorStop(1.0, 'rgba(255, 252, 244, 0.65)');
+        mctx.fillStyle = litG;
+        mctx.beginPath();
+        mctx.moveTo(px, peakY);
+        mctx.quadraticCurveTo(px - pw * 0.25, peakY + 100, px - pw * 0.62, peakY + 240);
+        mctx.lineTo(px - pw * 0.12, peakY + 250);
+        mctx.closePath();
+        mctx.fill();
+      });
+      mctx.restore();
+
+      // (A3) 内圈直插湖水的「长白火山凝灰岩内壁」（温暖赭灰 + 沉稳板岩靛灰 + 水彩雪坡渗透，零生硬黑线！）
+      const innerPts = [];
+      for (let x = 0; x <= W; x += 12) innerPts.push([x, sampleInnerCalderaY(x)]);
+
+      mctx.save();
+      mctx.beginPath();
+      mctx.moveTo(0, mtnH);
+      innerPts.forEach(([x, y]) => mctx.lineTo(x, y));
+      mctx.lineTo(W, mtnH);
+      mctx.closePath();
+      const caldG = mctx.createLinearGradient(0, 340, 0, 720);
+      caldG.addColorStop(0.00, '#7c818f');
+      caldG.addColorStop(0.30, '#6a656d');
+      caldG.addColorStop(0.65, '#4e5264');
+      caldG.addColorStop(1.00, '#364156');
+      mctx.fillStyle = caldG;
+      mctx.fill();
+      mctx.clip();
+
+      // 水彩宽笔触：在火山内壁上绘出大块自然起伏的暖赭火山灰与深靛玄武岩坡面
+      for (let b = 0; b < 24; b++) {
+        const bx = (b / 23) * W + (rng() - 0.5) * 110;
+        const by = sampleInnerCalderaY(bx);
+        const bw = 110 + rng() * 170;
+        const isWarm = b % 3 === 0;
+        const pg = mctx.createLinearGradient(bx, by, bx + (b % 2 === 0 ? 75 : -65), by + 260);
+        if (isWarm) {
+          pg.addColorStop(0, 'rgba(156, 134, 118, 0.42)');
+          pg.addColorStop(1, 'rgba(104, 88, 84, 0.08)');
+        } else if (b % 3 === 1) {
+          pg.addColorStop(0, 'rgba(38, 46, 66, 0.46)');
+          pg.addColorStop(1, 'rgba(28, 36, 54, 0.14)');
+        } else {
+          pg.addColorStop(0, 'rgba(136, 152, 178, 0.34)');
+          pg.addColorStop(1, 'rgba(92, 110, 142, 0.06)');
+        }
+        mctx.fillStyle = pg;
+        mctx.beginPath();
+        mctx.moveTo(bx, by - 14);
+        mctx.quadraticCurveTo(bx + bw * 0.45, by + 95, bx + bw * 0.85, by + 290);
+        mctx.lineTo(bx - bw * 0.55, by + 290);
+        mctx.quadraticCurveTo(bx - bw * 0.25, by + 110, bx, by - 14);
+        mctx.closePath();
+        mctx.fill();
+      }
+
+      // 顶沿自然渗透而下的水彩冰川雪被（由上而下温柔晕染进岩壁，完全消除硬边界！）
+      mctx.beginPath();
+      for (let x = 0; x <= W; x += 14) {
+        const y = sampleInnerCalderaY(x) - 8;
+        if (x === 0) mctx.moveTo(x, y); else mctx.lineTo(x, y);
+      }
+      for (let x = W; x >= 0; x -= 14) {
+        const topY = sampleInnerCalderaY(x);
+        const botY = lakeNorthY(x);
+        const span = Math.max(24, botY - topY);
+        const frac = 0.14 + fbm(x * 0.0075, 4.4, 3) * 0.52 + fbm(x * 0.026, 1.7, 2) * 0.24;
+        mctx.lineTo(x, topY + span * Math.min(0.82, frac));
+      }
+      mctx.closePath();
+      const rimSnowG = mctx.createLinearGradient(0, 330, 0, 670);
+      rimSnowG.addColorStop(0.00, 'rgba(255, 253, 248, 0.92)');
+      rimSnowG.addColorStop(0.45, 'rgba(232, 243, 254, 0.72)');
+      rimSnowG.addColorStop(0.85, 'rgba(202, 222, 244, 0.32)');
+      rimSnowG.addColorStop(1.00, 'rgba(182, 206, 234, 0.0)');
+      mctx.fillStyle = rimSnowG;
+      mctx.fill();
+
+      // 山脚贴水处的高原水汽淡岚（自然揉开山与水的交界）
+      const lakeMistG = mctx.createLinearGradient(0, 500, 0, 740);
+      lakeMistG.addColorStop(0.0, 'rgba(216, 234, 250, 0)');
+      lakeMistG.addColorStop(0.75, 'rgba(216, 234, 250, 0.30)');
+      lakeMistG.addColorStop(1.0, 'rgba(226, 242, 255, 0.52)');
+      mctx.fillStyle = lakeMistG;
+      mctx.fillRect(0, 500, W, 280);
+      mctx.restore();
+
+      tctx.drawImage(mtnCanvas, 0, 0, mtnCanvas.width, mtnCanvas.height, 0, 0, mtnW, mtnH);
+
+      // =========================================================================
+      // LAYER B: 「天池圣湖 + V形出水豁口 + 乘槎河」一体化连续水体层！（绝无截断！）
+      // =========================================================================
+      tctx.save();
+      tctx.beginPath();
+      // 北起真实湖湾曲线 lakeNorthY(x)，向南覆盖整片湖盆 + 乘槎河全段峡谷！
+      for (let x = 0; x <= W; x += 14) {
+        const y = lakeNorthY(x);
+        if (x === 0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+      }
+      tctx.lineTo(W, 2200);
+      tctx.lineTo(0, 2200);
+      tctx.closePath();
+
+      // 1) 宝石级天池水色梯度（深海蓝黑湖心 → 藏蓝钴蓝 → 澄澈冰青 → 乘槎河冰碧急流）
+      const waterGrad = tctx.createLinearGradient(0, 550, 0, 1750);
+      waterGrad.addColorStop(0.00, '#173e74');
+      waterGrad.addColorStop(0.18, '#1e5294');
+      waterGrad.addColorStop(0.40, '#2c72b8');
+      waterGrad.addColorStop(0.58, '#4ba0d4');
+      waterGrad.addColorStop(0.76, '#65bddc');
+      waterGrad.addColorStop(1.00, '#49a5ca');
+      tctx.fillStyle = waterGrad;
+      tctx.fill();
       tctx.clip();
 
-      tctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
-      [[-580, 210], [220, 260]].forEach(([ox, w]) => {
-        tctx.beginPath();
-        tctx.moveTo(tc.x + ox - 280, tc.y + 460);
-        tctx.lineTo(tc.x + ox + 190, tc.y - 460);
-        tctx.lineTo(tc.x + ox + 190 + w, tc.y - 460);
-        tctx.lineTo(tc.x + ox - 280 + w, tc.y + 460);
-        tctx.closePath(); tctx.fill();
-      });
-      tctx.strokeStyle = 'rgba(255, 255, 255, 0.78)'; tctx.lineWidth = 2.6;
-      [
-        [[-880, 40], [-320, -42], [180, 58], [780, -24]],
-        [[-320, -42], [40, -180], [420, -140]],
-        [[180, 58], [460, 210], [720, 175]]
-      ].forEach(seg => {
-        tctx.beginPath();
-        seg.forEach(([ox, oy], i) => {
-          if (i === 0) tctx.moveTo(tc.x + ox, tc.y + oy); else tctx.lineTo(tc.x + ox, tc.y + oy);
-        });
-        tctx.stroke();
-      });
+      // 2) 天池湖心深邃宝石蓝径向暗涡（真椭圆柔边衰减，彻底消除弧形硬切边！）
+      fillSoftEllipseGradient(tctx, 1850, 755, 1020, 275, 0, [
+        [0.00, 'rgba(12, 42, 92, 0.52)'],
+        [0.52, 'rgba(20, 62, 122, 0.22)'],
+        [0.82, 'rgba(20, 62, 122, 0.06)'],
+        [1.00, 'rgba(20, 62, 122, 0)']
+      ]);
+
+      // 3) 极其柔和的水彩群峰倒影（以宽步长柔和切片 + 低透明度，丝滑如水彩而非锯齿条纹！）
+      tctx.save();
+      const refSteps = 44;
+      for (let s = 0; s < refSteps; s++) {
+        const v = s / refSteps;
+        const yDst = 585 + v * 280;
+        const hDst = 280 / refSteps + 1.2;
+        const srcY = Math.max(0, (635 - v * 365) * 0.5);
+        const srcH = Math.max(1, (365 / refSteps) * 0.5);
+        const sway = Math.sin(s * 0.52) * (3 + v * 12) + Math.cos(s * 0.27) * (2 + v * 5);
+        tctx.globalAlpha = 0.24 * Math.pow(1 - v, 1.35);
+        tctx.drawImage(mtnCanvas, 0, srcY, mtnCanvas.width, srcH, sway, yDst, mtnW, hDst);
+      }
       tctx.restore();
 
-      const abyssG = tctx.createLinearGradient(0, 1850, 0, H);
+      // 4) 阳光斜射在天池西中部的温柔暖金碎光带（真椭圆柔边羽化，零弧形亮边！）
+      fillSoftEllipseGradient(tctx, 1420, 775, 680, 210, -0.05, [
+        [0.00, 'rgba(255, 250, 232, 0.20)'],
+        [0.48, 'rgba(182, 234, 255, 0.11)'],
+        [0.80, 'rgba(182, 234, 255, 0.03)'],
+        [1.00, 'rgba(182, 234, 255, 0)']
+      ]);
+
+      // 5) 柔和细腻的透视水波纹（无锐利直线，全用轻盈水彩波光笔触）
+      tctx.save();
+      tctx.lineCap = 'round';
+      for (let row = 0; row < 26; row++) {
+        const v = row / 25;
+        const wyBase = 610 + Math.pow(v, 1.12) * 440;
+        const cnt = Math.round(16 - v * 6);
+        for (let k = 0; k < cnt; k++) {
+          const wx = 180 + ((k + rng() * 0.85) / cnt) * (W - 360);
+          const wy = wyBase + (rng() - 0.5) * 14;
+          const wLen = (24 + v * 66) * (0.55 + rng() * 0.7);
+          const lit = rng() > 0.36;
+          tctx.strokeStyle = lit
+            ? `rgba(226, 248, 255, ${(0.07 + v * 0.16).toFixed(3)})`
+            : `rgba(14, 48, 98, ${(0.10 + (1 - v) * 0.12).toFixed(3)})`;
+          tctx.lineWidth = 1.0 + v * 1.6;
+          tctx.beginPath();
+          tctx.moveTo(wx - wLen * 0.5, wy);
+          tctx.quadraticCurveTo(wx, wy + (lit ? -1.4 : 1.4), wx + wLen * 0.5, wy);
+          tctx.stroke();
+        }
+      }
+      tctx.restore();
+
+      // 6) 北岸山脚极轻盈的冰缘水雾过渡带（柔和融进山脚）
+      tctx.save();
+      tctx.beginPath();
+      for (let x = 0; x <= W; x += 16) {
+        const y = lakeNorthY(x) - 4;
+        if (x === 0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+      }
+      for (let x = W; x >= 0; x -= 16) {
+        const shelf = 6 + fbm(x * 0.011, 3.2, 3) * 22;
+        tctx.lineTo(x, lakeNorthY(x) + shelf);
+      }
+      tctx.closePath();
+      tctx.fillStyle = 'rgba(235, 248, 255, 0.52)';
+      tctx.fill();
+      tctx.restore();
+
+      // 7) 乘槎河出水豁口处的「四向柔和羽化浅碧水流 + 自然加速白浪」（彻底消除左右斜线硬切边与纽扣小石子！）
+      tctx.save();
+      fillSoftEllipseGradient(tctx, 2555, 1130, 215, 255, 0.12, [
+        [0.00, 'rgba(128, 220, 244, 0.44)'],
+        [0.45, 'rgba(104, 202, 236, 0.22)'],
+        [0.78, 'rgba(84, 184, 224, 0.06)'],
+        [1.00, 'rgba(84, 184, 224, 0)']
+      ]);
+      fillSoftEllipseGradient(tctx, 2605, 1265, 130, 195, 0.14, [
+        [0.00, 'rgba(156, 234, 250, 0.38)'],
+        [0.55, 'rgba(120, 214, 242, 0.14)'],
+        [1.00, 'rgba(120, 214, 242, 0)']
+      ]);
+
+      // 沿乘槎河顺流而下的柔和水流丝线（从湖内平滑渐显，顺势收束入河道）
+      tctx.lineCap = 'round';
+      for (let s = -2; s <= 2; s++) {
+        const lineG = tctx.createLinearGradient(0, 920, 0, 1210);
+        lineG.addColorStop(0.00, 'rgba(244, 253, 255, 0)');
+        lineG.addColorStop(0.42, s === 0 ? 'rgba(232, 250, 255, 0.24)' : 'rgba(210, 245, 255, 0.12)');
+        lineG.addColorStop(1.00, s === 0 ? 'rgba(246, 253, 255, 0.68)' : 'rgba(218, 248, 255, 0.38)');
+        tctx.beginPath();
+        for (let y = 920; y <= 2100; y += 20) {
+          const rv = sampleRiverAtY(y);
+          const ox = s * (rv.halfW * 0.22) + Math.sin(y * 0.032 + s * 1.4) * 5.5;
+          if (y === 920) tctx.moveTo(rv.cx + ox, y); else tctx.lineTo(rv.cx + ox, y);
+        }
+        tctx.strokeStyle = lineG;
+        tctx.lineWidth = s === 0 ? 6.2 : 3.2;
+        tctx.stroke();
+      }
+      tctx.restore();
+
+      tctx.restore(); // 退出一体化连续水体层！
+
+      // (LAYER C 已融入自然环形火山口山麓，彻底移除左右两侧生硬暗灰尖刺)
+
+      // =========================================================================
+      // LAYER D: 南侧悬空云海深渊
+      // =========================================================================
+      const abyssG = tctx.createLinearGradient(0, 1840, 0, H);
       abyssG.addColorStop(0, 'rgba(180, 208, 236, 0)');
       abyssG.addColorStop(0.45, 'rgba(196, 220, 245, 0.58)');
       abyssG.addColorStop(1, 'rgba(218, 234, 250, 0.90)');
       tctx.fillStyle = abyssG;
       tctx.fillRect(0, 1840, W, H - 1840);
 
-      for (let i = 0; i < 28; i++) {
-        const cx = 80 + i * 145 + (rng() - 0.5) * 44;
+      for (let i = 0; i < 24; i++) {
+        const cx = 80 + i * 165 + (rng() - 0.5) * 44;
         const cy = southCliffY(cx) + 155 + (rng() - 0.5) * 52;
-        tctx.fillStyle = 'rgba(248, 252, 255, 0.44)';
-        tctx.beginPath(); tctx.ellipse(cx, cy, 102 + rng() * 72, 24 + rng() * 14, 0, 0, Math.PI * 2); tctx.fill();
+        const cg = tctx.createRadialGradient(cx, cy, 8, cx, cy, 140);
+        cg.addColorStop(0, 'rgba(255, 253, 249, 0.44)');
+        cg.addColorStop(1, 'rgba(255, 253, 249, 0)');
+        tctx.fillStyle = cg;
+        tctx.beginPath(); tctx.ellipse(cx, cy, 140, 34, 0, 0, Math.PI * 2); tctx.fill();
       }
 
-      tctx.save();
-      tctx.beginPath();
-      for (let x = 0; x <= W; x += 22) {
-        const y = northRimY(x);
-        if (x === 0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+      // =========================================================================
+      // LAYER E: 东西分离的「双高崖可走雪台」（中间乘槎河峡口彻底敞开，湖水直泻入河！）
+      // =========================================================================
+      function traceSplitLandmass(isWest) {
+        tctx.beginPath();
+        if (isWest) {
+          // 北沿：从 x=0 沿 northRimY(x) 直到乘槎河西岸豁口
+          const mouthRv = sampleRiverAtY(northRimY(2515));
+          const xJoin = Math.floor(mouthRv.cx - mouthRv.halfW);
+          for (let x = 0; x <= xJoin; x += 18) {
+            const y = northRimY(x);
+            if (x === 0) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+          }
+          // 顺着乘槎河西岸线一路向下至南崖绝壁！
+          const yStart = northRimY(xJoin);
+          const yEnd = southCliffY(2700);
+          for (let y = yStart; y <= yEnd; y += 20) {
+            const rv = sampleRiverAtY(y);
+            tctx.lineTo(rv.cx - rv.halfW, y);
+          }
+          // 南沿：回到 x=0
+          const xSouthEnd = Math.floor(sampleRiverAtY(yEnd).cx - sampleRiverAtY(yEnd).halfW);
+          for (let x = xSouthEnd; x >= 0; x -= 22) {
+            tctx.lineTo(x, southCliffY(x));
+          }
+        } else {
+          // 东崖：从乘槎河东岸豁口起沿 northRimY(x) 到 x=W
+          const mouthRv = sampleRiverAtY(northRimY(2615));
+          const xJoin = Math.ceil(mouthRv.cx + mouthRv.halfW);
+          for (let x = xJoin; x <= W; x += 18) {
+            const y = northRimY(x);
+            if (x === xJoin) tctx.moveTo(x, y); else tctx.lineTo(x, y);
+          }
+          const yEnd = southCliffY(2820);
+          const xSouthStart = Math.ceil(sampleRiverAtY(yEnd).cx + sampleRiverAtY(yEnd).halfW);
+          for (let x = W; x >= xSouthStart; x -= 22) {
+            tctx.lineTo(x, southCliffY(x));
+          }
+          // 沿乘槎河东岸线向北回到豁口！
+          const yStart = northRimY(xJoin);
+          for (let y = yEnd; y >= yStart; y -= 20) {
+            const rv = sampleRiverAtY(y);
+            tctx.lineTo(rv.cx + rv.halfW, y);
+          }
+        }
+        tctx.closePath();
       }
-      for (let x = W; x >= 0; x -= 22) tctx.lineTo(x, southCliffY(x));
-      tctx.closePath();
 
-      const surfG = tctx.createLinearGradient(0, 760, 0, 2120);
-      surfG.addColorStop(0.0, '#ecf4fc');
-      surfG.addColorStop(0.5, '#f5f9fd');
-      surfG.addColorStop(1.0, '#e5effa');
-      tctx.fillStyle = surfG;
-      tctx.fill();
-      tctx.clip();
+      // 先绘东西两崖投射在水面上的冷蓝柔和崖坡立面（无黑线，强立体俯瞰感！）
+      [true, false].forEach(isWest => {
+        tctx.save();
+        // 层次感水彩悬崖边坡（冷灰崖岩面 + 柔和阴影溶入水面，彻底消除等宽黑条带！）
+        tctx.save();
+        tctx.translate(0, -16);
+        traceSplitLandmass(isWest);
+        const dropG = tctx.createLinearGradient(0, 920, 0, 1280);
+        dropG.addColorStop(0.0, 'rgba(116, 138, 168, 0.72)');
+        dropG.addColorStop(0.55, 'rgba(84, 104, 136, 0.80)');
+        dropG.addColorStop(1.0, 'rgba(66, 86, 118, 0.76)');
+        tctx.fillStyle = dropG;
+        tctx.fill();
+        tctx.restore();
 
-      for (let i = 0; i < 95; i++) {
-        const rx = rng() * W, ry = 760 + rng() * 1300;
-        const rw = 160 + rng() * 230;
-        const g = tctx.createRadialGradient(rx, ry, 16, rx, ry, rw);
-        g.addColorStop(0, i % 2 === 0 ? 'rgba(194, 216, 242, 0.36)' : 'rgba(255, 253, 250, 0.48)');
-        g.addColorStop(1, 'rgba(194, 216, 242, 0)');
-        tctx.fillStyle = g;
-        tctx.beginPath(); tctx.ellipse(rx, ry, rw, rw * 0.45, -0.1, 0, Math.PI * 2); tctx.fill();
-      }
+        // 紧贴悬崖边缘的柔和冷蓝水影
+        tctx.save();
+        tctx.translate(0, -24);
+        traceSplitLandmass(isWest);
+        tctx.fillStyle = 'rgba(22, 54, 102, 0.22)';
+        tctx.fill();
+        tctx.restore();
 
-      tctx.save();
-      const shG = tctx.createRadialGradient(tianchiShore.x, tianchiShore.y + 30, 35, tianchiShore.x, tianchiShore.y + 30, tianchiShore.rx + 95);
-      shG.addColorStop(0.0, 'rgba(54, 62, 78, 0.72)');
-      shG.addColorStop(0.55, 'rgba(72, 82, 102, 0.44)');
-      shG.addColorStop(1.0, 'rgba(72, 82, 102, 0)');
-      tctx.fillStyle = shG;
-      tctx.beginPath(); tctx.ellipse(tianchiShore.x, tianchiShore.y + 30, tianchiShore.rx + 95, tianchiShore.ry + 65, 0, 0, Math.PI * 2); tctx.fill();
+        // 实体暖白雪面台地
+        traceSplitLandmass(isWest);
+        const surfG = tctx.createLinearGradient(0, 820, 0, 2060);
+        surfG.addColorStop(0.00, '#fbfaf5');
+        surfG.addColorStop(0.45, '#f2f6fc');
+        surfG.addColorStop(1.00, '#e3eef9');
+        tctx.fillStyle = surfG;
+        tctx.fill();
+        tctx.clip();
 
-      const shoreIceG = tctx.createRadialGradient(tianchiShore.x, tianchiShore.y - 25, 24, tianchiShore.x, tianchiShore.y, tianchiShore.rx);
-      shoreIceG.addColorStop(0.0, '#c8ecfe');
-      shoreIceG.addColorStop(0.65, '#8acae9');
-      shoreIceG.addColorStop(1.0, 'rgba(122, 184, 224, 0.18)');
-      tctx.fillStyle = shoreIceG;
-      tctx.beginPath(); tctx.ellipse(tianchiShore.x, tianchiShore.y, tianchiShore.rx, tianchiShore.ry, 0, 0, Math.PI * 2); tctx.fill();
-      tctx.restore();
+        // 水彩感风塑雪丘明暗（暖奶油受光面 + 柔淡天蓝背阴坡，告别平坦白纸）
+        for (let i = 0; i < 62; i++) {
+          const rx = isWest ? (rng() * 2580) : (2580 + rng() * (W - 2580));
+          const ry = 820 + rng() * 1240;
+          const rw = 180 + rng() * 260;
+          fillSoftEllipseGradient(tctx, rx, ry, rw, rw * 0.42, -0.14, i % 2 === 0
+            ? [[0, 'rgba(186, 210, 238, 0.30)'], [1, 'rgba(186, 210, 238, 0)']]
+            : [[0, 'rgba(255, 250, 238, 0.52)'], [1, 'rgba(255, 250, 238, 0)']]
+          );
+        }
 
-      WIND_SCOURED_ZONES.forEach(z => {
-        const g = tctx.createRadialGradient(z.x, z.y, 22, z.x, z.y, z.rx);
-        g.addColorStop(0, 'rgba(62, 72, 90, 0.44)');
-        g.addColorStop(0.65, 'rgba(88, 100, 122, 0.18)');
-        g.addColorStop(1, 'rgba(88, 100, 122, 0)');
-        tctx.fillStyle = g;
-        tctx.beginPath(); tctx.ellipse(z.x, z.y, z.rx, z.ry, -0.08, 0, Math.PI * 2); tctx.fill();
+        // 西湾秘滩柔和雪坡底影（用真椭圆柔边，告别生硬灰团）
+        if (isWest) {
+          const shX = tianchiShore.x, shY = tianchiShore.y;
+          fillSoftEllipseGradient(tctx, shX, shY + 12, 245, 78, -0.04, [
+            [0.00, 'rgba(138, 166, 198, 0.34)'],
+            [0.55, 'rgba(168, 194, 222, 0.16)'],
+            [1.00, 'rgba(168, 194, 222, 0)']
+          ]);
+        }
+
+        // 风蚀矿脉处保持雪面洁净：仅留一抹极轻的冰蓝浅凹雪影 + 2 笔干净露头晶棱（彻底去脏污！）
+        WIND_SCOURED_ZONES.forEach((z, idx) => {
+          if (isWest && z.x > 2560) return;
+          if (!isWest && z.x < 2560) return;
+          if (idx === 1) return;
+          fillSoftEllipseGradient(tctx, z.x, z.y + 2, 72, 26, -0.10, [
+            [0.00, 'rgba(176, 202, 232, 0.28)'],
+            [0.60, 'rgba(196, 218, 242, 0.12)'],
+            [1.00, 'rgba(196, 218, 242, 0)']
+          ]);
+          // 2 笔克制干净的斜露头玄武岩晶尖（不散落碎渣，与周边手绘风格统一）
+          [[-12, 2, 10, 6], [10, -2, 8, 5]].forEach(([ox, oy, rw, rh], ki) => {
+            const px = z.x + ox, py = z.y + oy;
+            tctx.fillStyle = ki === 0 ? '#4c5b74' : '#61728e';
+            tctx.beginPath();
+            tctx.moveTo(px - rw, py + rh * 0.5);
+            tctx.lineTo(px - rw * 0.2, py - rh);
+            tctx.lineTo(px + rw, py + rh * 0.3);
+            tctx.closePath();
+            tctx.fill();
+          });
+        });
+
+        // 柔和踩实登顶雪路
+        tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+        [mainTrailSpline.pts, coveBranchSpline.pts].forEach(pts => {
+          tctx.beginPath();
+          pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
+          tctx.strokeStyle = 'rgba(182, 206, 232, 0.42)'; tctx.lineWidth = 58; tctx.stroke();
+          tctx.strokeStyle = 'rgba(244, 240, 232, 0.52)'; tctx.lineWidth = 30; tctx.stroke();
+        });
+
+        // 东崖火山灰速降雪槽
+        if (!isWest) {
+          tctx.beginPath();
+          expressChute.pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
+          tctx.strokeStyle = 'rgba(255, 253, 248, 0.92)'; tctx.lineWidth = 70; tctx.stroke();
+          tctx.strokeStyle = 'rgba(184, 218, 246, 0.62)'; tctx.lineWidth = 46; tctx.stroke();
+          tctx.strokeStyle = 'rgba(235, 247, 255, 0.82)'; tctx.lineWidth = 22; tctx.stroke();
+          tctx.fillStyle = 'rgba(255, 246, 226, 0.72)';
+          tctx.beginPath(); tctx.arc(expressChute.start.x, expressChute.start.y, 28, 0, Math.PI * 2); tctx.fill();
+          tctx.strokeStyle = 'rgba(226, 98, 72, 0.62)'; tctx.lineWidth = 2.5;
+          tctx.setLineDash([6, 6]); tctx.stroke(); tctx.setLineDash([]);
+        }
+
+        // 沿岸边柔和的高光奶油厚雪檐（突出南岸高出水面！）
+        tctx.beginPath();
+        const x0 = isWest ? 0 : Math.ceil(sampleRiverAtY(northRimY(2615)).cx + sampleRiverAtY(northRimY(2615)).halfW);
+        const x1 = isWest ? Math.floor(sampleRiverAtY(northRimY(2515)).cx - sampleRiverAtY(northRimY(2515)).halfW) : W;
+        for (let x = x0; x <= x1; x += 18) {
+          if (isWest && x > 1130 && x < 1550) continue; // 秘滩处平缓入水
+          tctx.fillStyle = '#fffdf9';
+          tctx.beginPath(); tctx.ellipse(x, northRimY(x) + 6, 22, 8, 0, 0, Math.PI * 2); tctx.fill();
+        }
+        tctx.restore();
+
+        // 沿乘槎河岸缘绘一条极柔和的雪坡水雾过渡边（取消成对纽扣式椭圆小石子，保持豁口利落干净！）
+        tctx.save();
+        tctx.lineCap = 'round';
+        tctx.beginPath();
+        const yRvStart = northRimY(2540) + 6;
+        const yRvEnd = southCliffY(2750) - 18;
+        for (let y = yRvStart; y <= yRvEnd; y += 20) {
+          const rv = sampleRiverAtY(y);
+          const bx = isWest ? (rv.cx - rv.halfW + 2) : (rv.cx + rv.halfW - 2);
+          if (y === yRvStart) tctx.moveTo(bx, y); else tctx.lineTo(bx, y);
+        }
+        tctx.strokeStyle = 'rgba(246, 251, 255, 0.72)';
+        tctx.lineWidth = 8;
+        tctx.stroke();
+        tctx.restore();
       });
 
-      forestPatches.forEach(fp => {
-        const g = tctx.createRadialGradient(fp.x, fp.y, 16, fp.x, fp.y, fp.rx);
-        g.addColorStop(0, 'rgba(68, 78, 98, 0.34)');
-        g.addColorStop(1, 'rgba(68, 78, 98, 0)');
-        tctx.fillStyle = g;
-        tctx.beginPath(); tctx.ellipse(fp.x, fp.y, fp.rx, fp.ry, 0, 0, Math.PI * 2); tctx.fill();
-      });
+      // 西湾浅水冰湾无缝衔接层（直接跨越岸缘柔和晕入天池湖水，彻底消除湖面与浅湾之间的暗蓝硬截线！）
+      (function paintSeamlessWestCove() {
+        const shX = tianchiShore.x, shY = tianchiShore.y;
+        tctx.save();
+        // 1) 柔和覆盖岸缘暗线的过渡浅水色带（从湖水蓝自然渐变到浅青再羽化融入岸雪）
+        fillSoftEllipseGradient(tctx, shX, shY - 38, 272, 78, -0.03, [
+          [0.00, 'rgba(72, 156, 208, 1.00)'],
+          [0.45, 'rgba(108, 190, 232, 0.92)'],
+          [0.76, 'rgba(176, 228, 248, 0.45)'],
+          [1.00, 'rgba(218, 244, 255, 0)']
+        ]);
+        // 2) 内湾清澈冰青浅水高光
+        fillSoftEllipseGradient(tctx, shX, shY - 10, 210, 56, -0.03, [
+          [0.00, 'rgba(168, 228, 248, 0.72)'],
+          [0.58, 'rgba(206, 240, 252, 0.36)'],
+          [1.00, 'rgba(232, 248, 255, 0)']
+        ]);
+        // 3) 几道极轻柔的浅水波纹与 3 块干净覆雪岸石
+        tctx.strokeStyle = 'rgba(242, 252, 255, 0.56)';
+        tctx.lineWidth = 1.6; tctx.lineCap = 'round';
+        [[-88, -28, 62], [24, -18, 74], [-22, -46, 56]].forEach(([ox, oy, w]) => {
+          tctx.beginPath();
+          tctx.moveTo(shX + ox - w * 0.5, shY + oy);
+          tctx.quadraticCurveTo(shX + ox, shY + oy - 2.5, shX + ox + w * 0.5, shY + oy);
+          tctx.stroke();
+        });
+        [[shX - 122, shY + 14, 18, 9], [shX - 28, shY + 26, 20, 10], [shX + 94, shY + 18, 17, 9]].forEach(([rx, ry, rw, rh]) => {
+          tctx.fillStyle = '#4a576e';
+          tctx.beginPath();
+          tctx.moveTo(rx - rw, ry + rh * 0.45);
+          tctx.lineTo(rx - rw * 0.42, ry - rh);
+          tctx.lineTo(rx + rw * 0.38, ry - rh * 0.72);
+          tctx.lineTo(rx + rw, ry + rh * 0.45);
+          tctx.closePath();
+          tctx.fill();
+          tctx.fillStyle = 'rgba(248, 252, 255, 0.88)';
+          tctx.beginPath(); tctx.ellipse(rx - rw * 0.14, ry - rh * 0.45, rw * 0.48, rh * 0.34, -0.1, 0, Math.PI * 2); tctx.fill();
+        });
+        tctx.restore();
+      })();
 
-      tctx.save();
-      tctx.lineCap = 'round'; tctx.lineJoin = 'round';
-      tctx.beginPath();
-      chengchaRiver.pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
-      tctx.strokeStyle = '#3d4c63'; tctx.lineWidth = 112; tctx.stroke();
-      tctx.strokeStyle = '#5bb9d8'; tctx.lineWidth = 76; tctx.stroke();
-      tctx.strokeStyle = '#c8f2ff'; tctx.lineWidth = 34; tctx.stroke();
-      tctx.restore();
+      // =========================================================================
+      // LAYER F: 视觉焦点中心 —— 中央高崖悬挑「天池观景木栈台」+ 阶梯 + 乘槎河源悬桥！
+      // =========================================================================
+      (function paintOverlookBoardwalk() {
+        const dk = overlookDeck;
+        const x0 = dk.x - dk.w * 0.5, y0 = dk.y - dk.h * 0.5;
+        tctx.save();
 
-      tctx.lineCap = 'round'; tctx.lineJoin = 'round';
-      tctx.beginPath();
-      mainTrailSpline.pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
-      tctx.strokeStyle = 'rgba(184, 206, 232, 0.45)'; tctx.lineWidth = 62; tctx.stroke();
-      tctx.strokeStyle = 'rgba(236, 234, 230, 0.46)'; tctx.lineWidth = 34; tctx.stroke();
+        // 1) 栈台悬挑投射到下方崖坡的柔和冷蓝阴影
+        tctx.fillStyle = 'rgba(48, 72, 108, 0.34)';
+        tctx.beginPath();
+        tctx.roundRect(x0 + 6, y0 + 10, dk.w, dk.h, 12);
+        tctx.fill();
 
+        // 2) 悬挑在北侧崖壁上的斜撑原木支架（赋予强建筑纵深与设计感！）
+        tctx.strokeStyle = '#5c3c28'; tctx.lineWidth = 7; tctx.lineCap = 'round';
+        [x0 + 36, dk.x - 48, dk.x + 48, x0 + dk.w - 36].forEach(sx => {
+          tctx.beginPath(); tctx.moveTo(sx, y0 + 6); tctx.lineTo(sx, y0 - 14); tctx.stroke();
+        });
+
+        // 3) 温润风化红松原木栈板台面（一条条竖拼木板 + 柔和木纹色差）
+        tctx.save();
+        tctx.beginPath();
+        tctx.roundRect(x0, y0, dk.w, dk.h, 10);
+        tctx.fillStyle = '#9c6a47';
+        tctx.fill();
+        tctx.clip();
+
+        const plankW = 18;
+        for (let px = x0; px < x0 + dk.w; px += plankW) {
+          const idx = Math.round((px - x0) / plankW);
+          tctx.fillStyle = idx % 3 === 0 ? '#a8744e' : (idx % 3 === 1 ? '#936240' : '#9e6c48');
+          tctx.fillRect(px, y0, plankW - 1.5, dk.h);
+          tctx.fillStyle = 'rgba(54, 34, 24, 0.34)';
+          tctx.fillRect(px + plankW - 1.5, y0, 1.5, dk.h);
+        }
+        // 台面角落被山风吹积的柔和薄粉雪
+        const cornerSnow = tctx.createRadialGradient(x0 + 28, y0 + dk.h - 14, 10, x0 + 28, y0 + dk.h - 14, 92);
+        cornerSnow.addColorStop(0, 'rgba(255, 253, 248, 0.72)');
+        cornerSnow.addColorStop(1, 'rgba(255, 253, 248, 0)');
+        tctx.fillStyle = cornerSnow;
+        tctx.fillRect(x0, y0, dk.w, dk.h);
+        tctx.restore();
+
+        // 栈台外框粗木边梁
+        tctx.strokeStyle = '#4e3324'; tctx.lineWidth = 3.2;
+        tctx.beginPath(); tctx.roundRect(x0, y0, dk.w, dk.h, 10); tctx.stroke();
+
+        // 4) 北侧临崖木护栏与顶面积雪条（视觉上形成绝佳的“临渊凭栏俯瞰天池”前景框！）
+        const railY = y0 + 5;
+        tctx.strokeStyle = '#5c3b28'; tctx.lineWidth = 6.5; tctx.lineCap = 'round';
+        tctx.beginPath(); tctx.moveTo(x0 + 8, railY); tctx.lineTo(x0 + dk.w - 8, railY); tctx.stroke();
+        tctx.strokeStyle = '#c48d5e'; tctx.lineWidth = 3.2;
+        tctx.beginPath(); tctx.moveTo(x0 + 8, railY); tctx.lineTo(x0 + dk.w - 8, railY); tctx.stroke();
+        // 护栏顶部厚实奶油积雪边
+        tctx.strokeStyle = '#fffdf8'; tctx.lineWidth = 3.6;
+        tctx.beginPath(); tctx.moveTo(x0 + 14, railY - 3); tctx.lineTo(x0 + dk.w - 14, railY - 3); tctx.stroke();
+
+        // 护栏立柱 + 东端立柱暖光铜风灯
+        [x0 + 10, x0 + 96, x0 + dk.w - 96, x0 + dk.w - 10].forEach(px => {
+          tctx.fillStyle = '#7c4f33'; tctx.strokeStyle = '#3d261a'; tctx.lineWidth = 2.0;
+          tctx.beginPath(); tctx.roundRect(px - 5, railY - 9, 10, 16, 3); tctx.fill(); tctx.stroke();
+          tctx.fillStyle = '#fffdf8';
+          tctx.beginPath(); tctx.ellipse(px, railY - 9, 6.5, 3.2, 0, 0, Math.PI * 2); tctx.fill();
+        });
+
+        tctx.restore();
+      })();
+
+      // 绘制下山原木阶、黑砂秘滩石阶、以及跨越乘槎河源头峡谷的 90° 正交悬空木栈桥！
       stairFlights.forEach(fl => paintStairFlight(tctx, fl));
 
-      tctx.beginPath();
-      expressChute.pts.forEach((p, i) => { if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y); });
-      tctx.strokeStyle = 'rgba(255, 253, 248, 0.90)'; tctx.lineWidth = 70; tctx.stroke();
-      tctx.strokeStyle = 'rgba(184, 218, 246, 0.62)'; tctx.lineWidth = 48; tctx.stroke();
-      tctx.strokeStyle = 'rgba(235, 247, 255, 0.80)'; tctx.lineWidth = 24; tctx.stroke();
+      // 南侧悬空云海绝壁
+      paintCliffWall(tctx, 0, W, southCliffY, 146, 512, true);
 
-      tctx.fillStyle = 'rgba(255, 246, 226, 0.70)';
-      tctx.beginPath(); tctx.arc(expressChute.start.x, expressChute.start.y, 28, 0, Math.PI * 2); tctx.fill();
-      tctx.strokeStyle = 'rgba(226, 98, 72, 0.62)'; tctx.lineWidth = 2.6;
-      tctx.setLineDash([6, 6]); tctx.stroke(); tctx.setLineDash([]);
+      // =========================================================================
+      // LAYER G: 全图柔和「冷压水彩宣纸肌理」叠加（将所有层次融为一幅统一的水彩绘本长卷！）
+      // =========================================================================
+      tctx.save();
+      tctx.globalCompositeOperation = 'multiply';
+      tctx.globalAlpha = 0.085;
+      const paperPat = tctx.createPattern(getWatercolorPaperCanvas(), 'repeat');
+      if (paperPat) {
+        tctx.fillStyle = paperPat;
+        tctx.fillRect(0, 0, W, H);
+      }
       tctx.restore();
 
-      for (let seg = 0; seg < 2; seg++) {
-        tctx.beginPath();
-        let penDown = false;
-        for (let x = 0; x <= W; x += 18) {
-          const inShore = x > 1250 && x < 1870;
-          const inOutlet = x > 2460 && x < 2610;
-          if (inShore || inOutlet) { penDown = false; continue; }
-          const y = northRimY(x);
-          if (!penDown) { tctx.moveTo(x, y); penDown = true; } else tctx.lineTo(x, y);
-        }
-        tctx.strokeStyle = seg === 0 ? '#425066' : '#fffdf8';
-        tctx.lineWidth = seg === 0 ? 11 : 7;
-        tctx.stroke();
-      }
-
-      paintCliffWall(tctx, 0, W, southCliffY, 146, 512, true);
       return c;
     }
 
     function buildLayout() {
-      const rng = seededRng(14028);
+      const rng = seededRng(21028);
       const trees = [];
       const floorPatches = [];
       const groundProps = [];
 
       const reserved = [
-        { x: 1560, y: 1110, r: 280 },
-        { x: 2040, y: 1215, r: 165 },
-        { x: 2635, y: 1315, r: 215 },
-        { x: 2295, y: 1275, r: 125 },
-        { x: 1190, y: 1560, r: 135 },
-        { x: 2880, y: 1210, r: 130 },
+        { x: 1340, y: 1102, r: 245 }, // 西湾黑砂秘滩
+        { x: 1910, y: 1178, r: 240 }, // 中央天池观景木栈台
+        { x: 2615, y: 1316, r: 210 }, // 乘槎河源悬桥
+        { x: 2295, y: 1295, r: 120 },
+        { x: 1180, y: 1575, r: 125 },
+        { x: 2915, y: 1225, r: 125 },
         { x: 560,  y: 1695, r: 165 },
         { x: 3060, y: 1420, r: 170 }
       ];
       const nearRes = (x, y) => reserved.some(s => Math.hypot(x - s.x, y - s.y) < s.r);
 
+      // 彻底移除违和歪树（2600m 绝顶在高山林线之上）：仅自然散布多面体火山玄武岩与极稀疏雪覆冬草石！
       const interior = [];
-      for (let gy = 840; gy <= 1980; gy += 150) {
-        for (let gx = 250; gx <= W - 250; gx += 166) {
-          const x = gx + (rng() - 0.5) * 80;
-          const y = gy + (rng() - 0.5) * 66;
-          if (!isWalkableGround(x, y) || y < northRimY(x) + 52 || y > southCliffY(x) - 50) continue;
-          if (Math.abs(x - 2650) < 120) continue;
-          if (isInStairCorridor(x, y, stairFlights, 32)) continue;
-          if (nearRes(x, y) || distTrail(x, y) < 84) continue;
-          if (rng() > 0.58) continue;
-          if (interior.some(t => Math.hypot(x - t.x, y - t.y) < 138)) continue;
+      for (let gy = 980; gy <= 1980; gy += 168) {
+        for (let gx = 260; gx <= W - 260; gx += 188) {
+          const x = gx + (rng() - 0.5) * 90;
+          const y = gy + (rng() - 0.5) * 76;
+          if (!isWalkableGround(x, y) || y < northRimY(x) + 64 || y > southCliffY(x) - 56) continue;
+          if (isInRiverGorge(x, y, 68)) continue;
+          if (isInStairCorridor(x, y, stairFlights, 36)) continue;
+          if (nearRes(x, y) || distTrail(x, y) < 92) continue;
+          if (rng() > 0.38) continue;
+          if (interior.some(t => Math.hypot(x - t.x, y - t.y) < 175)) continue;
 
-          const nearNorthRim = (y - northRimY(x)) < 260;
-          const roll = rng();
-          const kind = nearNorthRim
-            ? 'basaltScree'
-            : (roll < 0.42 ? 'alpineBirch' : 'basaltScree');
           const tObj = {
-            kind, variant: Math.floor(rng() * 2),
+            kind: 'basaltScree',
+            variant: Math.floor(rng() * 2),
             x, y,
-            scale: 0.86 + rng() * 0.24,
+            scale: 0.78 + rng() * 0.28,
             flip: rng() > 0.5 ? 1 : -1,
             castOblique: true,
-            collideR: kind === 'basaltScree' ? 24 : 15,
-            foregroundFade: kind === 'alpineBirch'
+            collideR: 22,
+            foregroundFade: false
           };
           interior.push(tObj);
           trees.push(tObj);
-          floorPatches.push({ type: 'basalt', x, y: y + 6, rx: 98 + rng() * 38, ry: 56 + rng() * 20 });
 
-          if (rng() < 0.30) {
+          if (rng() < 0.28) {
             const ox = x - 44 + (rng() - 0.5) * 28;
             const oy = y + 18 + rng() * 18;
-            if (isWalkableGround(ox, oy) && Math.abs(ox - 2650) > 110 && !isInStairCorridor(ox, oy, stairFlights, 22) && distTrail(ox, oy) > 68 && !nearRes(ox, oy)) {
+            if (isWalkableGround(ox, oy) && !isInRiverGorge(ox, oy, 48) && !isInStairCorridor(ox, oy, stairFlights, 24) && distTrail(ox, oy) > 74 && !nearRes(ox, oy)) {
               groundProps.push({
                 kind: 'stoneGrass',
-                x: ox, y: oy, scale: 0.78 + rng() * 0.2, flip: rng() > 0.5 ? 1 : -1
+                x: ox, y: oy, scale: 0.74 + rng() * 0.18, flip: rng() > 0.5 ? 1 : -1
               });
             }
           }
@@ -2146,6 +3870,7 @@ window.Changbai2D = window.Changbai2D || {};
       northWallY: northRimY,
       southCliffY,
       isWalkableGround,
+      resolveMidCliffCollision,
       getElevation,
       getDisplayAltitudeMeters,
       getWindExposure,
@@ -2154,20 +3879,23 @@ window.Changbai2D = window.Changbai2D || {};
       gatePosts,
       tianchiLake,
       tianchiShore,
+      overlookDeck,
+      prayerFlagSpans,
+      deckLanternPos: { x: 2050, y: 1126 },
       isOnIce,
       chengchaRiver,
       expressChute,
-      cairnPos: { x: 2040, y: 1215 },
-      outletCairnPos: { x: 2490, y: 1225 },
+      cairnPos: { x: 1756, y: 1152 },
+      outletCairnPos: { x: 2452, y: 1245 },
       passPortals: [
         { x: 560, y: 1695, r: 102, direction: 'down', targetScene: 'canyon', spawnKey: 'fromSummitSpawn', crossingText: '沿火山岩脊 · 下岳桦熔岩大峡谷' }
       ],
       passPortal: { x: 560, y: 1695, r: 102, direction: 'down', targetScene: 'canyon', spawnKey: 'fromSummitSpawn', crossingText: '沿火山岩脊 · 下岳桦熔岩大峡谷' },
       treasures: [
-        { id: 'summitShoreJade',     x: 1560, y: 1110, kind: 'relic',    windReveal: false, discovered: true,  harvested: false, glintPhase: 0.8 },
-        { id: 'summitObsidian',      x: 2295, y: 1275, kind: 'obsidian', windReveal: true,  discovered: false, harvested: false, glintPhase: 1.6 },
-        { id: 'summitOutletJade',    x: 2880, y: 1210, kind: 'relic',    windReveal: true,  discovered: false, harvested: false, glintPhase: 3.1 },
-        { id: 'summitSouthObsidian', x: 1190, y: 1560, kind: 'obsidian', windReveal: true,  discovered: false, harvested: false, glintPhase: 4.8 }
+        { id: 'summitShoreJade',     x: 1340, y: 1102, kind: 'relic',    windReveal: false, discovered: true,  harvested: false, glintPhase: 0.8 },
+        { id: 'summitObsidian',      x: 2295, y: 1295, kind: 'obsidian', windReveal: true,  discovered: false, harvested: false, glintPhase: 1.6 },
+        { id: 'summitOutletJade',    x: 2915, y: 1225, kind: 'relic',    windReveal: true,  discovered: false, harvested: false, glintPhase: 3.1 },
+        { id: 'summitSouthObsidian', x: 1180, y: 1575, kind: 'obsidian', windReveal: true,  discovered: false, harvested: false, glintPhase: 4.8 }
       ],
       createBackdropCanvas,
       createTerrainCanvas,

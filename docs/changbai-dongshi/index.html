@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>长白冬拾 · 长白山手绘寻宝 v1.6</title>
+  <title>长白冬拾 · 长白山手绘寻宝 v2.4.5</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="in-title">
@@ -15,7 +15,7 @@
       <div class="title-lockup">
         <span class="title-seal">冬拾</span>
         <h1 class="title-main">长白冬拾</h1>
-        <p class="title-sub">长白山手绘雪林寻珍 · v1.6</p>
+        <p class="title-sub">长白山手绘雪林寻珍 · v2.4.5</p>
       </div>
       <div class="title-actions">
         <button class="title-start-btn" id="titleStartBtn">
@@ -42,7 +42,7 @@
   <!-- 调试调参面板（默认隐藏，点击右上角齿轮展开） -->
   <div class="hud-panel hidden" id="hudPanel">
     <div class="hud-header" id="hudToggle">
-      <span>长白冬拾 · v1.6</span>
+      <span>长白冬拾 · v2.4.5</span>
       <span class="hud-toggle" id="toggleText">关闭</span>
     </div>
     <div class="hud-body">
@@ -79,13 +79,23 @@
       </div>
 
       <div class="ctrl-row">
-        <div class="ctrl-label"><span>三阶风雪气候</span><span id="snowVal">轻雪</span></div>
+        <div class="ctrl-label"><span>降雪量（独立）</span><span id="snowVal">轻雪</span></div>
         <div class="mood-btns">
-          <button class="weather-btn" data-weather="clear">晴雪</button>
-          <button class="weather-btn active" data-weather="light">轻雪</button>
-          <button class="weather-btn" data-weather="blizzard">暴风雪</button>
+          <button class="weather-btn" data-weather="clear">晴日无雪</button>
+          <button class="weather-btn active" data-weather="light">静林大雪</button>
+          <button class="weather-btn" data-weather="blizzard">白毛风雪</button>
         </div>
-        <input type="range" id="snowSlider" min="0" max="2" step="0.05" value="0.7" />
+        <input type="range" id="snowSlider" min="0" max="2" step="0.05" value="0.62" />
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>山风风力（独立）</span><span id="windVal">微风</span></div>
+        <div class="mood-btns">
+          <button class="wind-btn active" data-wind="calm">静风</button>
+          <button class="wind-btn" data-wind="breeze">山风</button>
+          <button class="wind-btn" data-wind="gale">强风</button>
+        </div>
+        <input type="range" id="windSlider" min="0" max="1" step="0.05" value="0.18" />
       </div>
 
       <div class="ctrl-row">

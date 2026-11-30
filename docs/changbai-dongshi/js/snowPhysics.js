@@ -90,12 +90,13 @@ window.Changbai2D = window.Changbai2D || {};
         }
         const d = depth[i];
         if (d < 0.36) {
-          // 晴雪消融 / 风口吹薄区域：露出湿润深灰黑玄武岩与暖棕冻土底色
+          // 晴雪消融 / 风口吹薄区域：高海拔天池/熔岩峡谷/冰瀑谷改用清透冷冰蓝浅影，彻底避免白雪上出现脏灰褐污斑
           const sc = clamp((0.36 - d) / 0.32, 0, 1);
-          data[p]     = sceneDef.id === 'summit' ? 54 : 92;
-          data[p + 1] = sceneDef.id === 'summit' ? 62 : 78;
-          data[p + 2] = sceneDef.id === 'summit' ? 80 : 68;
-          data[p + 3] = Math.round(sc * (sceneDef.id === 'summit' ? 168 : 112));
+          const isAlpineClean = (sceneDef.id === 'summit' || sceneDef.id === 'canyon' || sceneDef.id === 'lake');
+          data[p]     = isAlpineClean ? 156 : 98;
+          data[p + 1] = isAlpineClean ? 178 : 86;
+          data[p + 2] = isAlpineClean ? 206 : 78;
+          data[p + 3] = Math.round(sc * (isAlpineClean ? 48 : 86));
         } else if (d > 0.54) {
           // 大雪 / 背风厚积雪堆：清亮蓬松厚粉雪层，干净盖住树下深色松针暗斑！
           const dr = clamp((d - 0.54) / 0.46, 0, 1);

@@ -68,13 +68,13 @@ input[type="range"] { width: 100%; accent-color: #ef9c52; cursor: pointer; }
 
 .mood-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .toggle-btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-.mood-btn, .toggle-btn, .weather-btn {
+.mood-btn, .toggle-btn, .weather-btn, .wind-btn {
   border: 1px solid rgba(255,255,255,0.2);
   background: rgba(255,255,255,0.08);
   color: #f4efe8; padding: 5px 0; border-radius: 8px;
   font-size: 11.5px; cursor: pointer; transition: all 0.15s;
 }
-.mood-btn.active, .toggle-btn.active, .weather-btn.active {
+.mood-btn.active, .toggle-btn.active, .weather-btn.active, .wind-btn.active {
   background: #ee9b4d; border-color: #ffd59e; color: #2b1a0e; font-weight: 700;
 }
 

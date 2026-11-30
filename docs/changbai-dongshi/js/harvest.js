@@ -371,7 +371,7 @@ window.Changbai2D = window.Changbai2D || {};
     }));
 
     active = {
-      type: 'stone', kind: isJade ? 'jade' : 'obsidian',
+      type: 'stone', kind: isJade ? 'jade' : 'obsidian', rainbow: !!opts.rainbow,
       x: cx, y: cy, focusX: cx, focusY: cy - 10, targetZoom: 2.24,
       facets, stoneDamage: 0, coreFlash: 0,
       gemPop: 0, gemPopVel: 0,
@@ -441,11 +441,15 @@ window.Changbai2D = window.Changbai2D || {};
       const isJade = active.kind === 'jade';
       const dmg = active.stoneDamage;
       const item = isJade
-        ? (dmg === 0
-          ? { id: 'songhua_jade_top', name: '无瑕松花玉原石', category: 'stone', basePrice: 132, qualityLabel: '裂冰无瑕', iconType: 'jade' }
-          : (dmg === 1
-            ? { id: 'songhua_jade', name: '长白松花玉原石', category: 'stone', basePrice: 98, qualityLabel: '微带震纹', iconType: 'jade' }
-            : { id: 'songhua_jade_cracked', name: '震裂松花玉', category: 'stone', basePrice: 70, qualityLabel: '震裂', iconType: 'jade' }))
+        ? (active.rainbow
+          ? (dmg === 0
+            ? { id: 'rainbow_songhua_jade', name: '虹光水润松花玉', category: 'stone', basePrice: 158, qualityLabel: '瀑雾虹光极品', iconType: 'jade' }
+            : { id: 'songhua_jade_top', name: '水润松花玉原石', category: 'stone', basePrice: 132, qualityLabel: '瀑雾水润', iconType: 'jade' })
+          : (dmg === 0
+            ? { id: 'songhua_jade_top', name: '无瑕松花玉原石', category: 'stone', basePrice: 132, qualityLabel: '裂冰无瑕', iconType: 'jade' }
+            : (dmg === 1
+              ? { id: 'songhua_jade', name: '长白松花玉原石', category: 'stone', basePrice: 98, qualityLabel: '微带震纹', iconType: 'jade' }
+              : { id: 'songhua_jade_cracked', name: '震裂松花玉', category: 'stone', basePrice: 70, qualityLabel: '震裂', iconType: 'jade' })))
         : (dmg === 0
           ? { id: 'obsidian_top', name: '极品玄晶黑曜岩', category: 'stone', basePrice: 138, qualityLabel: '镜面无瑕', iconType: 'obsidian' }
           : (dmg === 1
