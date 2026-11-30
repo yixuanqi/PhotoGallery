@@ -2306,12 +2306,6 @@ window.Changbai2D = window.Changbai2D || {};
     const inCabinYard = curScene.def.cabinPos && Math.hypot(player.x - curScene.def.cabinPos.x, player.y - (curScene.def.cabinPos.y + 38)) < 185;
     const inDugout = curScene.def.dugoutPos && Math.hypot(player.x - curScene.def.dugoutPos.x, player.y - (curScene.def.dugoutPos.y + 28)) < 155;
     let inHotSpring = false;
-    if (curScene.def.alcovePos) {
-      const ap = curScene.def.alcovePos;
-      const aRad = 112 + weather.blizzard * 28;
-      ctx.globalAlpha = Math.min(0.72, currentMood.lanternAlpha + 0.08 + beacon);
-      ctx.drawImage(Sprites.warmGlowDisk, ap.x - aRad, ap.y - 18 - aRad, aRad * 2, aRad * 2);
-    }
     if (curScene.def.hotSpringTerraces) {
       const ts = curScene.def.hotSpringTerraces;
       for (let i = 0; i < ts.length; i++) {
@@ -3660,6 +3654,12 @@ window.Changbai2D = window.Changbai2D || {};
       const dRad = 118 + weather.blizzard * 36;
       ctx.globalAlpha = Math.min(0.82, currentMood.lanternAlpha + 0.08 + beacon) * curScene.dugoutProp.bodyAlpha;
       ctx.drawImage(Sprites.warmGlowDisk, dp.x - 10 - dRad, dp.y - 26 - dRad, dRad * 2, dRad * 2);
+    }
+    if (curScene.def.alcovePos) {
+      const ap = curScene.def.alcovePos;
+      const aRad = 112 + weather.blizzard * 28;
+      ctx.globalAlpha = Math.min(0.72, currentMood.lanternAlpha + 0.08 + beacon);
+      ctx.drawImage(Sprites.warmGlowDisk, ap.x - aRad, ap.y - 18 - aRad, aRad * 2, aRad * 2);
     }
     if (curScene.def.hotSpringTerraces) {
       ctx.globalAlpha = Math.min(0.62, currentMood.lanternAlpha + 0.08 + beacon * 0.75);

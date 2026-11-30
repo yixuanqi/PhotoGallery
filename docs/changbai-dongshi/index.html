@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>长白冬拾 · 长白山手绘寻宝 v1.5</title>
+  <title>长白冬拾 · 长白山手绘寻宝 v1.6</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="in-title">
@@ -15,7 +15,7 @@
       <div class="title-lockup">
         <span class="title-seal">冬拾</span>
         <h1 class="title-main">长白冬拾</h1>
-        <p class="title-sub">长白山手绘雪林寻珍 · v1.5</p>
+        <p class="title-sub">长白山手绘雪林寻珍 · v1.6</p>
       </div>
       <div class="title-actions">
         <button class="title-start-btn" id="titleStartBtn">
@@ -42,7 +42,7 @@
   <!-- 调试调参面板（默认隐藏，点击右上角齿轮展开） -->
   <div class="hud-panel hidden" id="hudPanel">
     <div class="hud-header" id="hudToggle">
-      <span>长白冬拾 · v1.5</span>
+      <span>长白冬拾 · v1.6</span>
       <span class="hud-toggle" id="toggleText">关闭</span>
     </div>
     <div class="hud-body">
@@ -188,7 +188,7 @@
           <span class="journal-seal-mark">冬拾</span>
           <div>
             <div class="journal-title">长白拾冬手账</div>
-            <div class="journal-sub" id="journalProgress">已收录 0 / 12</div>
+            <div class="journal-sub" id="journalProgress">0 / 12</div>
           </div>
         </div>
         <button class="gallery-close" id="journalCloseBtn">合上手账</button>
@@ -197,6 +197,7 @@
         <canvas id="mountainOverviewCanvas" width="860" height="248"></canvas>
       </div>
       <div class="journal-acts-row" id="journalActsRow"></div>
+      <div class="journal-tip-bar" id="journalTipBar"></div>
       <div class="journal-grid" id="journalGrid"></div>
     </div>
   </div>

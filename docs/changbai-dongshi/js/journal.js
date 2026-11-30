@@ -118,112 +118,42 @@ window.Changbai2D = window.Changbai2D || {};
       <polygon points="16,26 17,11 22,5 25,13 22,26" fill="#ffe878" stroke="#3b261d" stroke-width="2.0" stroke-linejoin="round"/>
       <polygon points="12,26 14,16 19,15 20,26" fill="#d9a82c" stroke="#3b261d" stroke-width="1.8" stroke-linejoin="round"/>
     </svg>`,
-    starOn: `<svg viewBox="0 0 18 18" width="13" height="13"><polygon points="9,1.5 11.4,6.2 16.6,6.9 12.8,10.5 13.7,15.6 9,13.1 4.3,15.6 5.2,10.5 1.4,6.9 6.6,6.2" fill="#f2ae38" stroke="#5a351c" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
-    starOff: `<svg viewBox="0 0 18 18" width="13" height="13"><polygon points="9,1.5 11.4,6.2 16.6,6.9 12.8,10.5 13.7,15.6 9,13.1 4.3,15.6 5.2,10.5 1.4,6.9 6.6,6.2" fill="#e2d5be" stroke="#a6947c" stroke-width="1.2" stroke-linejoin="round"/></svg>`
+    starOn: `<svg viewBox="0 0 18 18" width="12" height="12"><polygon points="9,1.5 11.4,6.2 16.6,6.9 12.8,10.5 13.7,15.6 9,13.1 4.3,15.6 5.2,10.5 1.4,6.9 6.6,6.2" fill="#f2ae38" stroke="#5a351c" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
+    starOff: `<svg viewBox="0 0 18 18" width="12" height="12"><polygon points="9,1.5 11.4,6.2 16.6,6.9 12.8,10.5 13.7,15.6 9,13.1 4.3,15.6 5.2,10.5 1.4,6.9 6.6,6.2" fill="#e2d5be" stroke="#a6947c" stroke-width="1.2" stroke-linejoin="round"/></svg>`
   };
 
   NS.Icons = SVG_ICONS;
 
+  // 极简拾冬方式小图示（一目了然表示采集手段，彻底告别大段文字！）
+  const CUE_SVGS = {
+    dig: `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 19 L17 6" stroke="#5a3a26" stroke-width="3" stroke-linecap="round"/><path d="M13 11 Q18 13 19 18" fill="none" stroke="#d94234" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    climb: `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 4 V20 M16 4 V20 M8 8 H16 M8 13 H16 M8 18 H16" stroke="#784b2c" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    tap: `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 19 L17 6" stroke="#784b2c" stroke-width="2.8" stroke-linecap="round"/><path d="M15 15 A5 5 0 0 1 20 19" fill="none" stroke="#d98934" stroke-width="2" stroke-linecap="round"/></svg>`,
+    chip: `<svg viewBox="0 0 24 24" width="14" height="14"><polygon points="12,3 20,9 17,20 7,20 4,9" fill="#9ed8f5" stroke="#3b5f80" stroke-width="1.8"/><path d="M9 9 L12 12 L16 8" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    wind: `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M3 9 H16 A2.5 2.5 0 1 0 14 5 M3 14 H19 A2.5 2.5 0 1 1 17 18" fill="none" stroke="#4f7ba6" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    fish: `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 8 Q12 4 17 8 L13 18" fill="none" stroke="#4a7496" stroke-width="2.2" stroke-linecap="round"/><circle cx="13" cy="18" r="2.6" fill="#e24a3b"/></svg>`,
+    smoke: `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 19 L12 13" stroke="#784b2c" stroke-width="3" stroke-linecap="round"/><circle cx="14" cy="9" r="3.2" fill="#cbd8e4"/><circle cx="17" cy="6" r="2.2" fill="#dde7f0"/></svg>`,
+    track: `<svg viewBox="0 0 24 24" width="14" height="14"><ellipse cx="9" cy="13" rx="2.4" ry="4.5" fill="#6b8eb5"/><ellipse cx="15" cy="13" rx="2.4" ry="4.5" fill="#6b8eb5"/></svg>`,
+    steam: `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 18 Q6 13 9 9 M15 18 Q13 13 16 9" fill="none" stroke="#4da6a4" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+    axe: `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 19 L16 7" stroke="#784b2c" stroke-width="2.6" stroke-linecap="round"/><path d="M12 6 C17 5 20 7 20 11 C17 12 14 11 11 9 Z" fill="#b8cbe0" stroke="#3b261d" stroke-width="1.6"/></svg>`
+  };
+
   // =========================================================================
-  // 2. 《拾冬手账》12 大类长白山珍品词条与品相评级体系
+  // 2. 《拾冬手账》12 大类绘本图章词条（图主文辅，极简短标签，零长段落！）
   // =========================================================================
   const ENTRIES = [
-    {
-      key: 'ginseng',
-      title: '长白老山参',
-      iconType: 'ginseng',
-      origin: '① 红松深谷老参窝',
-      note: '红榔头隐雪下，轻拨冻土块、系朱砂红绳匀速提拉可保全须。',
-      matchIds: ['ginseng_perfect', 'ginseng_good', 'ginseng_broken']
-    },
-    {
-      key: 'chaga',
-      title: '老白桦桦树茸',
-      iconType: 'chaga',
-      origin: '① 上阶高茸老白桦',
-      note: '生于寒林白桦树干裂口，架折叠木梯杠杆撬缝可得完整极品。',
-      matchIds: ['chaga_perfect', 'chaga_cracked']
-    },
-    {
-      key: 'pinecone',
-      title: '饱满红松塔',
-      iconType: 'pinecone',
-      origin: '① 红松林树梢',
-      note: '索拨棍叩响挂雪松干，厚雪哗啦砸坑常伴松塔震落。',
-      matchIds: ['pine_cone']
-    },
-    {
-      key: 'jade',
-      title: '长白松花玉',
-      iconType: 'jade',
-      origin: '① 崖脚 / ② 薄冰 / ③ 峡谷 / ④ 天池',
-      note: '找准冰缝受力晶心精准震裂冰壳，起出青绿通透无瑕玉石。',
-      matchIds: ['songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked']
-    },
-    {
-      key: 'obsidian',
-      title: '火山黑曜岩',
-      iconType: 'obsidian',
-      origin: '③ 熔岩峡谷 / ④ 天池环崖',
-      note: '暴风雪将天池风口积雪刮薄后，漆黑玄武矿脉随之显露。',
-      matchIds: ['obsidian_top', 'volcanic_obsidian', 'obsidian_cracked']
-    },
-    {
-      key: 'fish',
-      title: '长白冷水冰鱼',
-      iconType: 'fish',
-      origin: '① 冻溪冰湾 / ② 冻湖湾',
-      note: '凿开透蓝冰窟观浮漂轻啄，黑漂沉水瞬间弹性提竿钓鲜鱼。',
-      matchIds: ['river_jade_fish', 'lenok_fish', 'ice_dace']
-    },
-    {
-      key: 'sunken_jade',
-      title: '湖底沉玉松花石',
-      iconType: 'jade',
-      origin: '② 冰瀑冻潭木船冰窟',
-      note: '搁浅冰封木船下的深水冰窟里，垂钓时偶能钩获温润沉玉。',
-      matchIds: ['sunken_lake_jade']
-    },
-    {
-      key: 'honey',
-      title: '椴树雪蜜',
-      iconType: 'honey',
-      origin: '① 下阶东南老枯松',
-      note: '老枯松洞内悬琥珀蜂脾，桦皮火折扇烟熏散山蜂再取蜜。',
-      matchIds: ['linden_snow_honey', 'wild_winter_honey']
-    },
-    {
-      key: 'antler',
-      title: '冬落梅花鹿角',
-      iconType: 'antler',
-      origin: '① 东林 / ② 冻湖 / ③ 岳桦峡谷',
-      note: '顺着雪地梅花鹿偶蹄链深入松林，拨开雪枕可拾完整双叉角。',
-      matchIds: ['winter_antler']
-    },
-    {
-      key: 'antique',
-      title: '老山客旧铜物',
-      iconType: 'antique',
-      origin: '① 地窨子 / ② 木船 / ③ 峡谷岩穴',
-      note: '索拨棍敲雪响起清脆铜鸣，拨土拂霜起出包浆烟锅或古钱。',
-      matchIds: ['brass_pipe', 'ancient_coins']
-    },
-    {
-      key: 'sulfur',
-      title: '温泉硫磺晶',
-      iconType: 'sulfur',
-      origin: '② 聚龙五彩温泉群',
-      note: '地热暖泉岸凝金黄六棱晶簇，扇散热雾逐根拔采价值不菲。',
-      matchIds: ['hot_spring_sulfur_top', 'hot_spring_sulfur']
-    },
-    {
-      key: 'wood',
-      title: '优质白桦干柴',
-      iconType: 'wood',
-      origin: '① 伐倒老白桦所得',
-      note: '挥斧放倒白桦可得干爽耐烧白桦干柴，走山货郎常年加价收。',
-      matchIds: ['birch_wood']
-    }
+    { key: 'ginseng',     title: '老山参',   iconType: 'ginseng',  zones: ['①'],                cue: 'dig',   shortTip: '① 红松深谷 · 拨冻土拉红绳',     matchIds: ['ginseng_perfect', 'ginseng_good', 'ginseng_broken'] },
+    { key: 'chaga',       title: '桦树茸',   iconType: 'chaga',    zones: ['①'],                cue: 'climb', shortTip: '① 上阶白桦 · 架梯杠杆撬茸',     matchIds: ['chaga_perfect', 'chaga_cracked'] },
+    { key: 'pinecone',    title: '红松塔',   iconType: 'pinecone', zones: ['①'],                cue: 'tap',   shortTip: '① 红松林梢 · 敲树干震落',       matchIds: ['pine_cone'] },
+    { key: 'jade',        title: '松花玉',   iconType: 'jade',     zones: ['①', '②', '③', '④'], cue: 'chip',  shortTip: '四幕岩冰 · 敲冰缝晶心',         matchIds: ['songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked'] },
+    { key: 'obsidian',    title: '黑曜岩',   iconType: 'obsidian', zones: ['③', '④'],           cue: 'wind',  shortTip: '③④ 风口 · 暴雪吹薄显露',        matchIds: ['obsidian_top', 'volcanic_obsidian', 'obsidian_cracked'] },
+    { key: 'fish',        title: '冷水冰鱼', iconType: 'fish',     zones: ['①', '②'],           cue: 'fish',  shortTip: '①② 冻冰湾 · 凿窟观黑漂提竿',    matchIds: ['river_jade_fish', 'lenok_fish', 'ice_dace'] },
+    { key: 'sunken_jade', title: '湖底沉玉', iconType: 'jade',     zones: ['②'],                cue: 'fish',  shortTip: '② 冰封木船 · 船尾深湖偶获',     matchIds: ['sunken_lake_jade'] },
+    { key: 'honey',       title: '椴树雪蜜', iconType: 'honey',    zones: ['①'],                cue: 'smoke', shortTip: '① 枯松树洞 · 扇烟熏蜂取脾',     matchIds: ['linden_snow_honey', 'wild_winter_honey'] },
+    { key: 'antler',      title: '梅花鹿角', iconType: 'antler',   zones: ['①', '②', '③'],      cue: 'track', shortTip: '①②③ 循鹿蹄 · 拨雪抽角',         matchIds: ['winter_antler'] },
+    { key: 'antique',     title: '老铜古物', iconType: 'antique',  zones: ['①', '②', '③'],      cue: 'tap',   shortTip: '①②③ 敲雪听铜 · 拨土拂霜',       matchIds: ['brass_pipe', 'ancient_coins'] },
+    { key: 'sulfur',      title: '硫磺晶',   iconType: 'sulfur',   zones: ['②'],                cue: 'steam', shortTip: '② 聚龙温泉 · 扇热雾拔晶柱',     matchIds: ['hot_spring_sulfur_top', 'hot_spring_sulfur'] },
+    { key: 'wood',        title: '白桦干柴', iconType: 'wood',     zones: ['①'],                cue: 'axe',   shortTip: '① 上阶白桦 · 双侧交替挥斧',     matchIds: ['birch_wood'] }
   ];
 
   const QUALITY_RANK = {
@@ -235,10 +165,10 @@ window.Changbai2D = window.Changbai2D || {};
     ginseng_broken: 1, chaga_cracked: 1, songhua_jade_cracked: 1, obsidian_cracked: 1, ice_dace: 1
   };
 
-  // 运行期收集记录（v1.0 将直接接入 localStorage 存档）
   const records = {};
   let isOpenFlag = false;
   let unseenCount = 0;
+  let selectedKey = 'ginseng';
   let getExploreStatsFn = null;
   let onToggleHook = null;
 
@@ -282,6 +212,7 @@ window.Changbai2D = window.Changbai2D || {};
     if ((item.basePrice || 0) > rec.bestPrice) {
       rec.bestPrice = item.basePrice || 0;
     }
+    selectedKey = entry.key;
     if (isOpenFlag) render();
     return { isNew, entry };
   }
@@ -291,10 +222,8 @@ window.Changbai2D = window.Changbai2D || {};
     return { unlocked, total: ENTRIES.length, unseen: unseenCount };
   }
 
-
   // =========================================================================
   // 四幕联动 · 手绘水墨绘本风「长白山垂直海拔纵览山图」(860×248)
-  // 用同一条自天池乘槎河倾泻而下的淡蓝水脉，将 ①②③④ 四个海拔带连成一整座活山！
   // =========================================================================
   function drawMountainOverviewMap(stats) {
     const canvas = document.getElementById('mountainOverviewCanvas');
@@ -308,7 +237,6 @@ window.Changbai2D = window.Changbai2D || {};
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 1) 羊皮绘本暖底与高原湛蓝天际渐变
     const bgG = ctx.createLinearGradient(0, 0, W, H);
     bgG.addColorStop(0.0, '#f8efd9');
     bgG.addColorStop(0.55, '#f2e8d4');
@@ -316,7 +244,6 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.fillStyle = bgG;
     ctx.fillRect(0, 0, W, H);
 
-    // 淡蓝远山云岚与等高海拔刻度虚线
     ctx.strokeStyle = 'rgba(148, 128, 102, 0.22)';
     ctx.lineWidth = 1.2;
     ctx.setLineDash([5, 6]);
@@ -325,7 +252,6 @@ window.Changbai2D = window.Changbai2D || {};
     });
     ctx.setLineDash([]);
 
-    // 2) 长白山四阶连续山体剪影（从左下 ① 红松谷 1280m 一路攀升至右上 ④ 天池 2580m！）
     const ridgePts = [
       [0, 206], [85, 198], [185, 192], [248, 162], [320, 152],
       [420, 146], [492, 114], [585, 102], [658, 72], [728, 46],
@@ -348,9 +274,8 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.lineJoin = 'round';
     ctx.stroke();
 
-    // 3) 贯穿全山的「一水贯四带」蓝色水脉（天池 → 乘槎河 → 峡谷暗流 → 68m长白冰瀑 → 聚龙温泉冻潭 → 红松冻溪！）
+    // 贯穿全山「一水贯四带」蓝色水脉
     ctx.save();
-    // 天池火山口湖面（右上角）
     ctx.fillStyle = '#5eb4e4';
     ctx.strokeStyle = '#38688f';
     ctx.lineWidth = 2.2;
@@ -358,7 +283,6 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.fillStyle = 'rgba(232, 250, 255, 0.72)';
     ctx.beginPath(); ctx.ellipse(750, 63, 30, 6, -0.05, 0, Math.PI * 2); ctx.fill();
 
-    // 乘槎河 → 峡谷急流 → 68m 冰瀑跌水 → 冻潭 → 山脚冻溪
     ctx.strokeStyle = 'rgba(72, 166, 218, 0.85)';
     ctx.lineWidth = 4.2;
     ctx.lineCap = 'round';
@@ -366,25 +290,22 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.moveTo(706, 72);
     ctx.quadraticCurveTo(640, 108, 565, 128);
     ctx.quadraticCurveTo(475, 146, 405, 148);
-    ctx.lineTo(395, 182); // 68m 长白冰瀑垂直跌水！
+    ctx.lineTo(395, 182);
     ctx.quadraticCurveTo(330, 198, 255, 206);
     ctx.quadraticCurveTo(175, 214, 125, 222);
     ctx.stroke();
 
-    // 冰瀑白练高光
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.moveTo(401, 148); ctx.lineTo(395, 182); ctx.stroke();
 
-    // ② 幕聚龙温泉五彩小池 + 冻潭
     ctx.fillStyle = '#40c2ba';
     ctx.beginPath(); ctx.ellipse(342, 188, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#82c8ec';
     ctx.beginPath(); ctx.ellipse(298, 202, 34, 9, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // 4) 四幕微型手绘地标插画
-    // ① 红松木屋 + 红松与美人松
+    // 四幕微型手绘地标
     ctx.save();
     ctx.fillStyle = '#9c5f3a'; ctx.strokeStyle = '#3b261d'; ctx.lineWidth = 1.8;
     ctx.fillRect(72, 184, 24, 14); ctx.strokeRect(72, 184, 24, 14);
@@ -396,14 +317,10 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.fillStyle = '#fffdf8';
       ctx.beginPath(); ctx.moveTo(tx, ty - 24); ctx.lineTo(tx + 4.5, ty - 12); ctx.lineTo(tx - 4.5, ty - 12); ctx.closePath(); ctx.fill();
     });
-
-    // ② 冰瀑雾凇树与白雾
     [[378, 166], [422, 166]].forEach(([rx, ry]) => {
       ctx.fillStyle = '#d4ecfc'; ctx.strokeStyle = '#5f84ab'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(rx, ry - 10, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     });
-
-    // ③ 锦江火山浮石柱林 + 悬空峡谷桥
     [[518, 126, 26], [546, 118, 32], [588, 114, 28], [616, 112, 24]].forEach(([px, py, ph]) => {
       ctx.fillStyle = '#4f5a6e'; ctx.strokeStyle = '#2d2630'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px, py - ph); ctx.lineTo(px + 6, py); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -411,19 +328,17 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.strokeStyle = '#8b5634'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(558, 130); ctx.lineTo(582, 126); ctx.stroke();
 
-    // ④ 十六峰观池红布敖包
     ctx.fillStyle = '#4e586c';
     ctx.beginPath(); ctx.ellipse(690, 88, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#e4483a'; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.moveTo(690, 86); ctx.lineTo(690, 74); ctx.lineTo(698, 77); ctx.stroke();
     ctx.restore();
 
-    // 5) 四幕标签卡片、海拔标尺与主角实时朱砂定位红点！
     const actAnchors = [
-      { id: 'valley', x: 108, y: 152, pinX: 102, pinY: 196, title: '① 红松木屋谷', alt: '1,280m' },
-      { id: 'lake',   x: 330, y: 120, pinX: 356, pinY: 178, title: '② 冰瀑温泉谷', alt: '1,680m' },
-      { id: 'canyon', x: 556, y: 74,  pinX: 566, pinY: 122, title: '③ 熔岩大峡谷', alt: '1,980m' },
-      { id: 'summit', x: 752, y: 24,  pinX: 742, pinY: 74,  title: '④ 天池环崖',   alt: '2,380m' }
+      { id: 'valley', x: 102, y: 144, pinX: 102, pinY: 196, title: '① 红松谷' },
+      { id: 'lake',   x: 334, y: 112, pinX: 356, pinY: 178, title: '② 冰瀑温泉' },
+      { id: 'canyon', x: 558, y: 68,  pinX: 566, pinY: 122, title: '③ 熔岩峡谷' },
+      { id: 'summit', x: 752, y: 26,  pinX: 742, pinY: 74,  title: '④ 天池环崖' }
     ];
 
     const statMap = {};
@@ -433,44 +348,49 @@ window.Changbai2D = window.Changbai2D || {};
       const st = statMap[a.id] || { pct: 0, isCurrent: false, altMeters: 0 };
       const isCur = !!st.isCurrent;
 
-      // 定位点
       if (isCur) {
-        const glow = ctx.createRadialGradient(a.pinX, a.pinY, 2, a.pinX, a.pinY, 22);
+        const glow = ctx.createRadialGradient(a.pinX, a.pinY, 2, a.pinX, a.pinY, 24);
         glow.addColorStop(0, 'rgba(229, 68, 54, 0.58)');
         glow.addColorStop(1, 'rgba(229, 68, 54, 0)');
         ctx.fillStyle = glow;
-        ctx.beginPath(); ctx.arc(a.pinX, a.pinY, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(a.pinX, a.pinY, 24, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = isCur ? '#e54236' : (st.pct > 0 ? '#3f8a6e' : '#8f7d6a');
       ctx.strokeStyle = '#fffdf8';
-      ctx.lineWidth = isCur ? 2.6 : 1.8;
-      ctx.beginPath(); ctx.arc(a.pinX, a.pinY, isCur ? 6.8 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = isCur ? 2.8 : 2.0;
+      ctx.beginPath(); ctx.arc(a.pinX, a.pinY, isCur ? 7.5 : 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      // 手绘题签
-      const pillW = 128, pillH = 34;
+      const pillW = 122, pillH = 30;
       const px = Math.max(10, Math.min(W - pillW - 10, a.x - pillW * 0.5));
       const py = Math.max(8, a.y - pillH * 0.5);
       ctx.fillStyle = isCur ? 'rgba(62, 36, 26, 0.92)' : 'rgba(255, 250, 238, 0.88)';
       ctx.strokeStyle = isCur ? '#f3b856' : '#8c7258';
-      ctx.lineWidth = isCur ? 2.2 : 1.5;
-      ctx.beginPath(); ctx.roundRect(px, py, pillW, pillH, 9); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = isCur ? 2.4 : 1.6;
+      ctx.beginPath(); ctx.roundRect(px, py, pillW, pillH, 10); ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = isCur ? '#fff4dc' : '#432c20';
-      ctx.font = '800 11.5px "PingFang SC", sans-serif';
+      ctx.font = '800 13px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(a.title, px + pillW * 0.5, py + 14.5);
-
-      const altText = isCur && st.altMeters ? `身处此幕 · ${st.altMeters}m` : `${a.alt} · 探索 ${st.pct}%`;
-      ctx.fillStyle = isCur ? '#ffd984' : '#8a694e';
-      ctx.font = '700 10px "PingFang SC", sans-serif';
-      ctx.fillText(altText, px + pillW * 0.5, py + 28);
+      ctx.fillText(a.title, px + pillW * 0.5, py + 19.5);
     });
+  }
 
-    // 左上角古风小印标题
-    ctx.fillStyle = 'rgba(74, 48, 34, 0.78)';
-    ctx.font = '800 11.5px "PingFang SC", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('长白山四带纵览 · 一水贯全山', 16, 24);
+  function renderTipBar() {
+    const tipEl = document.getElementById('journalTipBar');
+    if (!tipEl) return;
+    const entry = ENTRIES.find(e => e.key === selectedKey) || ENTRIES[0];
+    const rec = records[entry.key];
+    const unlocked = !!rec;
+    const artSvg = SVG_ICONS[entry.iconType] || SVG_ICONS.ginseng;
+    const cueSvg = CUE_SVGS[entry.cue] || CUE_SVGS.tap;
+    const nameTxt = unlocked ? entry.title : '未拾得';
+    const badgeTxt = unlocked ? `${rec.bestQualityLabel || '已收录'} · ×${rec.count}` : '待探索';
+    tipEl.innerHTML = `<span class="j-tip-ico ${unlocked ? '' : 'locked'}">${artSvg}</span>
+      <span class="j-tip-main">
+        <span class="j-tip-title">${nameTxt}</span>
+        <span class="j-tip-cue">${cueSvg}<span>${entry.shortTip}</span></span>
+      </span>
+      <span class="j-tip-badge ${unlocked ? 'on' : ''}">${badgeTxt}</span>`;
   }
 
   function render() {
@@ -481,7 +401,7 @@ window.Changbai2D = window.Changbai2D || {};
     const gridEl = document.getElementById('journalGrid');
 
     const prog = getProgress();
-    if (progEl) progEl.textContent = `已收录 ${prog.unlocked} / ${prog.total}`;
+    if (progEl) progEl.textContent = `${prog.unlocked} / ${prog.total}`;
 
     if (getExploreStatsFn) {
       const stats = getExploreStatsFn();
@@ -489,40 +409,49 @@ window.Changbai2D = window.Changbai2D || {};
       if (actsEl) {
         actsEl.innerHTML = stats.map(s => (
           `<div class="j-act-pill ${s.isCurrent ? 'current' : ''}">
-            <span class="j-act-name">${s.shortName}</span>
+            <div class="j-act-top">
+              <span class="j-act-name">${s.shortName}</span>
+              <span class="j-act-pct">${s.pct}%</span>
+            </div>
             <span class="j-act-bar"><i style="width:${s.pct}%"></i></span>
-            <span class="j-act-pct">${s.pct}%</span>
           </div>`
         )).join('');
       }
     }
 
+    renderTipBar();
+
     if (gridEl) {
       gridEl.innerHTML = ENTRIES.map(e => {
         const rec = records[e.key];
         const unlocked = !!rec;
+        const selected = e.key === selectedKey;
         const iconSvg = SVG_ICONS[e.iconType] || SVG_ICONS.ginseng;
-        let starsHtml = '';
+        const cueSvg = CUE_SVGS[e.cue] || CUE_SVGS.tap;
+        const zoneStr = e.zones.join('');
+        let bottomHtml = '';
         if (unlocked) {
-          for (let s = 1; s <= 3; s++) {
-            starsHtml += s <= rec.bestStars ? SVG_ICONS.starOn : SVG_ICONS.starOff;
-          }
+          let stars = '';
+          for (let s = 1; s <= 3; s++) stars += s <= rec.bestStars ? SVG_ICONS.starOn : SVG_ICONS.starOff;
+          bottomHtml = `<div class="j-stars">${stars}</div>`;
+        } else {
+          bottomHtml = `<div class="j-cue-row"><span class="j-zone-tag">${zoneStr}</span><span class="j-cue-ico">${cueSvg}</span></div>`;
         }
-        return `<div class="j-card ${unlocked ? 'unlocked' : 'locked'}">
-          <div class="j-card-top">
-            <div class="j-art">${iconSvg}</div>
-            <div class="j-meta">
-              <div class="j-title">${unlocked ? e.title : '未拾得山货'}</div>
-              <div class="j-origin">${e.origin}</div>
-              ${unlocked
-                ? `<div class="j-stars">${starsHtml}<span class="j-qual">${rec.bestQualityLabel}</span></div>`
-                : '<div class="j-locked-hint">进山探索寻踪点亮</div>'}
-            </div>
-            ${unlocked ? `<span class="j-seal">×${rec.count}</span>` : ''}
-          </div>
-          <div class="j-note">${unlocked ? e.note : '雪林深处尚待踏访，带好索拨棍、木梯与火折子细细搜寻。'}</div>
-        </div>`;
+        return `<button class="j-stamp ${unlocked ? 'unlocked' : 'locked'} ${selected ? 'selected' : ''}" data-key="${e.key}" type="button">
+          ${unlocked ? `<span class="j-seal">×${rec.count}</span>` : ''}
+          <span class="j-art">${iconSvg}</span>
+          <span class="j-title">${unlocked ? e.title : '？？？'}</span>
+          ${bottomHtml}
+        </button>`;
       }).join('');
+
+      gridEl.querySelectorAll('.j-stamp').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedKey = btn.dataset.key;
+          gridEl.querySelectorAll('.j-stamp').forEach(b => b.classList.toggle('selected', b.dataset.key === selectedKey));
+          renderTipBar();
+        });
+      });
     }
   }
 
@@ -530,9 +459,9 @@ window.Changbai2D = window.Changbai2D || {};
     if (isOpenFlag) return;
     isOpenFlag = true;
     unseenCount = 0;
-    render();
     const modal = document.getElementById('journalModal');
     if (modal) modal.classList.add('open');
+    render();
     if (onToggleHook) onToggleHook(true);
   }
 
@@ -559,7 +488,6 @@ window.Changbai2D = window.Changbai2D || {};
     if (closeBtn) closeBtn.addEventListener('click', close);
     if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
   }
-
 
   function exportData() {
     const out = {};
