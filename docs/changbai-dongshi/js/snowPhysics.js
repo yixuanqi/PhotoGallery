@@ -21,7 +21,6 @@ window.Changbai2D = window.Changbai2D || {};
     const walkable = new Uint8Array(count);
     const onIceCell = new Uint8Array(count);
 
-    // 1) 初始化每个格子的地形暴露度与基准雪深
     for (let r = 0; r < rows; r++) {
       const wy = r * CELL + CELL * 0.5;
       for (let c = 0; c < cols; c++) {
@@ -48,7 +47,7 @@ window.Changbai2D = window.Changbai2D || {};
       }
     }
 
-    // 2) 树木、灌木、岩石与建筑的「背风面」降低风口暴露度 -> 暴风雪时在物体西侧真实堆出厚雪包！
+    // 树木、灌木、岩石与建筑的「背风面」（西侧）降低风口暴露度 -> 暴风雪时在物体西侧堆出厚雪包
     for (let i = 0; i < propsList.length; i++) {
       const p = propsList[i];
       const leeX = p.x - 34;
@@ -73,7 +72,6 @@ window.Changbai2D = window.Changbai2D || {};
       }
     }
 
-    // 3) 离屏动态积雪可视化画布（低分辨率双线性放大，极低 CPU/GPU 开销）
     const visCanvas = document.createElement('canvas');
     visCanvas.width = cols;
     visCanvas.height = rows;
@@ -92,19 +90,19 @@ window.Changbai2D = window.Changbai2D || {};
         }
         const d = depth[i];
         if (d < 0.36) {
-          // 晴雪消融 / 风口吹薄区域：露出湿润深灰黑玄武岩与暖棕冻土底色！
+          // 晴雪消融 / 风口吹薄区域：露出湿润深灰黑玄武岩与暖棕冻土底色
           const sc = clamp((0.36 - d) / 0.32, 0, 1);
-          data[p]     = sceneDef.id === 'summit' ? 54 : 88;
-          data[p + 1] = sceneDef.id === 'summit' ? 62 : 76;
+          data[p]     = sceneDef.id === 'summit' ? 54 : 92;
+          data[p + 1] = sceneDef.id === 'summit' ? 62 : 78;
           data[p + 2] = sceneDef.id === 'summit' ? 80 : 68;
-          data[p + 3] = Math.round(sc * (sceneDef.id === 'summit' ? 168 : 118));
-        } else if (d > 0.56) {
-          // 大雪 / 背风厚积雪堆：蓬松冷亮厚粉雪覆盖，视觉上明显变厚！
-          const dr = clamp((d - 0.56) / 0.44, 0, 1);
-          data[p]     = 246;
-          data[p + 1] = 251;
+          data[p + 3] = Math.round(sc * (sceneDef.id === 'summit' ? 168 : 112));
+        } else if (d > 0.54) {
+          // 大雪 / 背风厚积雪堆：清亮蓬松厚粉雪层，干净盖住树下深色松针暗斑！
+          const dr = clamp((d - 0.54) / 0.46, 0, 1);
+          data[p]     = 249;
+          data[p + 1] = 252;
           data[p + 2] = 255;
-          data[p + 3] = Math.round(dr * 172);
+          data[p + 3] = Math.round(dr * 214);
         } else {
           data[p + 3] = 0;
         }
@@ -158,10 +156,6 @@ window.Changbai2D = window.Changbai2D || {};
       dirty = true;
     }
 
-    // v1.2 强体感积雪演化：
-    // - 晴雪微风 (<0.24)：明显日晒融雪压实，步履轻快，冻土草石渐露；
-    // - 轻雪 (0.24..0.88)：全图柔和增厚；
-    // - 鹅毛大雪 / 风雪 / 白毛风 (>=0.88)：全图迅速堆至没膝厚雪（仅高风口区被刮薄露出黑曜岩矿脉）！
     function update(dt, snowDensity, blizzard, gust) {
       accumTimer += dt;
       if (accumTimer < 0.16) return;
@@ -174,11 +168,9 @@ window.Changbai2D = window.Changbai2D || {};
         const exp = windExp[i];
         let target;
         if (snowDensity < 0.24) {
-          // 晴雪：积雪明显消融压实，拉出与暴雪的强烈反差！
           const sunK = 1 - snowDensity / 0.24;
           target = Math.max(0.14, baseDepth[i] * (0.76 - sunK * 0.28) - exp * 0.08);
         } else if (snowDensity >= 0.88 || blizzard > 0.12) {
-          // 鹅毛大雪 -> 白毛风：风口(exp>0.66)强风吹蚀露黑岩与矿脉，其余全图迅速堆厚没膝！
           if (exp > 0.66 && blizzard > 0.18) {
             const scour = (exp - 0.66) / 0.34;
             target = Math.max(0.06, baseDepth[i] - scour * (0.36 + blizzard * 0.32 + gust * 0.14));
@@ -188,7 +180,6 @@ window.Changbai2D = window.Changbai2D || {};
             target = Math.min(1.0, baseDepth[i] + stormAdd * (0.55 + shelter * 0.65));
           }
         } else {
-          // 轻雪：渐进增厚
           const u = (snowDensity - 0.24) / 0.64;
           target = Math.min(0.88, baseDepth[i] + (0.04 + u * 0.22) * (1 - exp * 0.36));
         }
@@ -217,6 +208,11 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.restore();
     }
 
+    function dispose() {
+      visCanvas.width = 0;
+      visCanvas.height = 0;
+    }
+
     return {
       cols, rows, CELL,
       sampleDepth,
@@ -224,72 +220,110 @@ window.Changbai2D = window.Changbai2D || {};
       plowAt,
       depositClump,
       update,
-      drawOverlay
+      drawOverlay,
+      dispose
     };
   }
 
-  // 在灌木/石块/倒木底部动态绘制“随积雪增厚而半埋物体”的蓬松雪枕
-  function drawDynamicBurialMound(ctx, x, y, radiusX, snowDepth) {
-    if (snowDepth < 0.44) return;
-    const bury = clamp((snowDepth - 0.44) / 0.56, 0, 1);
-    const rx = radiusX * (0.82 + bury * 0.42);
-    const ry = 7 + bury * 19;
+  // v1.3 有机双瓣顺风雪墩（彻底告别平底半圆贴片！底部呈自然弧面柔和渐隐融入雪地！）
+  function drawDynamicBurialMound(ctx, x, y, radiusX, snowDepth, isTreeBase = false) {
+    const threshold = isTreeBase ? 0.50 : 0.44;
+    if (snowDepth < threshold) return;
+    const bury = clamp((snowDepth - threshold) / (1.0 - threshold), 0, 1);
+    const rx = radiusX * (isTreeBase ? (0.76 + bury * 0.36) : (0.86 + bury * 0.42));
+    const ry = isTreeBase ? (4.5 + bury * 10.5) : (6.5 + bury * 15.5);
+    // 风自东向西吹，背风侧(西/左)积雪略厚略宽，呈现真实风塑不对称感
+    const leeShift = -rx * (0.12 + bury * 0.06);
+    const cx = x + leeShift;
+    const botDip = ry * 0.58 + 3.5;
 
     ctx.save();
-    ctx.fillStyle = '#c4dcf2';
+
+    // 1) 柔和背阴冷蓝雪底晕（无缝承接周围地面雪面）
+    const shG = ctx.createLinearGradient(cx, y - ry * 0.8, cx, y + botDip + 4);
+    shG.addColorStop(0.0, `rgba(182, 210, 238, ${(0.34 + bury * 0.32).toFixed(3)})`);
+    shG.addColorStop(0.62, `rgba(202, 224, 246, ${(0.22 + bury * 0.22).toFixed(3)})`);
+    shG.addColorStop(1.0, 'rgba(220, 236, 252, 0)');
+    ctx.fillStyle = shG;
     ctx.beginPath();
-    ctx.ellipse(x, y + 3, rx + 4, ry * 0.68, 0, Math.PI, Math.PI * 2);
+    ctx.moveTo(cx - rx * 1.12, y + 2);
+    ctx.bezierCurveTo(cx - rx * 0.92, y - ry * 1.05, cx - rx * 0.26, y - ry * 1.12, cx + rx * 0.14, y - ry * 0.72);
+    ctx.bezierCurveTo(cx + rx * 0.48, y - ry * 0.96, cx + rx * 0.94, y - ry * 0.62, cx + rx * 1.02, y + 2);
+    ctx.quadraticCurveTo(cx, y + botDip + 5, cx - rx * 1.12, y + 2);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#fffdf9';
+    // 2) 主体双瓣蓬松奶油雪枕（底部向下柔弧 + 垂直渐变溶入雪地，零硬直线切边！）
+    const fg = ctx.createLinearGradient(cx, y - ry * 1.05, cx, y + botDip);
+    fg.addColorStop(0.0, '#fffdf9');
+    fg.addColorStop(0.58, '#f5fafe');
+    fg.addColorStop(0.84, 'rgba(240, 248, 255, 0.72)');
+    fg.addColorStop(1.0, 'rgba(240, 248, 255, 0)');
+    ctx.fillStyle = fg;
     ctx.beginPath();
-    ctx.ellipse(x - 1, y + 1, rx, ry * 0.85, 0, Math.PI, Math.PI * 2);
+    ctx.moveTo(cx - rx * 1.04, y + 1);
+    ctx.bezierCurveTo(cx - rx * 0.86, y - ry * 1.12, cx - rx * 0.22, y - ry * 1.18, cx + rx * 0.12, y - ry * 0.76);
+    ctx.bezierCurveTo(cx + rx * 0.44, y - ry * 0.98, cx + rx * 0.88, y - ry * 0.66, cx + rx * 0.96, y + 1);
+    ctx.quadraticCurveTo(cx, y + botDip, cx - rx * 1.04, y + 1);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(130, 166, 204, 0.72)';
-    ctx.lineWidth = 2.0;
+    // 3) 仅在受光雪脊上缘轻描一笔绘本雪线（两端自然淡出，绝不描底边！）
+    ctx.strokeStyle = `rgba(126, 158, 196, ${(0.28 + bury * 0.42).toFixed(3)})`;
+    ctx.lineWidth = isTreeBase ? 1.8 : 2.1;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.ellipse(x - 1, y + 1, rx, ry * 0.85, 0, Math.PI * 1.06, Math.PI * 1.94);
+    ctx.moveTo(cx - rx * 0.84, y - ry * 0.16);
+    ctx.bezierCurveTo(cx - rx * 0.68, y - ry * 1.06, cx - rx * 0.18, y - ry * 1.12, cx + rx * 0.12, y - ry * 0.74);
+    ctx.bezierCurveTo(cx + rx * 0.42, y - ry * 0.92, cx + rx * 0.76, y - ry * 0.62, cx + rx * 0.84, y - ry * 0.12);
     ctx.stroke();
+
     ctx.restore();
   }
 
-  // v1.2 树冠多层实时挂雪枕（随 snowLoad 肉眼可见增厚下压，晴天消融或敲落瞬间变轻！）
-  function drawTreeSnowCapOverlay(ctx, p, shear, weightDroop = 0) {
-    if (!p.isTree || p.snowLoad < 0.18) return;
-    const extra = clamp((p.snowLoad - 0.18) / 0.82, 0, 1);
-    const h = p.kind === 'birch' ? 168 : (p.isAlpine ? 114 : 154);
-    const w = p.kind === 'birch' ? 54 : (p.isAlpine ? 48 : 62);
-    const s = p.scale;
-    const droopPx = weightDroop * 62 * s;
-    const alpha = (0.28 + extra * 0.64) * (p.bodyAlpha || 1) * (p.canopyAlpha || 1);
-
+  // v1.3 原生贴合植物轮廓的多阶积雪绘制器（彻底取代粗糙浮空椭圆！支持真深雪半埋裁切！）
+  function drawSpriteWithSnowLayers(ctx, sp, x, y, scale = 1.0, flip = 1, shear = 0, bounceY = 0, alpha = 1.0, snowLoad = 0, clipBottomPx = 0) {
+    const s = sp.scale * scale;
     ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.transform(1, 0, shear, 1, 0, 0);
-    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
 
-    function paintPillow(ox, oy, rx, ry) {
-      ctx.fillStyle = '#c4dcf2';
+    // 真深雪半埋裁切：灌木/松苗/雪岩底部真实没入积雪线以下！
+    if (clipBottomPx > 0.4) {
       ctx.beginPath();
-      ctx.ellipse(ox, oy + 3.2 * s, rx * 1.03, ry * 0.86, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fffdf9';
-      ctx.beginPath();
-      ctx.ellipse(ox - 1, oy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.rect(-520, -920, 1040, 920 - clipBottomPx);
+      ctx.clip();
     }
 
-    // 树顶主雪帽
-    paintPillow(0, -h * s + droopPx, w * s * (0.62 + extra * 0.36), (7 + extra * 13) * s);
+    if (shear) ctx.transform(1, 0, shear, 1, 0, 0);
+    if (bounceY) ctx.scale(1 - bounceY * 0.25, 1 + bounceY * 0.35);
+    if (alpha < 0.995) ctx.globalAlpha = alpha;
+    ctx.scale(flip * s, s);
 
-    // 雪量较重时，中下层侧枝同步堆起厚蓬松雪肩！
-    if (extra > 0.32 && !p.isAlpine) {
-      const sub = clamp((extra - 0.32) / 0.68, 0, 1);
-      const midY = -h * 0.62 * s + droopPx * 1.15;
-      const sideX = w * 0.56 * s;
-      paintPillow(-sideX, midY, w * 0.44 * s * (0.6 + sub * 0.4), (5.5 + sub * 7.5) * s);
-      paintPillow(sideX, midY + 5 * s, w * 0.42 * s * (0.6 + sub * 0.4), (5.0 + sub * 7.0) * s);
+    // 基底画布（青翠松针 / 红果灌木 / 白桦云冠）
+    ctx.drawImage(sp.canvas, -sp.anchorX, -sp.anchorY);
+
+    // 严格贴合同一植物轮廓与弹性剪切变形的中雪/厚雪手绘披肩层
+    if (snowLoad > 0.12) {
+      if (sp.snowMid) {
+        const midA = clamp((snowLoad - 0.14) / 0.48, 0, 1);
+        if (midA > 0.01) {
+          ctx.globalAlpha = alpha * midA;
+          ctx.drawImage(sp.snowMid, -sp.anchorX, -sp.anchorY);
+        }
+        if (sp.snowHeavy && snowLoad > 0.48) {
+          const heavyA = clamp((snowLoad - 0.48) / 0.50, 0, 1);
+          if (heavyA > 0.01) {
+            ctx.globalAlpha = alpha * heavyA;
+            ctx.drawImage(sp.snowHeavy, -sp.anchorX, -sp.anchorY);
+          }
+        }
+      } else if (sp.snowHeavy && snowLoad > 0.32) {
+        const heavyA = clamp((snowLoad - 0.32) / 0.66, 0, 1);
+        if (heavyA > 0.01) {
+          ctx.globalAlpha = alpha * heavyA;
+          ctx.drawImage(sp.snowHeavy, -sp.anchorX, -sp.anchorY);
+        }
+      }
     }
 
     ctx.restore();
@@ -298,6 +332,6 @@ window.Changbai2D = window.Changbai2D || {};
   NS.SnowPhysics = {
     createSnowField,
     drawDynamicBurialMound,
-    drawTreeSnowCapOverlay
+    drawSpriteWithSnowLayers
   };
 })(window.Changbai2D);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>长白冬拾 · 长白山手绘寻宝 v1.2</title>
+  <title>长白冬拾 · 长白山手绘寻宝 v1.5</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="in-title">
@@ -15,7 +15,7 @@
       <div class="title-lockup">
         <span class="title-seal">冬拾</span>
         <h1 class="title-main">长白冬拾</h1>
-        <p class="title-sub">长白山手绘雪林寻珍 · v1.2</p>
+        <p class="title-sub">长白山手绘雪林寻珍 · v1.5</p>
       </div>
       <div class="title-actions">
         <button class="title-start-btn" id="titleStartBtn">
@@ -42,7 +42,7 @@
   <!-- 调试调参面板（默认隐藏，点击右上角齿轮展开） -->
   <div class="hud-panel hidden" id="hudPanel">
     <div class="hud-header" id="hudToggle">
-      <span>长白冬拾 · v1.2</span>
+      <span>长白冬拾 · v1.5</span>
       <span class="hud-toggle" id="toggleText">关闭</span>
     </div>
     <div class="hud-body">
@@ -97,11 +97,12 @@
       </div>
 
       <div class="ctrl-row">
-        <div class="ctrl-label"><span>三幕海拔切换</span></div>
-        <div class="mood-btns">
-          <button class="toggle-btn act-btn active" data-act="valley">① 红松谷</button>
-          <button class="toggle-btn act-btn" data-act="lake">② 冻湖湾</button>
-          <button class="toggle-btn act-btn" data-act="summit">④ 天池崖</button>
+        <div class="ctrl-label"><span>四幕海拔切换</span></div>
+        <div class="toggle-btns">
+          <button class="toggle-btn act-btn active" data-act="valley">① 红松木屋谷</button>
+          <button class="toggle-btn act-btn" data-act="lake">② 冰瀑温泉谷</button>
+          <button class="toggle-btn act-btn" data-act="canyon">③ 熔岩大峡谷</button>
+          <button class="toggle-btn act-btn" data-act="summit">④ 天池环崖</button>
         </div>
       </div>
 
@@ -191,6 +192,9 @@
           </div>
         </div>
         <button class="gallery-close" id="journalCloseBtn">合上手账</button>
+      </div>
+      <div class="journal-overview-wrap">
+        <canvas id="mountainOverviewCanvas" width="860" height="248"></canvas>
       </div>
       <div class="journal-acts-row" id="journalActsRow"></div>
       <div class="journal-grid" id="journalGrid"></div>

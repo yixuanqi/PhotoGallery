@@ -87,8 +87,9 @@ window.Changbai2D = window.Changbai2D || {};
     const unlocked = data.journal ? Object.keys(data.journal).length : 0;
     const sceneNames = {
       valley: '红松木屋谷',
-      lake: '冰封冻湖湾',
-      summit: '岳桦天池崖'
+      lake: '冰瀑温泉谷',
+      canyon: '熔岩大峡谷',
+      summit: '天池环崖'
     };
     return {
       day: gp.day || 1,

@@ -183,12 +183,21 @@ window.Changbai2D = window.Changbai2D || {};
     const lowGain = audioCtx.createGain();
     lowGain.gain.value = 0.0001;
 
+    // 通道 4：长白冰瀑 / 乘槎河激流水声（低频瀑鸣 + 中高频白雾水花）
+    const wfFilter = audioCtx.createBiquadFilter();
+    wfFilter.type = 'bandpass';
+    wfFilter.frequency.value = 520;
+    wfFilter.Q.value = 0.65;
+    const wfGain = audioCtx.createGain();
+    wfGain.gain.value = 0.0001;
+
     src.connect(snowFilter).connect(snowGain).connect(audioCtx.destination);
     src.connect(windFilter).connect(windGain).connect(audioCtx.destination);
     src.connect(lowFilter).connect(lowGain).connect(audioCtx.destination);
+    src.connect(wfFilter).connect(wfGain).connect(audioCtx.destination);
     src.start();
 
-    windNodes = { src, snowFilter, snowGain, windFilter, windGain, lowFilter, lowGain };
+    windNodes = { src, snowFilter, snowGain, windFilter, windGain, lowFilter, lowGain, wfFilter, wfGain };
     return windNodes;
   }
 
@@ -582,6 +591,19 @@ window.Changbai2D = window.Changbai2D || {};
     osc.start(now); osc.stop(now + 0.19);
   }
 
+
+  // 冰瀑 / 乘槎河瀑布水声随距离平滑增减 (0..1)
+  function setWaterfallAudio(level = 0) {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const wn = ensureWindNodes();
+    if (!wn || !wn.wfGain) return;
+    const now = audioCtx.currentTime;
+    const k = Math.max(0, Math.min(1, level));
+    const targetG = k > 0.01 ? (0.0001 + k * k * 0.075) : 0.0001;
+    wn.wfGain.gain.setTargetAtTime(targetG, now, 0.16);
+    wn.wfFilter.frequency.setTargetAtTime(340 + k * 420, now, 0.18);
+  }
+
   NS.Audio = {
     ensure,
     playFootstep,
@@ -602,6 +624,7 @@ window.Changbai2D = window.Changbai2D || {};
     playSmokeWhoosh,
     playMetalPing,
     playLeverCreak,
-    playIceCrack
+    playIceCrack,
+    setWaterfallAudio
   };
 })(window.Changbai2D);

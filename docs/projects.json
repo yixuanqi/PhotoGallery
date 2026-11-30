@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 19,
+  "catalogVersion": 20,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-11-30",
@@ -1006,7 +1006,7 @@
         "icon": "❄️",
         "category": "online",
         "description": "走进长白山手绘雪林，观察风雪与积雪变化，追踪脚印、寻找山珍，在一场冬日寻宝旅程里留下自己的拾冬手账。",
-        "note": "V1.2 Canvas 2D 手绘寻宝游戏；风雪与积雪参与探索，支持键鼠及手机浏览器。",
+        "note": "V1.5：新增第三幕「岳桦林与锦江熔岩大峡谷」，并加入四幕联动手绘山图。",
         "linkText": "↗ 开始冬日寻宝",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/changbai-dongshi/index.html",
         "palette": [

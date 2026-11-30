@@ -391,10 +391,29 @@ input[type="range"] { width: 100%; accent-color: #ef9c52; cursor: pointer; }
 .journal-title { font-size: 17px; font-weight: 900; color: #4a2d1f; letter-spacing: 0.6px; }
 .journal-sub { font-size: 12px; font-weight: 700; color: #8c6448; margin-top: 1px; }
 
-.journal-acts-row {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+.journal-overview-wrap {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2.2px solid #c9b08c;
+  background: #f5ebd4;
+  box-shadow: inset 0 2px 10px rgba(82, 56, 36, 0.14);
 }
-@media (max-width: 620px) { .journal-acts-row { grid-template-columns: 1fr; } }
+#mountainOverviewCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 860 / 248;
+}
+.journal-acts-row {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
+}
+@media (max-width: 720px) { .journal-acts-row { grid-template-columns: repeat(2, 1fr); } }
+.j-act-pill.current {
+  border-color: #d64638;
+  background: #fff5e6;
+  box-shadow: 0 0 0 1.5px rgba(214, 70, 56, 0.28);
+}
 .j-act-pill {
   background: rgba(255, 252, 244, 0.78);
   border: 1.5px solid #d4bc9b; border-radius: 10px;

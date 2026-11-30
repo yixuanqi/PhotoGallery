@@ -116,13 +116,115 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.closePath();
   }
 
-  // 1. 手绘卡通红松（3 种不对称造型 + 1 种背景远松剪影）
+  // 有机柔和树根雪领（彻底消除死板水平截断底边，底部柔和融入雪地）
+  function drawSoftBaseSnowCollar(ctx, cx, baseY, rx, ry) {
+    ctx.save();
+    const g = ctx.createLinearGradient(cx, baseY - ry, cx, baseY + ry * 0.85);
+    g.addColorStop(0.0, SNOW_HI);
+    g.addColorStop(0.62, '#eef5fc');
+    g.addColorStop(1.0, 'rgba(232, 243, 253, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(cx - rx, baseY + 1);
+    ctx.bezierCurveTo(cx - rx * 0.86, baseY - ry * 1.12, cx - rx * 0.26, baseY - ry * 1.05, cx + rx * 0.04, baseY - ry * 0.82);
+    ctx.bezierCurveTo(cx + rx * 0.36, baseY - ry * 1.02, cx + rx * 0.86, baseY - ry * 0.88, cx + rx, baseY + 1);
+    ctx.quadraticCurveTo(cx, baseY + ry * 0.72, cx - rx, baseY + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    // 仅轻勾顶部受光雪脊线，绝不画底部横切线
+    ctx.strokeStyle = 'rgba(127, 157, 192, 0.72)';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - rx * 0.84, baseY - ry * 0.22);
+    ctx.bezierCurveTo(cx - rx * 0.65, baseY - ry * 1.05, cx - rx * 0.20, baseY - ry * 1.00, cx + rx * 0.04, baseY - ry * 0.80);
+    ctx.bezierCurveTo(cx + rx * 0.34, baseY - ry * 0.96, cx + rx * 0.72, baseY - ry * 0.76, cx + rx * 0.86, baseY - ry * 0.16);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 贴合红松每一层真实波浪轮廓的手绘积雪披肩（strictly clipped to tracePineTier，彻底杜绝浮空椭圆！）
+  function paintPineTierSnowMantle(ctx, tx, t, lean, tierRngSeed, coverage, heavyMode, outlineW = 5.4) {
+    const rShape = seededRng(tierRngSeed);
+    const rWave = seededRng(tierRngSeed + 713);
+    const snowBot = t.y - t.h * (1 - coverage);
+
+    ctx.save();
+    tracePineTier(ctx, tx, t.y, t.hw, t.h, t.sc, lean, rShape);
+    ctx.clip();
+
+    ctx.beginPath();
+    ctx.moveTo(tx - t.hw - 14, t.y - t.h - 12);
+    ctx.lineTo(tx + t.hw + 14, t.y - t.h - 12);
+    ctx.lineTo(tx + t.hw + 14, snowBot + 10);
+    const waves = t.sc + 1;
+    const segW = (t.hw * 2) / waves;
+    for (let i = 0; i < waves; i++) {
+      const rx = tx + t.hw - i * segW;
+      const lx = rx - segW;
+      const mx = (rx + lx) * 0.5;
+      const baseDrop = heavyMode ? (i % 2 === 0 ? 28 : 15) : (i % 2 === 0 ? 21 : 9);
+      const drop = baseDrop + (rWave() - 0.5) * 6;
+      ctx.quadraticCurveTo(mx, snowBot + drop, lx, snowBot + (heavyMode ? 5 : 2));
+    }
+    ctx.closePath();
+
+    // 背阴蓝灰厚雪底沿
+    ctx.fillStyle = SNOW_EDGE;
+    ctx.fill();
+    // 受光奶油白雪主体
+    ctx.save();
+    ctx.translate(-3, heavyMode ? -12 : -9);
+    ctx.fillStyle = SNOW_HI;
+    ctx.fill();
+    ctx.restore();
+    // 手绘波浪雪缘线
+    stroke(ctx, SNOW_LINE, heavyMode ? 3.2 : 2.8);
+    ctx.restore();
+
+    // 重雪态额外在枝檐下沿挂上几颗精致晶莹小冰凌（贴合松枝轮廓！）
+    if (heavyMode) {
+      const rIce = seededRng(tierRngSeed + 999);
+      const icicleCount = Math.max(2, t.sc - 1);
+      for (let k = 0; k < icicleCount; k++) {
+        const u = (k + 0.5) / icicleCount;
+        const ix = tx - t.hw * 0.62 + u * (t.hw * 1.24) + (rIce() - 0.5) * 14;
+        const iy = snowBot + 8 + (k % 2 === 0 ? 9 : 4);
+        const ih = 11 + rIce() * 10;
+        ctx.fillStyle = '#dff2ff';
+        ctx.beginPath();
+        ctx.moveTo(ix - 3.6, iy);
+        ctx.lineTo(ix + 3.6, iy);
+        ctx.lineTo(ix, iy + ih);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#628ab5';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+    }
+
+    // 重描松层墨绿粗轮廓，确保任何雪量下卡通描边都干净利落！
+    const rEdge = seededRng(tierRngSeed);
+    tracePineTier(ctx, tx, t.y, t.hw, t.h, t.sc, lean, rEdge);
+    stroke(ctx, INK_PINE, outlineW);
+  }
+
+  // 1. 手绘卡通红松（3 种不对称造型 + 原生贴合轮廓的三阶动态积雪层）
   function buildPine(variant) {
-    const rng = seededRng(800 + variant * 91);
     const W = 380, H = 480;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d');
+
+    const cMid = document.createElement('canvas');
+    cMid.width = W; cMid.height = H;
+    const mCtx = cMid.getContext('2d');
+
+    const cHeavy = document.createElement('canvas');
+    cHeavy.width = W; cHeavy.height = H;
+    const hCtx = cHeavy.getContext('2d');
 
     const cx = W * 0.5;
     const baseY = H - 22;
@@ -163,8 +265,11 @@ window.Changbai2D = window.Changbai2D || {};
 
     tiers.forEach((t, ti) => {
       const tx = cx + t.ox;
+      const tierSeed = 800 + variant * 91 + ti * 37;
+
+      // Stage 0 基底：青翠厚实红松针叶 + 树梢薄雪边（晴雪消融或敲落积雪后生动露出青松！）
       ctx.save();
-      tracePineTier(ctx, tx, t.y, t.hw, t.h, t.sc, lean * 0.45, rng);
+      tracePineTier(ctx, tx, t.y, t.hw, t.h, t.sc, lean * 0.45, seededRng(tierSeed));
       ctx.fillStyle = '#367565';
       ctx.fill();
       ctx.clip();
@@ -179,33 +284,10 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.beginPath();
       ctx.ellipse(tx - t.hw * 0.35, t.y - t.h * 0.44, t.hw * 0.48, t.h * 0.46, 0.18, 0, Math.PI * 2);
       ctx.fill();
-
-      const snowBot = t.y - t.h * 0.26;
-      ctx.beginPath();
-      ctx.moveTo(tx - t.hw - 12, t.y - t.h - 10);
-      ctx.lineTo(tx + t.hw + 12, t.y - t.h - 10);
-      ctx.lineTo(tx + t.hw + 12, snowBot + 8);
-      const waves = t.sc + 1;
-      for (let i = 0; i < waves; i++) {
-        const rx = tx + t.hw - (i * (t.hw * 2)) / waves;
-        const lx = rx - (t.hw * 2) / waves;
-        const mx = (rx + lx) * 0.5;
-        const drop = (i % 2 === 0 ? 22 : 9) + (rng() - 0.5) * 6;
-        ctx.quadraticCurveTo(mx, snowBot + drop, lx, snowBot + 2);
-      }
-      ctx.closePath();
-      ctx.fillStyle = SNOW_EDGE;
-      ctx.fill();
-      ctx.save();
-      ctx.translate(-3, -10);
-      ctx.fillStyle = SNOW_HI;
-      ctx.fill();
-      ctx.restore();
-      stroke(ctx, SNOW_LINE, 3.0);
       ctx.restore();
 
-      tracePineTier(ctx, tx, t.y, t.hw, t.h, t.sc, lean * 0.45, rng);
-      stroke(ctx, INK_PINE, 5.4);
+      // Stage 0 轻霜薄雪顶（仅覆树梢 ~26%）
+      paintPineTierSnowMantle(ctx, tx, t, lean * 0.45, tierSeed, 0.28, false, 5.4);
 
       if (ti < 2) {
         const px = tx + (ti === 0 ? -t.hw * 0.36 : t.hw * 0.32);
@@ -216,15 +298,25 @@ window.Changbai2D = window.Changbai2D || {};
         ctx.fill();
         stroke(ctx, INK, 3.0);
       }
+
+      // Stage 1 中雪披肩（覆每层 ~60%）与 Stage 2 暴雪厚雪衣（覆每层 ~80% + 枝檐冰凌）
+      paintPineTierSnowMantle(mCtx, tx, t, lean * 0.45, tierSeed, 0.60, false, 5.4);
+      paintPineTierSnowMantle(hCtx, tx, t, lean * 0.45, tierSeed, 0.80, true, 5.4);
     });
 
-    ctx.fillStyle = SNOW_HI;
-    ctx.beginPath();
-    ctx.ellipse(cx, baseY + 2, 48, 13, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    stroke(ctx, SNOW_LINE, 3.2);
+    drawSoftBaseSnowCollar(ctx, cx, baseY, 44, 12);
 
-    return packSprite('手绘红松 #' + (variant + 1), c, cx, baseY, 0.52);
+    const preview = document.createElement('canvas');
+    preview.width = W; preview.height = H;
+    const pctx = preview.getContext('2d');
+    pctx.drawImage(c, 0, 0);
+    pctx.drawImage(cMid, 0, 0);
+    galleryList.push({ name: '手绘红松 #' + (variant + 1), canvas: preview });
+
+    const packed = packSprite('手绘红松 #' + (variant + 1), c, cx, baseY, 0.52, false);
+    packed.snowMid = cMid;
+    packed.snowHeavy = cHeavy;
+    return packed;
   }
 
   // 2. 手绘卡通白桦（树干+桦树茸+木梯 / 棉花糖雾凇云团）
@@ -359,11 +451,7 @@ window.Changbai2D = window.Changbai2D || {};
       }
     }
 
-    ctx.fillStyle = SNOW_HI;
-    ctx.beginPath();
-    ctx.ellipse(trunkX(0), baseY + 2, 42, 12, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    stroke(ctx, SNOW_LINE, 3.0);
+    drawSoftBaseSnowCollar(ctx, trunkX(0), baseY, 40, 11);
 
     const cc = document.createElement('canvas');
     cc.width = W; cc.height = H;
@@ -410,9 +498,30 @@ window.Changbai2D = window.Changbai2D || {};
     mctx.drawImage(cc, 0, 0);
     galleryList.push({ name: isHero ? '地标白桦（桦树茸+木梯）' : '手绘卡通白桦', canvas: merged });
 
+    // 贴合白桦 6 团云冠轮廓的暴雪厚雾凇雪帽层
+    const cHeavy = document.createElement('canvas');
+    cHeavy.width = W; cHeavy.height = H;
+    const hctx = cHeavy.getContext('2d');
+    const topPuffs = [
+      { x: crX - 40, y: crY - 30, rx: 46, ry: 28 },
+      { x: crX + 40, y: crY - 26, rx: 45, ry: 27 },
+      { x: crX,      y: crY - 52, rx: 52, ry: 32 },
+      { x: crX - 72, y: crY + 12, rx: 36, ry: 22 },
+      { x: crX + 72, y: crY + 8,  rx: 38, ry: 23 }
+    ];
+    hctx.fillStyle = '#7591b2';
+    topPuffs.forEach(p => { hctx.beginPath(); hctx.ellipse(p.x, p.y, p.rx + 4.4, p.ry + 4.4, 0, 0, Math.PI * 2); hctx.fill(); });
+    hctx.fillStyle = SNOW_EDGE;
+    topPuffs.forEach(p => { hctx.beginPath(); hctx.ellipse(p.x, p.y + 2, p.rx, p.ry, 0, 0, Math.PI * 2); hctx.fill(); });
+    hctx.fillStyle = SNOW_HI;
+    topPuffs.forEach(p => { hctx.beginPath(); hctx.ellipse(p.x - 3, p.y - 4, p.rx * 0.92, p.ry * 0.84, 0, 0, Math.PI * 2); hctx.fill(); });
+
+    const canopyPacked = packSprite('birchCanopy', cc, trunkX(0), baseY, 0.52, false);
+    canopyPacked.snowHeavy = cHeavy;
+
     return {
       trunk: packSprite('birchTrunk', tc, trunkX(0), baseY, 0.52, false),
-      canopy: packSprite('birchCanopy', cc, trunkX(0), baseY, 0.52, false),
+      canopy: canopyPacked,
       fullShadow: createShadowHandle(merged, baseY)
     };
   }
@@ -801,12 +910,9 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.fillStyle = '#4a907a';
     blobs.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x - 5, y - 6, r * 0.78, 0, Math.PI * 2); ctx.fill(); });
 
-    ctx.fillStyle = SNOW_HI;
-    ctx.beginPath(); ctx.ellipse(90, 42, 33, 13, 0, 0, Math.PI * 2); ctx.fill();
-    stroke(ctx, SNOW_LINE, 3.2);
-
+    // 鲜亮小红果（晴雪时全部清晰可见！）
     for (let i = 0; i < 6; i++) {
-      const bx = 54 + rng() * 72;
+      const bx = 52 + rng() * 76;
       const by = 72 + rng() * 34;
       ctx.fillStyle = '#eb4b3d';
       ctx.beginPath(); ctx.arc(bx, by, 6.2, 0, Math.PI * 2); ctx.fill();
@@ -815,7 +921,63 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.beginPath(); ctx.arc(bx - 2, by - 2, 1.8, 0, Math.PI * 2); ctx.fill();
     }
 
-    return packSprite('红果雪灌木', c, 90, baseY, 0.42);
+    // 构建贴合灌木三圆簇轮廓的雪披层（snowMid 轻雪帽 / snowHeavy 厚雪被）
+    function makeBushSnowLayer(dropY, extraTop) {
+      const sc = document.createElement('canvas');
+      sc.width = W; sc.height = H;
+      const sctx = sc.getContext('2d');
+
+      // 先裁切到三团灌木实体内，绘出自然垂挂的波浪奶油雪被
+      sctx.save();
+      sctx.beginPath();
+      blobs.forEach(([x, y, r]) => {
+        sctx.moveTo(x + r + extraTop, y);
+        sctx.arc(x, y, r + extraTop, 0, Math.PI * 2);
+      });
+      sctx.clip();
+
+      sctx.beginPath();
+      sctx.moveTo(10, 8);
+      sctx.lineTo(170, 8);
+      sctx.lineTo(170, dropY);
+      sctx.quadraticCurveTo(138, dropY + 14, 114, dropY + 2);
+      sctx.quadraticCurveTo(90, dropY + 18, 66, dropY + 3);
+      sctx.quadraticCurveTo(42, dropY + 14, 10, dropY);
+      sctx.closePath();
+      sctx.fillStyle = SNOW_EDGE;
+      sctx.fill();
+      sctx.save();
+      sctx.translate(-2, -7);
+      sctx.fillStyle = SNOW_HI;
+      sctx.fill();
+      sctx.restore();
+      stroke(sctx, SNOW_LINE, 3.0);
+      sctx.restore();
+
+      // 顶部圆弧轮廓补描，保持与灌木一致的卡通手绘描边质感
+      sctx.strokeStyle = INK_PINE;
+      sctx.lineWidth = 4.2;
+      sctx.lineCap = 'round';
+      sctx.beginPath();
+      sctx.arc(90, 68, 40 + extraTop, Math.PI * 1.12, Math.PI * 1.88);
+      sctx.stroke();
+      return sc;
+    }
+
+    const cMid = makeBushSnowLayer(62, 1.5);
+    const cHeavy = makeBushSnowLayer(84, 3.0);
+
+    const preview = document.createElement('canvas');
+    preview.width = W; preview.height = H;
+    const pctx = preview.getContext('2d');
+    pctx.drawImage(c, 0, 0);
+    pctx.drawImage(cMid, 0, 0);
+    galleryList.push({ name: '红果雪灌木', canvas: preview });
+
+    const packed = packSprite('红果雪灌木', c, 90, baseY, 0.42, false);
+    packed.snowMid = cMid;
+    packed.snowHeavy = cHeavy;
+    return packed;
   }
 
   function buildStump() {
@@ -1157,16 +1319,53 @@ window.Changbai2D = window.Changbai2D || {};
     drawMiniRock(176, baseY + 2, 34, 42, '#68768b', '#4b576b');
     drawMiniRock(56, baseY + 3, 28, 34, '#7a899e', '#59677c');
 
-    return packSprite('雪岩碎石枯草丛', c, 122, baseY, 0.46);
+    // 贴合三块玄武岩轮廓与枯草梢的厚积雪层
+    const cHeavy = document.createElement('canvas');
+    cHeavy.width = W; cHeavy.height = H;
+    const hctx = cHeavy.getContext('2d');
+    const rockDefs = [
+      [112, baseY, 64, 78],
+      [176, baseY + 2, 34, 42],
+      [56,  baseY + 3, 28, 34]
+    ];
+    rockDefs.forEach(([rx, ry, rw, rh]) => {
+      hctx.save();
+      hctx.beginPath();
+      hctx.moveTo(rx - rw, ry);
+      hctx.quadraticCurveTo(rx - rw * 0.9, ry - rh * 0.95, rx - rw * 0.1, ry - rh);
+      hctx.quadraticCurveTo(rx + rw * 0.85, ry - rh * 0.9, rx + rw, ry);
+      hctx.closePath();
+      hctx.clip();
+      hctx.fillStyle = SNOW_EDGE;
+      hctx.beginPath(); hctx.ellipse(rx, ry - rh * 0.62, rw * 0.98, rh * 0.46, -0.05, 0, Math.PI * 2); hctx.fill();
+      hctx.fillStyle = SNOW_HI;
+      hctx.beginPath(); hctx.ellipse(rx - 2, ry - rh * 0.72, rw * 0.94, rh * 0.40, -0.05, 0, Math.PI * 2); hctx.fill();
+      stroke(hctx, SNOW_LINE, 2.8);
+      hctx.restore();
+      hctx.beginPath();
+      hctx.moveTo(rx - rw, ry);
+      hctx.quadraticCurveTo(rx - rw * 0.9, ry - rh * 0.95, rx - rw * 0.1, ry - rh);
+      hctx.quadraticCurveTo(rx + rw * 0.85, ry - rh * 0.9, rx + rw, ry);
+      stroke(hctx, INK, 4.4);
+    });
+
+    const packed = packSprite('雪岩碎石枯草丛', c, 122, baseY, 0.46);
+    packed.snowHeavy = cHeavy;
+    return packed;
   }
 
-  // 13. 矮小挂雪红松苗（丰富密林高低错落层次）
+  // 13. 矮小挂雪红松苗（丰富密林高低错落层次 + 贴合轮廓动态雪层）
   function buildPineSeedling() {
-    const rng = seededRng(331);
     const W = 230, H = 260;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d');
+    const cMid = document.createElement('canvas');
+    cMid.width = W; cMid.height = H;
+    const mCtx = cMid.getContext('2d');
+    const cHeavy = document.createElement('canvas');
+    cHeavy.width = W; cHeavy.height = H;
+    const hCtx = cHeavy.getContext('2d');
     const cx = W * 0.5, baseY = H - 22;
 
     ctx.fillStyle = '#7b513a';
@@ -1176,42 +1375,48 @@ window.Changbai2D = window.Changbai2D || {};
     [
       { y: baseY - 34, hw: 76, h: 86, sc: 4 },
       { y: baseY - 96, hw: 52, h: 78, sc: 3 }
-    ].forEach((t) => {
+    ].forEach((t, ti) => {
+      const tierSeed = 331 + ti * 41;
       ctx.save();
-      tracePineTier(ctx, cx, t.y, t.hw, t.h, t.sc, 2, rng);
+      tracePineTier(ctx, cx, t.y, t.hw, t.h, t.sc, 2, seededRng(tierSeed));
       ctx.fillStyle = '#3d806d';
       ctx.fill();
       ctx.clip();
       ctx.fillStyle = '#275954';
       ctx.beginPath(); ctx.ellipse(cx + t.hw * 0.48, t.y - t.h * 0.25, t.hw * 0.75, t.h * 0.85, -0.2, 0, Math.PI * 2); ctx.fill();
-      const snowBot = t.y - t.h * 0.30;
-      ctx.beginPath();
-      ctx.moveTo(cx - t.hw - 10, t.y - t.h - 10);
-      ctx.lineTo(cx + t.hw + 10, t.y - t.h - 10);
-      ctx.lineTo(cx + t.hw + 10, snowBot + 6);
-      ctx.quadraticCurveTo(cx, snowBot + 20, cx - t.hw - 10, snowBot + 4);
-      ctx.closePath();
-      ctx.fillStyle = SNOW_EDGE; ctx.fill();
-      ctx.save(); ctx.translate(-2, -8); ctx.fillStyle = SNOW_HI; ctx.fill(); ctx.restore();
       ctx.restore();
-      tracePineTier(ctx, cx, t.y, t.hw, t.h, t.sc, 2, rng);
-      stroke(ctx, INK_PINE, 5.0);
+
+      paintPineTierSnowMantle(ctx, cx, t, 2, tierSeed, 0.28, false, 5.0);
+      paintPineTierSnowMantle(mCtx, cx, t, 2, tierSeed, 0.58, false, 5.0);
+      paintPineTierSnowMantle(hCtx, cx, t, 2, tierSeed, 0.80, true, 5.0);
     });
 
-    ctx.fillStyle = SNOW_HI;
-    ctx.beginPath(); ctx.ellipse(cx, baseY + 2, 34, 10, 0, Math.PI, Math.PI * 2); ctx.fill();
-    stroke(ctx, SNOW_LINE, 2.8);
+    drawSoftBaseSnowCollar(ctx, cx, baseY, 32, 9);
 
-    return packSprite('矮小挂雪红松苗', c, cx, baseY, 0.44);
+    const preview = document.createElement('canvas');
+    preview.width = W; preview.height = H;
+    const pctx = preview.getContext('2d');
+    pctx.drawImage(c, 0, 0); pctx.drawImage(cMid, 0, 0);
+    galleryList.push({ name: '矮小挂雪红松苗', canvas: preview });
+
+    const packed = packSprite('矮小挂雪红松苗', c, cx, baseY, 0.44, false);
+    packed.snowMid = cMid;
+    packed.snowHeavy = cHeavy;
+    return packed;
   }
 
-  // 14. 参天老红松（4 层修长巍峨轮廓，用于深林林墙与山道前景遮挡）
+  // 14. 参天老红松（4 层修长巍峨轮廓 + 贴合轮廓三阶积雪层）
   function buildTallOldPine() {
-    const rng = seededRng(992);
     const W = 400, H = 610;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d');
+    const cMid = document.createElement('canvas');
+    cMid.width = W; cMid.height = H;
+    const mCtx = cMid.getContext('2d');
+    const cHeavy = document.createElement('canvas');
+    cHeavy.width = W; cHeavy.height = H;
+    const hCtx = cHeavy.getContext('2d');
     const cx = W * 0.5, baseY = H - 24;
 
     ctx.beginPath();
@@ -1235,8 +1440,10 @@ window.Changbai2D = window.Changbai2D || {};
       { y: baseY - 440, hw: 64,  h: 126, sc: 3, ox: 2 }
     ].forEach((t, ti) => {
       const tx = cx + t.ox;
+      const tierSeed = 992 + ti * 53;
+
       ctx.save();
-      tracePineTier(ctx, tx, t.y, t.hw, t.h, t.sc, -4, rng);
+      tracePineTier(ctx, tx, t.y, t.hw, t.h, t.sc, -4, seededRng(tierSeed));
       ctx.fillStyle = '#2d665a';
       ctx.fill();
       ctx.clip();
@@ -1244,39 +1451,30 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.beginPath(); ctx.ellipse(tx + t.hw * 0.5, t.y - t.h * 0.25, t.hw * 0.78, t.h * 0.85, -0.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#41806c';
       ctx.beginPath(); ctx.ellipse(tx - t.hw * 0.36, t.y - t.h * 0.44, t.hw * 0.46, t.h * 0.45, 0.18, 0, Math.PI * 2); ctx.fill();
-
-      const snowBot = t.y - t.h * 0.26;
-      ctx.beginPath();
-      ctx.moveTo(tx - t.hw - 12, t.y - t.h - 10);
-      ctx.lineTo(tx + t.hw + 12, t.y - t.h - 10);
-      ctx.lineTo(tx + t.hw + 12, snowBot + 8);
-      const waves = t.sc + 1;
-      for (let i = 0; i < waves; i++) {
-        const rx = tx + t.hw - (i * (t.hw * 2)) / waves;
-        const lx = rx - (t.hw * 2) / waves;
-        const mx = (rx + lx) * 0.5;
-        ctx.quadraticCurveTo(mx, snowBot + (i % 2 === 0 ? 22 : 9), lx, snowBot + 2);
-      }
-      ctx.closePath();
-      ctx.fillStyle = SNOW_EDGE; ctx.fill();
-      ctx.save(); ctx.translate(-3, -10); ctx.fillStyle = SNOW_HI; ctx.fill(); ctx.restore();
-      stroke(ctx, SNOW_LINE, 3.0);
       ctx.restore();
 
-      tracePineTier(ctx, tx, t.y, t.hw, t.h, t.sc, -4, rng);
-      stroke(ctx, INK_PINE, 5.4);
+      paintPineTierSnowMantle(ctx, tx, t, -4, tierSeed, 0.27, false, 5.4);
       if (ti < 2) {
         ctx.fillStyle = '#a45d39';
         ctx.beginPath(); ctx.ellipse(tx + (ti === 0 ? -42 : 34), t.y - 10, 8.5, 11.5, 0.2, 0, Math.PI * 2); ctx.fill();
         stroke(ctx, INK, 3.0);
       }
+      paintPineTierSnowMantle(mCtx, tx, t, -4, tierSeed, 0.58, false, 5.4);
+      paintPineTierSnowMantle(hCtx, tx, t, -4, tierSeed, 0.79, true, 5.4);
     });
 
-    ctx.fillStyle = SNOW_HI;
-    ctx.beginPath(); ctx.ellipse(cx, baseY + 2, 54, 14, 0, Math.PI, Math.PI * 2); ctx.fill();
-    stroke(ctx, SNOW_LINE, 3.4);
+    drawSoftBaseSnowCollar(ctx, cx, baseY, 50, 13);
 
-    return packSprite('参天老红松', c, cx, baseY, 0.56);
+    const preview = document.createElement('canvas');
+    preview.width = W; preview.height = H;
+    const pctx = preview.getContext('2d');
+    pctx.drawImage(c, 0, 0); pctx.drawImage(cMid, 0, 0);
+    galleryList.push({ name: '参天老红松', canvas: preview });
+
+    const packed = packSprite('参天老红松', c, cx, baseY, 0.56, false);
+    packed.snowMid = cMid;
+    packed.snowHeavy = cHeavy;
+    return packed;
   }
 
   // 15. 高海拔长白山扭曲岳桦（迎风弯斜虬枝 + 暖黄剥皮 + 迎风厚雪枕 + 稀疏雾凇金叶）
@@ -1406,11 +1604,29 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.fillStyle = '#4e586a';
     ctx.beginPath(); ctx.ellipse(baseX - windDir * 28, baseY - 4, 20, 12, 0.1, 0, Math.PI * 2); ctx.fill();
     stroke(ctx, INK, 4.0);
-    ctx.fillStyle = SNOW_HI;
-    ctx.beginPath(); ctx.ellipse(baseX + windDir * 6, baseY + 2, 46, 13, 0, Math.PI, Math.PI * 2); ctx.fill();
-    stroke(ctx, SNOW_LINE, 3.0);
+    drawSoftBaseSnowCollar(ctx, baseX + windDir * 6, baseY, 44, 12);
 
-    return packSprite('高海拔扭曲岳桦 #' + (variant + 1), c, baseX, baseY, 0.52);
+    // 贴合高岭扭曲岳桦枝干与雾凇团轮廓的暴雪厚雪层
+    const cHeavy = document.createElement('canvas');
+    cHeavy.width = W; cHeavy.height = H;
+    const hctx = cHeavy.getContext('2d');
+    branches.forEach((b) => {
+      const [sx, sy] = sampleTrunk(b.t);
+      const mx = sx + b.dx * 0.55, my = sy + b.dy * 0.35 - 10;
+      const ex = sx + b.dx, ey = sy + b.dy;
+      curve(hctx, [[sx + windDir * 4, sy - 6], [mx, my - 8], [ex - windDir * 4, ey - 6]], '#6f8cae', 9.5);
+      curve(hctx, [[sx + windDir * 4, sy - 6], [mx, my - 8], [ex - windDir * 4, ey - 6]], SNOW_HI, 6.2);
+    });
+    hctx.fillStyle = '#6f8cae';
+    tufts.forEach(tf => { hctx.beginPath(); hctx.ellipse(tf.x, tf.y - 5, tf.rx + 6, tf.ry + 4, windDir * -0.14, 0, Math.PI * 2); hctx.fill(); });
+    hctx.fillStyle = SNOW_EDGE;
+    tufts.forEach(tf => { hctx.beginPath(); hctx.ellipse(tf.x, tf.y - 4, tf.rx + 2, tf.ry + 1, windDir * -0.14, 0, Math.PI * 2); hctx.fill(); });
+    hctx.fillStyle = SNOW_HI;
+    tufts.forEach(tf => { hctx.beginPath(); hctx.ellipse(tf.x - 3, tf.y - 9, tf.rx * 0.94, tf.ry * 0.84, windDir * -0.14, 0, Math.PI * 2); hctx.fill(); });
+
+    const packed = packSprite('高海拔扭曲岳桦 #' + (variant + 1), c, baseX, baseY, 0.52);
+    packed.snowHeavy = cHeavy;
+    return packed;
   }
 
   // 16. 高海拔黑玄武岩乱石堆（尖锐棱角火山熔岩块 + 缝隙风积雪 + 灰绿高山地衣）
@@ -1618,6 +1834,386 @@ window.Changbai2D = window.Changbai2D || {};
     return packSprite('老枯松蜜树洞', c, cx, baseY, 0.50);
   }
 
+
+  // 20. 长白美人松（标志性珍稀树种：修长红褐鳞皮主干 + 平展伞盖松冠 + 贴合轮廓三阶积雪）
+  function buildBeautyPine() {
+    const W = 400, H = 560;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const cMid = document.createElement('canvas'); cMid.width = W; cMid.height = H;
+    const mCtx = cMid.getContext('2d');
+    const cHeavy = document.createElement('canvas'); cHeavy.width = W; cHeavy.height = H;
+    const hCtx = cHeavy.getContext('2d');
+
+    const cx = W * 0.5, baseY = H - 24;
+
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, baseY);
+    ctx.bezierCurveTo(cx - 18, baseY - 110, cx - 22, baseY - 220, cx - 10, baseY - 335);
+    ctx.lineTo(cx + 12, baseY - 335);
+    ctx.bezierCurveTo(cx + 4, baseY - 220, cx + 18, baseY - 110, cx + 24, baseY);
+    ctx.closePath();
+    const tg = ctx.createLinearGradient(cx - 22, baseY, cx + 22, baseY - 320);
+    tg.addColorStop(0.0, '#6e422e');
+    tg.addColorStop(0.45, '#b66942');
+    tg.addColorStop(1.0, '#c87c4f');
+    ctx.fillStyle = tg;
+    ctx.fill();
+    stroke(ctx, INK, 5.2);
+
+    curve(ctx, [[cx - 4, baseY - 275], [cx - 56, baseY - 315], [cx - 98, baseY - 338]], INK, 13);
+    curve(ctx, [[cx - 4, baseY - 275], [cx - 56, baseY - 315], [cx - 98, baseY - 338]], '#ba6f46', 7);
+    curve(ctx, [[cx + 6, baseY - 295], [cx + 58, baseY - 332], [cx + 96, baseY - 352]], INK, 12);
+    curve(ctx, [[cx + 6, baseY - 295], [cx + 58, baseY - 332], [cx + 96, baseY - 352]], '#ba6f46', 6.5);
+
+    const pads = [
+      { x: cx - 86, y: baseY - 354, rx: 78, ry: 34 },
+      { x: cx + 82, y: baseY - 368, rx: 76, ry: 33 },
+      { x: cx + 2,  y: baseY - 404, rx: 112, ry: 44 }
+    ];
+
+    function paintUmbrellaSnow(targetCtx, pad, frac, heavy) {
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.ellipse(pad.x, pad.y, pad.rx, pad.ry, 0, 0, Math.PI * 2);
+      targetCtx.clip();
+
+      const botY = pad.y - pad.ry + pad.ry * 2 * frac;
+      targetCtx.beginPath();
+      targetCtx.moveTo(pad.x - pad.rx - 10, pad.y - pad.ry - 10);
+      targetCtx.lineTo(pad.x + pad.rx + 10, pad.y - pad.ry - 10);
+      targetCtx.lineTo(pad.x + pad.rx + 10, botY);
+      const segs = 4;
+      for (let i = 0; i < segs; i++) {
+        const rx = pad.x + pad.rx - (i * pad.rx * 2) / segs;
+        const lx = rx - (pad.rx * 2) / segs;
+        const mx = (rx + lx) * 0.5;
+        targetCtx.quadraticCurveTo(mx, botY + (i % 2 === 0 ? (heavy ? 18 : 11) : 5), lx, botY);
+      }
+      targetCtx.closePath();
+      targetCtx.fillStyle = SNOW_EDGE; targetCtx.fill();
+      targetCtx.save(); targetCtx.translate(-2, -7); targetCtx.fillStyle = SNOW_HI; targetCtx.fill(); targetCtx.restore();
+      stroke(targetCtx, SNOW_LINE, 2.8);
+      targetCtx.restore();
+
+      targetCtx.beginPath();
+      targetCtx.ellipse(pad.x, pad.y, pad.rx, pad.ry, 0, 0, Math.PI * 2);
+      stroke(targetCtx, INK_PINE, 5.2);
+    }
+
+    pads.forEach(pad => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(pad.x, pad.y, pad.rx, pad.ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#337563';
+      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = '#21504a';
+      ctx.beginPath(); ctx.ellipse(pad.x + 14, pad.y + 16, pad.rx * 0.9, pad.ry * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4e967d';
+      ctx.beginPath(); ctx.ellipse(pad.x - 18, pad.y - 10, pad.rx * 0.58, pad.ry * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      paintUmbrellaSnow(ctx, pad, 0.30, false);
+      paintUmbrellaSnow(mCtx, pad, 0.58, false);
+      paintUmbrellaSnow(hCtx, pad, 0.78, true);
+    });
+
+    drawSoftBaseSnowCollar(ctx, cx, baseY, 44, 11);
+
+    const preview = document.createElement('canvas');
+    preview.width = W; preview.height = H;
+    const pctx = preview.getContext('2d');
+    pctx.drawImage(c, 0, 0); pctx.drawImage(cMid, 0, 0);
+    galleryList.push({ name: '长白美人松', canvas: preview });
+
+    const packed = packSprite('长白美人松', c, cx, baseY, 0.54, false);
+    packed.snowMid = cMid;
+    packed.snowHeavy = cHeavy;
+    return packed;
+  }
+
+  // 21. 冰瀑温泉雾凇树挂（水雾滋养出的蓬松冰晶银白雾凇枝，专属于 ② 幕长白冰瀑与聚龙温泉带！）
+  function buildRimeTree(variant) {
+    const rng = seededRng(2520 + variant * 67);
+    const W = 380, H = 430;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const cx = W * 0.5, baseY = H - 24;
+    const lean = variant === 0 ? 18 : -16;
+
+    ctx.beginPath();
+    ctx.moveTo(cx - 20, baseY);
+    ctx.quadraticCurveTo(cx - 14 + lean * 0.3, baseY - 105, cx - 10 + lean, baseY - 215);
+    ctx.lineTo(cx + 12 + lean, baseY - 215);
+    ctx.quadraticCurveTo(cx + 18 + lean * 0.3, baseY - 105, cx + 22, baseY);
+    ctx.closePath();
+    ctx.fillStyle = '#5c463d'; ctx.fill();
+    stroke(ctx, INK, 4.8);
+
+    const limbs = [
+      [cx + lean * 0.5, baseY - 140, cx - 88 + lean, baseY - 220],
+      [cx + lean * 0.6, baseY - 155, cx + 92 + lean, baseY - 235],
+      [cx + lean * 0.85, baseY - 195, cx - 54 + lean, baseY - 295],
+      [cx + lean * 0.9, baseY - 200, cx + 62 + lean, baseY - 308],
+      [cx + lean, baseY - 210, cx + 6 + lean, baseY - 332]
+    ];
+    limbs.forEach(([x0, y0, x1, y1]) => {
+      curve(ctx, [[x0, y0], [(x0 + x1) * 0.5, (y0 + y1) * 0.5 - 12], [x1, y1]], INK, 10.5);
+      curve(ctx, [[x0, y0], [(x0 + x1) * 0.5, (y0 + y1) * 0.5 - 12], [x1, y1]], '#6d544a', 5.2);
+    });
+
+    const rimeClusters = [
+      { x: cx - 82 + lean, y: baseY - 224, rx: 52, ry: 32 },
+      { x: cx + 86 + lean, y: baseY - 236, rx: 54, ry: 33 },
+      { x: cx - 44 + lean, y: baseY - 292, rx: 56, ry: 36 },
+      { x: cx + 52 + lean, y: baseY - 302, rx: 56, ry: 36 },
+      { x: cx + 4 + lean,  y: baseY - 334, rx: 62, ry: 38 },
+      { x: cx + lean,      y: baseY - 252, rx: 58, ry: 34 }
+    ];
+    ctx.fillStyle = '#5c84ad';
+    rimeClusters.forEach(rc => { ctx.beginPath(); ctx.ellipse(rc.x, rc.y, rc.rx + 4.8, rc.ry + 4.8, (rng() - 0.5) * 0.16, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = '#c2e4fa';
+    rimeClusters.forEach(rc => { ctx.beginPath(); ctx.ellipse(rc.x, rc.y + 2, rc.rx, rc.ry, 0, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = '#f6fcff';
+    rimeClusters.forEach(rc => { ctx.beginPath(); ctx.ellipse(rc.x - 4, rc.y - 5, rc.rx * 0.88, rc.ry * 0.82, 0, 0, Math.PI * 2); ctx.fill(); });
+
+    ctx.strokeStyle = '#9ad0f2'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    rimeClusters.forEach(rc => {
+      for (let k = -2; k <= 2; k++) {
+        const ix = rc.x + k * 14;
+        const iy = rc.y + rc.ry * 0.7;
+        ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix, iy + 9 + rng() * 10); ctx.stroke();
+      }
+    });
+
+    drawSoftBaseSnowCollar(ctx, cx, baseY, 40, 11);
+    return packSprite('冰瀑雾凇树 #' + (variant + 1), c, cx, baseY, 0.50);
+  }
+
+
+  // 22. 锦江大峡谷六棱火山浮石柱（灰黑柱状玄武岩浮石尖峰 + 风蚀阶台 + 暖褐地衣 + 贴合轮廓双阶积雪）
+  function buildPumicePillar(variant) {
+    const rng = seededRng(3120 + variant * 83);
+    const W = 320, H = 520;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const cMid = document.createElement('canvas'); cMid.width = W; cMid.height = H;
+    const mCtx = cMid.getContext('2d');
+    const cHeavy = document.createElement('canvas'); cHeavy.width = W; cHeavy.height = H;
+    const hCtx = cHeavy.getContext('2d');
+
+    const cx = W * 0.5, baseY = H - 26;
+    const cols = variant === 0
+      ? [
+          { ox: -54, w: 58, h: 245, lean: -8 },
+          { ox: 48,  w: 62, h: 290, lean: 10 },
+          { ox: -2,  w: 76, h: 420, lean: -4 }
+        ]
+      : [
+          { ox: -56, w: 66, h: 315, lean: -12 },
+          { ox: 52,  w: 56, h: 235, lean: 9 },
+          { ox: 6,   w: 72, h: 395, lean: 6 }
+        ];
+
+    function traceSpire(g, col) {
+      const bx = cx + col.ox;
+      const hw = col.w * 0.5;
+      const topX = bx + col.lean;
+      const topY = baseY - col.h;
+      const midY = baseY - col.h * 0.54;
+      g.beginPath();
+      g.moveTo(bx - hw * 1.12, baseY);
+      g.lineTo(bx - hw * 0.92 + col.lean * 0.35, midY);
+      g.lineTo(topX - hw * 0.56, topY + 26);
+      g.lineTo(topX, topY);
+      g.lineTo(topX + hw * 0.58, topY + 22);
+      g.lineTo(bx + hw * 0.96 + col.lean * 0.35, midY + 12);
+      g.lineTo(bx + hw * 1.14, baseY);
+      g.closePath();
+    }
+
+    function paintSpireSnow(g, col, thickness, heavy) {
+      const bx = cx + col.ox;
+      const hw = col.w * 0.5;
+      const topX = bx + col.lean;
+      const topY = baseY - col.h;
+      const midY = baseY - col.h * 0.54;
+
+      g.save();
+      traceSpire(g, col);
+      g.clip();
+
+      // 峰顶积雪帽（顺着尖顶斜棱铺挂）
+      const capBot = topY + 34 + thickness * 44;
+      g.beginPath();
+      g.moveTo(topX - hw - 12, topY - 10);
+      g.lineTo(topX + hw + 12, topY - 10);
+      g.lineTo(topX + hw + 12, capBot);
+      g.quadraticCurveTo(topX + hw * 0.25, capBot + 14, topX - hw * 0.15, capBot - 2);
+      g.quadraticCurveTo(topX - hw * 0.65, capBot + 12, topX - hw - 12, capBot);
+      g.closePath();
+      g.fillStyle = SNOW_EDGE; g.fill();
+      g.save(); g.translate(-2, -7); g.fillStyle = SNOW_HI; g.fill(); g.restore();
+      stroke(g, SNOW_LINE, 2.6);
+
+      // 中段风蚀岩阶上的积雪条
+      if (heavy) {
+        const ledgeY = midY + 4;
+        g.fillStyle = SNOW_EDGE;
+        g.beginPath(); g.ellipse(bx + col.lean * 0.35 - 4, ledgeY + 4, hw * 0.86, 11, -0.08, 0, Math.PI * 2); g.fill();
+        g.fillStyle = SNOW_HI;
+        g.beginPath(); g.ellipse(bx + col.lean * 0.35 - 5, ledgeY, hw * 0.82, 9, -0.08, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+
+      traceSpire(g, col);
+      stroke(g, INK, 4.8);
+    }
+
+    cols.forEach((col, ci) => {
+      const bx = cx + col.ox;
+      const hw = col.w * 0.5;
+      const topX = bx + col.lean;
+      const topY = baseY - col.h;
+      const midY = baseY - col.h * 0.54;
+
+      ctx.save();
+      traceSpire(ctx, col);
+      const rg = ctx.createLinearGradient(bx - hw, topY, bx + hw, baseY);
+      rg.addColorStop(0.0, ci === 2 ? '#647086' : '#566278');
+      rg.addColorStop(0.55, '#465164');
+      rg.addColorStop(1.0, '#2e3545');
+      ctx.fillStyle = rg;
+      ctx.fill();
+      ctx.clip();
+
+      // 六棱柱状节理受光/背阴分面
+      ctx.fillStyle = 'rgba(25, 30, 42, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(topX + 2, topY - 4);
+      ctx.lineTo(topX + hw + 20, topY - 4);
+      ctx.lineTo(bx + hw + 22, baseY + 8);
+      ctx.lineTo(bx + 6, baseY + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(136, 152, 178, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(topX - hw - 10, topY);
+      ctx.lineTo(topX - 4, topY);
+      ctx.lineTo(bx - 12, baseY);
+      ctx.lineTo(bx - hw - 12, baseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // 柱面垂直棱线与横向风化节理
+      ctx.strokeStyle = '#25212b'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(topX + 1, topY + 12); ctx.lineTo(bx + col.lean * 0.3, midY); ctx.lineTo(bx + 4, baseY);
+      ctx.moveTo(bx - hw * 0.9, midY); ctx.lineTo(bx + hw * 0.9, midY + 12);
+      ctx.moveTo(bx - hw * 0.72, midY - 68); ctx.lineTo(bx + hw * 0.72, midY - 60);
+      ctx.stroke();
+
+      // 火山岩上的耐寒高山灰绿/暖赭地衣斑
+      ctx.fillStyle = ci % 2 === 0 ? 'rgba(148, 128, 78, 0.48)' : 'rgba(98, 134, 108, 0.44)';
+      ctx.beginPath(); ctx.ellipse(bx - hw * 0.28, midY + 46, 14, 22, 0.14, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Stage 0 峰尖薄雪 / Stage 1 中雪 / Stage 2 暴雪厚雪冠与岩阶雪枕
+      paintSpireSnow(ctx, col, 0.12, false);
+      paintSpireSnow(mCtx, col, 0.55, false);
+      paintSpireSnow(hCtx, col, 0.92, true);
+    });
+
+    drawSoftBaseSnowCollar(ctx, cx, baseY, 74, 15);
+
+    const preview = document.createElement('canvas');
+    preview.width = W; preview.height = H;
+    const pctx = preview.getContext('2d');
+    pctx.drawImage(c, 0, 0); pctx.drawImage(cMid, 0, 0);
+    galleryList.push({ name: '锦江火山浮石柱 #' + (variant + 1), canvas: preview });
+
+    const packed = packSprite('锦江火山浮石柱 #' + (variant + 1), c, cx, baseY, 0.52, false);
+    packed.snowMid = cMid;
+    packed.snowHeavy = cHeavy;
+    return packed;
+  }
+
+  // 23. 高山苔原雪覆牛皮杜鹃（长白山 1800m+ 独有低矮革质叶高山杜鹃，带淡奶黄冬蕾与贴合雪披）
+  function buildAlpineRhododendron() {
+    const rng = seededRng(3340);
+    const W = 190, H = 135;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const baseY = H - 22;
+
+    const tufts = [
+      [52, 86, 30, 20],
+      [138, 86, 30, 20],
+      [95, 72, 38, 24],
+      [74, 92, 28, 18],
+      [118, 92, 28, 18]
+    ];
+
+    ctx.fillStyle = '#253934';
+    tufts.forEach(([x, y, rx, ry]) => { ctx.beginPath(); ctx.ellipse(x, y, rx + 4.8, ry + 4.8, 0, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = '#385c4e';
+    tufts.forEach(([x, y, rx, ry]) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillStyle = '#547d67';
+    tufts.forEach(([x, y, rx, ry]) => { ctx.beginPath(); ctx.ellipse(x - 4, y - 4, rx * 0.74, ry * 0.68, 0, 0, Math.PI * 2); ctx.fill(); });
+
+    // 淡鹅黄牛皮杜鹃冬蕾（与红松谷红果灌木清晰区分！）
+    for (let i = 0; i < 6; i++) {
+      const bx = 54 + rng() * 82;
+      const by = 64 + rng() * 30;
+      ctx.fillStyle = '#f6e39c';
+      ctx.beginPath(); ctx.ellipse(bx, by, 5.2, 4.2, (rng() - 0.5) * 0.6, 0, Math.PI * 2); ctx.fill();
+      stroke(ctx, '#47362b', 2.2);
+    }
+
+    function makeRhodoSnow(dropY, pad) {
+      const sc = document.createElement('canvas'); sc.width = W; sc.height = H;
+      const sctx = sc.getContext('2d');
+      sctx.save();
+      sctx.beginPath();
+      tufts.forEach(([x, y, rx, ry]) => {
+        sctx.moveTo(x + rx + pad, y);
+        sctx.ellipse(x, y, rx + pad, ry + pad, 0, 0, Math.PI * 2);
+      });
+      sctx.clip();
+
+      sctx.beginPath();
+      sctx.moveTo(10, 10); sctx.lineTo(180, 10); sctx.lineTo(180, dropY);
+      sctx.quadraticCurveTo(138, dropY + 11, 114, dropY + 1);
+      sctx.quadraticCurveTo(95, dropY + 14, 72, dropY + 2);
+      sctx.quadraticCurveTo(46, dropY + 11, 10, dropY);
+      sctx.closePath();
+      sctx.fillStyle = SNOW_EDGE; sctx.fill();
+      sctx.save(); sctx.translate(-2, -6); sctx.fillStyle = SNOW_HI; sctx.fill(); sctx.restore();
+      stroke(sctx, SNOW_LINE, 2.8);
+      sctx.restore();
+
+      sctx.strokeStyle = '#253934'; sctx.lineWidth = 3.8; sctx.lineCap = 'round';
+      sctx.beginPath(); sctx.ellipse(95, 72, 38 + pad, 24 + pad, 0, Math.PI * 1.12, Math.PI * 1.88); sctx.stroke();
+      return sc;
+    }
+
+    const cMid = makeRhodoSnow(66, 1.5);
+    const cHeavy = makeRhodoSnow(82, 2.8);
+
+    const preview = document.createElement('canvas');
+    preview.width = W; preview.height = H;
+    const pctx = preview.getContext('2d');
+    pctx.drawImage(c, 0, 0); pctx.drawImage(cMid, 0, 0);
+    galleryList.push({ name: '高山牛皮杜鹃', canvas: preview });
+
+    const packed = packSprite('高山牛皮杜鹃', c, 95, baseY, 0.44, false);
+    packed.snowMid = cMid;
+    packed.snowHeavy = cHeavy;
+    return packed;
+  }
+
   function buildAll() {
     return {
       pines: [buildPine(0), buildPine(1), buildPine(2)],
@@ -1634,6 +2230,10 @@ window.Changbai2D = window.Changbai2D || {};
       overlookCairn: buildOverlookCairn(),
       pineConeDrop: buildPineConeDrop(),
       honeyTree: buildHoneyTree(),
+      beautyPine: buildBeautyPine(),
+      rimeTrees: [buildRimeTree(0), buildRimeTree(1)],
+      pumicePillars: [buildPumicePillar(0), buildPumicePillar(1)],
+      alpineRhodo: buildAlpineRhododendron(),
       stoneGrassCluster: buildStoneGrassCluster(612),
       player: buildPlayer(),
       dog: buildDog(),

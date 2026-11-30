@@ -156,7 +156,7 @@ window.Changbai2D = window.Changbai2D || {};
       key: 'jade',
       title: '长白松花玉',
       iconType: 'jade',
-      origin: '① 崖脚 / ② 薄冰 / ④ 天池',
+      origin: '① 崖脚 / ② 薄冰 / ③ 峡谷 / ④ 天池',
       note: '找准冰缝受力晶心精准震裂冰壳，起出青绿通透无瑕玉石。',
       matchIds: ['songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked']
     },
@@ -164,7 +164,7 @@ window.Changbai2D = window.Changbai2D || {};
       key: 'obsidian',
       title: '火山黑曜岩',
       iconType: 'obsidian',
-      origin: '④ 北岭岳桦天池崖',
+      origin: '③ 熔岩峡谷 / ④ 天池环崖',
       note: '暴风雪将天池风口积雪刮薄后，漆黑玄武矿脉随之显露。',
       matchIds: ['obsidian_top', 'volcanic_obsidian', 'obsidian_cracked']
     },
@@ -180,7 +180,7 @@ window.Changbai2D = window.Changbai2D || {};
       key: 'sunken_jade',
       title: '湖底沉玉松花石',
       iconType: 'jade',
-      origin: '② 冻湖旧木船尾冰窟',
+      origin: '② 冰瀑冻潭木船冰窟',
       note: '搁浅冰封木船下的深水冰窟里，垂钓时偶能钩获温润沉玉。',
       matchIds: ['sunken_lake_jade']
     },
@@ -196,7 +196,7 @@ window.Changbai2D = window.Changbai2D || {};
       key: 'antler',
       title: '冬落梅花鹿角',
       iconType: 'antler',
-      origin: '① 东林 / ② 冻湖东岸',
+      origin: '① 东林 / ② 冻湖 / ③ 岳桦峡谷',
       note: '顺着雪地梅花鹿偶蹄链深入松林，拨开雪枕可拾完整双叉角。',
       matchIds: ['winter_antler']
     },
@@ -204,7 +204,7 @@ window.Changbai2D = window.Changbai2D || {};
       key: 'antique',
       title: '老山客旧铜物',
       iconType: 'antique',
-      origin: '① 地窨子 / ② 冰封木船',
+      origin: '① 地窨子 / ② 木船 / ③ 峡谷岩穴',
       note: '索拨棍敲雪响起清脆铜鸣，拨土拂霜起出包浆烟锅或古钱。',
       matchIds: ['brass_pipe', 'ancient_coins']
     },
@@ -212,7 +212,7 @@ window.Changbai2D = window.Changbai2D || {};
       key: 'sulfur',
       title: '温泉硫磺晶',
       iconType: 'sulfur',
-      origin: '② 冻湖西北火山暖泉',
+      origin: '② 聚龙五彩温泉群',
       note: '地热暖泉岸凝金黄六棱晶簇，扇散热雾逐根拔采价值不菲。',
       matchIds: ['hot_spring_sulfur_top', 'hot_spring_sulfur']
     },
@@ -291,6 +291,188 @@ window.Changbai2D = window.Changbai2D || {};
     return { unlocked, total: ENTRIES.length, unseen: unseenCount };
   }
 
+
+  // =========================================================================
+  // 四幕联动 · 手绘水墨绘本风「长白山垂直海拔纵览山图」(860×248)
+  // 用同一条自天池乘槎河倾泻而下的淡蓝水脉，将 ①②③④ 四个海拔带连成一整座活山！
+  // =========================================================================
+  function drawMountainOverviewMap(stats) {
+    const canvas = document.getElementById('mountainOverviewCanvas');
+    if (!canvas) return;
+    const W = 860, H = 248;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 1) 羊皮绘本暖底与高原湛蓝天际渐变
+    const bgG = ctx.createLinearGradient(0, 0, W, H);
+    bgG.addColorStop(0.0, '#f8efd9');
+    bgG.addColorStop(0.55, '#f2e8d4');
+    bgG.addColorStop(1.0, '#e3eef8');
+    ctx.fillStyle = bgG;
+    ctx.fillRect(0, 0, W, H);
+
+    // 淡蓝远山云岚与等高海拔刻度虚线
+    ctx.strokeStyle = 'rgba(148, 128, 102, 0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 6]);
+    [76, 134, 190].forEach(yy => {
+      ctx.beginPath(); ctx.moveTo(16, yy); ctx.lineTo(W - 16, yy); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // 2) 长白山四阶连续山体剪影（从左下 ① 红松谷 1280m 一路攀升至右上 ④ 天池 2580m！）
+    const ridgePts = [
+      [0, 206], [85, 198], [185, 192], [248, 162], [320, 152],
+      [420, 146], [492, 114], [585, 102], [658, 72], [728, 46],
+      [785, 62], [832, 42], [860, 58]
+    ];
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ridgePts.forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    const mtnG = ctx.createLinearGradient(0, 42, 0, H);
+    mtnG.addColorStop(0.0, '#ffffff');
+    mtnG.addColorStop(0.35, '#e8f2fc');
+    mtnG.addColorStop(0.72, '#d8e6f2');
+    mtnG.addColorStop(1.0, '#c8d6df');
+    ctx.fillStyle = mtnG;
+    ctx.fill();
+    ctx.strokeStyle = '#5c4638';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // 3) 贯穿全山的「一水贯四带」蓝色水脉（天池 → 乘槎河 → 峡谷暗流 → 68m长白冰瀑 → 聚龙温泉冻潭 → 红松冻溪！）
+    ctx.save();
+    // 天池火山口湖面（右上角）
+    ctx.fillStyle = '#5eb4e4';
+    ctx.strokeStyle = '#38688f';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.ellipse(762, 66, 62, 15, -0.05, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(232, 250, 255, 0.72)';
+    ctx.beginPath(); ctx.ellipse(750, 63, 30, 6, -0.05, 0, Math.PI * 2); ctx.fill();
+
+    // 乘槎河 → 峡谷急流 → 68m 冰瀑跌水 → 冻潭 → 山脚冻溪
+    ctx.strokeStyle = 'rgba(72, 166, 218, 0.85)';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(706, 72);
+    ctx.quadraticCurveTo(640, 108, 565, 128);
+    ctx.quadraticCurveTo(475, 146, 405, 148);
+    ctx.lineTo(395, 182); // 68m 长白冰瀑垂直跌水！
+    ctx.quadraticCurveTo(330, 198, 255, 206);
+    ctx.quadraticCurveTo(175, 214, 125, 222);
+    ctx.stroke();
+
+    // 冰瀑白练高光
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(401, 148); ctx.lineTo(395, 182); ctx.stroke();
+
+    // ② 幕聚龙温泉五彩小池 + 冻潭
+    ctx.fillStyle = '#40c2ba';
+    ctx.beginPath(); ctx.ellipse(342, 188, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#82c8ec';
+    ctx.beginPath(); ctx.ellipse(298, 202, 34, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 4) 四幕微型手绘地标插画
+    // ① 红松木屋 + 红松与美人松
+    ctx.save();
+    ctx.fillStyle = '#9c5f3a'; ctx.strokeStyle = '#3b261d'; ctx.lineWidth = 1.8;
+    ctx.fillRect(72, 184, 24, 14); ctx.strokeRect(72, 184, 24, 14);
+    ctx.fillStyle = '#fffdf8';
+    ctx.beginPath(); ctx.moveTo(68, 185); ctx.lineTo(84, 173); ctx.lineTo(100, 185); ctx.closePath(); ctx.fill(); ctx.stroke();
+    [[42, 198], [118, 196], [156, 192]].forEach(([tx, ty]) => {
+      ctx.fillStyle = '#326d5e';
+      ctx.beginPath(); ctx.moveTo(tx, ty - 24); ctx.lineTo(tx + 9, ty); ctx.lineTo(tx - 9, ty); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fffdf8';
+      ctx.beginPath(); ctx.moveTo(tx, ty - 24); ctx.lineTo(tx + 4.5, ty - 12); ctx.lineTo(tx - 4.5, ty - 12); ctx.closePath(); ctx.fill();
+    });
+
+    // ② 冰瀑雾凇树与白雾
+    [[378, 166], [422, 166]].forEach(([rx, ry]) => {
+      ctx.fillStyle = '#d4ecfc'; ctx.strokeStyle = '#5f84ab'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(rx, ry - 10, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+
+    // ③ 锦江火山浮石柱林 + 悬空峡谷桥
+    [[518, 126, 26], [546, 118, 32], [588, 114, 28], [616, 112, 24]].forEach(([px, py, ph]) => {
+      ctx.fillStyle = '#4f5a6e'; ctx.strokeStyle = '#2d2630'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px, py - ph); ctx.lineTo(px + 6, py); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+    ctx.strokeStyle = '#8b5634'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(558, 130); ctx.lineTo(582, 126); ctx.stroke();
+
+    // ④ 十六峰观池红布敖包
+    ctx.fillStyle = '#4e586c';
+    ctx.beginPath(); ctx.ellipse(690, 88, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#e4483a'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(690, 86); ctx.lineTo(690, 74); ctx.lineTo(698, 77); ctx.stroke();
+    ctx.restore();
+
+    // 5) 四幕标签卡片、海拔标尺与主角实时朱砂定位红点！
+    const actAnchors = [
+      { id: 'valley', x: 108, y: 152, pinX: 102, pinY: 196, title: '① 红松木屋谷', alt: '1,280m' },
+      { id: 'lake',   x: 330, y: 120, pinX: 356, pinY: 178, title: '② 冰瀑温泉谷', alt: '1,680m' },
+      { id: 'canyon', x: 556, y: 74,  pinX: 566, pinY: 122, title: '③ 熔岩大峡谷', alt: '1,980m' },
+      { id: 'summit', x: 752, y: 24,  pinX: 742, pinY: 74,  title: '④ 天池环崖',   alt: '2,380m' }
+    ];
+
+    const statMap = {};
+    (stats || []).forEach(s => { statMap[s.id] = s; });
+
+    actAnchors.forEach(a => {
+      const st = statMap[a.id] || { pct: 0, isCurrent: false, altMeters: 0 };
+      const isCur = !!st.isCurrent;
+
+      // 定位点
+      if (isCur) {
+        const glow = ctx.createRadialGradient(a.pinX, a.pinY, 2, a.pinX, a.pinY, 22);
+        glow.addColorStop(0, 'rgba(229, 68, 54, 0.58)');
+        glow.addColorStop(1, 'rgba(229, 68, 54, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(a.pinX, a.pinY, 22, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = isCur ? '#e54236' : (st.pct > 0 ? '#3f8a6e' : '#8f7d6a');
+      ctx.strokeStyle = '#fffdf8';
+      ctx.lineWidth = isCur ? 2.6 : 1.8;
+      ctx.beginPath(); ctx.arc(a.pinX, a.pinY, isCur ? 6.8 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // 手绘题签
+      const pillW = 128, pillH = 34;
+      const px = Math.max(10, Math.min(W - pillW - 10, a.x - pillW * 0.5));
+      const py = Math.max(8, a.y - pillH * 0.5);
+      ctx.fillStyle = isCur ? 'rgba(62, 36, 26, 0.92)' : 'rgba(255, 250, 238, 0.88)';
+      ctx.strokeStyle = isCur ? '#f3b856' : '#8c7258';
+      ctx.lineWidth = isCur ? 2.2 : 1.5;
+      ctx.beginPath(); ctx.roundRect(px, py, pillW, pillH, 9); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = isCur ? '#fff4dc' : '#432c20';
+      ctx.font = '800 11.5px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(a.title, px + pillW * 0.5, py + 14.5);
+
+      const altText = isCur && st.altMeters ? `身处此幕 · ${st.altMeters}m` : `${a.alt} · 探索 ${st.pct}%`;
+      ctx.fillStyle = isCur ? '#ffd984' : '#8a694e';
+      ctx.font = '700 10px "PingFang SC", sans-serif';
+      ctx.fillText(altText, px + pillW * 0.5, py + 28);
+    });
+
+    // 左上角古风小印标题
+    ctx.fillStyle = 'rgba(74, 48, 34, 0.78)';
+    ctx.font = '800 11.5px "PingFang SC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('长白山四带纵览 · 一水贯全山', 16, 24);
+  }
+
   function render() {
     const modal = document.getElementById('journalModal');
     if (!modal) return;
@@ -301,15 +483,18 @@ window.Changbai2D = window.Changbai2D || {};
     const prog = getProgress();
     if (progEl) progEl.textContent = `已收录 ${prog.unlocked} / ${prog.total}`;
 
-    if (actsEl && getExploreStatsFn) {
+    if (getExploreStatsFn) {
       const stats = getExploreStatsFn();
-      actsEl.innerHTML = stats.map(s => (
-        `<div class="j-act-pill">
-          <span class="j-act-name">${s.shortName}</span>
-          <span class="j-act-bar"><i style="width:${s.pct}%"></i></span>
-          <span class="j-act-pct">${s.pct}%</span>
-        </div>`
-      )).join('');
+      drawMountainOverviewMap(stats);
+      if (actsEl) {
+        actsEl.innerHTML = stats.map(s => (
+          `<div class="j-act-pill ${s.isCurrent ? 'current' : ''}">
+            <span class="j-act-name">${s.shortName}</span>
+            <span class="j-act-bar"><i style="width:${s.pct}%"></i></span>
+            <span class="j-act-pct">${s.pct}%</span>
+          </div>`
+        )).join('');
+      }
     }
 
     if (gridEl) {
