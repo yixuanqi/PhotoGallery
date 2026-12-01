@@ -42,13 +42,30 @@ window.Changbai2D = window.Changbai2D || {};
     }
   ];
 
-  // 山村货架（4 格实物展示）
+  // 四阶山村货架（2 页 × 4 格实物展示：第1页 一~二阶基础装备，第2页 二~四阶深山神装）
   const MARKET_ITEMS = [
-    { id: 'pet_dog',  name: '大黄',   price: 180, iconKey: 'dog',      once: true  },
-    { id: 'tea',      name: '热姜茶', price: 25,  iconKey: 'tea',      once: false },
-    { id: 'crampons', name: '冰爪',   price: 90,  iconKey: 'crampons', once: true  },
-    { id: 'rootPouch',name: '护须袋', price: 110, iconKey: 'pouch',    once: true  }
+    // Page 0: 一~二阶
+    { id: 'crampons',    name: '防滑冰爪', price: 90,  iconKey: 'crampons',    once: true,  page: 0, tier: '一阶' },
+    { id: 'rootPouch',   name: '护须袋',   price: 110, iconKey: 'pouch',       once: true,  page: 0, tier: '一阶' },
+    { id: 'windLantern', name: '防风马灯', price: 150, iconKey: 'windLantern', once: true,  page: 0, tier: '二阶' },
+    { id: 'tea',         name: '热姜茶',   price: 25,  iconKey: 'tea',         once: false, page: 0, tier: '补给' },
+    // Page 1: 二~四阶
+    { id: 'pet_dog',     name: '大黄',     price: 180, iconKey: 'dog',         once: true,  page: 1, tier: '二阶' },
+    { id: 'ironSled',    name: '铁木雪橇', price: 240, iconKey: 'ironSled',    once: true,  page: 1, tier: '三阶' },
+    { id: 'furCoat',     name: '貂皮大氅', price: 280, iconKey: 'furCoat',     once: true,  page: 1, tier: '三阶' },
+    { id: 'compass',     name: '老铜罗盘', price: 340, iconKey: 'compass',     once: true,  page: 1, tier: '四阶' }
   ];
+
+  function isMarketOwned(id) {
+    if (id === 'pet_dog') return !!state.upgrades.dogOwned;
+    if (id === 'crampons') return !!state.upgrades.crampons;
+    if (id === 'rootPouch') return !!state.upgrades.rootPouch;
+    if (id === 'windLantern') return !!state.upgrades.windLantern;
+    if (id === 'ironSled') return !!state.upgrades.ironSled;
+    if (id === 'furCoat') return !!state.upgrades.furCoat;
+    if (id === 'compass') return !!state.upgrades.compass;
+    return false;
+  }
 
   let uidSeq = 1;
 
@@ -61,7 +78,11 @@ window.Changbai2D = window.Changbai2D || {};
     upgrades: {
       crampons: false,
       rootPouch: false,
-      dogOwned: false
+      windLantern: false,
+      dogOwned: false,
+      ironSled: false,
+      furCoat: false,
+      compass: false
     },
     birchState: 'intact',
     bag: [],
@@ -93,10 +114,26 @@ window.Changbai2D = window.Changbai2D || {};
     toastTimer = setTimeout(() => { el.classList.remove('show'); }, 2400);
   }
 
+  function getJournalBonuses() {
+    if (NS.Journal && NS.Journal.getMilestoneBonuses) return NS.Journal.getMilestoneBonuses();
+    return {
+      unlocked: 0, total: 12, star3: 0,
+      hasM3: false, hasM6: false, hasM9: false, hasM12: false,
+      staminaRegenMul: 1.0, lanternRangeMul: 1.0, meltSpeedMul: 1.0,
+      copperStove: false, priceMul: 1.0, extraPatience: 0,
+      speedMul: 1.0, coldResistMul: 1.0, isLegend: false
+    };
+  }
+
+  function getMaxPatience() {
+    return 3 + getJournalBonuses().extraPatience;
+  }
+
   function calcItemValue(item, visitor) {
     let val = item.basePrice;
     if (item.processed) val *= 1.22;
     if (state.upgrades.rootPouch) val *= 1.15;
+    val *= getJournalBonuses().priceMul;
     if (visitor) {
       if (isFavItem(item, visitor)) {
         val *= (visitor.id === 'peddler' ? 1.24 : 1.30);
@@ -120,6 +157,7 @@ window.Changbai2D = window.Changbai2D || {};
   function addItemsToBag(items) {
     const names = [];
     let newlyUnlocked = null;
+    let unlockedMilestone = null;
     items.forEach(raw => {
       const entry = Object.assign({}, raw, {
         uid: uidSeq++,
@@ -130,10 +168,15 @@ window.Changbai2D = window.Changbai2D || {};
       if (NS.Journal) {
         const res = NS.Journal.recordDiscovery(entry);
         if (res && res.isNew) newlyUnlocked = res.entry.title;
+        if (res && res.newMilestone) unlockedMilestone = res.newMilestone;
       }
     });
     renderToolDock();
-    if (newlyUnlocked) {
+    if (unlockedMilestone) {
+      if (Audio && Audio.playNightChime) Audio.playNightChime();
+      if (unlockedMilestone.key === 'm9') state.visitorPatience = Math.max(state.visitorPatience, getMaxPatience());
+      showToast(`手账里程碑「${unlockedMilestone.title}」解锁 · ${unlockedMilestone.shortPerk}`);
+    } else if (newlyUnlocked) {
       showToast(`手账新录「${newlyUnlocked}」 · 收入 ${names.join(' + ')}`);
     } else {
       showToast('收入背篓：' + names.join(' + '));
@@ -359,17 +402,27 @@ window.Changbai2D = window.Changbai2D || {};
 
   // 交互热区常量
   const ZONES = {
-    lantern: { x: 108, y: 76, r: 38 },
-    ladder:  { x: 158, y: 120, w: 72, h: 152 },
+    lantern:  { x: 108, y: 76, r: 38 },
+    ladder:   { x: 158, y: 120, w: 72, h: 152 },
+    stoveDog: { x: 20,  y: 230, w: 76, h: 48 },
+    clueCard: { x: 538, y: 192, w: 66, h: 62 },
+    clueBox:  { x: 204, y: 82,  w: 552, h: 372 },
+    cluePrev: { x: 236, y: 406, r: 20 },
+    clueNext: { x: 724, y: 406, r: 20 },
+    clueClose:{ x: 734, y: 106, r: 18 },
     board:   { x: 38,  y: 294, w: 296, h: 220, cx: 186, cy: 404 },
     tray:    { x: 356, y: 294, w: 386, h: 220 },
     abacus:  { x: 762, y: 298, w: 164, h: 92 },
     deal:    { x: 844, y: 454, r: 52 },
+    shelfTabs: [
+      { page: 0, label: '一·二阶', x: 644, y: 14, w: 136, h: 26 },
+      { page: 1, label: '三·四阶', x: 788, y: 14, w: 136, h: 26 }
+    ],
     shelf: [
-      { id: 'pet_dog',   x: 648, y: 52,  w: 132, h: 94 },
-      { id: 'tea',       x: 790, y: 52,  w: 132, h: 94 },
-      { id: 'crampons',  x: 648, y: 156, w: 132, h: 94 },
-      { id: 'rootPouch', x: 790, y: 156, w: 132, h: 94 }
+      { slotIdx: 0, x: 648, y: 52,  w: 132, h: 94 },
+      { slotIdx: 1, x: 790, y: 52,  w: 132, h: 94 },
+      { slotIdx: 2, x: 648, y: 156, w: 132, h: 94 },
+      { slotIdx: 3, x: 790, y: 156, w: 132, h: 94 }
     ]
   };
 
@@ -393,6 +446,10 @@ window.Changbai2D = window.Changbai2D || {};
     // 案板交互刷拭状态
     polishProgress: 0,
     brushing: false,
+    shelfPage: 0,
+    clueOpen: false,
+    clueIdx: 0,
+    dogHappyTimer: 0,
     brushX: 186, brushY: 404,
     lastBrushX: 186, lastBrushY: 404,
     brushSoundCd: 0,
@@ -519,7 +576,512 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.beginPath(); ctx.roundRect(-12, -4, 24, 18, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#d98c5f'; ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(-11, -12); ctx.lineTo(11, -12); ctx.lineTo(9, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = '#e4483a'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-11, -2); ctx.lineTo(11, -2); ctx.stroke();
+    } else if (iconType === 'windLantern') {
+      // 防风铜马灯（暖金光晕 + 铜帽 + 透光玻璃灯罩）
+      const lg = ctx.createRadialGradient(0, 2, 2, 0, 2, 18);
+      lg.addColorStop(0, 'rgba(255, 232, 138, 0.85)'); lg.addColorStop(1, 'rgba(255, 212, 92, 0)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(0, 2, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, -12, 5.5, Math.PI, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#d4943e';
+      ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(10, -7); ctx.lineTo(7, -12); ctx.lineTo(-7, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff1a8';
+      ctx.beginPath(); ctx.roundRect(-8, -7, 16, 17, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd048'; ctx.beginPath(); ctx.ellipse(0, 2, 3.8, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#b4742a';
+      ctx.beginPath(); ctx.roundRect(-10, 9, 20, 5, 2.5); ctx.fill(); ctx.stroke();
+    } else if (iconType === 'ironSled') {
+      // 铁木重雪橇（玄铁翘刃 + 暖木雪橇架）
+      ctx.strokeStyle = '#9ec4df'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-15, 10); ctx.lineTo(10, 10); ctx.quadraticCurveTo(16, 10, 16, 2); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-15, 11.5); ctx.lineTo(10, 11.5); ctx.quadraticCurveTo(17, 11.5, 17, 2); ctx.stroke();
+      ctx.fillStyle = '#a8673a';
+      ctx.beginPath(); ctx.roundRect(-14, -1, 24, 6, 2.5); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(-9, 5); ctx.lineTo(-9, 10); ctx.moveTo(5, 5); ctx.lineTo(5, 10); ctx.stroke();
+      ctx.fillStyle = '#d84f3c';
+      ctx.beginPath(); ctx.roundRect(-11, -9, 14, 8, 3); ctx.fill(); ctx.stroke();
+    } else if (iconType === 'furCoat') {
+      // 貂皮暖大氅（深靛袄身 + 暖奶油厚毛领与镶边）
+      ctx.fillStyle = '#3b4e6e'; ctx.strokeStyle = INK; ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      ctx.moveTo(-7, -11); ctx.lineTo(7, -11); ctx.lineTo(15, 11); ctx.lineTo(-15, 11);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f6e8d2';
+      ctx.beginPath(); ctx.ellipse(0, -10, 10, 5.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-13, 7, 26, 4.5);
+      ctx.strokeStyle = '#d94d3a'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(0, 9); ctx.stroke();
+    } else if (iconType === 'compass') {
+      // 老山客铜罗盘（古铜盘面 + 朱红指针）
+      ctx.fillStyle = '#d49a44'; ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 1, 13.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fbf2dc';
+      ctx.beginPath(); ctx.arc(0, 1, 9.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d94538';
+      ctx.beginPath(); ctx.moveTo(0, -6.5); ctx.lineTo(3.2, 1); ctx.lineTo(-3.2, 1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#3c5472';
+      ctx.beginPath(); ctx.moveTo(0, 8.5); ctx.lineTo(3.2, 1); ctx.lineTo(-3.2, 1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f4c556'; ctx.beginPath(); ctx.arc(0, 1, 2.2, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.restore();
+  }
+
+
+  // =========================================================================
+  // v3.2 雪夜访客「无字手绘寻宝线索图」（纯绘本图形三格推理，零文字说教！）
+  // =========================================================================
+  const CLUE_SKETCHES = [
+    {
+      id: 'rainbowJade',
+      zone: '②',
+      visitorId: 'stoneCollector',
+      p1: 'sun', p2: 'waterfallRainbow', p3: 'jade',
+      checkDone: () => !!(NS.Journal && NS.Journal.hasRareItem('rainbow_songhua_jade'))
+    },
+    {
+      id: 'nightMoss',
+      zone: '①',
+      visitorId: 'herbDealer',
+      p1: 'moon', p2: 'nightLanternPine', p3: 'ginseng',
+      checkDone: () => !!(NS.Journal && (NS.Journal.hasRareItem('night_crystal_moss') || NS.Journal.hasRareItem('night_cinnabar_berry')))
+    },
+    {
+      id: 'iceCave',
+      zone: '②',
+      visitorId: 'stoneCollector',
+      p1: 'finch', p2: 'iceCaveStrike', p3: 'jade',
+      checkDone: () => !!(NS.Ecology && NS.Ecology.isUnlocked('lakeIceCave'))
+    },
+    {
+      id: 'snowHare',
+      zone: '①',
+      visitorId: 'herbDealer',
+      p1: 'hare', p2: 'hareTracks', p3: 'ginseng',
+      checkDone: () => !!(NS.Journal && NS.Journal.hasRecord('ginseng') && NS.Journal.hasRecord('pinecone'))
+    },
+    {
+      id: 'nightStarFish',
+      zone: '②',
+      visitorId: 'peddler',
+      p1: 'moon', p2: 'nightLakeFish', p3: 'fish',
+      checkDone: () => !!(NS.Journal && NS.Journal.hasRareItem('night_starlight_fish'))
+    },
+    {
+      id: 'summitCrystal',
+      zone: '④',
+      visitorId: 'peddler',
+      p1: 'moon', p2: 'summitWindLantern', p3: 'obsidian',
+      checkDone: () => !!(NS.Journal && NS.Journal.hasRareItem('tianchi_star_crystal'))
+    }
+  ];
+
+  function getTodayClueIndex() {
+    const v = currentVisitor();
+    // 优先展示今日访客关联且尚未完成的线索，其次按天轮换
+    for (let i = 0; i < CLUE_SKETCHES.length; i++) {
+      const idx = (i + state.day - 1) % CLUE_SKETCHES.length;
+      if (CLUE_SKETCHES[idx].visitorId === v.id && !CLUE_SKETCHES[idx].checkDone()) return idx;
+    }
+    for (let i = 0; i < CLUE_SKETCHES.length; i++) {
+      const idx = (i + state.day - 1) % CLUE_SKETCHES.length;
+      if (!CLUE_SKETCHES[idx].checkDone()) return idx;
+    }
+    return (state.day - 1) % CLUE_SKETCHES.length;
+  }
+
+  // 绘制纯手绘线索图形单元（零文字！）
+  function drawClueGlyph(ctx, glyph, cx, cy, t) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
+    if (glyph === 'sun') {
+      ctx.fillStyle = '#f5b842'; ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#d88228'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + t * 0.25;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 22, Math.sin(a) * 22); ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 30); ctx.stroke();
+      }
+    } else if (glyph === 'moon') {
+      ctx.fillStyle = '#263a66'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffdf78';
+      ctx.beginPath(); ctx.arc(-4, -2, 16, 0.4, Math.PI * 2 - 0.4); ctx.fill();
+      ctx.fillStyle = '#263a66';
+      ctx.beginPath(); ctx.arc(4, -5, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff9e0';
+      [[14, -14, 2.4], [18, 4, 2.0], [-18, 12, 1.8]].forEach(([sx, sy, sr]) => {
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      });
+    } else if (glyph === 'hare') {
+      ctx.fillStyle = '#fffdf9'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(-4, 8, 16, 11, -0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(10, -2, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(7, -17, 3.6, 10, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(13, -16, 3.6, 10, 0.14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(13, -3, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e88b86'; ctx.beginPath(); ctx.arc(18, -1, 1.6, 0, Math.PI * 2); ctx.fill();
+    } else if (glyph === 'finch') {
+      ctx.fillStyle = '#5a7392'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(0, 2, 16, 12, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff8ea';
+      ctx.beginPath(); ctx.ellipse(2, 6, 12, 7, -0.1, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = '#485d78';
+      ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(-12, -18, 8, -12); ctx.lineTo(6, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#eb9b38';
+      ctx.beginPath(); ctx.moveTo(15, -2); ctx.lineTo(24, 1); ctx.lineTo(15, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(9, -2, 2.0, 0, Math.PI * 2); ctx.fill();
+    } else if (glyph === 'waterfallRainbow') {
+      // 瀑布 + 七彩虹弧 + 东畔黑岩
+      ctx.fillStyle = '#48b2dc'; ctx.strokeStyle = '#2d688a'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.roundRect(-28, -26, 20, 42, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fffef9'; ctx.fillRect(-21, -22, 5, 32);
+      ctx.fillStyle = '#2f88b8'; ctx.beginPath(); ctx.ellipse(-18, 18, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+      const cols = ['#ef6c5b', '#f4b844', '#66cb88', '#5cc2ee'];
+      cols.forEach((c, ci) => {
+        ctx.strokeStyle = c; ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.moveTo(-10, -8 + ci * 3); ctx.quadraticCurveTo(8, -28 + ci * 3, 22, 12); ctx.stroke();
+      });
+      ctx.fillStyle = '#485366'; ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(10, 22); ctx.lineTo(18, 6); ctx.lineTo(30, 10); ctx.lineTo(34, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (glyph === 'nightLanternPine') {
+      // 雪夜红松 + 暖金提灯
+      ctx.fillStyle = '#2e6858'; ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(-16, -26); ctx.lineTo(0, 18); ctx.lineTo(-32, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fffdf8'; ctx.beginPath(); ctx.moveTo(-16, -26); ctx.lineTo(-8, -8); ctx.lineTo(-24, -8); ctx.closePath(); ctx.fill();
+      drawItemGraphic(ctx, 'windLantern', 18, 4, 1.05);
+    } else if (glyph === 'iceCaveStrike') {
+      // 冰封岩洞 + 索拨棍敲击火花
+      ctx.fillStyle = '#3c4960'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-24, 20); ctx.quadraticCurveTo(-22, -22, 0, -26); ctx.quadraticCurveTo(22, -22, 24, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#88dcfb'; ctx.strokeStyle = '#32648a'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(-14, -18, 28, 36, 6); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(4, 0); ctx.lineTo(-4, 12); ctx.stroke();
+      ctx.strokeStyle = '#7e4e2d'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(28, -22); ctx.lineTo(8, 2); ctx.stroke();
+    } else if (glyph === 'hareTracks') {
+      // Y 形雪兔梅花足迹链
+      ctx.fillStyle = '#6f96c4';
+      [[-24, 14], [-8, 4], [8, -6], [22, -16]].forEach(([tx, ty]) => {
+        ctx.beginPath();
+        ctx.ellipse(tx + 3, ty - 2, 3.2, 1.8, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(tx + 4, ty + 3, 3.2, 1.8, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(tx - 3, ty + 2, 2.2, 1.5, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (glyph === 'nightLakeFish') {
+      // 冻湖冰环 + 提灯星辉鱼影
+      ctx.fillStyle = '#246696'; ctx.strokeStyle = '#7cd8f8'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(-4, 6, 28, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#92f2ff';
+      ctx.beginPath(); ctx.ellipse(-4, 6, 11, 4.5, -0.2, 0, Math.PI * 2); ctx.fill();
+      drawItemGraphic(ctx, 'windLantern', 22, -14, 0.85);
+    } else if (glyph === 'summitWindLantern') {
+      // 天池环崖 + 铜马灯星芒
+      ctx.fillStyle = '#1e5898'; ctx.strokeStyle = '#5a82b2'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(0, -10, 30, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      drawItemGraphic(ctx, 'windLantern', 0, 12, 1.05);
+    } else {
+      // 成果珍宝 + 星芒微光
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 32 + pulse * 5);
+      g.addColorStop(0, 'rgba(255, 224, 124, 0.72)'); g.addColorStop(1, 'rgba(255, 224, 124, 0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 32 + pulse * 5, 0, Math.PI * 2); ctx.fill();
+      drawItemGraphic(ctx, glyph, 0, 2, 1.55);
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // v3.2 木屋实景成长摆件（收集图鉴与升级装备自动点亮爷爷的温暖木屋！）
+  // =========================================================================
+  function drawCabinCeilingAndWallKeepsakes(ctx, t) {
+    const j = NS.Journal;
+    const ms = getJournalBonuses();
+    const has = (k) => !!(j && j.hasRecord && j.hasRecord(k));
+
+    // 1) 房梁挂串：红松塔 & 风干老山参（清爽排布在灯笼左右两侧，绝不挡字！）
+    if (has('pinecone')) {
+      [[24, 4], [228, 4]].forEach(([bx, by], idx) => {
+        const sw = Math.sin(t * 1.9 + idx * 1.6) * 2.5;
+        ctx.save();
+        ctx.strokeStyle = '#d44c3c'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + sw, by + 34); ctx.stroke();
+        drawItemGraphic(ctx, 'pinecone', bx + sw, by + 22, 0.65);
+        drawItemGraphic(ctx, 'pinecone', bx + sw * 1.2, by + 40, 0.72);
+        ctx.restore();
+      });
+    }
+    if (has('ginseng')) {
+      const gx = 56, sw = Math.sin(t * 2.1 + 0.8) * 2.0;
+      ctx.save();
+      ctx.strokeStyle = '#df4538'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx + sw, 26); ctx.stroke();
+      ctx.translate(gx + sw, 40);
+      ctx.rotate(Math.PI);
+      drawItemGraphic(ctx, 'ginseng', 0, 0, 0.80);
+      ctx.restore();
+    }
+
+    // 2) 木梯上方墙面：威风梅花鹿角挂架（完全避开「歇至次日」文字，左右舒展！）
+    if (has('antler')) {
+      ctx.save();
+      ctx.translate(184, 86);
+      ctx.scale(0.88, 0.88);
+      ctx.fillStyle = '#5c3824'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(0, 0, 14, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      [-1, 1].forEach(s => {
+        ctx.strokeStyle = INK; ctx.lineWidth = 6.2; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(s * 6, -2); ctx.quadraticCurveTo(s * 22, -10, s * 34, -26);
+        ctx.moveTo(s * 18, -11); ctx.lineTo(s * 16, -24);
+        ctx.moveTo(s * 26, -18); ctx.lineTo(s * 36, -16);
+        ctx.stroke();
+        ctx.strokeStyle = '#f2e2c4'; ctx.lineWidth = 3.0;
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // 3) 左墙最西侧：已购「貂皮大氅」挂钩 + 「铁木雪橇」斜倚
+    if (state.upgrades.furCoat) {
+      ctx.save();
+      ctx.translate(22, 114);
+      ctx.fillStyle = '#3b4e6e'; ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-10, -24); ctx.lineTo(10, -24); ctx.lineTo(18, 26); ctx.lineTo(-18, 26);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f6e8d2';
+      ctx.beginPath(); ctx.ellipse(0, -22, 12, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-16, 20, 32, 6);
+      ctx.strokeStyle = '#d94d3a'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, 22); ctx.stroke();
+      ctx.restore();
+    }
+    if (state.upgrades.ironSled) {
+      ctx.save();
+      ctx.translate(236, 266);
+      ctx.rotate(-0.14);
+      ctx.strokeStyle = '#9ec4df'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-8, -74); ctx.quadraticCurveTo(-8, -88, 4, -92); ctx.stroke();
+      ctx.fillStyle = '#a8673a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.roundRect(-4, -70, 12, 68, 4); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4) 12 印「长白冬拾传奇」：木窗顶梁挂起朱砂金边迎冬锦旗与双红灯笼穗！
+    if (ms.isLegend) {
+      ctx.save();
+      ctx.fillStyle = '#cf3f32'; ctx.strokeStyle = '#ffd878'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.roundRect(390, 4, 86, 24, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff5d8'; ctx.font = '800 12px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('冬拾传奇', 433, 20);
+      [372, 494].forEach((lx, li) => {
+        const sw = Math.sin(t * 2.8 + li) * 2.2;
+        ctx.fillStyle = '#e54638'; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(lx + sw, 18, 9, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ffd268'; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(lx + sw, 25); ctx.lineTo(lx + sw * 1.4, 33); ctx.stroke();
+      });
+      ctx.restore();
+    }
+  }
+
+  function drawCabinForegroundKeepsakes(ctx, t) {
+    const j = NS.Journal;
+    const has = (k) => !!(j && j.hasRecord && j.hasRecord(k));
+    const hasStarCrystal = !!(j && j.hasRareItem && j.hasRareItem('tianchi_star_crystal'));
+
+    // 1) 炉顶左侧：已购「防风铜马灯」点亮暖金光晕
+    if (state.upgrades.windLantern) {
+      const lx = 58, ly = 160;
+      const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, 44);
+      g.addColorStop(0, 'rgba(255, 228, 128, 0.56)');
+      g.addColorStop(1, 'rgba(255, 228, 128, 0)');
+      ctx.save();
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, 44, 0, Math.PI * 2); ctx.fill();
+      drawItemGraphic(ctx, 'windLantern', lx, ly, 0.92);
+      ctx.restore();
+    }
+
+    // 2) 火炉前暖红格小毯上打盹的「大黄」（点击可抚摸摇尾汪一声！）
+    if (state.upgrades.dogOwned) {
+      const dx = 58, dy = 266;
+      const breath = Math.sin(t * 3.0) * 1.5;
+      const happy = scene.dogHappyTimer > 0;
+      const wag = Math.sin(t * (happy ? 22 : 4.2)) * (happy ? 7 : 2.4);
+      ctx.save();
+      // 暖红毛毯
+      ctx.fillStyle = '#c84b3c'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(dx, dy + 6, 36, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 蜷曲打盹的大黄身躯
+      ctx.fillStyle = '#e5a657';
+      ctx.beginPath(); ctx.ellipse(dx - 2, dy - 1 - breath * 0.4, 24, 13 + breath * 0.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 翘起摇摆的小尾巴
+      ctx.strokeStyle = INK; ctx.lineWidth = 6.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(dx - 22, dy - 4); ctx.quadraticCurveTo(dx - 32, dy - 16 + wag * 0.4, dx - 26 + wag * 0.5, dy - 20); ctx.stroke();
+      ctx.strokeStyle = '#e5a657'; ctx.lineWidth = 3.2; ctx.stroke();
+      // 趴着的小脑袋与双耳
+      const headLift = happy ? -6 : 0;
+      ctx.fillStyle = '#eab162'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(dx + 16, dy - 4 + headLift, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c9843b';
+      ctx.beginPath(); ctx.moveTo(dx + 9, dy - 12 + headLift); ctx.lineTo(dx + 5, dy - 20 + headLift); ctx.lineTo(dx + 14, dy - 15 + headLift); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(dx + 22, dy - 12 + headLift); ctx.lineTo(dx + 27, dy - 20 + headLift); ctx.lineTo(dx + 18, dy - 15 + headLift); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // 表情：平时弯月睡眼，被抚摸时亮眼笑开！
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
+      if (happy) {
+        ctx.fillStyle = INK;
+        ctx.beginPath(); ctx.arc(dx + 13, dy - 5 + headLift, 1.8, 0, Math.PI * 2); ctx.arc(dx + 21, dy - 5 + headLift, 1.8, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(dx + 13, dy - 4 + headLift, 3.0, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.moveTo(dx + 18, dy - 4 + headLift);
+        ctx.arc(dx + 21, dy - 4 + headLift, 3.0, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(dx + 17, dy - 1 + headLift, 2.5, 1.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // 3) 窗台珍宝实景陈列（左侧玉石/蜂蜜/铜烟锅，右侧黑曜晶簇）
+    if (has('jade')) {
+      const jx = 278, jy = 250;
+      if (hasStarCrystal) {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 4.0);
+        const sg = ctx.createRadialGradient(jx, jy, 2, jx, jy, 26 + pulse * 6);
+        sg.addColorStop(0, 'rgba(154, 248, 255, 0.80)'); sg.addColorStop(1, 'rgba(154, 248, 255, 0)');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(jx, jy, 26 + pulse * 6, 0, Math.PI * 2); ctx.fill();
+      }
+      drawItemGraphic(ctx, 'jade', jx, jy, 0.82);
+    }
+    if (has('honey')) {
+      drawItemGraphic(ctx, 'honey', 314, 250, 0.78);
+    }
+    if (has('antique')) {
+      drawItemGraphic(ctx, 'antique', 350, 252, 0.78);
+    }
+    if (has('obsidian')) {
+      drawItemGraphic(ctx, 'obsidian', 506, 250, 0.80);
+    }
+
+    // 4) 窗台右下角：雪夜访客留下的「无字手绘寻宝线索笺」（可点击展开大图！）
+    const cc = ZONES.clueCard;
+    const hovered = scene.hoverZone === 'clueCard';
+    const curClue = CLUE_SKETCHES[getTodayClueIndex()];
+    const clueDone = curClue && curClue.checkDone();
+    ctx.save();
+    ctx.translate(cc.x + cc.w * 0.5, cc.y + cc.h * 0.5 + (hovered ? -3 : 0));
+    ctx.rotate(-0.08 + (hovered ? 0.04 : 0));
+    if (hovered) {
+      ctx.fillStyle = 'rgba(255, 224, 134, 0.34)';
+      ctx.beginPath(); ctx.roundRect(-36, -34, 72, 68, 10); ctx.fill();
+    }
+    // 羊皮纸卡片 + 折角
+    ctx.fillStyle = '#fbf0d4'; ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.roundRect(-29, -27, 58, 54, 6); ctx.fill(); ctx.stroke();
+    // 顶部朱砂图钉
+    ctx.fillStyle = '#d94538'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, -21, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 卡面微缩山峰 + 星芒草图符号
+    ctx.strokeStyle = '#7c5c42'; ctx.lineWidth = 1.8; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-18, 14); ctx.lineTo(-6, -4); ctx.lineTo(4, 8); ctx.lineTo(14, -2); ctx.lineTo(20, 14); ctx.stroke();
+    ctx.fillStyle = clueDone ? '#4da26c' : '#e69838';
+    ctx.beginPath(); ctx.arc(10, -10, 4.5, 0, Math.PI * 2); ctx.fill();
+    // 底部极简区号圆印（①/②/④）
+    ctx.fillStyle = '#5c3926'; ctx.font = '800 10.5px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(curClue ? curClue.zone + ' 线索' : '线索', 0, 23);
+    ctx.restore();
+  }
+
+  // 展开后的「无字手绘羊皮卷寻宝线索图」（纯 Canvas 2D 三格图画推理！）
+  function drawClueOverlay(ctx, t) {
+    if (!scene.clueOpen) return;
+    const clue = CLUE_SKETCHES[scene.clueIdx] || CLUE_SKETCHES[0];
+    const done = clue.checkDone();
+    const bx = ZONES.clueBox.x, by = ZONES.clueBox.y, bw = ZONES.clueBox.w, bh = ZONES.clueBox.h;
+
+    ctx.save();
+    // 柔和暖暗背景幕
+    ctx.fillStyle = 'rgba(24, 16, 14, 0.58)';
+    ctx.fillRect(0, 0, CW, CH);
+
+    // 手绘暖黄羊皮卷轴卡片
+    ctx.fillStyle = '#f8ecd0'; ctx.strokeStyle = INK; ctx.lineWidth = 4.0;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(138, 98, 64, 0.35)'; ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.roundRect(bx + 10, by + 10, bw - 20, bh - 20, 12); ctx.stroke();
+
+    // 顶部左侧：幕号朱砂圆印（仅一个符号，零长句子！）
+    ctx.fillStyle = '#cf4436'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(bx + 42, by + 40, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff5e2'; ctx.font = '900 16px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(clue.zone, bx + 42, by + 46);
+
+    // 顶部中部：6 颗页码圆点（指示共 6 张手绘线索）
+    for (let i = 0; i < CLUE_SKETCHES.length; i++) {
+      const dx = bx + bw * 0.5 + (i - (CLUE_SKETCHES.length - 1) * 0.5) * 18;
+      const isCur = i === scene.clueIdx;
+      ctx.fillStyle = isCur ? '#cf4436' : (CLUE_SKETCHES[i].checkDone() ? '#5ba470' : '#c6ae8e');
+      ctx.beginPath(); ctx.arc(dx, by + 40, isCur ? 5.2 : 3.6, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 右上角关闭圆钮
+    const clz = ZONES.clueClose;
+    ctx.fillStyle = '#7c4e32'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(clz.x, clz.y, clz.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#fff3dd'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(clz.x - 6, clz.y - 6); ctx.lineTo(clz.x + 6, clz.y + 6); ctx.moveTo(clz.x + 6, clz.y - 6); ctx.lineTo(clz.x - 6, clz.y + 6); ctx.stroke();
+
+    // 三格无字手绘推理框（[条件/线索]  →  [地貌/互动]  →  [秘宝成果]）
+    const panelY = by + 98, panelW = 136, panelH = 166;
+    const xs = [bx + 36, bx + 208, bx + 380];
+    const glyphs = [clue.p1, clue.p2, clue.p3];
+    xs.forEach((px, pi) => {
+      ctx.fillStyle = pi === 2 ? '#fff6de' : '#f1e1be';
+      ctx.strokeStyle = pi === 2 ? '#d48636' : '#9c7c58';
+      ctx.lineWidth = pi === 2 ? 2.8 : 2.2;
+      ctx.beginPath(); ctx.roundRect(px, panelY, panelW, panelH, 14); ctx.fill(); ctx.stroke();
+      drawClueGlyph(ctx, glyphs[pi], px + panelW * 0.5, panelY + panelH * 0.5, t);
+    });
+
+    // 格间手绘墨笔箭头（+ / →）
+    ctx.strokeStyle = '#6c4830'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // 第 1 → 2 格：加号
+    const a1x = bx + 190, ay = panelY + panelH * 0.5;
+    ctx.beginPath(); ctx.moveTo(a1x - 8, ay); ctx.lineTo(a1x + 8, ay); ctx.moveTo(a1x, ay - 8); ctx.lineTo(a1x, ay + 8); ctx.stroke();
+    // 第 2 → 3 格：箭头
+    const a2x = bx + 362;
+    ctx.beginPath(); ctx.moveTo(a2x - 10, ay); ctx.lineTo(a2x + 10, ay); ctx.lineTo(a2x + 3, ay - 7); ctx.moveTo(a2x + 10, ay); ctx.lineTo(a2x + 3, ay + 7); ctx.stroke();
+
+    // 若已寻获该线索秘宝，斜盖朱砂「已寻」印章！
+    if (done) {
+      ctx.save();
+      ctx.translate(xs[2] + panelW - 26, panelY + 26);
+      ctx.rotate(0.22);
+      ctx.fillStyle = '#cf4436'; ctx.strokeStyle = '#ffdfc4'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.roundRect(-24, -13, 48, 26, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff5e4'; ctx.font = '900 12.5px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('已寻', 0, 5);
+      ctx.restore();
+    }
+
+    // 左右翻页圆钮（纯图标，零文字）
+    [
+      { z: ZONES.cluePrev, dir: -1 },
+      { z: ZONES.clueNext, dir: 1 }
+    ].forEach(({ z, dir }) => {
+      ctx.fillStyle = '#e5cfa6'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(z.x + dir * -4, z.y - 7);
+      ctx.lineTo(z.x + dir * 5, z.y);
+      ctx.lineTo(z.x + dir * -4, z.y + 7);
+      ctx.stroke();
+    });
     ctx.restore();
   }
 
@@ -572,16 +1134,26 @@ window.Changbai2D = window.Changbai2D || {};
     ctx.fillText('歇至次日', lan.x + sway, lan.y + 42);
     ctx.restore();
 
-    // 3. 左侧：爷爷铸铁红砖火炉 + 冒气铜壶
+    // 2.5 木屋梁顶与墙壁实景成长摆件（松塔串、干参束、梅花鹿角、貂皮大氅、铁木雪橇、传奇锦旗）
+    drawCabinCeilingAndWallKeepsakes(ctx, t);
+
+    // 3. 左侧：爷爷铸铁火炉（手账达成 6 印「暖炉传薪」自动升级为镶铜旺炭铜炉！）
+    const isCopperStove = getJournalBonuses().copperStove;
     ctx.save();
     // 烟囱管
-    ctx.fillStyle = '#453e46'; ctx.strokeStyle = INK; ctx.lineWidth = 3.2;
+    ctx.fillStyle = isCopperStove ? '#7c4c2f' : '#453e46'; ctx.strokeStyle = INK; ctx.lineWidth = 3.2;
     ctx.fillRect(62, 132, 26, 46); ctx.strokeRect(62, 132, 26, 46);
-    // 铁炉体
-    ctx.fillStyle = '#3b353e';
+    // 炉体
+    ctx.fillStyle = isCopperStove ? '#693c28' : '#3b353e';
     ctx.beginPath(); ctx.roundRect(38, 174, 106, 106, 12); ctx.fill(); ctx.stroke();
+    if (isCopperStove) {
+      // 镶暖金铜饰边与炉顶铜环
+      ctx.strokeStyle = '#e8b054'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.roundRect(43, 179, 96, 96, 9); ctx.stroke();
+    }
     // 透出跳动橘红火光的炉门格栅
-    ctx.fillStyle = '#ff9838';
+    ctx.fillStyle = isCopperStove ? '#ffad3b' : '#ff9838';
+    ctx.strokeStyle = isCopperStove ? '#f2c15c' : INK;
     ctx.beginPath(); ctx.roundRect(56, 206, 68, 46, 8); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffe57a';
     const fh = 16 + Math.sin(t * 14) * 5;
@@ -755,26 +1327,49 @@ window.Changbai2D = window.Changbai2D || {};
       drawItemGraphic(ctx, ico, wx + ww - 96 + idx * 30, wy + 25, 0.58);
     });
 
-    // 左侧窗边 3 颗议价耐心灯珠
-    for (let i = 0; i < 3; i++) {
-      const py = wy + 64 + i * 24;
+    // 左侧窗边议价耐心灯珠（常规 3 颗，手账 9 印「放山把头」增至 4 颗！）
+    const maxPat = getMaxPatience();
+    const beadGap = maxPat > 3 ? 20 : 24;
+    for (let i = 0; i < maxPat; i++) {
+      const py = wy + 60 + i * beadGap;
       const on = i < state.visitorPatience;
       ctx.fillStyle = on ? '#f5b342' : 'rgba(62, 52, 60, 0.65)';
       ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
-      ctx.beginPath(); ctx.arc(wx + 24, py, 7.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(wx + 24, py, 6.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
 
-    // 6. 右上角：手绘「山村小货架」（2×2 木格直点购买，无长段表单！）
+    // 5.5 窗台珍宝摆件 + 炉顶防风马灯 + 炉前打盹大黄 + 右下角访客手绘线索卡
+    drawCabinForegroundKeepsakes(ctx, t);
+
+    // 6. 右上角：手绘四阶「山村小货架」（2 页 × 2×2 木格直点切换与购买）
     ctx.save();
+    // 顶部双木牌页签（一·二阶 / 三·四阶）
+    ZONES.shelfTabs.forEach(tb => {
+      const active = scene.shelfPage === tb.page;
+      const pageItems = MARKET_ITEMS.filter(m => m.page === tb.page);
+      const hasAffordable = pageItems.some(m => m.once && !isMarketOwned(m.id) && state.coins >= m.price);
+      ctx.fillStyle = active ? '#7c4e32' : '#4a2d1d';
+      ctx.strokeStyle = active ? '#ffd88a' : INK;
+      ctx.lineWidth = active ? 2.4 : 2.0;
+      ctx.beginPath(); ctx.roundRect(tb.x, tb.y, tb.w, tb.h + 4, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = active ? '#fff6e0' : '#c8b29b';
+      ctx.font = '800 11.5px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(tb.label, tb.x + tb.w * 0.5, tb.y + 17);
+      if (!active && hasAffordable) {
+        ctx.fillStyle = '#f2b844';
+        ctx.beginPath(); ctx.arc(tb.x + tb.w - 14, tb.y + 12, 4.2, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+
     ctx.fillStyle = '#5c3925'; ctx.strokeStyle = INK; ctx.lineWidth = 3.4;
     ctx.beginPath(); ctx.roundRect(638, 40, 294, 222, 12); ctx.fill(); ctx.stroke();
 
+    const curPageItems = MARKET_ITEMS.filter(m => m.page === scene.shelfPage);
     ZONES.shelf.forEach((slot, idx) => {
-      const m = MARKET_ITEMS[idx];
-      const owned = (m.id === 'pet_dog' && state.upgrades.dogOwned)
-                 || (m.id === 'crampons' && state.upgrades.crampons)
-                 || (m.id === 'rootPouch' && state.upgrades.rootPouch);
+      const m = curPageItems[idx];
+      if (!m) return;
+      const owned = isMarketOwned(m.id);
       const canBuy = !owned && state.coins >= m.price;
       const hovered = scene.hoverZone === ('shelf_' + m.id);
 
@@ -784,14 +1379,13 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.beginPath(); ctx.roundRect(slot.x, slot.y, slot.w, slot.h, 8); ctx.fill(); ctx.stroke();
 
       // 手绘货品实物
-      drawItemGraphic(ctx, m.iconKey, slot.x + 36, slot.y + 44, 1.15);
+      drawItemGraphic(ctx, m.iconKey, slot.x + 34, slot.y + 46, 1.12);
 
       // 极简名称 + 价牌
-      ctx.fillStyle = '#fff3dd'; ctx.font = '700 13px "PingFang SC", sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText(m.name, slot.x + 66, slot.y + 36);
+      ctx.fillStyle = '#fff3dd'; ctx.font = '700 12.5px "PingFang SC", sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(m.name, slot.x + 62, slot.y + 34);
 
       if (owned) {
-        // 朱砂「已收」圆章
         ctx.save();
         ctx.translate(slot.x + 92, slot.y + 64);
         ctx.rotate(-0.16);
@@ -803,10 +1397,10 @@ window.Changbai2D = window.Changbai2D || {};
       } else {
         ctx.fillStyle = canBuy ? '#ef9d42' : 'rgba(138, 122, 112, 0.55)';
         ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.roundRect(slot.x + 64, slot.y + 52, 56, 24, 10); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(slot.x + 62, slot.y + 52, 58, 24, 10); ctx.fill(); ctx.stroke();
         ctx.fillStyle = canBuy ? '#2b180a' : '#d6c8bc';
-        ctx.font = '800 12px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`${m.price}文`, slot.x + 92, slot.y + 68);
+        ctx.font = '800 11.5px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`${m.price}文`, slot.x + 91, slot.y + 68);
       }
 
       if (m.id === 'tea') {
@@ -814,6 +1408,12 @@ window.Changbai2D = window.Changbai2D || {};
         ctx.beginPath(); ctx.arc(slot.x + 18, slot.y + 18, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fff2d8'; ctx.font = '800 10.5px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(`×${state.teaCount}`, slot.x + 18, slot.y + 22);
+      } else {
+        // 极简阶位小印标（一阶/二阶/三阶/四阶）
+        ctx.fillStyle = 'rgba(38, 22, 14, 0.62)';
+        ctx.beginPath(); ctx.roundRect(slot.x + 6, slot.y + 6, 28, 15, 5); ctx.fill();
+        ctx.fillStyle = '#f2d9a8'; ctx.font = '700 9.5px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(m.tier, slot.x + 20, slot.y + 17);
       }
     });
     ctx.restore();
@@ -1063,6 +1663,9 @@ window.Changbai2D = window.Changbai2D || {};
       }
     }
 
+    // 12.5 展开的无字手绘寻宝线索图卷轴
+    drawClueOverlay(ctx, t);
+
     // 13. 围炉猫冬歇至次日暖夜过渡幕
     if (scene.restFade > 0.01) {
       ctx.fillStyle = `rgba(26, 20, 38, ${scene.restFade * 0.88})`;
@@ -1083,6 +1686,7 @@ window.Changbai2D = window.Changbai2D || {};
     }
     if (scene.visitorBounce > 0) scene.visitorBounce = Math.max(0, scene.visitorBounce - dt * 3.5);
     if (scene.abacusAnim > 0) scene.abacusAnim = Math.max(0, scene.abacusAnim - dt * 2.8);
+    if (scene.dogHappyTimer > 0) scene.dogHappyTimer = Math.max(0, scene.dogHappyTimer - dt);
     if (scene.dealStampPop > 0) scene.dealStampPop = Math.max(0, scene.dealStampPop - dt * 4.0);
     if (scene.ladderPop > 0) scene.ladderPop = Math.max(0, scene.ladderPop - dt * 4.5);
     if (scene.boardSealPop > 0) scene.boardSealPop = Math.max(0, scene.boardSealPop - dt * 3.5);
@@ -1241,9 +1845,7 @@ window.Changbai2D = window.Changbai2D || {};
   function buyMarketItem(id) {
     const item = MARKET_ITEMS.find(m => m.id === id);
     if (!item) return;
-    const owned = (id === 'pet_dog' && state.upgrades.dogOwned)
-               || (id === 'crampons' && state.upgrades.crampons)
-               || (id === 'rootPouch' && state.upgrades.rootPouch);
+    const owned = isMarketOwned(id);
     if (owned || state.coins < item.price) {
       if (!owned) showToast(`铜钱不足（需 ${item.price} 文）`);
       return;
@@ -1251,10 +1853,12 @@ window.Changbai2D = window.Changbai2D || {};
     state.coins -= item.price;
     Audio.playCoinClink();
 
-    const slot = ZONES.shelf.find(s => s.id === id);
+    const curPageItems = MARKET_ITEMS.filter(m => m.page === scene.shelfPage);
+    const slotIdx = curPageItems.findIndex(m => m.id === id);
+    const slot = slotIdx >= 0 ? ZONES.shelf[slotIdx] : null;
     if (slot) {
-      for (let k = 0; k < 12; k++) {
-        spawnCabinParticle(slot.x + 66, slot.y + 46, (Math.random() - 0.5) * 120, -40 - Math.random() * 80, 4.5, '#ffe48a', 0.65, 'spark', 120);
+      for (let k = 0; k < 14; k++) {
+        spawnCabinParticle(slot.x + 66, slot.y + 46, (Math.random() - 0.5) * 130, -40 - Math.random() * 85, 4.5, '#ffe48a', 0.65, 'spark', 120);
       }
     }
 
@@ -1263,15 +1867,28 @@ window.Changbai2D = window.Changbai2D || {};
       showToast('购入热姜茶 +1 壶');
     } else if (id === 'crampons') {
       state.upgrades.crampons = true;
-      showToast('装备精铁防滑冰爪：冰面稳控、爬坡省力 40%');
+      showToast('一阶·防滑冰爪：冰面不打滑、深雪与爬坡大幅省力');
     } else if (id === 'rootPouch') {
       state.upgrades.rootPouch = true;
-      showToast('装备软皮护须袋：挖参耐碰、全山货售价 +15%');
+      showToast('一阶·护须袋：挖参耐拉翻倍、全山货售价 +15%');
+    } else if (id === 'windLantern') {
+      state.upgrades.windLantern = true;
+      showToast('二阶·防风铜马灯：雪夜照明翻倍、融冰提速、显形荧光秘宝');
     } else if (id === 'pet_dog') {
       state.upgrades.dogOwned = true;
       mountPurchasedDog();
       Audio.playDogBark();
-      showToast('「大黄」入队，出门即刻自动嗅探林中秘宝！');
+      showToast('二阶·「大黄」入队：自动嗅探林中秘宝、夜宝与隐藏冰窟');
+    } else if (id === 'ironSled') {
+      state.upgrades.ironSled = true;
+      showToast('三阶·铁木重雪橇：绑梯满载零减速、滑道极速 +35%');
+    } else if (id === 'furCoat') {
+      state.upgrades.furCoat = true;
+      showToast('三阶·貂皮暖大氅：高海拔与雪夜抗寒 +55%、精力回血加快');
+    } else if (id === 'compass') {
+      state.upgrades.compass = true;
+      if (Audio.playNightChime) Audio.playNightChime();
+      showToast('四阶·老山客铜罗盘：随身铜针直指全山珍宝与雪夜秘宝');
     }
     syncCabinTopBadges();
     renderToolDock();
@@ -1287,11 +1904,12 @@ window.Changbai2D = window.Changbai2D || {};
 
   function performRestNextDay() {
     state.day++;
-    state.visitorPatience = 3;
+    state.visitorPatience = getMaxPatience();
     state.trayUids = [];
     state.boardUid = null;
     state.haggleStep = 0;
     scene.polishProgress = 0;
+    scene.clueOpen = false;
     if (state.birchState === 'harvested') state.birchState = 'intact';
     if (worldApi && worldApi.onAdvanceDay) worldApi.onAdvanceDay(state.birchState);
     syncCabinTopBadges();
@@ -1357,6 +1975,7 @@ window.Changbai2D = window.Changbai2D || {};
           if (moved && scene.dragUid === uid) {
             const pt = clientToCabinXY(ev.clientX, ev.clientY);
             scene.dragUid = null;
+    scene.clueOpen = false;
             scene.dragOverCanvas = false;
             if (pt.inside && pt.y > 260) {
               if (pt.x < 350) putOnBoard(uid);
@@ -1394,6 +2013,44 @@ window.Changbai2D = window.Changbai2D || {};
       const pt = clientToCabinXY(e.clientX, e.clientY);
       const x = pt.x, y = pt.y;
 
+      // 0) 若正在翻看无字手绘线索图，优先处理翻页与合上
+      if (scene.clueOpen) {
+        if (Math.hypot(x - ZONES.cluePrev.x, y - ZONES.cluePrev.y) < ZONES.cluePrev.r + 6) {
+          scene.clueIdx = (scene.clueIdx + CLUE_SKETCHES.length - 1) % CLUE_SKETCHES.length;
+          Audio.playDigBrush(0.8);
+          return;
+        }
+        if (Math.hypot(x - ZONES.clueNext.x, y - ZONES.clueNext.y) < ZONES.clueNext.r + 6) {
+          scene.clueIdx = (scene.clueIdx + 1) % CLUE_SKETCHES.length;
+          Audio.playDigBrush(0.8);
+          return;
+        }
+        if (Math.hypot(x - ZONES.clueClose.x, y - ZONES.clueClose.y) < ZONES.clueClose.r + 6 || !hitRect(x, y, ZONES.clueBox)) {
+          scene.clueOpen = false;
+          Audio.playDigBrush(0.7);
+          return;
+        }
+        return;
+      }
+
+      // 0.4) 点击窗台右下角访客手绘线索卡展开大图
+      if (hitRect(x, y, ZONES.clueCard)) {
+        scene.clueIdx = getTodayClueIndex();
+        scene.clueOpen = true;
+        Audio.playDigBrush(0.85);
+        return;
+      }
+
+      // 0.6) 点击炉前暖毯打盹的大黄：开心摇尾汪一声！
+      if (state.upgrades.dogOwned && hitRect(x, y, ZONES.stoveDog)) {
+        scene.dogHappyTimer = 1.8;
+        Audio.playDogBark();
+        for (let k = 0; k < 8; k++) {
+          spawnCabinParticle(64 + (Math.random() - 0.5) * 32, 248, (Math.random() - 0.5) * 60, -40 - Math.random() * 45, 4.2, '#ffd87a', 0.65, 'spark', 90);
+        }
+        return;
+      }
+
       // 1) 猫冬歇息月牙灯笼
       if (Math.hypot(x - ZONES.lantern.x, y - ZONES.lantern.y) < ZONES.lantern.r) {
         startRestTransition();
@@ -1408,10 +2065,20 @@ window.Changbai2D = window.Changbai2D || {};
         return;
       }
 
+      // 2.8) 货架四阶页签切换
+      for (let i = 0; i < ZONES.shelfTabs.length; i++) {
+        if (hitRect(x, y, ZONES.shelfTabs[i])) {
+          scene.shelfPage = ZONES.shelfTabs[i].page;
+          Audio.playFootstep('wood');
+          return;
+        }
+      }
+
       // 3) 货架实物购买
+      const pageItemsClick = MARKET_ITEMS.filter(m => m.page === scene.shelfPage);
       for (let i = 0; i < ZONES.shelf.length; i++) {
-        if (hitRect(x, y, ZONES.shelf[i])) {
-          buyMarketItem(ZONES.shelf[i].id);
+        if (pageItemsClick[i] && hitRect(x, y, ZONES.shelf[i])) {
+          buyMarketItem(pageItemsClick[i].id);
           return;
         }
       }
@@ -1591,7 +2258,11 @@ window.Changbai2D = window.Changbai2D || {};
     state.upgrades = {
       crampons: !!(saved.upgrades && saved.upgrades.crampons),
       rootPouch: !!(saved.upgrades && saved.upgrades.rootPouch),
-      dogOwned: !!(saved.upgrades && saved.upgrades.dogOwned)
+      windLantern: !!(saved.upgrades && saved.upgrades.windLantern),
+      dogOwned: !!(saved.upgrades && saved.upgrades.dogOwned),
+      ironSled: !!(saved.upgrades && saved.upgrades.ironSled),
+      furCoat: !!(saved.upgrades && saved.upgrades.furCoat),
+      compass: !!(saved.upgrades && saved.upgrades.compass)
     };
     state.birchState = saved.birchState || 'intact';
     state.visitorPatience = typeof saved.visitorPatience === 'number' ? saved.visitorPatience : 3;
@@ -1628,13 +2299,13 @@ window.Changbai2D = window.Changbai2D || {};
     state.equippedTool = 'stick';
     state.ladderLoaded = false;
     state.teaCount = 1;
-    state.upgrades = { crampons: false, rootPouch: false, dogOwned: false };
+    state.upgrades = { crampons: false, rootPouch: false, windLantern: false, dogOwned: false, ironSled: false, furCoat: false, compass: false };
     state.birchState = 'intact';
     state.bag = [];
     state.trayUids = [];
     state.boardUid = null;
     state.haggleStep = 0;
-    state.visitorPatience = 3;
+    state.visitorPatience = getMaxPatience();
     uidSeq = 1;
     if (worldApi && worldApi.setSledHeavy) worldApi.setSledHeavy(false);
     if (NS.PetSlot) NS.PetSlot.unmountPet();
@@ -1654,6 +2325,9 @@ window.Changbai2D = window.Changbai2D || {};
     closeCabin,
     showToast,
     isBlockingWorld,
+    buyMarketItem,
+    setShelfPage: (p) => { scene.shelfPage = p ? 1 : 0; },
+    setClueOpen: (open, idx) => { scene.clueOpen = !!open; if (typeof idx === 'number') scene.clueIdx = idx % CLUE_SKETCHES.length; },
     exportState,
     importState,
     resetState,

@@ -15,70 +15,216 @@ window.Changbai2D = window.Changbai2D || {};
     }
   }
 
+  // 复用雪地/冰面随机微粒噪声生成辅助（彻底弃用生硬周期正弦调制，还原真实长白山踩雪咯吱与冰面清脆质感！）
   function playFootstep(surface) {
     if (!audioCtx || audioCtx.state !== 'running') return;
     const now = audioCtx.currentTime;
+    const sr = audioCtx.sampleRate;
 
+    // 1) 火山玄武岩石阶：干脆极短砾石轻叩（收弱低频振荡，避免“咚咚”闷鼓感）
     if (surface === 'stone') {
-      // 踩上火山玄武岩石阶的清脆叩石声
       const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const gOsc = audioCtx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(340 + Math.random() * 65, now);
-      osc.frequency.exponentialRampToValueAtTime(145, now + 0.055);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.075, now + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(gain).connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.065);
+      const f0 = 420 + Math.random() * 75;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(195, now + 0.026);
+      gOsc.gain.setValueAtTime(0.0005, now);
+      gOsc.gain.linearRampToValueAtTime(0.032, now + 0.003);
+      gOsc.gain.exponentialRampToValueAtTime(0.0005, now + 0.030);
+      osc.connect(gOsc).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.034);
+
+      const nLen = Math.floor(sr * 0.036);
+      const buf = audioCtx.createBuffer(1, nLen, sr);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < nLen; i++) {
+        const u = i / nLen;
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - u, 2.8);
+      }
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = 1950 + Math.random() * 450; bp.Q.value = 1.1;
+      const gN = audioCtx.createGain();
+      gN.gain.setValueAtTime(0.042, now);
+      gN.gain.exponentialRampToValueAtTime(0.0005, now + 0.036);
+      src.connect(bp).connect(gN).connect(audioCtx.destination);
+      src.start(now);
       return;
     }
 
+    // 2) 圆木桥 / 木栈道 / 天池观景木台 / 悬崖木梯：温润空腔木板轻叩
     if (surface === 'wood') {
-      // 踩上圆木桥/木阶的温润叩木声
       const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const g1 = audioCtx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(165 + Math.random() * 25, now);
-      osc.frequency.exponentialRampToValueAtTime(72, now + 0.075);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.085, now + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.connect(gain).connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.09);
+      const f0 = 138 + Math.random() * 24;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(64, now + 0.072);
+      g1.gain.setValueAtTime(0.0005, now);
+      g1.gain.linearRampToValueAtTime(0.088, now + 0.005);
+      g1.gain.exponentialRampToValueAtTime(0.0005, now + 0.078);
+      osc.connect(g1).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.085);
+
+      const tap = audioCtx.createOscillator();
+      const g2 = audioCtx.createGain();
+      tap.type = 'sine';
+      tap.frequency.setValueAtTime(520 + Math.random() * 90, now);
+      tap.frequency.exponentialRampToValueAtTime(240, now + 0.025);
+      g2.gain.setValueAtTime(0.0005, now);
+      g2.gain.linearRampToValueAtTime(0.032, now + 0.003);
+      g2.gain.exponentialRampToValueAtTime(0.0005, now + 0.028);
+      tap.connect(g2).connect(audioCtx.destination);
+      tap.start(now); tap.stop(now + 0.032);
       return;
     }
 
-    const isIce = surface === 'ice';
-    const isHeavy = surface === 'heavySnow';
-    const dur = isIce ? 0.065 : (isHeavy ? 0.13 : 0.095);
+    // 3) 冻湖冰面（裸冰 'ice' / 防滑冰爪 'iceCrampons'）：纯滤波物理冲击与冰晶微擦合成，彻底摒弃发怪电子正弦扫频！
+    if (surface === 'ice' || surface === 'iceCrampons') {
+      const hasSpikes = surface === 'iceCrampons';
 
-    const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) {
-      const t = i / data.length;
-      const grain = Math.sin(t * (isIce ? 85 : 42)) * 0.32 + 0.68;
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, isIce ? 2.4 : 1.5) * grain;
+      // (a) 干脆硬冰鞋底触冰瞬态（18ms 短促带通冲击噪声，零音调嗡鸣与激光扫频！）
+      const tapLen = Math.floor(sr * 0.020);
+      const tapBuf = audioCtx.createBuffer(1, tapLen, sr);
+      const td = tapBuf.getChannelData(0);
+      for (let i = 0; i < tapLen; i++) {
+        const u = i / tapLen;
+        const attack = Math.min(1, u / 0.08);
+        td[i] = (Math.random() * 2 - 1) * attack * Math.pow(1 - u, 3.4);
+      }
+      const tapSrc = audioCtx.createBufferSource(); tapSrc.buffer = tapBuf;
+      const tapBp = audioCtx.createBiquadFilter(); tapBp.type = 'bandpass';
+      tapBp.frequency.value = (hasSpikes ? 1750 : 1280) + Math.random() * 340;
+      tapBp.Q.value = 1.35;
+      const gTap = audioCtx.createGain();
+      gTap.gain.setValueAtTime(hasSpikes ? 0.062 : 0.056, now);
+      gTap.gain.exponentialRampToValueAtTime(0.0005, now + 0.020);
+      tapSrc.connect(tapBp).connect(gTap).connect(audioCtx.destination);
+      tapSrc.start(now);
+
+      if (hasSpikes) {
+        // (b) 精铁冰爪咬入冰面的三连细碎晶脆“咔擦”声（无纯音哔声）
+        [0, 0.011, 0.024].forEach((off, idx) => {
+          const cLen = Math.floor(sr * 0.022);
+          const buf = audioCtx.createBuffer(1, cLen, sr);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < cLen; i++) {
+            const u = i / cLen;
+            const spark = Math.random() < 0.22 ? 1.55 : 0.55;
+            d[i] = (Math.random() * 2 - 1) * spark * Math.pow(1 - u, 3.0);
+          }
+          const src = audioCtx.createBufferSource(); src.buffer = buf;
+          const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
+          bp.frequency.value = 3400 + idx * 680 + Math.random() * 520;
+          bp.Q.value = 1.6;
+          const g = audioCtx.createGain();
+          const pk = idx === 0 ? 0.054 : (idx === 1 ? 0.044 : 0.032);
+          g.gain.setValueAtTime(pk, now + off);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + off + 0.022);
+          src.connect(bp).connect(g).connect(audioCtx.destination);
+          src.start(now + off);
+        });
+      } else {
+        // (b) 裸冰面棉靴轻擦滑移的丝滑霜面细沙声（高频柔滑，无刺耳尖啸）
+        const scLen = Math.floor(sr * 0.056);
+        const buf = audioCtx.createBuffer(1, scLen, sr);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < scLen; i++) {
+          const u = i / scLen;
+          const env = Math.sin(Math.min(1, u / 0.20) * Math.PI * 0.5) * Math.pow(1 - u, 1.85);
+          d[i] = (Math.random() * 2 - 1) * env;
+        }
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
+        bp.frequency.value = 3850 + Math.random() * 820;
+        bp.Q.value = 0.95;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.028, now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.060);
+        src.connect(bp).connect(g).connect(audioCtx.destination);
+        src.start(now + 0.005);
+      }
+      return;
     }
-    const src = audioCtx.createBufferSource();
-    src.buffer = buf;
 
-    const filter = audioCtx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = isIce
-      ? 2600 + Math.random() * 450
-      : (isHeavy ? 880 + Math.random() * 200 : 1380 + Math.random() * 260);
-    filter.Q.value = isIce ? 2.8 : 1.4;
+    // 4) 雪地脚步声（压实雪道 'crispSnow' / 干爽冬雪 'snow' / 没膝深雪 'heavySnow' / 薄雪覆冰 'iceSnow'）
+    const isHeavy = surface === 'heavySnow';
+    const isCrisp = surface === 'crispSnow';
+    const isIceSnow = surface === 'iceSnow';
+    const dur = isHeavy ? 0.155 : (isCrisp ? 0.095 : (isIceSnow ? 0.095 : 0.120));
+    const nLen = Math.floor(sr * dur);
 
-    const gain = audioCtx.createGain();
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(isHeavy ? 0.085 : 0.058, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    // (a) 极轻柔压雪蓬松垫底（低增益、绝无“咚咚咚”闷鼓感！）
+    const thumpBuf = audioCtx.createBuffer(1, nLen, sr);
+    const td = thumpBuf.getChannelData(0);
+    let lpState = 0;
+    for (let i = 0; i < nLen; i++) {
+      const u = i / nLen;
+      const white = Math.random() * 2 - 1;
+      lpState = lpState * 0.84 + white * 0.16;
+      const env = Math.sin(Math.min(1, u / 0.24) * Math.PI * 0.5) * Math.pow(1 - u, isHeavy ? 1.6 : 2.3);
+      td[i] = lpState * env;
+    }
+    const thumpSrc = audioCtx.createBufferSource(); thumpSrc.buffer = thumpBuf;
+    const thumpFlt = audioCtx.createBiquadFilter(); thumpFlt.type = 'lowpass';
+    thumpFlt.frequency.value = isHeavy ? 280 + Math.random() * 50 : 380 + Math.random() * 70;
+    const gThump = audioCtx.createGain();
+    const thumpGain = isHeavy ? 0.13 : (isCrisp ? 0.045 : 0.075);
+    gThump.gain.setValueAtTime(thumpGain, now);
+    gThump.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    thumpSrc.connect(thumpFlt).connect(gThump).connect(audioCtx.destination);
+    thumpSrc.start(now);
 
-    src.connect(filter).connect(gain).connect(audioCtx.destination);
-    src.start(now);
+    // (b) 干爽东北粉雪 / 压实雪道两段式随机冰晶微粒咯吱声（主角音色）
+    const crunchBuf = audioCtx.createBuffer(1, nLen, sr);
+    const cd = crunchBuf.getChannelData(0);
+    let grainHold = 0;
+    let grainDecay = 0;
+    for (let i = 0; i < nLen; i++) {
+      const u = i / nLen;
+      const heel = Math.exp(-Math.pow((u - 0.18) / 0.14, 2)) * 0.72;
+      const toe = Math.exp(-Math.pow((u - 0.58) / (isHeavy ? 0.24 : (isCrisp ? 0.16 : 0.19)), 2)) * 1.0;
+      const macroEnv = Math.min(1.0, heel + toe) * Math.pow(1 - u, 0.72);
+      if (Math.random() < (isHeavy ? 0.055 : (isCrisp ? 0.092 : 0.075))) {
+        grainHold = (Math.random() * 2 - 1) * (0.65 + Math.random() * 0.55);
+        grainDecay = isCrisp ? 0.76 : 0.82;
+      } else {
+        grainHold *= grainDecay;
+      }
+      const finePowder = (Math.random() * 2 - 1) * (isCrisp ? 0.40 : 0.34);
+      cd[i] = (grainHold * 0.78 + finePowder) * macroEnv;
+    }
+    const crunchSrc = audioCtx.createBufferSource(); crunchSrc.buffer = crunchBuf;
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass';
+    hp.frequency.value = isHeavy ? 640 + Math.random() * 140 : (isCrisp ? 1280 + Math.random() * 280 : 960 + Math.random() * 220);
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.value = isHeavy ? 2250 + Math.random() * 320 : (isCrisp ? 4100 + Math.random() * 620 : 3250 + Math.random() * 520);
+    lp.Q.value = 0.7;
+    const gCrunch = audioCtx.createGain();
+    gCrunch.gain.setValueAtTime(0.001, now);
+    gCrunch.gain.linearRampToValueAtTime(isHeavy ? 0.082 : (isCrisp ? 0.064 : (isIceSnow ? 0.058 : 0.072)), now + 0.012);
+    gCrunch.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+    crunchSrc.connect(hp).connect(lp).connect(gCrunch).connect(audioCtx.destination);
+    crunchSrc.start(now);
+
+    // (c) 薄雪覆冰 ('iceSnow')：薄粉雪声下叠加极轻干脆硬冰触底噪声（无电子音调）
+    if (isIceSnow) {
+      const iLen = Math.floor(sr * 0.016);
+      const iBuf = audioCtx.createBuffer(1, iLen, sr);
+      const id = iBuf.getChannelData(0);
+      for (let i = 0; i < iLen; i++) {
+        id[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / iLen, 3.2);
+      }
+      const iSrc = audioCtx.createBufferSource(); iSrc.buffer = iBuf;
+      const iBp = audioCtx.createBiquadFilter(); iBp.type = 'bandpass';
+      iBp.frequency.value = 1650 + Math.random() * 350; iBp.Q.value = 1.4;
+      const gTap = audioCtx.createGain();
+      gTap.gain.setValueAtTime(0.036, now + 0.006);
+      gTap.gain.exponentialRampToValueAtTime(0.0005, now + 0.022);
+      iSrc.connect(iBp).connect(gTap).connect(audioCtx.destination);
+      iSrc.start(now + 0.006);
+    }
   }
 
   function playStickTap(resonance) {
@@ -604,6 +750,65 @@ window.Changbai2D = window.Changbai2D || {};
     wn.wfFilter.frequency.setTargetAtTime(340 + k * 420, now, 0.18);
   }
 
+
+  // 清脆长白雪雀双音鸣叫（生态指引音效）
+  function playBirdChirp() {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    [0, 0.11].forEach((off, idx) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      const f0 = idx === 0 ? 2250 : 2580;
+      osc.frequency.setValueAtTime(f0, now + off);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 1.32, now + off + 0.045);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 0.96, now + off + 0.09);
+      g.gain.setValueAtTime(0.0001, now + off);
+      g.gain.linearRampToValueAtTime(0.055, now + off + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.095);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + off);
+      osc.stop(now + off + 0.10);
+    });
+  }
+
+  // 提灯暖光融冰的温润水滴轻响
+  function playIceMelt(progress = 0.5) {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'triangle';
+    const baseF = 780 + progress * 480;
+    osc.frequency.setValueAtTime(baseF, now);
+    osc.frequency.exponentialRampToValueAtTime(baseF * 1.24, now + 0.075);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.042, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+
+
+  // 雪夜荧光秘宝 / 铜罗盘空灵晶铃音
+  function playNightChime() {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    [880, 1318.5, 1760].forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+      g.gain.setValueAtTime(0.0001, now + idx * 0.055);
+      g.gain.linearRampToValueAtTime(0.048 / (1 + idx * 0.25), now + idx * 0.055 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.36);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + idx * 0.055);
+      osc.stop(now + idx * 0.055 + 0.38);
+    });
+  }
+
   NS.Audio = {
     ensure,
     playFootstep,
@@ -625,6 +830,9 @@ window.Changbai2D = window.Changbai2D || {};
     playMetalPing,
     playLeverCreak,
     playIceCrack,
-    setWaterfallAudio
+    setWaterfallAudio,
+    playBirdChirp,
+    playIceMelt,
+    playNightChime
   };
 })(window.Changbai2D);

@@ -9,6 +9,7 @@ window.Changbai2D = window.Changbai2D || {};
   const Scenes = NS.Scenes;
   const SnowPhysics = NS.SnowPhysics;
   const Harvest = NS.Harvest;
+  const Ecology = NS.Ecology;
 
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -275,7 +276,7 @@ window.Changbai2D = window.Changbai2D || {};
         const ap = def.alcovePos;
         addProp('prop', Sprites.overlookCairn, ap.x, ap.y, { scale: 1.04, contactRx: 28, contactRy: 10, collideR: 16 });
         addProp('prop', Sprites.pumicePillars[0], ap.x + 108, ap.y - 26, { scale: 1.12, contactRx: 44, contactRy: 16, collideR: 28, isPillar: true, foregroundFade: true });
-        addProp('prop', Sprites.basaltScrees[0], ap.x - 86, ap.y - 28, { scale: 0.98, contactRx: 46, contactRy: 14, collideR: 22, buryable: true, buryRadius: 44 });
+        addProp('prop', Sprites.basaltScrees[0], ap.x - 196, ap.y + 38, { scale: 0.96, contactRx: 46, contactRy: 14, collideR: 22, buryable: true, buryRadius: 44 });
       }
       // 悬空裂谷桥畔观峡敖包 + 南崖望谷敖包
       addProp('prop', Sprites.overlookCairn, 1955, def.midCliffY(1955) - 46, { scale: 0.96, contactRx: 26, contactRy: 10, collideR: 15 });
@@ -386,6 +387,7 @@ window.Changbai2D = window.Changbai2D || {};
     });
 
     const snowField = SnowPhysics.createSnowField(def, staticProps);
+    const ecology = Ecology ? Ecology.createSceneEcology(def) : null;
 
     function resetTracks() {
       trCtx.save();
@@ -410,6 +412,7 @@ window.Changbai2D = window.Changbai2D || {};
       droppedItems,
       driftItems: [],
       driftSpawnTimer: 1.4,
+      ecology,
       cabinProp,
       dugoutProp,
       heroBirchProp,
@@ -540,6 +543,7 @@ window.Changbai2D = window.Changbai2D || {};
     player.vx = 0; player.vy = 0;
     resetSledBehindPlayer(-62, 16);
     curScene.markVisited(player.x, player.y, 205);
+    if (playerRig && playerRig.snapToPlayer) playerRig.snapToPlayer(player);
     cam.x = player.x; cam.y = player.y - 24;
     const cl = clampCamera(cam.x, cam.y);
     cam.x = cl.x; cam.y = cl.y;
@@ -577,7 +581,8 @@ window.Changbai2D = window.Changbai2D || {};
     sledRide.chute = chute;
     sledRide.crossToValley = crossToValley;
     sledRide.dist = 0;
-    sledRide.speed = crossToValley ? 260 : 340;
+    const sledBoost = getUpgrades().ironSled ? 1.35 : 1.0;
+    sledRide.speed = (crossToValley ? 260 : 340) * sledBoost;
     sledRide.sprayTimer = 0;
     const s0 = Scenes.sampleChuteAtDist(chute, 0);
     player.x = s0.x; player.y = s0.y;
@@ -598,7 +603,11 @@ window.Changbai2D = window.Changbai2D || {};
     Audio.setSledGlideAudio(false, 0);
 
     if (shouldCross) {
-      switchScene('valley', sceneDefs.valley.landingChute.start, true, '穿雪雾速降 · 冲回山脚爷爷木屋');
+      if (chuteId === 'canyonToLake') {
+        switchScene('lake', sceneDefs.lake.fromCanyonSpawn, false, '穿熔岩雪槽 · 速降长白冰瀑温泉谷');
+      } else {
+        switchScene('valley', sceneDefs.valley.landingChute.start, true, '穿雪雾速降 · 冲回山脚爷爷木屋');
+      }
       return;
     }
 
@@ -611,6 +620,7 @@ window.Changbai2D = window.Changbai2D || {};
       });
     }
     resetSledBehindPlayer(-tx * 72, -ty * 72);
+    if (playerRig && playerRig.snapToPlayer) playerRig.snapToPlayer(player);
     player.vx = tx * 80; player.vy = ty * 80;
     if (NS.Gameplay) {
       NS.Gameplay.showToast(chuteId === 'valleyWestSlide' ? '滑进下阶红松深谷！' : '俯冲滑回爷爷木屋前院！');
@@ -633,9 +643,72 @@ window.Changbai2D = window.Changbai2D || {};
     return false;
   }
 
-  function stampBootOrTrench(x, y, prevX, prevY, angle, heavy, depth) {
-    if (isPointInObstacle(x, y, 1) || depth < 0.20) return;
+  function isPointOnWood(x, y) {
+    if (!curScene || !curScene.def) return false;
+    if (curScene.def.overlookDeck) {
+      const dk = curScene.def.overlookDeck;
+      if (Math.abs(x - dk.x) <= dk.w * 0.5 + 4 && Math.abs(y - dk.y) <= dk.h * 0.5 + 4) return true;
+    }
+    if (curScene.def.stairFlights) {
+      const fls = curScene.def.stairFlights;
+      for (let fi = 0; fi < fls.length; fi++) {
+        const fl = fls[fi];
+        if (fl.style === 'stone') continue;
+        const hitR = fl.treadW * 0.5 + 4;
+        for (let si = 0; si < fl.steps.length; si++) {
+          const st = fl.steps[si];
+          if (Math.hypot(x - st.x, y - st.y) < hitR) return true;
+        }
+      }
+    }
+    if (Ecology && curScene.ecology && curScene.ecology.shortcuts) {
+      const shs = curScene.ecology.shortcuts;
+      for (let si = 0; si < shs.length; si++) {
+        const sh = shs[si];
+        if (Ecology.isUnlocked(sh.unlockKey) && Math.abs(x - sh.x) < 38 && y >= sh.topY - 6 && y <= sh.botY + 6) return true;
+      }
+    }
+    return false;
+  }
+
+  function stampBootOrTrench(x, y, prevX, prevY, angle, heavy, depth, hasCrampons) {
+    if (isPointInObstacle(x, y, 1) || isPointOnWood(x, y)) return;
+    const onIceHere = !!(curScene.def.isOnIce && curScene.def.isOnIce(x, y));
     const tc = curScene.trCtx;
+
+    if (onIceHere) {
+      const cover = weather.lakeSnowCover;
+      tc.save();
+      tc.translate(x, y); tc.rotate(angle);
+      if (cover < 0.36) {
+        // 镜面裸冰：彻底告别违和深雪坑！冰爪留 3 枚清脆霜白细钉印，普通棉靴仅留极淡薄霜擦痕
+        if (hasCrampons) {
+          tc.fillStyle = 'rgba(42, 102, 152, 0.36)';
+          [[-2.6, -2.0], [2.4, -1.6], [0.2, 2.2]].forEach(([px, py]) => {
+            tc.beginPath(); tc.arc(px + 0.6, py + 0.7, 1.35, 0, Math.PI * 2); tc.fill();
+          });
+          tc.fillStyle = 'rgba(246, 254, 255, 0.82)';
+          [[-2.6, -2.0], [2.4, -1.6], [0.2, 2.2]].forEach(([px, py]) => {
+            tc.beginPath(); tc.arc(px, py, 1.15, 0, Math.PI * 2); tc.fill();
+          });
+        } else {
+          tc.fillStyle = 'rgba(244, 253, 255, 0.22)';
+          tc.beginPath(); tc.ellipse(0, 0, 4.2, 2.2, 0, 0, Math.PI * 2); tc.fill();
+        }
+      } else {
+        // 覆雪冻湖：干爽浅薄浮雪脚印（露出下方冰青底色，无厚雪堤）
+        const k = Math.min(1, (cover - 0.36) / 0.50);
+        tc.fillStyle = `rgba(74, 142, 194, ${(0.24 + k * 0.24).toFixed(3)})`;
+        tc.beginPath(); tc.ellipse(0, 0, 5.4, 3.3, 0, 0, Math.PI * 2); tc.fill();
+        tc.strokeStyle = `rgba(246, 253, 255, ${(0.28 + k * 0.22).toFixed(3)})`;
+        tc.lineWidth = 1.1;
+        tc.stroke();
+      }
+      tc.restore();
+      return;
+    }
+
+    if (depth < 0.20) return;
     if (depth > 0.54) {
       const w = 13 + (depth - 0.54) * 18;
       tc.save();
@@ -662,8 +735,37 @@ window.Changbai2D = window.Changbai2D || {};
 
   function stampSledTrack(x1, y1, x2, y2, heavy, depth) {
     const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5;
-    if (isPointInObstacle(mx, my, 2) || depth < 0.18) return;
+    if (isPointInObstacle(mx, my, 2) || isPointOnWood(mx, my)) return;
+    const onIceHere = !!(curScene.def.isOnIce && curScene.def.isOnIce(mx, my));
     const tc = curScene.trCtx;
+
+    if (onIceHere) {
+      const cover = weather.lakeSnowCover;
+      tc.save();
+      tc.lineCap = 'round';
+      if (cover < 0.42) {
+        // 冻湖裸冰：纤细晶莹的雪橇冰刃滑痕（1.4px 霜白细划痕 + 极淡冰蓝微影，彻底告别大白毛虫雪沟！）
+        tc.strokeStyle = 'rgba(42, 102, 152, 0.20)';
+        tc.lineWidth = heavy ? 2.0 : 1.5;
+        tc.beginPath(); tc.moveTo(x1 + 0.8, y1 + 1.0); tc.lineTo(x2 + 0.8, y2 + 1.0); tc.stroke();
+        tc.strokeStyle = heavy ? 'rgba(246, 254, 255, 0.68)' : 'rgba(242, 252, 255, 0.54)';
+        tc.lineWidth = heavy ? 1.65 : 1.25;
+        tc.beginPath(); tc.moveTo(x1, y1); tc.lineTo(x2, y2); tc.stroke();
+      } else {
+        // 覆雪冻湖：利落浅薄浮雪双轨（露出冰面淡青底色 + 柔薄霜缘）
+        const k = Math.min(1, (cover - 0.42) / 0.52);
+        tc.strokeStyle = `rgba(248, 253, 255, ${(0.24 + k * 0.26).toFixed(3)})`;
+        tc.lineWidth = 3.8 + k * 2.2;
+        tc.beginPath(); tc.moveTo(x1 + 0.8, y1 + 1.0); tc.lineTo(x2 + 0.8, y2 + 1.0); tc.stroke();
+        tc.strokeStyle = `rgba(68, 138, 192, ${(0.28 + k * 0.24).toFixed(3)})`;
+        tc.lineWidth = 2.0 + k * 1.4;
+        tc.beginPath(); tc.moveTo(x1, y1); tc.lineTo(x2, y2); tc.stroke();
+      }
+      tc.restore();
+      return;
+    }
+
+    if (depth < 0.18) return;
     const w = (heavy ? 8.2 : 5.0) * (0.75 + depth * 0.65);
     tc.save();
     tc.lineCap = 'round';
@@ -715,7 +817,8 @@ window.Changbai2D = window.Changbai2D || {};
   }
 
   function stampDogPaw(x, y, angle) {
-    if (isPointInObstacle(x, y, 1)) return;
+    if (isPointInObstacle(x, y, 1) || isPointOnWood(x, y)) return;
+    if (curScene.def.isOnIce && curScene.def.isOnIce(x, y) && weather.lakeSnowCover < 0.38) return;
     const tc = curScene.trCtx;
     tc.save();
     tc.translate(x, y); tc.rotate(angle);
@@ -730,6 +833,47 @@ window.Changbai2D = window.Changbai2D || {};
   }
 
   let refillTimer = 0;
+
+
+  function stampAnimalTrack(x, y, ang, kind) {
+    if (!curScene || !curScene.trCtx) return;
+    const tc = curScene.trCtx;
+    tc.save();
+    tc.translate(x, y);
+    tc.rotate(ang);
+    tc.fillStyle = 'rgba(122, 156, 198, 0.58)';
+    if (kind === 'hare') {
+      tc.beginPath();
+      tc.ellipse(5, -4, 3.8, 2.0, 0.15, 0, Math.PI * 2);
+      tc.ellipse(5,  4, 3.8, 2.0, -0.15, 0, Math.PI * 2);
+      tc.ellipse(-4, -1.5, 2.2, 1.6, 0, 0, Math.PI * 2);
+      tc.ellipse(-7,  1.5, 2.2, 1.6, 0, 0, Math.PI * 2);
+      tc.fill();
+    } else {
+      tc.beginPath();
+      tc.ellipse(3, -3, 2.6, 1.8, 0, 0, Math.PI * 2);
+      tc.ellipse(-3, 3, 2.6, 1.8, 0, 0, Math.PI * 2);
+      tc.fill();
+    }
+    tc.restore();
+  }
+
+  function getUpgrades() {
+    return (NS.Gameplay && NS.Gameplay.state && NS.Gameplay.state.upgrades) ? NS.Gameplay.state.upgrades : {};
+  }
+  function getJournalBonuses() {
+    if (NS.Journal && NS.Journal.getMilestoneBonuses) return NS.Journal.getMilestoneBonuses();
+    return { staminaRegenMul: 1.0, lanternRangeMul: 1.0, meltSpeedMul: 1.0, speedMul: 1.0, coldResistMul: 1.0, isLegend: false };
+  }
+
+  function getEcologyHooks() {
+    return {
+      stampAnimalTrack,
+      revealFog: (x, y, r) => { if (curScene) curScene.markVisited(x, y, r); },
+      requestSave: () => requestAutoSave(),
+      switchScene: (tgt, sp, land, txt) => switchScene(tgt, sp, land, txt)
+    };
+  }
 
   function sampleCreekPoint(pts, u) {
     if (!pts || pts.length === 0) return { x: 2112, y: 898 };
@@ -748,20 +892,30 @@ window.Changbai2D = window.Changbai2D || {};
     const pts = scInst && scInst.def && scInst.def.waterfallOutflowPts;
     if (!pts || pts.length < 2) return null;
     const roll = Math.random();
-    const spec = roll < 0.28
+    const iceboxLoot = [
+      { id: 'tianchi_drift_jade', name: '冰封天池原玉', category: 'stone', basePrice: 112, qualityLabel: '冰块盲盒', iconType: 'jade' },
+      { id: 'ancient_coins',      name: '冰封古铜钱串', category: 'stone', basePrice: 118, qualityLabel: '冰块盲盒', iconType: 'antique' },
+      { id: 'lenok_fish',         name: '冻晕细鳞冷水鱼', category: 'fish', basePrice: 112, qualityLabel: '冰块盲盒', iconType: 'fish' }
+    ];
+    const spec = roll < 0.24
       ? {
-          kind: 'jade',
-          item: { id: 'tianchi_drift_jade', name: '天池冲落原玉', category: 'stone', basePrice: 88, qualityLabel: '天池急流冲玉', iconType: 'jade' }
+          kind: 'icebox',
+          item: iceboxLoot[Math.floor(Math.random() * iceboxLoot.length)]
         }
-      : (roll < 0.66
+      : (roll < 0.48
         ? {
-            kind: 'pinecone',
-            item: { id: 'pine_cone', name: '饱满红松塔', category: 'herb', basePrice: 24, qualityLabel: '天池顺流', iconType: 'pinecone' }
+            kind: 'jade',
+            item: { id: 'tianchi_drift_jade', name: '天池冲落原玉', category: 'stone', basePrice: 88, qualityLabel: '天池急流冲玉', iconType: 'jade' }
           }
-        : {
-            kind: 'wood',
-            item: { id: 'birch_wood', name: '山涧浮桦木', category: 'wood', basePrice: 18, qualityLabel: '瀑流冲木', iconType: 'wood' }
-          });
+        : (roll < 0.76
+          ? {
+              kind: 'pinecone',
+              item: { id: 'pine_cone', name: '饱满红松塔', category: 'herb', basePrice: 24, qualityLabel: '天池顺流', iconType: 'pinecone' }
+            }
+          : {
+              kind: 'wood',
+              item: { id: 'birch_wood', name: '山涧浮桦木', category: 'wood', basePrice: 18, qualityLabel: '瀑流冲木', iconType: 'wood' }
+            }));
     const u0 = typeof initialU === 'number' ? initialU : 0.03;
     const pos = sampleCreekPoint(pts, u0);
     const obj = {
@@ -799,7 +953,8 @@ window.Changbai2D = window.Changbai2D || {};
     });
     if (NS.Gameplay) {
       NS.Gameplay.addItemsToBag([Object.assign({}, di.item)]);
-      NS.Gameplay.showToast(`顺水捞获：${di.item.name}`);
+      if (di.kind === 'icebox' && Audio.playIceCrack) Audio.playIceCrack(0.85);
+      NS.Gameplay.showToast(di.kind === 'icebox' ? `震碎天池浮冰盲盒！获 ${di.item.name}` : `顺水捞获：${di.item.name}`);
     }
     return true;
   }
@@ -994,19 +1149,38 @@ window.Changbai2D = window.Changbai2D || {};
     morning: {
       skyHex: [200, 214, 235], shadowVec: [142, 148, 194], overlayRgba: [255, 224, 178, 0.11],
       skyBg: '#c8d6eb', shadowRgb: '142, 148, 194', shadowAlpha: 0.34, overlay: 'rgba(255, 224, 178, 0.11)',
-      lanternAlpha: 0.42, sunAngle: -38, sunLen: 1.25
+      lanternAlpha: 0.42, nightFactor: 0.0, sunAngle: -38, sunLen: 1.25
     },
     noon: {
       skyHex: [183, 210, 239], shadowVec: [118, 152, 196], overlayRgba: [255, 255, 255, 0.0],
       skyBg: '#b7d2ef', shadowRgb: '118, 152, 196', shadowAlpha: 0.30, overlay: 'rgba(255, 255, 255, 0)',
-      lanternAlpha: 0.25, sunAngle: 32, sunLen: 1.10
+      lanternAlpha: 0.25, nightFactor: 0.0, sunAngle: 32, sunLen: 1.10
     },
     dusk: {
       skyHex: [157, 160, 200], shadowVec: [101, 104, 158], overlayRgba: [132, 112, 176, 0.19],
       skyBg: '#9da0c8', shadowRgb: '101, 104, 158', shadowAlpha: 0.42, overlay: 'rgba(132, 112, 176, 0.19)',
-      lanternAlpha: 0.68, sunAngle: 52, sunLen: 1.40
+      lanternAlpha: 0.68, nightFactor: 0.26, sunAngle: 52, sunLen: 1.40
+    },
+    night: {
+      skyHex: [24, 36, 68], shadowVec: [38, 52, 92], overlayRgba: [18, 28, 58, 0.24],
+      skyBg: '#182444', shadowRgb: '38, 52, 92', shadowAlpha: 0.48, overlay: 'rgba(18, 28, 58, 0.24)',
+      lanternAlpha: 0.96, nightFactor: 1.0, sunAngle: -22, sunLen: 0.85
     }
   };
+
+  // 雪夜柔光提灯遮罩离屏画布（1/2 分辨率，144Hz 零卡顿实现吉卜力雪夜提灯凿光！）
+  const nightMaskCanvas = document.createElement('canvas');
+  nightMaskCanvas.width = 640; nightMaskCanvas.height = 360;
+  const nightMaskCtx = nightMaskCanvas.getContext('2d');
+  const nightStars = [];
+  for (let i = 0; i < 48; i++) {
+    nightStars.push({
+      u: (i * 0.193 + 0.07) % 1,
+      v: 0.02 + ((i * 0.371) % 0.26),
+      r: 1.1 + (i % 3) * 0.65,
+      phase: i * 1.47
+    });
+  }
 
   // ============================================================
   // 4.0 动态天象演化系统（五阶真实山岳气候 + 连续冬日日照循环）
@@ -1106,17 +1280,20 @@ window.Changbai2D = window.Changbai2D || {};
   }
 
   function applyBlendedDaylight(clockU) {
-    // 0.00..0.38: morning -> noon | 0.38..0.76: noon -> dusk | 0.76..1.00: dusk -> morning
+    // 0.00..0.28 morning->noon | 0.28..0.56 noon->dusk | 0.56..0.78 dusk->night | 0.78..1.00 night->morning
     let mA, mB, u;
-    if (clockU < 0.38) {
-      mA = MOODS.morning; mB = MOODS.noon; u = clockU / 0.38;
+    if (clockU < 0.28) {
+      mA = MOODS.morning; mB = MOODS.noon; u = clockU / 0.28;
       currentMoodName = u < 0.45 ? 'morning' : 'noon';
-    } else if (clockU < 0.76) {
-      mA = MOODS.noon; mB = MOODS.dusk; u = (clockU - 0.38) / 0.38;
+    } else if (clockU < 0.56) {
+      mA = MOODS.noon; mB = MOODS.dusk; u = (clockU - 0.28) / 0.28;
       currentMoodName = u < 0.55 ? 'noon' : 'dusk';
+    } else if (clockU < 0.78) {
+      mA = MOODS.dusk; mB = MOODS.night; u = (clockU - 0.56) / 0.22;
+      currentMoodName = u < 0.48 ? 'dusk' : 'night';
     } else {
-      mA = MOODS.dusk; mB = MOODS.morning; u = (clockU - 0.76) / 0.24;
-      currentMoodName = u < 0.5 ? 'dusk' : 'morning';
+      mA = MOODS.night; mB = MOODS.morning; u = (clockU - 0.78) / 0.22;
+      currentMoodName = u < 0.58 ? 'night' : 'morning';
     }
     const smooth = u * u * (3 - 2 * u);
     const skyR = Math.round(lerpNum(mA.skyHex[0], mB.skyHex[0], smooth));
@@ -1135,6 +1312,7 @@ window.Changbai2D = window.Changbai2D || {};
     currentMood.shadowAlpha = lerpNum(mA.shadowAlpha, mB.shadowAlpha, smooth);
     currentMood.overlay = ovA > 0.004 ? `rgba(${ovR}, ${ovG}, ${ovB}, ${ovA.toFixed(3)})` : 'rgba(255, 255, 255, 0)';
     currentMood.lanternAlpha = lerpNum(mA.lanternAlpha, mB.lanternAlpha, smooth);
+    currentMood.nightFactor = lerpNum(mA.nightFactor || 0, mB.nightFactor || 0, smooth);
     sunAngleDeg = lerpNum(mA.sunAngle, mB.sunAngle, smooth);
     sunLenFactor = lerpNum(mA.sunLen, mB.sunLen, smooth);
 
@@ -1437,6 +1615,16 @@ window.Changbai2D = window.Changbai2D || {};
       return;
     }
 
+    // 5.2) v3.0 隐藏秘境破冰 / 跨幕暗道 / 可踢落回环捷径 / 崖壁嵌玉冰柱
+    if (Ecology && curScene.ecology) {
+      const ecoCtx = Ecology.findContextInteraction(curScene.ecology, player, { nightFactor: currentMood.nightFactor || 0, hasWindLantern: !!getUpgrades().windLantern });
+      if (ecoCtx) {
+        currentContextPrompt = ecoCtx;
+        syncActionButtons(nearSnowTree);
+        return;
+      }
+    }
+
     // 5.5) 观瀑桥顺水捞山货（漂流物靠近观瀑桥/主角时可直接按 E / 主动作键 / 敲棍捞起）
     if (curScene.driftItems && curScene.driftItems.length > 0) {
       let bestIdx = -1, bestD = 98;
@@ -1565,6 +1753,11 @@ window.Changbai2D = window.Changbai2D || {};
       });
       return true;
     }
+    if (Ecology && curScene.ecology && (cp.kind === 'ecoNightTreasure' || cp.kind === 'ecoSanctuaryBreak' || cp.kind === 'ecoSanctuaryPortal' || cp.kind === 'ecoShortcut' || cp.kind === 'ecoIcicle')) {
+      player.facing = (cp.groundX > player.x) ? -1 : 1;
+      if (cp.kind !== 'ecoSanctuaryPortal') playerRig.triggerTap();
+      return Ecology.triggerContextInteraction(curScene.ecology, cp, player, getEcologyHooks());
+    }
     if (cp.kind === 'driftCatch') {
       player.facing = (cp.groundX > player.x) ? -1 : 1;
       playerRig.triggerTap();
@@ -1649,6 +1842,12 @@ window.Changbai2D = window.Changbai2D || {};
           break;
         }
       }
+    }
+
+    // v3.0 大地图物理开采（惊起雪雀引路、震落崖壁嵌玉冰柱、破开冰封隐藏秘境、踢落捷径木梯/便桥！）
+    if (Ecology && curScene.ecology && Ecology.handleStickTap(curScene.ecology, player, getEcologyHooks(), { nightFactor: currentMood.nightFactor || 0, hasWindLantern: !!getUpgrades().windLantern })) {
+      playerRig.triggerTap();
+      return true;
     }
 
     // 观瀑桥顺水捞山货：挥动索拨棍即可把漂过桥下的松塔/浮木/天池原玉挑上岸！
@@ -2178,11 +2377,17 @@ window.Changbai2D = window.Changbai2D || {};
       stampDogPaw: (x, y, ang) => stampDogPaw(x, y, ang),
       findNearestUnharvestedSpot: (px, py, maxR) => {
         let best = null, bestD = maxR;
+        const nf = currentMood.nightFactor || 0;
         const list = curScene.def.treasures;
         for (let i = 0; i < list.length; i++) {
           if (list[i].harvested) continue;
+          if (list[i].rainbowOnly && weather.rainbowAlpha < 0.32) continue;
           const d = Math.hypot(px - list[i].x, py - list[i].y);
           if (d < bestD) { bestD = d; best = list[i]; }
+        }
+        if (Ecology && curScene.ecology) {
+          const ecoBest = Ecology.findNearestTarget(curScene.ecology, px, py, bestD, nf);
+          if (ecoBest) best = ecoBest;
         }
         return best;
       },
@@ -2204,6 +2409,9 @@ window.Changbai2D = window.Changbai2D || {};
           });
         });
         syncBirchVisual(birchStateAfterRest);
+        if (Ecology && curScene) {
+          curScene.ecology = Ecology.createSceneEcology(curScene.def);
+        }
         player.warmth = 1.0;
         dynClimate.dayClock = 0.04;
         dynClimate.holdTimer = 36;
@@ -2268,6 +2476,7 @@ window.Changbai2D = window.Changbai2D || {};
       },
       gameplay: NS.Gameplay ? NS.Gameplay.exportState() : null,
       journal: NS.Journal ? NS.Journal.exportData() : null,
+      ecology: Ecology ? Ecology.exportState() : null,
       scenes: scenesData
     };
   }
@@ -2300,6 +2509,8 @@ window.Changbai2D = window.Changbai2D || {};
       });
     }
 
+    if (Ecology && data.ecology) Ecology.importState(data.ecology);
+
     // 挂载存档对应幕并释放旧画布显存
     mountScene(sceneDefs[data.sceneId] ? data.sceneId : 'valley');
 
@@ -2314,6 +2525,7 @@ window.Changbai2D = window.Changbai2D || {};
     player.vx = 0; player.vy = 0;
     resetSledBehindPlayer(-62, 16);
     curScene.markVisited(player.x, player.y, 205);
+    if (playerRig && playerRig.snapToPlayer) playerRig.snapToPlayer(player);
 
     // 恢复画面偏好
     if (data.settings) {
@@ -2370,6 +2582,7 @@ window.Changbai2D = window.Changbai2D || {};
     if (NS.Save) NS.Save.clear();
     if (Harvest && Harvest.isActive()) Harvest.cancel();
     if (NS.Gameplay) NS.Gameplay.resetState();
+    if (Ecology) Ecology.resetAll();
 
     // 重置三幕宝点与速写图，挂载回红松木屋谷
     Object.keys(sceneDefs).forEach(id => {
@@ -2381,12 +2594,14 @@ window.Changbai2D = window.Changbai2D || {};
     });
     mountScene('valley');
     curScene.resetTracks();
+    if (Ecology && curScene) curScene.ecology = Ecology.createSceneEcology(curScene.def);
     syncBirchVisual('intact');
     player.x = curScene.def.defaultSpawn.x;
     player.y = curScene.def.defaultSpawn.y;
     player.vx = 0; player.vy = 0; player.warmth = 1.0;
     resetSledBehindPlayer(-68, 18);
     curScene.markVisited(player.x, player.y, 205);
+    if (playerRig && playerRig.snapToPlayer) playerRig.snapToPlayer(player);
     document.querySelectorAll('.act-btn').forEach(b => b.classList.toggle('active', b.dataset.act === 'valley'));
     cam.x = player.x; cam.y = player.y - 24;
     const cl = clampCamera(cam.x, cam.y);
@@ -2669,11 +2884,14 @@ window.Changbai2D = window.Changbai2D || {};
           warmthMotes.push({ x: player.x + (Math.random() - 0.5) * 44, y: player.y - 12 - Math.random() * 34, vx: (Math.random() - 0.5) * 14, vy: -24 - Math.random() * 20, age: 0 });
         }
       }
-    } else if (snowDensity < 0.22) {
+    } else if (snowDensity < 0.22 && (currentMood.nightFactor || 0) < 0.45) {
       player.warmth = Math.max(0.76, Math.min(1.0, player.warmth + (isSummit ? 0.01 : 0.04) * dt));
     } else {
+      const upg = getUpgrades();
       const windChillRelief = 1.0 - player.leeShelter * 0.38;
-      const drain = (0.005 * snowDensity + (weather.blizzard * 0.036 + weather.gust * 0.020) * windChillRelief + (isSummit ? 0.014 : 0));
+      const nightChill = (currentMood.nightFactor || 0) * (upg.windLantern ? 0.008 : 0.018);
+      const coatFactor = (upg.furCoat ? 0.45 : 1.0) * getJournalBonuses().coldResistMul;
+      const drain = (0.005 * snowDensity + (weather.blizzard * 0.036 + weather.gust * 0.020) * windChillRelief + (isSummit ? 0.014 : 0) + nightChill) * coatFactor;
       player.warmth = Math.max(0, player.warmth - drain * dt);
     }
 
@@ -3000,10 +3218,12 @@ window.Changbai2D = window.Changbai2D || {};
     const wantSprint = !!(keys['ShiftLeft'] || keys['ShiftRight'] || (vJoy.active && vJoy.sprinting));
     const canSprint = moving && wantSprint && !player.exhausted && player.stamina > 0.005;
     player.sprintBlend += ((canSprint ? 1 : 0) - player.sprintBlend) * Math.min(1, dt * (canSprint ? 9.5 : 8.0));
-    const sprintMul = 1.0 + player.sprintBlend * (sledHeavy ? 0.36 : 0.48);
+    const hasIronSled = !!getUpgrades().ironSled;
+    const effHeavy = sledHeavy && !hasIronSled;
+    const sprintMul = 1.0 + player.sprintBlend * (effHeavy ? 0.36 : 0.48);
 
     const chillSlow = 1.0 - Math.max(0, (0.55 - player.warmth) / 0.55) * 0.14;
-    const baseSpeed = (sledHeavy ? 162 : 212) * sprintMul * joySpeedMul * snowDrag * trailBoost * slopeFactor * windSpeedMul * chillSlow;
+    const baseSpeed = (effHeavy ? 162 : 212) * getJournalBonuses().speedMul * sprintMul * joySpeedMul * snowDrag * trailBoost * slopeFactor * windSpeedMul * chillSlow;
 
     // 冻湖浮雪摩擦联动：镜面裸冰极滑，鹅毛大雪盖上浮雪后摩擦大增不易打滑！
     const slipLevel = (onIce && !hasCrampons) ? Math.max(0.14, 1.0 - weather.lakeSnowCover * 0.72) : 0;
@@ -3022,6 +3242,9 @@ window.Changbai2D = window.Changbai2D || {};
       // 镜面冰上遭遇狂风阵风会有轻微顺风推滑感
       if (slipLevel > 0.5 && windForce > 0.35) {
         player.vx -= windForce * slipLevel * 65 * dt;
+      } else if (Math.hypot(player.vx, player.vy) < 1.8) {
+        player.vx = 0;
+        player.vy = 0;
       }
     }
 
@@ -3120,7 +3343,8 @@ window.Changbai2D = window.Changbai2D || {};
         const baseRegen = moving ? 0.22 : 0.36;
         const shelterBonus = player.shelterRatio * 0.14;
         const chillFactor = 0.86 + player.warmth * 0.14;
-        player.stamina = Math.min(1.0, player.stamina + (baseRegen + shelterBonus) * chillFactor * dt);
+        const coatRegen = (getUpgrades().furCoat ? 1.35 : 1.0) * getJournalBonuses().staminaRegenMul;
+        player.stamina = Math.min(1.0, player.stamina + (baseRegen + shelterBonus) * chillFactor * coatRegen * dt);
         if (player.exhausted && player.stamina >= 0.32) {
           player.exhausted = false;
         }
@@ -3148,11 +3372,57 @@ window.Changbai2D = window.Changbai2D || {};
         const pnx = -Math.sin(player.heading), pny = Math.cos(player.heading);
         const side = (player.leftFoot ? 1 : -1) * 7.2;
         const fx = player.x + pnx * side, fy = player.y + pny * side;
-        stampBootOrTrench(fx, fy, prevX, prevY, player.heading, sledHeavy, player.snowDepthHere);
-        const surf = onIce ? (weather.lakeSnowCover > 0.45 ? 'snow' : 'ice') : (player.snowDepthHere < 0.24 ? 'stone' : (player.snowDepthHere > 0.54 || sledHeavy ? 'heavySnow' : 'snow'));
+        stampBootOrTrench(fx, fy, prevX, prevY, player.heading, sledHeavy, player.snowDepthHere, hasCrampons);
+        // 精准材质识别：木桥/木阶/栈台/木梯('wood') -> 石阶('stone') -> 冻湖('ice'/'iceCrampons'/'iceSnow') -> 露岩('stone') -> 深雪/粉雪('heavySnow'/'snow')
+        let surf = null;
+        if (curScene.def.overlookDeck) {
+          const dk = curScene.def.overlookDeck;
+          if (Math.abs(player.x - dk.x) <= dk.w * 0.5 && Math.abs(player.y - dk.y) <= dk.h * 0.5) surf = 'wood';
+        }
+        if (!surf && curScene.def.stairFlights) {
+          const fls = curScene.def.stairFlights;
+          for (let fi = 0; fi < fls.length && !surf; fi++) {
+            const fl = fls[fi];
+            const hitR = fl.treadW * 0.52 + 8;
+            for (let si = 0; si < fl.steps.length; si++) {
+              const st = fl.steps[si];
+              if (Math.hypot(player.x - st.x, player.y - st.y) < hitR) {
+                surf = fl.style === 'stone' ? 'stone' : 'wood';
+                break;
+              }
+            }
+          }
+        }
+        if (!surf && Ecology && curScene.ecology && curScene.ecology.shortcuts) {
+          const shs = curScene.ecology.shortcuts;
+          for (let si = 0; si < shs.length; si++) {
+            const sh = shs[si];
+            if (Ecology.isUnlocked(sh.unlockKey) && Math.abs(player.x - sh.x) < 40 && player.y >= sh.topY - 8 && player.y <= sh.botY + 8) {
+              surf = 'wood';
+              break;
+            }
+          }
+        }
+        if (!surf) {
+          if (onIce) {
+            if (weather.lakeSnowCover > 0.58) surf = 'iceSnow';
+            else surf = hasCrampons ? 'iceCrampons' : 'ice';
+          } else if (player.snowDepthHere > 0.58 || (sledHeavy && !hasIronSled && !onTrail)) {
+            surf = 'heavySnow';
+          } else if (onTrail || player.snowDepthHere < 0.32) {
+            // 压实雪道 / 晴雪薄雪路面：干爽清脆压雪声（彻底修复误判 'stone' 发出“咚咚咚”怪响！）
+            surf = 'crispSnow';
+          } else {
+            surf = 'snow';
+          }
+        }
         Audio.playFootstep(surf);
 
-        if (player.snowDepthHere > 0.28 || player.sprintBlend > 0.35) {
+        if (getJournalBonuses().isLegend && warmthMotes.length < 28) {
+          warmthMotes.push({ x: playerRig.lanternWorldX + (Math.random() - 0.5) * 14, y: playerRig.lanternWorldY + (Math.random() - 0.5) * 10, vx: -player.vx * 0.08 + (Math.random() - 0.5) * 16, vy: -18 - Math.random() * 16, age: 0 });
+        }
+        const onBareIce = onIce && weather.lakeSnowCover < 0.38;
+        if (!onBareIce && !isPointOnWood(fx, fy) && (player.snowDepthHere > 0.28 || player.sprintBlend > 0.35)) {
           const cnt = (player.snowDepthHere > 0.58 ? 4 : 2) + (player.sprintBlend > 0.4 ? 2 : 0);
           for (let k = 0; k < cnt; k++) {
             snowDigPuffs.push({ x: fx + (Math.random() - 0.5) * 9, y: fy - 2, vx: -player.vx * (0.14 + player.sprintBlend * 0.08) + (Math.random() - 0.5) * 38, vy: -24 - Math.random() * 24 - player.sprintBlend * 12, age: 0.18 });
@@ -3326,6 +3596,9 @@ window.Changbai2D = window.Changbai2D || {};
 
     if (activePet && typeof activePet.update === 'function') {
       activePet.update(dt, t, player, { windX });
+    }
+    if (Ecology && curScene.ecology) {
+      Ecology.update(curScene.ecology, dt, t, player, getEcologyHooks(), { nightFactor: currentMood.nightFactor || 0, hasWindLantern: !!getUpgrades().windLantern, meltSpeedMul: getJournalBonuses().meltSpeedMul, treasures: curScene.def.treasures });
     }
     updateContextInteraction();
 
@@ -3542,6 +3815,20 @@ window.Changbai2D = window.Changbai2D || {};
     (def.passPortals || (def.passPortal ? [def.passPortal] : [])).forEach(pt => dot(pt, '#3f8a6e', 3.6));
     if (def.expressChute) dot(def.expressChute.start, '#4895cf', 3.4);
     if (def.localChutes) def.localChutes.forEach(c => dot(c.start, '#4895cf', 3.2));
+
+    if (Ecology && curScene.ecology) {
+      curScene.ecology.shortcuts.forEach(sc => {
+        if (!Ecology.isUnlocked(sc.unlockKey)) return;
+        const [sx1, sy1] = toMap(sc.x, sc.topY);
+        const [sx2, sy2] = toMap(sc.x, sc.botY);
+        ctx.strokeStyle = '#d4683a'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
+      });
+      curScene.ecology.sanctuaries.forEach(s => {
+        if (!Ecology.isUnlocked(s.unlockKey)) return;
+        dot({ x: s.x, y: s.y }, s.portalTarget ? '#38b6dc' : '#f2c14e', 3.4);
+      });
+    }
 
     // 玩家红点
     const [px, py] = toMap(player.x, player.y);
@@ -4043,7 +4330,19 @@ window.Changbai2D = window.Changbai2D || {};
         ctx.save();
         ctx.translate(di.x, dy - 4);
         ctx.rotate(Math.sin(di.bobPhase * 0.7) * 0.16);
-        if (di.kind === 'jade') {
+        if (di.kind === 'icebox') {
+          const bg = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+          bg.addColorStop(0.0, 'rgba(182, 244, 255, 0.72)');
+          bg.addColorStop(1.0, 'rgba(182, 244, 255, 0)');
+          ctx.fillStyle = bg;
+          ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#8ee0fc'; ctx.strokeStyle = '#33658a'; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.roundRect(-12, -10, 24, 20, 6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffe28a';
+          ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+          ctx.fillRect(-8, -7, 6, 4);
+        } else if (di.kind === 'jade') {
           const jg = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
           jg.addColorStop(0.0, 'rgba(154, 246, 212, 0.62)');
           jg.addColorStop(1.0, 'rgba(154, 246, 212, 0)');
@@ -4085,18 +4384,201 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.restore();
     }
 
-    // 聚龙四级五彩阶梯温泉动态水波微光
+    // 聚龙四级五彩阶梯温泉：清晰赛璐璐断续波纹弧 + 泉眼翻涌小浪泡（与冰瀑潭水体风格 100% 统一！）
     if (curScene.def.hotSpringTerraces) {
+      const sampleHsFac = curScene.def.sampleHotSpringFactor || (() => 1.0);
       curScene.def.hotSpringTerraces.forEach((hs, idx) => {
-        const wp = (t * 0.55 + idx * 0.24) % 1;
+        if (hs.x + hs.rx + 40 < visLeft || hs.x - hs.rx - 40 > visRight || hs.y + hs.ry + 40 < visTop || hs.y - hs.ry - 40 > visBottom) return;
         ctx.save();
-        ctx.strokeStyle = `rgba(228, 255, 250, ${(Math.sin(wp * Math.PI) * 0.42).toFixed(3)})`;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(hs.x, hs.y, 18 + wp * (hs.rx - 22), 10 + wp * (hs.ry - 14), 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.lineCap = 'round';
+
+        // 1) 两层向外扩散的断续手绘白青波纹弧（贴合不规则钙华彩池轮廓）
+        for (let r = 0; r < 2; r++) {
+          const wp = (t * 0.42 + r * 0.5 + idx * 0.21) % 1;
+          const alpha = Math.sin(wp * Math.PI) * (1 - wp * 0.28) * 0.74;
+          const rrx = 26 + wp * (hs.rx - 34);
+          const rry = 14 + wp * (hs.ry - 20);
+          const shapeMix = 0.28 + wp * 0.55;
+          ctx.strokeStyle = `rgba(240, 255, 252, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 2.4 * (1 - wp * 0.38);
+          [
+            [0.08, 0.34],
+            [0.52, 0.78],
+            [0.86, 1.04]
+          ].forEach(([a0, a1], si) => {
+            const rotShift = r * 0.14 + si * 0.04 + idx * 0.2;
+            const startA = (a0 + rotShift) * Math.PI;
+            const endA = (a1 + rotShift) * Math.PI;
+            ctx.beginPath();
+            for (let s = 0; s <= 9; s++) {
+              const a = startA + (endA - startA) * (s / 9);
+              const f = 1.0 + (sampleHsFac(idx, a) - 1.0) * shapeMix;
+              const px = hs.x - 4 + Math.cos(a) * rrx * f;
+              const py = hs.y - 2 + Math.sin(a) * rry * f;
+              if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          });
+        }
+
+        // 2) 西北泉眼处缓慢呼吸起伏的清晰卡通温热小浪泡
+        const ventX = hs.x - 14, ventY = hs.y - 6;
+        const puffs = [
+          [-10, 1, 9, 5.2, 0.3],
+          [0, -2, 12, 6.8, 1.6],
+          [11, 1, 8.5, 4.8, 2.8]
+        ];
+        ctx.fillStyle = 'rgba(182, 248, 242, 0.72)';
+        puffs.forEach(([ox, oy, rx, ry, ph]) => {
+          const sc = 1 + Math.sin(t * 4.4 + ph + idx) * 0.12;
+          ctx.beginPath();
+          ctx.ellipse(ventX + ox, ventY + oy + 2.5, rx * sc * 1.08, ry * sc * 1.05, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.fillStyle = '#fffef9';
+        puffs.forEach(([ox, oy, rx, ry, ph]) => {
+          const sc = 1 + Math.sin(t * 4.4 + ph + idx) * 0.12;
+          ctx.beginPath();
+          ctx.ellipse(ventX + ox, ventY + oy, rx * sc, ry * sc, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
         ctx.restore();
       });
+
+      // 3) 第 4 池弯曲融水溪上的轻盈流动亮青/奶油白水花短胶囊（与冰瀑和裂谷同套动效！）
+      if (curScene.def.springOutflowPts && curScene.def.springOutflowPts.length >= 2) {
+        const sPts = curScene.def.springOutflowPts;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 3; k++) {
+          const u0 = (t * 0.58 + k / 3) % 1;
+          const u1 = Math.min(0.96, u0 + 0.14);
+          const p0 = sampleCreekPoint(sPts, u0);
+          const p1 = sampleCreekPoint(sPts, u1);
+          const a = Math.sin(u0 * Math.PI) * 0.72;
+          if (a < 0.05) continue;
+          ctx.strokeStyle = `rgba(246, 255, 254, ${a.toFixed(3)})`;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 4) 瀑布溪与温泉溪入冻湖「冲击扇形」实时向外推散的断续弧形波纹（让入湖冲击感真正活起来！）
+      if (curScene.def.lakeInflowFans && curScene.def.lakeInflowFans.length > 0) {
+        const fans = curScene.def.lakeInflowFans;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let fi = 0; fi < fans.length; fi++) {
+          const fn = fans[fi];
+          if (fn.x + fn.len + 40 < visLeft || fn.x - fn.len - 40 > visRight || fn.y + fn.len + 40 < visTop || fn.y - 60 > visBottom) continue;
+          for (let r = 0; r < 2; r++) {
+            const u = (t * 0.44 + r * 0.5 + fi * 0.27) % 1;
+            const rad = 18 + u * (fn.len * 0.84);
+            const alpha = Math.sin(u * Math.PI) * (1 - u * 0.42) * 0.34;
+            if (alpha < 0.03) continue;
+            const span = fn.spread * (0.28 + u * 0.14);
+            ctx.strokeStyle = `rgba(${fn.col}, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 1.65 * (1 - u * 0.40);
+            [[-0.82, -0.10], [0.12, 0.82]].forEach(([f0, f1]) => {
+              ctx.beginPath();
+              for (let s = 0; s <= 8; s++) {
+                const ang = fn.dir + (f0 + (f1 - f0) * (s / 8)) * span;
+                const px = fn.x + Math.cos(ang) * rad;
+                const py = fn.y + Math.sin(ang) * rad * 0.80;
+                if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.stroke();
+            });
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    // ③ 幕锦江熔岩大裂谷：清晰赛璐璐双速滚动暗流胶囊水块 + 断续波纹弧（与冰瀑水体风格 100% 统一！）
+    if (curScene.def.lavaRift) {
+      const rf = curScene.def.lavaRift;
+      if (rf.x1 + 60 > visLeft && rf.x0 - 60 < visRight && 1760 > visTop && 1380 < visBottom) {
+        ctx.save();
+        // 裁剪在裂谷内部，确保滚动胶囊水块不越出左右谷端
+        ctx.beginPath();
+        for (let x = rf.x0; x <= rf.x1; x += 18) {
+          const y = rf.riftY(x) + 28;
+          if (x === rf.x0) ctx.moveTo(x, y); else tctx_noop: ctx.lineTo(x, y);
+        }
+        for (let x = rf.x1; x >= rf.x0; x -= 18) {
+          ctx.lineTo(x, rf.riftY(x) + rf.h);
+        }
+        ctx.closePath();
+        ctx.clip();
+
+        const spanX = rf.x1 - rf.x0 + 80;
+        const sampleStreamY = (x, yOff) => rf.riftY(x) + rf.h * 0.74 - 2 + yOff + Math.sin(x * 0.015) * 6;
+
+        // 1) 中速亮天青胶囊水带（自东向西平稳奔流）
+        [-7, 5].forEach((yOff, bi) => {
+          const spd = 88 + bi * 22;
+          ctx.fillStyle = bi === 0 ? '#86e0fa' : '#70d2f2';
+          for (let k = 0; k < 14; k++) {
+            const u = ((t * spd + k * (spanX / 14)) % spanX);
+            const cx = rf.x1 + 30 - u;
+            if (cx < visLeft - 70 || cx > visRight + 70) continue;
+            const cy = sampleStreamY(cx, yOff);
+            const cyNext = sampleStreamY(cx - 24, yOff);
+            const ang = Math.atan2(cyNext - cy, -24);
+            const segW = 36 + ((k + bi) % 3) * 14;
+            const segH = bi === 0 ? 8.5 : 6.5;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(ang);
+            ctx.beginPath();
+            ctx.roundRect(-segW * 0.5, -segH * 0.5, segW, segH, segH * 0.5);
+            ctx.fill();
+            ctx.restore();
+          }
+        });
+
+        // 2) 高速奶油白翻涌泡沫胶囊块（1.45× 速度穿过悬桥下方与暗礁间！）
+        [-4, 2, 8].forEach((yOff, fi) => {
+          const spd = 136 + fi * 24;
+          ctx.fillStyle = '#fffef9';
+          for (let k = 0; k < 16; k++) {
+            const u = ((t * spd + k * (spanX / 16) + fi * 48) % spanX);
+            const cx = rf.x1 + 30 - u;
+            if (cx < visLeft - 60 || cx > visRight + 60) continue;
+            const cy = sampleStreamY(cx, yOff);
+            const cyNext = sampleStreamY(cx - 20, yOff);
+            const ang = Math.atan2(cyNext - cy, -20);
+            const segW = 18 + ((k * 3 + fi) % 4) * 9;
+            const segH = fi === 1 ? 5.2 : 3.8;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(ang);
+            ctx.beginPath();
+            ctx.roundRect(-segW * 0.5, -segH * 0.5, segW, segH, segH * 0.5);
+            ctx.fill();
+            ctx.restore();
+          }
+        });
+
+        // 3) 暗礁与悬桥下方的清晰手绘白沫浪弧与小水珠
+        [1540, 1860, 2100, 2340, 2660].forEach((rx, ri) => {
+          if (rx < visLeft - 60 || rx > visRight + 60) return;
+          const ry = sampleStreamY(rx, 0);
+          const pulse = (t * 0.85 + ri * 0.31) % 1;
+          ctx.strokeStyle = `rgba(244, 253, 255, ${(Math.sin(pulse * Math.PI) * 0.78).toFixed(3)})`;
+          ctx.lineWidth = 2.0; ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.ellipse(rx - pulse * 14, ry + 2, 16 + pulse * 16, 6 + pulse * 4, 0, 0.12 * Math.PI, 0.92 * Math.PI);
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
     }
 
     // ③ 幕锦江熔岩峡谷：狭管风口流动风丝 + 裂谷寒雾升腾
@@ -4222,6 +4704,9 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.restore();
     }
 
+    if (Ecology && curScene.ecology) {
+      Ecology.drawGroundFeatures(ctx, curScene.ecology, t, visLeft, visTop, visRight, visBottom, currentMood.nightFactor || 0);
+    }
     if (Harvest && Harvest.isActive()) Harvest.drawGroundLayer(ctx, t);
 
     // 宝点自然环境线索微光
@@ -4234,14 +4719,16 @@ window.Changbai2D = window.Changbai2D || {};
       const windRevealed = sp.windReveal && localSnow < 0.34;
       ctx.save();
       if (windRevealed || sp.discovered) {
-        ctx.fillStyle = `rgba(248, 186, 82, ${0.24 + 0.16 * pulse})`;
-        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 26, 15, 0, 0, Math.PI * 2); ctx.fill();
-        const sz = 6 + pulse * 4;
-        ctx.strokeStyle = windRevealed ? 'rgba(176, 236, 255, 0.94)' : 'rgba(255, 240, 178, 0.92)';
-        ctx.lineWidth = 2.2;
+        ctx.fillStyle = windRevealed
+          ? `rgba(176, 232, 255, ${(0.12 + 0.10 * pulse).toFixed(3)})`
+          : `rgba(255, 232, 168, ${(0.10 + 0.08 * pulse).toFixed(3)})`;
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+        const sz = 4.2 + pulse * 2.8;
+        ctx.strokeStyle = windRevealed ? 'rgba(202, 244, 255, 0.88)' : 'rgba(255, 246, 206, 0.84)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(sp.x - sz, sp.y - 10); ctx.lineTo(sp.x + sz, sp.y - 10);
-        ctx.moveTo(sp.x, sp.y - 10 - sz); ctx.lineTo(sp.x, sp.y - 10 + sz);
+        ctx.moveTo(sp.x - sz, sp.y - 9); ctx.lineTo(sp.x + sz, sp.y - 9);
+        ctx.moveTo(sp.x, sp.y - 9 - sz); ctx.lineTo(sp.x, sp.y - 9 + sz);
         ctx.stroke();
       } else if (sp.kind === 'ginseng') {
         ctx.fillStyle = '#df4538';
@@ -4361,6 +4848,23 @@ window.Changbai2D = window.Changbai2D || {};
     renderList.push({ y: sled.y, type: 'sled' });
     renderList.push({ y: player.y, type: 'player' });
     if (activePet && typeof activePet.draw === 'function') renderList.push({ y: activePet.y, type: 'pet' });
+    if (Ecology && curScene.ecology) {
+      const wlList = curScene.ecology.wildlife;
+      for (let i = 0; i < wlList.length; i++) {
+        const wa = wlList[i];
+        if (wa.state === 'done' || wa.state === 'spooked') continue;
+        if (wa.x < visLeft - 90 || wa.x > visRight + 90 || wa.y < visTop - 90 || wa.y > visBottom + 90) continue;
+        renderList.push({ y: wa.kind === 'finch' && (wa.state === 'flying' || wa.state === 'circling' || wa.state === 'landing' || wa.state === 'flyAway') ? (wa.y + 120) : wa.y, type: 'animal', data: wa });
+      }
+      const sList = curScene.ecology.sanctuaries;
+      for (let i = 0; i < sList.length; i++) {
+        const s = sList[i];
+        if (!s.standaloneGrotto) continue;
+        if (s.returnOnly && !Ecology.isUnlocked(s.unlockKey)) continue;
+        if (s.x < visLeft - 110 || s.x > visRight + 110 || s.y < visTop - 110 || s.y > visBottom + 110) continue;
+        renderList.push({ y: s.y, type: 'sanctuary', data: s });
+      }
+    }
     renderList.sort((a, b) => a.y - b.y);
 
     const hideBirch = !!(Harvest && Harvest.hidesHeroBirch());
@@ -4417,9 +4921,16 @@ window.Changbai2D = window.Changbai2D || {};
         }
       } else if (item.type === 'pet') {
         activePet.draw(ctx, t);
+      } else if (item.type === 'animal' && Ecology) {
+        Ecology.drawAnimal(ctx, item.data, t);
+      } else if (item.type === 'sanctuary' && Ecology) {
+        Ecology.drawSanctuary(ctx, item.data, t);
       }
     }
 
+    if (Ecology && curScene.ecology) {
+      Ecology.drawForegroundFX(ctx, curScene.ecology, player);
+    }
     if (Harvest && Harvest.isActive()) {
       Harvest.drawForegroundLayer(ctx, t, Sprites, playerRig, player);
     }
@@ -4464,18 +4975,26 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.save(); ctx.globalAlpha = Math.sin(wm.age * Math.PI) * 0.78; ctx.fillStyle = '#ffd57e';
       ctx.beginPath(); ctx.arc(wm.x, wm.y, 2.6 + (1 - wm.age) * 1.4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     });
+    // 温泉热雾与冰瀑水汽：清晰两色阶赛璐璐小云团（彻底替换模糊径向渐变球！）
     steamPuffs.forEach(st => {
       const u = st.age / st.life;
-      const rad = st.r * (0.85 + u * 1.15);
-      const a = Math.sin(u * Math.PI) * 0.34;
-      if (a < 0.01) return;
+      const a = Math.sin(u * Math.PI) * 0.62;
+      if (a < 0.02) return;
+      const rx = st.r * (0.72 + u * 0.65);
+      const ry = rx * 0.62;
       ctx.save();
-      const sg = ctx.createRadialGradient(st.x, st.y, 1, st.x, st.y, rad);
-      sg.addColorStop(0.00, `rgba(248, 253, 255, ${a.toFixed(3)})`);
-      sg.addColorStop(0.55, `rgba(238, 250, 253, ${(a * 0.45).toFixed(3)})`);
-      sg.addColorStop(1.00, 'rgba(238, 250, 253, 0)');
-      ctx.fillStyle = sg;
-      ctx.beginPath(); ctx.arc(st.x, st.y, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = a;
+      // 下侧淡冰青云影
+      ctx.fillStyle = '#cfeeed';
+      ctx.beginPath();
+      ctx.ellipse(st.x, st.y + 2.2, rx * 1.06, ry * 1.04, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 上侧蓬松奶油白云泡
+      ctx.fillStyle = '#fffef9';
+      ctx.beginPath();
+      ctx.ellipse(st.x - rx * 0.14, st.y, rx * 0.88, ry * 0.86, 0, 0, Math.PI * 2);
+      ctx.ellipse(st.x + rx * 0.34, st.y + 1.0, rx * 0.62, ry * 0.64, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     });
 
@@ -4578,12 +5097,49 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.restore();
     }
 
-    // 暖光灯塔（主角提灯 + 上阶木屋窗光 + 下阶地窨子炉火微光）
+    // 四阶「老山客铜罗盘」大地图随身微光方位指针（零文字、轻颤直指最近未采奇珍/雪夜秘宝/隐藏秘境！）
+    const curUpg = getUpgrades();
+    if (!titleMode && curUpg.compass && !sledRide.active && !(Harvest && Harvest.isActive())) {
+      let cTarget = null, cBest = 99999;
+      const nfNow = currentMood.nightFactor || 0;
+      if (Ecology && curScene.ecology) {
+        const eb = Ecology.findNearestTarget(curScene.ecology, player.x, player.y, 99999, nfNow);
+        if (eb) { cTarget = eb; cBest = Math.hypot(eb.x - player.x, eb.y - player.y); }
+      }
+      for (let i = 0; i < curScene.def.treasures.length; i++) {
+        const sp = curScene.def.treasures[i];
+        if (sp.harvested) continue;
+        if (sp.rainbowOnly && weather.rainbowAlpha < 0.32) continue;
+        const d = Math.hypot(sp.x - player.x, sp.y - player.y);
+        if (d < cBest) { cBest = d; cTarget = { x: sp.x, y: sp.y, kind: 'treasure' }; }
+      }
+      if (cTarget && cBest > 68) {
+        const ang = Math.atan2(cTarget.y - player.y, cTarget.x - player.x);
+        const wobble = Math.sin(t * 7.2) * (cBest < 320 ? 0.09 : 0.04);
+        const orbitR = 44;
+        const cx = player.x + Math.cos(ang + wobble) * orbitR;
+        const cy = player.y - 6 + Math.sin(ang + wobble) * (orbitR * 0.62);
+        const isNightT = cTarget.kind === 'night';
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang + wobble);
+        ctx.fillStyle = isNightT ? 'rgba(134, 246, 232, 0.88)' : 'rgba(244, 194, 86, 0.88)';
+        ctx.strokeStyle = '#3b261d'; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(11, 0); ctx.lineTo(-5, -5.2); ctx.lineTo(-2, 0); ctx.lineTo(-5, 5.2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 暖光灯塔（主角提灯/防风铜马灯 + 木屋窗光 + 地窨子炉火 + 温泉微光）
     const beacon = weather.blizzard * 0.34;
+    const hasWindLantern = !!curUpg.windLantern;
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    const lRad = 88 + weather.blizzard * 34;
-    ctx.globalAlpha = Math.min(0.92, currentMood.lanternAlpha + beacon);
+    const jLanMul = getJournalBonuses().lanternRangeMul;
+    const lRad = ((hasWindLantern ? 176 : 92) + weather.blizzard * 36 + (currentMood.nightFactor || 0) * (hasWindLantern ? 48 : 18)) * jLanMul;
+    ctx.globalAlpha = Math.min(0.96, currentMood.lanternAlpha + beacon + (hasWindLantern ? 0.14 : 0));
     ctx.drawImage(Sprites.warmGlowDisk, playerRig.lanternWorldX - lRad, playerRig.lanternWorldY - lRad, lRad * 2, lRad * 2);
     if (curScene.def.cabinPos && curScene.cabinProp) {
       const cp = curScene.def.cabinPos;
@@ -4652,6 +5208,77 @@ window.Changbai2D = window.Changbai2D || {};
         if (f.layer) { ctx.strokeStyle = 'rgba(154, 184, 218, 0.45)'; ctx.lineWidth = 1.2; ctx.stroke(); }
       }
       ctx.restore();
+    }
+
+    // 雪夜深靛蓝夜幕 + 提灯暖光凿洞 + 冬夜繁星（离屏半分辨率合成，144Hz 零卡顿！）
+    const nightF = currentMood.nightFactor || 0;
+    if (nightF > 0.06) {
+      const mw = Math.max(320, Math.ceil(viewW * 0.5));
+      const mh = Math.max(180, Math.ceil(viewH * 0.5));
+      if (nightMaskCanvas.width !== mw || nightMaskCanvas.height !== mh) {
+        nightMaskCanvas.width = mw; nightMaskCanvas.height = mh;
+      }
+      const nctx = nightMaskCtx;
+      nctx.save();
+      nctx.globalCompositeOperation = 'source-over';
+      nctx.clearRect(0, 0, mw, mh);
+      // 柔和吉卜力冬夜月蓝底幕（最大不透明度 0.64，保留雪地剪影层次绝不死黑！）
+      nctx.fillStyle = `rgba(14, 24, 52, ${(nightF * 0.64).toFixed(3)})`;
+      nctx.fillRect(0, 0, mw, mh);
+
+      // 坐标映射：世界坐标 -> 遮罩画布坐标
+      const toMask = (wx, wy) => [
+        ((wx - cam.x) * effectiveZoom + viewW * 0.5 + shX) * (mw / viewW),
+        ((wy - cam.y) * effectiveZoom + viewH * 0.5 + shY) * (mh / viewH)
+      ];
+      const punchLight = (wx, wy, worldRad, strength) => {
+        const [mx, my] = toMask(wx, wy);
+        const r = Math.max(16, worldRad * effectiveZoom * (mw / viewW));
+        if (mx + r < 0 || mx - r > mw || my + r < 0 || my - r > mh) return;
+        const g = nctx.createRadialGradient(mx, my, r * 0.14, mx, my, r);
+        g.addColorStop(0.00, `rgba(0, 0, 0, ${Math.min(1, strength).toFixed(3)})`);
+        g.addColorStop(0.55, `rgba(0, 0, 0, ${(strength * 0.62).toFixed(3)})`);
+        g.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
+        nctx.fillStyle = g;
+        nctx.beginPath(); nctx.arc(mx, my, r, 0, Math.PI * 2); nctx.fill();
+      };
+
+      nctx.globalCompositeOperation = 'destination-out';
+      const hasWL = !!getUpgrades().windLantern;
+      // 主角提灯（普通 158px / 防风铜马灯 272px！）
+      punchLight(playerRig.lanternWorldX, playerRig.lanternWorldY, (hasWL ? 272 : 158) * getJournalBonuses().lanternRangeMul, hasWL ? 0.96 : 0.86);
+      if (curScene.def.cabinPos) punchLight(curScene.def.cabinPos.x - 36, curScene.def.cabinPos.y - 52, 235, 0.92);
+      if (curScene.def.dugoutPos) punchLight(curScene.def.dugoutPos.x - 8, curScene.def.dugoutPos.y - 24, 175, 0.84);
+      if (curScene.def.deckLanternPos) punchLight(curScene.def.deckLanternPos.x, curScene.def.deckLanternPos.y - 12, 200, 0.88);
+      if (curScene.def.alcovePos) punchLight(curScene.def.alcovePos.x, curScene.def.alcovePos.y - 16, 165, 0.78);
+      if (curScene.def.hotSpringTerraces) {
+        curScene.def.hotSpringTerraces.forEach(hs => punchLight(hs.x, hs.y, 165, 0.68));
+      }
+      // 雪夜荧光秘宝自身微光切孔
+      if (Ecology && curScene.ecology) {
+        const glows = Ecology.getNightGlowPoints(curScene.ecology, nightF);
+        for (let i = 0; i < glows.length; i++) {
+          punchLight(glows[i].x, glows[i].y, glows[i].r, glows[i].alpha);
+        }
+      }
+      nctx.restore();
+
+      ctx.drawImage(nightMaskCanvas, 0, 0, mw, mh, 0, 0, viewW, viewH);
+
+      // 顶空清澈冬夜星点（避开高暴雪时自动淡隐）
+      const starVis = nightF * (1 - weather.blizzard * 0.7);
+      if (starVis > 0.12) {
+        ctx.save();
+        for (let i = 0; i < nightStars.length; i++) {
+          const st = nightStars[i];
+          const tw = 0.45 + 0.55 * Math.sin(t * 2.1 + st.phase);
+          ctx.fillStyle = `rgba(240, 248, 255, ${(starVis * tw * 0.78).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(st.u * viewW, st.v * viewH, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
 
     if (currentMood.overlay !== 'rgba(255, 255, 255, 0)') {

@@ -84,7 +84,7 @@ window.Changbai2D = window.Changbai2D || {};
     const data = load();
     if (!data || !data.gameplay) return null;
     const gp = data.gameplay;
-    const unlocked = data.journal ? Object.keys(data.journal).length : 0;
+    const unlocked = data.journal ? Object.keys(data.journal).filter(k => k !== '_rareIds').length : 0;
     const sceneNames = {
       valley: '红松木屋谷',
       lake: '冰瀑温泉谷',

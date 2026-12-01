@@ -420,6 +420,7 @@ input[type="range"] { width: 100%; accent-color: #ef9c52; cursor: pointer; }
 .journal-head,
 .journal-overview-wrap,
 .journal-acts-row,
+.journal-milestones,
 .journal-tip-bar,
 .journal-grid {
   flex-shrink: 0;
@@ -817,3 +818,58 @@ body.in-title .hud-panel {
   transform: scale(1.05);
 }
 .weather-fab svg { width: 22px; height: 22px; pointer-events: none; }
+
+
+.journal-milestones {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-top: 8px;
+}
+@media (max-width: 640px) {
+  .journal-milestones { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+}
+.j-ms-pill {
+  background: rgba(235, 222, 198, 0.72);
+  border: 1.8px dashed #bca282;
+  border-radius: 10px;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #876c54;
+  transition: transform 0.15s ease;
+}
+.j-ms-pill.done {
+  background: linear-gradient(180deg, #fff5d8 0%, #f6dfad 100%);
+  border: 1.8px solid #d18238;
+  color: #4a2a16;
+  box-shadow: 0 2px 6px rgba(138, 84, 34, 0.16);
+}
+.j-ms-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 900;
+}
+.j-ms-num {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(120, 92, 68, 0.16);
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.j-ms-pill.done .j-ms-num {
+  background: #cf4436;
+  color: #fff6e4;
+}
+.j-ms-perk {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

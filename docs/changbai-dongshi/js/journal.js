@@ -142,14 +142,14 @@ window.Changbai2D = window.Changbai2D || {};
   // 2. 《拾冬手账》12 大类绘本图章词条（图主文辅，极简短标签，零长段落！）
   // =========================================================================
   const ENTRIES = [
-    { key: 'ginseng',     title: '老山参',   iconType: 'ginseng',  zones: ['①'],                cue: 'dig',   shortTip: '① 红松深谷 · 拨冻土拉红绳',     matchIds: ['ginseng_perfect', 'ginseng_good', 'ginseng_broken'] },
+    { key: 'ginseng',     title: '老山参',   iconType: 'ginseng',  zones: ['①'],                cue: 'dig',   shortTip: '① 红松深谷 · 拨冻土拉红绳',     matchIds: ['ginseng_perfect', 'night_cinnabar_berry', 'night_crystal_moss', 'ice_cordyceps', 'ginseng_good', 'hare_ginseng_sprout', 'ginseng_broken'] },
     { key: 'chaga',       title: '桦树茸',   iconType: 'chaga',    zones: ['①'],                cue: 'climb', shortTip: '① 上阶白桦 · 架梯杠杆撬茸',     matchIds: ['chaga_perfect', 'chaga_cracked'] },
     { key: 'pinecone',    title: '红松塔',   iconType: 'pinecone', zones: ['①'],                cue: 'tap',   shortTip: '① 红松林梢 · 敲树干震落',       matchIds: ['pine_cone'] },
-    { key: 'jade',        title: '松花玉',   iconType: 'jade',     zones: ['①', '②', '③', '④'], cue: 'chip',  shortTip: '四幕岩冰 · 瀑雾虹光/顺水捞玉',   matchIds: ['rainbow_songhua_jade', 'tianchi_drift_jade', 'songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked'] },
-    { key: 'obsidian',    title: '黑曜岩',   iconType: 'obsidian', zones: ['③', '④'],           cue: 'wind',  shortTip: '③④ 风口 · 暴雪吹薄显露',        matchIds: ['obsidian_top', 'volcanic_obsidian', 'obsidian_cracked'] },
-    { key: 'fish',        title: '冷水冰鱼', iconType: 'fish',     zones: ['①', '②'],           cue: 'fish',  shortTip: '①② 冻冰湾 · 凿窟观黑漂提竿',    matchIds: ['river_jade_fish', 'lenok_fish', 'ice_dace'] },
+    { key: 'jade',        title: '松花玉',   iconType: 'jade',     zones: ['①', '②', '③', '④'], cue: 'chip',  shortTip: '四幕岩冰 · 瀑雾虹光/顺水捞玉',   matchIds: ['tianchi_star_crystal', 'night_moon_jade', 'rainbow_songhua_jade', 'cave_cold_jade', 'tianchi_drift_jade', 'cliff_ice_jade', 'songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked'] },
+    { key: 'obsidian',    title: '黑曜岩',   iconType: 'obsidian', zones: ['③', '④'],           cue: 'wind',  shortTip: '③④ 风口 · 暴雪吹薄显露',        matchIds: ['night_volcanic_fluorite', 'rift_dragon_obsidian', 'obsidian_top', 'volcanic_obsidian', 'obsidian_cracked'] },
+    { key: 'fish',        title: '冷水冰鱼', iconType: 'fish',     zones: ['①', '②'],           cue: 'fish',  shortTip: '①② 冻冰湾 · 凿窟观黑漂提竿',    matchIds: ['night_starlight_fish', 'river_jade_fish', 'lenok_fish', 'ice_dace'] },
     { key: 'sunken_jade', title: '湖底沉玉', iconType: 'jade',     zones: ['②'],                cue: 'fish',  shortTip: '② 冰封木船 · 船尾深湖偶获',     matchIds: ['sunken_lake_jade'] },
-    { key: 'honey',       title: '椴树雪蜜', iconType: 'honey',    zones: ['①'],                cue: 'smoke', shortTip: '① 枯松树洞 · 扇烟熏蜂取脾',     matchIds: ['linden_snow_honey', 'wild_winter_honey'] },
+    { key: 'honey',       title: '椴树雪蜜', iconType: 'honey',    zones: ['①'],                cue: 'smoke', shortTip: '① 枯松树洞 · 扇烟熏蜂取脾',     matchIds: ['linden_snow_honey', 'wild_winter_honey', 'amber_pine_resin'] },
     { key: 'antler',      title: '梅花鹿角', iconType: 'antler',   zones: ['①', '②', '③'],      cue: 'track', shortTip: '①②③ 循鹿蹄 · 拨雪抽角',         matchIds: ['winter_antler'] },
     { key: 'antique',     title: '老铜古物', iconType: 'antique',  zones: ['①', '②', '③'],      cue: 'tap',   shortTip: '①②③ 敲雪听铜 · 拨土拂霜',       matchIds: ['brass_pipe', 'ancient_coins'] },
     { key: 'sulfur',      title: '硫磺晶',   iconType: 'sulfur',   zones: ['②'],                cue: 'steam', shortTip: '② 聚龙温泉 · 扇热雾拔晶柱',     matchIds: ['hot_spring_sulfur_top', 'hot_spring_sulfur'] },
@@ -157,20 +157,62 @@ window.Changbai2D = window.Changbai2D || {};
   ];
 
   const QUALITY_RANK = {
-    ginseng_perfect: 3, chaga_perfect: 3, rainbow_songhua_jade: 3, tianchi_drift_jade: 3, songhua_jade_top: 3, obsidian_top: 3,
+    tianchi_star_crystal: 3, night_volcanic_fluorite: 3, night_starlight_fish: 3, night_moon_jade: 3, night_cinnabar_berry: 3, night_crystal_moss: 3, ginseng_perfect: 3, chaga_perfect: 3, rainbow_songhua_jade: 3, cave_cold_jade: 3, rift_dragon_obsidian: 3, ice_cordyceps: 3, tianchi_drift_jade: 3, songhua_jade_top: 3, obsidian_top: 3,
     sunken_lake_jade: 3, river_jade_fish: 3, linden_snow_honey: 3, winter_antler: 3,
     brass_pipe: 3, hot_spring_sulfur_top: 3,
-    ginseng_good: 2, lenok_fish: 2, ancient_coins: 2, wild_winter_honey: 2,
+    ginseng_good: 2, hare_ginseng_sprout: 2, cliff_ice_jade: 2, amber_pine_resin: 2, lenok_fish: 2, ancient_coins: 2, wild_winter_honey: 2,
     songhua_jade: 2, volcanic_obsidian: 2, hot_spring_sulfur: 2, pine_cone: 2, birch_wood: 2,
     ginseng_broken: 1, chaga_cracked: 1, songhua_jade_cracked: 1, obsidian_cracked: 1, ice_dace: 1
   };
 
+  const MILESTONES = [
+    { need: 3,  key: 'm3',  title: '雪林轻步', shortPerk: '精力回复 +15%' },
+    { need: 6,  key: 'm6',  title: '暖炉传薪', shortPerk: '提灯 +22% · 铜炉' },
+    { need: 9,  key: 'm9',  title: '放山把头', shortPerk: '售价 +12% · 耐心 +1' },
+    { need: 12, key: 'm12', title: '冬拾传奇', shortPerk: '移速 +10% · 抗寒 +25%' }
+  ];
+
   const records = {};
+  const rareIds = {};
   let isOpenFlag = false;
   let unseenCount = 0;
   let selectedKey = 'ginseng';
   let getExploreStatsFn = null;
   let onToggleHook = null;
+
+  function getMilestoneBonuses() {
+    const unlocked = Object.keys(records).length;
+    let star3 = 0;
+    Object.keys(records).forEach(k => {
+      if (records[k] && records[k].bestStars >= 3) star3++;
+    });
+    return {
+      unlocked,
+      total: ENTRIES.length,
+      star3,
+      hasM3: unlocked >= 3,
+      hasM6: unlocked >= 6,
+      hasM9: unlocked >= 9,
+      hasM12: unlocked >= 12,
+      staminaRegenMul: unlocked >= 3 ? 1.15 : 1.0,
+      lanternRangeMul: unlocked >= 6 ? 1.22 : 1.0,
+      meltSpeedMul: unlocked >= 6 ? 1.25 : 1.0,
+      copperStove: unlocked >= 6,
+      priceMul: unlocked >= 9 ? 1.12 : 1.0,
+      extraPatience: unlocked >= 9 ? 1 : 0,
+      speedMul: unlocked >= 12 ? 1.10 : 1.0,
+      coldResistMul: unlocked >= 12 ? 0.75 : 1.0,
+      isLegend: unlocked >= 12
+    };
+  }
+
+  function hasRecord(key) {
+    return !!records[key];
+  }
+
+  function hasRareItem(id) {
+    return !!rareIds[id];
+  }
 
   function setWorldCallbacks(opts) {
     if (opts && opts.getExploreStats) getExploreStatsFn = opts.getExploreStats;
@@ -187,8 +229,10 @@ window.Changbai2D = window.Changbai2D || {};
 
   function recordDiscovery(item) {
     const entry = findEntryByItem(item);
-    if (!entry) return { isNew: false };
+    if (!entry) return { isNew: false, newMilestone: null };
+    const prevUnlocked = Object.keys(records).length;
     const stars = QUALITY_RANK[item.id] || 2;
+    if (item.id && stars >= 3) rareIds[item.id] = 1;
     let rec = records[entry.key];
     let isNew = false;
     if (!rec) {
@@ -212,9 +256,18 @@ window.Changbai2D = window.Changbai2D || {};
     if ((item.basePrice || 0) > rec.bestPrice) {
       rec.bestPrice = item.basePrice || 0;
     }
+    const nowUnlocked = Object.keys(records).length;
+    let newMilestone = null;
+    if (nowUnlocked > prevUnlocked) {
+      for (let i = 0; i < MILESTONES.length; i++) {
+        if (prevUnlocked < MILESTONES[i].need && nowUnlocked >= MILESTONES[i].need) {
+          newMilestone = MILESTONES[i];
+        }
+      }
+    }
     selectedKey = entry.key;
     if (isOpenFlag) render();
-    return { isNew, entry };
+    return { isNew, entry, newMilestone };
   }
 
   function getProgress() {
@@ -425,6 +478,21 @@ window.Changbai2D = window.Changbai2D || {};
       }
     }
 
+    const msEl = document.getElementById('journalMilestones');
+    if (msEl) {
+      const unlockedN = prog.unlocked;
+      msEl.innerHTML = MILESTONES.map(m => {
+        const done = unlockedN >= m.need;
+        return `<div class="j-ms-pill ${done ? 'done' : ''}">
+          <span class="j-ms-top">
+            <span class="j-ms-num">${m.need}印</span>
+            <span class="j-ms-title">${m.title}</span>
+          </span>
+          <span class="j-ms-perk">${m.shortPerk}</span>
+        </div>`;
+      }).join('');
+    }
+
     renderTipBar();
 
     if (gridEl) {
@@ -500,14 +568,20 @@ window.Changbai2D = window.Changbai2D || {};
     Object.keys(records).forEach(k => {
       out[k] = Object.assign({}, records[k]);
     });
+    out._rareIds = Object.keys(rareIds);
     return out;
   }
 
   function importData(savedRecords) {
     Object.keys(records).forEach(k => delete records[k]);
+    Object.keys(rareIds).forEach(k => delete rareIds[k]);
     unseenCount = 0;
     if (savedRecords && typeof savedRecords === 'object') {
+      if (Array.isArray(savedRecords._rareIds)) {
+        savedRecords._rareIds.forEach(id => { if (typeof id === 'string') rareIds[id] = 1; });
+      }
       Object.keys(savedRecords).forEach(k => {
+        if (k === '_rareIds') return;
         const r = savedRecords[k];
         if (r && typeof r === 'object') {
           records[k] = {
@@ -525,6 +599,7 @@ window.Changbai2D = window.Changbai2D || {};
 
   function resetData() {
     Object.keys(records).forEach(k => delete records[k]);
+    Object.keys(rareIds).forEach(k => delete rareIds[k]);
     unseenCount = 0;
     if (isOpenFlag) render();
   }
@@ -534,6 +609,9 @@ window.Changbai2D = window.Changbai2D || {};
     setWorldCallbacks,
     recordDiscovery,
     getProgress,
+    getMilestoneBonuses,
+    hasRecord,
+    hasRareItem,
     exportData,
     importData,
     resetData,
