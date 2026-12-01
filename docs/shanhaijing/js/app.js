@@ -1,4 +1,4 @@
-// 《山海经》六异兽动态交互长卷 · 主控逻辑（横向卷轴物理惯性 + 进化交互 + 原文拆解 + 进度持久化）
+// 《山海经》六异兽动态交互长卷 v2 · 2.5D 景深视差 + 专属化形演武 + 24 种独立音景联动
 (function () {
   "use strict";
 
@@ -9,10 +9,10 @@
   }
 
   const BEASTS = DATA.beasts;
-  const PANEL_COUNT = BEASTS.length + 1; // 0: 山海总览图, 1..6: 六只异兽
-  const STORAGE_KEY = "shanhaijing_h5_progress_v1";
+  const PANEL_COUNT = BEASTS.length + 1;
+  const STORAGE_KEY = "shanhaijing_h5_progress_v3";
+  const webglStages = {};
 
-  // 颜色工具：将 hex 转 rgba 字符串
   function hexToRgba(hex, alpha) {
     const h = (hex || "#2F5D62").replace("#", "");
     const r = parseInt(h.substring(0, 2), 16) || 47;
@@ -25,24 +25,18 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
-  // 读取/保存探索进度
   function loadState() {
-    const def = {
-      stages: {},      // { "01": 0..3 }
-      visited: {},     // { "01:horn": true }
-      zhulongNight: false
-    };
+    const def = { stages: {}, visited: {}, zhulongNight: false };
     BEASTS.forEach((b) => { def.stages[b.id] = 0; });
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY)
+        ?? localStorage.getItem("shanhaijing_h5_progress_v1");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.stages) {
           BEASTS.forEach((b) => {
             const s = Number(parsed.stages[b.id]);
-            if (Number.isInteger(s) && s >= 0 && s <= 3) {
-              def.stages[b.id] = s;
-            }
+            if (Number.isInteger(s) && s >= 0 && s <= 3) def.stages[b.id] = s;
           });
         }
         if (parsed && parsed.visited && typeof parsed.visited === "object") {
@@ -64,7 +58,6 @@
 
   const state = loadState();
 
-  // DOM 引用
   const elViewport = document.getElementById("scroll-viewport");
   const elTrack = document.getElementById("scroll-track");
   const elTopSub = document.getElementById("top-subtitle");
@@ -77,7 +70,6 @@
   const elRulerStops = document.getElementById("ruler-stops");
   const elToast = document.getElementById("toast");
 
-  // 弹窗引用
   const elModal = document.getElementById("hotspot-modal");
   const elModalCard = document.getElementById("modal-card");
   const elModalRegion = document.getElementById("modal-region");
@@ -90,14 +82,12 @@
   const elModalClose = document.getElementById("modal-close");
   const elModalOk = document.getElementById("modal-ok");
 
-  // 初始化音频与双画布引擎
   const audio = new window.ShanhaiAudio();
   const fx = new window.ShanhaiCanvasFX(
     document.getElementById("bg-canvas"),
     document.getElementById("fx-canvas")
   );
 
-  // 横向卷轴平滑状态
   let panelWidth = window.innerWidth;
   let scrollCurrent = 0;
   let scrollTarget = 0;
@@ -105,7 +95,6 @@
   let snapTimer = null;
   let toastTimer = null;
 
-  // 拖拽状态
   let isPointerDown = false;
   let isDragging = false;
   let dragStartX = 0;
@@ -114,11 +103,11 @@
   let dragVelocity = 0;
   let suppressNextClick = false;
 
-  // 当前弹窗上下文
-  let modalCtx = null; // { beastIdx, hotspotIdx }
+  let modalCtx = null;
+  let autoPlayTimer = null;
+  let autoPlayBeastId = null;
 
-  // 缓存每个异兽面板的快捷 DOM 节点
-  const beastViews = {}; // id -> { panel, stageBox, imgs, hintPill, badge, title, desc, growthFill, growthText, pills, ctaBtn, hsTag, mapNode, mapThumb, mapState, nightBtn }
+  const beastViews = {};
 
   function showToast(msg, ms) {
     elToast.textContent = msg;
@@ -146,6 +135,79 @@
     }
   }
 
+  function stopAutoPlay() {
+    if (autoPlayTimer) {
+      clearTimeout(autoPlayTimer);
+      autoPlayTimer = null;
+    }
+    if (autoPlayBeastId && beastViews[autoPlayBeastId] && beastViews[autoPlayBeastId].autoBtn) {
+      const btn = beastViews[autoPlayBeastId].autoBtn;
+      btn.classList.remove("is-playing");
+      btn.textContent = "▶ 连贯化形";
+    }
+    autoPlayBeastId = null;
+  }
+
+  function startAutoPlay(beastId) {
+    if (autoPlayBeastId === beastId) {
+      stopAutoPlay();
+      return;
+    }
+    stopAutoPlay();
+    autoPlayBeastId = beastId;
+    const view = beastViews[beastId];
+    if (view && view.autoBtn) {
+      view.autoBtn.classList.add("is-playing");
+      view.autoBtn.textContent = "■ 停止演武";
+    }
+
+    // 若已在完全体则先收墨归剪影再连贯演化，否则从当前阶依次演进至完全体
+    let step = state.stages[beastId] === 3 ? 0 : state.stages[beastId];
+    if (step === 0 && state.stages[beastId] === 3) {
+      setBeastStage(beastId, 0, true, true);
+    }
+
+    const runNext = () => {
+      if (autoPlayBeastId !== beastId) return;
+      step += 1;
+      if (step <= 3) {
+        setBeastStage(beastId, step, true, true);
+        if (step < 3) {
+          autoPlayTimer = setTimeout(runNext, 1450);
+        } else {
+          autoPlayTimer = setTimeout(() => { stopAutoPlay(); }, 1200);
+        }
+      } else {
+        stopAutoPlay();
+      }
+    };
+
+    autoPlayTimer = setTimeout(runNext, state.stages[beastId] === 3 ? 950 : 220);
+  }
+
+  // 生成古典星象圆环 SVG（放置于异兽光晕内）
+  function buildCompassSvg(strokeHex) {
+    const ticks = [];
+    for (let i = 0; i < 24; i++) {
+      const ang = (i * 15) * Math.PI / 180;
+      const r1 = i % 2 === 0 ? 186 : 190;
+      const r2 = 196;
+      const x1 = (200 + Math.cos(ang) * r1).toFixed(1);
+      const y1 = (200 + Math.sin(ang) * r1).toFixed(1);
+      const x2 = (200 + Math.cos(ang) * r2).toFixed(1);
+      const y2 = (200 + Math.sin(ang) * r2).toFixed(1);
+      ticks.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeHex}" stroke-width="${i % 2 === 0 ? 1.4 : 0.8}" stroke-opacity="0.55"/>`);
+    }
+    return `
+      <svg class="aura-compass-svg" viewBox="0 0 400 400" aria-hidden="true">
+        <circle cx="200" cy="200" r="196" fill="none" stroke="${strokeHex}" stroke-width="0.9" stroke-opacity="0.35"/>
+        <circle cx="200" cy="200" r="176" fill="none" stroke="${strokeHex}" stroke-width="1" stroke-dasharray="5 7" stroke-opacity="0.45"/>
+        <circle cx="200" cy="200" r="134" fill="none" stroke="${strokeHex}" stroke-width="0.7" stroke-dasharray="2 8" stroke-opacity="0.28"/>
+        ${ticks.join("")}
+      </svg>
+    `;
+  }
+
   // ==================== 渲染卷首山海总览图 ====================
   function buildMapPanel() {
     const panel = document.createElement("section");
@@ -155,7 +217,6 @@
     const inner = document.createElement("div");
     inner.className = "map-panel-inner";
 
-    // 生成手绘风格山川等高线与六异兽虚线游历航路 SVG
     const pts = BEASTS.map((b) => [b.map_x_pct * 10, b.map_y_pct * 5.6]);
     const routeD = pts.map((p, i) => (i === 0 ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ") + " Z";
 
@@ -168,7 +229,6 @@
           </radialGradient>
         </defs>
         <rect width="1000" height="560" fill="url(#mapGlow)" />
-        <!-- 古籍水墨山脉与水泽等高线示意 -->
         <path d="M 40 340 Q 130 220 225 270 T 410 190 T 620 140 T 830 210 T 970 165"
               fill="none" stroke="rgba(94, 90, 82, 0.16)" stroke-width="1.6" />
         <path d="M 70 375 Q 170 285 265 320 T 465 245 T 670 195 T 890 265"
@@ -177,19 +237,16 @@
               fill="none" stroke="rgba(46, 91, 112, 0.16)" stroke-width="1.4" stroke-dasharray="4 6" />
         <path d="M 240 495 Q 395 435 540 468 T 845 435"
               fill="none" stroke="rgba(46, 91, 112, 0.11)" stroke-width="1.1" stroke-dasharray="3 6" />
-        <!-- 六异兽游历航路虚线 -->
         <path d="${routeD}" fill="none" stroke="rgba(142, 135, 123, 0.48)" stroke-width="1.8" stroke-dasharray="8 7" />
       </svg>
     `;
     inner.insertAdjacentHTML("beforeend", svgHTML);
 
-    // 左侧朱砂竖印
     const seal = document.createElement("div");
     seal.className = "map-seal-vert";
     seal.textContent = "山海六兽";
     inner.appendChild(seal);
 
-    // 六个异兽交互坐标节点
     BEASTS.forEach((b, idx) => {
       const node = document.createElement("div");
       node.className = "map-node";
@@ -231,12 +288,11 @@
       beastViews[b.id].mapState = node.querySelector(".map-node-state");
     });
 
-    // 卷首说明与右侧翻卷入口
     const banner = document.createElement("div");
     banner.className = "map-intro-banner";
     banner.innerHTML = `
       <h2>卷首 · 山川坐标导览</h2>
-      <p>点击任一山川坐标进入异兽独立长卷，亦可滚动鼠标滚轮、按住拖拽或使用方向键 <kbd>←</kbd> <kbd>→</kbd> 展开全文。</p>
+      <p>点击任一山川坐标进入异兽独立长卷；每只异兽均配专属化形演武、2.5D 景深交互与独立地域音律。</p>
     `;
     inner.appendChild(banner);
 
@@ -269,7 +325,7 @@
     const layout = document.createElement("div");
     layout.className = "beast-layout";
 
-    // --- 左侧：异兽微呼吸展示舞台 ---
+    // --- 左侧：2.5D 景深异兽展示舞台 ---
     const stageCol = document.createElement("div");
     stageCol.className = "beast-stage-col";
 
@@ -280,14 +336,16 @@
 
     const stageBox = document.createElement("div");
     stageBox.className = "beast-stage-box";
+    stageBox.dataset.beastId = b.id;
     stageBox.dataset.stage = String(curStage);
     stageBox.dataset.breath = b.breath_type || "coil";
-    stageBox.style.setProperty("--beast-aura-core", hexToRgba(b.theme_color, 0.16));
+    stageBox.style.setProperty("--beast-aura-core", hexToRgba(b.theme_color, 0.17));
     stageBox.style.setProperty("--beast-aura-mid", hexToRgba(b.theme_color, 0.06));
-    stageBox.style.setProperty("--beast-aura-ring", hexToRgba(b.theme_color, 0.25));
+    stageBox.style.setProperty("--beast-aura-ring", hexToRgba(b.theme_color, 0.28));
 
     const aura = document.createElement("div");
     aura.className = "beast-aura";
+    aura.innerHTML = buildCompassSvg(b.theme_color);
     stageBox.appendChild(aura);
 
     const gLine = document.createElement("div");
@@ -297,6 +355,10 @@
     const gShadow = document.createElement("div");
     gShadow.className = "ground-shadow";
     stageBox.appendChild(gShadow);
+
+    // 2.5D 视差主体容器
+    const parallaxLayer = document.createElement("div");
+    parallaxLayer.className = "beast-parallax-layer";
 
     const artWrap = document.createElement("div");
     artWrap.className = "beast-art-wrap";
@@ -310,7 +372,49 @@
       artWrap.appendChild(img);
       return img;
     });
-    stageBox.appendChild(artWrap);
+    // 若该异兽已接入 WebGL 2D 网格骨骼，则接管本体渲染（局部呼吸 + 鼠标物理拨动 + 水墨消融）
+    let webglStage = null;
+    let meshDebugBtn = null;
+    if (window.ShanhaiLiveStage && window.ShanhaiLiveStage.isSupportedFor(b.id)) {
+      const candidate = new window.ShanhaiLiveStage({
+        beastId: b.id,
+        themeColor: b.theme_color,
+        container: artWrap,
+        initialStage: curStage
+      });
+      if (candidate.ready) {
+        webglStage = candidate;
+        webglStages[b.id] = { stage: candidate, panelIndex };
+        stageBox.classList.add("has-webgl");
+
+        meshDebugBtn = document.createElement("button");
+        meshDebugBtn.type = "button";
+        meshDebugBtn.className = "mesh-debug-btn";
+        meshDebugBtn.title = "查看头/尾分层骨骼枢轴与活动范围 (快捷键 G)";
+        meshDebugBtn.textContent = "❖ 分层视图";
+        meshDebugBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const on = webglStage.toggleDebugMesh();
+          meshDebugBtn.classList.toggle("is-active", on);
+          meshDebugBtn.textContent = on ? "❖ 关闭分层" : "❖ 分层视图";
+          showToast(on ? "分层视图：红=头部颈枢轴 · 金=尾梢枢轴（眼随鼠动+自然眨眼）" : "已恢复纯净手绘渲染", 2600);
+        });
+        stageBox.appendChild(meshDebugBtn);
+      }
+    }
+
+    parallaxLayer.appendChild(artWrap);
+    stageBox.appendChild(parallaxLayer);
+
+    // 剪影迷雾面纱与「轻触破雾」朱砂印章
+    const veil = document.createElement("div");
+    veil.className = "silhouette-veil";
+    stageBox.appendChild(veil);
+
+    const awakeSeal = document.createElement("div");
+    awakeSeal.className = "awake-seal-hint";
+    awakeSeal.textContent = "轻触破雾";
+    stageBox.appendChild(awakeSeal);
 
     // 完全体朱砂红部位热区光点
     const hsLayer = document.createElement("div");
@@ -332,13 +436,30 @@
         e.stopPropagation();
         ensureAudioUnlocked();
         fx.triggerInkRipple(e.clientX, e.clientY, b.theme_color);
-        audio.playHotspot();
+        audio.playHotspot(b.id, hIdx);
         openHotspotModal(idx, hIdx);
       });
       hsLayer.appendChild(btn);
       return btn;
     });
     stageBox.appendChild(hsLayer);
+
+    // 2.5D 鼠标悬停景深视差 + WebGL 网格局部物理拨动
+    stageBox.addEventListener("pointermove", (e) => {
+      const r = stageBox.getBoundingClientRect();
+      const u = clamp((e.clientX - r.left) / r.width, 0, 1);
+      const v = clamp((e.clientY - r.top) / r.height, 0, 1);
+      const nx = (u - 0.5) * 2;
+      const ny = (v - 0.5) * 2;
+      stageBox.style.setProperty("--px", nx.toFixed(3));
+      stageBox.style.setProperty("--py", ny.toFixed(3));
+      if (webglStage) webglStage.setPointer(u, v, true);
+    });
+    stageBox.addEventListener("pointerleave", () => {
+      stageBox.style.setProperty("--px", "0");
+      stageBox.style.setProperty("--py", "0");
+      if (webglStage) webglStage.setPointer(0.5, 0.5, false);
+    });
 
     // 烛龙专属「瞑晦视明」昼夜切换按钮
     let nightBtn = null;
@@ -363,20 +484,34 @@
 
     const hintPill = document.createElement("div");
     hintPill.className = "stage-hint-pill";
-    hintPill.textContent = curStage < 3 ? "点击异兽触发成长演化" : "点击异兽身上的朱砂光点考据古籍原文";
+    hintPill.textContent = webglStage
+      ? (curStage < 3 ? "移动鼠标吸引灵蛇视线 · 点击唤醒成长" : "完全体已觉醒 · 眼神随鼠而动，轻点互动或点红点考据原文")
+      : (curStage < 3 ? "点击异兽触发专属化形演武" : "完全体已觉醒 · 轻点异兽呼应鸣响，点红点考据原文");
     stageBox.appendChild(hintPill);
 
-    // 点击左侧异兽直接推进成长阶段（完全体时轻点可再次触发水墨微光反馈）
+    // 点击异兽舞台：未完全体推进成长；完全体触发专属灵兽呼应动效与物理涟漪
     stageBox.addEventListener("click", (e) => {
       if (suppressNextClick) return;
       ensureAudioUnlocked();
+      const r = stageBox.getBoundingClientRect();
+      const u = clamp((e.clientX - r.left) / r.width, 0, 1);
+      const v = clamp((e.clientY - r.top) / r.height, 0, 1);
       const s = state.stages[b.id] || 0;
       if (s < 3) {
+        stopAutoPlay();
+        if (webglStage) webglStage.triggerPoke(u, v);
         setBeastStage(b.id, s + 1, true);
       } else {
+        if (webglStage) {
+          webglStage.triggerPoke(u, v);
+        } else {
+          artWrap.classList.remove("is-reacting");
+          void artWrap.offsetWidth;
+          artWrap.classList.add("is-reacting");
+          setTimeout(() => artWrap.classList.remove("is-reacting"), 580);
+        }
         fx.triggerInkRipple(e.clientX, e.clientY, b.theme_color);
-        audio.playHotspot();
-        showToast("已达完全体 · 点击红色光点查看原文拆解");
+        audio.playRegionMotif(b.id, 1.25);
       }
     });
 
@@ -394,7 +529,9 @@
 
     infoCard.innerHTML = `
       <div class="info-card-top">
-        <span class="stage-badge">${stObj.label}</span>
+        <div>
+          <span class="stage-badge">${stObj.label}</span>${webglStage ? '<span class="webgl-badge">活态分层</span>' : ''}
+        </div>
         <span class="region-tag">${b.num_zh} · ${b.region}</span>
       </div>
       <h2 class="beast-title">${stObj.title}</h2>
@@ -417,39 +554,46 @@
         <button type="button" class="stage-pill ${curStage === 3 ? "is-active" : ""}" data-target="3">三阶 · 完全体</button>
       </div>
 
-      <button type="button" class="cta-btn">${stObj.cta}</button>
+      <div class="cta-row">
+        <button type="button" class="cta-btn">${stObj.cta}</button>
+        <button type="button" class="auto-play-btn" title="一键连续演示 剪影 → 幼态 → 成长 → 完全体">▶ 连贯化形</button>
+      </div>
 
       <div class="info-footer-meta">
-        <span>氛围音律：${b.audio_hint}</span>
+        <span>专属声景：${b.audio_hint}</span>
         <span class="hotspot-progress-tag">部位考据 ${visitedCount}/4</span>
       </div>
     `;
 
-    // 绑定三阶段快捷胶囊
     const pillBtns = Array.from(infoCard.querySelectorAll(".stage-pill"));
     pillBtns.forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         ensureAudioUnlocked();
-        const target = Number(btn.dataset.target);
-        setBeastStage(b.id, target, true);
+        stopAutoPlay();
+        setBeastStage(b.id, Number(btn.dataset.target), true);
       });
     });
 
-    // 绑定主行动按钮
     const ctaBtn = infoCard.querySelector(".cta-btn");
     ctaBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       ensureAudioUnlocked();
+      stopAutoPlay();
       const s = state.stages[b.id] || 0;
-      const next = (s + 1) % 4;
-      setBeastStage(b.id, next, true);
+      setBeastStage(b.id, (s + 1) % 4, true);
+    });
+
+    const autoBtn = infoCard.querySelector(".auto-play-btn");
+    autoBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      ensureAudioUnlocked();
+      startAutoPlay(b.id);
     });
 
     layout.appendChild(infoCard);
     panel.appendChild(layout);
 
-    // 左右章节切换箭头
     const prevArrow = document.createElement("button");
     prevArrow.type = "button";
     prevArrow.className = "side-arrow prev";
@@ -479,10 +623,14 @@
     beastViews[b.id] = Object.assign(beastViews[b.id] || {}, {
       panel,
       stageBox,
+      artWrap,
+      webgl: webglStage,
+      meshDebugBtn,
       imgs,
       pinEls,
       hintPill,
       nightBtn,
+      autoBtn,
       badge: infoCard.querySelector(".stage-badge"),
       title: infoCard.querySelector(".beast-title"),
       desc: infoCard.querySelector(".beast-desc"),
@@ -496,7 +644,6 @@
     return panel;
   }
 
-  // ==================== 渲染底部刻度卷轴尺 ====================
   function buildRuler() {
     elRulerStops.innerHTML = "";
     const labels = ["山海总览"].concat(BEASTS.map((b) => `${b.num_zh}·${b.name}`));
@@ -514,7 +661,6 @@
     });
   }
 
-  // ==================== 异兽成长阶段切换与光效 ====================
   function countVisitedHotspots(beast) {
     let n = 0;
     beast.hotspots.forEach((hs) => {
@@ -537,14 +683,13 @@
         view.hsTag.textContent = `部位考据 ${vCount}/${b.hotspots.length}`;
       }
       const stop = elRulerStops.children[idx + 1];
-      if (stop) {
-        stop.classList.toggle("is-awakened", isComplete);
-      }
+      if (stop) stop.classList.toggle("is-awakened", isComplete);
     });
     elCounterText.textContent = `觉醒 ${awakened}/${BEASTS.length} · 考据 ${totalVisited}/24`;
   }
 
-  function setBeastStage(beastId, newStage, withEffect) {
+  // ==================== 异兽专属化形切换（残影散墨 + 专属动效 + 独立声景） ====================
+  function setBeastStage(beastId, newStage, withEffect, fromAutoPlay) {
     const b = BEASTS.find((x) => x.id === beastId);
     const view = beastViews[beastId];
     if (!b || !view) return;
@@ -552,9 +697,9 @@
     const prevStage = state.stages[beastId] || 0;
     const clamped = clamp(newStage, 0, 3);
     if (prevStage === clamped && withEffect) {
-      // 同一阶段轻点仅给波纹反馈
       const r = view.stageBox.getBoundingClientRect();
       fx.triggerInkRipple(r.left + r.width * 0.5, r.top + r.height * 0.52, b.theme_color);
+      audio.playRegionMotif(b.id, 1.1);
       return;
     }
 
@@ -565,18 +710,29 @@
     const pct = [15, 42, 72, 100][clamped];
 
     view.stageBox.dataset.stage = String(clamped);
-    view.imgs.forEach((img, idx) => {
-      img.classList.remove("is-entering");
-      if (idx === clamped) {
-        img.classList.add("is-active");
-        if (withEffect) {
-          void img.offsetWidth; // 强制重排以重新触发进化弹入动画
-          img.classList.add("is-entering");
+
+    if (view.webgl && view.webgl.ready) {
+      view.webgl.setStage(clamped, withEffect);
+    } else {
+      // 旧阶化为宣纸墨影消散，新阶触发专属化形动效入场
+      view.imgs.forEach((img, idx) => {
+        img.classList.remove("is-entering", "is-exiting");
+        if (idx === clamped) {
+          img.classList.add("is-active");
+          if (withEffect) {
+            void img.offsetWidth;
+            img.classList.add("is-entering");
+          }
+        } else if (idx === prevStage && withEffect) {
+          img.classList.remove("is-active");
+          void img.offsetWidth;
+          img.classList.add("is-exiting");
+          setTimeout(() => img.classList.remove("is-exiting"), 650);
+        } else {
+          img.classList.remove("is-active");
         }
-      } else {
-        img.classList.remove("is-active");
-      }
-    });
+      });
+    }
 
     view.badge.textContent = stObj.label;
     view.title.textContent = stObj.title;
@@ -584,15 +740,14 @@
     view.growthFill.style.width = pct + "%";
     view.growthText.textContent = pct + "%";
     view.ctaBtn.textContent = stObj.cta;
-    view.hintPill.textContent = clamped < 3
-      ? "点击异兽触发下一阶段演化"
-      : "完全体已觉醒 · 点击朱砂光点查看原文考据";
+    view.hintPill.textContent = view.webgl
+      ? (clamped < 3 ? "移动鼠标吸引灵蛇视线 · 点击进阶演化" : "完全体已觉醒 · 眼神随鼠而动，轻点互动或点红点考据原文")
+      : (clamped < 3 ? "点击异兽触发下一阶段演化" : "完全体已觉醒 · 轻点异兽呼应鸣响，点红点考据原文");
 
     view.pills.forEach((btn) => {
       btn.classList.toggle("is-active", Number(btn.dataset.target) === clamped);
     });
 
-    // 同步更新卷首地图上的缩略图与状态
     if (view.mapThumb) view.mapThumb.src = stObj.image;
     if (view.mapState) view.mapState.textContent = clamped === 3 ? "完全体已觉醒" : stObj.label;
     if (view.mapNode) view.mapNode.classList.toggle("is-complete", clamped === 3);
@@ -603,15 +758,30 @@
       const rect = view.stageBox.getBoundingClientRect();
       const cx = rect.left + rect.width * 0.5;
       const cy = rect.top + rect.height * (clamped === 1 ? 0.72 : clamped === 2 ? 0.58 : 0.48);
-      fx.triggerEvolution(cx, cy, b.theme_color, clamped);
-      audio.playEvolve(clamped);
-      if (clamped === 3) {
-        showToast(`${b.name} · 完全体觉醒！可点击朱砂光点考据古籍原文`, 2600);
+      const groundY = rect.top + rect.height * 0.925;
+
+      // 星象环短暂加速
+      view.stageBox.classList.add("is-evolving");
+      setTimeout(() => view.stageBox.classList.remove("is-evolving"), 1050);
+
+      // 烛龙与玄龟高阶化形触发镜头微震
+      if ((b.id === "03" || b.id === "06") && clamped >= 2) {
+        const cls = b.id === "06" ? "is-shaking-heavy" : "is-shaking";
+        view.stageBox.classList.remove("is-shaking", "is-shaking-heavy");
+        void view.stageBox.offsetWidth;
+        view.stageBox.classList.add(cls);
+        setTimeout(() => view.stageBox.classList.remove(cls), 580);
+      }
+
+      fx.triggerEvolution(b.id, cx, cy, groundY, b.theme_color, clamped);
+      audio.playEvolve(b.id, clamped);
+
+      if (clamped === 3 && !fromAutoPlay) {
+        showToast(`${b.name} · 完全体觉醒！可点击朱砂光点考据古籍原文`, 2500);
       }
     }
   }
 
-  // ==================== 烛龙昼夜主题联动 ====================
   function applyZhulongNightMode() {
     const onZhulong = (activePanel === 3);
     const shouldNight = onZhulong && state.zhulongNight;
@@ -631,15 +801,12 @@
     const hs = b.hotspots[hIdx];
     modalCtx = { beastIdx, hotspotIdx: hIdx };
 
-    // 标记该部位已考据
     const visitKey = `${b.id}:${hs.id}`;
     if (!state.visited[visitKey]) {
       state.visited[visitKey] = true;
       saveState();
       const v = beastViews[b.id];
-      if (v && v.pinEls[hIdx]) {
-        v.pinEls[hIdx].classList.add("is-visited");
-      }
+      if (v && v.pinEls[hIdx]) v.pinEls[hIdx].classList.add("is-visited");
       updateGlobalProgress();
     }
 
@@ -667,21 +834,24 @@
   });
   elModalPrev.addEventListener("click", () => {
     if (!modalCtx) return;
-    audio.playHotspot();
+    const b = BEASTS[modalCtx.beastIdx];
+    audio.playHotspot(b.id, modalCtx.hotspotIdx - 1);
     openHotspotModal(modalCtx.beastIdx, modalCtx.hotspotIdx - 1);
   });
   elModalNext.addEventListener("click", () => {
     if (!modalCtx) return;
-    audio.playHotspot();
+    const b = BEASTS[modalCtx.beastIdx];
+    audio.playHotspot(b.id, modalCtx.hotspotIdx + 1);
     openHotspotModal(modalCtx.beastIdx, modalCtx.hotspotIdx + 1);
   });
 
-  // ==================== 横向卷轴导航与主题平滑联动 ====================
+  // ==================== 横向卷轴导航 ====================
   function maxScroll() {
     return Math.max(0, (PANEL_COUNT - 1) * panelWidth);
   }
 
   function goToPanel(idx, silent) {
+    stopAutoPlay();
     const targetIdx = clamp(idx, 0, PANEL_COUNT - 1);
     scrollTarget = targetIdx * panelWidth;
     if (snapTimer) {
@@ -698,7 +868,6 @@
     const prev = activePanel;
     activePanel = idx;
 
-    // 底部刻度尺高亮
     Array.from(elRulerStops.children).forEach((el, i) => {
       el.classList.toggle("is-active", i === idx);
     });
@@ -732,10 +901,10 @@
     }, 220);
   }
 
-  // ==================== 滚轮 / 拖拽 / 键盘交互 ====================
   window.addEventListener("wheel", (e) => {
     if (elModal.classList.contains("is-open")) return;
     e.preventDefault();
+    stopAutoPlay();
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     scrollTarget = clamp(scrollTarget + delta * 1.15, 0, maxScroll());
     scheduleSnap();
@@ -760,6 +929,7 @@
     if (!isDragging && Math.abs(dx) > 7) {
       isDragging = true;
       elViewport.classList.add("is-dragging");
+      stopAutoPlay();
     }
     if (isDragging) {
       dragVelocity = lastDragX - e.clientX;
@@ -776,9 +946,7 @@
       isDragging = false;
       suppressNextClick = true;
       setTimeout(() => { suppressNextClick = false; }, 60);
-
-      // 惯性抛滑 + 智能吸附
-      let projected = scrollTarget + dragVelocity * 10;
+      const projected = scrollTarget + dragVelocity * 10;
       const nearest = clamp(Math.round(projected / panelWidth), 0, PANEL_COUNT - 1);
       goToPanel(nearest);
     }
@@ -809,45 +977,39 @@
     } else if (e.key === " " && activePanel >= 1) {
       e.preventDefault();
       ensureAudioUnlocked();
+      stopAutoPlay();
       const b = BEASTS[activePanel - 1];
-      const next = ((state.stages[b.id] || 0) + 1) % 4;
-      setBeastStage(b.id, next, true);
+      setBeastStage(b.id, ((state.stages[b.id] || 0) + 1) % 4, true);
     } else if (e.key === "m" || e.key === "M") {
       const on = audio.toggle();
       updateAudioUI();
       showToast(on ? "古籍氛围音律已开启" : "音律已静音");
+    } else if ((e.key === "g" || e.key === "G") && activePanel >= 1) {
+      const b = BEASTS[activePanel - 1];
+      const v = beastViews[b.id];
+      if (v && v.meshDebugBtn) v.meshDebugBtn.click();
     }
   });
 
-  // 顶栏按钮绑定
-  elBtnHome.addEventListener("click", () => {
-    ensureAudioUnlocked();
-    goToPanel(0);
-  });
-  elBtnMapJump.addEventListener("click", () => {
-    ensureAudioUnlocked();
-    goToPanel(0);
-  });
+  elBtnHome.addEventListener("click", () => { ensureAudioUnlocked(); goToPanel(0); });
+  elBtnMapJump.addEventListener("click", () => { ensureAudioUnlocked(); goToPanel(0); });
   elBtnAudio.addEventListener("click", () => {
     const on = audio.toggle();
     updateAudioUI();
     showToast(on ? "古籍氛围音律已开启" : "音律已静音");
   });
 
-  // 窗口自适应
   window.addEventListener("resize", () => {
     const oldRatio = panelWidth > 0 ? scrollCurrent / panelWidth : activePanel;
     panelWidth = window.innerWidth;
     scrollCurrent = oldRatio * panelWidth;
     scrollTarget = activePanel * panelWidth;
     fx.resize();
+    Object.keys(webglStages).forEach((k) => webglStages[k].stage.resize());
   });
 
-  // ==================== 装配页面并启动主渲染循环 ====================
   elTrack.appendChild(buildMapPanel());
-  BEASTS.forEach((b, idx) => {
-    elTrack.appendChild(buildBeastPanel(b, idx));
-  });
+  BEASTS.forEach((b, idx) => { elTrack.appendChild(buildBeastPanel(b, idx)); });
   buildRuler();
   updateGlobalProgress();
   syncActivePanel(0);
@@ -858,27 +1020,32 @@
     const dt = Math.min((ts - lastTs) / 1000, 0.05);
     lastTs = ts;
 
-    // 帧率无关的丝滑阻尼插值（适配 60Hz / 120Hz / 144Hz）
     const k = 1 - Math.exp(-10.5 * dt);
     scrollCurrent += (scrollTarget - scrollCurrent) * k;
-    if (Math.abs(scrollTarget - scrollCurrent) < 0.25) {
-      scrollCurrent = scrollTarget;
-    }
+    if (Math.abs(scrollTarget - scrollCurrent) < 0.25) scrollCurrent = scrollTarget;
 
     elTrack.style.transform = `translate3d(${(-scrollCurrent).toFixed(2)}px, 0, 0)`;
 
-    // 同步底部卷轴进度条与实时章节主题切换
     const maxS = maxScroll();
     const pct = maxS > 0 ? (scrollCurrent / maxS) * 100 : 0;
     elRulerFill.style.width = pct.toFixed(2) + "%";
 
     const curIdx = clamp(Math.round(scrollCurrent / panelWidth), 0, PANEL_COUNT - 1);
-    if (curIdx !== activePanel) {
-      syncActivePanel(curIdx);
-    }
+    if (curIdx !== activePanel) syncActivePanel(curIdx);
 
     fx.setScroll(scrollCurrent);
     fx.update(dt);
+
+    Object.keys(webglStages).forEach((k) => {
+      const item = webglStages[k];
+      const panelX = item.panelIndex * panelWidth;
+      const visible = Math.abs(panelX - scrollCurrent) < panelWidth * 1.15;
+      item.stage.active = visible;
+      if (visible) {
+        item.stage.resize();
+        item.stage.update(dt);
+      }
+    });
 
     requestAnimationFrame(tick);
   }

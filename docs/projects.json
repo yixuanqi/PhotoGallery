@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 25,
+  "catalogVersion": 26,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-01",
@@ -1057,7 +1057,7 @@
         "icon": "📜",
         "category": "online",
         "description": "展开水墨交互长卷，循着山川坐标探访《山海经》中的六只异兽，唤醒不同生长形态，点开古籍部位考据。",
-        "note": "H5 V1。可浏览六只异兽的四种形态，解锁 24 处古籍考据，聆听各章节的合成音景。",
+        "note": "H5 V4.1。灵蛇新增自然眨眼、视线跟随和呼吸动效，可切换分层视图。长卷包含六只异兽、四种形态与 24 处部位考据。",
         "linkText": "↗ 展开长卷",
         "sourceUrl": null,
         "palette": [

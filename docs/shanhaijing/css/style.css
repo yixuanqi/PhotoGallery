@@ -1,4 +1,4 @@
-/* 《山海经》六异兽动态交互长卷 · 绢本水墨视觉样式 */
+/* 《山海经》六异兽动态交互长卷 v2 · 2.5D 景深舞台 + 水墨残影蜕变 + 6 异兽专属化形动效 */
 
 :root {
   --bg-base: #F3EDE0;
@@ -15,7 +15,6 @@
   --theme-soft: rgba(47, 93, 98, 0.14);
   --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", "FangSong", Georgia, serif;
   --sans: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans SC", -apple-system, sans-serif;
-  --frame-gap: 20px;
   --ease-silk: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -48,7 +47,6 @@ body.zhulong-night {
   --ink-mute: #8F8171;
 }
 
-/* 双层 Canvas 画布 */
 #bg-canvas, #fx-canvas {
   position: fixed;
   inset: 0;
@@ -57,13 +55,8 @@ body.zhulong-night {
   pointer-events: none;
 }
 
-#bg-canvas {
-  z-index: 1;
-}
-
-#fx-canvas {
-  z-index: 35;
-}
+#bg-canvas { z-index: 1; }
+#fx-canvas { z-index: 35; }
 
 /* 古籍双线外框 */
 .scroll-frame-outer,
@@ -84,13 +77,8 @@ body.zhulong-night {
   border: 1px solid rgba(154, 141, 119, 0.25);
 }
 
-body.zhulong-night .scroll-frame-outer {
-  border-color: rgba(196, 112, 88, 0.35);
-}
-
-body.zhulong-night .scroll-frame-inner {
-  border-color: rgba(196, 112, 88, 0.18);
-}
+body.zhulong-night .scroll-frame-outer { border-color: rgba(196, 112, 88, 0.35); }
+body.zhulong-night .scroll-frame-inner { border-color: rgba(196, 112, 88, 0.18); }
 
 /* 顶部栏 */
 .top-bar {
@@ -106,9 +94,7 @@ body.zhulong-night .scroll-frame-inner {
   pointer-events: none;
 }
 
-.top-bar > * {
-  pointer-events: auto;
-}
+.top-bar > * { pointer-events: auto; }
 
 .brand-group {
   display: flex;
@@ -135,9 +121,7 @@ body.zhulong-night .scroll-frame-inner {
   transition: transform 0.25s var(--ease-silk);
 }
 
-.brand-group:hover .seal-mini {
-  transform: scale(1.06) rotate(-2deg);
-}
+.brand-group:hover .seal-mini { transform: scale(1.06) rotate(-2deg); }
 
 .brand-title {
   font-family: var(--serif);
@@ -206,12 +190,8 @@ body.zhulong-night .scroll-frame-inner {
   box-shadow: 0 6px 16px rgba(31, 30, 28, 0.08);
 }
 
-.pill-btn .icon {
-  color: var(--vermilion);
-  font-size: 13px;
-}
+.pill-btn .icon { color: var(--vermilion); font-size: 13px; }
 
-/* 音律波形动画 */
 .audio-bars {
   display: inline-flex;
   align-items: flex-end;
@@ -239,13 +219,8 @@ body.zhulong-night .scroll-frame-inner {
   animation: soundBar 1.1s ease-in-out infinite;
 }
 
-.audio-btn.is-on .audio-bars i:nth-child(2) {
-  animation-delay: 0.22s;
-}
-
-.audio-btn.is-on .audio-bars i:nth-child(3) {
-  animation-delay: 0.44s;
-}
+.audio-btn.is-on .audio-bars i:nth-child(2) { animation-delay: 0.22s; }
+.audio-btn.is-on .audio-bars i:nth-child(3) { animation-delay: 0.44s; }
 
 @keyframes soundBar {
   0%, 100% { height: 4px; }
@@ -262,9 +237,7 @@ body.zhulong-night .scroll-frame-inner {
   touch-action: pan-y;
 }
 
-.scroll-viewport.is-dragging {
-  cursor: grabbing;
-}
+.scroll-viewport.is-dragging { cursor: grabbing; }
 
 .scroll-track {
   display: flex;
@@ -374,7 +347,6 @@ body.zhulong-night .scroll-frame-inner {
   transform: translateX(4px);
 }
 
-/* 地图坐标节点 */
 .map-node {
   position: absolute;
   transform: translate(-18px, -22px);
@@ -433,7 +405,7 @@ body.zhulong-night .scroll-frame-inner {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 14px 9px 14px;
+  padding: 9px 14px;
   min-width: 178px;
   border-radius: 8px;
   background: rgba(250, 246, 238, 0.94);
@@ -467,9 +439,7 @@ body.zhulong-night .scroll-frame-inner {
   transition: transform 0.3s var(--ease-silk);
 }
 
-.map-node:hover .map-node-thumb {
-  transform: scale(1.14);
-}
+.map-node:hover .map-node-thumb { transform: scale(1.14); }
 
 .map-node-title {
   font-family: var(--serif);
@@ -501,7 +471,7 @@ body.zhulong-night .scroll-frame-inner {
   color: var(--vermilion);
 }
 
-/* ==================== 异兽展示卷 ==================== */
+/* ==================== 异兽展示卷（2.5D 景深交互舞台） ==================== */
 .beast-layout {
   width: min(1360px, 92vw);
   height: min(720px, 76vh);
@@ -511,7 +481,6 @@ body.zhulong-night .scroll-frame-inner {
   gap: clamp(24px, 4vw, 68px);
 }
 
-/* 左侧异兽舞台 */
 .beast-stage-col {
   position: relative;
   display: flex;
@@ -537,6 +506,8 @@ body.zhulong-night .scroll-frame-inner {
 }
 
 .beast-stage-box {
+  --px: 0;
+  --py: 0;
   position: relative;
   width: min(560px, 66vh, 46vw);
   height: min(560px, 66vh, 46vw);
@@ -544,29 +515,75 @@ body.zhulong-night .scroll-frame-inner {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  perspective: 950px;
 }
 
-/* 地域主题色圆盘光晕底衬 */
+/* 舞台微震（烛龙雷霆 / 玄龟踏地） */
+.beast-stage-box.is-shaking {
+  animation: stageShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.beast-stage-box.is-shaking-heavy {
+  animation: stageShakeHeavy 0.56s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes stageShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-5px, 3px, 0); }
+  30% { transform: translate3d(5px, -3px, 0); }
+  45% { transform: translate3d(-4px, 2px, 0); }
+  65% { transform: translate3d(3px, -1px, 0); }
+  82% { transform: translate3d(-1px, 1px, 0); }
+}
+
+@keyframes stageShakeHeavy {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(0, 8px, 0); }
+  26% { transform: translate3d(-4px, -4px, 0); }
+  42% { transform: translate3d(4px, 5px, 0); }
+  60% { transform: translate3d(-2px, -2px, 0); }
+  78% { transform: translate3d(2px, 2px, 0); }
+}
+
+/* 地域主题色圆盘光晕 + 古典星象刻度环（固定不动，不随鼠标或异兽网格变形偏移） */
 .beast-aura {
   position: absolute;
-  inset: 4%;
+  inset: 3%;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 48%,
-    var(--beast-aura-core, rgba(47, 93, 98, 0.14)) 0%,
+    var(--beast-aura-core, rgba(47, 93, 98, 0.16)) 0%,
     var(--beast-aura-mid, rgba(47, 93, 98, 0.06)) 52%,
     transparent 74%);
   border: 1px solid var(--beast-aura-ring, rgba(47, 93, 98, 0.22));
-  transition: transform 0.8s var(--ease-silk), opacity 0.8s ease, box-shadow 0.8s ease;
+  transform: none;
+  transition: box-shadow 0.8s ease, background 0.8s ease;
   pointer-events: none;
 }
 
-.beast-aura::after {
-  content: "";
+.aura-compass-svg {
   position: absolute;
-  inset: 14px;
-  border-radius: 50%;
-  border: 1px dashed var(--beast-aura-ring, rgba(47, 93, 98, 0.16));
-  animation: slowSpin 68s linear infinite;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  opacity: 0.45;
+  animation: slowSpin 72s linear infinite;
+  transition: opacity 0.6s ease;
+}
+
+.beast-stage-box.is-evolving .aura-compass-svg {
+  opacity: 0.65;
+}
+
+.beast-stage-box[data-stage="3"] .beast-aura {
+  box-shadow: 0 0 65px var(--beast-aura-core, rgba(47, 93, 98, 0.22));
+}
+
+body.zhulong-night .scroll-panel[data-beast-id="03"] .beast-aura {
+  background: radial-gradient(circle at 50% 42%,
+    rgba(224, 92, 58, 0.30) 0%,
+    rgba(140, 59, 43, 0.11) 52%,
+    transparent 74%);
+  box-shadow: 0 0 95px rgba(214, 78, 44, 0.26);
 }
 
 @keyframes slowSpin {
@@ -574,26 +591,76 @@ body.zhulong-night .scroll-frame-inner {
   to { transform: rotate(360deg); }
 }
 
-.beast-stage-box[data-stage="3"] .beast-aura {
-  box-shadow: 0 0 60px var(--beast-aura-core, rgba(47, 93, 98, 0.18));
+/* 剪影迷雾面纱与「轻触破雾」古印提示（仅 Stage 0 显示） */
+.silhouette-veil {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 56%,
+    rgba(243, 237, 224, 0.56) 0%,
+    rgba(243, 237, 224, 0.16) 52%,
+    transparent 72%);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 0.65s ease, transform 0.65s var(--ease-silk);
+  z-index: 4;
 }
 
-body.zhulong-night .scroll-panel[data-beast-id="03"] .beast-aura {
-  background: radial-gradient(circle at 50% 42%,
-    rgba(224, 92, 58, 0.28) 0%,
-    rgba(140, 59, 43, 0.10) 52%,
-    transparent 74%);
-  box-shadow: 0 0 90px rgba(214, 78, 44, 0.24);
+.beast-stage-box[data-stage="0"] .silhouette-veil {
+  opacity: 1;
+  animation: veilDrift 5.4s ease-in-out infinite;
 }
 
-/* 地面水墨基准线与呼吸投影 */
+@keyframes veilDrift {
+  0%, 100% { transform: translate3d(-6px, 2px, 0) scale(0.98); opacity: 0.85; }
+  50% { transform: translate3d(8px, -5px, 0) scale(1.04); opacity: 0.55; }
+}
+
+.awake-seal-hint {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%) scale(0.85);
+  padding: 7px 16px;
+  border-radius: 6px;
+  background: rgba(184, 59, 42, 0.88);
+  color: #FAF6EE;
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  box-shadow: 0 8px 24px rgba(184, 59, 42, 0.34);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease, transform 0.4s var(--ease-silk);
+  z-index: 6;
+}
+
+.beast-stage-box[data-stage="0"] .awake-seal-hint {
+  opacity: 0.94;
+  transform: translate(-50%, -50%) scale(1);
+  animation: sealFloat 2.8s ease-in-out infinite;
+}
+
+.beast-stage-box[data-stage="0"]:hover .awake-seal-hint {
+  background: #B83B2A;
+  transform: translate(-50%, -54%) scale(1.07);
+}
+
+@keyframes sealFloat {
+  0%, 100% { transform: translate(-50%, -50%); }
+  50% { transform: translate(-50%, -56%); }
+}
+
+/* 地面水墨基准线与动态呼吸投影 */
 .ground-line {
   position: absolute;
   left: 6%;
   right: 6%;
   top: 92.6%;
   height: 1.5px;
-  background: linear-gradient(90deg, transparent 0%, rgba(142, 135, 123, 0.45) 18%, rgba(142, 135, 123, 0.55) 50%, rgba(142, 135, 123, 0.45) 82%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(142, 135, 123, 0.45) 18%, rgba(142, 135, 123, 0.58) 50%, rgba(142, 135, 123, 0.45) 82%, transparent 100%);
   pointer-events: none;
 }
 
@@ -605,7 +672,7 @@ body.zhulong-night .scroll-panel[data-beast-id="03"] .beast-aura {
   height: 18px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(31, 30, 28, 0.22) 0%, rgba(31, 30, 28, 0.06) 55%, transparent 75%);
+  background: radial-gradient(ellipse at center, rgba(31, 30, 28, 0.24) 0%, rgba(31, 30, 28, 0.06) 55%, transparent 75%);
   pointer-events: none;
   transition: width 0.6s var(--ease-silk), opacity 0.6s ease;
   animation: shadowBreath 4.2s ease-in-out infinite;
@@ -614,20 +681,44 @@ body.zhulong-night .scroll-panel[data-beast-id="03"] .beast-aura {
 .beast-stage-box[data-stage="1"] .ground-shadow { width: 26%; opacity: 0.72; }
 .beast-stage-box[data-stage="2"] .ground-shadow { width: 38%; opacity: 0.85; }
 .beast-stage-box[data-stage="3"] .ground-shadow { width: 52%; opacity: 0.95; }
-.beast-stage-box[data-stage="0"] .ground-shadow { width: 48%; opacity: 0.55; }
+.beast-stage-box[data-stage="0"] .ground-shadow { width: 48%; opacity: 0.52; }
 
 @keyframes shadowBreath {
   0%, 100% { transform: translate(-50%, -50%) scaleX(1); }
-  50% { transform: translate(-50%, -50%) scaleX(0.92); }
+  50% { transform: translate(-50%, -50%) scaleX(0.90); }
 }
 
-/* 异兽图像层与微呼吸动效（锚点精准对齐基线 y=555/600 = 92.5%） */
+/* 2.5D 视差主体容器 */
+.beast-parallax-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform:
+    translate3d(calc(var(--px) * 11px), calc(var(--py) * 7px), 0)
+    rotateY(calc(var(--px) * 6.5deg))
+    rotateX(calc(var(--py) * -4.5deg));
+  transition: transform 0.16s ease-out;
+  z-index: 3;
+}
+
+/* 异兽图像层与差异化微呼吸动效（锚点精准对齐基线 y=555/600 = 92.5%） */
 .beast-art-wrap {
   position: relative;
   width: 100%;
   height: 100%;
   transform-origin: 50% 92.5%;
-  transition: filter 0.55s ease;
+}
+
+.beast-art-wrap.is-reacting {
+  animation: creatureReact 0.55s var(--ease-silk) !important;
+}
+
+@keyframes creatureReact {
+  0%   { transform: scale(1, 1) translateY(0); }
+  28%  { transform: scale(1.045, 0.96) translateY(4px); }
+  58%  { transform: scale(0.98, 1.045) translateY(-10px); }
+  100% { transform: scale(1, 1) translateY(0); }
 }
 
 .beast-img {
@@ -639,92 +730,148 @@ body.zhulong-night .scroll-panel[data-beast-id="03"] .beast-aura {
   transform-origin: 50% 92.5%;
   opacity: 0;
   pointer-events: none;
-  filter: drop-shadow(0 10px 18px rgba(31, 30, 28, 0.14));
-  transition: opacity 0.55s var(--ease-silk), transform 0.65s var(--ease-silk), filter 0.6s ease;
+  filter: drop-shadow(0 12px 20px rgba(31, 30, 28, 0.16));
+  will-change: transform, opacity, filter;
 }
 
 .beast-img.is-active {
   opacity: 1;
+  z-index: 2;
 }
 
-.beast-img.is-entering {
-  animation: evolvePop 0.78s var(--ease-silk) forwards;
+/* 旧阶段水墨散逸残影退出（宣纸晕墨消散） */
+.beast-img.is-exiting {
+  z-index: 1;
+  animation: inkGhostExit 0.62s var(--ease-silk) forwards;
 }
 
-@keyframes evolvePop {
+@keyframes inkGhostExit {
   0% {
-    opacity: 0;
-    transform: scale(0.86) translateY(8px);
-    filter: brightness(1.65) blur(6px) drop-shadow(0 0 28px rgba(255, 240, 200, 0.85));
+    opacity: 0.88;
+    transform: scale(1) translateY(0);
+    filter: contrast(1.1) saturate(0.6) blur(0px);
   }
-  42% {
-    opacity: 1;
-    transform: scale(1.035) translateY(-3px);
-    filter: brightness(1.22) blur(0px) drop-shadow(0 12px 24px rgba(31, 30, 28, 0.18));
+  55% {
+    opacity: 0.36;
+    transform: scale(1.09) translateY(-12px);
+    filter: brightness(0.45) contrast(1.4) saturate(0) blur(5px);
   }
   100% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-    filter: brightness(1) blur(0px) drop-shadow(0 10px 18px rgba(31, 30, 28, 0.14));
+    opacity: 0;
+    transform: scale(1.18) translateY(-22px);
+    filter: brightness(0.3) saturate(0) blur(11px);
   }
 }
 
-/* 剪影迷雾呼吸感 */
+/* ==================== 6 异兽专属化形入场编排 ==================== */
+/* 壹·灵蛇：盘旋腾起 */
+.beast-stage-box[data-beast-id="01"] .beast-img.is-entering {
+  animation: morphCoil 0.88s var(--ease-silk) forwards;
+}
+@keyframes morphCoil {
+  0%   { opacity: 0; transform: scale(0.72, 0.62) translateY(28px) skewX(-6deg); filter: brightness(1.45) blur(8px); }
+  36%  { opacity: 1; transform: scale(0.96, 1.08) translateY(-8px) skewX(3.5deg); filter: brightness(1.18) blur(1px); }
+  66%  { opacity: 1; transform: scale(1.03, 0.98) translateY(2px) skewX(-1.2deg); filter: brightness(1.04) blur(0); }
+  100% { opacity: 1; transform: scale(1, 1) translateY(0) skewX(0deg); filter: drop-shadow(0 12px 20px rgba(31, 30, 28, 0.16)); }
+}
+
+/* 贰·九尾狐：青丘幻影轻跃舒尾 */
+.beast-stage-box[data-beast-id="02"] .beast-img.is-entering {
+  animation: morphLeap 0.84s var(--ease-silk) forwards;
+}
+@keyframes morphLeap {
+  0%   { opacity: 0; transform: translateX(-48px) translateY(-26px) scale(0.84) rotate(-5deg); filter: brightness(1.55) blur(9px); }
+  45%  { opacity: 1; transform: translateX(8px) translateY(4px) scale(1.05, 0.96) rotate(1.5deg); filter: brightness(1.15) blur(0px); }
+  75%  { opacity: 1; transform: translateX(-3px) translateY(-4px) scale(0.99, 1.02) rotate(-0.5deg); filter: brightness(1.03); }
+  100% { opacity: 1; transform: translateX(0) translateY(0) scale(1, 1) rotate(0deg); filter: drop-shadow(0 12px 20px rgba(31, 30, 28, 0.16)); }
+}
+
+/* 叁·烛龙：炽烈觉醒威压 */
+.beast-stage-box[data-beast-id="03"] .beast-img.is-entering {
+  animation: morphThunder 0.92s var(--ease-silk) forwards;
+}
+@keyframes morphThunder {
+  0%   { opacity: 0; transform: scale(0.68) translateY(18px); filter: brightness(2.1) contrast(1.4) sepia(0.55) blur(10px); }
+  34%  { opacity: 1; transform: scale(1.09) translateY(-10px); filter: brightness(1.38) contrast(1.18) drop-shadow(0 0 36px rgba(214, 78, 44, 0.65)); }
+  68%  { opacity: 1; transform: scale(0.985) translateY(2px); filter: brightness(1.06) drop-shadow(0 12px 24px rgba(140, 59, 43, 0.25)); }
+  100% { opacity: 1; transform: scale(1) translateY(0); filter: drop-shadow(0 12px 20px rgba(31, 30, 28, 0.16)); }
+}
+
+/* 肆·凤凰：丹穴振翼凌空降临 */
+.beast-stage-box[data-beast-id="04"] .beast-img.is-entering {
+  animation: morphSoar 0.95s var(--ease-silk) forwards;
+}
+@keyframes morphSoar {
+  0%   { opacity: 0; transform: translateY(-64px) scale(0.76) rotate(-6deg); filter: brightness(1.9) saturate(1.25) blur(8px) drop-shadow(0 0 34px rgba(224, 178, 72, 0.85)); }
+  48%  { opacity: 1; transform: translateY(6px) scale(1.04) rotate(2deg); filter: brightness(1.2) blur(0px) drop-shadow(0 10px 26px rgba(200, 155, 60, 0.35)); }
+  78%  { opacity: 1; transform: translateY(-6px) scale(1.01) rotate(-0.6deg); filter: brightness(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); filter: drop-shadow(0 12px 20px rgba(31, 30, 28, 0.16)); }
+}
+
+/* 伍·鲛人：沧溟潮涌浮水而出 */
+.beast-stage-box[data-beast-id="05"] .beast-img.is-entering {
+  animation: morphTide 0.96s var(--ease-silk) forwards;
+}
+@keyframes morphTide {
+  0%   { opacity: 0; transform: translateY(52px) translateX(-14px) scale(0.86); filter: brightness(1.45) blur(9px); }
+  45%  { opacity: 1; transform: translateY(-10px) translateX(8px) scale(1.02) rotate(1.4deg); filter: brightness(1.12) blur(0.5px); }
+  75%  { opacity: 1; transform: translateY(3px) translateX(-4px) scale(1) rotate(-0.6deg); filter: brightness(1.02); }
+  100% { opacity: 1; transform: translateY(0) translateX(0) scale(1) rotate(0deg); filter: drop-shadow(0 12px 20px rgba(31, 30, 28, 0.16)); }
+}
+
+/* 陆·玄龟：重岳沉降踏地镇渊 */
+.beast-stage-box[data-beast-id="06"] .beast-img.is-entering {
+  animation: morphStomp 0.82s var(--ease-silk) forwards;
+}
+@keyframes morphStomp {
+  0%   { opacity: 0; transform: translateY(-34px) scale(0.88); filter: brightness(1.35) contrast(1.25) blur(6px); }
+  38%  { opacity: 1; transform: translateY(6px) scale(1.07, 0.91); filter: brightness(1.08) blur(0px); }
+  66%  { opacity: 1; transform: translateY(-3px) scale(0.98, 1.03); filter: brightness(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); filter: drop-shadow(0 12px 20px rgba(31, 30, 28, 0.16)); }
+}
+
+/* ==================== 差异化待机活态呼吸 ==================== */
 .beast-stage-box[data-stage="0"] .beast-art-wrap {
   animation: breathSilhouette 4.6s ease-in-out infinite;
 }
-
-/* 盘绕呼吸（灵蛇 / 烛龙） */
 .beast-stage-box:not([data-stage="0"])[data-breath="coil"] .beast-art-wrap {
   animation: breathCoil var(--breath-dur, 4.2s) ease-in-out infinite;
 }
-
-/* 伏地灵动呼吸（九尾狐） */
 .beast-stage-box:not([data-stage="0"])[data-breath="grounded"] .beast-art-wrap {
   animation: breathGrounded var(--breath-dur, 3.8s) ease-in-out infinite;
 }
-
-/* 轻盈悬浮呼吸（凤凰 / 鲛人） */
 .beast-stage-box:not([data-stage="0"])[data-breath="float"] .beast-art-wrap {
   animation: breathFloat var(--breath-dur, 4.6s) ease-in-out infinite;
 }
-
-/* 沉稳厚重呼吸（玄龟） */
 .beast-stage-box:not([data-stage="0"])[data-breath="heavy"] .beast-art-wrap {
   animation: breathHeavy var(--breath-dur, 5.2s) ease-in-out infinite;
 }
 
-/* 按阶段微调呼吸频率（幼态轻快，完全体沉稳） */
-.beast-stage-box[data-stage="1"] { --breath-dur: 3.1s; }
-.beast-stage-box[data-stage="2"] { --breath-dur: 4.0s; }
+.beast-stage-box[data-stage="1"] { --breath-dur: 3.0s; }
+.beast-stage-box[data-stage="2"] { --breath-dur: 3.9s; }
 .beast-stage-box[data-stage="3"] { --breath-dur: 4.8s; }
 
 @keyframes breathSilhouette {
-  0%, 100% { transform: scale(1, 1) translateY(0); filter: opacity(0.86); }
-  50% { transform: scale(0.992, 1.016) translateY(-2px); filter: opacity(1); }
+  0%, 100% { transform: scale(1, 1) translateY(0); filter: opacity(0.84); }
+  50% { transform: scale(0.99, 1.022) translateY(-3px); filter: opacity(1); }
 }
-
 @keyframes breathCoil {
-  0%, 100% { transform: scale(1, 1) rotate(0deg); }
-  50% { transform: scale(0.99, 1.018) rotate(0.45deg); }
+  0%, 100% { transform: scale(1, 1) rotate(0deg) skewX(0deg); }
+  50% { transform: scale(0.988, 1.024) rotate(0.7deg) skewX(0.6deg); }
 }
-
 @keyframes breathGrounded {
   0%, 100% { transform: scale(1, 1) translateY(0); }
-  50% { transform: scale(1.008, 1.018) translateY(-1.5px); }
+  50% { transform: scale(1.012, 1.022) translateY(-2px); }
 }
-
 @keyframes breathFloat {
   0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
-  50% { transform: translateY(-9px) rotate(0.6deg) scale(1.008); }
+  50% { transform: translateY(-12px) rotate(0.9deg) scale(1.012); }
 }
-
 @keyframes breathHeavy {
   0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.012, 0.992); }
+  50% { transform: scale(1.016, 0.986); }
 }
 
-/* 悬停互动提示 */
 .stage-hint-pill {
   position: absolute;
   bottom: -24px;
@@ -780,31 +927,32 @@ body.zhulong-night .zhulong-toggle-btn {
   box-shadow: 0 6px 16px rgba(140, 59, 43, 0.22);
 }
 
-/* 完全体部位热区光点层 */
+/* 完全体部位热区光点层（前景景深微移） */
 .hotspots-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transform: translate3d(calc(var(--px) * 14px), calc(var(--py) * 9px), 24px);
+  transition: opacity 0.45s ease, transform 0.16s ease-out;
+  z-index: 7;
 }
 
-.beast-stage-box[data-stage="3"] .hotspots-layer {
-  opacity: 1;
-}
+.beast-stage-box[data-stage="3"] .hotspots-layer { opacity: 1; }
 
 .hotspot-pin {
   position: absolute;
   width: 38px;
   height: 38px;
-  transform: translate(-50%, -50%) scale(0.4);
+  transform: translate(-50%, -50%) scale(0.35);
   border: none;
+  border-radius: 50%;
   background: transparent;
   cursor: pointer;
   pointer-events: none;
   display: grid;
   place-items: center;
-  transition: transform 0.45s var(--ease-silk);
+  transition: transform 0.48s var(--ease-silk);
   z-index: 8;
 }
 
@@ -838,13 +986,8 @@ body.zhulong-night .zhulong-toggle-btn {
   box-shadow: 0 2px 10px rgba(200, 155, 60, 0.55);
 }
 
-.hotspot-pin.is-visited .ring {
-  background: rgba(200, 155, 60, 0.22);
-}
-
-.hotspot-pin:hover .core {
-  transform: scale(1.28);
-}
+.hotspot-pin.is-visited .ring { background: rgba(200, 155, 60, 0.22); }
+.hotspot-pin:hover .core { transform: scale(1.3); }
 
 .hotspot-tooltip {
   position: absolute;
@@ -869,13 +1012,13 @@ body.zhulong-night .zhulong-toggle-btn {
   transform: translateX(-50%) translateY(0);
 }
 
-/* 右侧宣纸信息面板 */
+/* ==================== 右侧宣纸信息面板 ==================== */
 .info-card {
   position: relative;
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 14px;
-  padding: 32px 34px 28px;
+  padding: 30px 32px 26px;
   box-shadow: 0 18px 44px rgba(31, 30, 28, 0.08);
   backdrop-filter: blur(10px);
   transition: background 0.6s ease, border-color 0.6s ease;
@@ -909,10 +1052,10 @@ body.zhulong-night .zhulong-toggle-btn {
 
 .beast-title {
   font-family: var(--serif);
-  font-size: clamp(24px, 2.3vw, 31px);
+  font-size: clamp(24px, 2.3vw, 30px);
   font-weight: 700;
   color: var(--ink);
-  margin-top: 16px;
+  margin-top: 15px;
   letter-spacing: 0.06em;
   line-height: 1.25;
 }
@@ -922,20 +1065,17 @@ body.zhulong-night .zhulong-toggle-btn {
   height: 3px;
   border-radius: 2px;
   background: var(--beast-color);
-  margin: 14px 0 16px;
+  margin: 13px 0 15px;
 }
 
 .beast-desc {
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 1.82;
   color: var(--ink-sub);
-  min-height: 82px;
+  min-height: 80px;
 }
 
-/* 成长进度条 */
-.growth-block {
-  margin-top: 20px;
-}
+.growth-block { margin-top: 18px; }
 
 .growth-head {
   display: flex;
@@ -962,12 +1102,11 @@ body.zhulong-night .zhulong-toggle-btn {
   transition: width 0.65s var(--ease-silk);
 }
 
-/* 三阶段快捷切换胶囊 */
 .stage-pills {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 15px;
 }
 
 .stage-pill {
@@ -995,17 +1134,22 @@ body.zhulong-night .zhulong-toggle-btn {
   box-shadow: 0 5px 14px rgba(31, 30, 28, 0.12);
 }
 
-/* 主行动进化按钮 */
+/* 主行动按钮 + 一键连贯化形演武按钮 */
+.cta-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  margin-top: 18px;
+}
+
 .cta-btn {
-  width: 100%;
-  margin-top: 20px;
-  padding: 13px 18px;
+  padding: 13px 16px;
   border-radius: 9px;
   border: none;
   background: var(--vermilion);
   color: #FAF6EE;
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   cursor: pointer;
@@ -1019,8 +1163,27 @@ body.zhulong-night .zhulong-toggle-btn {
   box-shadow: 0 12px 26px rgba(184, 59, 42, 0.32);
 }
 
-.cta-btn:active {
-  transform: translateY(0);
+.cta-btn:active { transform: translateY(0); }
+
+.auto-play-btn {
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1.5px solid var(--beast-color);
+  background: transparent;
+  color: var(--beast-color);
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.25s var(--ease-silk);
+}
+
+.auto-play-btn:hover,
+.auto-play-btn.is-playing {
+  background: var(--beast-color);
+  color: #FAF6EE;
 }
 
 .info-footer-meta {
@@ -1131,9 +1294,7 @@ body.zhulong-night .zhulong-toggle-btn {
   transition: all 0.25s var(--ease-silk);
 }
 
-.ruler-stop:hover {
-  color: var(--ink);
-}
+.ruler-stop:hover { color: var(--ink); }
 
 .ruler-stop.is-active {
   color: var(--vermilion);
@@ -1185,9 +1346,7 @@ body.zhulong-night .zhulong-toggle-btn {
   transition: transform 0.32s var(--ease-silk);
 }
 
-.modal-backdrop.is-open .modal-card {
-  transform: translateY(0) scale(1);
-}
+.modal-backdrop.is-open .modal-card { transform: translateY(0) scale(1); }
 
 .modal-corner {
   position: absolute;
@@ -1272,11 +1431,7 @@ body.zhulong-night .zhulong-toggle-btn {
   gap: 10px;
 }
 
-.modal-nav-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.modal-nav-group { display: flex; align-items: center; gap: 8px; }
 
 .modal-step-btn {
   padding: 6px 11px;
@@ -1315,11 +1470,8 @@ body.zhulong-night .zhulong-toggle-btn {
   transition: opacity 0.2s ease;
 }
 
-.modal-ok-btn:hover {
-  opacity: 0.86;
-}
+.modal-ok-btn:hover { opacity: 0.86; }
 
-/* Toast 提示 */
 .toast {
   position: fixed;
   top: 82px;
@@ -1342,19 +1494,10 @@ body.zhulong-night .zhulong-toggle-btn {
   transform: translateX(-50%) translateY(0);
 }
 
-/* 响应式适配（笔记本 / 平板 / 窄屏） */
 @media (max-width: 980px) {
-  .top-bar {
-    top: 22px;
-    left: 24px;
-    right: 24px;
-  }
-  .brand-sub, .codex-counter {
-    display: none;
-  }
-  .scroll-panel {
-    padding: 78px 24px 82px;
-  }
+  .top-bar { top: 22px; left: 24px; right: 24px; }
+  .brand-sub, .codex-counter { display: none; }
+  .scroll-panel { padding: 78px 24px 82px; }
   .beast-layout {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto;
@@ -1363,39 +1506,96 @@ body.zhulong-night .zhulong-toggle-btn {
     gap: 14px;
     overflow-y: auto;
   }
-  .beast-vert-poem {
-    display: none;
+  .beast-vert-poem { display: none; }
+  .beast-stage-box { width: min(330px, 42vh, 80vw); height: min(330px, 42vh, 80vw); }
+  .info-card { padding: 20px 22px; }
+  .beast-desc { min-height: auto; font-size: 13.5px; }
+  .side-arrow { display: none; }
+  .map-node-card { min-width: 132px; padding: 6px 10px; }
+  .map-node-thumb { width: 30px; height: 30px; }
+  .map-node-state { display: none; }
+  .scroll-ruler { padding: 8px 10px 6px; bottom: 18px; }
+  .ruler-stop { font-size: 11px; }
+}
+
+
+/* ==================== v3 WebGL 2D 网格舞台样式 ==================== */
+.webgl-beast-canvas,
+.live-beast-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 12px 22px rgba(31, 30, 28, 0.16));
+}
+
+.beast-stage-box.has-webgl .beast-parallax-layer {
+  transform: none;
+}
+
+.beast-stage-box.has-webgl .beast-art-wrap {
+  animation: none !important;
+}
+
+.beast-stage-box.has-webgl .beast-img {
+  display: none !important;
+}
+
+/* 网格线框调试切换印章（右上角轻量入口） */
+.mesh-debug-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--card-bg);
+  border: 1px solid rgba(47, 93, 98, 0.45);
+  color: var(--theme);
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: all 0.25s var(--ease-silk);
+}
+
+.mesh-debug-btn:hover {
+  border-color: var(--vermilion);
+  color: var(--vermilion);
+  transform: translateY(-1px);
+}
+
+.mesh-debug-btn.is-active {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #FAF6EE;
+  box-shadow: 0 6px 16px rgba(184, 59, 42, 0.28);
+}
+
+@media (max-width: 980px) {
+  .mesh-debug-btn {
+    top: auto;
+    bottom: 0;
   }
-  .beast-stage-box {
-    width: min(330px, 42vh, 80vw);
-    height: min(330px, 42vh, 80vw);
-  }
-  .info-card {
-    padding: 20px 22px;
-  }
-  .beast-desc {
-    min-height: auto;
-    font-size: 13.5px;
-  }
-  .side-arrow {
-    display: none;
-  }
-  .map-node-card {
-    min-width: 132px;
-    padding: 6px 10px;
-  }
-  .map-node-thumb {
-    width: 30px;
-    height: 30px;
-  }
-  .map-node-state {
-    display: none;
-  }
-  .scroll-ruler {
-    padding: 8px 10px 6px;
-    bottom: 18px;
-  }
-  .ruler-stop {
-    font-size: 11px;
-  }
+}
+
+.webgl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(47, 93, 98, 0.12);
+  color: #2F5D62;
+  vertical-align: middle;
 }
