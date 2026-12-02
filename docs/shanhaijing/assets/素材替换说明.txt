@@ -1,0 +1,13 @@
+已实装 7 兽（01/02/05/06/07/08/12）共 28 张透明底 PNG；其余 5 兽（03烛龙/04凤凰/09毕方/10白泽/11帝江）后续按同命名放入 assets/ 即可无缝替换：
+01_silhouette.png / 01_stage1.png / 01_stage2.png / 01_stage3.png  (壹·灵蛇·狂草泼墨水墨风)
+02_silhouette.png / 02_stage1.png / 02_stage2.png / 02_stage3.png  (贰·九尾狐·赛博霓虹全息风)
+03_silhouette.png / 03_stage1.png / 03_stage2.png / 03_stage3.png  (叁·烛龙·黑金星穹天体科幻风)
+04_silhouette.png / 04_stage1.png / 04_stage2.png / 04_stage3.png  (肆·凤凰·掐丝珐琅彩窗风)
+05_silhouette.png / 05_stage1.png / 05_stage2.png / 05_stage3.png  (伍·文鳐鱼·深海月白工笔风)
+06_silhouette.png / 06_stage1.png / 06_stage2.png / 06_stage3.png  (陆·祎兽·古卷赭石淡彩风)
+07_silhouette.png / 07_stage1.png / 07_stage2.png / 07_stage3.png  (柒·饕餮·商周青铜重装机甲风)
+08_silhouette.png / 08_stage1.png / 08_stage2.png / 08_stage3.png  (捌·鲲鹏·复古 16-bit 像素风)
+09_silhouette.png / 09_stage1.png / 09_stage2.png / 09_stage3.png  (玖·毕方·非遗皮影镂空剪纸风)
+10_silhouette.png / 10_stage1.png / 10_stage2.png / 10_stage3.png  (拾·白泽·青花瓷釉里红风)
+11_silhouette.png / 11_stage1.png / 11_stage2.png / 11_stage3.png  (拾壹·帝江·低多边形立体折纸风)
+12_silhouette.png / 12_stage1.png / 12_stage2.png / 12_stage3.png  (拾贰·因因乎·岩彩青金淡墨风)

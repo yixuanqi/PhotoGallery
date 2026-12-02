@@ -3,81 +3,76 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>山海经 · 异兽活态志 v4.1（类 Live2D 分层眨眼与眼神追踪长卷）</title>
-  <link rel="stylesheet" href="css/style.css?v=4.1" />
+  <title>山海经 · 十二境异兽活态志 v5.5（沉浸式全屏泼墨山海图）</title>
+  <link rel="stylesheet" href="css/style.css" />
 </head>
-<body>
-  <!-- 背景水墨山峦与云雾粒子画布 -->
+<body data-skin="map">
+  <!-- 12 风格自适应动态背景画布 -->
   <canvas id="bg-canvas" aria-hidden="true"></canvas>
 
-  <!-- 古籍双线天头地脚画框 -->
+  <!-- 统一骨架双线画框（皮肤自动变色与材质） -->
   <div class="scroll-frame-outer" aria-hidden="true"></div>
   <div class="scroll-frame-inner" aria-hidden="true"></div>
 
   <!-- 顶部卷首栏 -->
   <header class="top-bar">
-    <div class="brand-group" id="btn-home" title="返回卷首 · 山海总览图 (Home)">
+    <div class="brand-group" id="btn-home" title="返回卷首 · 十二境总览图 (Home)">
       <span class="seal-mini">山海</span>
       <div class="brand-text">
-        <h1 class="brand-title">山海经 · 异兽活态志</h1>
-        <p class="brand-sub" id="top-subtitle">卷首 · 山川坐标导览（滚轮或拖拽展开长卷）</p>
+        <h1 class="brand-title">山海经 · 十二境异兽活态志</h1>
+        <p class="brand-sub" id="top-subtitle">卷首 · 沉浸山海大观</p>
       </div>
     </div>
 
     <div class="top-controls">
-      <div class="codex-counter" id="codex-counter" title="异兽完全体觉醒与古籍考据进度">
-        <span class="counter-dot"></span>
-        <span id="counter-text">觉醒 0/6 · 考据 0/24</span>
+      <div class="style-pill" id="active-style-pill">
+        <span class="style-pill-dot"></span>
+        <span id="active-style-text">总览 · 同骨异皮</span>
       </div>
 
-      <button class="pill-btn" id="btn-map-jump" type="button" title="回到卷首山海总览图">
-        <span class="icon">❖</span> 山海总览
+      <div class="codex-counter" id="codex-counter" title="十二兽完全体觉醒与典籍考据进度">
+        <span id="counter-text">觉醒 0/12 · 考据 0/48</span>
+      </div>
+
+      <button class="pill-btn" id="btn-map-jump" type="button" title="回到卷首总览">
+        ❖ 十二境总览
       </button>
 
-      <button class="pill-btn audio-btn" id="btn-audio" type="button" title="切换 Web Audio 古籍氛围音效 (M)">
-        <span class="audio-bars" aria-hidden="true">
-          <i></i><i></i><i></i>
-        </span>
+      <button class="pill-btn audio-btn" id="btn-audio" type="button" title="切换 12 风格专属音律 (M)">
+        <span class="audio-bars" aria-hidden="true"><i></i><i></i><i></i></span>
         <span id="audio-label">音律 · 启</span>
       </button>
     </div>
   </header>
 
-  <!-- 横向长卷主视口 -->
+  <!-- 横向 13 卷主视口 -->
   <main class="scroll-viewport" id="scroll-viewport">
     <div class="scroll-track" id="scroll-track"></div>
   </main>
 
-  <!-- 底部古籍刻度卷轴尺 -->
-  <nav class="scroll-ruler" id="scroll-ruler" aria-label="长卷章节导航">
+  <!-- 底部 13 节点古籍刻度卷轴尺 -->
+  <nav class="scroll-ruler" id="scroll-ruler" aria-label="十二境章节导航">
     <div class="ruler-track">
       <div class="ruler-fill" id="ruler-fill"></div>
     </div>
     <div class="ruler-stops" id="ruler-stops"></div>
   </nav>
 
-  <!-- 前景专属化形光效画布 -->
+  <!-- 前景风格化演化粒子画布 -->
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
 
-  <!-- 部位古籍原文考据浮层 -->
+  <!-- 部位典籍考据浮层（自动继承当前异兽皮肤） -->
   <div class="modal-backdrop" id="hotspot-modal" role="dialog" aria-modal="true" aria-hidden="true">
     <div class="modal-card" id="modal-card">
-      <div class="modal-corner tl"></div>
-      <div class="modal-corner tr"></div>
-      <div class="modal-corner bl"></div>
-      <div class="modal-corner br"></div>
-
       <div class="modal-header">
         <div>
           <span class="modal-region" id="modal-region">中山经 · 幽谷水泽</span>
-          <h2 class="modal-title" id="modal-title">灵蛇 · 双叉苍角</h2>
+          <h2 class="modal-title" id="modal-title">灵蛇 · 虬枝双角</h2>
         </div>
         <button class="modal-close" id="modal-close" type="button" aria-label="关闭">✕</button>
       </div>
-
       <blockquote class="modal-quote" id="modal-quote">原文考据</blockquote>
       <p class="modal-detail" id="modal-detail">详细解析</p>
-
       <div class="modal-footer">
         <div class="modal-nav-group">
           <button class="modal-step-btn" id="modal-prev" type="button">← 上一部位</button>
@@ -92,11 +87,11 @@
   <!-- 轻提示 Toast -->
   <div class="toast" id="toast" aria-live="polite"></div>
 
-  <script src="js/data.js?v=4.1"></script>
-  <script src="js/mesh_assets_01.js?v=4.1"></script>
-  <script src="js/live_stage.js?v=4.1"></script>
-  <script src="js/audio.js?v=4.1"></script>
-  <script src="js/canvas_fx.js?v=4.1"></script>
-  <script src="js/app.js?v=4.1"></script>
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/canvas_fx.js"></script>
+  <script src="js/art_assets_installed.js"></script>
+  <script src="js/style_stage.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
