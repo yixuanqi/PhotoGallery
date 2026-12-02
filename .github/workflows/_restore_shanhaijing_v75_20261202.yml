@@ -1,0 +1,46 @@
+name: Restore Shanhaijing v7.5 archive
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".tmp-upload-shanhaijing-v75-20261202/**"
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+      - name: Rebuild and verify original ZIP
+        shell: bash
+        run: |
+          python - <<'PY'
+          import base64, hashlib
+          from pathlib import Path
+          parts_dir = Path(".tmp-upload-shanhaijing-v75-20261202")
+          parts = sorted(parts_dir.glob("part-*.txt"))
+          assert len(parts) == 17, f"expected 17 chunks, got {len(parts)}"
+          encoded = "".join(p.read_text(encoding="ascii") for p in parts)
+          data = base64.b64decode(encoded, validate=True)
+          assert len(data) == 6218381, f"unexpected byte count: {len(data)}"
+          digest = hashlib.sha256(data).hexdigest()
+          assert digest == "c3adfdfe9af1ea6d5e2c99cc791b0ee953a1fc6c253eeed81079a681b00bd46e", digest
+          target = Path("docs/shanhaijing/FigmaBak/Shanhaijing_Figma_Plugin_v7_5_ImmersiveMap.zip")
+          target.write_bytes(data)
+          for p in parts:
+              p.unlink()
+          parts_dir.rmdir()
+          Path(".github/workflows/_restore_shanhaijing_v75_20261202.yml").unlink()
+          print(f"Restored {target}: {len(data)} bytes, sha256={digest}")
+          PY
+      - name: Commit archive
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -m "backup(shanhaijing): add Figma plugin v7.5 archive"
+          git push origin HEAD:main
