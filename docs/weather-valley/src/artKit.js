@@ -239,6 +239,53 @@
     ctx.lineTo(last.x, last.y);
   }
 
+
+  /**
+   * 烘焙柔润水彩云朵轮廓遮罩图章（128×128，纯白柔边，供 source-atop 整体光影雕刻使用）
+   * 中心 0..0.60r 饱满实心，0.60r..1.00r 带有机低频凹凸与冷压纸肌理羽化，融合后浑然一体、零爆米花圆球感。
+   */
+  function createSoftCloudPuffStamp(seed = 1.7) {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+    const half = size * 0.5;
+    const rBase = size * 0.40;
+
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = x - half;
+        const dy = y - half;
+        const dist = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx);
+
+        // 柔和低频水彩云缘起伏（无生硬锯齿、无圆规圈感）
+        const edgeJitter =
+          Math.sin(ang * 3.0 + seed) * 0.068 +
+          Math.cos(ang * 5.0 - seed * 1.6) * 0.042 +
+          Math.sin(ang * 7.0 + seed * 2.1) * 0.018;
+        const localR = rBase * (1.0 + edgeJitter);
+        const norm = dist / localR;
+        if (norm >= 1.04) continue;
+
+        const core = 1.0 - smoothstep(0.58, 1.02, norm);
+        const paperMod = 0.92 + 0.08 * fbm2D(x * 0.10 + seed, y * 0.10 + seed, 2);
+        const alpha = clamp(core * paperMod, 0, 1);
+
+        const idx = (y * size + x) * 4;
+        d[idx] = 255;
+        d[idx + 1] = 255;
+        d[idx + 2] = 255;
+        d[idx + 3] = (alpha * 255) | 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
   global.WeatherValley = global.WeatherValley || {};
   global.WeatherValley.ArtKit = {
     clamp,
@@ -251,6 +298,7 @@
     PALETTE,
     createPaperPattern,
     createWatercolorDabStamp,
+    createSoftCloudPuffStamp,
     drawWetWashPath,
     drawInkLine,
     traceOrganicRidge,

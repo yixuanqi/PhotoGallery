@@ -40,6 +40,38 @@ html, body, #app {
   cursor: pointer;
 }
 
+
+.hud-season-pill {
+  position: fixed;
+  top: max(11px, env(safe-area-inset-top));
+  left: max(92px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(252, 248, 238, 0.74);
+  border: 1px solid rgba(82, 68, 52, 0.15);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px rgba(32, 48, 58, 0.12);
+  z-index: 15;
+}
+
+.hud-season-pill .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.hud-season-pill .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hud-season-pill.s-spring .icon-btn { color: #d66886; }
+.hud-season-pill.s-summer .icon-btn { color: #d8962c; }
+.hud-season-pill.s-autumn .icon-btn { color: #c85c34; }
+.hud-season-pill.s-winter .icon-btn { color: #4b86b8; }
+
 .hud-top-right {
   position: fixed;
   top: max(14px, env(safe-area-inset-top));

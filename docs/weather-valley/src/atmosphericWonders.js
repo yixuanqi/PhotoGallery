@@ -14,9 +14,18 @@
       this.w = sim.w;
       this.h = sim.h;
 
-      // 1) 高寒极光状态（供 v1.3 奇观手账扩展对接）
+      // 1) 高寒极光状态（严格积分相位消除风吹闪动 + 预烘焙柔羽水彩极光帷幕笔刷，零硬边零截断！）
       this.auroraAlpha = 0;
       this.auroraChordPlayed = false;
+      this.auroraPhase = 0;
+      this.auroraShimmerPhase = 0;
+      this.auroraRayDrift = 0;
+      this.auroraCanvas = document.createElement('canvas');
+      this.auroraCanvas.width = 640;
+      this.auroraCanvas.height = 200;
+      this.auroraCtx = this.auroraCanvas.getContext('2d');
+      this.auroraDabs = this.bakeAuroraCurtainDabs();
+      this.auroraRays = this.buildAuroraRaySeeds();
 
       // 2) 晨曦云海 & 平流雾带（可被玩家划风亲手拨散！）
       this.mistDensity = 0.36;
@@ -51,6 +60,9 @@
     reset() {
       this.auroraAlpha = 0;
       this.auroraChordPlayed = false;
+      this.auroraPhase = 0;
+      this.auroraShimmerPhase = 0;
+      this.auroraRayDrift = 0;
 
       this.mistDensity = 0.36;
       this.mistClearedCount = 0;
@@ -69,6 +81,102 @@
       this.season = 0.55;
       this.seasonalDrift = [];
       this._driftSpawnTimer = 0;
+    }
+
+    /**
+     * 预烘焙 3 枚吉卜力水彩极光帷幕柔羽笔刷（64×160）：
+     * - 水平方向采用 raised-cosine 柔钟形曲线（左右边界严格归 0，密集叠画零条纹、零硬切边）
+     * - 垂直方向底部柔和起亮（丝绒感翡翠下缘，绝无塑料硬线），向上优雅羽化消融进青碧与丁香紫星空
+     */
+    bakeAuroraCurtainDabs() {
+      const makeCurtainBrush = (cHem, cMid, cTop, isNarrowRay = false) => {
+        const W = isNarrowRay ? 40 : 64;
+        const H = 160;
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext('2d');
+        const img = ctx.createImageData(W, H);
+        const d = img.data;
+
+        for (let y = 0; y < H; y++) {
+          const ny = (y + 0.5) / H; // 0(天顶消融) .. 1(帷幕柔亮下缘)
+          // 底部 0.78..1.00：极其柔和的丝绒下缘渐入（绝不出现硬切边界）
+          const botRise = smoothstep(1.0, 0.77, ny);
+          // 上部 0.00..0.80：如薄纱轻烟般向上优雅淡出
+          const topFade = Math.pow(clamp(ny / 0.80, 0, 1), isNarrowRay ? 1.55 : 1.95);
+          const vert = ny > 0.79 ? botRise : topFade;
+          if (vert <= 0.001) continue;
+
+          // 垂直三段柔润极光光谱（天顶丁香紫 -> 中段极光青碧 -> 下缘莹润翡翠绿）
+          let cr, cg, cb;
+          if (ny > 0.46) {
+            const k = smoothstep(0.46, 0.84, ny);
+            cr = lerp(cMid[0], cHem[0], k);
+            cg = lerp(cMid[1], cHem[1], k);
+            cb = lerp(cMid[2], cHem[2], k);
+          } else {
+            const k = smoothstep(0.06, 0.46, ny);
+            cr = lerp(cTop[0], cMid[0], k);
+            cg = lerp(cTop[1], cMid[1], k);
+            cb = lerp(cTop[2], cMid[2], k);
+          }
+
+          // 下缘褶皱处微微提亮一抹清透冰荷光感
+          const rimLift = Math.exp(-Math.pow((ny - 0.78) / 0.11, 2)) * (isNarrowRay ? 0.42 : 0.28);
+          const fr = clamp(cr + rimLift * 84, 0, 255) | 0;
+          const fg = clamp(cg + rimLift * 54, 0, 255) | 0;
+          const fb = clamp(cb + rimLift * 46, 0, 255) | 0;
+
+          for (let x = 0; x < W; x++) {
+            const nx = ((x + 0.5) / W) * 2 - 1; // -1..+1
+            const edge = clamp(1 - Math.abs(nx), 0, 1);
+            const horiz = Math.pow(Math.sin(edge * Math.PI * 0.5), isNarrowRay ? 2.6 : 2.2);
+            const a = clamp(horiz * vert, 0, 1);
+            if (a <= 0.001) continue;
+            const idx = (y * W + x) * 4;
+            d[idx] = fr;
+            d[idx + 1] = fg;
+            d[idx + 2] = fb;
+            d[idx + 3] = (a * 255) | 0;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        return c;
+      };
+
+      return {
+        veilBack: makeCurtainBrush([86, 232, 198], [62, 190, 228], [148, 108, 242], false),
+        veilMain: makeCurtainBrush([116, 255, 202], [58, 220, 230], [166, 120, 246], false),
+        veilFront: makeCurtainBrush([134, 255, 214], [76, 234, 220], [142, 134, 238], false),
+        rayWisp: makeCurtainBrush([168, 255, 224], [88, 228, 238], [174, 132, 248], true),
+      };
+    }
+
+    /** 预生成 3 层丝绸极光帷幕的有机柔光丝种子（非等距分布 + 宽窄错落，彻底告别百叶窗条形码竖条！） */
+    buildAuroraRaySeeds() {
+      const counts = [20, 26, 18];
+      const layers = [];
+      const phi = 0.61803398875;
+      for (let r = 0; r < counts.length; r++) {
+        const n = counts[r];
+        const arr = [];
+        for (let i = 0; i < n; i++) {
+          // 黄金分割低差异序列 + 轻微有机扰动：自然聚散，绝不出现机械等距条纹
+          const baseU = ((i * phi + r * 0.31 + hash1(r * 71 + i * 13.7) * 0.08) % 1 + 1) % 1;
+          arr.push({
+            u0: baseU,
+            driftMul: 0.72 + hash1(r * 53 + i * 7.3) * 0.56,
+            widthScale: 0.68 + hash1(r * 37 + i * 11.9) * 1.12,
+            heightScale: 0.66 + hash1(r * 29 + i * 17.1) * 0.50,
+            bright: 0.52 + hash1(r * 61 + i * 5.9) * 0.58,
+            breathFreq: 0.55 + hash1(r * 43 + i * 19.3) * 0.75,
+            breathPhase: hash1(r * 83 + i * 23.1) * Math.PI * 2,
+          });
+        }
+        layers.push(arr);
+      }
+      return layers;
     }
 
     /** 预铺 34 团清透雾海锚点（海湾平流雾 / 溪谷低洼晨雾 / 林坡与天池云海） */
@@ -196,6 +304,13 @@
 
       const target = clamp(Math.max(coldDrive, peakMoonDrive * 0.94) * nightOk * skyClear, 0, 1);
       this.auroraAlpha += (target - this.auroraAlpha) * Math.min(1, dt * 0.95);
+
+      // 极光位于高空电离层，不受地表阵风剧烈扰动：
+      // 采用严格时间积分相位（绝不用 t * wind），有风时仅极轻柔地顺势微调丝绸流速，彻底杜绝闪烁与跳相！
+      const windNorm = clamp(sim.wind / 320, -1, 1);
+      this.auroraPhase += dt * (0.14 + windNorm * 0.032);
+      this.auroraShimmerPhase += dt * (0.28 + Math.abs(windNorm) * 0.06);
+      this.auroraRayDrift += dt * (0.0075 + windNorm * 0.0025);
 
       if (this.auroraAlpha > 0.45 && !this.auroraChordPlayed) {
         this.auroraChordPlayed = true;
@@ -658,6 +773,18 @@
       ctx.restore();
     }
 
+    /** 收集叠瀑水车木坊（含屋顶雪檐）至统一 anchorY 深度队列 */
+    collectWatermillItem(queue, ctx, mistStamp, seasonal) {
+      queue.push({
+        anchorY: this.millY,
+        tie: 10,
+        draw: () => {
+          this.renderWatermill(ctx, mistStamp);
+          if (seasonal) seasonal.renderBuildingSnow(ctx, 'watermill');
+        },
+      });
+    }
+
     /** 1. 叠瀑水车木坊 + 真实入水遮挡 2.5D 旋转木水轮 + 水花飞沫 + 原木清烟 */
     renderWatermill(ctx, mistStamp) {
       const flow = this.alpine ? this.alpine.watershedFlow : 0.45;
@@ -812,61 +939,163 @@
       }
     }
 
-    /** 2. 晨曦云海与平流海雾（柔和叠画于山谷与海湾低洼处，可被划风局部拨开） */
+    /** 2. 晨曦微光（已移除地坪白色团状雾斑，保持草坡与林间画面清澈通透） */
     renderValleyMist(ctx, mistStamp) {
-      if (this.mistDensity < 0.02 || !mistStamp) return;
       const df = this.sim.duskFactor;
       const nf = this.sim.nightFactor;
+      if (df <= 0.25 || nf > 0.65) return;
 
+      // 仅在黄昏/破晓保留极淡的暖杏地平线空气光泽，草地零白块污渍
       ctx.save();
-      // 根据晨昏/星夜自动切换极轻柔的雾色图章（默认清透乳白；晨昏带一丝珊瑚金；星夜静谧微蓝）
-      const tintStamp =
-        df > 0.35 && nf < 0.55 && this.sim.clouds
-          ? mistStamp
-          : mistStamp;
-
-      for (let i = 0; i < this.mistPuffs.length; i++) {
-        const p = this.mistPuffs[i];
-        const vis = this.mistDensity * (1 - p.disperse) * p.alphaScale;
-        if (vis < 0.015) continue;
-
-        ctx.globalAlpha = clamp(vis * 0.72, 0, 0.58);
-        const w = p.rx * (2.2 + p.disperse * 0.65);
-        const h = p.ry * (2.1 + p.disperse * 0.45);
-        ctx.drawImage(tintStamp, p.x - w * 0.5, p.y - h * 0.5, w, h);
-      }
-
-      // 晨曦/破晓时为低洼云海加一层极柔和的暖杏屏色光泽
-      if (df > 0.18 && this.mistDensity > 0.18) {
-        ctx.globalCompositeOperation = 'screen';
-        const warmA = clamp(df * this.mistDensity * 0.16, 0, 0.16);
-        const g = ctx.createLinearGradient(0, 520, 0, 820);
-        g.addColorStop(0, 'rgba(255, 212, 168, 0)');
-        g.addColorStop(0.55, `rgba(255, 218, 174, ${warmA.toFixed(3)})`);
-        g.addColorStop(1, 'rgba(255, 218, 174, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 520, this.w, 300);
-      }
-
-      ctx.globalAlpha = 1.0;
+      ctx.globalCompositeOperation = 'screen';
+      const warmA = clamp(df * (1 - nf) * 0.08, 0, 0.08);
+      const g = ctx.createLinearGradient(0, 560, 0, 820);
+      g.addColorStop(0, 'rgba(255, 214, 170, 0)');
+      g.addColorStop(0.55, `rgba(255, 220, 178, ${warmA.toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255, 220, 178, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 560, this.w, 260);
       ctx.restore();
     }
 
-    /** 3. 高寒雪峰星夜极光幕（在夜幕滤镜之后以 screen 混色并严锁于山脊线上方，晶莹剔透不被压暗！） */
+    /** 3. 高寒雪峰星夜极光幕（高重叠柔羽水彩帷幕笔刷合成：两端自然溶入星空、下缘如丝绒柔亮起伏，彻底告别硬截断塑料带与百叶窗竖条！） */
     renderAuroraSky(ctx) {
       if (this.auroraAlpha < 0.02) return;
       const sim = this.sim;
-      const t = sim.time;
       const a = this.auroraAlpha;
-      const windDrift = clamp(sim.wind * 0.008, -1.2, 1.2);
+      const p = this.auroraPhase;
+      const sp = this.auroraShimmerPhase;
+      const rd = this.auroraRayDrift;
 
+      // 离屏极光画布映射到东境至中景的广袤星夜高空（x: 1620..4240, y: 0..460）
+      const worldX0 = 1620;
+      const worldSpanW = 2620;
+      const worldSpanH = 460;
+      const aCanvas = this.auroraCanvas;
+      const aCtx = this.auroraCtx;
+      const AW = aCanvas.width;
+      const AH = aCanvas.height;
+      const sx = AW / worldSpanW;
+      const sy = AH / worldSpanH;
+      const dabs = this.auroraDabs;
+
+      aCtx.save();
+      aCtx.globalCompositeOperation = 'source-over';
+      aCtx.clearRect(0, 0, AW, AH);
+
+      // 3 层有机舒展的极光星纱帷幕（每一条自身两端都在 u=0 和 u=1 处彻底淡出至 0，绝无平直截断！）
+      const ribbons = [
+        {
+          // 后层高空紫青薄纱大幕（轻柔铺垫极地星空氛围）
+          x0: 1740, x1: 4220, baseY: 252, height: 245, tilt: 0.13, alpha: 0.17, dabW: 54, samples: 86,
+          f1: 3.8, s1: 0.65, amp1: 30, off1: 0.5,
+          f2: 7.1, s2: 0.42, amp2: 14, off2: 1.8,
+          foldFreq: 5.2, foldSpeed: 0.48,
+          brush: dabs.veilBack,
+        },
+        {
+          // 主角 S 曲线翡翠丝绸极光帷幕（自然弯曲、折光聚散、向上轻柔羽化）
+          x0: 2080, x1: 4220, baseY: 294, height: 230, tilt: 0.16, alpha: 0.25, dabW: 46, samples: 92,
+          f1: 5.0, s1: 0.92, amp1: 36, off1: 1.5,
+          f2: 9.2, s2: 0.58, amp2: 15, off2: 0.4,
+          foldFreq: 6.8, foldSpeed: 0.64,
+          brush: dabs.veilMain,
+        },
+        {
+          // 近峰雪夜盈绿轻纱带（在双雪峰与天池上空轻盈摇曳）
+          x0: 2560, x1: 4210, baseY: 322, height: 178, tilt: 0.11, alpha: 0.21, dabW: 42, samples: 78,
+          f1: 5.8, s1: -0.74, amp1: 24, off1: 2.9,
+          f2: 10.6, s2: 0.48, amp2: 11, off2: 1.2,
+          foldFreq: 7.8, foldSpeed: -0.54,
+          brush: dabs.veilFront,
+        },
+      ];
+
+      aCtx.globalCompositeOperation = 'screen';
+
+      for (let r = 0; r < ribbons.length; r++) {
+        const rb = ribbons[r];
+        const lean = -rb.tilt; // 顶部微微顺磁力线向右上轻倾
+
+        // 采样单条帷幕的平滑脊线与两端柔和渐隐包络
+        const evalSpine = (u) => {
+          // 两端柔和渐隐：u=0 和 u=1 处严格为 0，在首尾 22% 区间如水彩薄雾般自然溶进夜空
+          const leftIn = smoothstep(0.0, 0.24, u);
+          const rightOut = 1 - smoothstep(0.84, 1.0, u);
+          const endEnv = Math.pow(leftIn * rightOut, 1.35);
+
+          const wx = lerp(rb.x0, rb.x1, u);
+          const w1 = Math.sin(u * rb.f1 + p * rb.s1 + rb.off1) * rb.amp1;
+          const w2 = Math.sin(u * rb.f2 - p * rb.s2 + rb.off2) * rb.amp2;
+          // 褶皱聚光因子：模拟真实 3D 极光帷幕弯折时明暗起伏的丝绸质感
+          const fold = 0.5 + 0.5 * Math.sin(u * rb.foldFreq - sp * rb.foldSpeed + rb.off2);
+          const shimmer = 0.72 + 0.28 * Math.sin(u * 11.4 + sp * 0.52 + rb.off1);
+
+          const wyBot = rb.baseY + (w1 + w2) * (0.45 + 0.55 * endEnv);
+          const localH = rb.height * (0.68 + 0.40 * fold) * (0.45 + 0.55 * Math.sqrt(endEnv));
+          return {
+            ox: (wx - worldX0) * sx,
+            oyBot: wyBot * sy,
+            hPx: localH * sy,
+            endEnv,
+            fold,
+            shimmer,
+          };
+        };
+
+        // ---- Pass A：高重叠预烘焙水彩帷幕柔羽笔刷连画（重叠率 > 80%，数学上零竖条纹、零硬边！） ----
+        const n = rb.samples;
+        for (let i = 1; i < n; i++) {
+          const u = i / n;
+          const s = evalSpine(u);
+          if (s.endEnv < 0.015) continue;
+
+          const dabAlpha = rb.alpha * s.endEnv * (0.58 + 0.54 * s.fold) * s.shimmer;
+          if (dabAlpha < 0.006) continue;
+
+          const dw = rb.dabW * (0.90 + 0.24 * s.fold);
+          const dh = Math.max(24, s.hPx);
+
+          aCtx.save();
+          aCtx.globalAlpha = clamp(dabAlpha, 0, 0.55);
+          // 以极光底部点 (ox, oyBot) 为支点微倾拉伸，保证底部丝绒光带丝滑连续、向上柔顺羽化！
+          aCtx.transform(1, 0, lean, 1, s.ox, s.oyBot + dh * 0.08);
+          aCtx.drawImage(rb.brush, -dw * 0.5, -dh, dw, dh);
+          aCtx.restore();
+        }
+
+        // ---- Pass B：若隐若现的垂落极光丝绒柔光羽（稀疏有机呼吸，赋予竖向流光灵动感而不显条纹） ----
+        const rays = this.auroraRays[r];
+        for (let i = 0; i < rays.length; i++) {
+          const rySeed = rays[i];
+          const uRay = ((rySeed.u0 + rd * rySeed.driftMul * (r === 2 ? -0.75 : 1.0)) % 1 + 1) % 1;
+          const s = evalSpine(uRay);
+          if (s.endEnv < 0.05) continue;
+
+          const breath = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(sp * rySeed.breathFreq + rySeed.breathPhase));
+          const rayA = rb.alpha * s.endEnv * breath * rySeed.bright * (0.52 + 0.48 * s.fold) * 0.95;
+          if (rayA < 0.012) continue;
+
+          const rw = (14 + rySeed.widthScale * 14) * (0.88 + 0.22 * s.fold);
+          const rh = Math.max(28, s.hPx * (0.72 + rySeed.heightScale * 0.42));
+
+          aCtx.save();
+          aCtx.globalAlpha = clamp(rayA, 0, 0.48);
+          aCtx.transform(1, 0, lean, 1, s.ox, s.oyBot + rh * 0.06);
+          aCtx.drawImage(dabs.rayWisp, -rw * 0.5, -rh, rw, rh);
+          aCtx.restore();
+        }
+      }
+
+      aCtx.restore();
+
+      // ---- 落笔主画布：严锁于山脊线上方天空，让东侧双尖雪峰与松林剪影于柔润极光之前！ ----
       ctx.save();
-      // 严锁于整条山脊线上方的天空区域，让东侧双尖雪峰完美剪影于极光之前！
       ctx.beginPath();
-      ctx.moveTo(1900, 0);
+      ctx.moveTo(worldX0, 0);
       ctx.lineTo(this.w + 40, 0);
       ctx.lineTo(this.w + 40, sim.getGroundY(this.w));
-      for (let x = this.w; x >= 1900; x -= 18) {
+      for (let x = this.w; x >= worldX0; x -= 16) {
         ctx.lineTo(x, sim.getGroundY(x) + 2);
       }
       ctx.closePath();
@@ -874,58 +1103,29 @@
 
       ctx.globalCompositeOperation = 'screen';
 
-      // 3 条层次错落、如水彩薄纱般飘舞的极光帷幕
-      const ribbons = [
-        { x0: 2560, x1: 4200, baseY: 225, ampY: 36, height: 195, freq: 0.0044, speed: 0.42, alpha: 0.62, c0: [106, 246, 198], c1: [76, 206, 224], c2: [148, 118, 242] },
-        { x0: 2880, x1: 4200, baseY: 185, ampY: 28, height: 175, freq: 0.0056, speed: -0.34, alpha: 0.48, c0: [128, 250, 214], c1: [96, 188, 238], c2: [176, 128, 246] },
-        { x0: 2280, x1: 3780, baseY: 255, ampY: 22, height: 145, freq: 0.0038, speed: 0.28, alpha: 0.30, c0: [94, 232, 196], c1: [84, 196, 218], c2: [138, 122, 232] },
-      ];
+      // 雪峰背后一层极淡的极地夜空大气晕染
+      const skyAura = ctx.createRadialGradient(3540, 210, 40, 3540, 210, 960);
+      skyAura.addColorStop(0.0, `rgba(72, 224, 198, ${(a * 0.14).toFixed(3)})`);
+      skyAura.addColorStop(0.55, `rgba(98, 146, 228, ${(a * 0.07).toFixed(3)})`);
+      skyAura.addColorStop(1.0, 'rgba(98, 146, 228, 0)');
+      ctx.fillStyle = skyAura;
+      ctx.fillRect(worldX0, 0, worldSpanW, worldSpanH + 80);
 
-      for (let r = 0; r < ribbons.length; r++) {
-        const rb = ribbons[r];
-        const step = 28;
-        for (let x = rb.x0; x <= rb.x1; x += step) {
-          const edgeFade = smoothstep(rb.x0, rb.x0 + 280, x) * (1 - smoothstep(rb.x1 - 120, rb.x1 + 80, x));
-          if (edgeFade < 0.02) continue;
-
-          const phase = x * rb.freq + t * (rb.speed + windDrift * 0.25) + r * 2.1;
-          const wave = Math.sin(phase) * rb.ampY + Math.cos(phase * 1.7 + r) * (rb.ampY * 0.42);
-          const shimmer = 0.55 + 0.45 * Math.sin(x * 0.017 - t * 1.2 + r * 1.7);
-          const colA = a * rb.alpha * edgeFade * shimmer;
-          if (colA < 0.015) continue;
-
-          const yBot = rb.baseY + wave;
-          const hStrip = rb.height * (0.78 + 0.28 * Math.sin(phase * 0.8 + 1.1));
-          const yTop = yBot - hStrip;
-
-          const grad = ctx.createLinearGradient(x, yBot, x + 12, yTop);
-          grad.addColorStop(0.00, `rgba(${rb.c0[0]}, ${rb.c0[1]}, ${rb.c0[2]}, 0)`);
-          grad.addColorStop(0.16, `rgba(${rb.c0[0]}, ${rb.c0[1]}, ${rb.c0[2]}, ${(colA * 0.72).toFixed(3)})`);
-          grad.addColorStop(0.50, `rgba(${rb.c1[0]}, ${rb.c1[1]}, ${rb.c1[2]}, ${(colA * 0.46).toFixed(3)})`);
-          grad.addColorStop(0.80, `rgba(${rb.c2[0]}, ${rb.c2[1]}, ${rb.c2[2]}, ${(colA * 0.24).toFixed(3)})`);
-          grad.addColorStop(1.00, `rgba(${rb.c2[0]}, ${rb.c2[1]}, ${rb.c2[2]}, 0)`);
-
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.moveTo(x - step * 0.65, yBot);
-          ctx.lineTo(x + step * 0.65, yBot + Math.cos(phase) * 7);
-          ctx.lineTo(x + step * 0.85 + 14, yTop);
-          ctx.lineTo(x - step * 0.45 + 14, yTop);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-
+      // 将离屏水彩极光以高柔润双线性插值铺入星夜天空
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = a * 0.96;
+      ctx.drawImage(aCanvas, worldX0, 0, worldSpanW, worldSpanH);
       ctx.restore();
     }
 
-    /** 4. 高山天池镜面极光倒影（在夜幕灯火层以 screen 柔光映射碧绿淡紫极光波纹） */
+    /** 4. 高山天池镜面极光倒影（与极光慢速相位同频呼吸，柔边水彩波光映照碧池） */
     renderLakeAuroraReflection(ctx) {
       if (this.auroraAlpha < 0.08 || !this.alpine) return;
       const sim = this.sim;
-      const t = sim.time;
       const surfaceY = this.alpine.getLakeSurfaceY();
-      const a = this.auroraAlpha;
+      const iceSoft = lerp(1.0, 0.58, this.alpine.iceCover || 0);
+      const a = this.auroraAlpha * iceSoft;
+      const sp = this.auroraShimmerPhase;
 
       let leftX = 3226;
       let rightX = 3590;
@@ -947,26 +1147,37 @@
       ctx.clip();
 
       ctx.globalCompositeOperation = 'screen';
-      const g = ctx.createLinearGradient(leftX, surfaceY, rightX, surfaceY + 34);
-      g.addColorStop(0, `rgba(92, 236, 198, ${(a * 0.24).toFixed(3)})`);
-      g.addColorStop(0.5, `rgba(98, 208, 236, ${(a * 0.30).toFixed(3)})`);
-      g.addColorStop(1, `rgba(162, 134, 244, ${(a * 0.24).toFixed(3)})`);
+      const g = ctx.createLinearGradient(leftX, surfaceY, rightX, surfaceY + 38);
+      g.addColorStop(0.0, `rgba(92, 244, 198, ${(a * 0.22).toFixed(3)})`);
+      g.addColorStop(0.45, `rgba(74, 218, 232, ${(a * 0.28).toFixed(3)})`);
+      g.addColorStop(1.0, `rgba(164, 128, 246, ${(a * 0.22).toFixed(3)})`);
       ctx.fillStyle = g;
       ctx.fillRect(leftX, surfaceY, rightX - leftX, 46);
 
-      // 镜面流光极光水纹
-      ctx.lineCap = 'round';
-      for (let k = 0; k < 5; k++) {
-        const ry = surfaceY + 5 + k * 5.2;
-        const rx = leftX + 24 + ((k * 63 + t * 9) % Math.max(40, rightX - leftX - 60));
-        ctx.strokeStyle = k % 2 === 0
-          ? `rgba(136, 250, 214, ${(a * 0.42).toFixed(3)})`
-          : `rgba(176, 148, 250, ${(a * 0.36).toFixed(3)})`;
-        ctx.lineWidth = 1.6;
+      // 缓慢呼吸的柔边镜面极光倒影（同步极光积分相位，告别生硬短直线）
+      const span = Math.max(60, rightX - leftX - 40);
+      for (let k = 0; k < 6; k++) {
+        const f = (k + 0.5) / 6;
+        const cx = leftX + 20 + f * span + Math.sin(sp * 0.45 + k * 1.3) * 14;
+        const ry = surfaceY + 5 + (k % 3) * 6.5;
+        const rx = 26 + (k % 2) * 14;
+        const pulse = 0.55 + 0.45 * Math.sin(sp * 0.7 + k * 1.9);
+        const ra = a * pulse * 0.34;
+        const rg = ctx.createRadialGradient(cx, ry, 1, cx, ry, rx);
+        if (k % 3 === 0) {
+          rg.addColorStop(0, `rgba(146, 255, 218, ${ra.toFixed(3)})`);
+          rg.addColorStop(1, 'rgba(146, 255, 218, 0)');
+        } else if (k % 3 === 1) {
+          rg.addColorStop(0, `rgba(96, 224, 240, ${ra.toFixed(3)})`);
+          rg.addColorStop(1, 'rgba(96, 224, 240, 0)');
+        } else {
+          rg.addColorStop(0, `rgba(176, 138, 250, ${(ra * 0.85).toFixed(3)})`);
+          rg.addColorStop(1, 'rgba(176, 138, 250, 0)');
+        }
+        ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx + 26 + (k % 3) * 10, ry);
-        ctx.stroke();
+        ctx.ellipse(cx, ry, rx, 3.6, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }

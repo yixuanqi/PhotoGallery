@@ -1188,12 +1188,12 @@
       ctx.lineTo(0, 7);
       ctx.stroke();
 
-      const lg = ctx.createRadialGradient(0, 10, 1, 0, 10, 17);
-      lg.addColorStop(0, 'rgba(255, 232, 142, 0.78)');
-      lg.addColorStop(1, 'rgba(255, 232, 142, 0)');
+      const lg = ctx.createRadialGradient(0, 10, 1, 0, 10, 11);
+      lg.addColorStop(0, 'rgba(255, 212, 118, 0.38)');
+      lg.addColorStop(1, 'rgba(255, 212, 118, 0)');
       ctx.fillStyle = lg;
       ctx.beginPath();
-      ctx.arc(0, 10, 17, 0, Math.PI * 2);
+      ctx.arc(0, 10, 11, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffe588';
@@ -1204,13 +1204,9 @@
       ctx.restore();
     }
 
-    renderVillage(ctx, ecology) {
-      const lm = this.sim.config.landmarks;
-
-      // 1) 随雨雪/日照实时涨落的活态山溪水体 + 顺流水光 + 石拱桥
-      this.drawCreekWaterAndBridge(ctx, ecology);
-
-      // 2) 农舍烟囱柔和炊烟
+    /** 仅绘制农舍烟囱炊烟 */
+    renderChimneySmoke(ctx) {
+      if (this.sim.chimneySmoke.length === 0) return;
       ctx.save();
       const mistStamp = this.backdrop ? this.backdrop.cloudStamps.mistHalo : null;
       for (let i = 0; i < this.sim.chimneySmoke.length; i++) {
@@ -1223,26 +1219,58 @@
         }
       }
       ctx.restore();
+    }
 
-      // 3) 清透吉卜力红瓦农舍
+    /** 收集基础村落建筑（红瓦农舍/木谷仓/大风车）及其屋顶积雪至统一 anchorY 深度队列 */
+    collectVillageBuildingItems(queue, ctx, seasonal) {
+      const lm = this.sim.config.landmarks;
+
+      // 1) 清透吉卜力红瓦农舍 + 炊烟 + 晾衣绳 + 屋顶雪
       const hx = lm.cottageX;
       const hy = this.sim.getGroundY(hx) + 10;
-      const cs = this.cottageSprite;
-      ctx.drawImage(cs.canvas, hx - cs.anchorX, hy - cs.anchorY);
+      queue.push({
+        anchorY: hy,
+        tie: 10,
+        draw: () => {
+          this.renderChimneySmoke(ctx);
+          const cs = this.cottageSprite;
+          ctx.drawImage(cs.canvas, hx - cs.anchorX, hy - cs.anchorY);
+          this.drawLaundryLine(ctx, hx + 37, hy - 28, hx + 96, hy - 18);
+          if (seasonal) seasonal.renderBuildingSnow(ctx, 'cottage');
+        },
+      });
 
-      // 4) 院旁随风晾衣绳
-      this.drawLaundryLine(ctx, hx + 37, hy - 28, hx + 96, hy - 18);
-
-      // 5) 清透暖木谷仓与干草垛
+      // 2) 清透暖木谷仓与干草垛 + 屋顶雪
       const bx = lm.barnX;
       const by = this.sim.getGroundY(bx) + 12;
-      const bs = this.barnSprite;
-      ctx.drawImage(bs.canvas, bx - bs.anchorX, by - bs.anchorY);
+      queue.push({
+        anchorY: by,
+        tie: 10,
+        draw: () => {
+          const bs = this.barnSprite;
+          ctx.drawImage(bs.canvas, bx - bs.anchorX, by - bs.anchorY);
+          if (seasonal) seasonal.renderBuildingSnow(ctx, 'barn');
+        },
+      });
 
-      // 6) 清透石灰岩风车与旋转木框帆叶
+      // 3) 清透石灰岩风车（先画雪帽于穹顶，再画前景旋转帆叶免遮挡）
       const wx = lm.windmillX;
       const wy = this.sim.getGroundY(wx) + 10;
-      this.drawWindmill(ctx, wx, wy);
+      queue.push({
+        anchorY: wy,
+        tie: 10,
+        draw: () => {
+          this.drawWindmill(ctx, wx, wy, seasonal);
+        },
+      });
+    }
+
+    renderVillage(ctx, ecology, seasonal) {
+      this.drawCreekWaterAndBridge(ctx, ecology);
+      const q = [];
+      this.collectVillageBuildingItems(q, ctx, seasonal);
+      q.sort((a, b) => a.anchorY - b.anchorY || a.tie - b.tie);
+      for (let i = 0; i < q.length; i++) q[i].draw();
     }
 
     drawCreekWaterAndBridge(ctx, ecology) {
@@ -1376,9 +1404,10 @@
       ctx.restore();
     }
 
-    drawWindmill(ctx, wx, wy) {
+    drawWindmill(ctx, wx, wy, seasonal) {
       const ws = this.windmillSprite;
       ctx.drawImage(ws.canvas, wx - ws.anchorX, wy - ws.anchorY);
+      if (seasonal) seasonal.renderBuildingSnow(ctx, 'windmill');
 
       ctx.save();
       ctx.translate(wx, wy + ws.hubOffsetY);
@@ -1414,110 +1443,128 @@
       ctx.restore();
     }
 
-    renderForestLayer(ctx, layerIndex, autumnFactor = 0) {
-      const trees = this.sim.trees;
+    /** 绘制单棵扎根于草坡的手绘水彩树（支持由统一 anchorY 深度队列逐棵调度） */
+    drawSingleTree(ctx, tr, autumnFactor = 0) {
+      const layerIndex = tr.layer;
       // 精灵图内树根精确锚点比例（baseY = 168 / H = 184），确保大风摇曳时树根 0px 漂移、绝不离地！
       const anchorRatio = 168 / 184;
+      const gx = tr.x;
+      const gy = this.sim.getGroundY(gx) + tr.yOffset;
+      const sc = tr.scale;
 
+      // 采样局地山坡倾角，让树影与树根草簇自然贴合山势，绝不悬空平贴
+      const slopeAngle = Math.atan2(
+        this.sim.getGroundY(gx + 14) - this.sim.getGroundY(gx - 14),
+        28
+      );
+
+      ctx.save();
+      ctx.translate(gx, gy);
+
+      // 1) 顺山势贴地树影（紧贴树根中心，大风时树冠投影微幅顺风拉伸而根影不动）
+      ctx.save();
+      ctx.rotate(slopeAngle);
+      ctx.fillStyle = layerIndex === 0 ? 'rgba(42, 74, 70, 0.14)' : 'rgba(34, 62, 54, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse((3 + tr.sway * 10) * sc, 1.5 * sc, (21 + Math.abs(tr.sway) * 14) * sc, 6.2 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 2) 扎根式剪切弯曲（Rooted Shear）：y=0 处树根纹丝不动，越高处随风摆动幅度越大
+      const baseSprite =
+        layerIndex === 0 ? this.treeSprites.back[tr.kind] : this.treeSprites.front[tr.kind];
+      const drawW = 134 * sc;
+      const drawH = 154 * sc;
+      const drawX = -drawW * 0.5;
+      const drawY = -drawH * anchorRatio;
+
+      const shear = tr.sway;
+      const compressY = 1 - Math.min(0.06, shear * shear * 0.24);
+
+      ctx.save();
+      ctx.transform(1, 0, -shear, compressY, 0, 0);
+      ctx.drawImage(baseSprite, drawX, drawY, drawW, drawH);
+
+      if (autumnFactor > 0.05 && tr.kind === 'oak' && this.treeSprites.autumn && this.treeSprites.autumn.oak) {
+        ctx.save();
+        ctx.globalAlpha = clamp(autumnFactor * (layerIndex === 0 ? 0.58 : 0.90), 0, 0.92);
+        ctx.drawImage(this.treeSprites.autumn.oak, drawX, drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      if (tr.charred > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = clamp(tr.charred, 0, 0.94);
+        ctx.drawImage(this.treeSprites.charred[tr.kind], drawX, drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      if (tr.snow > 0.08) {
+        ctx.save();
+        ctx.globalAlpha = clamp(tr.snow * 0.9, 0, 0.92);
+        ctx.drawImage(this.treeSprites.snowy[tr.kind], drawX, drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      if (tr.fire > 0.05) {
+        const fl = tr.fire * (0.85 + 0.28 * Math.sin(this.sim.time * 15 + tr.seed));
+        const fy = -42 * sc;
+        const fGrad = ctx.createRadialGradient(0, fy, 2, 0, fy, 42 * sc * fl);
+        fGrad.addColorStop(0, 'rgba(255, 248, 160, 0.95)');
+        fGrad.addColorStop(0.42, 'rgba(255, 134, 42, 0.80)');
+        fGrad.addColorStop(1, 'rgba(225, 64, 24, 0)');
+        ctx.fillStyle = fGrad;
+        ctx.beginPath();
+        ctx.arc(0, fy, 42 * sc * fl, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 3) 静止贴坡树根草簇/苔藓覆土（轻轻包住树根入土缝，彻底融入山坡水彩质感）
+      ctx.save();
+      ctx.rotate(slopeAngle);
+      const isAlpine = gx > 2780;
+      const rootTuftCol =
+        tr.snow > 0.35
+          ? 'rgba(232, 244, 252, 0.82)'
+          : layerIndex === 0
+          ? isAlpine
+            ? 'rgba(104, 132, 118, 0.55)'
+            : 'rgba(72, 114, 88, 0.55)'
+          : isAlpine
+          ? 'rgba(84, 118, 92, 0.72)'
+          : 'rgba(56, 102, 62, 0.76)';
+      ctx.fillStyle = rootTuftCol;
+      ctx.beginPath();
+      ctx.ellipse(-4.5 * sc, 1.4 * sc, 5.2 * sc, 2.3 * sc, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(4.8 * sc, 1.5 * sc, 4.8 * sc, 2.1 * sc, 0.15, 0, Math.PI * 2);
+      ctx.ellipse(0.4 * sc, 2.2 * sc, 5.8 * sc, 2.0 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    /** 收集全部林木（不再硬切 layer 0 / layer 1 绘制批次，严格按真实树根 anchorY 参与全图排序） */
+    collectTreeItems(queue, ctx, autumnFactor = 0) {
+      const trees = this.sim.trees;
       for (let i = 0; i < trees.length; i++) {
         const tr = trees[i];
-        if (tr.layer !== layerIndex) continue;
+        const anchorY = this.sim.getGroundY(tr.x) + tr.yOffset;
+        queue.push({
+          anchorY,
+          tie: tr.layer === 0 ? 1 : 2,
+          draw: () => this.drawSingleTree(ctx, tr, autumnFactor),
+        });
+      }
+    }
 
-        const gx = tr.x;
-        const gy = this.sim.getGroundY(gx) + tr.yOffset;
-        const sc = tr.scale;
-
-        // 采样局地山坡倾角，让树影与树根草簇自然贴合山势，绝不悬空平贴
-        const slopeAngle = Math.atan2(
-          this.sim.getGroundY(gx + 14) - this.sim.getGroundY(gx - 14),
-          28
-        );
-
-        ctx.save();
-        ctx.translate(gx, gy);
-
-        // 1) 顺山势贴地树影（紧贴树根中心，大风时树冠投影微幅顺风拉伸而根影不动）
-        ctx.save();
-        ctx.rotate(slopeAngle);
-        ctx.fillStyle = layerIndex === 0 ? 'rgba(42, 74, 70, 0.14)' : 'rgba(34, 62, 54, 0.25)';
-        ctx.beginPath();
-        ctx.ellipse((3 + tr.sway * 10) * sc, 1.5 * sc, (21 + Math.abs(tr.sway) * 14) * sc, 6.2 * sc, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        // 2) 扎根式剪切弯曲（Rooted Shear）：y=0 处树根纹丝不动，越高处随风摆动幅度越大
-        const baseSprite =
-          layerIndex === 0 ? this.treeSprites.back[tr.kind] : this.treeSprites.front[tr.kind];
-        const drawW = 134 * sc;
-        const drawH = 154 * sc;
-        const drawX = -drawW * 0.5;
-        const drawY = -drawH * anchorRatio;
-
-        const shear = tr.sway;
-        const compressY = 1 - Math.min(0.06, shear * shear * 0.24);
-
-        ctx.save();
-        ctx.transform(1, 0, -shear, compressY, 0, 0);
-        ctx.drawImage(baseSprite, drawX, drawY, drawW, drawH);
-
-        if (autumnFactor > 0.05 && tr.kind === 'oak' && this.treeSprites.autumn && this.treeSprites.autumn.oak) {
-          ctx.save();
-          ctx.globalAlpha = clamp(autumnFactor * (layerIndex === 0 ? 0.58 : 0.90), 0, 0.92);
-          ctx.drawImage(this.treeSprites.autumn.oak, drawX, drawY, drawW, drawH);
-          ctx.restore();
+    renderForestLayer(ctx, layerIndex, autumnFactor = 0) {
+      const trees = this.sim.trees;
+      for (let i = 0; i < trees.length; i++) {
+        if (trees[i].layer === layerIndex) {
+          this.drawSingleTree(ctx, trees[i], autumnFactor);
         }
-
-        if (tr.charred > 0.05) {
-          ctx.save();
-          ctx.globalAlpha = clamp(tr.charred, 0, 0.94);
-          ctx.drawImage(this.treeSprites.charred[tr.kind], drawX, drawY, drawW, drawH);
-          ctx.restore();
-        }
-
-        if (tr.snow > 0.08) {
-          ctx.save();
-          ctx.globalAlpha = clamp(tr.snow * 0.9, 0, 0.92);
-          ctx.drawImage(this.treeSprites.snowy[tr.kind], drawX, drawY, drawW, drawH);
-          ctx.restore();
-        }
-
-        if (tr.fire > 0.05) {
-          const fl = tr.fire * (0.85 + 0.28 * Math.sin(this.sim.time * 15 + tr.seed));
-          const fy = -42 * sc;
-          const fGrad = ctx.createRadialGradient(0, fy, 2, 0, fy, 42 * sc * fl);
-          fGrad.addColorStop(0, 'rgba(255, 248, 160, 0.95)');
-          fGrad.addColorStop(0.42, 'rgba(255, 134, 42, 0.80)');
-          fGrad.addColorStop(1, 'rgba(225, 64, 24, 0)');
-          ctx.fillStyle = fGrad;
-          ctx.beginPath();
-          ctx.arc(0, fy, 42 * sc * fl, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-
-        // 3) 静止贴坡树根草簇/苔藓覆土（轻轻包住树根入土缝，彻底融入山坡水彩质感）
-        ctx.save();
-        ctx.rotate(slopeAngle);
-        const isAlpine = gx > 2780;
-        const rootTuftCol =
-          tr.snow > 0.35
-            ? 'rgba(232, 244, 252, 0.82)'
-            : layerIndex === 0
-            ? isAlpine
-              ? 'rgba(104, 132, 118, 0.55)'
-              : 'rgba(72, 114, 88, 0.55)'
-            : isAlpine
-            ? 'rgba(84, 118, 92, 0.72)'
-            : 'rgba(56, 102, 62, 0.76)';
-        ctx.fillStyle = rootTuftCol;
-        ctx.beginPath();
-        ctx.ellipse(-4.5 * sc, 1.4 * sc, 5.2 * sc, 2.3 * sc, -0.15, 0, Math.PI * 2);
-        ctx.ellipse(4.8 * sc, 1.5 * sc, 4.8 * sc, 2.1 * sc, 0.15, 0, Math.PI * 2);
-        ctx.ellipse(0.4 * sc, 2.2 * sc, 5.8 * sc, 2.0 * sc, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        ctx.restore();
       }
     }
 

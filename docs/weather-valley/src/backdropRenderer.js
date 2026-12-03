@@ -13,20 +13,20 @@
 
       this.paperPattern = Art.createPaperPattern(targetCtx);
 
-      // 不规则水彩积云与雾晕图章
+      // 柔润水彩云朵轮廓遮罩组 + 离屏统一着色合成画布（彻底消除单泡硬圈、阴影渗漏与外围脏晕！）
       this.cloudStamps = {
-        rimGold: Art.createWatercolorDabStamp([255, 244, 212], 1.7, 0.06),
-        brightTop: Art.createWatercolorDabStamp([255, 253, 245], 3.1, 0.10),
-        midWarm: Art.createWatercolorDabStamp([236, 239, 244], 5.3, 0.14),
-        shadowSunny: Art.createWatercolorDabStamp([164, 180, 210], 7.9, 0.18),
-        shadowStorm: Art.createWatercolorDabStamp([92, 108, 138], 11.3, 0.22),
-        duskFlame: Art.createWatercolorDabStamp([255, 138, 92], 19.3, 0.14),
-        duskGold: Art.createWatercolorDabStamp([255, 214, 134], 23.7, 0.10),
-        duskViolet: Art.createWatercolorDabStamp([136, 98, 138], 27.1, 0.18),
-        nightSilver: Art.createWatercolorDabStamp([184, 204, 236], 31.3, 0.12),
-        nightShadow: Art.createWatercolorDabStamp([56, 72, 112], 35.9, 0.20),
+        puffMasks: [
+          Art.createSoftCloudPuffStamp(1.7),
+          Art.createSoftCloudPuffStamp(5.9),
+          Art.createSoftCloudPuffStamp(11.3),
+        ],
         mistHalo: Art.createWatercolorDabStamp([255, 252, 246], 15.1, 0.02),
+        mistCool: Art.createWatercolorDabStamp([168, 192, 226], 19.7, 0.02),
       };
+      this.cloudScratch = document.createElement('canvas');
+      this.cloudScratch.width = 520;
+      this.cloudScratch.height = 340;
+      this.cloudScratchCtx = this.cloudScratch.getContext('2d');
 
       this.farMountainCache = document.createElement('canvas');
       this.midMountainCache = document.createElement('canvas');
@@ -60,6 +60,61 @@
       const mouthIndent = Math.exp(-Math.pow((y - 806) / 36, 2)) * 22;
       const organic = (fbm2D(2.7, t * 4.8 + 1.1, 2) - 0.5) * 14;
       return base - coveCurve + mouthIndent + organic;
+    }
+
+    /**
+     * 共享海湾拍岸冲滩波浪采样器（供白昼/星夜水彩浪花与夏夜蓝眼泪共用，保证水沫与荧光 100% 同频咬合）
+     * - 近水平线码头处（y ≈ seaY）平滑归零，绝不生硬凸出或压住木桩
+     * - 呈不对称真实冲滩节律（快涌慢退）与非周期手绘蕾丝浪舌起伏
+     */
+    sampleShoreSwash(y, t, tideShoreShift, phaseOffset = 0) {
+      const seaY = this.sim.getSeaY();
+      const persp = smoothstep(seaY + 2, seaY + 46, y);
+      const depthFrac = clamp((y - seaY) / Math.max(1, this.h - seaY), 0, 1);
+
+      const cycle = t * 1.42 - y * 0.0115 + phaseOffset;
+      const surge = 0.5 + 0.5 * Math.sin(cycle + 0.36 * Math.sin(cycle));
+
+      // 多重非谐波有机浪舌起伏（彻底告别机械重复波形）
+      const scallop =
+        Math.sin(y * 0.052 + t * 0.62 + phaseOffset) * 4.2 +
+        Math.sin(y * 0.117 - t * 0.88 + phaseOffset * 1.7) * 2.3 +
+        Math.cos(y * 0.193 + t * 0.45 + phaseOffset * 0.6) * 1.1;
+
+      const reach =
+        (lerp(-8.0, 7.8, surge) * (0.55 + 0.62 * depthFrac) +
+          scallop * (0.45 + 0.65 * depthFrac)) *
+        persp;
+
+      const baseX = this.getShorelineX(y) + tideShoreShift * (0.38 + 0.62 * persp);
+      const frontX = baseX + reach;
+      // 蕾丝浪沫带宽度：涌浪波峰与浪舌尖饱满丰润，回退波谷纤细轻透，近码头处自然收尖归 0
+      const laceNoise = 0.62 + 0.38 * Math.sin(y * 0.165 + t * 0.95 + phaseOffset * 2.1);
+      const foamWidth =
+        (1.4 + 4.2 * surge + Math.max(0, scallop) * 0.58) *
+        laceNoise *
+        persp *
+        (0.62 + 0.52 * depthFrac);
+
+      return {
+        persp,
+        depthFrac,
+        surge,
+        scallop,
+        baseX,
+        frontX,
+        foamWidth,
+      };
+    }
+
+    /** 辅助：绘制一条两端自然收尖的手绘有机水彩浪沫带（取代生硬等宽实线/虚线！） */
+    traceTaperedFoamRibbon(ctx, outerPts, innerPts) {
+      if (outerPts.length < 2) return;
+      ctx.beginPath();
+      Art.traceOrganicRidge(ctx, outerPts, true);
+      const revInner = innerPts.slice().reverse();
+      Art.traceOrganicRidge(ctx, revInner, false);
+      ctx.closePath();
     }
 
     /** 草坡与干沙滩自然过渡中心线（位于水岸线右侧 ~85px 处，平滑斜接坡顶） */
@@ -1145,13 +1200,44 @@
 
     renderCirrus(ctx) {
       const storm = clamp(this.sim.rainAudioLevel * 0.52, 0, 0.48);
+      const nf = this.sim.nightFactor;
+      const df = this.sim.duskFactor;
       ctx.save();
-      const mistStamp = this.cloudStamps.mistHalo;
+      ctx.lineCap = 'round';
+
+      // 轻盈优雅的高空卷云丝带弧线（增添天空空气透视与微风流向感）
       for (let i = 0; i < this.cirrusSeeds.length; i++) {
         const cs = this.cirrusSeeds[i];
-        const cx = ((cs.x + this.sim.time * cs.speed) % (this.w + 260)) - 130;
-        ctx.globalAlpha = cs.alpha * (1 - storm * 0.55);
-        ctx.drawImage(mistStamp, cx - 78 * cs.sx, cs.y - 34 * cs.sy, 156 * cs.sx, 68 * cs.sy);
+        const cx = ((cs.x + this.sim.time * cs.speed) % (this.w + 360)) - 180;
+        const cy = cs.y;
+        const span = 125 * cs.sx;
+        const arch = (i % 2 === 0 ? -1 : 1) * (14 + cs.sy * 36);
+        const a = cs.alpha * 0.78 * (1 - storm * 0.6) * (1 - nf * 0.45);
+        if (a < 0.015) continue;
+
+        const rgb = nf > 0.45
+          ? '196, 218, 248'
+          : df > 0.35
+            ? '255, 224, 178'
+            : '255, 253, 246';
+
+        for (let s = 0; s < 2; s++) {
+          const oy = s * 6.5;
+          const x0 = cx - span * (0.5 - s * 0.08);
+          const x1 = cx + span * (0.5 + s * 0.06);
+          const g = ctx.createLinearGradient(x0, cy + oy, x1, cy + oy + arch * 0.25);
+          g.addColorStop(0.0, `rgba(${rgb}, 0)`);
+          g.addColorStop(0.32, `rgba(${rgb}, ${(a * (s === 0 ? 0.95 : 0.62)).toFixed(3)})`);
+          g.addColorStop(0.72, `rgba(${rgb}, ${(a * (s === 0 ? 0.78 : 0.45)).toFixed(3)})`);
+          g.addColorStop(1.0, `rgba(${rgb}, 0)`);
+
+          ctx.strokeStyle = g;
+          ctx.lineWidth = s === 0 ? 3.2 : 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x0, cy + oy);
+          ctx.quadraticCurveTo(cx, cy + oy + arch, x1, cy + oy + arch * 0.25);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -1352,54 +1438,162 @@
       }
       ctx.restore();
 
-      // 5) 随潮汐伸缩的柔和分段蕾丝拍岸浪花
-      const surfShift = Math.sin(t * 1.8) * 5.5 + tideShoreShift;
-      const surfAlpha = 0.44 + 0.22 * (Math.sin(t * 1.8) * 0.5 + 0.5);
-      ctx.strokeStyle = nf > 0.5
-        ? `rgba(196, 224, 248, ${(surfAlpha * 0.40).toFixed(3)})`
-        : `rgba(250, 254, 252, ${(surfAlpha * 0.45).toFixed(3)})`;
-      ctx.lineWidth = 7.5;
-      ctx.beginPath();
-      for (let y = seaY + 2; y <= h + 8; y += 12) {
-        const x = this.getShorelineX(y) + surfShift + Math.sin(y * 0.06 + t * 2.4) * 2.2;
-        if (y === seaY + 2) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      // 5) 手绘水彩海岸拍岸浪花（半透明冲滩水膜 + 变宽有机蕾丝白沫带 + 退浪细沫点 + 柔尖离岸轻涌，彻底告别虚线公路感！）
+      const yStart = seaY + 2;
+      const yEnd = h + 10;
+      const stepY = 8;
+
+      const primaryFront = [];
+      const primaryInner = [];
+      const primaryVeilSea = [];
+      const retreatFront = [];
+      const retreatInner = [];
+
+      for (let y = yStart; y <= yEnd; y += stepY) {
+        const w1 = this.sampleShoreSwash(y, t, tideShoreShift, 0);
+        primaryFront.push({ x: w1.frontX, y });
+        const innerFeather =
+          w1.foamWidth +
+          Math.sin(y * 0.24 - t * 1.1) * 1.2 * w1.persp;
+        primaryInner.push({ x: w1.frontX - Math.max(0.2, innerFeather), y });
+        primaryVeilSea.push({ x: w1.frontX - (14 + 14 * w1.surge) * w1.persp, y });
+
+        // 第二道滞后退浪残沫（前一波浪退去时留在湿沙上的轻纱泡影）
+        const w2 = this.sampleShoreSwash(y, t, tideShoreShift, -1.75);
+        const rx = Math.max(w2.frontX, w1.frontX - 5 * w1.persp);
+        retreatFront.push({ x: rx, y });
+        retreatInner.push({ x: rx - Math.max(0.2, w2.foamWidth * 0.58), y });
       }
-      ctx.stroke();
 
-      ctx.strokeStyle = nf > 0.5
-        ? `rgba(226, 242, 255, ${(surfAlpha * 0.78).toFixed(3)})`
-        : `rgba(255, 255, 253, ${(surfAlpha * 0.85).toFixed(3)})`;
-      ctx.lineWidth = 1.9;
-      ctx.setLineDash([14, 10, 6, 12]);
-      ctx.lineDashOffset = t * 6;
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const backShift = Math.sin(t * 1.8 - 1.4) * 5.5 - 15 + tideShoreShift;
-      ctx.strokeStyle = nf > 0.5 ? 'rgba(186, 214, 246, 0.26)' : 'rgba(244, 253, 252, 0.28)';
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([18, 16]);
-      ctx.beginPath();
-      for (let y = seaY + 14; y <= h + 8; y += 14) {
-        const x = this.getShorelineX(y) + backShift;
-        if (y === seaY + 14) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      // 5a) 湿润冲滩浅水薄纱（海面柔和过渡到浪尖，不生硬、不发白）
+      const swashGrad = ctx.createLinearGradient(545 + tideShoreShift, seaY, 648 + tideShoreShift, seaY);
+      if (nf > 0.45) {
+        swashGrad.addColorStop(0.0, 'rgba(62, 108, 152, 0)');
+        swashGrad.addColorStop(0.62, 'rgba(128, 174, 218, 0.14)');
+        swashGrad.addColorStop(1.0, 'rgba(182, 216, 246, 0.24)');
+      } else if (df > 0.30) {
+        swashGrad.addColorStop(0.0, 'rgba(240, 198, 162, 0)');
+        swashGrad.addColorStop(0.65, 'rgba(255, 224, 186, 0.20)');
+        swashGrad.addColorStop(1.0, 'rgba(255, 242, 218, 0.34)');
+      } else {
+        swashGrad.addColorStop(0.0, 'rgba(148, 224, 224, 0)');
+        swashGrad.addColorStop(0.62, 'rgba(218, 248, 244, 0.22)');
+        swashGrad.addColorStop(1.0, 'rgba(252, 255, 252, 0.36)');
       }
-      ctx.stroke();
-      ctx.setLineDash([]);
+      this.traceTaperedFoamRibbon(ctx, primaryFront, primaryVeilSea);
+      ctx.fillStyle = swashGrad;
+      ctx.fill();
 
-      // 6) 河流入海口向外扩散的 2 圈柔和淡水汇海弧形波纹
+      // 5b) 滞后退浪极轻残沫薄纱（营造波浪一层叠一层的通透水彩层次）
+      this.traceTaperedFoamRibbon(ctx, retreatFront, retreatInner);
+      ctx.fillStyle = nf > 0.45
+        ? 'rgba(176, 210, 244, 0.18)'
+        : df > 0.30
+        ? 'rgba(255, 232, 204, 0.24)'
+        : 'rgba(246, 254, 252, 0.28)';
+      ctx.fill();
+
+      // 5c) 主浪尖变宽手绘蕾丝白沫带（丰润处 ~6px，收腰处 ~1px，码头处自然归 0）
+      this.traceTaperedFoamRibbon(ctx, primaryFront, primaryInner);
+      ctx.fillStyle = nf > 0.45
+        ? 'rgba(206, 230, 252, 0.46)'
+        : df > 0.30
+        ? 'rgba(255, 240, 214, 0.62)'
+        : 'rgba(254, 255, 253, 0.72)';
+      ctx.fill();
+
+      // 5d) 浪尖最外缘极纤细清透的迎光水膜细丝（非虚线，随波浪起伏明暗呼吸）
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 1; i < primaryFront.length - 1; i++) {
+        const p0 = primaryFront[i - 1];
+        const p1 = primaryFront[i];
+        const persp = smoothstep(seaY + 6, seaY + 46, p1.y);
+        if (persp < 0.05) continue;
+        const wSample = this.sampleShoreSwash(p1.y, t, tideShoreShift, 0);
+        const crestA = persp * (0.20 + 0.56 * wSample.surge) * (nf > 0.45 ? 0.68 : 0.92);
+        ctx.strokeStyle = nf > 0.45
+          ? `rgba(226, 242, 255, ${crestA.toFixed(3)})`
+          : df > 0.30
+          ? `rgba(255, 246, 224, ${crestA.toFixed(3)})`
+          : `rgba(255, 255, 254, ${crestA.toFixed(3)})`;
+        ctx.lineWidth = lerp(0.6, 1.85, wSample.surge) * persp;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 5e) 湿沙浪缘自然散落的细碎泡沫气泡与小浪花点（代替呆板虚线段！）
+      for (let k = 0; k < 28; k++) {
+        const fy = lerp(seaY + 26, h - 8, hash1(k * 13.7 + 0.4));
+        const w = this.sampleShoreSwash(fy, t, tideShoreShift, (k % 3) * -0.55);
+        const shimmer = 0.35 + 0.65 * Math.sin(t * 2.1 + k * 2.3) * Math.sin(t * 1.1 + k);
+        const fa = clamp(w.persp * (0.28 + 0.52 * w.surge) * Math.abs(shimmer), 0, 0.72);
+        if (fa < 0.05) continue;
+        const offsetIn = -hash1(k * 7.9) * (w.foamWidth * 1.45 + 5.5) + 1.2;
+        const rx = 1.0 + hash1(k * 5.3) * 2.2;
+        const ry = rx * (0.55 + hash1(k * 9.1) * 0.45);
+        ctx.fillStyle = nf > 0.45
+          ? `rgba(210, 232, 255, ${(fa * 0.72).toFixed(3)})`
+          : `rgba(255, 255, 253, ${fa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(w.frontX + offsetIn, fy, rx, ry, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5f) 离岸 16~38px 处 5 道独立滑向海岸的柔尖月牙细涌浪（两端尖收至 0px，绝非公路虚线！）
+      for (let k = 0; k < 5; k++) {
+        const life = (t * 0.24 + k * 0.205) % 1.0;
+        const env = Math.sin(life * Math.PI);
+        if (env < 0.04) continue;
+        const cy = lerp(seaY + 38, h - 22, hash1(k * 17.3 + 2.1));
+        const halfLen = (18 + hash1(k * 9.7) * 22) * (0.75 + 0.35 * life);
+        const distSea = lerp(34, 9, life);
+        const segs = 10;
+        const outP = [];
+        const inP = [];
+        for (let s = 0; s <= segs; s++) {
+          const u = s / segs; // 0..1
+          const py = cy + (u - 0.5) * 2 * halfLen;
+          if (py < seaY + 10) continue;
+          const taper = Math.sin(u * Math.PI); // 两端 0，中段 1
+          const bx = this.getShorelineX(py) + tideShoreShift - distSea + Math.sin(py * 0.05 + t * 1.8) * 1.8;
+          const thick = taper * (1.5 + 1.4 * env);
+          outP.push({ x: bx, y: py });
+          inP.push({ x: bx - thick, y: py });
+        }
+        if (outP.length >= 3) {
+          this.traceTaperedFoamRibbon(ctx, outP, inP);
+          const swA = env * (nf > 0.45 ? 0.26 : 0.38);
+          ctx.fillStyle = nf > 0.45
+            ? `rgba(198, 224, 252, ${swA.toFixed(3)})`
+            : df > 0.30
+            ? `rgba(255, 234, 202, ${swA.toFixed(3)})`
+            : `rgba(250, 255, 254, ${swA.toFixed(3)})`;
+          ctx.fill();
+        }
+      }
+
+      // 6) 河流入海口轻柔水彩汇海泡沫微弧（柔化渐变短弧，告别几何圆规细线！）
       const em = this.estuaryMouth;
       for (let r = 0; r < 2; r++) {
-        const phase = (t * 0.42 + r * 0.5) % 1;
-        const rad = 14 + phase * 36;
-        const a = Math.sin(phase * Math.PI) * 0.45;
-        ctx.strokeStyle = `rgba(246, 254, 253, ${a.toFixed(3)})`;
-        ctx.lineWidth = 1.6;
+        const phase = (t * 0.34 + r * 0.5) % 1;
+        const env = Math.sin(phase * Math.PI);
+        const mx = em.x - 4 - phase * 18 + tideShoreShift * 0.6;
+        const my = em.y + phase * 3;
+        const radX = 10 + phase * 22;
+        const radY = 14 + phase * 24;
+        const a = env * (nf > 0.45 ? 0.18 : 0.28);
+        const rg = ctx.createRadialGradient(mx, my, radX * 0.55, mx, my, radY * 1.05);
+        rg.addColorStop(0, 'rgba(240, 252, 252, 0)');
+        rg.addColorStop(0.76, nf > 0.45 ? `rgba(196, 226, 252, ${a.toFixed(3)})` : `rgba(246, 254, 253, ${a.toFixed(3)})`);
+        rg.addColorStop(1, 'rgba(240, 252, 252, 0)');
+        ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.ellipse(em.x - phase * 16, em.y + phase * 4, rad * 0.65, rad, 0.12, Math.PI * 0.58, Math.PI * 1.42);
-        ctx.stroke();
+        ctx.ellipse(mx, my, radX, radY, 0.10, Math.PI * 0.65, Math.PI * 1.35);
+        ctx.fill();
       }
       ctx.restore();
 
@@ -1431,7 +1625,7 @@
         const c = this.sim.clouds[i];
         const sx = c.x + sunOffsetX;
         const sy = this.sim.getGroundY(sx) + 42;
-        const rx = c.radius * 1.75;
+        const rx = c.radius * 1.75 * (c.aspectX || 1);
         const ry = 30;
         const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, rx);
         g.addColorStop(0, 'rgba(38, 68, 86, 0.20)');
@@ -1446,16 +1640,65 @@
 
     renderClouds(ctx) {
       const clouds = this.sim.clouds;
+      const wisps = this.sim.cloudWisps;
+      const t = this.sim.time;
       const df = this.sim.duskFactor;
       const nf = this.sim.nightFactor;
-      // 夜晚云朵自动改朝月亮受光！
       const lightSrc = nf > 0.5 ? this.sim.moon : this.sim.sun;
       const st = this.cloudStamps;
+      const masks = st.puffMasks;
+      const sCanvas = this.cloudScratch;
+      const sCtx = this.cloudScratchCtx;
+      const SW = sCanvas.width;
+      const SH = sCanvas.height;
+      const SCX = SW * 0.5;
+      const SCY = SH * 0.58;
+
+      const lerpRgb = (a, b, k) => [
+        lerp(a[0], b[0], k),
+        lerp(a[1], b[1], k),
+        lerp(a[2], b[2], k),
+      ];
+      const rgbaStr = (rgb, a) => `rgba(${rgb[0] | 0}, ${rgb[1] | 0}, ${rgb[2] | 0}, ${clamp(a, 0, 1).toFixed(3)})`;
+
+      // 0) 云缘剥离飘散的轻柔水彩碎雾（仅在挤雨/消融瞬间轻盈浮现）
+      if (wisps && wisps.length > 0) {
+        ctx.save();
+        for (let i = 0; i < wisps.length; i++) {
+          const w = wisps[i];
+          const prog = 1 - clamp(w.life / w.maxLife, 0, 1);
+          const env = Math.sin(clamp(prog, 0, 1) * Math.PI);
+          const a = w.alpha * env * (1 - nf * 0.35);
+          if (a < 0.01) continue;
+          const stamp = nf > 0.5 || w.dark ? st.mistCool : st.mistHalo;
+          ctx.globalAlpha = a;
+          const sw = w.r * 2.4;
+          const sh = w.r * 1.75;
+          ctx.drawImage(stamp, w.x - sw * 0.5, w.y - sh * 0.5, sw, sh);
+        }
+        ctx.globalAlpha = 1.0;
+        ctx.restore();
+      }
 
       for (let i = 0; i < clouds.length; i++) {
         const c = clouds[i];
         const r = c.radius;
-        const storm = clamp((c.moisture - 0.55) / 0.65, 0, 1);
+        const ax = c.aspectX || 1;
+        const ay = c.aspectY || 1;
+        const m = c.moisture;
+        const sq = c.squeezeAmt || 0;
+        const glow = c.grabGlow || 0;
+        const storm = clamp((m - 0.56) / 0.64, 0, 1);
+        const wet = clamp(storm + sq * 0.42, 0, 1);
+
+        // 分层消融生命值：云冠(tier 2)最先下沉淡出 -> 云腹(tier 1)渐薄 -> 底云(tier 0)化轻纱散尽
+        const baseFade = smoothstep(0.02, 0.24, m);
+        const tierLife = [
+          smoothstep(0.02, 0.28, m),
+          smoothstep(0.08, 0.44, m),
+          smoothstep(0.24, 0.66, m),
+        ];
+        if (baseFade < 0.015) continue;
 
         const sdx = lightSrc.x - c.x;
         const sdy = lightSrc.y - c.y;
@@ -1463,82 +1706,224 @@
         const lx = clamp(sdx / sDist, -1, 1);
         const ly = clamp(sdy / sDist, -1, 0.25);
 
+        // 计算离屏适配缩放，确保极大合并云团也 100% 不被裁边
+        const fitScale = Math.min(1.0, 215 / Math.max(80, r * ax * 1.95), 140 / Math.max(60, r * ay * 1.35));
+
+        const activePuffs = [];
+        let minY = 9999;
+        let maxY = -9999;
+        for (let p = 0; p < c.puffs.length; p++) {
+          const pf = c.puffs[p];
+          const edgeFade = smoothstep(0.02 + pf.edge * 0.14, 0.26 + pf.edge * 0.22, m);
+          const life = tierLife[pf.tier] * (0.35 + 0.65 * edgeFade);
+          if (life < 0.015) continue;
+
+          const breatheSpd = 0.95 + sq * 2.0;
+          const bx = Math.sin(t * breatheSpd + pf.phase) * (0.018 + sq * 0.018);
+          const by = Math.cos(t * (breatheSpd * 0.9) + pf.phase * 1.3) * (0.014 + sq * 0.015);
+
+          const inward = 1 - sq * (0.14 + pf.edge * 0.06);
+          const tierSink =
+            pf.tier === 2
+              ? (1 - tierLife[2]) * 0.22 + sq * 0.06
+              : pf.tier === 1
+                ? (1 - tierLife[1]) * 0.10 + sq * 0.03
+                : sq * 0.10;
+
+          const px = (pf.ox * inward + bx) * r * ax * fitScale;
+          const py = (pf.oy + tierSink + by) * r * ay * fitScale;
+          const rScale = lerp(0.58, 1.0, Math.pow(life, 0.55)) * (1 + (pf.tier === 0 ? sq * 0.04 : -sq * 0.03));
+          const pr = pf.r * r * rScale * fitScale;
+          const sx = pf.sx || 1.0;
+          const sy = pf.sy || 1.0;
+
+          if (py - pr * sy < minY) minY = py - pr * sy;
+          if (py + pr * sy > maxY) maxY = py + pr * sy;
+
+          activePuffs.push({
+            px,
+            py,
+            pr,
+            sx,
+            sy,
+            variant: pf.variant || 0,
+            tier: pf.tier,
+            sculpt: !!pf.sculpt,
+            life,
+          });
+        }
+        if (activePuffs.length === 0) continue;
+
+        // ==================== Step 1: 在离屏画布合成连贯柔润的整朵云轮廓（零接缝、零爆米花、零散点） ====================
+        sCtx.globalCompositeOperation = 'source-over';
+        sCtx.clearRect(0, 0, SW, SH);
+
+        for (let p = 0; p < activePuffs.length; p++) {
+          const ev = activePuffs[p];
+          const dw = ev.pr * 2.48 * ev.sx;
+          const dh = ev.pr * 2.48 * ev.sy;
+          sCtx.globalAlpha = clamp(ev.life * 1.12, 0, 1);
+          sCtx.drawImage(masks[ev.variant % masks.length], SCX + ev.px - dw * 0.5, SCY + ev.py - dh * 0.5, dw, dh);
+        }
+
+        // ==================== Step 2: 连续丝滑色板插值（晴日/暴雨/晚霞/星夜无缝渐染，绝无色阶跳变） ====================
+        let topCol = lerpRgb([255, 253, 247], [228, 234, 242], wet);
+        let midCol = lerpRgb([246, 248, 251], [176, 188, 208], wet);
+        let botCol = lerpRgb([180, 196, 224], [104, 120, 152], wet);
+        let rimCol = lerpRgb([255, 250, 230], [238, 242, 248], wet);
+
+        // 叠入黄昏珊瑚暖霞
+        if (df > 0.01) {
+          const dk = df * (1 - nf * 0.72);
+          topCol = lerpRgb(topCol, [255, 232, 180], dk * 0.92);
+          midCol = lerpRgb(midCol, [250, 174, 136], dk * 0.88);
+          botCol = lerpRgb(botCol, [146, 112, 154], dk * 0.86);
+          rimCol = lerpRgb(rimCol, [255, 242, 178], dk * 0.95);
+        }
+
+        // 叠入静谧月夜银蓝
+        if (nf > 0.01) {
+          topCol = lerpRgb(topCol, [196, 214, 242], nf);
+          midCol = lerpRgb(midCol, [132, 152, 192], nf);
+          botCol = lerpRgb(botCol, [70, 88, 132], nf);
+          rimCol = lerpRgb(rimCol, [224, 236, 255], nf);
+        }
+
+        // ==================== Step 3: source-atop 内部柔光着色（阴影 100% 严锁在云体之内，绝不渗出脏晕！） ====================
+        sCtx.globalCompositeOperation = 'source-atop';
+        sCtx.globalAlpha = 1.0;
+
+        // 3a) 整朵云随太阳/月亮方向倾斜的丝滑主体积渐变（顶亮、腹柔、底润蓝灰）
+        const gradSpanY = Math.max(24, maxY - minY);
+        const gx0 = SCX + lx * r * 0.35 * fitScale;
+        const gy0 = SCY + minY - gradSpanY * 0.08;
+        const gx1 = SCX - lx * r * 0.28 * fitScale;
+        const gy1 = SCY + maxY + gradSpanY * 0.06;
+        const bodyGrad = sCtx.createLinearGradient(gx0, gy0, gx1, gy1);
+        bodyGrad.addColorStop(0.00, rgbaStr(topCol, 1));
+        bodyGrad.addColorStop(0.46, rgbaStr(midCol, 1));
+        bodyGrad.addColorStop(0.76, rgbaStr(lerpRgb(midCol, botCol, 0.58), 1));
+        bodyGrad.addColorStop(1.00, rgbaStr(botCol, 1));
+        sCtx.fillStyle = bodyGrad;
+        sCtx.fillRect(0, 0, SW, SH);
+
+        // 3b) 仅在 1~3 个主结构云穹内部轻柔雕出棉絮体积感（超柔径向渐变，告别爆米花硬圈！）
+        for (let p = 0; p < activePuffs.length; p++) {
+          const ev = activePuffs[p];
+          if (!ev.sculpt) continue;
+          const rad = ev.pr * 1.18;
+
+          // 背光底侧轻柔新月阴翳
+          const shX = SCX + ev.px - lx * ev.pr * 0.22;
+          const shY = SCY + ev.py + ev.pr * 0.28;
+          const sg = sCtx.createRadialGradient(shX, shY, rad * 0.12, shX, shY, rad * 1.15);
+          sg.addColorStop(0.0, rgbaStr(botCol, (0.26 + wet * 0.10) * ev.life));
+          sg.addColorStop(0.65, rgbaStr(botCol, 0.08 * ev.life));
+          sg.addColorStop(1.0, rgbaStr(botCol, 0));
+          sCtx.fillStyle = sg;
+          sCtx.beginPath();
+          sCtx.arc(shX, shY, rad * 1.15, 0, Math.PI * 2);
+          sCtx.fill();
+
+          // 迎光顶侧暖奶油受光面
+          const hiX = SCX + ev.px + lx * ev.pr * 0.20;
+          const hiY = SCY + ev.py + ly * ev.pr * 0.14 - ev.pr * 0.18;
+          const hg = sCtx.createRadialGradient(hiX, hiY, rad * 0.08, hiX, hiY, rad * 1.05);
+          hg.addColorStop(0.0, rgbaStr(rimCol, (0.48 - wet * 0.18) * ev.life));
+          hg.addColorStop(0.62, rgbaStr(rimCol, 0.14 * ev.life));
+          hg.addColorStop(1.0, rgbaStr(rimCol, 0));
+          sCtx.fillStyle = hg;
+          sCtx.beginPath();
+          sCtx.arc(hiX, hiY, rad * 1.05, 0, Math.PI * 2);
+          sCtx.fill();
+        }
+
+        // 3c) 轻触抓握时的极柔和内部暖亮提光（无外围脏晕、无虚线 UI 框）
+        if (glow > 0.04 && sq < 0.65) {
+          sCtx.fillStyle = rgbaStr(rimCol, glow * (1 - sq * 0.85) * 0.16);
+          sCtx.fillRect(0, 0, SW, SH);
+        }
+
+        // ==================== Step 4: 将洁净柔润的整朵云落笔到主天空画布 ====================
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.scale(c.squashX, c.squashY);
 
-        ctx.globalAlpha = 0.28 * (1 - storm * 0.45) * (1 - nf * 0.55);
-        ctx.drawImage(st.mistHalo, -r * 1.55, -r * 1.05, r * 3.1, r * 2.1);
-
-        // Pass 2: 云底阴影（白昼靛蓝 / 黄昏紫霞 / 星夜深蓝）
-        const shadowStamp = nf > 0.5 ? st.nightShadow : df > 0.45 ? st.duskViolet : storm > 0.45 ? st.shadowStorm : st.shadowSunny;
-        ctx.globalAlpha = 0.86;
-        for (let p = 0; p < c.puffs.length; p++) {
-          const pf = c.puffs[p];
-          if (pf.tier > 1) continue;
-          const sz = pf.r * r * 2.55;
-          const px = pf.ox * r - lx * r * 0.09;
-          const py = pf.oy * r + r * 0.14;
-          ctx.drawImage(shadowStamp, px - sz * 0.5, py - sz * 0.5, sz, sz);
-        }
-
-        // Pass 3: 云腹过渡（黄昏时染上绝美火烧云珊瑚橘！）
-        const midStamp = nf > 0.55 ? st.nightShadow : st.midWarm;
-        ctx.globalAlpha = lerp(0.92, 0.78, storm) * (1 - df * 0.25);
-        for (let p = 0; p < c.puffs.length; p++) {
-          const pf = c.puffs[p];
-          const sz = pf.r * r * 2.42;
-          const px = pf.ox * r;
-          const py = pf.oy * r + r * 0.04;
-          ctx.drawImage(midStamp, px - sz * 0.5, py - sz * 0.5, sz, sz);
-        }
-
-        // 黄昏火烧云专属珊瑚霞光渲染层
-        if (df > 0.08 && nf < 0.75) {
-          ctx.globalAlpha = df * (1 - nf * 0.8) * (0.86 - storm * 0.30);
-          for (let p = 0; p < c.puffs.length; p++) {
-            const pf = c.puffs[p];
-            const sz = pf.r * r * 2.38;
-            const px = pf.ox * r + lx * r * 0.06;
-            const py = pf.oy * r + r * 0.08;
-            ctx.drawImage(st.duskFlame, px - sz * 0.5, py - sz * 0.5, sz, sz);
+        // 攥紧挤雨时，云腹正下方浮现一层清透的凝水雾纱
+        if (sq > 0.04 && baseFade > 0.08) {
+          const veilA = sq * baseFade * (nf > 0.5 ? 0.24 : 0.30);
+          const vrx = r * 1.02 * ax;
+          const vry = r * 0.36 * ay;
+          const vg = ctx.createRadialGradient(0, r * 0.30 * ay, r * 0.08, 0, r * 0.36 * ay, vrx);
+          if (nf > 0.5) {
+            vg.addColorStop(0, `rgba(148, 186, 232, ${veilA.toFixed(3)})`);
+            vg.addColorStop(0.55, `rgba(104, 142, 194, ${(veilA * 0.45).toFixed(3)})`);
+            vg.addColorStop(1, 'rgba(104, 142, 194, 0)');
+          } else {
+            vg.addColorStop(0, `rgba(122, 158, 196, ${veilA.toFixed(3)})`);
+            vg.addColorStop(0.55, `rgba(174, 206, 228, ${(veilA * 0.42).toFixed(3)})`);
+            vg.addColorStop(1, 'rgba(174, 206, 228, 0)');
           }
+          ctx.globalAlpha = 1.0;
+          ctx.fillStyle = vg;
+          ctx.beginPath();
+          ctx.ellipse(0, r * 0.32 * ay, vrx, vry, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
 
-        // Pass 4: 云顶受光面（白昼奶油白 / 星夜银月白）
-        const topStamp = nf > 0.5 ? st.nightSilver : st.brightTop;
-        ctx.globalAlpha = lerp(0.96, 0.62, storm) * (nf > 0.5 ? 0.78 : (1 - df * 0.35));
-        for (let p = 0; p < c.puffs.length; p++) {
-          const pf = c.puffs[p];
-          if (pf.tier === 0) continue;
-          const sz = pf.r * r * 2.25;
-          const px = pf.ox * r + lx * r * 0.11;
-          const py = pf.oy * r + ly * r * 0.09 - r * 0.04;
-          ctx.drawImage(topStamp, px - sz * 0.5, py - sz * 0.5, sz, sz);
-        }
+        // 绘制合成完成的云朵
+        ctx.globalAlpha = baseFade * (nf > 0.5 ? 0.90 : 0.96);
+        const invScale = 1.0 / fitScale;
+        ctx.drawImage(sCanvas, -SCX * invScale, -SCY * invScale, SW * invScale, SH * invScale);
 
-        // Pass 5: 迎光云冠金边（黄昏时爆发炽烈火烧金边！）
-        const rimStamp = df > 0.25 && nf < 0.6 ? st.duskGold : nf > 0.5 ? st.nightSilver : st.rimGold;
-        ctx.globalAlpha = (df > 0.25 ? 0.85 : 0.65) * (1 - storm * 0.60);
-        for (let p = 0; p < c.puffs.length; p++) {
-          const pf = c.puffs[p];
-          if (pf.tier < 2) continue;
-          const sz = pf.r * r * 1.78;
-          const px = pf.ox * r + lx * r * 0.17;
-          const py = pf.oy * r + ly * r * 0.14 - r * 0.09;
-          ctx.drawImage(rimStamp, px - sz * 0.5, py - sz * 0.5, sz, sz);
+        // Pass 5 (v1.6): 劈雷瞬间云内电光透射体积感
+        if (c.internalFlash > 0.02) {
+          const fl = c.internalFlash;
+          const ph = c.flashPhase || 0;
+          const doublePulse = 0.55 + 0.45 * Math.abs(Math.cos(ph * 26)) + (ph > 0.11 && ph < 0.20 ? 0.35 : 0);
+          const intensity = clamp(fl * doublePulse, 0, 1.15);
+          const isViolet = c.flashHue === 'violet';
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          ctx.globalAlpha = 1.0;
+
+          const flashRX = r * 1.12 * ax;
+          const flashRY = r * 0.64 * ay;
+          const coreG = ctx.createRadialGradient(0, r * 0.04 * ay, r * 0.06, 0, r * 0.04 * ay, Math.max(flashRX, flashRY));
+          if (isViolet) {
+            coreG.addColorStop(0.0, `rgba(255, 248, 255, ${(clamp(intensity * 0.92, 0, 0.95)).toFixed(3)})`);
+            coreG.addColorStop(0.38, `rgba(214, 178, 255, ${(clamp(intensity * 0.62, 0, 0.75)).toFixed(3)})`);
+            coreG.addColorStop(0.75, `rgba(148, 134, 242, ${(clamp(intensity * 0.28, 0, 0.40)).toFixed(3)})`);
+            coreG.addColorStop(1.0, 'rgba(130, 118, 232, 0)');
+          } else {
+            coreG.addColorStop(0.0, `rgba(248, 254, 255, ${(clamp(intensity * 0.94, 0, 0.96)).toFixed(3)})`);
+            coreG.addColorStop(0.38, `rgba(168, 232, 255, ${(clamp(intensity * 0.62, 0, 0.75)).toFixed(3)})`);
+            coreG.addColorStop(0.75, `rgba(116, 176, 248, ${(clamp(intensity * 0.26, 0, 0.38)).toFixed(3)})`);
+            coreG.addColorStop(1.0, 'rgba(116, 176, 248, 0)');
+          }
+          ctx.fillStyle = coreG;
+          ctx.beginPath();
+          ctx.ellipse(0, r * 0.04 * ay, flashRX, flashRY, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (intensity > 0.42) {
+            ctx.strokeStyle = isViolet
+              ? `rgba(248, 232, 255, ${((intensity - 0.35) * 0.85).toFixed(3)})`
+              : `rgba(232, 252, 255, ${((intensity - 0.35) * 0.85).toFixed(3)})`;
+            ctx.lineWidth = 2.0;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.42 * ax, -r * 0.08 * ay);
+            ctx.lineTo(-r * 0.14 * ax, r * 0.06 * ay);
+            ctx.lineTo(r * 0.08 * ax, -r * 0.04 * ay);
+            ctx.lineTo(r * 0.36 * ax, r * 0.12 * ay);
+            ctx.stroke();
+          }
+          ctx.restore();
         }
 
         ctx.globalAlpha = 1.0;
-        if (c.grabbed || c.squeezing) {
-          ctx.strokeStyle = c.squeezing ? 'rgba(130, 214, 245, 0.80)' : 'rgba(255, 250, 232, 0.65)';
-          ctx.lineWidth = 1.8;
-          ctx.setLineDash([5, 6]);
-          ctx.beginPath();
-          ctx.ellipse(0, 0, r * 1.32, r * 0.85, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
         ctx.restore();
       }
     }

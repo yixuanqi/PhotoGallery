@@ -12,6 +12,8 @@
     AlpineHydrology,
     EasternEcology,
     AtmosphericWonders,
+    SeasonalEcosystem,
+    WesternOcean,
     ValleyFinaleAndLandmarks,
     WonderJournal,
     ValleyRenderer,
@@ -22,6 +24,9 @@
   const btnHandMode = document.getElementById('btnHandMode');
   const iconWeatherMode = document.getElementById('iconWeatherMode');
   const iconPanMode = document.getElementById('iconPanMode');
+  const btnMusic = document.getElementById('btnMusic');
+  const iconMusicOn = document.getElementById('iconMusicOn');
+  const iconMusicOff = document.getElementById('iconMusicOff');
   const btnAudio = document.getElementById('btnAudio');
   const iconAudioOn = document.getElementById('iconAudioOn');
   const iconAudioOff = document.getElementById('iconAudioOff');
@@ -46,6 +51,14 @@
   const btnZoomOut = document.getElementById('btnZoomOut');
   const btnCamReset = document.getElementById('btnCamReset');
   const btnAlpineView = document.getElementById('btnAlpineView');
+  const btnSeason = document.getElementById('btnSeason');
+  const seasonPill = btnSeason.parentElement;
+  const seasonIcons = [
+    document.getElementById('iconSeasonSpring'),
+    document.getElementById('iconSeasonSummer'),
+    document.getElementById('iconSeasonAutumn'),
+    document.getElementById('iconSeasonWinter'),
+  ];
   const gestureHint = document.getElementById('gestureHint');
 
   const audio = new ValleyAudio();
@@ -58,11 +71,18 @@
   villageLife.setEcology(ecology);
   const eastern = new EasternEcology(sim, villageLife, alpine, ecology);
   const wonders = new AtmosphericWonders(sim, villageLife, alpine, ecology);
+  alpine.setWonders(wonders);
   const finale = new ValleyFinaleAndLandmarks(sim, villageLife, ecology, alpine, eastern, wonders);
-  const nightAtmos = new NightAtmosphere(sim, villageLife, ecology, eastern, wonders);
+  const nightAtmos = new NightAtmosphere(sim, villageLife, ecology, eastern, wonders, alpine);
   const journal = new WonderJournal(sim, villageLife, ecology, alpine, nightAtmos, eastern, wonders, finale);
   finale.setJournal(journal);
-  const renderer = new ValleyRenderer(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal, eastern, wonders, finale);
+  const renderer = new ValleyRenderer(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal, eastern, wonders, finale, null);
+  const seasonal = new SeasonalEcosystem(sim, villageLife, ecology, alpine, wonders, renderer.backdrop);
+  const westernOcean = new WesternOcean(sim, ecology, seasonal, renderer.backdrop);
+  renderer.seasonal = seasonal;
+  renderer.westernOcean = westernOcean;
+  villageLife.setSeasonal(seasonal);
+  finale.setSeasonal(seasonal);
   const postcardExporter = new PostcardExporter(renderer, sim, journal, wonders, finale);
 
   const keys = {
@@ -396,7 +416,7 @@
     if (!input.down) {
       if (!journalOpen && !postcardOpen && !handPanMode && !keys.space) {
         const hoverW = camera.screenToWorld(e.clientX, e.clientY);
-        const onLm = !sim.hitTestSky(hoverW.x, hoverW.y) && !!finale.hitTestLandmark(hoverW.x, hoverW.y);
+        const onLm = !sim.hitTestSky(hoverW.x, hoverW.y) && (!!finale.hitTestLandmark(hoverW.x, hoverW.y) || westernOcean.hitTestOceanActor(hoverW.x, hoverW.y));
         canvas.classList.toggle('landmark-hover', onLm);
       } else {
         canvas.classList.remove('landmark-hover');
@@ -442,6 +462,7 @@
         sim.addWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         eastern.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         wonders.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
+        seasonal.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         finale.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
       }
     }
@@ -467,7 +488,9 @@
       const elapsed = performance.now() - input.downTime;
       if (input.mode === 'wind' && input.maxMoveDist < 11 && elapsed < 360) {
         const tapW = camera.screenToWorld(e.clientX, e.clientY);
-        finale.handleTap(tapW.x, tapW.y);
+        if (!finale.handleTap(tapW.x, tapW.y)) {
+          westernOcean.handleTap(tapW.x, tapW.y);
+        }
       }
       releaseSinglePointerAction();
     }
@@ -529,6 +552,15 @@
     }
   });
 
+  btnMusic.addEventListener('click', () => {
+    audio.ensureInit();
+    const next = !audio.musicEnabled;
+    audio.setMusicEnabled(next);
+    btnMusic.classList.toggle('active', next);
+    iconMusicOn.style.display = next ? 'block' : 'none';
+    iconMusicOff.style.display = next ? 'none' : 'block';
+  });
+
   btnAudio.addEventListener('click', () => {
     audio.ensureInit();
     const m = !audio.muted;
@@ -543,6 +575,12 @@
     sim.toggleDayNight(camera.x);
   });
 
+  btnSeason.addEventListener('click', () => {
+    audio.ensureInit();
+    hideHintOnce();
+    seasonal.cycleSeason();
+  });
+
   function resetWholeValley() {
     sim.initWorld();
     villageLife.reset();
@@ -550,6 +588,8 @@
     ecology.reset();
     eastern.reset();
     wonders.reset();
+    seasonal.reset();
+    westernOcean.reset();
     finale.reset();
     nightAtmos.reset();
     camera.resetView(false);
@@ -598,10 +638,14 @@
     } else if (e.key === '3') {
       hideHintOnce();
       camera.focusOn(3460, sim.h * 0.48);
+    } else if (e.key === 'c' || e.key === 'C') {
+      btnSeason.click();
     } else if (e.key === 'n' || e.key === 'N') {
       btnDayNight.click();
     } else if (e.key === 'r' || e.key === 'R') {
       resetWholeValley();
+    } else if (e.key === 'b' || e.key === 'B') {
+      btnMusic.click();
     } else if (e.key === 'm' || e.key === 'M') {
       btnAudio.click();
     }
@@ -642,9 +686,11 @@
       }
     }
 
-    // 长按云朵 0.22s 自动像拧海绵一样挤雨
+    // 长按云朵 0.22s 自动像拧海绵一样挤雨（若云已完全化雾消散则平滑释放交互状态）
     if (input.down && input.mode === 'cloud' && input.target) {
-      if (now - input.downTime > 220) {
+      if (!sim.clouds.includes(input.target)) {
+        releaseSinglePointerAction();
+      } else if (now - input.downTime > 220) {
         input.target.squeezing = true;
       }
     }
@@ -656,12 +702,56 @@
     villageLife.update(dt);
     eastern.update(dt);
     wonders.update(dt);
+    seasonal.update(dt);
+    westernOcean.update(dt);
     finale.update(dt);
     nightAtmos.update(dt);
     journal.update(dt);
 
+    // 计算当前燃烧树木的平均 X（用于空间定位山火噼啪声）
+    let fireAvgX;
+    if (sim.activeFireCount > 0) {
+      let sumX = 0, cnt = 0;
+      for (let ti = 0; ti < sim.trees.length; ti++) {
+        if (sim.trees[ti].fire > 0.05) { sumX += sim.trees[ti].x; cnt++; }
+      }
+      if (cnt > 0) fireAvgX = sumX / cnt;
+    }
+
+    const localRainInfo = sim.sampleLocalRainAudio(camera.x, camera.y, camera.zoom);
+
+    audio.updateScene(dt, {
+      camX: camera.x,
+      camY: camera.y,
+      zoom: camera.zoom,
+      wind: sim.wind,
+      rain: sim.rainAudioLevel,
+      localRain: localRainInfo.level,
+      rainPan: localRainInfo.pan,
+      rainCloseness: localRainInfo.closeness,
+      temp: sim.temperature,
+      nightFactor: sim.nightFactor,
+      duskFactor: sim.duskFactor,
+      flash: sim.flash,
+      fireCount: sim.activeFireCount,
+      fireAvgX,
+      creekLevel: ecology.creekLevel,
+      watershedFlow: alpine.watershedFlow,
+      windmillAngle: sim.windmillAngle,
+      wheelAngle: wonders.wheelAngle,
+      auroraAlpha: wonders.auroraAlpha,
+      festivalActive: finale.festivalActive,
+      season: wonders.season,
+    });
+
     iconSunMode.style.display = sim.isNight ? 'block' : 'none';
     iconMoonMode.style.display = sim.isNight ? 'none' : 'block';
+    const curSeasonIdx = seasonal.getSeasonIndex();
+    const sClasses = ['s-spring', 's-summer', 's-autumn', 's-winter'];
+    for (let si = 0; si < 4; si++) {
+      seasonIcons[si].style.display = si === curSeasonIdx ? 'block' : 'none';
+      seasonPill.classList.toggle(sClasses[si], si === curSeasonIdx);
+    }
     journalBadge.classList.toggle('visible', !journalOpen && journal.unseenCount > 0);
 
     renderer.render();

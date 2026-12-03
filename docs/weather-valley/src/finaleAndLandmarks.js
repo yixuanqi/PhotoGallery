@@ -41,6 +41,10 @@
       this.journal = journal;
     }
 
+    setSeasonal(seasonal) {
+      this.seasonal = seasonal;
+    }
+
     reset() {
       this.cooldowns = {};
       this.pulses = [];
@@ -235,6 +239,9 @@
         this.spawnPulse(lm.pierX - 58, sim.getBaseSeaY() - 26, '#ffe696', 44, 0.85);
         this.spawnLeapingFish(lm.pierX - 115, py);
         this.spawnLeapingFish(lm.pierX - 155, py + 4);
+        if (this.seasonal && this.seasonal.onBaySplash) {
+          this.seasonal.onBaySplash(lm.pierX - 125, py + 8);
+        }
         if (audio && audio.playSplashJump) audio.playSplashJump();
       } else if (hit.id === 'bakery') {
         const by = sim.getGroundY(lm.bakeryX) + 8;
