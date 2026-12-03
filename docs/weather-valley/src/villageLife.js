@@ -57,6 +57,10 @@
       this.ecology = eco;
     }
 
+    setSeasonal(seasonal) {
+      this.seasonal = seasonal;
+    }
+
     reset() {
       this.tier = 0;
       this.prosperity = 0;
@@ -360,6 +364,35 @@
 
       // 夜巡守望者天黑自动拎起温暖小提灯！
       v.carryingLantern = isNightWatch && (sim.nightFactor > 0.35 || sim.duskFactor > 0.55);
+
+      // 秋夜广场丰收篝火燃起时，最多 3 位非夜巡村民留下来围火烤暖聊天！
+      const bonfire = this.seasonal ? this.seasonal.getActiveBonfireSpot() : null;
+      const vIdx = this.villagers.indexOf(v);
+      if (bonfire && !isNightWatch && vIdx >= 0 && vIdx < 3 && sim.activeFireCount === 0 && !localRain) {
+        v.restingIndoors = false;
+        const seatOffsets = [-34, 34, -52];
+        const seatX = bonfire.x + seatOffsets[vIdx % seatOffsets.length];
+        const seatY = bonfire.y + (vIdx === 2 ? 6 : 2);
+        const dxFire = seatX - v.x;
+        if (Math.abs(dxFire) > 6) {
+          const dir = dxFire > 0 ? 1 : -1;
+          v.facing = dir;
+          v.vx = dir * 42;
+          v.x += v.vx * dt;
+          v.walkCycle += dt * 9.5;
+          v.y += (seatY - v.y) * Math.min(1, dt * 4.5);
+          v.state = 'walk';
+        } else {
+          v.vx = 0;
+          v.facing = v.x < bonfire.x ? 1 : -1;
+          v.y += (seatY - v.y) * Math.min(1, dt * 6.0);
+          v.state = 'idle';
+          if (!v.wish && Math.random() < dt * 0.08) {
+            v.wish = { type: 'heart', timer: 2.0, maxTimer: 2.0 };
+          }
+        }
+        return;
+      }
 
       // 非夜巡村民入夜归家休息，破晓后再推门而出劳作
       if (isNightTime && !isNightWatch && sim.activeFireCount === 0) {
@@ -1071,13 +1104,12 @@
       ctx.restore();
     }
 
-    /** 渲染所有已解锁的村落扩建建筑（烘焙小屋 / 红白灯塔 / 丰收集棚 / 山坡钟楼 / 彩旗 / 路灯 / 小雪人） */
-    renderEvolvedStructures(ctx) {
+    /** 收集所有已解锁的村落扩建建筑（含各自屋顶积雪）至统一 anchorY 深度队列 */
+    collectEvolvedBuildingItems(queue, ctx, seasonal) {
       const sim = this.sim;
       const lm = sim.config.landmarks;
       const t = sim.time;
 
-      // 弹性破土缓动函数（轻微过冲回弹，手绘童话感拉满）
       const easeOutBack = (p) => {
         const c1 = 1.5;
         const c3 = c1 + 1;
@@ -1094,103 +1126,141 @@
         ctx.restore();
       };
 
-      // 1) Lv.2 海岸红白小灯塔（含随阴雨/暗云自动开启的旋转暖光柱）
+      // 1) Lv.2 海岸红白小灯塔 + 引航光柱 + 灯帽积雪
       if (this.buildProgress.lighthouse > 0.01) {
         const lx = lm.lighthouseX;
         const ly = sim.getGroundY(lx) + 6;
-        drawGrowing(this.sprites.lighthouse, lx, ly, this.buildProgress.lighthouse);
-
-        if (this.buildProgress.lighthouse >= 0.95) {
-          const lampY = ly + this.sprites.lighthouse.lampY;
-          const lockTarget = this.ecology ? this.ecology.getLighthouseLockTarget() : null;
-          let beamAngle, beamLen, beamAlpha;
-          if (lockTarget) {
-            // 灯塔引航锁定：精准照向正在进港或穿越风暴的商船风帆！
-            beamAngle = Math.atan2(lockTarget.y - lampY, lockTarget.x - lx);
-            beamLen = clamp(Math.hypot(lockTarget.x - lx, lockTarget.y - lampY) + 55, 180, 620);
-            beamAlpha = clamp(0.24 + sim.rainAudioLevel * 0.35, 0.24, 0.54);
-          } else {
-            beamAngle = Math.PI + Math.sin(t * 0.85) * 0.48;
-            beamLen = 260;
-            beamLen = lerp(260, 480, sim.nightFactor);
-            beamAlpha = clamp(0.10 + sim.rainAudioLevel * 0.35 + sim.nightFactor * 0.34 + (1 - sim.temperature) * 0.10, 0.10, 0.56);
-          }
-          ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          ctx.translate(lx, lampY);
-          ctx.rotate(beamAngle);
-          const bGrad = ctx.createLinearGradient(0, 0, beamLen, 0);
-          bGrad.addColorStop(0, `rgba(255, 244, 178, ${beamAlpha.toFixed(3)})`);
-          bGrad.addColorStop(1, 'rgba(255, 244, 178, 0)');
-          ctx.fillStyle = bGrad;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(beamLen, -36);
-          ctx.lineTo(beamLen, 36);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        }
+        queue.push({
+          anchorY: ly,
+          tie: 10,
+          draw: () => {
+            drawGrowing(this.sprites.lighthouse, lx, ly, this.buildProgress.lighthouse);
+            if (seasonal) seasonal.renderBuildingSnow(ctx, 'lighthouse');
+            if (this.buildProgress.lighthouse >= 0.95) {
+              const lampY = ly + this.sprites.lighthouse.lampY;
+              const lockTarget = this.ecology ? this.ecology.getLighthouseLockTarget() : null;
+              let beamAngle, beamLen, beamAlpha;
+              if (lockTarget) {
+                beamAngle = Math.atan2(lockTarget.y - lampY, lockTarget.x - lx);
+                beamLen = clamp(Math.hypot(lockTarget.x - lx, lockTarget.y - lampY) + 55, 180, 620);
+                beamAlpha = clamp(0.24 + sim.rainAudioLevel * 0.35, 0.24, 0.54);
+              } else {
+                beamAngle = Math.PI + Math.sin(t * 0.85) * 0.48;
+                beamLen = lerp(260, 480, sim.nightFactor);
+                beamAlpha = clamp(0.10 + sim.rainAudioLevel * 0.35 + sim.nightFactor * 0.34 + (1 - sim.temperature) * 0.10, 0.10, 0.56);
+              }
+              ctx.save();
+              ctx.globalCompositeOperation = 'screen';
+              ctx.translate(lx, lampY);
+              ctx.rotate(beamAngle);
+              const bGrad = ctx.createLinearGradient(0, 0, beamLen, 0);
+              bGrad.addColorStop(0, `rgba(255, 244, 178, ${beamAlpha.toFixed(3)})`);
+              bGrad.addColorStop(1, 'rgba(255, 244, 178, 0)');
+              ctx.fillStyle = bGrad;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(beamLen, -36);
+              ctx.lineTo(beamLen, 36);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+          },
+        });
       }
 
-      // 2) Lv.1 海岸烘焙小屋（带淡淡暖香白汽）
+      // 2) Lv.1 海岸烘焙小屋 + 屋顶雪 + 烤炉橱窗暖光
       if (this.buildProgress.bakery > 0.01) {
         const bx = lm.bakeryX;
         const by = sim.getGroundY(bx) + 8;
-        drawGrowing(this.sprites.bakery, bx, by, this.buildProgress.bakery);
+        queue.push({
+          anchorY: by,
+          tie: 10,
+          draw: () => {
+            drawGrowing(this.sprites.bakery, bx, by, this.buildProgress.bakery);
+            if (seasonal) seasonal.renderBuildingSnow(ctx, 'bakery');
+            if (this.buildProgress.bakery >= 0.95 && this.ecology && this.ecology.bakeryOvenTimer > 0) {
+              const gx = lm.bakeryX + 11;
+              const gy = sim.getGroundY(lm.bakeryX) - 6;
+              const glow = 0.35 + 0.12 * Math.sin(t * 6);
+              const g = ctx.createRadialGradient(gx, gy, 2, gx, gy, 28);
+              g.addColorStop(0, `rgba(255, 224, 128, ${glow.toFixed(3)})`);
+              g.addColorStop(1, 'rgba(255, 224, 128, 0)');
+              ctx.fillStyle = g;
+              ctx.beginPath();
+              ctx.arc(gx, gy, 28, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          },
+        });
       }
 
-      // 3) Lv.1 挂在农舍与谷仓上空的庆典水彩彩旗串
+      // 3) Lv.1 农舍与谷仓上空的庆典水彩彩旗串
       if (this.buntingProgress > 0.05) {
-        this.drawVillageBunting(ctx, lm.cottageX + 34, sim.getGroundY(lm.cottageX) - 34, lm.barnX - 24, sim.getGroundY(lm.barnX) - 24, this.buntingProgress);
+        const byAnchor = Math.min(sim.getGroundY(lm.cottageX) + 10, sim.getGroundY(lm.barnX) + 12) - 1;
+        queue.push({
+          anchorY: byAnchor,
+          tie: 8,
+          draw: () => {
+            this.drawVillageBunting(ctx, lm.cottageX + 34, sim.getGroundY(lm.cottageX) - 34, lm.barnX - 24, sim.getGroundY(lm.barnX) - 24, this.buntingProgress);
+          },
+        });
       }
 
-      // 4) Lv.2 丰收果蔬小集棚、Lv.3 路灯与小雪人移入 renderLivingActors 统一按 Y 深度排序（彻底解决路人踩在雨篷上的穿帮！）
-
-      // 5) Lv.3 山坡风向钟楼（含摇曳古铜钟与随风向转动的铜风标）
+      // 4) Lv.3 山坡风向钟楼 + 摇曳铜钟 + 风向标 + 尖顶雪
       if (this.buildProgress.bellTower > 0.01) {
         const tx = lm.bellTowerX;
         const ty = sim.getGroundY(tx) + 6;
         const p = this.buildProgress.bellTower;
-        drawGrowing(this.sprites.bellTower, tx, ty, p);
+        queue.push({
+          anchorY: ty,
+          tie: 10,
+          draw: () => {
+            drawGrowing(this.sprites.bellTower, tx, ty, p);
+            if (seasonal) seasonal.renderBuildingSnow(ctx, 'bellTower');
+            if (p >= 0.95) {
+              const bellSwing = clamp(sim.wind * 0.0014, -0.25, 0.25) + Math.sin(t * 2.4) * 0.06;
+              ctx.save();
+              ctx.translate(tx, ty + this.sprites.bellTower.bellY);
+              ctx.rotate(bellSwing);
+              ctx.fillStyle = '#c89b48';
+              ctx.beginPath();
+              ctx.moveTo(-4, 0);
+              ctx.lineTo(4, 0);
+              ctx.lineTo(6.5, 11);
+              ctx.lineTo(-6.5, 11);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
 
-        if (p >= 0.95) {
-          // 摇曳小铜钟
-          const bellSwing = clamp(sim.wind * 0.0014, -0.25, 0.25) + Math.sin(t * 2.4) * 0.06;
-          ctx.save();
-          ctx.translate(tx, ty + this.sprites.bellTower.bellY);
-          ctx.rotate(bellSwing);
-          ctx.fillStyle = '#c89b48';
-          ctx.beginPath();
-          ctx.moveTo(-4, 0);
-          ctx.lineTo(4, 0);
-          ctx.lineTo(6.5, 11);
-          ctx.lineTo(-6.5, 11);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-
-          // 塔顶随风指向的金色风向标
-          const dir = sim.wind >= 0 ? 1 : -1;
-          ctx.save();
-          ctx.translate(tx, ty + this.sprites.bellTower.spireTopY);
-          ctx.strokeStyle = '#5c422c';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(0, 2); ctx.lineTo(0, -14);
-          ctx.moveTo(-10, -10); ctx.lineTo(10, -10);
-          ctx.stroke();
-          ctx.fillStyle = '#e8b648';
-          ctx.beginPath();
-          ctx.moveTo(dir * 11, -10);
-          ctx.lineTo(dir * 5, -13);
-          ctx.lineTo(dir * 5, -7);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        }
+              const dir = sim.wind >= 0 ? 1 : -1;
+              ctx.save();
+              ctx.translate(tx, ty + this.sprites.bellTower.spireTopY);
+              ctx.strokeStyle = '#5c422c';
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(0, 2); ctx.lineTo(0, -14);
+              ctx.moveTo(-10, -10); ctx.lineTo(10, -10);
+              ctx.stroke();
+              ctx.fillStyle = '#e8b648';
+              ctx.beginPath();
+              ctx.moveTo(dir * 11, -10);
+              ctx.lineTo(dir * 5, -13);
+              ctx.lineTo(dir * 5, -7);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+          },
+        });
       }
+    }
 
+    renderEvolvedStructures(ctx, seasonal) {
+      const q = [];
+      this.collectEvolvedBuildingItems(q, ctx, seasonal);
+      q.sort((a, b) => a.anchorY - b.anchorY || a.tie - b.tie);
+      for (let i = 0; i < q.length; i++) q[i].draw();
     }
 
     drawVillageBunting(ctx, x1, y1, x2, y2, alpha) {
@@ -1237,13 +1307,14 @@
       ctx.ellipse(1, 1.5, 6, 2.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 暖光晕
-      const lg = ctx.createRadialGradient(0, -14, 1, 0, -14, 16);
-      lg.addColorStop(0, `rgba(255, 228, 134, ${(glow * 0.78).toFixed(3)})`);
-      lg.addColorStop(1, 'rgba(255, 228, 134, 0)');
+      // 轻微灯芯内晕（主夜光晕统一由 Layer 5 renderVillageLights 控制，避免双层叠加过曝）
+      const innerA = glow * 0.34 * (1 - this.sim.nightFactor * 0.45);
+      const lg = ctx.createRadialGradient(0, -14, 1, 0, -14, 10);
+      lg.addColorStop(0, `rgba(255, 206, 108, ${innerA.toFixed(3)})`);
+      lg.addColorStop(1, 'rgba(255, 206, 108, 0)');
       ctx.fillStyle = lg;
       ctx.beginPath();
-      ctx.arc(0, -14, 16, 0, Math.PI * 2);
+      ctx.arc(0, -14, 10, 0, Math.PI * 2);
       ctx.fill();
 
       // 古朴石灯柱与小帽
@@ -1295,17 +1366,17 @@
       ctx.restore();
     }
 
-    /** 统一 2.5D 深度排序渲染：村民、牧羊、路前果蔬棚、石灯笼路灯与雪人按脚底锚点 Y 严格排序遮挡！ */
-    renderLivingActors(ctx) {
+    /** 收集村民、牧羊、路前果蔬棚、石灯笼路灯、秋夜篝火与小雪人至统一 anchorY 深度队列 */
+    collectLivingActorItems(queue, ctx, mistStamp) {
+      this._mistStamp = mistStamp || null;
       const sim = this.sim;
       const lm = sim.config.landmarks;
-      const drawQueue = [];
 
       // 1) 活体村民
       for (let i = 0; i < this.villagers.length; i++) {
         const v = this.villagers[i];
         if (!v.restingIndoors) {
-          drawQueue.push({ y: v.y, draw: () => this.drawVillager(ctx, v) });
+          queue.push({ anchorY: v.y, tie: 20, draw: () => this.drawVillager(ctx, v) });
         }
       }
 
@@ -1313,16 +1384,17 @@
       for (let i = 0; i < this.sheep.length; i++) {
         const s = this.sheep[i];
         const sy = sim.getGroundY(s.x) + s.depthY;
-        drawQueue.push({ y: sy, draw: () => this.drawSingleSheep(ctx, s, sy) });
+        queue.push({ anchorY: sy, tie: 18, draw: () => this.drawSingleSheep(ctx, s, sy) });
       }
 
-      // 3) Lv.2 路前丰收果蔬小集棚（anchorY > roadY，自然遮挡从棚后经过的村民，杜绝“踩雨篷”穿帮！）
+      // 3) Lv.2 路前丰收果蔬小集棚
       if (this.buildProgress.stall > 0.01) {
         const sx = lm.stallX;
         const sy = sim.getGroundY(sx) + 48;
         const prog = clamp(this.buildProgress.stall, 0, 1);
-        drawQueue.push({
-          y: sy,
+        queue.push({
+          anchorY: sy,
+          tie: 15,
           draw: () => {
             const c1 = 1.5;
             const c3 = c1 + 1;
@@ -1337,38 +1409,51 @@
         });
       }
 
-      // 4) Lv.3 乡间小径石灯笼路灯（立于路前侧，自动随 Y 与行人正确遮挡）
+      // 4) Lv.3 乡间小径石灯笼路灯
       if (this.lanternProgress > 0.05) {
         const lanternXs = [928, 1044, 1308, 1595, 1806];
         const glowBoost = clamp(0.28 + sim.rainAudioLevel * 0.65 + (0.5 - sim.temperature) * 0.5, 0.25, 0.95);
         for (let i = 0; i < lanternXs.length; i++) {
           const lx = lanternXs[i];
           const ly = sim.getPathY(lx) + 14;
-          drawQueue.push({
-            y: ly,
+          queue.push({
+            anchorY: ly,
+            tie: 16,
             draw: () => this.drawPathLantern(ctx, lx, ly, this.lanternProgress, glowBoost),
           });
         }
       }
 
-      // 5) 飘雪天小雪人
+      // 5) 金秋村落广场丰收篝火
+      if (this.seasonal && this.seasonal.bonfirePresence > 0.04) {
+        queue.push({
+          anchorY: this.seasonal.bonfireY,
+          tie: 17,
+          draw: () => this.seasonal.renderAutumnBonfire(ctx, this._mistStamp || null),
+        });
+      }
+
+      // 6) 飘雪天小雪人
       if (this.snowman && this.snowman.progress > 0.05) {
         const smx = this.snowman.x;
         const smy = sim.getGroundY(smx) + 12;
         const smp = this.snowman.progress;
-        drawQueue.push({
-          y: smy,
+        queue.push({
+          anchorY: smy,
+          tie: 16,
           draw: () => this.drawSnowman(ctx, smx, smy, smp),
         });
       }
+    }
 
-      // 严格按脚底 Y 从远到近依次绘制
-      drawQueue.sort((a, b) => a.y - b.y);
+    /** 兼容入口：独立绘制村落角色与前景设施 */
+    renderLivingActors(ctx, mistStamp) {
+      const drawQueue = [];
+      this.collectLivingActorItems(drawQueue, ctx, mistStamp);
+      drawQueue.sort((a, b) => a.anchorY - b.anchorY || a.tie - b.tie);
       for (let i = 0; i < drawQueue.length; i++) {
         drawQueue[i].draw();
       }
-
-      // 飘浮的麦穗、跃鱼、爱心、花瓣与建造尘土始终位于角色头顶前景
       this.renderFloaters(ctx);
     }
 

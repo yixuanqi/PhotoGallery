@@ -6,12 +6,13 @@
   const { clamp, lerp, smoothstep, hash1 } = Art;
 
   class NightAtmosphere {
-    constructor(sim, villageLife, ecology, eastern, wonders) {
+    constructor(sim, villageLife, ecology, eastern, wonders, alpine) {
       this.sim = sim;
       this.village = villageLife;
       this.ecology = ecology;
       this.eastern = eastern || null;
       this.wonders = wonders || null;
+      this.alpine = alpine || (wonders && wonders.alpine) || (ecology && ecology.alpine) || null;
       this.w = sim.w;
       this.h = sim.h;
 
@@ -310,84 +311,98 @@
       if (nf > 0.02) {
         ctx.save();
         ctx.globalCompositeOperation = 'multiply';
-        // 宫崎骏靛青月夜色调（绝不使用死黑，保留青蓝水彩层次感）
-        ctx.fillStyle = `rgba(62, 82, 134, ${(nf * 0.64).toFixed(3)})`;
+        // 宫崎骏靛青月夜色调（柔润丝绒感，为暖琥珀灯火留出清澈明暗对比）
+        ctx.fillStyle = `rgba(54, 74, 126, ${(nf * 0.66).toFixed(3)})`;
         ctx.fillRect(0, 0, viewW, viewH);
         ctx.restore();
       }
     }
 
-    /** 村落所有窗户、码头灯笼、商船舱灯、钟楼与路灯在黄昏/星夜自动亮起的温暖光晕 */
+    /** 村落所有窗户、码头灯笼、商船舱灯、钟楼与路灯在黄昏/星夜自动亮起的温暖光晕（防过曝双层琥珀柔光） */
     renderVillageLights(ctx) {
       const sim = this.sim;
       const lm = sim.config.landmarks;
-      const lightLevel = clamp(sim.duskFactor * 0.52 + sim.nightFactor * 1.0, 0, 1);
+      const lightLevel = clamp(sim.duskFactor * 0.48 + sim.nightFactor * 1.0, 0, 1);
       if (lightLevel < 0.04) return;
 
       const t = sim.time;
-      const flicker = 0.94 + 0.06 * Math.sin(t * 7.2);
+      const flicker = 0.95 + 0.05 * Math.sin(t * 7.2);
       const glow = lightLevel * flicker;
 
-      const drawWarmPool = (x, y, r, strength = 0.65) => {
-        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-        g.addColorStop(0, `rgba(255, 240, 168, ${(glow * strength).toFixed(3)})`);
-        g.addColorStop(0.45, `rgba(255, 206, 108, ${(glow * strength * 0.42).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(255, 192, 92, 0)');
-        ctx.fillStyle = g;
+      // 双层克制琥珀烛光：外层 source-over 暖橙琥珀晕（在白墙与晨雾上绝不发白过曝）+ 内芯紧凑 screen 暖金微光
+      const drawWarmPool = (x, y, r, strength = 0.52) => {
+        const outerA = clamp(glow * strength * 0.42, 0, 0.38);
+        const outerG = ctx.createRadialGradient(x, y, 1, x, y, r);
+        outerG.addColorStop(0, `rgba(255, 178, 72, ${outerA.toFixed(3)})`);
+        outerG.addColorStop(0.48, `rgba(236, 132, 48, ${(outerA * 0.42).toFixed(3)})`);
+        outerG.addColorStop(1, 'rgba(220, 112, 38, 0)');
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = outerG;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        const coreR = Math.max(6, r * 0.42);
+        const coreA = clamp(glow * strength * 0.44, 0, 0.34);
+        const coreG = ctx.createRadialGradient(x, y, 0.5, x, y, coreR);
+        coreG.addColorStop(0, `rgba(255, 224, 134, ${coreA.toFixed(3)})`);
+        coreG.addColorStop(0.55, `rgba(255, 182, 82, ${(coreA * 0.35).toFixed(3)})`);
+        coreG.addColorStop(1, 'rgba(255, 168, 68, 0)');
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = coreG;
+        ctx.beginPath();
+        ctx.arc(x, y, coreR, 0, Math.PI * 2);
         ctx.fill();
       };
 
       ctx.save();
-      ctx.globalCompositeOperation = 'screen';
 
-      // 1) 主红瓦农舍双窗 + 门前暖灯溢出
+      // 1) 主红瓦农舍双窗 + 门前柔和溢出（保留窗格与象牙白墙肌理）
       const hy = sim.getGroundY(lm.cottageX) + 10;
-      drawWarmPool(lm.cottageX - 21.5, hy - 22, 34, 0.72);
-      drawWarmPool(lm.cottageX + 21.5, hy - 22, 34, 0.72);
-      drawWarmPool(lm.cottageX, hy - 6, 48, 0.34);
+      drawWarmPool(lm.cottageX - 21.5, hy - 22, 22, 0.56);
+      drawWarmPool(lm.cottageX + 21.5, hy - 22, 22, 0.56);
+      drawWarmPool(lm.cottageX, hy - 8, 28, 0.22);
 
       // 2) 木谷仓阁楼暖窗
       const by = sim.getGroundY(lm.barnX) + 12;
-      drawWarmPool(lm.barnX, by - 35, 26, 0.50);
+      drawWarmPool(lm.barnX, by - 35, 18, 0.42);
 
       // 3) 大风车圆阁窗
       const wy = sim.getGroundY(lm.windmillX) + 10;
-      drawWarmPool(lm.windmillX, wy - 41, 32, 0.65);
+      drawWarmPool(lm.windmillX, wy - 41, 22, 0.50);
 
       // 4) 木栈码头挂灯（夜里把海面照出一片温柔碎金）
       const pierBaseY = sim.getBaseSeaY() - 12;
-      drawWarmPool(lm.pierX - 60, pierBaseY - 12, 42, 0.78);
-      drawWarmPool(lm.pierX - 60, sim.getSeaY() + 12, 34, 0.32);
+      drawWarmPool(lm.pierX - 60, pierBaseY - 12, 28, 0.56);
+      drawWarmPool(lm.pierX - 60, sim.getSeaY() + 12, 24, 0.24);
 
-      // 5) Lv.1 烘焙小屋大橱窗（夜里格外诱人！）
+      // 5) Lv.1 烘焙小屋大橱窗
       if (this.village && this.village.buildProgress.bakery >= 0.92) {
         const bky = sim.getGroundY(lm.bakeryX) + 8;
-        drawWarmPool(lm.bakeryX + 11, bky - 14, 42, 0.78);
+        drawWarmPool(lm.bakeryX + 11, bky - 14, 27, 0.58);
       }
 
-      // 6) Lv.2 红白海岸灯塔灯室强光晕
+      // 6) Lv.2 红白海岸灯塔灯室光晕
       if (this.village && this.village.buildProgress.lighthouse >= 0.92) {
         const lhy = sim.getGroundY(lm.lighthouseX) + 6;
-        drawWarmPool(lm.lighthouseX, lhy - 103, 52, 0.88);
+        drawWarmPool(lm.lighthouseX, lhy - 103, 38, 0.66);
       }
 
       // 7) Lv.2 丰收集棚挂灯
       if (this.village && this.village.buildProgress.stall >= 0.92) {
         const sy = sim.getGroundY(lm.stallX) + 48;
-        drawWarmPool(lm.stallX, sy - 20, 32, 0.58);
+        drawWarmPool(lm.stallX, sy - 20, 22, 0.44);
       }
 
-      // 8) Lv.3 山坡钟楼表盘暖光 + 乡间小径石灯笼路灯
+      // 8) Lv.3 山坡钟楼表盘暖光（保持指针清晰）+ 乡间小径石灯笼路灯
       if (this.village && this.village.buildProgress.bellTower >= 0.92) {
         const bty = sim.getGroundY(lm.bellTowerX) + 6;
-        drawWarmPool(lm.bellTowerX, bty - 46, 36, 0.68);
+        drawWarmPool(lm.bellTowerX, bty - 46, 23, 0.46);
         const lanternXs = [928, 1044, 1308, 1595, 1806];
         for (let i = 0; i < lanternXs.length; i++) {
           const lx = lanternXs[i];
           const ly = sim.getPathY(lx) + 14;
-          drawWarmPool(lx, ly - 14, 34, 0.72);
+          drawWarmPool(lx, ly - 14, 22, 0.48);
         }
       }
 
@@ -395,25 +410,128 @@
       if (this.ecology && this.ecology.ship) {
         const sh = this.ecology.ship;
         const dir = sh.state === 'depart' ? -1 : 1;
-        drawWarmPool(sh.x - 32 * dir, sh.y - 12, 30, 0.68);
+        drawWarmPool(sh.x - 32 * dir, sh.y - 12, 22, 0.50);
       }
 
-      // 10) 东侧高山气象石木小屋暖光窗口 + 高山天池月夜微光倒影
+      // 10) 东侧高山气象石木小屋暖光窗口 + 严锁天池盆地内的月光水波/冰面柔润倒影（绝不溢上岸坡、绝无硬椭圆贴片！）
       const ahy = sim.getGroundY(lm.alpineHutX) + 10;
-      drawWarmPool(lm.alpineHutX + 8.5, ahy - 17, 36, 0.78);
-      if (sim.nightFactor > 0.35) {
-        const lakeProximity = 1 - smoothstep(140, 420, Math.abs(sim.moon.x - lm.alpineLakeX));
-        const lakeGlow = sim.nightFactor * (0.10 + 0.34 * lakeProximity);
+      drawWarmPool(lm.alpineHutX + 8.5, ahy - 17, 25, 0.56);
+      if (sim.nightFactor > 0.32 && sim.moon.y < sim.alpineLakeSurfaceY - 12) {
         const lakeY = sim.alpineLakeSurfaceY;
-        const reflectX = clamp(sim.moon.x, 3275, 3545);
-        const cx = lerp(lm.alpineLakeX, reflectX, lakeProximity);
-        const mg = ctx.createRadialGradient(cx, lakeY + 8, 4, cx, lakeY + 8, 75);
-        mg.addColorStop(0, `rgba(216, 234, 255, ${lakeGlow.toFixed(3)})`);
-        mg.addColorStop(1, 'rgba(216, 234, 255, 0)');
-        ctx.fillStyle = mg;
-        ctx.beginPath();
-        ctx.ellipse(cx, lakeY + 8, 86, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
+        let leftX = 3226;
+        let rightX = 3592;
+        for (let x = 3205; x <= 3410; x += 2) {
+          if (sim.getGroundY(x) >= lakeY) { leftX = x; break; }
+        }
+        for (let x = 3600; x >= 3410; x -= 2) {
+          if (sim.getGroundY(x) >= lakeY) { rightX = x; break; }
+        }
+        const basinW = Math.max(60, rightX - leftX);
+        const moonAbove = 1 - smoothstep(lakeY - 70, lakeY - 10, sim.moon.y);
+        const distToLake = Math.abs(sim.moon.x - lm.alpineLakeX);
+        const lakeProximity = 1 - smoothstep(160, 620, distToLake);
+        const iceK = clamp(this.alpine ? this.alpine.iceCover : 0, 0, 1);
+        const baseVis = sim.nightFactor * moonAbove * (0.28 + 0.72 * lakeProximity);
+
+        if (baseVis > 0.03) {
+          // 严格裁剪在天池水面/冰面轮廓之内，彻底消除任何溢出山坡的月晕！
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(leftX + 1, lakeY);
+          ctx.lineTo(rightX - 1, lakeY);
+          for (let x = rightX; x >= leftX; x -= 6) {
+            ctx.lineTo(x, sim.getGroundY(x) + 1.5);
+          }
+          ctx.closePath();
+          ctx.clip();
+
+          ctx.globalCompositeOperation = 'screen';
+
+          // 倒影水平中心随月亮移动，并温柔留出两岸边距，不紧贴干岸
+          const pad = Math.min(48, basinW * 0.20);
+          const reflectX = clamp(sim.moon.x, leftX + pad, rightX - pad);
+          const cx = lerp(lm.alpineLakeX, reflectX, 0.25 + 0.75 * lakeProximity);
+
+          // A) 单位圆等比缩放柔径向辉光（边缘严格渐变至 0，彻底告别生硬圆盘切割边缘！）
+          const glowRx = lerp(52, 74, iceK);
+          const glowRy = lerp(12, 16, iceK);
+          const glowAlpha = baseVis * lerp(0.24, 0.17, iceK);
+          ctx.save();
+          ctx.translate(cx, lakeY + 9);
+          ctx.scale(glowRx, glowRy);
+          const sheen = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+          sheen.addColorStop(0.0, `rgba(224, 240, 255, ${glowAlpha.toFixed(3)})`);
+          sheen.addColorStop(0.48, `rgba(196, 224, 252, ${(glowAlpha * 0.45).toFixed(3)})`);
+          sheen.addColorStop(1.0, 'rgba(196, 224, 252, 0)');
+          ctx.fillStyle = sheen;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // B) 未结冰液态天池：细腻摇曳的水平碎银月光水纹（结冰后平滑淡出）
+          const waterWeight = 1 - smoothstep(0.15, 0.75, iceK);
+          if (waterWeight > 0.04) {
+            for (let k = 0; k < 5; k++) {
+              const ry = lakeY + 3.5 + k * 4.6;
+              const rw = Math.max(8, (30 - k * 4.4) + Math.sin(t * 2.3 + k * 1.4) * 4.5);
+              const ox = Math.sin(t * 1.6 + k * 1.1) * 4.0;
+              const ra = baseVis * waterWeight * (0.36 - k * 0.055);
+              if (ra < 0.02) continue;
+              ctx.save();
+              ctx.translate(cx + ox, ry);
+              ctx.scale(rw, 1.55);
+              const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+              rg.addColorStop(0, `rgba(240, 248, 255, ${ra.toFixed(3)})`);
+              rg.addColorStop(1, 'rgba(218, 236, 255, 0)');
+              ctx.fillStyle = rg;
+              ctx.beginPath();
+              ctx.arc(0, 0, 1, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+
+          // C) 结冰天池：冰面磨砂冷月斜向冰晶折光（跟随月亮方位轻柔漫反射，严锁冰面绝不发白成贴片！）
+          if (iceK > 0.12) {
+            const iceVis = baseVis * smoothstep(0.12, 0.65, iceK);
+            // 一缕随月亮位置微微倾斜的柔和冰面月光带
+            const slant = clamp((sim.moon.x - cx) * 0.06, -14, 14);
+            const bandGrad = ctx.createLinearGradient(cx - 38, lakeY, cx + 38, lakeY + 26);
+            bandGrad.addColorStop(0.0, 'rgba(218, 238, 255, 0)');
+            bandGrad.addColorStop(0.5, `rgba(232, 246, 255, ${(iceVis * 0.22).toFixed(3)})`);
+            bandGrad.addColorStop(1.0, 'rgba(218, 238, 255, 0)');
+            ctx.fillStyle = bandGrad;
+            ctx.beginPath();
+            ctx.moveTo(cx - 24 + slant * 0.3, lakeY);
+            ctx.lineTo(cx + 24 + slant * 0.3, lakeY);
+            ctx.lineTo(cx + 12 - slant * 0.5, lakeY + 30);
+            ctx.lineTo(cx - 32 - slant * 0.5, lakeY + 30);
+            ctx.closePath();
+            ctx.fill();
+
+            // 冰面 3 颗极纤细清透的月下冰晶微芒（柔呼吸，不刺眼）
+            for (let s = 0; s < 3; s++) {
+              const sx = cx + (s - 1) * 24 + Math.sin(s * 2.1) * 5;
+              const sy = lakeY + 5 + s * 4.5;
+              const tw = 0.45 + 0.55 * Math.sin(t * 2.1 + s * 2.4);
+              const sa = iceVis * tw * 0.38;
+              ctx.save();
+              ctx.translate(sx, sy);
+              ctx.scale(10, 1.8);
+              const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+              sg.addColorStop(0, `rgba(248, 252, 255, ${sa.toFixed(3)})`);
+              sg.addColorStop(1, 'rgba(220, 240, 255, 0)');
+              ctx.fillStyle = sg;
+              ctx.beginPath();
+              ctx.arc(0, 0, 1, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+
+          ctx.restore();
+        }
       }
 
       // 11) 夜巡提灯村民手中的柔和提灯光晕
@@ -421,7 +539,7 @@
         for (let i = 0; i < this.village.villagers.length; i++) {
           const v = this.village.villagers[i];
           if (v.carryingLantern && !v.restingIndoors) {
-            drawWarmPool(v.x + v.facing * 9, v.y - 13, 38, 0.78);
+            drawWarmPool(v.x + v.facing * 9, v.y - 13, 25, 0.52);
           }
         }
       }
@@ -429,13 +547,13 @@
       // 12) 东境雪山观测员风灯、黄昏/夜航滑翔翼与叠瀑水车木坊暖光窗口
       if (this.eastern) {
         const ol = this.eastern.getObserverLanternPos();
-        if (ol) drawWarmPool(ol.x, ol.y, 40, 0.82);
+        if (ol) drawWarmPool(ol.x, ol.y, 26, 0.54);
         const gl = this.eastern.getGliderLightPos();
-        if (gl) drawWarmPool(gl.x, gl.y, 26, 0.56);
+        if (gl) drawWarmPool(gl.x, gl.y, 18, 0.42);
       }
       if (this.wonders) {
         const ml = this.wonders.getWatermillLightPos();
-        if (ml) drawWarmPool(ml.x, ml.y, 38, 0.78);
+        if (ml) drawWarmPool(ml.x, ml.y, 26, 0.54);
       }
 
       ctx.restore();

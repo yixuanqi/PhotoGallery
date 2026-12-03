@@ -815,21 +815,41 @@
 
     // ==================== 分层渲染接口 ====================
 
-    /** Pass 1（贴地东境角色与水潭白鹭，位于 renderAlpineWorld 之后） */
-    renderAlpineActors(ctx) {
-      // 1) 滑翔信使带来的高山雪莲与宝蓝龙胆花
+    /** Pass 1a（贴地东境雪莲与叠瀑浅滩白鹭） */
+    renderAlpineGroundExtras(ctx) {
       this.renderAlpineBlooms(ctx);
-
-      // 2) 叠瀑碧潭浅滩驻足捕鱼的白鹭（飞行状态在空中层渲染）
       this.renderWadingEgrets(ctx);
+    }
 
-      // 3) 雪山石木小屋气象观测员
+    /** 收集林间梅花鹿群与雪山观测员至统一 anchorY 深度队列（与全部树木、小屋同层严密排序，彻底杜绝穿模！） */
+    collectSlopeActorItems(queue, ctx) {
+      for (let i = 0; i < this.deer.length; i++) {
+        const d = this.deer[i];
+        const anchorY = this.sim.getGroundY(d.x) + d.depthOffset;
+        queue.push({
+          anchorY,
+          tie: 19,
+          draw: () => this.drawDeer(ctx, d),
+        });
+      }
+      if (this.observer) {
+        const obs = this.observer;
+        queue.push({
+          anchorY: obs.y,
+          tie: 20,
+          draw: () => this.drawAlpineObserver(ctx, obs),
+        });
+      }
+    }
+
+    /** 兼容入口 */
+    renderAlpineActors(ctx) {
+      this.renderAlpineGroundExtras(ctx);
       if (this.observer) {
         this.drawAlpineObserver(ctx, this.observer);
       }
     }
 
-    /** Pass 2（林间梅花鹿群，渲染于背景林 layer 0 与前景林 layer 1 之间，营造吉卜力林深见鹿景深！） */
     renderForestWildlife(ctx) {
       const sorted = this.deer.slice().sort((a, b) => {
         const ya = this.sim.getGroundY(a.x) + a.depthOffset;

@@ -196,8 +196,9 @@
       const rainInflow = Math.min(1, landRainCount / 55) * 0.14;
       const snowMeltInflow = Math.min(1, meltingSnow / 28) * 0.09;
       // 宏观地形水循环闭环：东侧雪峰地形雨与融雪蓄满高山天池后，顺飞瀑源源不断注入下游山谷溪流！
+      const springSurgeBoost = this.alpine ? this.alpine.springSurge : 0;
       const alpineWatershedInflow = this.alpine
-        ? Math.max(0, this.alpine.watershedFlow - 0.35) * 0.085
+        ? Math.max(0, this.alpine.watershedFlow - 0.35) * 0.085 + springSurgeBoost * 0.14
         : 0;
       const evapOutflow = (0.008 + smoothstep(0.55, 0.92, sim.temperature) * 0.032) * (landRainCount < 4 ? 1 : 0.25);
 
@@ -208,13 +209,16 @@
       this.creekPhase += flowSpeed * dt;
 
       // 二级生态反哺：丰沛的溪水通过地下水缓缓润泽山谷麦田，缓解旱情！
-      if (this.creekLevel > 0.50) {
-        const seepRate = (this.creekLevel - 0.50) * 0.038 * dt;
+      if (this.creekLevel > 0.50 || springSurgeBoost > 0.05) {
+        const seepRate = (Math.max(0, this.creekLevel - 0.50) * 0.038 + springSurgeBoost * 0.075) * dt;
         for (let i = 0; i < sim.wheat.length; i++) {
           const wh = sim.wheat[i];
-          // 越靠近溪谷润泽越明显，整片谷地都能缓慢受益
+          // 越靠近溪谷润泽越明显；春汛融雪大水到来时整片麦田迅速吸饱春水并加速抽穗！
           const distFactor = clamp(1.1 - Math.abs(wh.x - 1100) / 1100, 0.35, 1.0);
           wh.hydration = clamp(wh.hydration + seepRate * distFactor, 0.05, 1.0);
+          if (springSurgeBoost > 0.08 && wh.snow < 0.25) {
+            wh.growth = clamp(wh.growth + springSurgeBoost * 0.085 * dt, 0.18, 1.0);
+          }
         }
       }
 
@@ -704,79 +708,82 @@
       }
     }
 
-    /** 渲染山谷中的二级生态景物：稀有彩虹野花、风车门口面粉袋、磨面粉雾、烘焙屋暖烟与溪水飞沫 */
-    renderEcologyDetails(ctx, mistStamp) {
+    /** 收集彩虹稀有野花与风车门口面粉袋至统一 anchorY 深度队列（与村民、绵羊自然遮挡） */
+    collectGroundItems(queue, ctx) {
       const sim = this.sim;
       const lm = sim.config.landmarks;
       const t = sim.time;
 
-      // 1) 雨后彩虹绽放的稀有山谷花卉
       if (this.rareFlowers.length > 0) {
         const windSway = clamp(sim.wind * 0.015, -3.5, 3.5);
-        ctx.save();
         for (let i = 0; i < this.rareFlowers.length; i++) {
           const f = this.rareFlowers[i];
-          const sc = f.grow * f.scale;
-          const sway = Math.sin(t * 2.6 + f.phase) * 1.8 + windSway;
-          ctx.save();
-          ctx.translate(f.x, f.y);
-          ctx.scale(sc, sc);
-
-          ctx.strokeStyle = 'rgba(66, 118, 62, 0.72)';
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.moveTo(0, 4);
-          ctx.quadraticCurveTo(sway * 0.4, -2, sway, -8);
-          ctx.stroke();
-
-          for (let p = 0; p < 5; p++) {
-            const ang = (p / 5) * Math.PI * 2 + f.phase;
-            ctx.fillStyle = f.petal;
-            ctx.beginPath();
-            ctx.arc(sway + Math.cos(ang) * 3.0, -8 + Math.sin(ang) * 3.0, 2.1, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillStyle = f.center;
-          ctx.beginPath();
-          ctx.arc(sway, -8, 1.8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          queue.push({
+            anchorY: f.y,
+            tie: 12,
+            draw: () => {
+              const sc = f.grow * f.scale;
+              const sway = Math.sin(t * 2.6 + f.phase) * 1.8 + windSway;
+              ctx.save();
+              ctx.translate(f.x, f.y);
+              ctx.scale(sc, sc);
+              ctx.strokeStyle = 'rgba(66, 118, 62, 0.72)';
+              ctx.lineWidth = 1.3;
+              ctx.beginPath();
+              ctx.moveTo(0, 4);
+              ctx.quadraticCurveTo(sway * 0.4, -2, sway, -8);
+              ctx.stroke();
+              for (let p = 0; p < 5; p++) {
+                const ang = (p / 5) * Math.PI * 2 + f.phase;
+                ctx.fillStyle = f.petal;
+                ctx.beginPath();
+                ctx.arc(sway + Math.cos(ang) * 3.0, -8 + Math.sin(ang) * 3.0, 2.1, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.fillStyle = f.center;
+              ctx.beginPath();
+              ctx.arc(sway, -8, 1.8, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            },
+          });
         }
-        ctx.restore();
       }
 
-      // 2) 风车门口堆叠的奶油面粉袋（0..3 袋，肉眼可见风车研磨成果）
       if (this.flourSacks > 0) {
         const wx = lm.windmillX - 24;
         const wy = sim.getGroundY(lm.windmillX) + 12;
-        const sackPos = [
-          [0, 0],
-          [-10, 1],
-          [-5, -7],
-        ];
-        ctx.save();
-        for (let i = 0; i < Math.min(3, this.flourSacks); i++) {
-          const sx = wx + sackPos[i][0];
-          const sy = wy + sackPos[i][1];
-          ctx.fillStyle = '#fbf4e2';
-          ctx.strokeStyle = 'rgba(116, 92, 66, 0.55)';
-          ctx.lineWidth = 0.9;
-          ctx.beginPath();
-          ctx.ellipse(sx, sy - 4, 5.2, 6.2, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          // 扎口麻绳
-          ctx.strokeStyle = '#a86c44';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(sx - 3.2, sy - 8.2);
-          ctx.lineTo(sx + 3.2, sy - 8.2);
-          ctx.stroke();
-        }
-        ctx.restore();
+        queue.push({
+          anchorY: wy + 0.5,
+          tie: 13,
+          draw: () => {
+            const sackPos = [[0, 0], [-10, 1], [-5, -7]];
+            ctx.save();
+            for (let i = 0; i < Math.min(3, this.flourSacks); i++) {
+              const sx = wx + sackPos[i][0];
+              const sy = wy + sackPos[i][1];
+              ctx.fillStyle = '#fbf4e2';
+              ctx.strokeStyle = 'rgba(116, 92, 66, 0.55)';
+              ctx.lineWidth = 0.9;
+              ctx.beginPath();
+              ctx.ellipse(sx, sy - 4, 5.2, 6.2, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.strokeStyle = '#a86c44';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(sx - 3.2, sy - 8.2);
+              ctx.lineTo(sx + 3.2, sy - 8.2);
+              ctx.stroke();
+            }
+            ctx.restore();
+          },
+        });
       }
+    }
 
-      // 3) 风车阁楼飘出的柔和面粉白雾
+    /** 渲染飘散在建筑与角色上方的面粉雾、烘焙屋暖烟与溪水飞沫 */
+    renderEcologyParticles(ctx, mistStamp) {
       if (this.flourPuffs.length > 0) {
         ctx.save();
         for (let i = 0; i < this.flourPuffs.length; i++) {
@@ -797,37 +804,21 @@
         ctx.restore();
       }
 
-      // 4) 烘焙屋烤炉运行时的温暖橱窗余晖 + 烟囱暖香炊烟
-      if (this.village && this.village.buildProgress.bakery >= 0.95) {
-        if (this.bakeryOvenTimer > 0) {
-          const bx = lm.bakeryX + 11;
-          const by = sim.getGroundY(lm.bakeryX) - 6;
-          const glow = 0.35 + 0.12 * Math.sin(t * 6);
-          const g = ctx.createRadialGradient(bx, by, 2, bx, by, 28);
-          g.addColorStop(0, `rgba(255, 224, 128, ${glow.toFixed(3)})`);
-          g.addColorStop(1, 'rgba(255, 224, 128, 0)');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(bx, by, 28, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        if (this.bakerySmoke.length > 0) {
-          ctx.save();
-          for (let i = 0; i < this.bakerySmoke.length; i++) {
-            const sm = this.bakerySmoke[i];
-            const a = Math.sin((sm.life / sm.maxLife) * Math.PI) * 0.44;
-            if (mistStamp) {
-              ctx.globalAlpha = a;
-              const sz = sm.r * 3.1;
-              ctx.drawImage(mistStamp, sm.x - sz * 0.5, sm.y - sz * 0.5, sz, sz);
-            }
+      if (this.village && this.village.buildProgress.bakery >= 0.95 && this.bakerySmoke.length > 0) {
+        ctx.save();
+        for (let i = 0; i < this.bakerySmoke.length; i++) {
+          const sm = this.bakerySmoke[i];
+          const a = Math.sin((sm.life / sm.maxLife) * Math.PI) * 0.44;
+          if (mistStamp) {
+            ctx.globalAlpha = a;
+            const sz = sm.r * 3.1;
+            ctx.drawImage(mistStamp, sm.x - sz * 0.5, sm.y - sz * 0.5, sz, sz);
           }
-          ctx.globalAlpha = 1.0;
-          ctx.restore();
         }
+        ctx.globalAlpha = 1.0;
+        ctx.restore();
       }
 
-      // 5) 丰水期溪流桥洞与河口飞溅水光微珠
       if (this.creekSparks.length > 0) {
         ctx.save();
         for (let i = 0; i < this.creekSparks.length; i++) {
@@ -840,6 +831,14 @@
         }
         ctx.restore();
       }
+    }
+
+    /** 兼容入口 */
+    renderEcologyDetails(ctx, mistStamp) {
+      const q = [];
+      this.collectGroundItems(q, ctx);
+      for (let i = 0; i < q.length; i++) q[i].draw();
+      this.renderEcologyParticles(ctx, mistStamp);
     }
   }
 

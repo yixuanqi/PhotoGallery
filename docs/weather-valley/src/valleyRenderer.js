@@ -3,10 +3,10 @@
   'use strict';
 
   const { ArtKit, BackdropRenderer, SceneryRenderer } = global.WeatherValley;
-  const { clamp, hash1 } = ArtKit;
+  const { clamp, lerp, hash1 } = ArtKit;
 
   class ValleyRenderer {
-    constructor(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal, eastern, wonders, finale) {
+    constructor(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal, eastern, wonders, finale, seasonal, westernOcean) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d', { alpha: false });
       this.sim = sim;
@@ -19,6 +19,8 @@
       this.eastern = eastern || null;
       this.wonders = wonders || null;
       this.finale = finale || null;
+      this.seasonal = seasonal || null;
+      this.westernOcean = westernOcean || null;
       this.shutterFlash = 0;
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.viewW = window.innerWidth;
@@ -103,25 +105,48 @@
       this.backdrop.renderSteamWisps(ctx);
       if (this.villageLife) this.villageLife.renderSeagulls(ctx);
       if (this.alpine) this.alpine.renderAlpineHawks(ctx);
+      if (this.seasonal) this.seasonal.renderMigratoryFlock(ctx);
 
       const autumnFactor = this.wonders ? this.wonders.getAutumnFactor() : 0;
 
+      const mistHalo = this.backdrop.cloudStamps.mistHalo;
+
+      // Stage 3A · 地形、海面、河湖瀑布、码头与石拱桥（供所有角色在其表面行走）
       this.backdrop.renderSeaAndHills(ctx);
       if (this.nightAtmos) this.nightAtmos.renderIntertidalTreasures(ctx);
-      if (this.alpine) this.alpine.renderAlpineWorld(ctx, this.backdrop.cloudStamps.mistHalo, this.backdrop);
-      if (this.wonders) this.wonders.renderWatermill(ctx, this.backdrop.cloudStamps.mistHalo);
-      if (this.eastern) this.eastern.renderAlpineActors(ctx);
-
+      if (this.alpine) this.alpine.renderAlpineTerrainAndWater(ctx, mistHalo, this.backdrop);
+      this.drawWaterRainRipples(ctx);
+      if (this.westernOcean) this.westernOcean.render(ctx);
       if (this.ecology) this.ecology.renderMerchantShip(ctx);
       this.scenery.renderPierAndBoat(ctx);
-      this.scenery.renderForestLayer(ctx, 0, autumnFactor);
-      if (this.eastern) this.eastern.renderForestWildlife(ctx);
+      this.scenery.drawCreekWaterAndBridge(ctx, this.ecology);
+      if (this.seasonal) this.seasonal.renderBridgeSnow(ctx);
+      if (this.eastern) this.eastern.renderAlpineGroundExtras(ctx);
       this.scenery.renderWheatField(ctx);
-      this.scenery.renderVillage(ctx, this.ecology);
-      if (this.villageLife) this.villageLife.renderEvolvedStructures(ctx);
-      if (this.ecology) this.ecology.renderEcologyDetails(ctx, this.backdrop.cloudStamps.mistHalo);
-      this.scenery.renderForestLayer(ctx, 1, autumnFactor);
-      if (this.villageLife) this.villageLife.renderLivingActors(ctx);
+
+      // Stage 3B · 统一坡面脚底 anchorY 深度排序队列（全部树木 + 梅花鹿 + 村民/绵羊 + 全谷建筑/地标/摊位/路灯/篝火/野花严格按真实脚底 Y 从远到近绘制，彻底杜绝穿模！）
+      const slopeQueue = [];
+      this.scenery.collectTreeItems(slopeQueue, ctx, autumnFactor);
+      this.scenery.collectVillageBuildingItems(slopeQueue, ctx, this.seasonal);
+      if (this.villageLife) {
+        this.villageLife.collectEvolvedBuildingItems(slopeQueue, ctx, this.seasonal);
+        this.villageLife.collectLivingActorItems(slopeQueue, ctx, mistHalo);
+      }
+      if (this.alpine) this.alpine.collectLandmarkItems(slopeQueue, ctx);
+      if (this.wonders) this.wonders.collectWatermillItem(slopeQueue, ctx, mistHalo, this.seasonal);
+      if (this.eastern) this.eastern.collectSlopeActorItems(slopeQueue, ctx);
+      if (this.ecology) this.ecology.collectGroundItems(slopeQueue, ctx);
+
+      slopeQueue.sort((a, b) => a.anchorY - b.anchorY || a.tie - b.tie);
+      for (let i = 0; i < slopeQueue.length; i++) {
+        slopeQueue[i].draw();
+      }
+
+      // Stage 3C · 角色头顶与屋檐上方飘浮特效（爱心麦穗、屋檐滴水、面粉暖烟、地形爬坡雾、地标脉冲飞鸽）
+      if (this.villageLife) this.villageLife.renderFloaters(ctx);
+      if (this.seasonal) this.seasonal.renderRoofDrips(ctx);
+      if (this.ecology) this.ecology.renderEcologyParticles(ctx, mistHalo);
+      if (this.alpine) this.alpine.renderOroMist(ctx, mistHalo);
       if (this.finale) this.finale.renderWorldEffects(ctx);
 
       // 晨曦云海与可拨散平流海雾（柔和漫于海湾与低洼山谷之间，位于前景草丘之后）
@@ -133,6 +158,7 @@
 
       this.drawParticles(ctx);
       this.drawWindRibbons(ctx);
+      this.drawWhirlwinds(ctx);
       if (this.wonders) this.wonders.renderSeasonalDrift(ctx);
       if (this.eastern) this.eastern.renderSkyWildlifeAndAir(ctx, this.backdrop.cloudStamps.mistHalo);
       this.backdrop.renderClouds(ctx);
@@ -156,6 +182,7 @@
           this.wonders.renderAuroraSky(ctx);
           this.wonders.renderLakeAuroraReflection(ctx);
         }
+        if (this.seasonal) this.seasonal.renderNightSeasonalGlows(ctx);
         this.nightAtmos.renderVillageLights(ctx);
         this.nightAtmos.renderFireflies(ctx);
         if (this.finale) this.finale.renderNightLanterns(ctx);
@@ -399,6 +426,117 @@
           ctx.quadraticCurveTo(rb.pts[k].x, rb.pts[k].y, xc, yc);
         }
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /** v1.6 水面细密同心雨纹（海湾、未冰封高山天池、双翡翠跌水潭） */
+    drawWaterRainRipples(ctx) {
+      const list = this.sim.waterRipples;
+      if (!list || list.length === 0) return;
+      const nf = this.sim.nightFactor;
+      const lakeFrozen = !!(this.alpine && this.alpine.iceCover > 0.70);
+
+      ctx.save();
+      for (let i = 0; i < list.length; i++) {
+        const rp = list[i];
+        if (rp.kind === 'lake' && lakeFrozen) continue;
+        const a = clamp(rp.life / rp.maxLife, 0, 1);
+        const alpha = a * (rp.kind === 'sea' ? 0.54 : 0.62);
+        ctx.strokeStyle = nf > 0.45
+          ? `rgba(196, 232, 255, ${alpha.toFixed(3)})`
+          : `rgba(248, 255, 254, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = 0.85 + a * 0.65;
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 刚落水瞬间加一圈纤细内环，增强雨滴弹跳质感
+        if (rp.r > 4.5 && a > 0.35) {
+          ctx.strokeStyle = nf > 0.45
+            ? `rgba(218, 242, 255, ${(alpha * 0.55).toFixed(3)})`
+            : `rgba(255, 255, 255, ${(alpha * 0.60).toFixed(3)})`;
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          ctx.ellipse(rp.x, rp.y, rp.r * 0.52, rp.r * 0.145, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    /** v1.6 轻柔水彩小微旋风（螺旋轻纱风丝 + 卷起旋转升空的花瓣/麦芒/水花） */
+    drawWhirlwinds(ctx) {
+      const list = this.sim.whirlwinds;
+      if (!list || list.length === 0) return;
+      const nf = this.sim.nightFactor;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < list.length; i++) {
+        const ww = list[i];
+        const prog = 1 - ww.life / ww.maxLife;
+        const env = Math.sin(clamp(prog, 0, 1) * Math.PI);
+        if (env < 0.02) continue;
+
+        // 1) 4 层优雅螺旋上升的半透明风带弧线
+        for (let s = 0; s < 4; s++) {
+          const hStart = s * 0.20;
+          const pts = [];
+          const steps = 16;
+          for (let k = 0; k <= steps; k++) {
+            const u = k / steps;
+            const hFrac = clamp(hStart + u * 0.48, 0, 1);
+            const rad = lerp(ww.baseRadius, ww.topRadius, Math.pow(hFrac, 0.85)) * (0.78 + 0.22 * env);
+            const ang = ww.phase + s * 1.55 + u * Math.PI * 2.1 * ww.spinDir;
+            const swayX = Math.sin(ww.phase * 0.35 + hFrac * 3.0) * 6 * hFrac;
+            const px = ww.x + swayX + Math.cos(ang) * rad;
+            const py = ww.y - hFrac * ww.height + Math.sin(ang) * rad * 0.26;
+            pts.push({ x: px, y: py });
+          }
+
+          const a = env * (0.34 - s * 0.04);
+          ctx.strokeStyle = nf > 0.45
+            ? `rgba(208, 232, 255, ${a.toFixed(3)})`
+            : `rgba(255, 253, 244, ${a.toFixed(3)})`;
+          ctx.lineWidth = lerp(2.2, 1.1, s / 4);
+          ctx.beginPath();
+          for (let k = 0; k < pts.length; k++) {
+            if (k === 0) ctx.moveTo(pts[k].x, pts[k].y);
+            else ctx.lineTo(pts[k].x, pts[k].y);
+          }
+          ctx.stroke();
+        }
+
+        // 2) 随旋风旋转升空再轻轻散落的花瓣、麦芒、雪粒与水花
+        for (let m = 0; m < ww.motes.length; m++) {
+          const mt = ww.motes[m];
+          const hf = clamp(mt.heightFrac, 0, 1);
+          const rad = lerp(ww.baseRadius * 0.9, ww.topRadius * 1.15, hf) * mt.radMul;
+          const swayX = Math.sin(ww.phase * 0.35 + hf * 3.0) * 6 * hf;
+          const mx = ww.x + swayX + Math.cos(mt.angle) * rad;
+          const my = ww.y - hf * ww.height + Math.sin(mt.angle) * rad * 0.28;
+          const ma = env * Math.sin(hf * Math.PI) * 0.92;
+          if (ma < 0.04) continue;
+
+          ctx.save();
+          ctx.globalAlpha = ma;
+          ctx.translate(mx, my);
+          ctx.rotate(mt.rot);
+          ctx.fillStyle = mt.color;
+          if (mt.kind === 'straw') {
+            ctx.fillRect(-mt.size * 0.5, -0.7, mt.size, 1.4);
+          } else if (mt.kind === 'petal') {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, mt.size, mt.size * 0.58, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, mt.size * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
