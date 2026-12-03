@@ -1,1 +1,279 @@
-Ly8gbWFpbi5qcyDigJQg5LiW55WM5Z2Q5qCH5aSp56m656We5piO5omL5Yq/ICsg6Ieq55Sx6ZWc5aS05ryr5ri45LiO5YWJ5qCH57yp5pS+77yI5bem6ZSu5o6n5aSp5rCUIMK3IOWPs+mUri/kuK3plK4v56m65qC85ouW6ZWc5aS0IMK3IOa7mui9rue8qeaUviDCtyBBL0TmvKvmuLjvvIkKKGZ1bmN0aW9uIChnbG9iYWwpIHsKICAndXNlIHN0cmljdCc7CgogIGNvbnN0IHsgVmFsbGV5QXVkaW8sIFZhbGxleVNpbSwgVmFsbGV5Q2FtZXJhLCBWaWxsYWdlTGlmZSwgVmFsbGV5UmVuZGVyZXIgfSA9IGdsb2JhbC5XZWF0aGVyVmFsbGV5OwoKICBjb25zdCBjYW52YXMgPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgndmFsbGV5Q2FudmFzJyk7CiAgY29uc3QgYnRuQXVkaW8gPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnYnRuQXVkaW8nKTsKICBjb25zdCBpY29uQXVkaW9PbiA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdpY29uQXVkaW9PbicpOwogIGNvbnN0IGljb25BdWRpb09mZiA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdpY29uQXVkaW9PZmYnKTsKICBjb25zdCBidG5SZXNldCA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdidG5SZXNldCcpOwogIGNvbnN0IGJ0blpvb21JbiA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdidG5ab29tSW4nKTsKICBjb25zdCBidG5ab29tT3V0ID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2J0blpvb21PdXQnKTsKICBjb25zdCBidG5DYW1SZXNldCA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdidG5DYW1SZXNldCcpOwogIGNvbnN0IGdlc3R1cmVIaW50ID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2dlc3R1cmVIaW50Jyk7CgogIGNvbnN0IGF1ZGlvID0gbmV3IFZhbGxleUF1ZGlvKCk7CiAgY29uc3Qgc2ltID0gbmV3IFZhbGxleVNpbShhdWRpbyk7CiAgY29uc3QgY2FtZXJhID0gbmV3IFZhbGxleUNhbWVyYShzaW0udywgc2ltLmgsIHdpbmRvdy5pbm5lcldpZHRoLCB3aW5kb3cuaW5uZXJIZWlnaHQpOwogIGNvbnN0IHZpbGxhZ2VMaWZlID0gbmV3IFZpbGxhZ2VMaWZlKHNpbSk7CiAgY29uc3QgcmVuZGVyZXIgPSBuZXcgVmFsbGV5UmVuZGVyZXIoY2FudmFzLCBzaW0sIGNhbWVyYSwgdmlsbGFnZUxpZmUpOwoKICBjb25zdCBrZXlzID0gewogICAgbGVmdDogZmFsc2UsCiAgICByaWdodDogZmFsc2UsCiAgICB1cDogZmFsc2UsCiAgICBkb3duOiBmYWxzZSwKICAgIHNwYWNlOiBmYWxzZSwKICB9OwoKICBjb25zdCBpbnB1dCA9IHsKICAgIGRvd246IGZhbHNlLAogICAgbW9kZTogbnVsbCwgLy8gJ3BhbicgfCAnc3VuJyB8ICdjbG91ZCcgfCAnd2luZCcKICAgIHRhcmdldDogbnVsbCwKICAgIG9mZnNldFg6IDAsCiAgICBvZmZzZXRZOiAwLAogICAgbGFzdFNjcmVlblg6IDAsCiAgICBsYXN0U2NyZWVuWTogMCwKICAgIGxhc3RXb3JsZFg6IDAsCiAgICBsYXN0V29ybGRZOiAwLAogICAgZG93blRpbWU6IDAsCiAgICBsYXN0Q2xpY2tUaW1lOiAwLAogICAgbGFzdENsaWNrQ2xvdWRJZDogbnVsbCwKICAgIGhpbnRIaWRkZW46IGZhbHNlLAogIH07CgogIGZ1bmN0aW9uIGhpZGVIaW50T25jZSgpIHsKICAgIGlmICghaW5wdXQuaGludEhpZGRlbikgewogICAgICBpbnB1dC5oaW50SGlkZGVuID0gdHJ1ZTsKICAgICAgZ2VzdHVyZUhpbnQuY2xhc3NMaXN0LmFkZCgnZmFkZWQnKTsKICAgIH0KICB9CgogIC8vIOWxj+iUveeUu+W4g+WPs+mUruiPnOWNle+8jOiuqeWPs+mUruS4k+iBjOS4nea7keW5s+enu+mVv+WNtwogIGNhbnZhcy5hZGRFdmVudExpc3RlbmVyKCdjb250ZXh0bWVudScsIChlKSA9PiBlLnByZXZlbnREZWZhdWx0KCkpOwoKICBjYW52YXMuYWRkRXZlbnRMaXN0ZW5lcigncG9pbnRlcmRvd24nLCAoZSkgPT4gewogICAgYXVkaW8uZW5zdXJlSW5pdCgpOwogICAgaGlkZUhpbnRPbmNlKCk7CiAgICBjYW52YXMuc2V0UG9pbnRlckNhcHR1cmUoZS5wb2ludGVySWQpOwoKICAgIGNvbnN0IHN4ID0gZS5jbGllbnRYOwogICAgY29uc3Qgc3kgPSBlLmNsaWVudFk7CiAgICBjb25zdCB3UG9zID0gY2FtZXJhLnNjcmVlblRvV29ybGQoc3gsIHN5KTsKICAgIGNvbnN0IG5vdyA9IHBlcmZvcm1hbmNlLm5vdygpOwoKICAgIGlucHV0LmRvd24gPSB0cnVlOwogICAgaW5wdXQubGFzdFNjcmVlblggPSBzeDsKICAgIGlucHV0Lmxhc3RTY3JlZW5ZID0gc3k7CiAgICBpbnB1dC5sYXN0V29ybGRYID0gd1Bvcy54OwogICAgaW5wdXQubGFzdFdvcmxkWSA9IHdQb3MueTsKICAgIGlucHV0LmRvd25UaW1lID0gbm93OwoKICAgIC8vIOWPs+mUruOAgeS4remUruaIluaMieS9j+epuuagvCvlt6bplK4gLT4g6Ieq55Sx5ryr5ri45bmz56e76ZWc5aS0CiAgICBpZiAoZS5idXR0b24gPT09IDIgfHwgZS5idXR0b24gPT09IDEgfHwga2V5cy5zcGFjZSkgewogICAgICBpbnB1dC5tb2RlID0gJ3Bhbic7CiAgICAgIGlucHV0LnRhcmdldCA9IG51bGw7CiAgICAgIGNhbnZhcy5jbGFzc0xpc3QuYWRkKCdwYW5uaW5nJyk7CiAgICAgIHJldHVybjsKICAgIH0KCiAgICBjYW52YXMuY2xhc3NMaXN0LmFkZCgnZ3JhYmJpbmcnKTsKICAgIGNvbnN0IGhpdCA9IHNpbS5oaXRUZXN0U2t5KHdQb3MueCwgd1Bvcy55KTsKICAgIGlmIChoaXQgJiYgaGl0LnR5cGUgPT09ICdjbG91ZCcpIHsKICAgICAgY29uc3QgYyA9IGhpdC50YXJnZXQ7CiAgICAgIC8vIOWPjOWHu+a1k+S6kSAtPiDokL3pm7cKICAgICAgaWYgKG5vdyAtIGlucHV0Lmxhc3RDbGlja1RpbWUgPCAzNDAgJiYgaW5wdXQubGFzdENsaWNrQ2xvdWRJZCA9PT0gYy5pZCkgewogICAgICAgIHNpbS50cmlnZ2VyTGlnaHRuaW5nKGMpOwogICAgICAgIGlucHV0Lmxhc3RDbGlja1RpbWUgPSAwOwogICAgICAgIGlucHV0Lmxhc3RDbGlja0Nsb3VkSWQgPSBudWxsOwogICAgICB9IGVsc2UgewogICAgICAgIGlucHV0Lmxhc3RDbGlja1RpbWUgPSBub3c7CiAgICAgICAgaW5wdXQubGFzdENsaWNrQ2xvdWRJZCA9IGMuaWQ7CiAgICAgIH0KCiAgICAgIGlucHV0Lm1vZGUgPSAnY2xvdWQnOwogICAgICBpbnB1dC50YXJnZXQgPSBjOwogICAgICBjLmdyYWJiZWQgPSB0cnVlOwogICAgICBpbnB1dC5vZmZzZXRYID0gYy54IC0gd1Bvcy54OwogICAgICBpbnB1dC5vZmZzZXRZID0gYy55IC0gd1Bvcy55OwogICAgfSBlbHNlIGlmIChoaXQgJiYgaGl0LnR5cGUgPT09ICdzdW4nKSB7CiAgICAgIGlucHV0Lm1vZGUgPSAnc3VuJzsKICAgICAgaW5wdXQudGFyZ2V0ID0gc2ltLnN1bjsKICAgICAgc2ltLnN1bi5ncmFiYmVkID0gdHJ1ZTsKICAgICAgaW5wdXQub2Zmc2V0WCA9IHNpbS5zdW4ueCAtIHdQb3MueDsKICAgICAgaW5wdXQub2Zmc2V0WSA9IHNpbS5zdW4ueSAtIHdQb3MueTsKICAgIH0gZWxzZSB7CiAgICAgIGlucHV0Lm1vZGUgPSAnd2luZCc7CiAgICAgIGlucHV0LnRhcmdldCA9IG51bGw7CiAgICB9CiAgfSk7CgogIGNhbnZhcy5hZGRFdmVudExpc3RlbmVyKCdwb2ludGVybW92ZScsIChlKSA9PiB7CiAgICBpZiAoIWlucHV0LmRvd24pIHJldHVybjsKICAgIGNvbnN0IHN4ID0gZS5jbGllbnRYOwogICAgY29uc3Qgc3kgPSBlLmNsaWVudFk7CiAgICBjb25zdCBkc3ggPSBzeCAtIGlucHV0Lmxhc3RTY3JlZW5YOwogICAgY29uc3QgZHN5ID0gc3kgLSBpbnB1dC5sYXN0U2NyZWVuWTsKCiAgICBpZiAoaW5wdXQubW9kZSA9PT0gJ3BhbicpIHsKICAgICAgY2FtZXJhLnBhbkJ5U2NyZWVuRGVsdGEoZHN4LCBkc3kpOwogICAgICBpbnB1dC5sYXN0U2NyZWVuWCA9IHN4OwogICAgICBpbnB1dC5sYXN0U2NyZWVuWSA9IHN5OwogICAgICByZXR1cm47CiAgICB9CgogICAgY29uc3Qgd1BvcyA9IGNhbWVyYS5zY3JlZW5Ub1dvcmxkKHN4LCBzeSk7CiAgICBjb25zdCBkd3ggPSB3UG9zLnggLSBpbnB1dC5sYXN0V29ybGRYOwogICAgY29uc3QgZHd5ID0gd1Bvcy55IC0gaW5wdXQubGFzdFdvcmxkWTsKCiAgICBpZiAoaW5wdXQubW9kZSA9PT0gJ3N1bicgJiYgaW5wdXQudGFyZ2V0KSB7CiAgICAgIGlucHV0LnRhcmdldC54ID0gTWF0aC5tYXgoNTQsIE1hdGgubWluKHNpbS53IC0gNTQsIHdQb3MueCArIGlucHV0Lm9mZnNldFgpKTsKICAgICAgaW5wdXQudGFyZ2V0LnkgPSBNYXRoLm1heCg1NCwgTWF0aC5taW4oNTQwLCB3UG9zLnkgKyBpbnB1dC5vZmZzZXRZKSk7CiAgICB9IGVsc2UgaWYgKGlucHV0Lm1vZGUgPT09ICdjbG91ZCcgJiYgaW5wdXQudGFyZ2V0KSB7CiAgICAgIGNvbnN0IGMgPSBpbnB1dC50YXJnZXQ7CiAgICAgIGMueCA9IE1hdGgubWF4KDQ0LCBNYXRoLm1pbihzaW0udyAtIDQ0LCB3UG9zLnggKyBpbnB1dC5vZmZzZXRYKSk7CiAgICAgIGMueSA9IE1hdGgubWF4KDU2LCBNYXRoLm1pbig0ODAsIHdQb3MueSArIGlucHV0Lm9mZnNldFkpKTsKICAgICAgYy52eCA9IGR3eCAqIDE4OwogICAgICBjLnZ5ID0gZHd5ICogMTI7CiAgICAgIGlmIChkd3kgPiAyLjQpIGMuc3F1ZWV6aW5nID0gdHJ1ZTsKICAgIH0gZWxzZSBpZiAoaW5wdXQubW9kZSA9PT0gJ3dpbmQnKSB7CiAgICAgIGlmIChNYXRoLmh5cG90KGR3eCwgZHd5KSA+IDIuOCkgewogICAgICAgIHNpbS5hZGRXaW5kR3VzdCh3UG9zLngsIHdQb3MueSwgZHd4ICogMjYsIGR3eSAqIDE4KTsKICAgICAgfQogICAgfQoKICAgIGlucHV0Lmxhc3RTY3JlZW5YID0gc3g7CiAgICBpbnB1dC5sYXN0U2NyZWVuWSA9IHN5OwogICAgaW5wdXQubGFzdFdvcmxkWCA9IHdQb3MueDsKICAgIGlucHV0Lmxhc3RXb3JsZFkgPSB3UG9zLnk7CiAgfSk7CgogIGZ1bmN0aW9uIHJlbGVhc2VQb2ludGVyKCkgewogICAgY2FudmFzLmNsYXNzTGlzdC5yZW1vdmUoJ2dyYWJiaW5nJywgJ3Bhbm5pbmcnKTsKICAgIGlmIChpbnB1dC5tb2RlID09PSAnY2xvdWQnICYmIGlucHV0LnRhcmdldCkgewogICAgICBpbnB1dC50YXJnZXQuZ3JhYmJlZCA9IGZhbHNlOwogICAgICBpbnB1dC50YXJnZXQuc3F1ZWV6aW5nID0gZmFsc2U7CiAgICB9IGVsc2UgaWYgKGlucHV0Lm1vZGUgPT09ICdzdW4nICYmIGlucHV0LnRhcmdldCkgewogICAgICBpbnB1dC50YXJnZXQuZ3JhYmJlZCA9IGZhbHNlOwogICAgfQogICAgaW5wdXQuZG93biA9IGZhbHNlOwogICAgaW5wdXQubW9kZSA9IG51bGw7CiAgICBpbnB1dC50YXJnZXQgPSBudWxsOwogIH0KCiAgY2FudmFzLmFkZEV2ZW50TGlzdGVuZXIoJ3BvaW50ZXJ1cCcsIHJlbGVhc2VQb2ludGVyKTsKICBjYW52YXMuYWRkRXZlbnRMaXN0ZW5lcigncG9pbnRlcmNhbmNlbCcsIHJlbGVhc2VQb2ludGVyKTsKCiAgLy8g6byg5qCH5rua6L2u77ya5Lul5YWJ5qCH5Li65Lit5b+D5Lid5ruR57yp5pS+77yIMC42NXgg5YWo5pmvIH4gMS44NXgg6L+R5pmv54m55YaZ77yJCiAgY2FudmFzLmFkZEV2ZW50TGlzdGVuZXIoCiAgICAnd2hlZWwnLAogICAgKGUpID0+IHsKICAgICAgZS5wcmV2ZW50RGVmYXVsdCgpOwogICAgICBoaWRlSGludE9uY2UoKTsKICAgICAgY29uc3QgZmFjdG9yID0gZS5kZWx0YVkgPCAwID8gMS4xMiA6IDEgLyAxLjEyOwogICAgICBjYW1lcmEuem9vbUF0U2NyZWVuUG9pbnQoZS5jbGllbnRYLCBlLmNsaWVudFksIGZhY3Rvcik7CiAgICB9LAogICAgeyBwYXNzaXZlOiBmYWxzZSB9CiAgKTsKCiAgLy8g5Y+z5LiK6KeS5p6B566A6ZWc5aS05LiO57O757uf5oyJ6ZKuCiAgYnRuWm9vbUluLmFkZEV2ZW50TGlzdGVuZXIoJ2NsaWNrJywgKCkgPT4gewogICAgY2FtZXJhLnpvb21BdFNjcmVlblBvaW50KHdpbmRvdy5pbm5lcldpZHRoICogMC41LCB3aW5kb3cuaW5uZXJIZWlnaHQgKiAwLjUsIDEuMjIpOwogIH0pOwoKICBidG5ab29tT3V0LmFkZEV2ZW50TGlzdGVuZXIoJ2NsaWNrJywgKCkgPT4gewogICAgY2FtZXJhLnpvb21BdFNjcmVlblBvaW50KHdpbmRvdy5pbm5lcldpZHRoICogMC41LCB3aW5kb3cuaW5uZXJIZWlnaHQgKiAwLjUsIDEgLyAxLjIyKTsKICB9KTsKCiAgYnRuQ2FtUmVzZXQuYWRkRXZlbnRMaXN0ZW5lcignY2xpY2snLCAoKSA9PiB7CiAgICBjYW1lcmEucmVzZXRWaWV3KGZhbHNlKTsKICB9KTsKCiAgYnRuQXVkaW8uYWRkRXZlbnRMaXN0ZW5lcignY2xpY2snLCAoKSA9PiB7CiAgICBhdWRpby5lbnN1cmVJbml0KCk7CiAgICBjb25zdCBtID0gIWF1ZGlvLm11dGVkOwogICAgYXVkaW8uc2V0TXV0ZWQobSk7CiAgICBpY29uQXVkaW9Pbi5zdHlsZS5kaXNwbGF5ID0gbSA/ICdub25lJyA6ICdibG9jayc7CiAgICBpY29uQXVkaW9PZmYuc3R5bGUuZGlzcGxheSA9IG0gPyAnYmxvY2snIDogJ25vbmUnOwogIH0pOwoKICBidG5SZXNldC5hZGRFdmVudExpc3RlbmVyKCdjbGljaycsICgpID0+IHsKICAgIHNpbS5pbml0V29ybGQoKTsKICAgIHZpbGxhZ2VMaWZlLnJlc2V0KCk7CiAgICBjYW1lcmEucmVzZXRWaWV3KGZhbHNlKTsKICB9KTsKCiAgLy8g6ZSu55uY5ryr5ri45LiO5b+r5o2357yp5pS+77yIQS9EL+aWueWQkemUruW5s+enu++8jFNwYWNlK+aLluaLveW5s+enu++8jCsvLS8wIOe8qeaUvuWkjeS9je+8jFIg6YeN572u77yMTSDpnZnpn7PvvIkKICB3aW5kb3cuYWRkRXZlbnRMaXN0ZW5lcigna2V5ZG93bicsIChlKSA9PiB7CiAgICBpZiAoZS5rZXkgPT09ICdhJyB8fCBlLmtleSA9PT0gJ0EnIHx8IGUua2V5ID09PSAnQXJyb3dMZWZ0Jykga2V5cy5sZWZ0ID0gdHJ1ZTsKICAgIGVsc2UgaWYgKGUua2V5ID09PSAnZCcgfHwgZS5rZXkgPT09ICdEJyB8fCBlLmtleSA9PT0gJ0Fycm93UmlnaHQnKSBrZXlzLnJpZ2h0ID0gdHJ1ZTsKICAgIGVsc2UgaWYgKGUua2V5ID09PSAndycgfHwgZS5rZXkgPT09ICdXJyB8fCBlLmtleSA9PT0gJ0Fycm93VXAnKSBrZXlzLnVwID0gdHJ1ZTsKICAgIGVsc2UgaWYgKGUua2V5ID09PSAncycgfHwgZS5rZXkgPT09ICdTJyB8fCBlLmtleSA9PT0gJ0Fycm93RG93bicpIGtleXMuZG93biA9IHRydWU7CiAgICBlbHNlIGlmIChlLmNvZGUgPT09ICdTcGFjZScpIHsKICAgICAgZS5wcmV2ZW50RGVmYXVsdCgpOwogICAgICBrZXlzLnNwYWNlID0gdHJ1ZTsKICAgICAgY2FudmFzLmNsYXNzTGlzdC5hZGQoJ3NwYWNlLXBhbicpOwogICAgfSBlbHNlIGlmIChlLmtleSA9PT0gJysnIHx8IGUua2V5ID09PSAnPScpIHsKICAgICAgY2FtZXJhLnpvb21BdFNjcmVlblBvaW50KHdpbmRvdy5pbm5lcldpZHRoICogMC41LCB3aW5kb3cuaW5uZXJIZWlnaHQgKiAwLjUsIDEuMTgpOwogICAgfSBlbHNlIGlmIChlLmtleSA9PT0gJy0nIHx8IGUua2V5ID09PSAnXycpIHsKICAgICAgY2FtZXJhLnpvb21BdFNjcmVlblBvaW50KHdpbmRvdy5pbm5lcldpZHRoICogMC41LCB3aW5kb3cuaW5uZXJIZWlnaHQgKiAwLjUsIDEgLyAxLjE4KTsKICAgIH0gZWxzZSBpZiAoZS5rZXkgPT09ICcwJykgewogICAgICBjYW1lcmEucmVzZXRWaWV3KGZhbHNlKTsKICAgIH0gZWxzZSBpZiAoZS5rZXkgPT09ICdyJyB8fCBlLmtleSA9PT0gJ1InKSB7CiAgICAgIHNpbS5pbml0V29ybGQoKTsKICAgICAgdmlsbGFnZUxpZmUucmVzZXQoKTsKICAgICAgY2FtZXJhLnJlc2V0VmlldyhmYWxzZSk7CiAgICB9IGVsc2UgaWYgKGUua2V5ID09PSAnbScgfHwgZS5rZXkgPT09ICdNJykgewogICAgICBidG5BdWRpby5jbGljaygpOwogICAgfQogIH0pOwoKICB3aW5kb3cuYWRkRXZlbnRMaXN0ZW5lcigna2V5dXAnLCAoZSkgPT4gewogICAgaWYgKGUua2V5ID09PSAnYScgfHwgZS5rZXkgPT09ICdBJyB8fCBlLmtleSA9PT0gJ0Fycm93TGVmdCcpIGtleXMubGVmdCA9IGZhbHNlOwogICAgZWxzZSBpZiAoZS5rZXkgPT09ICdkJyB8fCBlLmtleSA9PT0gJ0QnIHx8IGUua2V5ID09PSAnQXJyb3dSaWdodCcpIGtleXMucmlnaHQgPSBmYWxzZTsKICAgIGVsc2UgaWYgKGUua2V5ID09PSAndycgfHwgZS5rZXkgPT09ICdXJyB8fCBlLmtleSA9PT0gJ0Fycm93VXAnKSBrZXlzLnVwID0gZmFsc2U7CiAgICBlbHNlIGlmIChlLmtleSA9PT0gJ3MnIHx8IGUua2V5ID09PSAnUycgfHwgZS5rZXkgPT09ICdBcnJvd0Rvd24nKSBrZXlzLmRvd24gPSBmYWxzZTsKICAgIGVsc2UgaWYgKGUuY29kZSA9PT0gJ1NwYWNlJykgewogICAgICBrZXlzLnNwYWNlID0gZmFsc2U7CiAgICAgIGNhbnZhcy5jbGFzc0xpc3QucmVtb3ZlKCdzcGFjZS1wYW4nKTsKICAgIH0KICB9KTsKCiAgd2luZG93LmFkZEV2ZW50TGlzdGVuZXIoJ3Jlc2l6ZScsICgpID0+IHJlbmRlcmVyLnJlc2l6ZSgpKTsKCiAgbGV0IGxhc3RUaW1lID0gcGVyZm9ybWFuY2Uubm93KCk7CiAgZnVuY3Rpb24gbG9vcChub3cpIHsKICAgIGNvbnN0IGR0ID0gTWF0aC5taW4oKG5vdyAtIGxhc3RUaW1lKSAvIDEwMDAsIDAuMDUpOwogICAgbGFzdFRpbWUgPSBub3c7CgogICAgLy8g6ZSu55uY5bmz5ruR5ryr5ri4CiAgICBjb25zdCBwYW5TcGVlZCA9IDYyMCAvIE1hdGgubWF4KDAuNiwgY2FtZXJhLnpvb20pOwogICAgbGV0IGt4ID0gMDsKICAgIGxldCBreSA9IDA7CiAgICBpZiAoa2V5cy5sZWZ0KSBreCAtPSAxOwogICAgaWYgKGtleXMucmlnaHQpIGt4ICs9IDE7CiAgICBpZiAoa2V5cy51cCkga3kgLT0gMTsKICAgIGlmIChrZXlzLmRvd24pIGt5ICs9IDE7CiAgICBpZiAoa3ggIT09IDAgfHwga3kgIT09IDApIHsKICAgICAgaGlkZUhpbnRPbmNlKCk7CiAgICAgIGNhbWVyYS5wYW5CeVdvcmxkRGVsdGEoa3ggKiBwYW5TcGVlZCAqIGR0LCBreSAqIHBhblNwZWVkICogZHQpOwogICAgfQoKICAgIC8vIOmVv+aMieS6keactSAwLjIycyDoh6rliqjlg4/mi6fmtbfnu7XkuIDmoLfmjKTpm6gKICAgIGlmIChpbnB1dC5kb3duICYmIGlucHV0Lm1vZGUgPT09ICdjbG91ZCcgJiYgaW5wdXQudGFyZ2V0KSB7CiAgICAgIGlmIChub3cgLSBpbnB1dC5kb3duVGltZSA+IDIyMCkgewogICAgICAgIGlucHV0LnRhcmdldC5zcXVlZXppbmcgPSB0cnVlOwogICAgICB9CiAgICB9CgogICAgY2FtZXJhLnVwZGF0ZShkdCk7CiAgICBzaW0udXBkYXRlKGR0KTsKICAgIHZpbGxhZ2VMaWZlLnVwZGF0ZShkdCk7CiAgICByZW5kZXJlci5yZW5kZXIoKTsKICAgIHJlcXVlc3RBbmltYXRpb25GcmFtZShsb29wKTsKICB9CgogIHJlcXVlc3RBbmltYXRpb25GcmFtZShsb29wKTsKfSkod2luZG93KTsK
+// main.js — 世界坐标天空神明手势 + 自由镜头漫游与光标缩放（左键控天气 · 右键/中键/空格拖镜头 · 滚轮缩放 · A/D漫游）
+(function (global) {
+  'use strict';
+
+  const { ValleyAudio, ValleySim, ValleyCamera, VillageLife, ValleyRenderer } = global.WeatherValley;
+
+  const canvas = document.getElementById('valleyCanvas');
+  const btnAudio = document.getElementById('btnAudio');
+  const iconAudioOn = document.getElementById('iconAudioOn');
+  const iconAudioOff = document.getElementById('iconAudioOff');
+  const btnReset = document.getElementById('btnReset');
+  const btnZoomIn = document.getElementById('btnZoomIn');
+  const btnZoomOut = document.getElementById('btnZoomOut');
+  const btnCamReset = document.getElementById('btnCamReset');
+  const gestureHint = document.getElementById('gestureHint');
+
+  const audio = new ValleyAudio();
+  const sim = new ValleySim(audio);
+  const camera = new ValleyCamera(sim.w, sim.h, window.innerWidth, window.innerHeight);
+  const villageLife = new VillageLife(sim);
+  const renderer = new ValleyRenderer(canvas, sim, camera, villageLife);
+
+  const keys = {
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+    space: false,
+  };
+
+  const input = {
+    down: false,
+    mode: null, // 'pan' | 'sun' | 'cloud' | 'wind'
+    target: null,
+    offsetX: 0,
+    offsetY: 0,
+    lastScreenX: 0,
+    lastScreenY: 0,
+    lastWorldX: 0,
+    lastWorldY: 0,
+    downTime: 0,
+    lastClickTime: 0,
+    lastClickCloudId: null,
+    hintHidden: false,
+  };
+
+  function hideHintOnce() {
+    if (!input.hintHidden) {
+      input.hintHidden = true;
+      gestureHint.classList.add('faded');
+    }
+  }
+
+  // 屏蔽画布右键菜单，让右键专职丝滑平移长卷
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('pointerdown', (e) => {
+    audio.ensureInit();
+    hideHintOnce();
+    canvas.setPointerCapture(e.pointerId);
+
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const wPos = camera.screenToWorld(sx, sy);
+    const now = performance.now();
+
+    input.down = true;
+    input.lastScreenX = sx;
+    input.lastScreenY = sy;
+    input.lastWorldX = wPos.x;
+    input.lastWorldY = wPos.y;
+    input.downTime = now;
+
+    // 右键、中键或按住空格+左键 -> 自由漫游平移镜头
+    if (e.button === 2 || e.button === 1 || keys.space) {
+      input.mode = 'pan';
+      input.target = null;
+      canvas.classList.add('panning');
+      return;
+    }
+
+    canvas.classList.add('grabbing');
+    const hit = sim.hitTestSky(wPos.x, wPos.y);
+    if (hit && hit.type === 'cloud') {
+      const c = hit.target;
+      // 双击浓云 -> 落雷
+      if (now - input.lastClickTime < 340 && input.lastClickCloudId === c.id) {
+        sim.triggerLightning(c);
+        input.lastClickTime = 0;
+        input.lastClickCloudId = null;
+      } else {
+        input.lastClickTime = now;
+        input.lastClickCloudId = c.id;
+      }
+
+      input.mode = 'cloud';
+      input.target = c;
+      c.grabbed = true;
+      input.offsetX = c.x - wPos.x;
+      input.offsetY = c.y - wPos.y;
+    } else if (hit && hit.type === 'sun') {
+      input.mode = 'sun';
+      input.target = sim.sun;
+      sim.sun.grabbed = true;
+      input.offsetX = sim.sun.x - wPos.x;
+      input.offsetY = sim.sun.y - wPos.y;
+    } else {
+      input.mode = 'wind';
+      input.target = null;
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!input.down) return;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const dsx = sx - input.lastScreenX;
+    const dsy = sy - input.lastScreenY;
+
+    if (input.mode === 'pan') {
+      camera.panByScreenDelta(dsx, dsy);
+      input.lastScreenX = sx;
+      input.lastScreenY = sy;
+      return;
+    }
+
+    const wPos = camera.screenToWorld(sx, sy);
+    const dwx = wPos.x - input.lastWorldX;
+    const dwy = wPos.y - input.lastWorldY;
+
+    if (input.mode === 'sun' && input.target) {
+      input.target.x = Math.max(54, Math.min(sim.w - 54, wPos.x + input.offsetX));
+      input.target.y = Math.max(54, Math.min(540, wPos.y + input.offsetY));
+    } else if (input.mode === 'cloud' && input.target) {
+      const c = input.target;
+      c.x = Math.max(44, Math.min(sim.w - 44, wPos.x + input.offsetX));
+      c.y = Math.max(56, Math.min(480, wPos.y + input.offsetY));
+      c.vx = dwx * 18;
+      c.vy = dwy * 12;
+      if (dwy > 2.4) c.squeezing = true;
+    } else if (input.mode === 'wind') {
+      if (Math.hypot(dwx, dwy) > 2.8) {
+        sim.addWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
+      }
+    }
+
+    input.lastScreenX = sx;
+    input.lastScreenY = sy;
+    input.lastWorldX = wPos.x;
+    input.lastWorldY = wPos.y;
+  });
+
+  function releasePointer() {
+    canvas.classList.remove('grabbing', 'panning');
+    if (input.mode === 'cloud' && input.target) {
+      input.target.grabbed = false;
+      input.target.squeezing = false;
+    } else if (input.mode === 'sun' && input.target) {
+      input.target.grabbed = false;
+    }
+    input.down = false;
+    input.mode = null;
+    input.target = null;
+  }
+
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', releasePointer);
+
+  // 鼠标滚轮：以光标为中心丝滑缩放（0.65x 全景 ~ 1.85x 近景特写）
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      hideHintOnce();
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      camera.zoomAtScreenPoint(e.clientX, e.clientY, factor);
+    },
+    { passive: false }
+  );
+
+  // 右上角极简镜头与系统按钮
+  btnZoomIn.addEventListener('click', () => {
+    camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1.22);
+  });
+
+  btnZoomOut.addEventListener('click', () => {
+    camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1 / 1.22);
+  });
+
+  btnCamReset.addEventListener('click', () => {
+    camera.resetView(false);
+  });
+
+  btnAudio.addEventListener('click', () => {
+    audio.ensureInit();
+    const m = !audio.muted;
+    audio.setMuted(m);
+    iconAudioOn.style.display = m ? 'none' : 'block';
+    iconAudioOff.style.display = m ? 'block' : 'none';
+  });
+
+  btnReset.addEventListener('click', () => {
+    sim.initWorld();
+    villageLife.reset();
+    camera.resetView(false);
+  });
+
+  // 键盘漫游与快捷缩放（A/D/方向键平移，Space+拖拽平移，+/-/0 缩放复位，R 重置，M 静音）
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = true;
+    else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = true;
+    else if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = true;
+    else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.down = true;
+    else if (e.code === 'Space') {
+      e.preventDefault();
+      keys.space = true;
+      canvas.classList.add('space-pan');
+    } else if (e.key === '+' || e.key === '=') {
+      camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1.18);
+    } else if (e.key === '-' || e.key === '_') {
+      camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1 / 1.18);
+    } else if (e.key === '0') {
+      camera.resetView(false);
+    } else if (e.key === 'r' || e.key === 'R') {
+      sim.initWorld();
+      villageLife.reset();
+      camera.resetView(false);
+    } else if (e.key === 'm' || e.key === 'M') {
+      btnAudio.click();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = false;
+    else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = false;
+    else if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = false;
+    else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.down = false;
+    else if (e.code === 'Space') {
+      keys.space = false;
+      canvas.classList.remove('space-pan');
+    }
+  });
+
+  window.addEventListener('resize', () => renderer.resize());
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    // 键盘平滑漫游
+    const panSpeed = 620 / Math.max(0.6, camera.zoom);
+    let kx = 0;
+    let ky = 0;
+    if (keys.left) kx -= 1;
+    if (keys.right) kx += 1;
+    if (keys.up) ky -= 1;
+    if (keys.down) ky += 1;
+    if (kx !== 0 || ky !== 0) {
+      hideHintOnce();
+      camera.panByWorldDelta(kx * panSpeed * dt, ky * panSpeed * dt);
+    }
+
+    // 长按云朵 0.22s 自动像拧海绵一样挤雨
+    if (input.down && input.mode === 'cloud' && input.target) {
+      if (now - input.downTime > 220) {
+        input.target.squeezing = true;
+      }
+    }
+
+    camera.update(dt);
+    sim.update(dt);
+    villageLife.update(dt);
+    renderer.render();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})(window);

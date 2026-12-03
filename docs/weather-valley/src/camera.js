@@ -1,1 +1,174 @@
-Ly8gY2FtZXJhLmpzIOKAlCDmqKrniYjplb/ljbfoh6rnlLHnm7jmnLrvvIjlubPmu5HmvKvmuLggLyDlhYnmoIfkuK3lv4Pml6DnuqfnvKnmlL4gLyDovrnnlYzova/plIEgLyDlpJrlsYLop4blt67mkYTlvbHlj7DvvIkKKGZ1bmN0aW9uIChnbG9iYWwpIHsKICAndXNlIHN0cmljdCc7CgogIGZ1bmN0aW9uIGNsYW1wKHYsIG1pbiwgbWF4KSB7CiAgICByZXR1cm4gdiA8IG1pbiA/IG1pbiA6IHYgPiBtYXggPyBtYXggOiB2OwogIH0KCiAgY2xhc3MgVmFsbGV5Q2FtZXJhIHsKICAgIGNvbnN0cnVjdG9yKHdvcmxkVywgd29ybGRILCB2aWV3Vywgdmlld0gpIHsKICAgICAgdGhpcy53b3JsZFcgPSB3b3JsZFc7CiAgICAgIHRoaXMud29ybGRIID0gd29ybGRIOwogICAgICB0aGlzLnZpZXdXID0gTWF0aC5tYXgoMSwgdmlld1cpOwogICAgICB0aGlzLnZpZXdIID0gTWF0aC5tYXgoMSwgdmlld0gpOwoKICAgICAgLy8g57yp5pS+6IyD5Zu05Yqo5oCB6YCC6YWN5bGP5bmV6auY5bqm77yM56Gu5L+d5pyA5bCP57yp5pS+5pe257ud5LiN6Zyy5Ye65LiW55WM5LiK5LiL6buR6L65CiAgICAgIHRoaXMubWluWm9vbSA9IDAuNjU7CiAgICAgIHRoaXMubWF4Wm9vbSA9IDEuODU7CgogICAgICAvLyDnm7jmnLrnhKbngrnvvIjkuJbnlYzlnZDmoIfkuK3lv4PngrnvvIkKICAgICAgdGhpcy54ID0gd29ybGRXICogMC40NDsKICAgICAgdGhpcy55ID0gd29ybGRIICogMC41MjsKICAgICAgdGhpcy56b29tID0gMS4wOwoKICAgICAgdGhpcy50YXJnZXRYID0gdGhpcy54OwogICAgICB0aGlzLnRhcmdldFkgPSB0aGlzLnk7CiAgICAgIHRoaXMudGFyZ2V0Wm9vbSA9IHRoaXMuem9vbTsKCiAgICAgIHRoaXMucmVjb21wdXRlTGltaXRzKCk7CiAgICAgIHRoaXMucmVzZXRWaWV3KHRydWUpOwogICAgfQoKICAgIHJlY29tcHV0ZUxpbWl0cygpIHsKICAgICAgLy8g5L+d6K+B6KeG5Y+j5Zyo5pyA5aSn5ouJ6L+c5pe26auY5bqm5LiO5a695bqm6YO95LiN6LaF6L+H5LiW55WM5bC65a+4CiAgICAgIGNvbnN0IGZpdFcgPSB0aGlzLnZpZXdXIC8gdGhpcy53b3JsZFc7CiAgICAgIGNvbnN0IGZpdEggPSB0aGlzLnZpZXdIIC8gdGhpcy53b3JsZEg7CiAgICAgIHRoaXMubWluWm9vbSA9IE1hdGgubWF4KDAuNjIsIGZpdFcsIGZpdEgpOwogICAgICB0aGlzLm1heFpvb20gPSBNYXRoLm1heCh0aGlzLm1pblpvb20gKyAwLjUsIDEuODUpOwogICAgfQoKICAgIHNldFZpZXdwb3J0KHZpZXdXLCB2aWV3SCkgewogICAgICB0aGlzLnZpZXdXID0gTWF0aC5tYXgoMSwgdmlld1cpOwogICAgICB0aGlzLnZpZXdIID0gTWF0aC5tYXgoMSwgdmlld0gpOwogICAgICB0aGlzLnJlY29tcHV0ZUxpbWl0cygpOwogICAgICB0aGlzLnRhcmdldFpvb20gPSBjbGFtcCh0aGlzLnRhcmdldFpvb20sIHRoaXMubWluWm9vbSwgdGhpcy5tYXhab29tKTsKICAgICAgdGhpcy56b29tID0gY2xhbXAodGhpcy56b29tLCB0aGlzLm1pblpvb20sIHRoaXMubWF4Wm9vbSk7CiAgICAgIHRoaXMuY2xhbXBUYXJnZXRzKCk7CiAgICAgIHRoaXMuY2xhbXBDdXJyZW50KCk7CiAgICB9CgogICAgLyoqIOm7mOiupOaehOWbvu+8muiBmueEpua1t+a4r+OAgeWGnOiIjeOAgemjjui9puS4juael+e8mO+8jOS4lOW3puWPs+Wdh+eVmeacieWPr+aOoue0ouW7tuWxleepuumXtCAqLwogICAgcmVzZXRWaWV3KGltbWVkaWF0ZSA9IGZhbHNlKSB7CiAgICAgIHRoaXMucmVjb21wdXRlTGltaXRzKCk7CiAgICAgIGNvbnN0IGlkZWFsWm9vbSA9IGNsYW1wKCh0aGlzLnZpZXdIIC8gdGhpcy53b3JsZEgpICogMS4wOCwgdGhpcy5taW5ab29tLCAxLjM1KTsKICAgICAgdGhpcy50YXJnZXRab29tID0gaWRlYWxab29tOwogICAgICB0aGlzLnRhcmdldFggPSB0aGlzLndvcmxkVyAqIDAuNDQ7CiAgICAgIHRoaXMudGFyZ2V0WSA9IHRoaXMud29ybGRIICogMC41MjsKICAgICAgdGhpcy5jbGFtcFRhcmdldHMoKTsKICAgICAgaWYgKGltbWVkaWF0ZSkgewogICAgICAgIHRoaXMueCA9IHRoaXMudGFyZ2V0WDsKICAgICAgICB0aGlzLnkgPSB0aGlzLnRhcmdldFk7CiAgICAgICAgdGhpcy56b29tID0gdGhpcy50YXJnZXRab29tOwogICAgICB9CiAgICB9CgogICAgLyoqIOWxj+W5leWDj+e0oOaLluaLveW5s+enu++8iOmZpOS7peW9k+WJjee8qeaUvuW+l+WIsOWvueW6lOS4lueVjOS9jeenu++8iSAqLwogICAgcGFuQnlTY3JlZW5EZWx0YShkeCwgZHkpIHsKICAgICAgdGhpcy50YXJnZXRYIC09IGR4IC8gdGhpcy50YXJnZXRab29tOwogICAgICB0aGlzLnRhcmdldFkgLT0gZHkgLyB0aGlzLnRhcmdldFpvb207CiAgICAgIHRoaXMuY2xhbXBUYXJnZXRzKCk7CiAgICB9CgogICAgLyoqIOmUruebmOaWueWQkemUri9BRCDkuJbnlYznqbrpl7TlubPnp7sgKi8KICAgIHBhbkJ5V29ybGREZWx0YSh3eCwgd3kpIHsKICAgICAgdGhpcy50YXJnZXRYICs9IHd4OwogICAgICB0aGlzLnRhcmdldFkgKz0gd3k7CiAgICAgIHRoaXMuY2xhbXBUYXJnZXRzKCk7CiAgICB9CgogICAgLyoqIOS7peWxj+W5leafkOeCue+8iOWmgum8oOagh+WFieagh++8ieS4uuS4reW/g+e8qeaUvu+8jOS/neaMgeWFieagh+S4i+aWueS4lueVjOaZr+eJqeS4nea7kemUmuWumiAqLwogICAgem9vbUF0U2NyZWVuUG9pbnQoc3gsIHN5LCBmYWN0b3IpIHsKICAgICAgY29uc3Qgb2xkWm9vbSA9IHRoaXMudGFyZ2V0Wm9vbTsKICAgICAgY29uc3QgbmV3Wm9vbSA9IGNsYW1wKG9sZFpvb20gKiBmYWN0b3IsIHRoaXMubWluWm9vbSwgdGhpcy5tYXhab29tKTsKICAgICAgaWYgKE1hdGguYWJzKG5ld1pvb20gLSBvbGRab29tKSA8IDFlLTQpIHJldHVybjsKCiAgICAgIC8vIOWFieagh+W9k+WJjeWvueW6lOeahOebruagh+S4lueVjOWdkOaghwogICAgICBjb25zdCB3b3JsZEJlZm9yZVggPSB0aGlzLnRhcmdldFggKyAoc3ggLSB0aGlzLnZpZXdXICogMC41KSAvIG9sZFpvb207CiAgICAgIGNvbnN0IHdvcmxkQmVmb3JlWSA9IHRoaXMudGFyZ2V0WSArIChzeSAtIHRoaXMudmlld0ggKiAwLjUpIC8gb2xkWm9vbTsKCiAgICAgIHRoaXMudGFyZ2V0Wm9vbSA9IG5ld1pvb207CiAgICAgIHRoaXMudGFyZ2V0WCA9IHdvcmxkQmVmb3JlWCAtIChzeCAtIHRoaXMudmlld1cgKiAwLjUpIC8gbmV3Wm9vbTsKICAgICAgdGhpcy50YXJnZXRZID0gd29ybGRCZWZvcmVZIC0gKHN5IC0gdGhpcy52aWV3SCAqIDAuNSkgLyBuZXdab29tOwogICAgICB0aGlzLmNsYW1wVGFyZ2V0cygpOwogICAgfQoKICAgIGNsYW1wVGFyZ2V0cygpIHsKICAgICAgY29uc3QgaGFsZlcgPSAodGhpcy52aWV3VyAqIDAuNSkgLyB0aGlzLnRhcmdldFpvb207CiAgICAgIGNvbnN0IGhhbGZIID0gKHRoaXMudmlld0ggKiAwLjUpIC8gdGhpcy50YXJnZXRab29tOwoKICAgICAgaWYgKGhhbGZXICogMiA+PSB0aGlzLndvcmxkVykgewogICAgICAgIHRoaXMudGFyZ2V0WCA9IHRoaXMud29ybGRXICogMC41OwogICAgICB9IGVsc2UgewogICAgICAgIHRoaXMudGFyZ2V0WCA9IGNsYW1wKHRoaXMudGFyZ2V0WCwgaGFsZlcsIHRoaXMud29ybGRXIC0gaGFsZlcpOwogICAgICB9CgogICAgICBpZiAoaGFsZkggKiAyID49IHRoaXMud29ybGRIKSB7CiAgICAgICAgdGhpcy50YXJnZXRZID0gdGhpcy53b3JsZEggKiAwLjU7CiAgICAgIH0gZWxzZSB7CiAgICAgICAgdGhpcy50YXJnZXRZID0gY2xhbXAodGhpcy50YXJnZXRZLCBoYWxmSCwgdGhpcy53b3JsZEggLSBoYWxmSCk7CiAgICAgIH0KICAgIH0KCiAgICBjbGFtcEN1cnJlbnQoKSB7CiAgICAgIGNvbnN0IGhhbGZXID0gKHRoaXMudmlld1cgKiAwLjUpIC8gdGhpcy56b29tOwogICAgICBjb25zdCBoYWxmSCA9ICh0aGlzLnZpZXdIICogMC41KSAvIHRoaXMuem9vbTsKICAgICAgaWYgKGhhbGZXICogMiA+PSB0aGlzLndvcmxkVykgdGhpcy54ID0gdGhpcy53b3JsZFcgKiAwLjU7CiAgICAgIGVsc2UgdGhpcy54ID0gY2xhbXAodGhpcy54LCBoYWxmVywgdGhpcy53b3JsZFcgLSBoYWxmVyk7CgogICAgICBpZiAoaGFsZkggKiAyID49IHRoaXMud29ybGRIKSB0aGlzLnkgPSB0aGlzLndvcmxkSCAqIDAuNTsKICAgICAgZWxzZSB0aGlzLnkgPSBjbGFtcCh0aGlzLnksIGhhbGZILCB0aGlzLndvcmxkSCAtIGhhbGZIKTsKICAgIH0KCiAgICB1cGRhdGUoZHQpIHsKICAgICAgY29uc3QgZWFzZSA9IDEgLSBNYXRoLmV4cCgtMTIgKiBkdCk7CiAgICAgIHRoaXMueCArPSAodGhpcy50YXJnZXRYIC0gdGhpcy54KSAqIGVhc2U7CiAgICAgIHRoaXMueSArPSAodGhpcy50YXJnZXRZIC0gdGhpcy55KSAqIGVhc2U7CiAgICAgIHRoaXMuem9vbSArPSAodGhpcy50YXJnZXRab29tIC0gdGhpcy56b29tKSAqIGVhc2U7CiAgICAgIHRoaXMuY2xhbXBDdXJyZW50KCk7CiAgICB9CgogICAgLyoqIOWxj+W5leWdkOaghyAtPiDkuLvkuJbnlYzvvIgxLjB4IOinhuW3ruWxgu+8ieWdkOaghyAqLwogICAgc2NyZWVuVG9Xb3JsZChzeCwgc3kpIHsKICAgICAgcmV0dXJuIHsKICAgICAgICB4OiB0aGlzLnggKyAoc3ggLSB0aGlzLnZpZXdXICogMC41KSAvIHRoaXMuem9vbSwKICAgICAgICB5OiB0aGlzLnkgKyAoc3kgLSB0aGlzLnZpZXdIICogMC41KSAvIHRoaXMuem9vbSwKICAgICAgfTsKICAgIH0KCiAgICAvKiog5Li75LiW55WM5Z2Q5qCHIC0+IOWxj+W5leWdkOaghyAqLwogICAgd29ybGRUb1NjcmVlbih3eCwgd3kpIHsKICAgICAgcmV0dXJuIHsKICAgICAgICB4OiAod3ggLSB0aGlzLngpICogdGhpcy56b29tICsgdGhpcy52aWV3VyAqIDAuNSwKICAgICAgICB5OiAod3kgLSB0aGlzLnkpICogdGhpcy56b29tICsgdGhpcy52aWV3SCAqIDAuNSwKICAgICAgfTsKICAgIH0KCiAgICAvKiog5bqU55So5qCH5YeGIDEuMHgg5LiW55WM55u45py65Y+Y5o2i77yI6ZyA5ZyoIGN0eC5zYXZlKCkg5ZCO6LCD55So77yJICovCiAgICBhcHBseVdvcmxkVHJhbnNmb3JtKGN0eCkgewogICAgICBjdHgudHJhbnNsYXRlKHRoaXMudmlld1cgKiAwLjUsIHRoaXMudmlld0ggKiAwLjUpOwogICAgICBjdHguc2NhbGUodGhpcy56b29tLCB0aGlzLnpvb20pOwogICAgICBjdHgudHJhbnNsYXRlKC10aGlzLngsIC10aGlzLnkpOwogICAgfQoKICAgIC8qKgogICAgICog5aSa5bGC6KeG5beu5pGE5b2x5Y+w5Y+Y5o2i77yITXVsdGlwbGFuZSBDYW1lcmHvvInvvJoKICAgICAqIC0gcHggPCAxLjDvvJrov5zlsbHnvJPmhaLnp7vliqjvvIzokKXpgKDmt7Hov5znqbrpl7TmhJ8KICAgICAqIC0gcHggPiAxLjDvvJrliY3mma/ojYnkuJvliqDpgJ/mjqDov4fvvIzlkYjnjrDlkInljZzlipvplZzlpLTmma/mt7EKICAgICAqLwogICAgYXBwbHlQYXJhbGxheFRyYW5zZm9ybShjdHgsIHB4ID0gMS4wLCBweSA9IDEuMCkgewogICAgICBjb25zdCBhbmNob3JYID0gdGhpcy53b3JsZFcgKiAwLjU7CiAgICAgIGNvbnN0IGFuY2hvclkgPSB0aGlzLndvcmxkSCAqIDAuNjU7CiAgICAgIGNvbnN0IGNhbVggPSBhbmNob3JYICsgKHRoaXMueCAtIGFuY2hvclgpICogcHg7CiAgICAgIGNvbnN0IGNhbVkgPSBhbmNob3JZICsgKHRoaXMueSAtIGFuY2hvclkpICogcHk7CiAgICAgIGNvbnN0IGxheWVyWm9vbSA9IDEgKyAodGhpcy56b29tIC0gMSkgKiAoMC41NSArIDAuNDUgKiBweCk7CgogICAgICBjdHgudHJhbnNsYXRlKHRoaXMudmlld1cgKiAwLjUsIHRoaXMudmlld0ggKiAwLjUpOwogICAgICBjdHguc2NhbGUobGF5ZXJab29tLCBsYXllclpvb20pOwogICAgICBjdHgudHJhbnNsYXRlKC1jYW1YLCAtY2FtWSk7CiAgICB9CiAgfQoKICBnbG9iYWwuV2VhdGhlclZhbGxleSA9IGdsb2JhbC5XZWF0aGVyVmFsbGV5IHx8IHt9OwogIGdsb2JhbC5XZWF0aGVyVmFsbGV5LlZhbGxleUNhbWVyYSA9IFZhbGxleUNhbWVyYTsKfSkod2luZG93KTsK
+// camera.js — 横版长卷自由相机（平滑漫游 / 光标中心无级缩放 / 边界软锁 / 多层视差摄影台）
+(function (global) {
+  'use strict';
+
+  function clamp(v, min, max) {
+    return v < min ? min : v > max ? max : v;
+  }
+
+  class ValleyCamera {
+    constructor(worldW, worldH, viewW, viewH) {
+      this.worldW = worldW;
+      this.worldH = worldH;
+      this.viewW = Math.max(1, viewW);
+      this.viewH = Math.max(1, viewH);
+
+      // 缩放范围动态适配屏幕高度，确保最小缩放时绝不露出世界上下黑边
+      this.minZoom = 0.65;
+      this.maxZoom = 1.85;
+
+      // 相机焦点（世界坐标中心点）
+      this.x = worldW * 0.44;
+      this.y = worldH * 0.52;
+      this.zoom = 1.0;
+
+      this.targetX = this.x;
+      this.targetY = this.y;
+      this.targetZoom = this.zoom;
+
+      this.recomputeLimits();
+      this.resetView(true);
+    }
+
+    recomputeLimits() {
+      // 保证视口在最大拉远时高度与宽度都不超过世界尺寸
+      const fitW = this.viewW / this.worldW;
+      const fitH = this.viewH / this.worldH;
+      this.minZoom = Math.max(0.62, fitW, fitH);
+      this.maxZoom = Math.max(this.minZoom + 0.5, 1.85);
+    }
+
+    setViewport(viewW, viewH) {
+      this.viewW = Math.max(1, viewW);
+      this.viewH = Math.max(1, viewH);
+      this.recomputeLimits();
+      this.targetZoom = clamp(this.targetZoom, this.minZoom, this.maxZoom);
+      this.zoom = clamp(this.zoom, this.minZoom, this.maxZoom);
+      this.clampTargets();
+      this.clampCurrent();
+    }
+
+    /** 默认构图：聚焦海港、农舍、风车与林缘，且左右均留有可探索延展空间 */
+    resetView(immediate = false) {
+      this.recomputeLimits();
+      const idealZoom = clamp((this.viewH / this.worldH) * 1.08, this.minZoom, 1.35);
+      this.targetZoom = idealZoom;
+      this.targetX = this.worldW * 0.44;
+      this.targetY = this.worldH * 0.52;
+      this.clampTargets();
+      if (immediate) {
+        this.x = this.targetX;
+        this.y = this.targetY;
+        this.zoom = this.targetZoom;
+      }
+    }
+
+    /** 屏幕像素拖拽平移（除以当前缩放得到对应世界位移） */
+    panByScreenDelta(dx, dy) {
+      this.targetX -= dx / this.targetZoom;
+      this.targetY -= dy / this.targetZoom;
+      this.clampTargets();
+    }
+
+    /** 键盘方向键/AD 世界空间平移 */
+    panByWorldDelta(wx, wy) {
+      this.targetX += wx;
+      this.targetY += wy;
+      this.clampTargets();
+    }
+
+    /** 以屏幕某点（如鼠标光标）为中心缩放，保持光标下方世界景物丝滑锚定 */
+    zoomAtScreenPoint(sx, sy, factor) {
+      const oldZoom = this.targetZoom;
+      const newZoom = clamp(oldZoom * factor, this.minZoom, this.maxZoom);
+      if (Math.abs(newZoom - oldZoom) < 1e-4) return;
+
+      // 光标当前对应的目标世界坐标
+      const worldBeforeX = this.targetX + (sx - this.viewW * 0.5) / oldZoom;
+      const worldBeforeY = this.targetY + (sy - this.viewH * 0.5) / oldZoom;
+
+      this.targetZoom = newZoom;
+      this.targetX = worldBeforeX - (sx - this.viewW * 0.5) / newZoom;
+      this.targetY = worldBeforeY - (sy - this.viewH * 0.5) / newZoom;
+      this.clampTargets();
+    }
+
+    clampTargets() {
+      const halfW = (this.viewW * 0.5) / this.targetZoom;
+      const halfH = (this.viewH * 0.5) / this.targetZoom;
+
+      if (halfW * 2 >= this.worldW) {
+        this.targetX = this.worldW * 0.5;
+      } else {
+        this.targetX = clamp(this.targetX, halfW, this.worldW - halfW);
+      }
+
+      if (halfH * 2 >= this.worldH) {
+        this.targetY = this.worldH * 0.5;
+      } else {
+        this.targetY = clamp(this.targetY, halfH, this.worldH - halfH);
+      }
+    }
+
+    clampCurrent() {
+      const halfW = (this.viewW * 0.5) / this.zoom;
+      const halfH = (this.viewH * 0.5) / this.zoom;
+      if (halfW * 2 >= this.worldW) this.x = this.worldW * 0.5;
+      else this.x = clamp(this.x, halfW, this.worldW - halfW);
+
+      if (halfH * 2 >= this.worldH) this.y = this.worldH * 0.5;
+      else this.y = clamp(this.y, halfH, this.worldH - halfH);
+    }
+
+    update(dt) {
+      const ease = 1 - Math.exp(-12 * dt);
+      this.x += (this.targetX - this.x) * ease;
+      this.y += (this.targetY - this.y) * ease;
+      this.zoom += (this.targetZoom - this.zoom) * ease;
+      this.clampCurrent();
+    }
+
+    /** 屏幕坐标 -> 主世界（1.0x 视差层）坐标 */
+    screenToWorld(sx, sy) {
+      return {
+        x: this.x + (sx - this.viewW * 0.5) / this.zoom,
+        y: this.y + (sy - this.viewH * 0.5) / this.zoom,
+      };
+    }
+
+    /** 主世界坐标 -> 屏幕坐标 */
+    worldToScreen(wx, wy) {
+      return {
+        x: (wx - this.x) * this.zoom + this.viewW * 0.5,
+        y: (wy - this.y) * this.zoom + this.viewH * 0.5,
+      };
+    }
+
+    /** 应用标准 1.0x 世界相机变换（需在 ctx.save() 后调用） */
+    applyWorldTransform(ctx) {
+      ctx.translate(this.viewW * 0.5, this.viewH * 0.5);
+      ctx.scale(this.zoom, this.zoom);
+      ctx.translate(-this.x, -this.y);
+    }
+
+    /**
+     * 多层视差摄影台变换（Multiplane Camera）：
+     * - px < 1.0：远山缓慢移动，营造深远空间感
+     * - px > 1.0：前景草丛加速掠过，呈现吉卜力镜头景深
+     */
+    applyParallaxTransform(ctx, px = 1.0, py = 1.0) {
+      const anchorX = this.worldW * 0.5;
+      const anchorY = this.worldH * 0.65;
+      const camX = anchorX + (this.x - anchorX) * px;
+      const camY = anchorY + (this.y - anchorY) * py;
+      const layerZoom = 1 + (this.zoom - 1) * (0.55 + 0.45 * px);
+
+      ctx.translate(this.viewW * 0.5, this.viewH * 0.5);
+      ctx.scale(layerZoom, layerZoom);
+      ctx.translate(-camX, -camY);
+    }
+  }
+
+  global.WeatherValley = global.WeatherValley || {};
+  global.WeatherValley.ValleyCamera = ValleyCamera;
+})(window);

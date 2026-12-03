@@ -1,1 +1,258 @@
-Ly8gYXJ0S2l0LmpzIOKAlCDlrqvltI7pqo/msLTlvanmiYvnu5jpgJrnlKjnlLvmnZDlupPvvIjlhrfljovmsLTlvannurjnurkgLyDmub/ovrnmmZXmn5MgLyDkuI3op4TliJnmsLTlvannrJTop6blm77nq6AgLyDlkInljZzlipvoibLmnb/vvIkKKGZ1bmN0aW9uIChnbG9iYWwpIHsKICAndXNlIHN0cmljdCc7CgogIGZ1bmN0aW9uIGNsYW1wKHYsIG1pbiwgbWF4KSB7CiAgICByZXR1cm4gdiA8IG1pbiA/IG1pbiA6IHYgPiBtYXggPyBtYXggOiB2OwogIH0KCiAgZnVuY3Rpb24gbGVycChhLCBiLCB0KSB7CiAgICByZXR1cm4gYSArIChiIC0gYSkgKiB0OwogIH0KCiAgZnVuY3Rpb24gc21vb3Roc3RlcChlMCwgZTEsIHgpIHsKICAgIGNvbnN0IHQgPSBjbGFtcCgoeCAtIGUwKSAvIChlMSAtIGUwKSwgMCwgMSk7CiAgICByZXR1cm4gdCAqIHQgKiAoMyAtIDIgKiB0KTsKICB9CgogIGZ1bmN0aW9uIGhhc2gxKG4pIHsKICAgIGNvbnN0IHMgPSBNYXRoLnNpbihuICogMTI3LjEgKyAzMTEuNykgKiA0Mzc1OC41NDUzMTIzOwogICAgcmV0dXJuIHMgLSBNYXRoLmZsb29yKHMpOwogIH0KCiAgZnVuY3Rpb24gaGFzaDIoeCwgeSkgewogICAgY29uc3QgcyA9IE1hdGguc2luKHggKiAxMjcuMSArIHkgKiAzMTEuNykgKiA0Mzc1OC41NDUzMTIzOwogICAgcmV0dXJuIHMgLSBNYXRoLmZsb29yKHMpOwogIH0KCiAgLyoqIOi/nue7reW5s+a7keS6jOe7tOWAvOWZquWjsO+8iOeUqOS6juacieacuuWxseiEiuOAgeawtOW9qei+uee8mOS4jue6uOa1huaWkemps++8iSAqLwogIGZ1bmN0aW9uIHZhbHVlTm9pc2UyRCh4LCB5KSB7CiAgICBjb25zdCBpeCA9IE1hdGguZmxvb3IoeCk7CiAgICBjb25zdCBpeSA9IE1hdGguZmxvb3IoeSk7CiAgICBjb25zdCBmeCA9IHggLSBpeDsKICAgIGNvbnN0IGZ5ID0geSAtIGl5OwogICAgY29uc3QgdXggPSBmeCAqIGZ4ICogKDMgLSAyICogZngpOwogICAgY29uc3QgdXkgPSBmeSAqIGZ5ICogKDMgLSAyICogZnkpOwoKICAgIGNvbnN0IGEgPSBoYXNoMihpeCwgaXkpOwogICAgY29uc3QgYiA9IGhhc2gyKGl4ICsgMSwgaXkpOwogICAgY29uc3QgYyA9IGhhc2gyKGl4LCBpeSArIDEpOwogICAgY29uc3QgZCA9IGhhc2gyKGl4ICsgMSwgaXkgKyAxKTsKCiAgICByZXR1cm4gbGVycChsZXJwKGEsIGIsIHV4KSwgbGVycChjLCBkLCB1eCksIHV5KTsKICB9CgogIC8qKiAzIOWxguWIhuW9ouW4g+acl+i/kOWKqOWZquWjsCBbMCwgMV0gKi8KICBmdW5jdGlvbiBmYm0yRCh4LCB5LCBvY3RhdmVzID0gMykgewogICAgbGV0IHZhbCA9IDA7CiAgICBsZXQgYW1wID0gMC41NTsKICAgIGxldCBmcmVxID0gMTsKICAgIGxldCBub3JtID0gMDsKICAgIGZvciAobGV0IGkgPSAwOyBpIDwgb2N0YXZlczsgaSsrKSB7CiAgICAgIHZhbCArPSB2YWx1ZU5vaXNlMkQoeCAqIGZyZXEsIHkgKiBmcmVxKSAqIGFtcDsKICAgICAgbm9ybSArPSBhbXA7CiAgICAgIGZyZXEgKj0gMi4wNzsKICAgICAgYW1wICo9IDAuNDg7CiAgICB9CiAgICByZXR1cm4gdmFsIC8gbm9ybTsKICB9CgogIC8qKiDlkInljZzlipsv55S36bm/5ZKM6ZuE5byP5rC05b2p5Z+656GA6Imy5p2/77ya5pqW6buE6auY5YWJIMOXIOmdm+e0q+WGt+W9se+8iOaLkue7neWKoOm7keWPmOiEj++8iSAqLwogIGNvbnN0IFBBTEVUVEUgPSB7CiAgICBpbmtXYXJtOiAncmdiYSg3MiwgNTQsIDQyLCAwLjU4KScsCiAgICBpbmtTb2Z0OiAncmdiYSg4NCwgNjYsIDUyLCAwLjM0KScsCiAgICBzaGFkb3dJbmRpZ286ICdyZ2JhKDU2LCA3NiwgMTA4LCAwLjI0KScsCiAgICBzdW5DcmVhbTogJyNmZmY4ZGMnLAogICAgc3VuR29sZDogJyNmN2Q1ODYnLAogICAgc3VuUGVhY2g6ICcjZjZjODk0JywKICAgIG1lYWRvd0hpZ2hsaWdodDogJyNjYmUwN2UnLAogICAgbWVhZG93U3VuOiAnIzk4YzQ2OCcsCiAgICBtZWFkb3dNaWQ6ICcjNjhhMzVjJywKICAgIG1lYWRvd1NoYWRvdzogJyMzZjc2NWEnLAogICAgbWVhZG93RGVlcDogJyMyYjU1NGMnLAogICAgcGF0aFdhcm06ICcjZTZjZmEyJywKICAgIHBhdGhMaWdodDogJyNmNmU3YzUnLAogICAgc3RvbmVMaWdodDogJyNkOGNmYzAnLAogICAgc3RvbmVNaWQ6ICcjYTc5ZTkwJywKICAgIHN0b25lU2hhZG93OiAnIzZkNmI3MicsCiAgfTsKCiAgLyoqCiAgICog54OY54SZIDI1NsOXMjU2IOWGt+WOi+awtOW9qee6uOe6ueeQhu+8iOWQq+e6uOa1huWHueWHuOmil+eykuOAgeajiee6pOe7tOS4juW+ruW8seefv+eJqeaalueCue+8iQogICAqIOmAmui/hyBtdWx0aXBseSDmt7foibLlj6DliqDlnKjnlLvluIPkuIrvvIzotYvkuojmlbTluYXnlLvpnaLnnJ/lrp7msLTlvannurjlupXmhJ8KICAgKi8KICBmdW5jdGlvbiBjcmVhdGVQYXBlclBhdHRlcm4odGFyZ2V0Q3R4KSB7CiAgICBjb25zdCBzaXplID0gMjU2OwogICAgY29uc3QgYyA9IGRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2NhbnZhcycpOwogICAgYy53aWR0aCA9IHNpemU7CiAgICBjLmhlaWdodCA9IHNpemU7CiAgICBjb25zdCBjdHggPSBjLmdldENvbnRleHQoJzJkJyk7CiAgICBjb25zdCBpbWcgPSBjdHguY3JlYXRlSW1hZ2VEYXRhKHNpemUsIHNpemUpOwogICAgY29uc3QgZCA9IGltZy5kYXRhOwoKICAgIGZvciAobGV0IHkgPSAwOyB5IDwgc2l6ZTsgeSsrKSB7CiAgICAgIGZvciAobGV0IHggPSAwOyB4IDwgc2l6ZTsgeCsrKSB7CiAgICAgICAgY29uc3QgaSA9ICh5ICogc2l6ZSArIHgpICogNDsKICAgICAgICAvLyDlkajmnJ/lubPmu5Hph4fmoLfvvIznoa7kv53lubPpk7rml6DmjqXnvJ0KICAgICAgICBjb25zdCBueCA9ICh4IC8gc2l6ZSkgKiBNYXRoLlBJICogMjsKICAgICAgICBjb25zdCBueSA9ICh5IC8gc2l6ZSkgKiBNYXRoLlBJICogMjsKICAgICAgICBjb25zdCBzb2Z0VG9vdGggPQogICAgICAgICAgTWF0aC5zaW4obnggKiA2ICsgTWF0aC5jb3MobnkgKiA1KSAqIDEuNCkgKiA0LjUgKwogICAgICAgICAgTWF0aC5jb3MobnkgKiA3IC0gTWF0aC5zaW4obnggKiA0KSAqIDEuMykgKiA0LjU7CiAgICAgICAgY29uc3QgZmluZUdyYWluID0gKGhhc2gyKHggKiAxLjM3LCB5ICogMS4zNykgLSAwLjUpICogMTg7CiAgICAgICAgY29uc3QgbWljcm9QaXQgPSBoYXNoMih4ICogMC41LCB5ICogMC41KSA+IDAuOTIgPyAtNyA6IDA7CgogICAgICAgIGNvbnN0IGJhc2UgPSBjbGFtcCgyNDUgKyBzb2Z0VG9vdGggKyBmaW5lR3JhaW4gKyBtaWNyb1BpdCwgMjEyLCAyNTUpOwogICAgICAgIGRbaV0gPSBiYXNlOwogICAgICAgIGRbaSArIDFdID0gY2xhbXAoYmFzZSAtIDMsIDIwNiwgMjU1KTsKICAgICAgICBkW2kgKyAyXSA9IGNsYW1wKGJhc2UgLSA5LCAxOTYsIDI1NSk7CiAgICAgICAgZFtpICsgM10gPSAyNTU7CiAgICAgIH0KICAgIH0KICAgIGN0eC5wdXRJbWFnZURhdGEoaW1nLCAwLCAwKTsKCiAgICAvLyDmn5Tlkozmo4nnurjnu4bnuqTnu7TkuJ0KICAgIGN0eC5zdHJva2VTdHlsZSA9ICdyZ2JhKDEzNCwgMTE0LCA5MiwgMC4wNSknOwogICAgY3R4LmxpbmVXaWR0aCA9IDAuNzU7CiAgICBjdHgubGluZUNhcCA9ICdyb3VuZCc7CiAgICBmb3IgKGxldCBrID0gMDsgayA8IDcyOyBrKyspIHsKICAgICAgY29uc3QgeCA9IGhhc2gxKGsgKiA5LjMpICogc2l6ZTsKICAgICAgY29uc3QgeSA9IGhhc2gxKGsgKiAxNy43KSAqIHNpemU7CiAgICAgIGNvbnN0IGxlbiA9IDYgKyBoYXNoMShrICogNC43KSAqIDE4OwogICAgICBjb25zdCBhbmcgPSAoaGFzaDEoayAqIDIzLjEpIC0gMC41KSAqIDAuNSArIChrICUgMiA9PT0gMCA/IDAgOiBNYXRoLlBJICogMC41KTsKICAgICAgY3R4LmJlZ2luUGF0aCgpOwogICAgICBjdHgubW92ZVRvKHgsIHkpOwogICAgICBjdHgubGluZVRvKHggKyBNYXRoLmNvcyhhbmcpICogbGVuLCB5ICsgTWF0aC5zaW4oYW5nKSAqIGxlbik7CiAgICAgIGN0eC5zdHJva2UoKTsKICAgIH0KCiAgICByZXR1cm4gdGFyZ2V0Q3R4LmNyZWF0ZVBhdHRlcm4oYywgJ3JlcGVhdCcpOwogIH0KCiAgLyoqCiAgICog54OY54SZ5LiN6KeE5YiZ5rC05b2p56yU6Kem5Zu+56ug77yI55So5LqO56ev5LqR6JOs5p2+5L2T56ev44CB5qCR5Yag5rC05b2p5pmV5p+T44CB6auY56m66JaE6Zu+77yJCiAgICog6L6557yY5bim5b6u5byx5pyJ5py65Ye55Ye45LiO57q457q55riX6YCP77yM5b275bqV5Y+W5Luj55Sf56Gs55qEIGN0eC5hcmMoKSDnn6Lph4/lnIYKICAgKi8KICBmdW5jdGlvbiBjcmVhdGVXYXRlcmNvbG9yRGFiU3RhbXAoY29sb3JSZ2IsIHNlZWQgPSAxLCBlZGdlUG9vbCA9IDAuMTYpIHsKICAgIGNvbnN0IHNpemUgPSA5NjsKICAgIGNvbnN0IGMgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCdjYW52YXMnKTsKICAgIGMud2lkdGggPSBzaXplOwogICAgYy5oZWlnaHQgPSBzaXplOwogICAgY29uc3QgY3R4ID0gYy5nZXRDb250ZXh0KCcyZCcpOwogICAgY29uc3QgaW1nID0gY3R4LmNyZWF0ZUltYWdlRGF0YShzaXplLCBzaXplKTsKICAgIGNvbnN0IGQgPSBpbWcuZGF0YTsKICAgIGNvbnN0IGhhbGYgPSBzaXplICogMC41OwogICAgY29uc3QgckJhc2UgPSBzaXplICogMC4zNjsKCiAgICBmb3IgKGxldCB5ID0gMDsgeSA8IHNpemU7IHkrKykgewogICAgICBmb3IgKGxldCB4ID0gMDsgeCA8IHNpemU7IHgrKykgewogICAgICAgIGNvbnN0IGR4ID0geCAtIGhhbGY7CiAgICAgICAgY29uc3QgZHkgPSB5IC0gaGFsZjsKICAgICAgICBjb25zdCBkaXN0ID0gTWF0aC5oeXBvdChkeCwgZHkpOwogICAgICAgIGNvbnN0IGFuZyA9IE1hdGguYXRhbjIoZHksIGR4KTsKCiAgICAgICAgLy8g5pyJ5py66L2u5buT5b6u5omw77yINumikeaflOWSjOaRhuWKqCArIOWxgOmDqOminOaWmea1uOa2pu+8iQogICAgICAgIGNvbnN0IGVkZ2VKaXR0ZXIgPQogICAgICAgICAgTWF0aC5zaW4oYW5nICogMyArIHNlZWQpICogMC4xMSArCiAgICAgICAgICBNYXRoLmNvcyhhbmcgKiA1IC0gc2VlZCAqIDEuNykgKiAwLjA3ICsKICAgICAgICAgIE1hdGguc2luKGFuZyAqIDggKyBzZWVkICogMi4zKSAqIDAuMDM1OwogICAgICAgIGNvbnN0IGxvY2FsUiA9IHJCYXNlICogKDEgKyBlZGdlSml0dGVyKTsKICAgICAgICBjb25zdCBub3JtID0gZGlzdCAvIGxvY2FsUjsKICAgICAgICBpZiAobm9ybSA+PSAxLjE4KSBjb250aW51ZTsKCiAgICAgICAgLy8g5Lit5b+D6aWx5ruh44CB6L6557yY5bim6L275b6u5rC05b2p4oCc5rm/6L655rKJ5reA77yId2V0LWVkZ2UgcGlnbWVudCBwb29saW5n77yJ4oCdCiAgICAgICAgY29uc3QgY29yZSA9IDEgLSBzbW9vdGhzdGVwKDAuNjgsIDEuMDYsIG5vcm0pOwogICAgICAgIGNvbnN0IHJpbVJpbmcgPSBNYXRoLmV4cCgtTWF0aC5wb3coKG5vcm0gLSAwLjg4KSAvIDAuMTEsIDIpKSAqIGVkZ2VQb29sOwogICAgICAgIGNvbnN0IHBhcGVyTW9kID0gMC44OCArIDAuMTggKiBmYm0yRCh4ICogMC4xMSArIHNlZWQsIHkgKiAwLjExICsgc2VlZCwgMik7CiAgICAgICAgY29uc3QgYWxwaGEgPSBjbGFtcCgoY29yZSAqIDAuOTIgKyByaW1SaW5nKSAqIHBhcGVyTW9kLCAwLCAxKTsKCiAgICAgICAgY29uc3QgaWR4ID0gKHkgKiBzaXplICsgeCkgKiA0OwogICAgICAgIC8vIOa5v+i+ueWkhOminOiJsueVpea3seS4gOS4neS4ne+8jOaooeaLn+awtOWIhuiSuOWPkeWQjueahOminOaWmeW+ruiBmgogICAgICAgIGNvbnN0IHNoYWRlID0gMSAtIHJpbVJpbmcgKiAwLjM1OwogICAgICAgIGRbaWR4XSA9IGNsYW1wKGNvbG9yUmdiWzBdICogc2hhZGUsIDAsIDI1NSk7CiAgICAgICAgZFtpZHggKyAxXSA9IGNsYW1wKGNvbG9yUmdiWzFdICogc2hhZGUsIDAsIDI1NSk7CiAgICAgICAgZFtpZHggKyAyXSA9IGNsYW1wKGNvbG9yUmdiWzJdICogc2hhZGUsIDAsIDI1NSk7CiAgICAgICAgZFtpZHggKyAzXSA9IChhbHBoYSAqIDI1NSkgfCAwOwogICAgICB9CiAgICB9CiAgICBjdHgucHV0SW1hZ2VEYXRhKGltZywgMCwgMCk7CiAgICByZXR1cm4gYzsKICB9CgogIC8qKgogICAqIOa5v+i+ueawtOW9qeWkmui+ueW9oua4suafk++8muWhq+WFheaflOWSjOW6leiJsiArIOayv+i+uee8mOaPj+S4gOWxguaegea3oeeahOminOaWmeaxh+mbhuawtOeXlQogICAqLwogIGZ1bmN0aW9uIGRyYXdXZXRXYXNoUGF0aChjdHgsIHRyYWNlRm4sIGZpbGxTdHlsZSwgd2V0RWRnZUNvbG9yLCBlZGdlV2lkdGggPSAyLjApIHsKICAgIGN0eC5zYXZlKCk7CiAgICBjdHguYmVnaW5QYXRoKCk7CiAgICB0cmFjZUZuKGN0eCk7CiAgICBjdHguZmlsbFN0eWxlID0gZmlsbFN0eWxlOwogICAgY3R4LmZpbGwoKTsKCiAgICBpZiAod2V0RWRnZUNvbG9yKSB7CiAgICAgIGN0eC5zdHJva2VTdHlsZSA9IHdldEVkZ2VDb2xvcjsKICAgICAgY3R4LmxpbmVXaWR0aCA9IGVkZ2VXaWR0aDsKICAgICAgY3R4LmxpbmVKb2luID0gJ3JvdW5kJzsKICAgICAgY3R4LmxpbmVDYXAgPSAncm91bmQnOwogICAgICBjdHguc3Ryb2tlKCk7CiAgICB9CiAgICBjdHgucmVzdG9yZSgpOwogIH0KCiAgLyoqCiAgICog5omL57uY5rK+5rC06ZKi56yU5b6u5oqW57q/5q6177yI5pqW5qOV5aKo57q/77yM5bim6L275b6u56yU5Y6L5ZG85ZC45oSf77yJCiAgICovCiAgZnVuY3Rpb24gZHJhd0lua0xpbmUoY3R4LCB4MSwgeTEsIHgyLCB5Miwgd29iYmxlID0gMS4xLCBzZWVkID0gMSkgewogICAgY29uc3QgZGlzdCA9IE1hdGguaHlwb3QoeDIgLSB4MSwgeTIgLSB5MSk7CiAgICBjb25zdCBzdGVwcyA9IE1hdGgubWF4KDIsIE1hdGgubWluKDE0LCBNYXRoLnJvdW5kKGRpc3QgLyAxMCkpKTsKICAgIGN0eC5iZWdpblBhdGgoKTsKICAgIGN0eC5tb3ZlVG8oeDEsIHkxKTsKICAgIGZvciAobGV0IGkgPSAxOyBpIDwgc3RlcHM7IGkrKykgewogICAgICBjb25zdCBmID0gaSAvIHN0ZXBzOwogICAgICBjb25zdCBqeCA9IChoYXNoMShzZWVkICsgaSAqIDcuMykgLSAwLjUpICogd29iYmxlICogMjsKICAgICAgY29uc3QgankgPSAoaGFzaDEoc2VlZCArIGkgKiAxMy43KSAtIDAuNSkgKiB3b2JibGUgKiAyOwogICAgICBjdHgubGluZVRvKGxlcnAoeDEsIHgyLCBmKSArIGp4LCBsZXJwKHkxLCB5MiwgZikgKyBqeSk7CiAgICB9CiAgICBjdHgubGluZVRvKHgyLCB5Mik7CiAgICBjdHguc3Ryb2tlKCk7CiAgfQoKICAvKioKICAgKiDmsr/ku7vmhI/ngrnliJfnu5jliLboh6rnhLbmiYvnu5jms6Lmtarova7lu5Pnur8KICAgKi8KICAvKioKICAgKiDmsr/ngrnliJfnu5jliLboh6rnhLblubPmu5Hova7lu5PvvJtzdGFydFN1YnBhdGg9ZmFsc2Ug5pe25L2/55SoIGxpbmVUbyDmjqXnu63lt7LmnInpl63lkIjot6/lvoTvvIzpgb/lhY3miKrmlq3lpJrovrnlvaLlupXovrkKICAgKi8KICBmdW5jdGlvbiB0cmFjZU9yZ2FuaWNSaWRnZShjdHgsIHB0cywgc3RhcnRTdWJwYXRoID0gZmFsc2UpIHsKICAgIGlmIChwdHMubGVuZ3RoIDwgMikgcmV0dXJuOwogICAgaWYgKHN0YXJ0U3VicGF0aCkgewogICAgICBjdHgubW92ZVRvKHB0c1swXS54LCBwdHNbMF0ueSk7CiAgICB9IGVsc2UgewogICAgICBjdHgubGluZVRvKHB0c1swXS54LCBwdHNbMF0ueSk7CiAgICB9CiAgICBmb3IgKGxldCBpID0gMTsgaSA8IHB0cy5sZW5ndGggLSAxOyBpKyspIHsKICAgICAgY29uc3QgeGMgPSAocHRzW2ldLnggKyBwdHNbaSArIDFdLngpICogMC41OwogICAgICBjb25zdCB5YyA9IChwdHNbaV0ueSArIHB0c1tpICsgMV0ueSkgKiAwLjU7CiAgICAgIGN0eC5xdWFkcmF0aWNDdXJ2ZVRvKHB0c1tpXS54LCBwdHNbaV0ueSwgeGMsIHljKTsKICAgIH0KICAgIGNvbnN0IGxhc3QgPSBwdHNbcHRzLmxlbmd0aCAtIDFdOwogICAgY3R4LmxpbmVUbyhsYXN0LngsIGxhc3QueSk7CiAgfQoKICBnbG9iYWwuV2VhdGhlclZhbGxleSA9IGdsb2JhbC5XZWF0aGVyVmFsbGV5IHx8IHt9OwogIGdsb2JhbC5XZWF0aGVyVmFsbGV5LkFydEtpdCA9IHsKICAgIGNsYW1wLAogICAgbGVycCwKICAgIHNtb290aHN0ZXAsCiAgICBoYXNoMSwKICAgIGhhc2gyLAogICAgdmFsdWVOb2lzZTJELAogICAgZmJtMkQsCiAgICBQQUxFVFRFLAogICAgY3JlYXRlUGFwZXJQYXR0ZXJuLAogICAgY3JlYXRlV2F0ZXJjb2xvckRhYlN0YW1wLAogICAgZHJhd1dldFdhc2hQYXRoLAogICAgZHJhd0lua0xpbmUsCiAgICB0cmFjZU9yZ2FuaWNSaWRnZSwKICB9Owp9KSh3aW5kb3cpOwo=
+// artKit.js — 宫崎骏水彩手绘通用画材库（冷压水彩纸纹 / 湿边晕染 / 不规则水彩笔触图章 / 吉卜力色板）
+(function (global) {
+  'use strict';
+
+  function clamp(v, min, max) {
+    return v < min ? min : v > max ? max : v;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function hash1(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+
+  function hash2(x, y) {
+    const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+
+  /** 连续平滑二维值噪声（用于有机山脊、水彩边缘与纸浆斑驳） */
+  function valueNoise2D(x, y) {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = x - ix;
+    const fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+
+    const a = hash2(ix, iy);
+    const b = hash2(ix + 1, iy);
+    const c = hash2(ix, iy + 1);
+    const d = hash2(ix + 1, iy + 1);
+
+    return lerp(lerp(a, b, ux), lerp(c, d, ux), uy);
+  }
+
+  /** 3 层分形布朗运动噪声 [0, 1] */
+  function fbm2D(x, y, octaves = 3) {
+    let val = 0;
+    let amp = 0.55;
+    let freq = 1;
+    let norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      val += valueNoise2D(x * freq, y * freq) * amp;
+      norm += amp;
+      freq *= 2.07;
+      amp *= 0.48;
+    }
+    return val / norm;
+  }
+
+  /** 吉卜力/男鹿和雄式水彩基础色板：暖黄高光 × 靛紫冷影（拒绝加黑变脏） */
+  const PALETTE = {
+    inkWarm: 'rgba(72, 54, 42, 0.58)',
+    inkSoft: 'rgba(84, 66, 52, 0.34)',
+    shadowIndigo: 'rgba(56, 76, 108, 0.24)',
+    sunCream: '#fff8dc',
+    sunGold: '#f7d586',
+    sunPeach: '#f6c894',
+    meadowHighlight: '#cbe07e',
+    meadowSun: '#98c468',
+    meadowMid: '#68a35c',
+    meadowShadow: '#3f765a',
+    meadowDeep: '#2b554c',
+    pathWarm: '#e6cfa2',
+    pathLight: '#f6e7c5',
+    stoneLight: '#d8cfc0',
+    stoneMid: '#a79e90',
+    stoneShadow: '#6d6b72',
+  };
+
+  /**
+   * 烘焙 256×256 冷压水彩纸纹理（含纸浆凹凸颗粒、棉纤维与微弱矿物暖点）
+   * 通过 multiply 混色叠加在画布上，赋予整幅画面真实水彩纸底感
+   */
+  function createPaperPattern(targetCtx) {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        // 周期平滑采样，确保平铺无接缝
+        const nx = (x / size) * Math.PI * 2;
+        const ny = (y / size) * Math.PI * 2;
+        const softTooth =
+          Math.sin(nx * 6 + Math.cos(ny * 5) * 1.4) * 4.5 +
+          Math.cos(ny * 7 - Math.sin(nx * 4) * 1.3) * 4.5;
+        const fineGrain = (hash2(x * 1.37, y * 1.37) - 0.5) * 18;
+        const microPit = hash2(x * 0.5, y * 0.5) > 0.92 ? -7 : 0;
+
+        const base = clamp(245 + softTooth + fineGrain + microPit, 212, 255);
+        d[i] = base;
+        d[i + 1] = clamp(base - 3, 206, 255);
+        d[i + 2] = clamp(base - 9, 196, 255);
+        d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    // 柔和棉纸细纤维丝
+    ctx.strokeStyle = 'rgba(134, 114, 92, 0.05)';
+    ctx.lineWidth = 0.75;
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 72; k++) {
+      const x = hash1(k * 9.3) * size;
+      const y = hash1(k * 17.7) * size;
+      const len = 6 + hash1(k * 4.7) * 18;
+      const ang = (hash1(k * 23.1) - 0.5) * 0.5 + (k % 2 === 0 ? 0 : Math.PI * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+
+    return targetCtx.createPattern(c, 'repeat');
+  }
+
+  /**
+   * 烘焙不规则水彩笔触图章（用于积云蓬松体积、树冠水彩晕染、高空薄雾）
+   * 边缘带微弱有机凹凸与纸纹渗透，彻底取代生硬的 ctx.arc() 矢量圆
+   */
+  function createWatercolorDabStamp(colorRgb, seed = 1, edgePool = 0.16) {
+    const size = 96;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+    const half = size * 0.5;
+    const rBase = size * 0.36;
+
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = x - half;
+        const dy = y - half;
+        const dist = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx);
+
+        // 有机轮廓微扰（6频柔和摆动 + 局部颜料浸润）
+        const edgeJitter =
+          Math.sin(ang * 3 + seed) * 0.11 +
+          Math.cos(ang * 5 - seed * 1.7) * 0.07 +
+          Math.sin(ang * 8 + seed * 2.3) * 0.035;
+        const localR = rBase * (1 + edgeJitter);
+        const norm = dist / localR;
+        if (norm >= 1.18) continue;
+
+        // 中心饱满、边缘带轻微水彩“湿边沉淀（wet-edge pigment pooling）”
+        const core = 1 - smoothstep(0.68, 1.06, norm);
+        const rimRing = Math.exp(-Math.pow((norm - 0.88) / 0.11, 2)) * edgePool;
+        const paperMod = 0.88 + 0.18 * fbm2D(x * 0.11 + seed, y * 0.11 + seed, 2);
+        const alpha = clamp((core * 0.92 + rimRing) * paperMod, 0, 1);
+
+        const idx = (y * size + x) * 4;
+        // 湿边处颜色略深一丝丝，模拟水分蒸发后的颜料微聚
+        const shade = 1 - rimRing * 0.35;
+        d[idx] = clamp(colorRgb[0] * shade, 0, 255);
+        d[idx + 1] = clamp(colorRgb[1] * shade, 0, 255);
+        d[idx + 2] = clamp(colorRgb[2] * shade, 0, 255);
+        d[idx + 3] = (alpha * 255) | 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
+  /**
+   * 湿边水彩多边形渲染：填充柔和底色 + 沿边缘描一层极淡的颜料汇集水痕
+   */
+  function drawWetWashPath(ctx, traceFn, fillStyle, wetEdgeColor, edgeWidth = 2.0) {
+    ctx.save();
+    ctx.beginPath();
+    traceFn(ctx);
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+
+    if (wetEdgeColor) {
+      ctx.strokeStyle = wetEdgeColor;
+      ctx.lineWidth = edgeWidth;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * 手绘沾水钢笔微抖线段（暖棕墨线，带轻微笔压呼吸感）
+   */
+  function drawInkLine(ctx, x1, y1, x2, y2, wobble = 1.1, seed = 1) {
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(2, Math.min(14, Math.round(dist / 10)));
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    for (let i = 1; i < steps; i++) {
+      const f = i / steps;
+      const jx = (hash1(seed + i * 7.3) - 0.5) * wobble * 2;
+      const jy = (hash1(seed + i * 13.7) - 0.5) * wobble * 2;
+      ctx.lineTo(lerp(x1, x2, f) + jx, lerp(y1, y2, f) + jy);
+    }
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  /**
+   * 沿任意点列绘制自然手绘波浪轮廓线
+   */
+  /**
+   * 沿点列绘制自然平滑轮廓；startSubpath=false 时使用 lineTo 接续已有闭合路径，避免截断多边形底边
+   */
+  function traceOrganicRidge(ctx, pts, startSubpath = false) {
+    if (pts.length < 2) return;
+    if (startSubpath) {
+      ctx.moveTo(pts[0].x, pts[0].y);
+    } else {
+      ctx.lineTo(pts[0].x, pts[0].y);
+    }
+    for (let i = 1; i < pts.length - 1; i++) {
+      const xc = (pts[i].x + pts[i + 1].x) * 0.5;
+      const yc = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+    }
+    const last = pts[pts.length - 1];
+    ctx.lineTo(last.x, last.y);
+  }
+
+  global.WeatherValley = global.WeatherValley || {};
+  global.WeatherValley.ArtKit = {
+    clamp,
+    lerp,
+    smoothstep,
+    hash1,
+    hash2,
+    valueNoise2D,
+    fbm2D,
+    PALETTE,
+    createPaperPattern,
+    createWatercolorDabStamp,
+    drawWetWashPath,
+    drawInkLine,
+    traceOrganicRidge,
+  };
+})(window);
