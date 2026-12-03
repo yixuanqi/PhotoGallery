@@ -6,12 +6,16 @@
   const { clamp, hash1 } = ArtKit;
 
   class ValleyRenderer {
-    constructor(canvas, sim, camera, villageLife) {
+    constructor(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d', { alpha: false });
       this.sim = sim;
       this.camera = camera;
       this.villageLife = villageLife;
+      this.ecology = ecology;
+      this.nightAtmos = nightAtmos;
+      this.alpine = alpine;
+      this.journal = journal;
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.viewW = window.innerWidth;
       this.viewH = window.innerHeight;
@@ -28,7 +32,7 @@
 
     initPollen() {
       this.pollen = [];
-      const count = 56;
+      const count = 76;
       for (let i = 0; i < count; i++) {
         this.pollen.push({
           x: hash1(i * 7.3) * this.sim.w,
@@ -67,8 +71,12 @@
         ctx.translate((Math.random() - 0.5) * sim.shake, (Math.random() - 0.5) * sim.shake);
       }
 
-      // Layer 0 · 屏幕空间水彩夏空渐变
+      // Layer 0 · 屏幕空间昼夜渐变 + 星夜繁星银河 + 黄昏火烧云地平线辉光
       this.backdrop.renderSkyScreen(ctx, vw, vh);
+      if (this.nightAtmos) {
+        this.nightAtmos.renderStarfieldScreen(ctx, vw, vh);
+        this.nightAtmos.renderDuskHorizonGlow(ctx, vw, vh);
+      }
 
       // Layer 1 · 高空卷云 + 远景阿尔卑斯远峰（0.30x 缓慢视差）
       ctx.save();
@@ -88,17 +96,24 @@
       cam.applyWorldTransform(ctx);
 
       this.backdrop.renderSun(ctx);
+      if (this.nightAtmos) this.nightAtmos.renderMoon(ctx);
       this.drawTyndallSunbeams(ctx);
+      if (this.ecology) this.ecology.renderRainbow(ctx);
       this.backdrop.renderSteamWisps(ctx);
       if (this.villageLife) this.villageLife.renderSeagulls(ctx);
+      if (this.alpine) this.alpine.renderAlpineHawks(ctx);
 
       this.backdrop.renderSeaAndHills(ctx);
+      if (this.nightAtmos) this.nightAtmos.renderIntertidalTreasures(ctx);
+      if (this.alpine) this.alpine.renderAlpineWorld(ctx, this.backdrop.cloudStamps.mistHalo);
 
+      if (this.ecology) this.ecology.renderMerchantShip(ctx);
       this.scenery.renderPierAndBoat(ctx);
       this.scenery.renderForestLayer(ctx, 0);
       this.scenery.renderWheatField(ctx);
-      this.scenery.renderVillage(ctx);
+      this.scenery.renderVillage(ctx, this.ecology);
       if (this.villageLife) this.villageLife.renderEvolvedStructures(ctx);
+      if (this.ecology) this.ecology.renderEcologyDetails(ctx, this.backdrop.cloudStamps.mistHalo);
       this.scenery.renderForestLayer(ctx, 1);
       if (this.villageLife) this.villageLife.renderLivingActors(ctx);
 
@@ -116,13 +131,24 @@
       this.drawPollenMotes(ctx);
       ctx.restore();
 
-      // Layer 5 · 屏幕空间闪电柔光 + 冷压水彩纸正片叠底 + 绘本暖晕边
+      // Layer 5 · 黄昏暖橘 / 星夜靛蓝柔光滤镜 -> 随后叠加通透暖灯火与仲夏萤火虫（确保灯火不被夜色压暗！）
+      if (this.nightAtmos) {
+        this.nightAtmos.renderWorldMoodWash(ctx, vw, vh);
+        ctx.save();
+        cam.applyWorldTransform(ctx);
+        this.nightAtmos.renderVillageLights(ctx);
+        this.nightAtmos.renderFireflies(ctx);
+        ctx.restore();
+      }
+
+      // Layer 6 · 屏幕空间闪电柔光 + 冷压水彩纸正片叠底 + 左上角繁荣花蕾
       if (sim.flash > 0.02) {
         ctx.fillStyle = `rgba(255, 252, 236, ${(sim.flash * 0.34).toFixed(3)})`;
         ctx.fillRect(0, 0, vw, vh);
       }
       this.backdrop.renderPaperOverlay(ctx, vw, vh);
       if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx);
+      if (this.journal) this.journal.renderToastScreen(ctx, vw);
 
       ctx.restore();
     }
@@ -136,7 +162,7 @@
       const sim = this.sim;
       const sun = sim.sun;
       const cam = this.camera;
-      const visibility = clamp((1 - sim.rainAudioLevel * 0.85) * (0.45 + sim.temperature * 0.55), 0.10, 1);
+      const visibility = clamp((1 - sim.rainAudioLevel * 0.85) * (1 - sim.nightFactor * 1.35) * (0.45 + sim.temperature * 0.55), 0, 1);
       if (visibility < 0.12) return;
 
       // 主光轴实时指向当前视口焦点偏下的大地（太阳在左 -> 向右下；太阳在中 -> 垂直向下；太阳在右 -> 向左下）
@@ -194,7 +220,7 @@
 
     drawPollenMotes(ctx) {
       const sim = this.sim;
-      const pollenVis = clamp((1 - sim.rainAudioLevel * 1.4) * ((sim.temperature - 0.24) / 0.3), 0, 1);
+      const pollenVis = clamp((1 - sim.rainAudioLevel * 1.4) * (1 - sim.nightFactor * 1.5) * ((sim.temperature - 0.24) / 0.3), 0, 1);
       if (pollenVis < 0.05) return;
 
       const t = sim.time;

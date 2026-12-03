@@ -20,6 +20,11 @@
         midWarm: Art.createWatercolorDabStamp([236, 239, 244], 5.3, 0.14),
         shadowSunny: Art.createWatercolorDabStamp([164, 180, 210], 7.9, 0.18),
         shadowStorm: Art.createWatercolorDabStamp([92, 108, 138], 11.3, 0.22),
+        duskFlame: Art.createWatercolorDabStamp([255, 138, 92], 19.3, 0.14),
+        duskGold: Art.createWatercolorDabStamp([255, 214, 134], 23.7, 0.10),
+        duskViolet: Art.createWatercolorDabStamp([136, 98, 138], 27.1, 0.18),
+        nightSilver: Art.createWatercolorDabStamp([184, 204, 236], 31.3, 0.12),
+        nightShadow: Art.createWatercolorDabStamp([56, 72, 112], 35.9, 0.20),
         mistHalo: Art.createWatercolorDabStamp([255, 252, 246], 15.1, 0.02),
       };
 
@@ -30,9 +35,9 @@
       this.estuaryMouth = { x: 598, y: 806 };
 
       this.cirrusSeeds = [];
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 22; i++) {
         this.cirrusSeeds.push({
-          x: 120 + i * 205 + (hash1(i * 4.7) - 0.5) * 90,
+          x: 110 + i * 195 + (hash1(i * 4.7) - 0.5) * 85,
           y: 75 + hash1(i * 8.3) * 140,
           sx: 1.0 + hash1(i * 6.1) * 1.25,
           sy: 0.22 + hash1(i * 3.9) * 0.18,
@@ -46,7 +51,7 @@
 
     /** 2.5D 海湾水岸线（海水与湿沙滩交界的有机湾弧，y >= seaY） */
     getShorelineX(y) {
-      const seaY = this.sim.getSeaY();
+      const seaY = this.sim.getBaseSeaY();
       const t = clamp((y - seaY) / (this.h - seaY), 0, 1);
       // 顶部在木栈码头中段(632, seaY)，向下柔和弯向左前方(568, h)，并在溪口处略微内凹成自然小河湾
       const base = lerp(632, 568, Math.pow(t, 0.85));
@@ -58,7 +63,7 @@
 
     /** 草坡与干沙滩自然过渡中心线（位于水岸线右侧 ~85px 处，平滑斜接坡顶） */
     getGrassEdgeX(y) {
-      const seaY = this.sim.getSeaY();
+      const seaY = this.sim.getBaseSeaY();
       const t = clamp((y - (seaY - 40)) / (this.h - (seaY - 40)), 0, 1);
       const base = lerp(728, 668, Math.pow(t, 0.9));
       const undul = (fbm2D(6.3, t * 5.2 + 2.4, 2) - 0.5) * 26;
@@ -72,12 +77,13 @@
       const nx = clamp(x / w, 0, 1);
       const riseIn = clamp((x - 740) / 360, 0, 1);
       const smoothRise = riseIn * riseIn * (3 - 2 * riseIn);
-      const swell1 = Math.exp(-Math.pow((nx - 0.44) / 0.16, 2)) * 78;
-      const swell2 = Math.exp(-Math.pow((nx - 0.72) / 0.18, 2)) * 96;
-      const swell3 = Math.exp(-Math.pow((nx - 0.96) / 0.16, 2)) * 145;
-      const ripple = (fbm2D(nx * 7.5 + 2.1, 1.4, 2) - 0.5) * 20;
-      const base = lerp(h + 24, 882, smoothRise);
-      return base - (swell1 + swell2 + swell3) * smoothRise + ripple * smoothRise;
+      const swell1 = Math.exp(-Math.pow((nx - 0.30) / 0.12, 2)) * 76;
+      const swell2 = Math.exp(-Math.pow((nx - 0.52) / 0.13, 2)) * 92;
+      const swell3 = Math.exp(-Math.pow((nx - 0.72) / 0.12, 2)) * 116;
+      const swell4 = Math.exp(-Math.pow((nx - 0.94) / 0.14, 2)) * 142;
+      const ripple = (fbm2D(nx * 10.5 + 2.1, 1.4, 2) - 0.5) * 20;
+      const base = lerp(h + 24, 884, smoothRise);
+      return base - (swell1 + swell2 + swell3 + swell4) * smoothRise + ripple * smoothRise;
     }
 
     resize() {}
@@ -94,26 +100,26 @@
         wetEdge: 'rgba(116, 150, 184, 0.22)',
         mistAlpha: 0.32,
         profile: (nx) => {
-          if (nx < 0.08) return 745;
-          const t = (nx - 0.08) / 0.92;
-          return 720 - Math.sin(t * Math.PI * 1.05) * 215 - Math.sin(t * Math.PI * 2.6 + 0.5) * 58 - t * 140;
+          if (nx < 0.06) return 745;
+          const t = (nx - 0.06) / 0.94;
+          return 722 - Math.sin(t * Math.PI * 0.95) * 185 - Math.sin(t * Math.PI * 3.2 + 0.4) * 56 - t * 265;
         },
       });
 
       this.bakeMountainLayer(this.midMountainCache, {
         seed: 8.7,
-        topY: 400,
-        noiseFreq: 6.2,
-        noiseAmp: 26,
+        topY: 340,
+        noiseFreq: 7.4,
+        noiseAmp: 28,
         topColor: 'rgba(102, 152, 150, 0.80)',
         midColor: 'rgba(138, 184, 168, 0.74)',
         botColor: 'rgba(206, 226, 208, 0.44)',
         wetEdge: 'rgba(84, 132, 128, 0.24)',
         mistAlpha: 0.42,
         profile: (nx) => {
-          if (nx < 0.14) return 755;
-          const t = (nx - 0.14) / 0.86;
-          return 735 - Math.sin(t * Math.PI * 1.25) * 145 - Math.cos(t * Math.PI * 3.1) * 32 - t * 125;
+          if (nx < 0.10) return 755;
+          const t = (nx - 0.10) / 0.90;
+          return 738 - Math.sin(t * Math.PI * 1.05) * 135 - Math.cos(t * Math.PI * 3.8) * 34 - t * 240;
         },
       });
 
@@ -200,7 +206,7 @@
     bakeLayeredHills() {
       const w = this.w;
       const h = this.h;
-      const seaY = this.sim.getSeaY();
+      const seaY = this.sim.getBaseSeaY();
       const lm = this.sim.config.landmarks;
 
       this.hillCache.width = w;
@@ -324,10 +330,10 @@
         ctx.stroke();
       }
 
-      // 干笔顺坡水彩草纹
+      // 干笔顺坡水彩草纹（集中于草坡与林缘 x <= 3050）
       ctx.lineWidth = 1.3;
       for (let i = 0; i < 240; i++) {
-        const gx = 720 + hash1(i * 19.1) * (w - 740);
+        const gx = 720 + hash1(i * 19.1) * 2320;
         const topY = this.sim.getGroundY(gx);
         const gy = lerp(topY + 8, h - 18, hash1(i * 29.3));
         const isLight = gy - topY < 46 || hash1(i * 11.7) > 0.68;
@@ -338,7 +344,236 @@
         ctx.quadraticCurveTo(gx + len * 0.5, gy - 2.6, gx + len, gy + 1.4);
         ctx.stroke();
       }
-      ctx.restore(); // <--- 结束主草坡裁剪！以下所有元素均跨越草沙边界，绝不被硬切！
+
+      // ---- B2) 东扩高寒花岗岩山脊、天池岩盆与双峰（多层手绘水彩湿画晕染，彻底告别硬几何块与椭圆贴片） ----
+      const rockWarmDab = Art.createWatercolorDabStamp([218, 210, 194], 31.1, 0.14);
+      const rockMidDab = Art.createWatercolorDabStamp([152, 164, 178], 37.7, 0.16);
+      const rockShadowDab = Art.createWatercolorDabStamp([92, 108, 138], 43.3, 0.18);
+      const alpineMossDab = Art.createWatercolorDabStamp([104, 142, 96], 49.9, 0.16);
+      const subalpineSageDab = Art.createWatercolorDabStamp([134, 168, 102], 55.1, 0.14);
+      const screeOchreDab = Art.createWatercolorDabStamp([184, 174, 146], 61.7, 0.14);
+
+      // 有机地质岩线边界（随高度和分形噪声自然蜿蜒，上坡岩石更早显露，谷底绿草更深入山脚）
+      const getAlpineEdgeX = (y) => {
+        const t = clamp((y - 420) / (h - 420), 0, 1);
+        const diag = lerp(2760, 3140, Math.pow(t, 0.92));
+        const strata = (fbm2D(4.2, t * 5.6 + 1.8, 3) - 0.5) * 140;
+        return diag + strata;
+      };
+
+      // 1) 超宽柔和水彩底色渐晕（x = 2580 -> 3460 跨越 880px 柔和渗入，绝无竖向接缝！）
+      const alpineBaseGrad = ctx.createLinearGradient(2580, 420, 3480, 620);
+      alpineBaseGrad.addColorStop(0, 'rgba(136, 152, 144, 0)');
+      alpineBaseGrad.addColorStop(0.28, 'rgba(142, 156, 152, 0.34)');
+      alpineBaseGrad.addColorStop(0.62, 'rgba(154, 164, 174, 0.82)');
+      alpineBaseGrad.addColorStop(1, '#9ba6b4');
+      ctx.fillStyle = alpineBaseGrad;
+      ctx.fillRect(2560, 140, w - 2550, h - 120);
+
+      // 2) 东侧高寒山体自然纵向青灰深岩层底色（沿着有机岩线向右渐显）
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(getAlpineEdgeX(h + 20) + 220, h + 20);
+      for (let y = h + 20; y >= 360; y -= 18) {
+        ctx.lineTo(getAlpineEdgeX(y) + 95, y);
+      }
+      ctx.lineTo(w + 10, 140);
+      ctx.lineTo(w + 10, h + 20);
+      ctx.closePath();
+      const rockDepthGrad = ctx.createLinearGradient(2960, 220, 4120, h);
+      rockDepthGrad.addColorStop(0, 'rgba(174, 182, 192, 0.20)');
+      rockDepthGrad.addColorStop(0.45, 'rgba(118, 132, 150, 0.42)');
+      rockDepthGrad.addColorStop(1, 'rgba(66, 82, 104, 0.68)');
+      ctx.fillStyle = rockDepthGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // 3) 核心：草坡 ↔ 雪山岩石【多层湿画水彩笔触晕染带】（~145 笔交错不规则水彩图章，像真水彩纸一样湿边互渗！）
+      ctx.save();
+      for (let i = 0; i < 145; i++) {
+        const py = lerp(425, h + 10, hash1(i * 11.3 + 0.7));
+        const edgeX = getAlpineEdgeX(py);
+        // 在有机岩线左右 ±280px 宽带内自由撒落水彩笔触
+        const spread = (hash1(i * 17.9 + 2.1) - 0.5) * 560;
+        const px = edgeX + spread;
+        const groundTop = this.sim.getGroundY(clamp(px, 0, w));
+        if (py < groundTop - 16) continue;
+
+        const normPos = clamp((spread + 280) / 560, 0, 1); // 0=偏西草坡侧, 1=偏东岩山侧
+        const szW = 68 + hash1(i * 7.3) * 92;
+        const szH = szW * (0.58 + hash1(i * 13.7) * 0.28);
+
+        let stamp;
+        if (normPos < 0.28) {
+          stamp = i % 3 === 0 ? subalpineSageDab : i % 3 === 1 ? grassMidDab : alpineMossDab;
+        } else if (normPos < 0.54) {
+          stamp = i % 4 === 0 ? screeOchreDab : i % 4 === 1 ? alpineMossDab : i % 4 === 2 ? subalpineSageDab : rockWarmDab;
+        } else if (normPos < 0.78) {
+          stamp = i % 3 === 0 ? rockWarmDab : i % 3 === 1 ? screeOchreDab : rockMidDab;
+        } else {
+          stamp = i % 3 === 0 ? rockMidDab : i % 3 === 1 ? rockWarmDab : rockShadowDab;
+        }
+
+        // 中间地带略高透明度，两侧轻柔淡出
+        const bell = Math.sin(normPos * Math.PI);
+        ctx.globalAlpha = (0.20 + bell * 0.34) * (0.75 + hash1(i * 23.1) * 0.35);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(-0.22 + (hash1(i * 5.9) - 0.5) * 0.36);
+        ctx.drawImage(stamp, -szW * 0.5, -szH * 0.5, szW, szH);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1.0;
+
+      // 4) 东侧高寒双峰与天池盆地的【水彩笔触光影塑形】（以柔和斜向水彩笔触簇取代硬边缘几何多边形！）
+      // 4a) 西坡向阳暖花岗岩日光笔触晕染（围绕垭口 3040..3240、主峰西坡 3620..3940、东峰西坡 4030..4120）
+      const sunlitZones = [
+        { x0: 2940, x1: 3230, yOffMin: 4, yOffMax: 155, count: 24, alpha: 0.42 },
+        { x0: 3580, x1: 3945, yOffMin: 4, yOffMax: 240, count: 36, alpha: 0.48 },
+        { x0: 4015, x1: 4125, yOffMin: 4, yOffMax: 190, count: 16, alpha: 0.44 },
+      ];
+      for (let z = 0; z < sunlitZones.length; z++) {
+        const zn = sunlitZones[z];
+        for (let i = 0; i < zn.count; i++) {
+          const px = lerp(zn.x0, zn.x1, hash1(z * 97 + i * 7.1));
+          const gy = this.sim.getGroundY(px);
+          const py = gy + lerp(zn.yOffMin, zn.yOffMax, Math.pow(hash1(z * 53 + i * 11.7), 0.85));
+          const szW = 62 + hash1(z * 31 + i * 19.3) * 86;
+          const szH = szW * 0.62;
+          ctx.globalAlpha = zn.alpha * (0.65 + hash1(i * 3.7) * 0.45);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(-0.42 + (hash1(i * 9.1) - 0.5) * 0.28);
+          ctx.drawImage(i % 4 === 0 ? screeOchreDab : rockWarmDab, -szW * 0.5, -szH * 0.5, szW, szH);
+          ctx.restore();
+        }
+      }
+
+      // 4b) 东坡背光冷靛水彩阴影笔触晕染（主峰东崖 3940..4055、东卫峰背崖 4118..4200、天池西坎下影 3200..3340）
+      const shadowZones = [
+        { x0: 3200, x1: 3350, yOffMin: 18, yOffMax: 145, count: 16, alpha: 0.34 },
+        { x0: 3940, x1: 4060, yOffMin: 10, yOffMax: 270, count: 24, alpha: 0.42 },
+        { x0: 4118, x1: 4205, yOffMin: 10, yOffMax: 280, count: 20, alpha: 0.44 },
+      ];
+      for (let z = 0; z < shadowZones.length; z++) {
+        const zn = shadowZones[z];
+        for (let i = 0; i < zn.count; i++) {
+          const px = lerp(zn.x0, zn.x1, hash1(z * 113 + i * 8.3));
+          const gy = this.sim.getGroundY(px);
+          const py = gy + lerp(zn.yOffMin, zn.yOffMax, hash1(z * 71 + i * 13.1));
+          const szW = 58 + hash1(z * 41 + i * 17.7) * 82;
+          const szH = szW * 0.68;
+          ctx.globalAlpha = zn.alpha * (0.62 + hash1(i * 4.3) * 0.45);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(0.32 + (hash1(i * 6.7) - 0.5) * 0.26);
+          ctx.drawImage(i % 3 === 0 ? rockMidDab : rockShadowDab, -szW * 0.5, -szH * 0.5, szW, szH);
+          ctx.restore();
+        }
+      }
+
+      // 4c) 柔和点缀的高山地衣与苔藓水彩笔触（彻底取代原先两个生硬的绿椭圆！）
+      const mossPatches = [
+        { cx: 3060, cy: 520, rx: 145, ry: 55, count: 16 },
+        { cx: 3640, cy: 465, rx: 95,  ry: 42, count: 12 },
+        { cx: 3320, cy: 565, rx: 120, ry: 48, count: 10 },
+      ];
+      for (let m = 0; m < mossPatches.length; m++) {
+        const mp = mossPatches[m];
+        for (let i = 0; i < mp.count; i++) {
+          const ang = hash1(m * 89 + i * 7.9) * Math.PI * 2;
+          const dist = Math.pow(hash1(m * 47 + i * 13.3), 0.65);
+          const px = mp.cx + Math.cos(ang) * mp.rx * dist;
+          const py = mp.cy + Math.sin(ang) * mp.ry * dist;
+          const sz = 36 + hash1(m * 29 + i * 5.3) * 44;
+          ctx.globalAlpha = 0.24 + (1 - dist) * 0.24;
+          ctx.drawImage(i % 2 === 0 ? alpineMossDab : subalpineSageDab, px - sz * 0.5, py - sz * 0.38, sz, sz * 0.74);
+        }
+      }
+      ctx.globalAlpha = 1.0;
+
+      // 5) 顺岩层走向的细腻干笔水彩石纹 + 克制钢笔岩棱细线
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 1.15;
+      for (let i = 0; i < 95; i++) {
+        const rx = 2760 + hash1(i * 19.7) * 1410;
+        const topY = this.sim.getGroundY(rx);
+        const ry = lerp(topY + 12, h - 22, hash1(i * 29.1));
+        const len = 14 + hash1(i * 7.7) * 26;
+        const isHi = hash1(i * 11.3) > 0.58;
+        ctx.strokeStyle = isHi ? 'rgba(244, 240, 228, 0.24)' : 'rgba(62, 76, 98, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.quadraticCurveTo(rx + len * 0.5, ry - 4.5, rx + len, ry - 7.5);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(64, 72, 92, 0.30)';
+      ctx.lineWidth = 1.15;
+      const cragLines = [
+        [3932, 194, 3956, 395],
+        [3932, 194, 3790, 355],
+        [4115, 214, 4122, 410],
+        [3740, 342, 3685, 495],
+        [3140, 452, 3045, 575],
+      ];
+      for (let i = 0; i < cragLines.length; i++) {
+        const [x1, y1, x2, y2] = cragLines[i];
+        Art.drawInkLine(ctx, x1, y1, x2, y2, 0.95, 700 + i * 11);
+      }
+
+      // 6) 草岩过渡带散落的手绘青苔碎岩块与山坡草丛（自然衔接森林绿坡与高山乱石坡！）
+      const screeRocks = [
+        [2710, 566, 15, 7.5], [2768, 612, 18, 9.0], [2824, 542, 14, 7.0],
+        [2858, 648, 21, 10.5], [2906, 584, 16, 8.0], [2952, 526, 15, 7.5],
+        [2984, 672, 22, 11.0], [3038, 618, 18, 9.0], [3094, 548, 16, 8.2],
+        [3142, 658, 20, 9.8], [3202, 594, 17, 8.5], [3268, 528, 15, 7.5],
+      ];
+      for (let i = 0; i < screeRocks.length; i++) {
+        const [rx, ry, rw, rh] = screeRocks[i];
+        if (ry < this.sim.getGroundY(rx) + 6) continue;
+        // 柔和贴地青影
+        ctx.fillStyle = 'rgba(46, 70, 62, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(rx + 2, ry + rh * 0.48, rw * 1.05, rh * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 手绘石块
+        const rg = ctx.createLinearGradient(rx - rw, ry - rh, rx + rw, ry + rh);
+        rg.addColorStop(0, '#dcd5c6');
+        rg.addColorStop(0.6, '#b4b2ac');
+        rg.addColorStop(1, '#848b98');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(rx - rw, ry + rh * 0.2);
+        ctx.lineTo(rx - rw * 0.68, ry - rh * 0.72);
+        ctx.lineTo(rx + rw * 0.24, ry - rh * 0.92);
+        ctx.lineTo(rx + rw * 0.96, ry + rh * 0.14);
+        ctx.lineTo(rx + rw * 0.42, ry + rh * 0.65);
+        ctx.lineTo(rx - rw * 0.56, ry + rh * 0.58);
+        ctx.closePath();
+        ctx.fill();
+        // 顶部柔和青苔
+        ctx.fillStyle = 'rgba(116, 156, 88, 0.68)';
+        ctx.beginPath();
+        ctx.ellipse(rx - rw * 0.16, ry - rh * 0.58, rw * 0.48, rh * 0.30, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(72, 66, 60, 0.36)';
+        ctx.lineWidth = 0.95;
+        ctx.stroke();
+
+        // 石旁冒出的两三笔高山野草
+        ctx.strokeStyle = 'rgba(92, 134, 76, 0.58)';
+        ctx.lineWidth = 1.2;
+        for (let b = -1; b <= 1; b++) {
+          ctx.beginPath();
+          ctx.moveTo(rx - rw * 0.7 + b * 2.5, ry + rh * 0.45);
+          ctx.quadraticCurveTo(rx - rw * 0.7 + b * 4.5, ry - 2, rx - rw * 0.7 + b * 6, ry - 6 - Math.abs(b) * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      ctx.restore(); // <--- 结束主草坡+高山裁剪！以下所有元素均跨越草沙边界，绝不被硬切！
 
       // ---- C) 水彩羽化草沙过渡带（多层黄绿/橄榄/干沙笔触图章交错晕染，彻底抹去草沙交界硬线！） ----
       ctx.save();
@@ -381,66 +616,51 @@
       }
       ctx.restore();
 
-      // ---- D) 统一地形轮廓剪裁内的渐宽山溪与入海河口（上游严丝合缝藏于山脊线内绝不穿模，下游畅通穿沙入海！） ----
+      // ---- D) 烘焙凹槽砂石河床与裸露鹅卵石（动态水位水体交由 sceneryRenderer 实时按 creekLevel 绘制！） ----
       const bridgeBaseY = this.sim.getGroundY(lm.bridgeX);
       const creekPts = [
-        { x: lm.bridgeX + 26, y: this.sim.getGroundY(lm.bridgeX + 26) + 2 }, // 紧贴山脊内侧源头弯道（绝不探出山顶！）
+        { x: lm.bridgeX + 26, y: this.sim.getGroundY(lm.bridgeX + 26) + 2 },
         { x: lm.bridgeX + 12, y: bridgeBaseY + 10 },
         { x: lm.bridgeX,      y: bridgeBaseY + 24 },
         { x: lm.bridgeX - 54, y: bridgeBaseY + 52 },
         { x: 830,             y: 774 },
-        { x: 725,             y: 786 }, // 自然穿过草沙交界
-        { x: 648,             y: 798 }, // 切穿暖沙滩
-        { x: 586,             y: 808 }, // 汇入海湾浅滩浪花！
+        { x: 725,             y: 786 },
+        { x: 648,             y: 798 },
+        { x: 586,             y: 808 },
       ];
       this.creekPts = creekPts;
       this.estuaryMouth = { x: 598, y: 806 };
+      this.creekWaterDab = creekWaterDab;
+      this.beachTopPts = beachTopPts.filter((p) => p.x <= 716);
+      this.mainPts = mainPts;
 
-      // 构造覆盖“海面 + 沙滩 + 草坡”的统一地形外轮廓剪裁：左通大海，上严锁坡脊！
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(0, h + 40);
-      ctx.lineTo(0, seaY - 2);
-      ctx.lineTo(626, seaY - 2);
-      Art.traceOrganicRidge(ctx, beachTopPts.filter((p) => p.x <= 716), false);
-      Art.traceOrganicRidge(ctx, mainPts, false);
-      ctx.lineTo(w + 10, h + 40);
-      ctx.closePath();
-      ctx.clip();
+      this.applyUnifiedTerrainClip(ctx);
 
-      // 辅助：沿溪流中心点列构建【上游窄 -> 下游宽】的自然透视渐宽多边形，彻底消灭圆头香肠穿模！
-      const drawTaperedChannel = (pts, widths, fillStyle) => {
-        const leftSide = [];
-        const rightSide = [];
-        for (let i = 0; i < pts.length; i++) {
-          const prev = pts[Math.max(0, i - 1)];
-          const next = pts[Math.min(pts.length - 1, i + 1)];
-          const dx = next.x - prev.x;
-          const dy = next.y - prev.y;
-          const len = Math.hypot(dx, dy) || 1;
-          const nx = -dy / len;
-          const ny = dx / len;
-          const hw = widths[i] * 0.5;
-          leftSide.push({ x: pts[i].x + nx * hw, y: pts[i].y + ny * hw });
-          rightSide.push({ x: pts[i].x - nx * hw, y: pts[i].y - ny * hw });
-        }
-        ctx.fillStyle = fillStyle;
-        ctx.beginPath();
-        Art.traceOrganicRidge(ctx, leftSide, true);
-        const revRight = rightSide.slice().reverse();
-        Art.traceOrganicRidge(ctx, revRight, false);
-        ctx.closePath();
-        ctx.fill();
-      };
-
-      // 1) 上游草坡段渐宽凹岸湿影（从坡脊 10px 渐宽至 32px）
+      // 1) 上游草坡段渐宽凹岸湿影
       const grassCreekPts = creekPts.slice(0, 6);
-      drawTaperedChannel(grassCreekPts, [11, 18, 28, 32, 34, 30], 'rgba(48, 86, 62, 0.34)');
+      this.drawTaperedChannel(ctx, grassCreekPts, [11, 18, 28, 32, 34, 30], 'rgba(48, 86, 62, 0.34)');
 
-      // 2) 全程渐宽暖砂卵石河床（从坡脊 8px 渐宽至沙滩入海口 30px）
-      drawTaperedChannel(creekPts, [8, 14, 21, 24, 25, 25, 28, 36], 'rgba(188, 166, 126, 0.80)');
+      // 2) 全程渐宽暖砂卵石河床（枯水时优雅显露！）
+      this.drawTaperedChannel(ctx, creekPts, [8, 14, 21, 24, 25, 25, 28, 36], 'rgba(188, 166, 126, 0.84)');
 
-      // 3) 沙滩入海口的喇叭形湿沙冲刷滩涂
+      // 3) 河床底部圆润小卵石（水位下降时逐渐露出水面，成为最直观的旱涝视觉指示）
+      const bedPebbles = [
+        [934, 756, 4.2, 2.3], [898, 764, 3.8, 2.2], [860, 770, 4.6, 2.5],
+        [814, 776, 3.6, 2.1], [776, 780, 4.4, 2.4], [742, 785, 3.8, 2.2],
+        [696, 792, 4.2, 2.3], [662, 797, 3.5, 2.0],
+        [720, 770, 5.5, 3.2], [706, 774, 4.2, 2.5], [716, 800, 6.0, 3.4],
+        [684, 806, 4.8, 2.8], [666, 782, 4.5, 2.4],
+      ];
+      for (let i = 0; i < bedPebbles.length; i++) {
+        const [px, py, rx, ry] = bedPebbles[i];
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(154, 144, 128, 0.80)' : 'rgba(196, 186, 166, 0.78)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4) 沙滩入海口的喇叭形湿沙冲刷滩涂
       const mouthX = 612;
       const mouthY = 804;
       const deltaSandGrad = ctx.createRadialGradient(mouthX, mouthY, 8, mouthX - 10, mouthY + 4, 62);
@@ -452,34 +672,7 @@
       ctx.ellipse(mouthX - 6, mouthY + 2, 62, 28, -0.14, 0, Math.PI * 2);
       ctx.fill();
 
-      // 4) 清透水彩溪水主河道（上游细窄 5px -> 穿桥 14px -> 入海 24px 柔化渐隐）
-      const creekGrad = ctx.createLinearGradient(creekPts[0].x, creekPts[0].y, creekPts[7].x, creekPts[7].y);
-      creekGrad.addColorStop(0, '#96dce0');
-      creekGrad.addColorStop(0.45, '#66becb');
-      creekGrad.addColorStop(0.84, '#52b2c4');
-      creekGrad.addColorStop(1, 'rgba(78, 174, 194, 0.22)');
-      drawTaperedChannel(creekPts, [5, 9.5, 14, 15.5, 16.5, 17, 19, 25], creekGrad);
-
-      // 5) 喇叭形透明水彩入海口羽流
-      ctx.globalAlpha = 0.76;
-      ctx.drawImage(creekWaterDab, 566, 774, 96, 56);
-      ctx.globalAlpha = 0.50;
-      ctx.drawImage(creekWaterDab, 540, 770, 88, 66);
-      ctx.globalAlpha = 1.0;
-
-      // 6) 溪口两岸与源头弯道零星清透卵石
-      ctx.fillStyle = 'rgba(154, 146, 132, 0.78)';
-      const mouthPebbles = [
-        [720, 770, 5.5, 3.2], [706, 774, 4.2, 2.5], [716, 800, 6.0, 3.4],
-        [684, 806, 4.8, 2.8], [666, 782, 4.5, 2.4],
-      ];
-      for (let i = 0; i < mouthPebbles.length; i++) {
-        const [px, py, rx, ry] = mouthPebbles[i];
-        ctx.beginPath();
-        ctx.ellipse(px, py, rx, ry, 0.15, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore(); // 结束统一地形剪裁
+      ctx.restore();
 
       // ---- E) 乡间小径（左段平滑弯下直抵木栈码头入口，右段接石桥通向村落与风车） ----
       const bLeftX = lm.bridgeX - 38;
@@ -562,6 +755,22 @@
         'rgba(186, 218, 122, 0.36)',
         2.0
       );
+
+      // 前景草丘东段（x > 2680）轻染一层清透冷翠松岚水彩，与背景雪山岩坡和谐呼应
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(720, h + 40);
+      Art.traceOrganicRidge(ctx, knollPts, false);
+      ctx.lineTo(w + 10, h + 40);
+      ctx.closePath();
+      ctx.clip();
+      const eastKnollWash = ctx.createLinearGradient(2680, 0, 3950, 0);
+      eastKnollWash.addColorStop(0, 'rgba(66, 108, 102, 0)');
+      eastKnollWash.addColorStop(0.55, 'rgba(74, 114, 112, 0.38)');
+      eastKnollWash.addColorStop(1, 'rgba(72, 102, 116, 0.58)');
+      ctx.fillStyle = eastKnollWash;
+      ctx.fillRect(2680, 680, w - 2670, h - 660);
+      ctx.restore();
       ctx.restore();
 
       // ---- G) 水彩海湾礁石（避开入海口河道与码头路径，错落点缀在岸边） ----
@@ -575,6 +784,49 @@
       Art.traceOrganicRidge(ctx, mainPts, true);
       ctx.stroke();
       ctx.restore();
+    }
+
+    /** 统一地形外轮廓剪裁：左通大海、上严锁沙滩与草坡脊线，确保动态山溪上游 100% 不穿模 */
+    applyUnifiedTerrainClip(ctx) {
+      const seaY = this.sim.getBaseSeaY();
+      ctx.beginPath();
+      ctx.moveTo(0, this.h + 40);
+      ctx.lineTo(0, seaY - 2);
+      ctx.lineTo(626, seaY - 2);
+      if (this.beachTopPts && this.beachTopPts.length > 1) {
+        Art.traceOrganicRidge(ctx, this.beachTopPts, false);
+      }
+      if (this.mainPts && this.mainPts.length > 1) {
+        Art.traceOrganicRidge(ctx, this.mainPts, false);
+      }
+      ctx.lineTo(this.w + 10, this.h + 40);
+      ctx.closePath();
+      ctx.clip();
+    }
+
+    /** 沿中心点列绘制透视渐宽多边形通道（供静态河床与动态涨落溪水共用） */
+    drawTaperedChannel(ctx, pts, widths, fillStyle) {
+      const leftSide = [];
+      const rightSide = [];
+      for (let i = 0; i < pts.length; i++) {
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = next.x - prev.x;
+        const dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const hw = widths[i] * 0.5;
+        leftSide.push({ x: pts[i].x + nx * hw, y: pts[i].y + ny * hw });
+        rightSide.push({ x: pts[i].x - nx * hw, y: pts[i].y - ny * hw });
+      }
+      ctx.fillStyle = fillStyle;
+      ctx.beginPath();
+      Art.traceOrganicRidge(ctx, leftSide, true);
+      const revRight = rightSide.slice().reverse();
+      Art.traceOrganicRidge(ctx, revRight, false);
+      ctx.closePath();
+      ctx.fill();
     }
 
     /** 清透手绘切面水彩礁石（明暗分面干净利落 + 暖棕细墨线 + 清新青苔帽，彻底告别脏灰晕团） */
@@ -654,23 +906,56 @@
     renderSkyScreen(ctx, viewW, viewH) {
       const t = this.sim.temperature;
       const storm = clamp(this.sim.rainAudioLevel * 0.52, 0, 0.48);
+      const df = this.sim.duskFactor;
+      const nf = this.sim.nightFactor;
 
-      const topR = lerp(lerp(66, 74, t), 72, storm) | 0;
-      const topG = lerp(lerp(122, 152, t), 94, storm) | 0;
-      const topB = lerp(lerp(182, 212, t), 124, storm) | 0;
+      // 白昼基色
+      let topR = lerp(lerp(66, 74, t), 72, storm);
+      let topG = lerp(lerp(122, 152, t), 94, storm);
+      let topB = lerp(lerp(182, 212, t), 124, storm);
 
-      const midR = lerp(lerp(136, 148, t), 124, storm) | 0;
-      const midG = lerp(lerp(186, 206, t), 146, storm) | 0;
-      const midB = lerp(lerp(222, 226, t), 168, storm) | 0;
+      let midR = lerp(lerp(136, 148, t), 124, storm);
+      let midG = lerp(lerp(186, 206, t), 146, storm);
+      let midB = lerp(lerp(222, 226, t), 168, storm);
 
-      const botR = lerp(lerp(224, 254, t), 186, storm) | 0;
-      const botG = lerp(lerp(236, 242, t), 198, storm) | 0;
-      const botB = lerp(lerp(244, 212, t), 208, storm) | 0;
+      let botR = lerp(lerp(224, 254, t), 186, storm);
+      let botG = lerp(lerp(236, 242, t), 198, storm);
+      let botB = lerp(lerp(244, 212, t), 208, storm);
 
-      const grad = ctx.createLinearGradient(0, 0, 0, viewH * 0.85);
-      grad.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
-      grad.addColorStop(0.44, `rgb(${midR}, ${midG}, ${midB})`);
-      grad.addColorStop(1, `rgb(${botR}, ${botG}, ${botB})`);
+      // 叠入黄昏/破晓火烧云渐变（紫蓝天顶 -> 绯红珊瑚天腰 -> 暖金地平线）
+      if (df > 0.01) {
+        topR = lerp(topR, 82, df * 0.88);
+        topG = lerp(topG, 74, df * 0.88);
+        topB = lerp(topB, 134, df * 0.88);
+
+        midR = lerp(midR, 228, df * 0.90);
+        midG = lerp(midG, 132, df * 0.90);
+        midB = lerp(midB, 118, df * 0.90);
+
+        botR = lerp(botR, 255, df * 0.94);
+        botG = lerp(botG, 198, df * 0.94);
+        botB = lerp(botB, 128, df * 0.94);
+      }
+
+      // 叠入静谧靛蓝星夜（深海蓝天顶 -> 靛紫天腰 -> 雾青地平线）
+      if (nf > 0.01) {
+        topR = lerp(topR, 18, nf);
+        topG = lerp(topG, 28, nf);
+        topB = lerp(topB, 64, nf);
+
+        midR = lerp(midR, 34, nf);
+        midG = lerp(midG, 52, nf);
+        midB = lerp(midB, 98, nf);
+
+        botR = lerp(botR, 58, nf);
+        botG = lerp(botG, 78, nf);
+        botB = lerp(botB, 124, nf);
+      }
+
+      const grad = ctx.createLinearGradient(0, 0, 0, viewH * 0.86);
+      grad.addColorStop(0, `rgb(${topR | 0}, ${topG | 0}, ${topB | 0})`);
+      grad.addColorStop(0.46, `rgb(${midR | 0}, ${midG | 0}, ${midB | 0})`);
+      grad.addColorStop(1, `rgb(${botR | 0}, ${botG | 0}, ${botB | 0})`);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, viewW, viewH);
     }
@@ -698,15 +983,20 @@
 
     renderSun(ctx) {
       const s = this.sim.sun;
-      const t = this.sim.time;
-      ctx.save();
+      const vis = 1 - smoothstep(0.35, 0.85, this.sim.nightFactor);
+      if (vis < 0.02 || s.y > 760) return;
 
-      const glowR = s.r * (s.grabbed ? 5.6 : 4.6);
+      const t = this.sim.time;
+      const df = this.sim.duskFactor;
+      ctx.save();
+      ctx.globalAlpha = vis;
+
+      const glowR = s.r * (s.grabbed ? 5.8 : 4.8) * (1 + df * 0.25);
       const grad = ctx.createRadialGradient(s.x, s.y, s.r * 0.2, s.x, s.y, glowR);
-      grad.addColorStop(0, 'rgba(255, 250, 222, 0.94)');
-      grad.addColorStop(0.24, 'rgba(255, 226, 152, 0.44)');
-      grad.addColorStop(0.56, 'rgba(255, 212, 138, 0.14)');
-      grad.addColorStop(1, 'rgba(255, 212, 138, 0)');
+      grad.addColorStop(0, df > 0.3 ? 'rgba(255, 224, 168, 0.96)' : 'rgba(255, 250, 222, 0.94)');
+      grad.addColorStop(0.26, df > 0.3 ? 'rgba(255, 146, 94, 0.52)' : 'rgba(255, 226, 152, 0.44)');
+      grad.addColorStop(0.58, df > 0.3 ? 'rgba(246, 114, 96, 0.18)' : 'rgba(255, 212, 138, 0.14)');
+      grad.addColorStop(1, 'rgba(255, 164, 110, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(s.x, s.y, glowR, 0, Math.PI * 2);
@@ -714,7 +1004,7 @@
 
       ctx.translate(s.x, s.y);
       ctx.rotate(t * 0.06);
-      ctx.strokeStyle = 'rgba(255, 246, 206, 0.28)';
+      ctx.strokeStyle = df > 0.3 ? 'rgba(255, 208, 148, 0.32)' : 'rgba(255, 246, 206, 0.28)';
       ctx.lineWidth = 2.6;
       ctx.lineCap = 'round';
       for (let i = 0; i < 12; i++) {
@@ -728,9 +1018,9 @@
       }
 
       const core = ctx.createRadialGradient(-s.r * 0.18, -s.r * 0.18, 2, 0, 0, s.r);
-      core.addColorStop(0, '#fffef6');
-      core.addColorStop(0.75, '#fff3c6');
-      core.addColorStop(1, '#f7d688');
+      core.addColorStop(0, df > 0.3 ? '#fff6d8' : '#fffef6');
+      core.addColorStop(0.72, df > 0.3 ? '#ffb86e' : '#fff3c6');
+      core.addColorStop(1, df > 0.3 ? '#eb744c' : '#f7d688');
       ctx.fillStyle = core;
       ctx.beginPath();
       ctx.arc(0, 0, s.r * (s.grabbed ? 1.08 : 1.0), 0, Math.PI * 2);
@@ -761,12 +1051,27 @@
       const t = this.sim.time;
       const waveAmp = 2.0 + clamp(Math.abs(this.sim.wind) * 0.022, 0, 6.2);
 
-      // 1) 澄澈碧海铺底
+      const df = this.sim.duskFactor;
+      const nf = this.sim.nightFactor;
+      // 潮汐引起的滩涂水岸水平位移：涨潮(tideOffset<0)水面漫向右侧沙滩，退潮(>0)向左退去露出贝壳！
+      const tideShoreShift = -this.sim.tideOffset * 1.95;
+
+      // 1) 随昼夜与潮汐动态呼吸的碧海（晴日松石蓝 / 黄昏琥珀青 / 星夜深海靛）
+      const s0r = lerp(lerp(124, 214, df * 0.65), 42, nf) | 0;
+      const s0g = lerp(lerp(209, 152, df * 0.65), 74, nf) | 0;
+      const s0b = lerp(lerp(214, 146, df * 0.65), 118, nf) | 0;
+      const s1r = lerp(lerp(78, 108, df * 0.5), 28, nf) | 0;
+      const s1g = lerp(lerp(174, 128, df * 0.5), 54, nf) | 0;
+      const s1b = lerp(lerp(194, 144, df * 0.5), 96, nf) | 0;
+      const s2r = lerp(49, 18, nf) | 0;
+      const s2g = lerp(126, 36, nf) | 0;
+      const s2b = lerp(160, 74, nf) | 0;
+
       const seaGrad = ctx.createLinearGradient(0, seaY, 0, h);
-      seaGrad.addColorStop(0, '#7cd1d6');
-      seaGrad.addColorStop(0.24, '#4eaec2');
-      seaGrad.addColorStop(0.66, '#317ea0');
-      seaGrad.addColorStop(1, '#205778');
+      seaGrad.addColorStop(0, `rgb(${s0r}, ${s0g}, ${s0b})`);
+      seaGrad.addColorStop(0.28, `rgb(${s1r}, ${s1g}, ${s1b})`);
+      seaGrad.addColorStop(0.75, `rgb(${s2r}, ${s2g}, ${s2b})`);
+      seaGrad.addColorStop(1, `rgb(${(s2r * 0.72) | 0}, ${(s2g * 0.72) | 0}, ${(s2b * 0.82) | 0})`);
       ctx.fillStyle = seaGrad;
 
       ctx.beginPath();
@@ -783,30 +1088,32 @@
       // 2) 贴上烘焙好的沙滩、羽化草沙带、完整入海溪流与草丘
       ctx.drawImage(this.hillCache, 0, 0);
 
-      // 3) 沿真实湾弧水岸线的半透明翡翠浅水过渡层（柔化浸水沙滩与海面）
+      // 3) 实时潮汐覆水层（涨潮时轻柔漫上湿沙滩与木桩，退潮时收缩显露潮间带！）
       ctx.save();
-      const shallowGrad = ctx.createLinearGradient(460, seaY, 690, seaY + 30);
-      shallowGrad.addColorStop(0, 'rgba(72, 166, 188, 0.42)');
-      shallowGrad.addColorStop(0.58, 'rgba(132, 218, 216, 0.34)');
+      const shallowGrad = ctx.createLinearGradient(460, seaY, 690 + tideShoreShift, seaY + 30);
+      shallowGrad.addColorStop(0, nf > 0.4 ? 'rgba(34, 68, 108, 0.56)' : 'rgba(72, 166, 188, 0.46)');
+      shallowGrad.addColorStop(0.62, nf > 0.4 ? 'rgba(56, 98, 142, 0.42)' : 'rgba(132, 218, 216, 0.38)');
       shallowGrad.addColorStop(1, 'rgba(196, 238, 226, 0)');
       ctx.fillStyle = shallowGrad;
       ctx.beginPath();
       ctx.moveTo(440, h + 20);
       ctx.lineTo(440, seaY);
-      for (let y = seaY; y <= h + 20; y += 16) {
-        ctx.lineTo(this.getShorelineX(y) + 28, y);
+      for (let y = seaY; y <= h + 20; y += 14) {
+        ctx.lineTo(this.getShorelineX(y) + 26 + tideShoreShift, y);
       }
       ctx.closePath();
       ctx.fill();
 
-      // 4) 手绘海面波光与太阳碎金反光
+      // 4) 手绘海面波光、太阳碎金反光与星夜银白月光海道
       ctx.lineCap = 'round';
       for (let k = 0; k < 20; k++) {
         const y = seaY + 14 + k * ((h - seaY - 18) / 20);
-        const maxX = this.getShorelineX(y) - 48;
-        const x = ((hash1(k * 7.7) * maxX + t * (5.5 + (k % 3) * 2.8)) % Math.max(120, maxX));
+        const maxX = this.getShorelineX(y) - 48 + tideShoreShift;
+        const x = ((hash1(k * 7.7) * Math.max(120, maxX) + t * (5.5 + (k % 3) * 2.8)) % Math.max(120, maxX));
         const len = 22 + hash1(k * 3.9) * 36;
-        ctx.strokeStyle = k % 2 === 0 ? 'rgba(246, 254, 252, 0.30)' : 'rgba(26, 72, 98, 0.15)';
+        ctx.strokeStyle = k % 2 === 0
+          ? (nf > 0.45 ? 'rgba(196, 222, 255, 0.24)' : 'rgba(246, 254, 252, 0.30)')
+          : 'rgba(20, 52, 82, 0.16)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(x, y);
@@ -814,23 +1121,41 @@
         ctx.stroke();
       }
 
-      if (this.sim.sun.x < 920) {
+      if (nf < 0.65 && this.sim.sun.x < 960) {
         const rx = clamp(this.sim.sun.x, 80, 560);
+        const reflVis = 1 - nf * 1.4;
         for (let k = 0; k < 9; k++) {
           const y = seaY + 9 + k * 14;
-          const rw = (40 - k * 3.6) + Math.sin(t * 3.6 + k * 1.3) * 8;
-          ctx.fillStyle = `rgba(255, 244, 190, ${(0.45 - k * 0.04).toFixed(2)})`;
+          const rw = (42 - k * 3.6) + Math.sin(t * 3.6 + k * 1.3) * 8;
+          ctx.fillStyle = df > 0.25
+            ? `rgba(255, 198, 122, ${((0.52 - k * 0.045) * reflVis).toFixed(2)})`
+            : `rgba(255, 244, 190, ${((0.45 - k * 0.04) * reflVis).toFixed(2)})`;
           ctx.beginPath();
-          ctx.ellipse(rx + Math.sin(t * 2.0 + k) * 6, y, Math.max(6, rw), 2.2, 0, 0, Math.PI * 2);
+          ctx.ellipse(rx + Math.sin(t * 2.0 + k) * 6, y, Math.max(6, rw), 2.3, 0, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 5) 柔和分段蕾丝拍岸浪花（紧贴真实水岸线呼吸起伏，告别生硬白实线！）
-      const surfShift = Math.sin(t * 1.8) * 5.5;
+      // 星夜珍珠明月投射在海湾上的碎银波光！
+      if (nf > 0.22 && this.sim.moon.x < 1200) {
+        const mrx = clamp(this.sim.moon.x * 0.56, 70, 540);
+        const mVis = smoothstep(0.22, 0.72, nf);
+        for (let k = 0; k < 10; k++) {
+          const y = seaY + 8 + k * 15;
+          const rw = (38 - k * 3.1) + Math.sin(t * 2.8 + k * 1.4) * 7;
+          ctx.fillStyle = `rgba(228, 240, 255, ${((0.50 - k * 0.042) * mVis).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(mrx + Math.sin(t * 1.7 + k) * 6, y, Math.max(5, rw), 2.1, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 5) 随潮汐伸缩的柔和分段蕾丝拍岸浪花
+      const surfShift = Math.sin(t * 1.8) * 5.5 + tideShoreShift;
       const surfAlpha = 0.44 + 0.22 * (Math.sin(t * 1.8) * 0.5 + 0.5);
-      // 柔和宽羽化泡沫晕
-      ctx.strokeStyle = `rgba(250, 254, 252, ${(surfAlpha * 0.45).toFixed(3)})`;
+      ctx.strokeStyle = nf > 0.5
+        ? `rgba(196, 224, 248, ${(surfAlpha * 0.40).toFixed(3)})`
+        : `rgba(250, 254, 252, ${(surfAlpha * 0.45).toFixed(3)})`;
       ctx.lineWidth = 7.5;
       ctx.beginPath();
       for (let y = seaY + 2; y <= h + 8; y += 12) {
@@ -840,17 +1165,17 @@
       }
       ctx.stroke();
 
-      // 细碎断续白沫浪纹
-      ctx.strokeStyle = `rgba(255, 255, 253, ${(surfAlpha * 0.85).toFixed(3)})`;
+      ctx.strokeStyle = nf > 0.5
+        ? `rgba(226, 242, 255, ${(surfAlpha * 0.78).toFixed(3)})`
+        : `rgba(255, 255, 253, ${(surfAlpha * 0.85).toFixed(3)})`;
       ctx.lineWidth = 1.9;
       ctx.setLineDash([14, 10, 6, 12]);
       ctx.lineDashOffset = t * 6;
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // 退潮第二道极淡回浪涟漪
-      const backShift = Math.sin(t * 1.8 - 1.4) * 5.5 - 15;
-      ctx.strokeStyle = 'rgba(244, 253, 252, 0.28)';
+      const backShift = Math.sin(t * 1.8 - 1.4) * 5.5 - 15 + tideShoreShift;
+      ctx.strokeStyle = nf > 0.5 ? 'rgba(186, 214, 246, 0.26)' : 'rgba(244, 253, 252, 0.28)';
       ctx.lineWidth = 1.4;
       ctx.setLineDash([18, 16]);
       ctx.beginPath();
@@ -892,11 +1217,11 @@
       if (temp > 0.68) {
         const k = clamp((temp - 0.68) / 0.28, 0, 1);
         ctx.fillStyle = `rgba(226, 174, 78, ${(k * 0.24).toFixed(3)})`;
-        ctx.fillRect(640, 380, w - 630, h - 350);
+        ctx.fillRect(640, 150, w - 630, h - 130);
       } else if (temp < 0.34) {
         const k = clamp((0.34 - temp) / 0.22, 0, 1);
         ctx.fillStyle = `rgba(222, 240, 254, ${(k * 0.32).toFixed(3)})`;
-        ctx.fillRect(640, 380, w - 630, h - 350);
+        ctx.fillRect(640, 150, w - 630, h - 130);
       }
 
       const sunOffsetX = (w * 0.5 - this.sim.sun.x) * 0.14;
@@ -919,7 +1244,10 @@
 
     renderClouds(ctx) {
       const clouds = this.sim.clouds;
-      const sun = this.sim.sun;
+      const df = this.sim.duskFactor;
+      const nf = this.sim.nightFactor;
+      // 夜晚云朵自动改朝月亮受光！
+      const lightSrc = nf > 0.5 ? this.sim.moon : this.sim.sun;
       const st = this.cloudStamps;
 
       for (let i = 0; i < clouds.length; i++) {
@@ -927,8 +1255,8 @@
         const r = c.radius;
         const storm = clamp((c.moisture - 0.55) / 0.65, 0, 1);
 
-        const sdx = sun.x - c.x;
-        const sdy = sun.y - c.y;
+        const sdx = lightSrc.x - c.x;
+        const sdy = lightSrc.y - c.y;
         const sDist = Math.hypot(sdx, sdy) || 1;
         const lx = clamp(sdx / sDist, -1, 1);
         const ly = clamp(sdy / sDist, -1, 0.25);
@@ -937,10 +1265,11 @@
         ctx.translate(c.x, c.y);
         ctx.scale(c.squashX, c.squashY);
 
-        ctx.globalAlpha = 0.28 * (1 - storm * 0.45);
+        ctx.globalAlpha = 0.28 * (1 - storm * 0.45) * (1 - nf * 0.55);
         ctx.drawImage(st.mistHalo, -r * 1.55, -r * 1.05, r * 3.1, r * 2.1);
 
-        const shadowStamp = storm > 0.45 ? st.shadowStorm : st.shadowSunny;
+        // Pass 2: 云底阴影（白昼靛蓝 / 黄昏紫霞 / 星夜深蓝）
+        const shadowStamp = nf > 0.5 ? st.nightShadow : df > 0.45 ? st.duskViolet : storm > 0.45 ? st.shadowStorm : st.shadowSunny;
         ctx.globalAlpha = 0.86;
         for (let p = 0; p < c.puffs.length; p++) {
           const pf = c.puffs[p];
@@ -951,33 +1280,51 @@
           ctx.drawImage(shadowStamp, px - sz * 0.5, py - sz * 0.5, sz, sz);
         }
 
-        ctx.globalAlpha = lerp(0.92, 0.78, storm);
+        // Pass 3: 云腹过渡（黄昏时染上绝美火烧云珊瑚橘！）
+        const midStamp = nf > 0.55 ? st.nightShadow : st.midWarm;
+        ctx.globalAlpha = lerp(0.92, 0.78, storm) * (1 - df * 0.25);
         for (let p = 0; p < c.puffs.length; p++) {
           const pf = c.puffs[p];
           const sz = pf.r * r * 2.42;
           const px = pf.ox * r;
           const py = pf.oy * r + r * 0.04;
-          ctx.drawImage(st.midWarm, px - sz * 0.5, py - sz * 0.5, sz, sz);
+          ctx.drawImage(midStamp, px - sz * 0.5, py - sz * 0.5, sz, sz);
         }
 
-        ctx.globalAlpha = lerp(0.96, 0.62, storm);
+        // 黄昏火烧云专属珊瑚霞光渲染层
+        if (df > 0.08 && nf < 0.75) {
+          ctx.globalAlpha = df * (1 - nf * 0.8) * (0.86 - storm * 0.30);
+          for (let p = 0; p < c.puffs.length; p++) {
+            const pf = c.puffs[p];
+            const sz = pf.r * r * 2.38;
+            const px = pf.ox * r + lx * r * 0.06;
+            const py = pf.oy * r + r * 0.08;
+            ctx.drawImage(st.duskFlame, px - sz * 0.5, py - sz * 0.5, sz, sz);
+          }
+        }
+
+        // Pass 4: 云顶受光面（白昼奶油白 / 星夜银月白）
+        const topStamp = nf > 0.5 ? st.nightSilver : st.brightTop;
+        ctx.globalAlpha = lerp(0.96, 0.62, storm) * (nf > 0.5 ? 0.78 : (1 - df * 0.35));
         for (let p = 0; p < c.puffs.length; p++) {
           const pf = c.puffs[p];
           if (pf.tier === 0) continue;
           const sz = pf.r * r * 2.25;
           const px = pf.ox * r + lx * r * 0.11;
           const py = pf.oy * r + ly * r * 0.09 - r * 0.04;
-          ctx.drawImage(st.brightTop, px - sz * 0.5, py - sz * 0.5, sz, sz);
+          ctx.drawImage(topStamp, px - sz * 0.5, py - sz * 0.5, sz, sz);
         }
 
-        ctx.globalAlpha = 0.65 * (1 - storm * 0.65);
+        // Pass 5: 迎光云冠金边（黄昏时爆发炽烈火烧金边！）
+        const rimStamp = df > 0.25 && nf < 0.6 ? st.duskGold : nf > 0.5 ? st.nightSilver : st.rimGold;
+        ctx.globalAlpha = (df > 0.25 ? 0.85 : 0.65) * (1 - storm * 0.60);
         for (let p = 0; p < c.puffs.length; p++) {
           const pf = c.puffs[p];
           if (pf.tier < 2) continue;
-          const sz = pf.r * r * 1.72;
+          const sz = pf.r * r * 1.78;
           const px = pf.ox * r + lx * r * 0.17;
           const py = pf.oy * r + ly * r * 0.14 - r * 0.09;
-          ctx.drawImage(st.rimGold, px - sz * 0.5, py - sz * 0.5, sz, sz);
+          ctx.drawImage(rimStamp, px - sz * 0.5, py - sz * 0.5, sz, sz);
         }
 
         ctx.globalAlpha = 1.0;

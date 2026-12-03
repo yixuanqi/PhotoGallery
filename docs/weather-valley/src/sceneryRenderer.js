@@ -982,7 +982,8 @@
       this.fgTufts = [];
       const clusterCenters = [
         760, 815, 920, 1045, 1120, 1265, 1340, 1495, 1560, 1690,
-        1825, 1910, 2060, 2150, 2285, 2380, 2520, 2610, 2710, 2765
+        1825, 1910, 2060, 2150, 2285, 2380, 2520, 2610, 2710, 2840,
+        2990, 3140, 3310, 3490, 3680, 3860, 4040, 4145
       ];
       for (let i = 0; i < clusterCenters.length; i++) {
         const cx = clusterCenters[i] + (hash1(i * 5.7) - 0.5) * 40;
@@ -1005,15 +1006,17 @@
 
       this.fgFlowers = [];
       const colors = ['#fffbf0', '#fce27c', '#f4b2c2', '#d2c0f2', '#f7b279'];
-      for (let i = 0; i < 64; i++) {
+      const alpineColors = ['#ffffff', '#7bbce8', '#c8b8f2', '#eef6ff'];
+      for (let i = 0; i < 88; i++) {
         const x = 790 + hash1(i * 8.3) * (w - 830);
         const knollY = this.backdrop ? this.backdrop.getFrontKnollY(x) : h * 0.86;
         const y = lerp(knollY + 10, h - 14, hash1(i * 12.9));
+        const isAlpine = x > 2950;
         this.fgFlowers.push({
           x,
           y,
-          r: 2.2 + hash1(i * 5.1) * 2.6,
-          color: colors[i % colors.length],
+          r: (isAlpine ? 1.9 : 2.2) + hash1(i * 5.1) * 2.4,
+          color: isAlpine ? alpineColors[i % alpineColors.length] : colors[i % colors.length],
           phase: hash1(i * 19.7) * Math.PI * 2,
         });
       }
@@ -1022,7 +1025,9 @@
         { x: 765,  y: h + 8,  rx: 56, ry: 34, dark: true },
         { x: 1410, y: h + 14, rx: 52, ry: 28, dark: false },
         { x: 2220, y: h + 12, rx: 64, ry: 32, dark: false },
-        { x: 2690, y: h + 6,  rx: 86, ry: 48, dark: true },
+        { x: 2840, y: h + 10, rx: 76, ry: 42, dark: true },
+        { x: 3560, y: h + 12, rx: 70, ry: 38, dark: true },
+        { x: 4090, y: h + 6,  rx: 96, ry: 52, dark: true },
       ];
     }
 
@@ -1125,9 +1130,9 @@
       ctx.stroke();
       ctx.restore();
 
-      // 2) 清透手绘木栈码头 + 摇曳暖灯笼
+      // 2) 清透手绘木栈码头（固定桩基，涨潮时海水明显漫上木桩，退潮时露出青苔桩脚！）
       const pierX = lm.pierX - 60;
-      const pierY = seaY - 12;
+      const pierY = this.sim.getBaseSeaY() - 12;
       const ps = this.pierSprite;
       ctx.drawImage(ps.canvas, pierX - ps.anchorX, pierY - ps.anchorY);
 
@@ -1158,11 +1163,11 @@
       ctx.restore();
     }
 
-    renderVillage(ctx) {
+    renderVillage(ctx, ecology) {
       const lm = this.sim.config.landmarks;
 
-      // 1) 自高向低顺流的溪面水光 + 石拱桥
-      this.drawCreekWaterAndBridge(ctx);
+      // 1) 随雨雪/日照实时涨落的活态山溪水体 + 顺流水光 + 石拱桥
+      this.drawCreekWaterAndBridge(ctx, ecology);
 
       // 2) 农舍烟囱柔和炊烟
       ctx.save();
@@ -1199,51 +1204,83 @@
       this.drawWindmill(ctx, wx, wy);
     }
 
-    drawCreekWaterAndBridge(ctx) {
+    drawCreekWaterAndBridge(ctx, ecology) {
       const lm = this.sim.config.landmarks;
-      const pts = this.backdrop && this.backdrop.creekPts;
+      const bd = this.backdrop;
+      const pts = bd && bd.creekPts;
       const bx = lm.bridgeX;
       const by = this.sim.getGroundY(bx) + 12;
 
-      // Pass 1: 沿精确溪流点列绘制向下流动的柔和银白波纹（首尾均自然渐隐，绝不越过山脊）
+      const level = ecology ? ecology.creekLevel : 0.62;
+      const phase = ecology ? ecology.creekPhase : this.sim.time * 28;
+
       if (pts && pts.length >= 2) {
         ctx.save();
+        // 严锁统一地形外轮廓：上游绝不越过坡脊，下游畅通穿沙入海
+        bd.applyUnifiedTerrainClip(ctx);
+
+        // Pass 1: 动态水位透视渐宽水彩主河道（枯水时收窄露出鹅卵石，丰水时饱满充盈！）
+        const widthScale = lerp(0.32, 1.24, level);
+        const baseWidths = [5, 9.5, 14, 15.5, 16.5, 17, 19, 25];
+        const liveWidths = baseWidths.map((w) => w * widthScale);
+
+        const lastP = pts[pts.length - 1];
+        const creekGrad = ctx.createLinearGradient(pts[0].x, pts[0].y, lastP.x, lastP.y);
+        creekGrad.addColorStop(0, level > 0.7 ? '#9ee4e8' : '#8ed0d6');
+        creekGrad.addColorStop(0.45, level > 0.7 ? '#5cb8ca' : '#6cb9c4');
+        creekGrad.addColorStop(0.84, '#4faec2');
+        creekGrad.addColorStop(1, 'rgba(78, 174, 194, 0.22)');
+        bd.drawTaperedChannel(ctx, pts, liveWidths, creekGrad);
+
+        // 喇叭形水彩入海口羽流（随水位浓淡伸缩）
+        if (bd.creekWaterDab) {
+          const plumeScale = lerp(0.55, 1.15, level);
+          ctx.globalAlpha = lerp(0.34, 0.80, level);
+          ctx.drawImage(bd.creekWaterDab, 614 - 48 * plumeScale, 802 - 28 * plumeScale, 96 * plumeScale, 56 * plumeScale);
+          ctx.globalAlpha = lerp(0.20, 0.54, level);
+          ctx.drawImage(bd.creekWaterDab, 584 - 44 * plumeScale, 803 - 33 * plumeScale, 88 * plumeScale, 66 * plumeScale);
+          ctx.globalAlpha = 1.0;
+        }
+
+        // Pass 2: 沿精确溪流点列向下流动的银白水丝（速度与明亮度随水位动态响应）
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        const lastP = pts[pts.length - 1];
+        const shimmerAlpha = lerp(0.28, 0.68, level);
         const flowGrad = ctx.createLinearGradient(pts[0].x, pts[0].y, lastP.x, lastP.y);
         flowGrad.addColorStop(0, 'rgba(244, 254, 253, 0)');
-        flowGrad.addColorStop(0.12, 'rgba(244, 254, 253, 0.56)');
-        flowGrad.addColorStop(0.80, 'rgba(244, 254, 253, 0.56)');
+        flowGrad.addColorStop(0.12, `rgba(244, 254, 253, ${shimmerAlpha.toFixed(2)})`);
+        flowGrad.addColorStop(0.80, `rgba(244, 254, 253, ${shimmerAlpha.toFixed(2)})`);
         flowGrad.addColorStop(1, 'rgba(244, 254, 253, 0)');
 
         ctx.strokeStyle = flowGrad;
-        ctx.lineWidth = 1.9;
+        ctx.lineWidth = lerp(1.2, 2.3, level);
         ctx.setLineDash([9, 15]);
-        ctx.lineDashOffset = -this.sim.time * 28;
+        ctx.lineDashOffset = -phase;
         ctx.beginPath();
         Art.traceOrganicRidge(ctx, pts, true);
         ctx.stroke();
 
-        const flowGrad2 = ctx.createLinearGradient(pts[0].x, pts[0].y, lastP.x, lastP.y);
-        flowGrad2.addColorStop(0, 'rgba(220, 248, 250, 0)');
-        flowGrad2.addColorStop(0.16, 'rgba(220, 248, 250, 0.34)');
-        flowGrad2.addColorStop(0.82, 'rgba(220, 248, 250, 0.34)');
-        flowGrad2.addColorStop(1, 'rgba(220, 248, 250, 0)');
-        ctx.strokeStyle = flowGrad2;
-        ctx.lineWidth = 1.3;
-        ctx.setLineDash([6, 18]);
-        ctx.lineDashOffset = -this.sim.time * 20 + 10;
-        ctx.beginPath();
-        const shifted = pts.map((p) => ({ x: p.x + 1.5, y: p.y + 2.5 }));
-        Art.traceOrganicRidge(ctx, shifted, true);
-        ctx.stroke();
+        if (level > 0.42) {
+          const flowGrad2 = ctx.createLinearGradient(pts[0].x, pts[0].y, lastP.x, lastP.y);
+          flowGrad2.addColorStop(0, 'rgba(220, 248, 250, 0)');
+          flowGrad2.addColorStop(0.16, `rgba(220, 248, 250, ${(shimmerAlpha * 0.65).toFixed(2)})`);
+          flowGrad2.addColorStop(0.82, `rgba(220, 248, 250, ${(shimmerAlpha * 0.65).toFixed(2)})`);
+          flowGrad2.addColorStop(1, 'rgba(220, 248, 250, 0)');
+          ctx.strokeStyle = flowGrad2;
+          ctx.lineWidth = 1.35;
+          ctx.setLineDash([6, 18]);
+          ctx.lineDashOffset = -phase * 0.74 + 10;
+          ctx.beginPath();
+          const shifted = pts.map((p) => ({ x: p.x + 1.5, y: p.y + 2.5 }));
+          Art.traceOrganicRidge(ctx, shifted, true);
+          ctx.stroke();
+        }
         ctx.setLineDash([]);
         ctx.restore();
       }
 
-      // Pass 2: 清透石灰岩石拱桥
+      // Pass 3: 清透石灰岩石拱桥
       const br = this.bridgeSprite;
       ctx.drawImage(br.canvas, bx - br.anchorX, by - br.anchorY);
     }

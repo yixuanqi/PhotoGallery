@@ -1,24 +1,54 @@
-// main.js — 世界坐标天空神明手势 + 自由镜头漫游与光标缩放（左键控天气 · 右键/中键/空格拖镜头 · 滚轮缩放 · A/D漫游）
+// main.js — v1.0 全端丝滑手势调度器（桌面鼠标/精密触控板双指缩放平移 + 移动端多指捏合/单指漫游切换 + 无字水彩奇观手账）
 (function (global) {
   'use strict';
 
-  const { ValleyAudio, ValleySim, ValleyCamera, VillageLife, ValleyRenderer } = global.WeatherValley;
+  const {
+    ValleyAudio,
+    ValleySim,
+    ValleyCamera,
+    VillageLife,
+    EcologyChain,
+    NightAtmosphere,
+    AlpineHydrology,
+    WonderJournal,
+    ValleyRenderer,
+  } = global.WeatherValley;
 
   const canvas = document.getElementById('valleyCanvas');
+  const btnHandMode = document.getElementById('btnHandMode');
+  const iconWeatherMode = document.getElementById('iconWeatherMode');
+  const iconPanMode = document.getElementById('iconPanMode');
   const btnAudio = document.getElementById('btnAudio');
   const iconAudioOn = document.getElementById('iconAudioOn');
   const iconAudioOff = document.getElementById('iconAudioOff');
+  const btnDayNight = document.getElementById('btnDayNight');
+  const iconSunMode = document.getElementById('iconSunMode');
+  const iconMoonMode = document.getElementById('iconMoonMode');
+  const btnJournal = document.getElementById('btnJournal');
+  const journalBadge = document.getElementById('journalBadge');
+  const journalOverlay = document.getElementById('journalOverlay');
+  const journalDots = document.getElementById('journalDots');
+  const stampGrid = document.getElementById('stampGrid');
+  const btnJournalClear = document.getElementById('btnJournalClear');
+  const btnJournalClose = document.getElementById('btnJournalClose');
   const btnReset = document.getElementById('btnReset');
   const btnZoomIn = document.getElementById('btnZoomIn');
   const btnZoomOut = document.getElementById('btnZoomOut');
   const btnCamReset = document.getElementById('btnCamReset');
+  const btnAlpineView = document.getElementById('btnAlpineView');
   const gestureHint = document.getElementById('gestureHint');
 
   const audio = new ValleyAudio();
   const sim = new ValleySim(audio);
   const camera = new ValleyCamera(sim.w, sim.h, window.innerWidth, window.innerHeight);
   const villageLife = new VillageLife(sim);
-  const renderer = new ValleyRenderer(canvas, sim, camera, villageLife);
+  const alpine = new AlpineHydrology(sim);
+  const ecology = new EcologyChain(sim, villageLife);
+  ecology.setAlpine(alpine);
+  villageLife.setEcology(ecology);
+  const nightAtmos = new NightAtmosphere(sim, villageLife, ecology);
+  const journal = new WonderJournal(sim, villageLife, ecology, alpine, nightAtmos);
+  const renderer = new ValleyRenderer(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal);
 
   const keys = {
     left: false,
@@ -28,14 +58,29 @@
     space: false,
   };
 
+  // 单指模式：false = 天气神明手势（默认），true = 单指漫游长卷（移动端/平板单手浏览利器）
+  let handPanMode = false;
+  let journalOpen = false;
+
+  // 多点触控指针追踪表（支持双指捏合缩放 + 双指平移，无抖动无缝接管）
+  const activePointers = new Map(); // pointerId -> { x, y }
+  const pinchState = {
+    active: false,
+    lastMidX: 0,
+    lastMidY: 0,
+    lastDist: 0,
+  };
+
   const input = {
     down: false,
-    mode: null, // 'pan' | 'sun' | 'cloud' | 'wind'
+    pointerId: null,
+    mode: null, // 'pan' | 'sun' | 'moon' | 'cloud' | 'wind'
     target: null,
     offsetX: 0,
     offsetY: 0,
     lastScreenX: 0,
     lastScreenY: 0,
+    lastMoveTime: 0,
     lastWorldX: 0,
     lastWorldY: 0,
     downTime: 0,
@@ -51,28 +96,157 @@
     }
   }
 
-  // 屏蔽画布右键菜单，让右键专职丝滑平移长卷
+  function setHandPanMode(enabled) {
+    handPanMode = !!enabled;
+    btnHandMode.classList.toggle('active', handPanMode);
+    canvas.classList.toggle('hand-mode', handPanMode);
+    iconWeatherMode.style.display = handPanMode ? 'none' : 'block';
+    iconPanMode.style.display = handPanMode ? 'block' : 'none';
+  }
+
+  function releaseSinglePointerAction() {
+    canvas.classList.remove('grabbing', 'panning');
+    if (input.mode === 'cloud' && input.target) {
+      input.target.grabbed = false;
+      input.target.squeezing = false;
+    } else if ((input.mode === 'sun' || input.mode === 'moon') && input.target) {
+      input.target.grabbed = false;
+    }
+    input.down = false;
+    input.pointerId = null;
+    input.mode = null;
+    input.target = null;
+  }
+
+  function initPinchFromPointers() {
+    const pts = Array.from(activePointers.values());
+    if (pts.length < 2) {
+      pinchState.active = false;
+      return;
+    }
+    const p0 = pts[0];
+    const p1 = pts[1];
+    pinchState.active = true;
+    pinchState.lastMidX = (p0.x + p1.x) * 0.5;
+    pinchState.lastMidY = (p0.y + p1.y) * 0.5;
+    pinchState.lastDist = Math.max(12, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+    camera.stopInertia();
+  }
+
+  // ==================== 无字水彩奇观手账 UI 渲染与交互 ====================
+
+  function renderJournalModal() {
+    // 1) 顶部 9 颗圆点进度
+    journalDots.innerHTML = '';
+    for (let i = 0; i < journal.defs.length; i++) {
+      const def = journal.defs[i];
+      const dot = document.createElement('span');
+      dot.className = 'journal-dot' + (journal.unlocked[def.id] ? ' lit' : '');
+      journalDots.appendChild(dot);
+    }
+
+    // 2) 3×3 齿孔水彩邮票网格
+    stampGrid.innerHTML = '';
+    for (let i = 0; i < journal.defs.length; i++) {
+      const def = journal.defs[i];
+      const isUnlocked = !!journal.unlocked[def.id];
+      const slot = document.createElement('button');
+      slot.className = 'stamp-slot' + (isUnlocked ? ' unlocked' : ' locked');
+      slot.type = 'button';
+
+      const srcCanvas = isUnlocked ? journal.stampCanvases[def.id] : journal.sketchCanvases[def.id];
+      const copy = document.createElement('canvas');
+      copy.width = srcCanvas.width;
+      copy.height = srcCanvas.height;
+      copy.getContext('2d').drawImage(srcCanvas, 0, 0);
+      slot.appendChild(copy);
+
+      // 点击任何邮票（已解锁欣赏 / 未解锁寻景）：合上手账并丝滑飞往该奇观所在山谷区域！
+      slot.addEventListener('click', () => {
+        audio.ensureInit();
+        if (isUnlocked && audio.playWishChime) {
+          audio.playWishChime();
+        }
+        closeJournal();
+        camera.focusOn(def.focusX, def.focusY);
+      });
+
+      stampGrid.appendChild(slot);
+    }
+  }
+
+  function openJournal() {
+    audio.ensureInit();
+    hideHintOnce();
+    journalOpen = true;
+    journal.markAllSeen();
+    renderJournalModal();
+    journalOverlay.classList.add('open');
+    journalOverlay.setAttribute('aria-hidden', 'false');
+    btnJournal.classList.add('active');
+    journalBadge.classList.remove('visible');
+  }
+
+  function closeJournal() {
+    journalOpen = false;
+    journalOverlay.classList.remove('open');
+    journalOverlay.setAttribute('aria-hidden', 'true');
+    btnJournal.classList.remove('active');
+  }
+
+  btnJournal.addEventListener('click', () => {
+    if (journalOpen) closeJournal();
+    else openJournal();
+  });
+
+  btnJournalClose.addEventListener('click', closeJournal);
+  journalOverlay.addEventListener('click', (e) => {
+    if (e.target === journalOverlay) closeJournal();
+  });
+
+  btnJournalClear.addEventListener('click', () => {
+    journal.clearAllStamps();
+    renderJournalModal();
+  });
+
+  // ==================== 多点触控 & 鼠标 Pointer Events ====================
+
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (journalOpen) return;
     audio.ensureInit();
     hideHintOnce();
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (err) {}
+
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // 2 根或以上手指同时按住 -> 无缝进入双指捏合缩放 + 双指平移，立刻释放任何单指天气拖拽！
+    if (activePointers.size >= 2) {
+      releaseSinglePointerAction();
+      initPinchFromPointers();
+      return;
+    }
 
     const sx = e.clientX;
     const sy = e.clientY;
     const wPos = camera.screenToWorld(sx, sy);
     const now = performance.now();
 
+    camera.stopInertia();
     input.down = true;
+    input.pointerId = e.pointerId;
     input.lastScreenX = sx;
     input.lastScreenY = sy;
+    input.lastMoveTime = now;
     input.lastWorldX = wPos.x;
     input.lastWorldY = wPos.y;
     input.downTime = now;
 
-    // 右键、中键或按住空格+左键 -> 自由漫游平移镜头
-    if (e.button === 2 || e.button === 1 || keys.space) {
+    // 右键、中键、按住空格 或 处于单指漫游模式 -> 自由拖拽平移长卷
+    if (e.button === 2 || e.button === 1 || keys.space || handPanMode) {
       input.mode = 'pan';
       input.target = null;
       canvas.classList.add('panning');
@@ -83,8 +257,8 @@
     const hit = sim.hitTestSky(wPos.x, wPos.y);
     if (hit && hit.type === 'cloud') {
       const c = hit.target;
-      // 双击浓云 -> 落雷
-      if (now - input.lastClickTime < 340 && input.lastClickCloudId === c.id) {
+      // 双击浓云 -> 落雷（触控与鼠标均适配 360ms 窗口）
+      if (now - input.lastClickTime < 360 && input.lastClickCloudId === c.id) {
         sim.triggerLightning(c);
         input.lastClickTime = 0;
         input.lastClickCloudId = null;
@@ -104,6 +278,12 @@
       sim.sun.grabbed = true;
       input.offsetX = sim.sun.x - wPos.x;
       input.offsetY = sim.sun.y - wPos.y;
+    } else if (hit && hit.type === 'moon') {
+      input.mode = 'moon';
+      input.target = sim.moon;
+      sim.moon.grabbed = true;
+      input.offsetX = sim.moon.x - wPos.x;
+      input.offsetY = sim.moon.y - wPos.y;
     } else {
       input.mode = 'wind';
       input.target = null;
@@ -111,16 +291,47 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!input.down) return;
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // 双指实时捏合缩放 + 同步平移
+    if (pinchState.active && activePointers.size >= 2) {
+      const pts = Array.from(activePointers.values());
+      const p0 = pts[0];
+      const p1 = pts[1];
+      const midX = (p0.x + p1.x) * 0.5;
+      const midY = (p0.y + p1.y) * 0.5;
+      const dist = Math.max(12, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+
+      const dx = midX - pinchState.lastMidX;
+      const dy = midY - pinchState.lastMidY;
+      camera.panByScreenDelta(dx, dy);
+
+      const scaleFactor = dist / pinchState.lastDist;
+      if (Math.abs(scaleFactor - 1) > 0.002 && scaleFactor > 0.6 && scaleFactor < 1.6) {
+        camera.zoomAtScreenPoint(midX, midY, scaleFactor);
+      }
+
+      pinchState.lastMidX = midX;
+      pinchState.lastMidY = midY;
+      pinchState.lastDist = dist;
+      return;
+    }
+
+    if (!input.down || e.pointerId !== input.pointerId) return;
+    const now = performance.now();
+    const dtMove = (now - input.lastMoveTime) / 1000;
     const sx = e.clientX;
     const sy = e.clientY;
     const dsx = sx - input.lastScreenX;
     const dsy = sy - input.lastScreenY;
 
     if (input.mode === 'pan') {
-      camera.panByScreenDelta(dsx, dsy);
+      camera.panByScreenDelta(dsx, dsy, dtMove);
       input.lastScreenX = sx;
       input.lastScreenY = sy;
+      input.lastMoveTime = now;
       return;
     }
 
@@ -128,9 +339,12 @@
     const dwx = wPos.x - input.lastWorldX;
     const dwy = wPos.y - input.lastWorldY;
 
-    if (input.mode === 'sun' && input.target) {
+    if (input.mode === 'sun' && input.target && !sim.isNight) {
       input.target.x = Math.max(54, Math.min(sim.w - 54, wPos.x + input.offsetX));
-      input.target.y = Math.max(54, Math.min(540, wPos.y + input.offsetY));
+      input.target.y = Math.max(54, Math.min(665, wPos.y + input.offsetY));
+    } else if (input.mode === 'moon' && input.target && sim.isNight) {
+      input.target.x = Math.max(54, Math.min(sim.w - 54, wPos.x + input.offsetX));
+      input.target.y = Math.max(54, Math.min(665, wPos.y + input.offsetY));
     } else if (input.mode === 'cloud' && input.target) {
       const c = input.target;
       c.x = Math.max(44, Math.min(sim.w - 44, wPos.x + input.offsetX));
@@ -146,39 +360,61 @@
 
     input.lastScreenX = sx;
     input.lastScreenY = sy;
+    input.lastMoveTime = now;
     input.lastWorldX = wPos.x;
     input.lastWorldY = wPos.y;
   });
 
-  function releasePointer() {
-    canvas.classList.remove('grabbing', 'panning');
-    if (input.mode === 'cloud' && input.target) {
-      input.target.grabbed = false;
-      input.target.squeezing = false;
-    } else if (input.mode === 'sun' && input.target) {
-      input.target.grabbed = false;
+  function handlePointerEnd(e) {
+    activePointers.delete(e.pointerId);
+    if (pinchState.active) {
+      if (activePointers.size < 2) {
+        pinchState.active = false;
+      } else {
+        initPinchFromPointers();
+      }
+      return;
     }
-    input.down = false;
-    input.mode = null;
-    input.target = null;
+    if (e.pointerId === input.pointerId) {
+      releaseSinglePointerAction();
+    }
   }
 
-  canvas.addEventListener('pointerup', releasePointer);
-  canvas.addEventListener('pointercancel', releasePointer);
+  canvas.addEventListener('pointerup', handlePointerEnd);
+  canvas.addEventListener('pointercancel', handlePointerEnd);
 
-  // 鼠标滚轮：以光标为中心丝滑缩放（0.65x 全景 ~ 1.85x 近景特写）
+  // ==================== 鼠标滚轮 & 笔记本精密触控板双指缩放/滑动 ====================
   canvas.addEventListener(
     'wheel',
     (e) => {
+      if (journalOpen) return;
       e.preventDefault();
       hideHintOnce();
-      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-      camera.zoomAtScreenPoint(e.clientX, e.clientY, factor);
+      camera.stopInertia();
+
+      if (e.ctrlKey) {
+        // 笔记本触控板双指捏合（Chrome/Edge/Safari 均以 ctrlKey wheel 上报） -> 丝滑无级缩放
+        const factor = Math.exp(-e.deltaY * 0.0085);
+        camera.zoomAtScreenPoint(e.clientX, e.clientY, factor);
+      } else if (Math.abs(e.deltaX) > 1.5) {
+        // 触控板双指横向/斜向滑动 -> 原生般丝滑漫游 4200px 长卷！
+        camera.panByScreenDelta(-e.deltaX, -e.deltaY);
+      } else {
+        // 标准鼠标滚轮垂直滚动 -> 光标中心丝滑缩放
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        camera.zoomAtScreenPoint(e.clientX, e.clientY, factor);
+      }
     },
     { passive: false }
   );
 
-  // 右上角极简镜头与系统按钮
+  // ==================== 右上角极简工具栏与快捷键 ====================
+
+  btnHandMode.addEventListener('click', () => {
+    hideHintOnce();
+    setHandPanMode(!handPanMode);
+  });
+
   btnZoomIn.addEventListener('click', () => {
     camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1.22);
   });
@@ -191,6 +427,15 @@
     camera.resetView(false);
   });
 
+  btnAlpineView.addEventListener('click', () => {
+    hideHintOnce();
+    if (camera.targetX > 2650) {
+      camera.focusOn(1240, sim.h * 0.52);
+    } else {
+      camera.focusOn(3460, sim.h * 0.48);
+    }
+  });
+
   btnAudio.addEventListener('click', () => {
     audio.ensureInit();
     const m = !audio.muted;
@@ -199,14 +444,34 @@
     iconAudioOff.style.display = m ? 'block' : 'none';
   });
 
-  btnReset.addEventListener('click', () => {
-    sim.initWorld();
-    villageLife.reset();
-    camera.resetView(false);
+  btnDayNight.addEventListener('click', () => {
+    audio.ensureInit();
+    hideHintOnce();
+    sim.toggleDayNight(camera.x);
   });
 
-  // 键盘漫游与快捷缩放（A/D/方向键平移，Space+拖拽平移，+/-/0 缩放复位，R 重置，M 静音）
+  function resetWholeValley() {
+    sim.initWorld();
+    villageLife.reset();
+    alpine.reset();
+    ecology.reset();
+    nightAtmos.reset();
+    camera.resetView(false);
+  }
+
+  btnReset.addEventListener('click', resetWholeValley);
+
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && journalOpen) {
+      closeJournal();
+      return;
+    }
+    if (e.key === 'j' || e.key === 'J') {
+      btnJournal.click();
+      return;
+    }
+    if (journalOpen) return;
+
     if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = true;
     else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = true;
     else if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = true;
@@ -215,16 +480,27 @@
       e.preventDefault();
       keys.space = true;
       canvas.classList.add('space-pan');
+    } else if (e.key === 'h' || e.key === 'H') {
+      btnHandMode.click();
     } else if (e.key === '+' || e.key === '=') {
       camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1.18);
     } else if (e.key === '-' || e.key === '_') {
       camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1 / 1.18);
     } else if (e.key === '0') {
       camera.resetView(false);
+    } else if (e.key === '1') {
+      hideHintOnce();
+      camera.focusOn(780, sim.h * 0.54);
+    } else if (e.key === '2') {
+      hideHintOnce();
+      camera.focusOn(1440, sim.h * 0.52);
+    } else if (e.key === '3') {
+      hideHintOnce();
+      camera.focusOn(3460, sim.h * 0.48);
+    } else if (e.key === 'n' || e.key === 'N') {
+      btnDayNight.click();
     } else if (e.key === 'r' || e.key === 'R') {
-      sim.initWorld();
-      villageLife.reset();
-      camera.resetView(false);
+      resetWholeValley();
     } else if (e.key === 'm' || e.key === 'M') {
       btnAudio.click();
     }
@@ -243,22 +519,26 @@
 
   window.addEventListener('resize', () => renderer.resize());
 
+  // ==================== 主渲染与生态循环 ====================
   let lastTime = performance.now();
   function loop(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
     // 键盘平滑漫游
-    const panSpeed = 620 / Math.max(0.6, camera.zoom);
-    let kx = 0;
-    let ky = 0;
-    if (keys.left) kx -= 1;
-    if (keys.right) kx += 1;
-    if (keys.up) ky -= 1;
-    if (keys.down) ky += 1;
-    if (kx !== 0 || ky !== 0) {
-      hideHintOnce();
-      camera.panByWorldDelta(kx * panSpeed * dt, ky * panSpeed * dt);
+    if (!journalOpen) {
+      const panSpeed = 640 / Math.max(0.6, camera.zoom);
+      let kx = 0;
+      let ky = 0;
+      if (keys.left) kx -= 1;
+      if (keys.right) kx += 1;
+      if (keys.up) ky -= 1;
+      if (keys.down) ky += 1;
+      if (kx !== 0 || ky !== 0) {
+        hideHintOnce();
+        camera.stopInertia();
+        camera.panByWorldDelta(kx * panSpeed * dt, ky * panSpeed * dt);
+      }
     }
 
     // 长按云朵 0.22s 自动像拧海绵一样挤雨
@@ -270,7 +550,16 @@
 
     camera.update(dt);
     sim.update(dt);
+    alpine.update(dt);
+    ecology.update(dt);
     villageLife.update(dt);
+    nightAtmos.update(dt);
+    journal.update(dt);
+
+    iconSunMode.style.display = sim.isNight ? 'block' : 'none';
+    iconMoonMode.style.display = sim.isNight ? 'none' : 'block';
+    journalBadge.classList.toggle('visible', !journalOpen && journal.unseenCount > 0);
+
     renderer.render();
     requestAnimationFrame(loop);
   }

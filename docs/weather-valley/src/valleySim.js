@@ -10,6 +10,11 @@
     return a + (b - a) * t;
   }
 
+  function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
   function hash1(n) {
     const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
     return s - Math.floor(s);
@@ -17,11 +22,12 @@
 
   // 独立于浏览器窗口的固定世界画卷尺寸（后续横向扩充新地貌只需增加 worldW 并追加区块配置）
   const WORLD_CONFIG = {
-    width: 2800,
+    width: 4200,
     height: 960,
     seaY: 735,
     shoreStartX: 520,   // 海床开始抬升为沙滩的起点
     landStartX: 760,    // 沙滩平缓过渡为草坡的位置
+    alpineStartX: 2760, // 森林向高山岩坡与雪峰过渡的起点
     // 可扩展地标锚点（世界像素坐标）
     landmarks: {
       pierX: 625,
@@ -35,6 +41,11 @@
       windmillX: 1715,
       bellTowerX: 1895,
       forestStartX: 1942,
+      cairnX: 3190,      // 高山垭口玛尼石堆与风幡
+      waterfallX: 3222,  // 高山湖西侧泄水飞瀑口
+      alpineLakeX: 3410, // 高山天池中心
+      alpineHutX: 3632,  // 雪山石木气象小屋
+      snowPeakX: 3932,   // 东侧主雪峰峰顶
     },
   };
 
@@ -53,11 +64,24 @@
       this.targetWind = 20;
 
       this.sun = {
-        x: 420,
-        y: 190,
+        x: 430,
+        y: 195,
         r: 40,
         grabbed: false,
       };
+
+      this.moon = {
+        x: 1120,
+        y: 780,
+        r: 34,
+        grabbed: false,
+      };
+
+      // 昼夜光影与月亮微潮汐状态
+      this.isNight = false;
+      this.nightFactor = 0;   // 0=白昼, 1=深邃星夜
+      this.duskFactor = 0;    // 0..1 黄昏火烧云 / 破晓晨曦强度
+      this.tideOffset = 0;    // -15(涨潮漫滩) .. +13(退潮露贝壳与潮池)
 
       this.clouds = [];
       this.nextCloudId = 1;
@@ -83,6 +107,11 @@
       this.wheatWavePhase = 0;
       this._chimneyTimer = 0;
       this._evapCloudAccum = 0;
+      // 高寒雪峰地形雨与融雪帧计数器（供 AlpineHydrology 消费）
+      this.alpineRainHits = 0;
+      this.alpineSnowHits = 0;
+      this.orographicIntensity = 0;
+      this.alpineLakeSurfaceY = 447;
 
       this.initWorld();
     }
@@ -106,11 +135,33 @@
         const t = (cx - 820) / 1100;
         const roll = Math.sin(t * Math.PI * 2.1 + 0.25) * 22;
         baseY = 672 - t * 32 + roll;
-      } else {
-        // 3) 右侧林山渐升坡（1920 ~ 2800）
+      } else if (cx <= 2800) {
+        // 3) 右侧林山渐升坡（1920 ~ 2800，与 v0.8 完全一致）
         const t = (cx - 1920) / 880;
         const undul = Math.sin(t * Math.PI * 2.4) * 14;
         baseY = 640 - Math.pow(t, 1.2) * 155 + undul;
+      } else if (cx <= 3220) {
+        // 4a) 林线以上碎石山阶（2800 ~ 3220）：平滑衔接 x=2800 攀升至高山天池西岸垭口
+        const y2800 = 640 - 155 + Math.sin(2.4 * Math.PI) * 14;
+        const u = (cx - 2800) / 420;
+        const s = u * u * (3 - 2 * u);
+        const stepBump = Math.sin(u * Math.PI * 2.0) * 9;
+        baseY = lerp(y2800, 436, s) + stepBump;
+      } else if (cx <= 3600) {
+        // 4b) 高山冰川天池盆地（3220 ~ 3600）：两岸岩缘 436..424，湖底深凹至 478
+        const u = (cx - 3220) / 380;
+        const rim = lerp(436, 424, u);
+        const bowl = Math.pow(Math.sin(u * Math.PI), 1.35) * 48;
+        baseY = rim + bowl;
+      } else {
+        // 4c) 高寒双尖雪峰（3600 ~ 4200）：主峰 x≈3930 (y≈192)，东卫峰 x≈4115 (y≈216)
+        const u = (cx - 3600) / 600;
+        const rise = smoothstep(0.0, 0.56, u) * 204;
+        const crag1 = Math.exp(-Math.pow((u - 0.55) / 0.14, 2)) * 28;
+        const crag2 = Math.exp(-Math.pow((u - 0.86) / 0.13, 2)) * 22;
+        const saddle = Math.exp(-Math.pow((u - 0.72) / 0.09, 2)) * 20;
+        const eastDrop = smoothstep(0.90, 1.0, u) * 34;
+        baseY = 424 - rise - crag1 - crag2 + saddle + eastDrop;
       }
 
       // 在石桥小溪处柔和下凹河谷（让山溪顺着凹谷自高向低穿桥入海）
@@ -119,8 +170,60 @@
       return baseY + creekDip;
     }
 
-    getSeaY() {
+    /** 静态基准海平面（用于固定木栈码头桩基与离屏沙滩烘焙） */
+    getBaseSeaY() {
       return this.config.seaY;
+    }
+
+    /** 实时潮汐海平面（月亮拉近涨潮上升，抬高远去退潮下降） */
+    getSeaY() {
+      return this.config.seaY + this.tideOffset;
+    }
+
+    /** 任意世界 X 的局地气温（海拔直减率：东侧高寒雪峰比山谷天然低 0.25~0.35，白昼也能降雪！） */
+    getLocalTemperature(x) {
+      const groundY = this.getGroundY(x);
+      // 基准山谷高度 ~640，每抬升 100px 降温约 0.082
+      const elevGain = Math.max(0, 620 - groundY);
+      const lapseDrop = clamp(elevGain / 1280, 0, 0.36);
+      // 若玩家主动把太阳拖到东侧雪峰上空烘烤，局地增温可加速积雪融化！
+      let localSunHeat = 0;
+      if (!this.isNight && this.nightFactor < 0.35 && x > 2800) {
+        const sunProx = clamp(1 - Math.abs(this.sun.x - x) / 620, 0, 1);
+        const sunLow = clamp((this.sun.y - 80) / 340, 0.2, 1);
+        localSunHeat = sunProx * sunLow * 0.26;
+      }
+      return clamp(this.temperature - lapseDrop + localSunHeat, 0.05, 0.98);
+    }
+
+    /** 获取雨雪粒子的真实落点表面（海湾海面 / 高山天池湖面 / 陆地坡面） */
+    getEffectiveSurfaceY(x) {
+      let y = Math.min(this.getGroundY(x), this.getSeaY());
+      if (x >= 3220 && x <= 3600) {
+        y = Math.min(y, this.alpineLakeSurfaceY);
+      }
+      return y;
+    }
+
+    /** 平滑切换白昼与星夜（拖拽太阳/月亮落入地平线或点击右上角按钮均可触发） */
+    setNightMode(toNight, anchorX) {
+      if (this.isNight === toNight) return;
+      this.isNight = toNight;
+      const fx = clamp(anchorX !== undefined ? anchorX : (toNight ? this.sun.x : this.moon.x), 360, this.w - 360);
+      if (toNight) {
+        this.sun.grabbed = false;
+        this.moon.x = fx;
+        this.moon.y = 660; // 从地平线下方优雅升起
+      } else {
+        this.moon.grabbed = false;
+        this.sun.x = fx;
+        this.sun.y = 650;  // 晨曦太阳从地平线缓缓升起
+      }
+      if (this.audio) this.audio.playDayNightShift(toNight);
+    }
+
+    toggleDayNight(anchorX) {
+      this.setNightMode(!this.isNight, anchorX);
     }
 
     /** 保留空 resize 兼容，世界尺寸不再被浏览器窗口拉伸变形 */
@@ -137,6 +240,15 @@
       this.sun.y = 195;
       this.sun.grabbed = false;
 
+      this.moon.x = 1120;
+      this.moon.y = 780;
+      this.moon.grabbed = false;
+
+      this.isNight = false;
+      this.nightFactor = 0;
+      this.duskFactor = 0;
+      this.tideOffset = 0;
+
       this.clouds = [];
       this.steamWisps = [];
       this.raindrops = [];
@@ -148,12 +260,14 @@
       this.windRibbons = [];
       this.lightningBolts = [];
 
-      // 沿 2800 宽天空自然分布 5 朵性格各异的立体积云
+      // 沿 4200 宽长卷天空分布 7 朵立体积云（含 2 朵正在攀爬东侧雪峰的地形云）
       this.spawnCloud(560, 225, 0.45, 56);
       this.spawnCloud(1140, 185, 0.86, 78);
       this.spawnCloud(1680, 235, 0.48, 60);
       this.spawnCloud(2240, 195, 0.72, 70);
-      this.spawnCloud(2580, 245, 0.38, 52);
+      this.spawnCloud(2660, 235, 0.56, 58);
+      this.spawnCloud(3260, 195, 0.78, 66);
+      this.spawnCloud(3820, 138, 0.84, 70);
 
       // 先生成有机聚散林群（所有树干 yOffset >= +3，确保牢牢扎根在草坡内、绝不浮空或压路）
       this.trees = [];
@@ -180,15 +294,18 @@
         { cx: 2195, spread: 100, count: 7, kinds: ['pine', 'cedar', 'oak'], backBias: 0.48 },
         // 远坡密林
         { cx: 2440, spread: 110, count: 8, kinds: ['pine', 'oak', 'cedar'], backBias: 0.52 },
-        // 最右高山松林
+        // 高山针叶林带
         { cx: 2680, spread: 90, count: 6, kinds: ['pine', 'cedar'], backBias: 0.45 },
+        // 东扩林线边缘耐寒云杉（自然过渡至高寒岩坡与天池，严控在 x<=3145 以免长进天池）
+        { cx: 2945, spread: 95, count: 6, kinds: ['pine', 'cedar'], backBias: 0.50 },
+        { cx: 3105, spread: 42, count: 3, kinds: ['cedar'], backBias: 0.60 },
       ];
       let tIdx = 1;
       for (let g = 0; g < groves.length; g++) {
         const gv = groves[g];
         for (let i = 0; i < gv.count; i++) {
           const offset = (hash1(tIdx * 6.7 + 1.3) - 0.5) * 2 * gv.spread;
-          const tx = clamp(gv.cx + offset, 1942, this.w - 40);
+          const tx = clamp(gv.cx + offset, 1942, 3155);
           const isBack = hash1(tIdx * 11.1) < gv.backBias;
           const kind = gv.kinds[Math.floor(hash1(tIdx * 13.7) * gv.kinds.length) % gv.kinds.length];
           this.trees.push({
@@ -297,6 +414,7 @@
         moisture: clamp(moisture, 0.15, 1.45),
         grabbed: false,
         squeezing: false,
+        autoPouring: false,
         squashX: 1,
         squashY: 1,
         rainTimer: 0,
@@ -317,9 +435,16 @@
           return { type: 'cloud', target: c };
         }
       }
-      const ds = Math.hypot(wx - this.sun.x, wy - this.sun.y);
-      if (ds <= this.sun.r * 1.65) {
-        return { type: 'sun', target: this.sun };
+      if (!this.isNight) {
+        const ds = Math.hypot(wx - this.sun.x, wy - this.sun.y);
+        if (ds <= this.sun.r * 1.65) {
+          return { type: 'sun', target: this.sun };
+        }
+      } else {
+        const dm = Math.hypot(wx - this.moon.x, wy - this.moon.y);
+        if (dm <= this.moon.r * 1.75) {
+          return { type: 'moon', target: this.moon };
+        }
       }
       return null;
     }
@@ -444,8 +569,67 @@
       this.shake = Math.max(0, this.shake - dt * 28);
       this.flash = Math.max(0, this.flash - dt * 2.6);
 
-      const sunLow = clamp((this.sun.y - 75) / 420, 0, 1);
-      const targetTemp = clamp(0.18 + sunLow * 0.76, 0.12, 0.96);
+      // 1) 太阳与月亮的平滑升降与昼夜过渡
+      const targetNight = this.isNight ? 1.0 : 0.0;
+      this.nightFactor += (targetNight - this.nightFactor) * Math.min(1, dt * 1.75);
+
+      let targetDusk = 0;
+      if (!this.isNight) {
+        // 白昼：如果太阳刚从晨曦升起（y > 540 且未被抓握），自动温和升回晨光高度
+        if (!this.sun.grabbed && this.sun.y > 460) {
+          this.sun.y += (230 - this.sun.y) * Math.min(1, dt * 1.8);
+        }
+        // 拖太阳至地平线下方（y > 565）无缝落山入夜！
+        if (this.sun.grabbed && this.sun.y > 565) {
+          this.setNightMode(true, this.sun.x);
+        } else {
+          // 太阳接近地平线（y: 380 -> 535）激发灿烂火烧云黄昏
+          targetDusk = clamp((this.sun.y - 380) / 145, 0, 1);
+        }
+        // 月亮隐入地平线下方
+        this.moon.y += (790 - this.moon.y) * Math.min(1, dt * 2.2);
+      } else {
+        // 星夜：月亮从地平线升起至可拖拽的静谧夜空高度
+        if (!this.moon.grabbed && this.moon.y > 470) {
+          this.moon.y += (195 - this.moon.y) * Math.min(1, dt * 1.9);
+        }
+        // 拖月亮沉入地平线下方（y > 565）无缝月落破晓！
+        if (this.moon.grabbed && this.moon.y > 565) {
+          this.setNightMode(false, this.moon.x);
+        } else if (this.moon.grabbed && this.moon.y > 395) {
+          // 拖月亮临近海面/地平线时露出柔粉破晓晨曦
+          targetDusk = clamp((this.moon.y - 395) / 150, 0, 0.92);
+        } else {
+          // 刚入夜的几秒保留一丝温柔晚霞余晖
+          targetDusk = clamp((1 - this.nightFactor) * 1.6, 0, 0.85);
+        }
+        // 太阳沉入地平线下方
+        this.sun.y += (790 - this.sun.y) * Math.min(1, dt * 2.2);
+      }
+      this.duskFactor += (targetDusk - this.duskFactor) * Math.min(1, dt * 3.0);
+
+      // 2) 月亮引力微潮汐（负值=涨潮水面抬高漫上木桩，正值=退潮露出湿沙潮池与贝壳）
+      let targetTide = Math.sin(this.time * 0.45) * 1.8;
+      if (this.nightFactor > 0.08) {
+        // 月亮拉近左岸海湾且压低 -> 强烈涨潮（-14px）；拉高或拖向远山 -> 温柔退潮（+12px）
+        const moonLow = clamp((this.moon.y - 95) / 360, 0, 1);
+        const bayPull = clamp(1 - Math.abs(this.moon.x - 480) / 1500, 0.25, 1.0);
+        const moonTide = lerp(12.5, -14.5, moonLow * bayPull);
+        targetTide = lerp(targetTide, moonTide, this.nightFactor);
+      }
+      this.tideOffset += (targetTide - this.tideOffset) * Math.min(1, dt * 2.2);
+
+      // 3) 昼夜自然温度曲线（白天太阳越低越暖热；黄昏转舒爽；夜晚静谧清凉，把月亮拉极高可降月夜初雪）
+      let targetTemp;
+      if (!this.isNight) {
+        const sunHeatCurve = this.sun.y <= 410
+          ? clamp((this.sun.y - 75) / 335, 0, 1)
+          : lerp(1.0, 0.48, clamp((this.sun.y - 410) / 160, 0, 1));
+        targetTemp = clamp(0.18 + sunHeatCurve * 0.74, 0.12, 0.94);
+      } else {
+        const moonWarmth = clamp((this.moon.y - 70) / 320, 0, 1);
+        targetTemp = clamp(0.26 + moonWarmth * 0.22, 0.22, 0.50);
+      }
       this.temperature += (targetTemp - this.temperature) * Math.min(1, dt * 2.2);
 
       this.wind += (this.targetWind - this.wind) * Math.min(1, dt * 1.15);
@@ -470,8 +654,8 @@
       }
 
       // 太阳烤海面（x < 780, y > 240）-> 蒸腾白雾并凝结新云
-      const sunOverSea = this.sun.x < 780 && this.sun.y > 240;
-      if (sunOverSea && this.clouds.length < 10) {
+      const sunOverSea = !this.isNight && this.nightFactor < 0.35 && this.sun.x < 780 && this.sun.y > 235 && this.sun.y < 525;
+      if (sunOverSea && this.clouds.length < 13) {
         const heatPower = clamp((this.sun.y - 230) / 280, 0.15, 1);
         if (Math.random() < heatPower * dt * 14) {
           this.steamWisps.push({
@@ -496,7 +680,9 @@
       }
 
       let activeRainRate = 0;
-      const isCold = this.temperature < 0.34;
+      let oroSignal = 0;
+      this.alpineRainHits = 0;
+      this.alpineSnowHits = 0;
 
       for (let i = this.clouds.length - 1; i >= 0; i--) {
         const c = this.clouds[i];
@@ -505,30 +691,71 @@
         c.squashX += (targetSqX - c.squashX) * Math.min(1, dt * 10);
         c.squashY += (targetSqY - c.squashY) * Math.min(1, dt * 10);
 
+        // 真实地形抬升物理（Orographic Lift）：西风将海面湿云推上东侧高寒山坡时，强制爬升、绝热冷却并凝结成地形雨/雪！
+        const groundBelow = this.getGroundY(c.x);
+        const groundAhead = this.getGroundY(clamp(c.x + 110, 0, this.w));
+        const slopeRise = Math.max(0, groundBelow - groundAhead); // >0 表示前方山体陡升
+        const onAlpineSlope = c.x > 2580 && c.x < 4080;
+        const movingEast = c.vx > 5 || this.wind > 16;
+
+        let isOrographic = false;
+        if (onAlpineSlope && (slopeRise > 3 || c.x > 3460) && movingEast) {
+          const pushStrength = clamp((Math.max(c.vx, this.wind * 0.5) - 4) / 70, 0.25, 1.4);
+          const slopeStrength = clamp(slopeRise / 42 + (c.x > 3500 ? 0.45 : 0), 0.2, 1.25);
+          const condense = pushStrength * slopeStrength;
+          // 湿云撞山绝热凝结：水汽浓缩、云团膨胀并向山峰上方抬升！
+          c.moisture = clamp(c.moisture + condense * 0.24 * dt, 0.15, 1.48);
+          c.radius = clamp(c.radius + condense * 3.8 * dt, 34, 108);
+          isOrographic = c.moisture > 0.72;
+          oroSignal = Math.max(oroSignal, clamp(condense * 0.85, 0, 1));
+        }
+
         if (!c.grabbed) {
-          c.vx += (this.wind * 0.42 - c.vx) * Math.min(1, dt * 2.2);
-          c.vy += (0 - c.vy) * Math.min(1, dt * 3.0);
+          // 撞上高寒雪峰主脊时风速略微受阻，使云团在峰顶盘旋凝结降雪，而非一闪而过
+          const peakDrag = c.x > 3520 && c.x < 4020 ? 0.58 : 1.0;
+          c.vx += (this.wind * 0.42 * peakDrag - c.vx) * Math.min(1, dt * 2.2);
+          // 地形强迫抬升目标高度：保持云底柔和贴着雪峰上方 ~82px 爬升翻越
+          const minSafeY = Math.min(460, Math.max(76, groundBelow - 86));
+          if (c.y > minSafeY) {
+            c.vy += ((minSafeY - c.y) * 2.4 - c.vy) * Math.min(1, dt * 4.0);
+          } else {
+            c.vy += (0 - c.vy) * Math.min(1, dt * 3.0);
+          }
           c.x += c.vx * dt;
-          c.y = clamp(c.y + c.vy * dt, 64, 460);
+          c.y = clamp(c.y + c.vy * dt, 62, 460);
 
           if (c.x > this.w + c.radius * 1.8) c.x = -c.radius * 1.6;
           if (c.x < -c.radius * 1.8) c.x = this.w + c.radius * 1.6;
         }
 
-        const pouring = c.squeezing || c.moisture > 0.94;
+        // 滞回降水开关（Hysteresis）：防止云团水汽在 0.84 / 0.94 临界值上下逐帧抖动，彻底消除天空闪烁
+        if (!c.autoPouring) {
+          if (c.moisture > 0.94 || (isOrographic && c.moisture > 0.84)) {
+            c.autoPouring = true;
+          }
+        } else {
+          const stopThreshold = isOrographic ? 0.72 : 0.80;
+          if (c.moisture < stopThreshold) {
+            c.autoPouring = false;
+          }
+        }
+        const pouring = c.squeezing || c.autoPouring;
         if (pouring && c.moisture > 0.08) {
-          const rate = c.squeezing ? 44 : 18;
-          activeRainRate += c.squeezing ? 0.75 : 0.35;
-          c.moisture -= (c.squeezing ? 0.18 : 0.042) * dt;
-          c.radius = Math.max(28, c.radius - (c.squeezing ? 5.0 : 1.0) * dt);
+          const rate = c.squeezing ? 44 : isOrographic ? 24 : 18;
+          // 东侧局部高寒地形降雪权重更轻，避免山谷晴空因一朵远山雪云被整体压暗
+          activeRainRate += c.squeezing ? 0.75 : isOrographic ? 0.28 : 0.35;
+          c.moisture -= (c.squeezing ? 0.18 : isOrographic ? 0.052 : 0.042) * dt;
+          c.radius = Math.max(28, c.radius - (c.squeezing ? 5.0 : 0.9) * dt);
 
           c.rainTimer += dt * rate;
           while (c.rainTimer >= 1) {
             c.rainTimer -= 1;
             const px = c.x + (Math.random() - 0.5) * c.radius * 1.6;
             const py = c.y + c.radius * 0.28;
-            if (isCold) {
-              if (this.snowflakes.length < 420) {
+            // 按海拔局地气温决定降雨还是降雪：山谷暖雨 × 雪峰大雪可同时发生！
+            const localCold = this.getLocalTemperature(px) < 0.34;
+            if (localCold) {
+              if (this.snowflakes.length < 480) {
                 this.snowflakes.push({
                   x: px,
                   y: py,
@@ -539,7 +766,7 @@
                 });
               }
             } else {
-              if (this.raindrops.length < 520) {
+              if (this.raindrops.length < 560) {
                 this.raindrops.push({
                   x: px,
                   y: py,
@@ -556,9 +783,12 @@
           this.clouds.splice(i, 1);
         }
       }
+      this.orographicIntensity += (oroSignal - this.orographicIntensity) * Math.min(1, dt * 2.0);
 
       this.checkCloudMerges();
-      this.rainAudioLevel = clamp(activeRainRate, 0, 1);
+      // 一阶指数平滑滤波：让天色阴晴、丁达尔光与雨声丝滑过渡，杜绝任何瞬时跳变
+      const targetRainAudio = clamp(activeRainRate, 0, 1);
+      this.rainAudioLevel += (targetRainAudio - this.rainAudioLevel) * Math.min(1, dt * 2.4);
 
       for (let i = this.steamWisps.length - 1; i >= 0; i--) {
         const s = this.steamWisps[i];
@@ -589,7 +819,7 @@
         const rd = this.raindrops[i];
         rd.x += rd.vx * dt;
         rd.y += rd.vy * dt;
-        const gy = Math.min(this.getGroundY(rd.x), this.getSeaY());
+        const gy = this.getEffectiveSurfaceY(rd.x);
         if (rd.y >= gy) {
           this.onRainHit(rd.x, gy);
           this.raindrops.splice(i, 1);
@@ -602,7 +832,7 @@
         const sf = this.snowflakes[i];
         sf.x += (sf.vx + Math.sin(this.time * 3 + sf.phase) * 22) * dt;
         sf.y += sf.vy * dt;
-        const gy = Math.min(this.getGroundY(sf.x), this.getSeaY());
+        const gy = this.getEffectiveSurfaceY(sf.x);
         if (sf.y >= gy) {
           this.onSnowHit(sf.x);
           this.snowflakes.splice(i, 1);
@@ -692,11 +922,12 @@
       this.updateTransientParticles(dt);
 
       if (this.audio) {
-        this.audio.update(this.wind, this.rainAudioLevel, this.activeFireCount);
+        this.audio.update(this.wind, this.rainAudioLevel, this.activeFireCount, this.nightFactor);
       }
     }
 
     onRainHit(x, y) {
+      if (x > 2680) this.alpineRainHits++;
       if (this.splashes.length < 85 && Math.random() < 0.32) {
         this.splashes.push({
           x,
@@ -740,6 +971,7 @@
     }
 
     onSnowHit(x) {
+      if (x > 2720) this.alpineSnowHits++;
       for (let i = 0; i < this.wheat.length; i++) {
         if (Math.abs(this.wheat[i].x - x) < 26) {
           this.wheat[i].snow = Math.min(1, this.wheat[i].snow + 0.09);
