@@ -4,7 +4,7 @@
 
   const STORAGE_KEY = 'weather_valley_v1_stamps';
 
-  // 9 枚自然与人文奇观邮票（零文字纯画面叙事 + 对应推荐观景世界坐标）
+  // 12 枚自然与人文奇观邮票（零文字纯画面叙事 + 对应推荐观景世界坐标）
   const STAMP_DEFS = [
     { id: 'rainbow',        focusX: 1450, focusY: 470, accent: '#e88b76' }, // 1. 雨后双虹
     { id: 'sunset',         focusX: 1080, focusY: 460, accent: '#ec9258' }, // 2. 珊瑚火烧云
@@ -15,18 +15,25 @@
     { id: 'harborTrade',    focusX: 680,  focusY: 560, accent: '#d87252' }, // 7. 灯塔商船靠港
     { id: 'bakeryWarmth',   focusX: 1220, focusY: 540, accent: '#e4b25c' }, // 8. 风磨麦香烤炉
     { id: 'orographicSnow', focusX: 3560, focusY: 440, accent: '#7ca8cc' }, // 9. 雪峰地形飞雪
+    { id: 'gliderDelivery', focusX: 3520, focusY: 420, accent: '#e07a58' }, // 10. 风行滑翔传信
+    { id: 'alpineAurora',   focusX: 3580, focusY: 380, accent: '#6ce6be' }, // 11. 高寒星夜极光
+    { id: 'skyLanterns',    focusX: 1380, focusY: 460, accent: '#f5b254' }, // 12. 星夜孔明灯祭
   ];
 
   class WonderJournal {
-    constructor(sim, village, ecology, alpine, nightAtmos) {
+    constructor(sim, village, ecology, alpine, nightAtmos, eastern, wonders, finale) {
       this.sim = sim;
       this.village = village;
       this.ecology = ecology;
       this.alpine = alpine;
       this.nightAtmos = nightAtmos;
+      this.eastern = eastern || null;
+      this.wonders = wonders || null;
+      this.finale = finale || null;
 
       this.defs = STAMP_DEFS;
       this.unlocked = {};
+      this.lastUnlockedId = null;
       this.unseenCount = 0;
       this.prevFireCount = 0;
 
@@ -51,6 +58,7 @@
           if (Array.isArray(arr)) {
             for (let i = 0; i < arr.length; i++) {
               this.unlocked[arr[i]] = true;
+              this.lastUnlockedId = arr[i];
             }
           }
         }
@@ -71,6 +79,7 @@
 
     clearAllStamps() {
       this.unlocked = {};
+      this.lastUnlockedId = null;
       this.unseenCount = 0;
       this.toastQueue = [];
       this.activeToast = null;
@@ -92,6 +101,7 @@
     unlock(id) {
       if (this.unlocked[id]) return false;
       this.unlocked[id] = true;
+      this.lastUnlockedId = id;
       this.unseenCount++;
       this.save();
 
@@ -157,6 +167,21 @@
       // 9. 雪峰地形飞雪
       if (!this.unlocked.orographicSnow && alp && sim.orographicIntensity > 0.28 && (sim.alpineSnowHits > 0 || alp.snowpack > 0.72)) {
         this.unlock('orographicSnow');
+      }
+
+      // 10. 风行滑翔传信
+      if (!this.unlocked.gliderDelivery && this.eastern && this.eastern.gliderDeliveries > 0) {
+        this.unlock('gliderDelivery');
+      }
+
+      // 11. 高寒星夜极光
+      if (!this.unlocked.alpineAurora && this.wonders && this.wonders.auroraAlpha > 0.45) {
+        this.unlock('alpineAurora');
+      }
+
+      // 12. 星夜孔明灯祭
+      if (!this.unlocked.skyLanterns && this.finale && this.finale.launchedCount > 0) {
+        this.unlock('skyLanterns');
       }
 
       // 推进顶部轻盈盖章通知动画
@@ -469,21 +494,98 @@
         }
         ctx.fillStyle = 'rgba(255, 252, 245, 0.85)';
         ctx.beginPath(); ctx.arc(x + 37, y + 16, 5, 0, Math.PI * 2); ctx.arc(x + 44, y + 10, 6.5, 0, Math.PI * 2); ctx.fill();
-      } else {
+      } else if (id === 'orographicSnow') {
         // orographicSnow: 高寒雪峰 + 松石天池 + 飞雪云
         gradBg('#76b2d4', '#d8ebf2');
-        // 双尖雪峰
         ctx.fillStyle = '#7e8ea2';
         ctx.beginPath(); ctx.moveTo(x + 12, y + h); ctx.lineTo(x + 54, y + 20); ctx.lineTo(x + 82, y + 42); ctx.lineTo(x + 96, y + 26); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.moveTo(x + 54, y + 20); ctx.lineTo(x + 36, y + 48); ctx.lineTo(x + 52, y + 42); ctx.lineTo(x + 68, y + 50); ctx.closePath(); ctx.fill();
         ctx.beginPath(); ctx.moveTo(x + 96, y + 26); ctx.lineTo(x + 82, y + 48); ctx.lineTo(x + 106, y + 48); ctx.closePath(); ctx.fill();
-        // 松石绿高山天池
         ctx.fillStyle = '#5ec4cc';
         ctx.beginPath(); ctx.ellipse(x + 42, y + 72, 32, 9, 0, 0, Math.PI * 2); ctx.fill();
-        // 地形云
         ctx.fillStyle = 'rgba(255, 253, 248, 0.90)';
         ctx.beginPath(); ctx.arc(x + 28, y + 24, 10, 0, Math.PI * 2); ctx.arc(x + 40, y + 20, 12, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'gliderDelivery') {
+        // 10. 风行滑翔传信：暖金气流 + 双翼滑翔翼 + 珊瑚探空气球
+        gradBg('#7ac4dc', '#f6f2dc');
+        // 远山与林线
+        ctx.fillStyle = '#6da688';
+        ctx.beginPath(); ctx.moveTo(x, y + h); ctx.quadraticCurveTo(x + 42, y + 56, x + w, y + 66); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+        // 暖金尾迹
+        ctx.strokeStyle = 'rgba(255, 248, 210, 0.85)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(x + 12, y + 50); ctx.quadraticCurveTo(x + 36, y + 40, x + 56, y + 34); ctx.stroke();
+        // 珊瑚红白条纹探空气球
+        ctx.fillStyle = '#e67458';
+        ctx.beginPath(); ctx.arc(x + 88, y + 26, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff8ea';
+        ctx.beginPath(); ctx.ellipse(x + 88, y + 26, 3.6, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a8784c';
+        ctx.fillRect(x + 85, y + 39, 6, 4.5);
+        // 双翼滑翔信使
+        ctx.save();
+        ctx.translate(x + 54, y + 34);
+        ctx.rotate(-0.22);
+        ctx.strokeStyle = '#df684c';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-26, 3); ctx.stroke();
+        ctx.fillStyle = '#fffdf4';
+        ctx.strokeStyle = '#6e4e34';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(16, -4); ctx.lineTo(4, 10); ctx.lineTo(-14, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      } else if (id === 'alpineAurora') {
+        // 11. 高寒星夜极光：深蓝星夜双雪峰 + 碧绿淡紫极光带 + 天池倒影
+        gradBg('#142048', '#2c467a');
+        // 流动极光帷幕
+        const ag = ctx.createLinearGradient(x + 18, y + 42, x + 92, y + 10);
+        ag.addColorStop(0, 'rgba(98, 246, 198, 0.85)');
+        ag.addColorStop(0.5, 'rgba(84, 206, 232, 0.78)');
+        ag.addColorStop(1, 'rgba(168, 128, 246, 0.78)');
+        ctx.strokeStyle = ag;
+        ctx.lineWidth = 13;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x + 14, y + 36);
+        ctx.bezierCurveTo(x + 42, y + 14, x + 68, y + 44, x + 98, y + 18);
+        ctx.stroke();
+        // 雪峰剪影与雪冠
+        ctx.fillStyle = '#32486c';
+        ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + 48, y + 34); ctx.lineTo(x + 76, y + 52); ctx.lineTo(x + 96, y + 36); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#d8ecfc';
+        ctx.beginPath(); ctx.moveTo(x + 48, y + 34); ctx.lineTo(x + 36, y + 52); ctx.lineTo(x + 56, y + 50); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x + 96, y + 36); ctx.lineTo(x + 86, y + 52); ctx.lineTo(x + 104, y + 52); ctx.closePath(); ctx.fill();
+        // 极光倒映天池
+        ctx.fillStyle = '#48a4b8';
+        ctx.beginPath(); ctx.ellipse(x + 44, y + 73, 30, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(130, 248, 212, 0.75)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(x + 28, y + 73); ctx.lineTo(x + 58, y + 73); ctx.stroke();
+      } else {
+        // 12. skyLanterns: 星夜孔明灯祭（靛蓝星夜 + 暖金孔明灯河 + 农舍灯火）
+        gradBg('#16244e', '#324a80');
+        // 夜色山谷剪影与暖光小窗
+        ctx.fillStyle = '#243c4a';
+        ctx.beginPath(); ctx.moveTo(x, y + h); ctx.quadraticCurveTo(x + w * 0.5, y + 60, x + w, y + 70); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe694';
+        ctx.fillRect(x + 24, y + 68, 7, 6);
+        ctx.fillRect(x + 74, y + 64, 6, 8);
+        // 5 盏错落升空的暖橙宣纸孔明灯
+        const lts = [[26, 36, 1.0], [50, 22, 1.18], [72, 34, 0.92], [88, 20, 0.76], [42, 48, 0.80]];
+        for (let k = 0; k < lts.length; k++) {
+          const [lx, ly, sc] = lts[k];
+          const lg = ctx.createRadialGradient(x + lx, y + ly, 1, x + lx, y + ly, 13 * sc);
+          lg.addColorStop(0, 'rgba(255, 240, 174, 0.95)');
+          lg.addColorStop(0.5, 'rgba(255, 168, 76, 0.45)');
+          lg.addColorStop(1, 'rgba(255, 140, 62, 0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(x + lx, y + ly, 13 * sc, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffa84c';
+          ctx.beginPath(); ctx.ellipse(x + lx, y + ly, 4.4 * sc, 5.6 * sc, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff9d6';
+          ctx.beginPath(); ctx.arc(x + lx, y + ly + 2.2 * sc, 1.6 * sc, 0, Math.PI * 2); ctx.fill();
+        }
       }
     }
   }

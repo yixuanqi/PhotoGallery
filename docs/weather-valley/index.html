@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>天气之子 · 微气候山谷 · v1.0.2</title>
+  <title>天气之子 · 微气候山谷 · v1.3.2</title>
   <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
@@ -66,6 +66,12 @@
         </svg>
         <span class="btn-badge" id="journalBadge"></span>
       </button>
+      <button class="icon-btn" id="btnPostcard" title="拍一张水彩明信片 (P)" aria-label="导出水彩明信片">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+      </button>
       <button class="icon-btn" id="btnAudio" title="开关音效 (M)" aria-label="开关音效">
         <svg id="iconAudioOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
@@ -89,6 +95,13 @@
         <div class="journal-header">
           <div class="journal-dots" id="journalDots"></div>
           <div class="journal-actions">
+            <button class="icon-btn" id="btnLanternFinale" title="放飞星夜孔明灯祈愿祭" aria-label="放飞星夜孔明灯" style="display:none">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 17c-2.5-2.5-3-7-1-10.5C8.2 4.5 10 3.5 12 3.5s3.8 1 5 3c2 3.5 1.5 8-1 10.5H8z"/>
+                <line x1="9" y1="17" x2="15" y2="17"/>
+                <line x1="12" y1="17" x2="12" y2="21"/>
+              </svg>
+            </button>
             <button class="icon-btn" id="btnJournalClear" title="清空邮票记录" aria-label="清空邮票记录">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"/>
@@ -104,6 +117,28 @@
           </div>
         </div>
         <div class="stamp-grid" id="stampGrid"></div>
+      </div>
+    </div>
+
+    <!-- 水彩明信片预览与下载浮层 -->
+    <div class="journal-backdrop" id="postcardOverlay" aria-hidden="true">
+      <div class="postcard-modal" id="postcardModal">
+        <div class="postcard-stage" id="postcardStage"></div>
+        <div class="postcard-bar">
+          <button class="postcard-btn primary" id="btnPostcardDownload" type="button" title="保存水彩明信片 PNG">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>保存明信片</span>
+          </button>
+          <button class="postcard-btn" id="btnPostcardClose" type="button" title="关闭预览 (Esc)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -124,10 +159,14 @@
   <script src="src/sceneryRenderer.js"></script>
   <script src="src/villageLife.js"></script>
   <script src="src/alpineHydrology.js"></script>
+  <script src="src/easternEcology.js"></script>
+  <script src="src/atmosphericWonders.js"></script>
   <script src="src/ecologyChain.js"></script>
   <script src="src/nightAtmosphere.js"></script>
+  <script src="src/finaleAndLandmarks.js"></script>
   <script src="src/wonderJournal.js"></script>
   <script src="src/valleyRenderer.js"></script>
+  <script src="src/postcardExporter.js"></script>
   <script src="src/main.js"></script>
 </body>
 </html>

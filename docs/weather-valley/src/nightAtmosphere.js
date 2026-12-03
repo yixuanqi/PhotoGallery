@@ -6,10 +6,12 @@
   const { clamp, lerp, smoothstep, hash1 } = Art;
 
   class NightAtmosphere {
-    constructor(sim, villageLife, ecology) {
+    constructor(sim, villageLife, ecology, eastern, wonders) {
       this.sim = sim;
       this.village = villageLife;
       this.ecology = ecology;
+      this.eastern = eastern || null;
+      this.wonders = wonders || null;
       this.w = sim.w;
       this.h = sim.h;
 
@@ -384,7 +386,7 @@
         const lanternXs = [928, 1044, 1308, 1595, 1806];
         for (let i = 0; i < lanternXs.length; i++) {
           const lx = lanternXs[i];
-          const ly = sim.getGroundY(lx) + 27;
+          const ly = sim.getPathY(lx) + 14;
           drawWarmPool(lx, ly - 14, 34, 0.72);
         }
       }
@@ -400,13 +402,17 @@
       const ahy = sim.getGroundY(lm.alpineHutX) + 10;
       drawWarmPool(lm.alpineHutX + 8.5, ahy - 17, 36, 0.78);
       if (sim.nightFactor > 0.35) {
+        const lakeProximity = 1 - smoothstep(140, 420, Math.abs(sim.moon.x - lm.alpineLakeX));
+        const lakeGlow = sim.nightFactor * (0.10 + 0.34 * lakeProximity);
         const lakeY = sim.alpineLakeSurfaceY;
-        const mg = ctx.createRadialGradient(lm.alpineLakeX, lakeY + 8, 4, lm.alpineLakeX, lakeY + 8, 75);
-        mg.addColorStop(0, `rgba(216, 234, 255, ${(sim.nightFactor * 0.36).toFixed(3)})`);
+        const reflectX = clamp(sim.moon.x, 3275, 3545);
+        const cx = lerp(lm.alpineLakeX, reflectX, lakeProximity);
+        const mg = ctx.createRadialGradient(cx, lakeY + 8, 4, cx, lakeY + 8, 75);
+        mg.addColorStop(0, `rgba(216, 234, 255, ${lakeGlow.toFixed(3)})`);
         mg.addColorStop(1, 'rgba(216, 234, 255, 0)');
         ctx.fillStyle = mg;
         ctx.beginPath();
-        ctx.ellipse(lm.alpineLakeX, lakeY + 8, 86, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, lakeY + 8, 86, 16, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -418,6 +424,18 @@
             drawWarmPool(v.x + v.facing * 9, v.y - 13, 38, 0.78);
           }
         }
+      }
+
+      // 12) 东境雪山观测员风灯、黄昏/夜航滑翔翼与叠瀑水车木坊暖光窗口
+      if (this.eastern) {
+        const ol = this.eastern.getObserverLanternPos();
+        if (ol) drawWarmPool(ol.x, ol.y, 40, 0.82);
+        const gl = this.eastern.getGliderLightPos();
+        if (gl) drawWarmPool(gl.x, gl.y, 26, 0.56);
+      }
+      if (this.wonders) {
+        const ml = this.wonders.getWatermillLightPos();
+        if (ml) drawWarmPool(ml.x, ml.y, 38, 0.78);
       }
 
       ctx.restore();

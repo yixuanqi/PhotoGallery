@@ -33,17 +33,77 @@
       this.hutSprite = this.bakeAlpineHutSprite();
       this.cairnSprite = this.bakeCairnSprite();
 
-      // 5) 飞瀑泄水路径点（自然蜿蜒三级叠瀑，从天池西岸 3228 曲折跌落至林缘 2826 汇入林间暗溪）
+      // 5) 清透自然蜿蜒地表叠瀑山涧路径（两级明显陡落台阶叠瀑 + 自然拓宽的翡翠深潭 + 优雅 S 形下游溪弯！）
       this.cascadePts = [
-        { x: 3228, y: 446 },
-        { x: 3194, y: 452 },
-        { x: 3166, y: 484 },
-        { x: 3118, y: 496 },
-        { x: 3082, y: 534 },
-        { x: 3022, y: 548 },
-        { x: 2978, y: 582 },
-        { x: 2906, y: 598 },
-        { x: 2826, y: 632 },
+        { x: 3254, y: 449 }, // 0: 天池西岸溢流衔接处
+        { x: 3222, y: 458 }, // 1: 垭口溢流岩坎
+        { x: 3188, y: 480 }, // 2: 上级叠瀑岩坎唇口
+        { x: 3164, y: 520 }, // 3: 上级叠瀑陡落入潭脚（60°真落差！）
+        { x: 3114, y: 536 }, // 4: 上层高山翡翠潭宽阔池心
+        { x: 3036, y: 556 }, // 5: 下级叠瀑岩坎唇口
+        { x: 3008, y: 598 }, // 6: 下级叠瀑陡落入潭脚（56°真落差！）
+        { x: 2948, y: 622 }, // 7: 下层草甸碧潭宽阔池心
+        { x: 2878, y: 646 }, // 8: 缓弯向西舒展
+        { x: 2818, y: 682 }, // 9: 水车木坊溪弯（与 v1.3.1 严格锁齐）
+        { x: 2772, y: 728 }, // 10: 贴近岸边青草弯道
+        { x: 2706, y: 774 }, // 11: 穿过前景绿丘草脊
+        { x: 2632, y: 832 }, // 12: 深埋于前景草丘背后
+        { x: 2565, y: 910 }, // 13: 彻底超出前景丘底，绝不外露端面！
+      ];
+      // 跌水潭直接融进主河道宽窄曲线（瀑布口收束 -> 翡翠潭自然拓宽至 48/56 -> 告别生硬贴片椭圆与鼓包石盆！）
+      this.cascadeWidths = [16, 20, 22, 34, 48, 29, 38, 56, 46, 52, 56, 62, 68, 74];
+
+      // 两级阶梯叠瀑 & 翡翠深潭定义（绑定河道节点索引，确保岩坎与水帘 100% 严锁河道宽度内！）
+      this.plungePools = [
+        {
+          lipIdx: 2, footIdx: 3, poolIdx: 4,
+          x: 3120, y: 535, rx: 36, ry: 13.5,
+          dropFrom: { x: 3188, y: 480 }, dropTo: { x: 3162, y: 522 },
+          sMin: 68, sMax: 124,
+        },
+        {
+          lipIdx: 5, footIdx: 6, poolIdx: 7,
+          x: 2954, y: 620, rx: 44, ry: 16.0,
+          dropFrom: { x: 3036, y: 556 }, dropTo: { x: 3004, y: 602 },
+          sMin: 242, sMax: 308,
+        },
+      ];
+
+      // 河床水下圆润湿石（严格约束在河床槽内，枯水时隐约可见，绝不掉到干草坡上！）
+      this.streamPebbles = [
+        [3148, 522, 5.0, 2.8], [3098, 545, 5.5, 3.0], [3042, 566, 4.6, 2.5],
+        [2976, 610, 5.8, 3.1], [2916, 636, 6.2, 3.4], [2852, 668, 5.4, 2.9],
+        [2880, 640, 4.8, 2.5], [2798, 692, 5.8, 3.0], [2760, 734, 5.4, 2.9],
+        [2726, 758, 5.0, 2.6], [2688, 782, 5.6, 3.0],
+      ];
+
+      // 预生成 28 条错落有机水彩流丝（取代生硬三车道虚线：长短不一、横向柔摆、中快岸慢、两端渐隐！）
+      this.currentRibbons = [];
+      for (let i = 0; i < 28; i++) {
+        const lat = (hash1(i * 11.3 + 0.7) - 0.5) * 0.68; // -0.34 .. +0.34 河宽内自然散布
+        const centerFactor = 1 - Math.abs(lat) / 0.42;    // 河心流速快、近岸流速慢
+        this.currentRibbons.push({
+          sOffset: hash1(i * 19.7 + 1.3),
+          length: 22 + hash1(i * 7.1 + 2.1) * 34,
+          lat,
+          wobbleAmp: 0.035 + hash1(i * 5.9) * 0.055,
+          wobbleFreq: 0.014 + hash1(i * 13.1) * 0.014,
+          phase: hash1(i * 23.3) * Math.PI * 2,
+          speedMul: lerp(0.68, 1.18, clamp(centerFactor, 0, 1)),
+          width: (i % 4 === 0 ? 2.6 : 1.05) + hash1(i * 3.7) * 0.85,
+          alpha: i % 4 === 0 ? 0.24 + hash1(i * 17.3) * 0.14 : 0.34 + hash1(i * 17.3) * 0.32,
+          isGlaze: i % 4 === 0, // 25% 宽柔水光晕带 + 75% 纤细日光水纹丝
+        });
+      }
+
+      // 沿新 S 形河道精确贴岸排布的切面湿石与水畔芦草簇（100% 紧贴左/右岸缘，绝不掉进河心或挡住水坊门！）
+      this.shoreDetails = [
+        { x: 2846, y: 626, side: -1, rw: 12.5, rh: 6.2, tilt: -0.22, stone: true,  pebble: true,  reeds: 5, seed: 13 }, // 水坊上游北岸湿石草簇
+        { x: 2854, y: 704, side:  1, rw: 13.5, rh: 6.6, tilt:  0.14, stone: true,  pebble: true,  reeds: 4, seed: 29 }, // 水车对岸南岸湿石草簇
+        { x: 2748, y: 694, side: -1, rw:  0.0, rh: 0.0, tilt:  0.00, stone: false, pebble: false, reeds: 6, seed: 47 }, // 水坊下游北岸轻盈芦草
+        { x: 2782, y: 766, side:  1, rw: 11.5, rh: 5.8, tilt: -0.14, stone: true,  pebble: true,  reeds: 5, seed: 61 }, // 下游南岸河弯湿石草簇
+        { x: 2708, y: 728, side: -1, rw: 13.0, rh: 6.2, tilt:  0.18, stone: true,  pebble: false, reeds: 5, seed: 79 }, // 下游北岸湿石草簇
+        { x: 2728, y: 808, side:  1, rw:  0.0, rh: 0.0, tilt:  0.00, stone: false, pebble: false, reeds: 6, seed: 93 }, // 前景草丘畔水草簇
       ];
 
       this.reset();
@@ -122,10 +182,10 @@
       // 4) 飞瀑跌水腾起的细碎水雾
       if (this.watershedFlow > 0.20 && Math.random() < dt * 9 * this.watershedFlow && this.waterfallMist.length < 28) {
         const dropSpots = [
-          [3184, 464],
-          [3122, 504],
-          [2990, 566],
-          [2855, 622],
+          [3162, 520],
+          [3140, 530],
+          [3004, 600],
+          [2976, 614],
         ];
         const sp = dropSpots[Math.floor(Math.random() * dropSpots.length)];
         this.waterfallMist.push({
@@ -290,18 +350,18 @@
     // ==================== 实时分层渲染 ====================
 
     /** 1. 渲染高寒雪峰动态积雪层、高山冰川天池湖面、三级飞瀑、气象石屋与随风彩幡 */
-    renderAlpineWorld(ctx, mistStamp) {
+    renderAlpineWorld(ctx, mistStamp, backdrop) {
       const sim = this.sim;
       const lm = sim.config.landmarks;
 
       // Pass A: 覆盖在东侧高寒山峰上的动态吉卜力水彩冰川积雪（随 snowpack 厚薄实时伸缩！）
       this.renderDynamicSnowcaps(ctx);
 
-      // Pass B: 澄澈松石绿高山天池（随 lakeLevel 涨落，含倒影、水波与月光微光）
-      this.renderAlpineLake(ctx);
+      // Pass B: 天池西岸宽阔地表叠瀑、双翡翠跌水潭与渐宽山涧（先于天池水面微交汇，严锁山脊下与前景丘上）
+      this.renderMountainCascade(ctx, mistStamp, backdrop);
 
-      // Pass C: 天池西岸泄水三级青岩飞瀑与融雪细溪
-      this.renderMountainCascade(ctx, mistStamp);
+      // Pass C: 澄澈松石绿高山天池（随 lakeLevel 涨落，含倒影、水波与月光微光）
+      this.renderAlpineLake(ctx);
 
       // Pass D: 垭口玛尼石堆 + 随西风猎猎飘扬的雪山风幡
       this.renderCairnAndFlags(ctx, lm.cairnX, sim.getGroundY(lm.cairnX) + 6);
@@ -414,7 +474,7 @@
       // 精准求解左右岸线交点（湖面与岩盆交界）
       let leftX = 3224;
       let rightX = 3596;
-      for (let x = 3220; x <= 3410; x += 2) {
+      for (let x = 3205; x <= 3410; x += 2) {
         if (sim.getGroundY(x) >= surfaceY) { leftX = x; break; }
       }
       for (let x = 3600; x >= 3410; x -= 2) {
@@ -480,66 +540,660 @@
       ctx.restore();
     }
 
-    /** 天池西岸三级青岩飞瀑与融雪溪涧（动态随 watershedFlow 变化粗细与白浪！） */
+    /** 沿中心点列构建自然有机非对称渐宽路径（供填色与严密水体裁剪共用，确保水潭与叠瀑岩坎零越界！） */
+    traceTaperedRibbonPath(ctx, pts, widths, wobbleSeed = 0) {
+      const leftSide = [];
+      const rightSide = [];
+      for (let i = 0; i < pts.length; i++) {
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = next.x - prev.x;
+        const dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const hw = widths[i] * 0.5;
+        // 轻微非对称自然河岸起伏（上游溢流口稳固，中下游自然蜿蜒起伏）
+        const fade = i < 2 ? 0 : 1;
+        const lMod = 1 + fade * Math.sin(i * 1.9 + wobbleSeed) * 0.11;
+        const rMod = 1 + fade * Math.cos(i * 1.7 + wobbleSeed * 1.3 + 0.8) * 0.11;
+        leftSide.push({ x: pts[i].x + nx * hw * lMod, y: pts[i].y + ny * hw * lMod });
+        rightSide.push({ x: pts[i].x - nx * hw * rMod, y: pts[i].y - ny * hw * rMod });
+      }
+      ctx.beginPath();
+      Art.traceOrganicRidge(ctx, leftSide, true);
+      const revRight = rightSide.slice().reverse();
+      Art.traceOrganicRidge(ctx, revRight, false);
+      ctx.closePath();
+    }
+
+    fillTaperedRibbon(ctx, pts, widths, fillStyle, wobbleSeed = 0) {
+      ctx.fillStyle = fillStyle;
+      this.traceTaperedRibbonPath(ctx, pts, widths, wobbleSeed);
+      ctx.fill();
+    }
+
+    /** 绘制贴合叠瀑唇口两侧的湿润花岗岩肩石（自然托住阶梯落差，告别悬空黑棍！） */
+    drawCascadeShoulderRock(ctx, x, y, rw, rh, tilt, isUpper) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+
+      ctx.fillStyle = 'rgba(38, 60, 74, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(1.5, rh * 0.45, rw * 1.04, rh * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const sp = [
+        [-rw * 0.94, rh * 0.28],
+        [-rw * 0.72, -rh * 0.62],
+        [-rw * 0.08, -rh * 0.96],
+        [rw * 0.54, -rh * 0.64],
+        [rw * 0.94, rh * 0.22],
+        [rw * 0.44, rh * 0.56],
+        [-rw * 0.52, rh * 0.52],
+      ];
+      const rg = ctx.createLinearGradient(-rw, -rh, rw, rh);
+      rg.addColorStop(0, isUpper ? '#d5dde4' : '#d6ddd8');
+      rg.addColorStop(0.55, isUpper ? '#9eb0c2' : '#9fb2b4');
+      rg.addColorStop(1, '#6c8098');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      sp.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(54, 74, 104, 0.26)';
+      ctx.beginPath();
+      ctx.moveTo(sp[2][0], sp[2][1]);
+      ctx.lineTo(sp[3][0], sp[3][1]);
+      ctx.lineTo(sp[4][0], sp[4][1]);
+      ctx.lineTo(sp[5][0], sp[5][1]);
+      ctx.lineTo(0, rh * 0.08);
+      ctx.closePath();
+      ctx.fill();
+
+      if (!isUpper) {
+        ctx.fillStyle = 'rgba(104, 150, 88, 0.54)';
+        ctx.beginPath();
+        ctx.moveTo(sp[1][0] * 0.8, sp[1][1] * 0.85);
+        ctx.quadraticCurveTo(sp[2][0], sp[2][1], sp[2][0] + rw * 0.34, sp[2][1] + rh * 0.34);
+        ctx.quadraticCurveTo(-rw * 0.16, -rh * 0.1, sp[1][0] * 0.8, sp[1][1] * 0.85);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = 'rgba(58, 70, 86, 0.36)';
+      ctx.lineWidth = 0.82;
+      ctx.beginPath();
+      sp.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /** 天池西岸自然蜿蜒叠瀑、双翡翠跌水潭与草甸山涧（严锁山脊下方，下游自然流进独立前景绿丘之后） */
     renderMountainCascade(ctx, mistStamp) {
+      const sim = this.sim;
       const flow = this.watershedFlow;
-      const pts = this.cascadePts;
+      const t = sim.time;
+      const nf = sim.nightFactor;
+      const df = sim.duskFactor;
+      const surfaceY = this.getLakeSurfaceY();
+
+      // 实时贴合天池左岸水面：水位越高溢流口越饱满，绝不与湖面脱节！
+      let lakeLeftX = 3226;
+      for (let x = 3205; x <= 3410; x += 2) {
+        if (sim.getGroundY(x) >= surfaceY) { lakeLeftX = x; break; }
+      }
+      const pts = this.cascadePts.slice();
+      pts[0] = { x: clamp(lakeLeftX + 18, 3236, 3292), y: Math.max(448, surfaceY + 4) };
+      pts[1] = { x: 3222, y: Math.max(456, surfaceY + 9) };
+
+      // 水量控制河道宽窄：低水位显露柔和湿石浅滩，高水位宽阔盈满
+      const widthScale = lerp(0.68, 1.15, flow);
+      const bankWidths = this.cascadeWidths.map((w) => w * 1.44);
+      const bedWidths = this.cascadeWidths.map((w) => w * 1.07);
+      const waterWidths = this.cascadeWidths.map((w) => w * widthScale);
 
       ctx.save();
+      // 仅严锁上方主山脊线（零浮空）；下方由独立前景草丘层自然覆叠遮挡，彻底消除任何截断硬边！
+      ctx.beginPath();
+      ctx.moveTo(2460, sim.getGroundY(2460) - 1);
+      for (let x = 2460; x <= 3340; x += 12) {
+        ctx.lineTo(x, sim.getGroundY(x) + 1.5);
+      }
+      ctx.lineTo(3340, this.h + 40);
+      ctx.lineTo(2460, this.h + 40);
+      ctx.closePath();
+      ctx.clip();
+
+      const pStart = pts[0];
+      const pEnd = pts[pts.length - 1];
+
+      // 1) 柔和羽化的湿润青苔溪槽晕影（告别生硬边框线！）
+      ctx.save();
+      ctx.filter = 'blur(5px)';
+      const bankGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+      bankGrad.addColorStop(0, 'rgba(66, 88, 110, 0.30)');
+      bankGrad.addColorStop(0.45, 'rgba(54, 96, 86, 0.34)');
+      bankGrad.addColorStop(1, 'rgba(34, 72, 54, 0.42)');
+      this.fillTaperedRibbon(ctx, pts, bankWidths, bankGrad, 1.2);
+      ctx.restore();
+
+      // 2) 清透克制的湿润卵石浅滩边缘（不再像宽大生硬的土黄色水泥河堤！）
+      const bedGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+      bedGrad.addColorStop(0, 'rgba(136, 152, 166, 0.54)');
+      bedGrad.addColorStop(0.48, 'rgba(128, 146, 134, 0.56)');
+      bedGrad.addColorStop(1, 'rgba(122, 140, 112, 0.52)');
+      this.fillTaperedRibbon(ctx, pts, bedWidths, bedGrad, 2.7);
+
+      // 3) 溪滩圆润鹅卵石（部分露在岸缘、部分半浸水下）
+      for (let i = 0; i < this.streamPebbles.length; i++) {
+        const [px, py, rx, ry] = this.streamPebbles[i];
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(164, 172, 178, 0.76)' : 'rgba(202, 198, 186, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4) 清透松石蓝—翡翠绿主水体（水潭直接融进连续宽窄河道，零贴片椭圆硬接缝、零外凸石盆鼓包！）
+      const w0r = lerp(lerp(158, 224, df * 0.45), 68, nf) | 0;
+      const w0g = lerp(lerp(236, 178, df * 0.45), 112, nf) | 0;
+      const w0b = lerp(lerp(238, 174, df * 0.45), 162, nf) | 0;
+
+      const w1r = lerp(lerp(94, 158, df * 0.40), 42, nf) | 0;
+      const w1g = lerp(lerp(196, 152, df * 0.40), 82, nf) | 0;
+      const w1b = lerp(lerp(210, 158, df * 0.40), 132, nf) | 0;
+
+      const w2r = lerp(56, 26, nf) | 0;
+      const w2g = lerp(158, 58, nf) | 0;
+      const w2b = lerp(180, 104, nf) | 0;
+
+      const waterGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+      waterGrad.addColorStop(0, `rgb(${w0r}, ${w0g}, ${w0b})`);
+      waterGrad.addColorStop(0.42, `rgb(${w1r}, ${w1g}, ${w1b})`);
+      waterGrad.addColorStop(1, `rgb(${w2r}, ${w2g}, ${w2b})`);
+      this.fillTaperedRibbon(ctx, pts, waterWidths, waterGrad, 4.1);
+
+      // 5) 严格裁剪于主水体内部的翡翠深潭晕染、柔断涟漪与阶梯叠瀑岩坎（100% 浑然一体，绝不越界出岸！）
+      ctx.save();
+      this.traceTaperedRibbonPath(ctx, pts, waterWidths, 4.1);
+      ctx.clip();
+
+      // 5a) 两座深潭中心的柔边翡翠水深渐变（边缘 alpha 渐隐至 0，彻底告别封闭椭圆轮廓感！）
+      for (let i = 0; i < this.plungePools.length; i++) {
+        const pl = this.plungePools[i];
+        const rx = pl.rx * lerp(0.86, 1.08, flow);
+        const ry = pl.ry * lerp(0.86, 1.08, flow);
+
+        // 池底深翠微暗核心
+        const dg = ctx.createRadialGradient(pl.x - 4, pl.y + 3, 2, pl.x, pl.y + 2, rx * 0.96);
+        dg.addColorStop(0, nf > 0.45 ? 'rgba(20, 56, 98, 0.36)' : 'rgba(34, 134, 154, 0.30)');
+        dg.addColorStop(0.58, nf > 0.45 ? 'rgba(28, 70, 114, 0.14)' : 'rgba(54, 164, 180, 0.12)');
+        dg.addColorStop(1, 'rgba(54, 164, 180, 0)');
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.ellipse(pl.x, pl.y + 2, rx, ry * 1.08, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 瀑布跌落处下方漾开的清亮水光
+        const lg = ctx.createRadialGradient(pl.dropTo.x - 8, pl.dropTo.y + 4, 2, pl.x + 8, pl.y - 2, rx * 0.72);
+        lg.addColorStop(0, nf > 0.45 ? 'rgba(176, 218, 250, 0.24)' : 'rgba(222, 254, 255, 0.34)');
+        lg.addColorStop(0.65, 'rgba(206, 250, 252, 0.08)');
+        lg.addColorStop(1, 'rgba(206, 250, 252, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.ellipse(pl.x + 8, pl.y - 1, rx * 0.72, ry * 0.68, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 潭面轻柔断续扩散弧纹（改用柔和断弧而非整圈细白硬椭圆）
+        ctx.lineCap = 'round';
+        for (let r = 0; r < 2; r++) {
+          const ph = (t * 0.48 + i * 0.37 + r * 0.5) % 1;
+          const a = Math.sin(ph * Math.PI) * lerp(0.24, 0.50, flow);
+          const rrX = rx * (0.24 + ph * 0.54);
+          const rrY = ry * (0.24 + ph * 0.50);
+          ctx.strokeStyle = nf > 0.45
+            ? `rgba(214, 236, 255, ${a.toFixed(3)})`
+            : `rgba(250, 255, 254, ${a.toFixed(3)})`;
+          ctx.lineWidth = lerp(1.5, 0.9, ph);
+          ctx.beginPath();
+          ctx.ellipse(pl.x + 6, pl.y, rrX, rrY, -0.18, 0.35, 2.55);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(pl.x + 6, pl.y, rrX, rrY, -0.18, 3.55, 5.65);
+          ctx.stroke();
+        }
+      }
+
+      // 5b) 两级叠瀑岩壁暗影层（严锁水体裁剪内，呈现清透陡坎阴影，绝不伸出岸外变成黑棍！）
+      for (let i = 0; i < this.plungePools.length; i++) {
+        const pl = this.plungePools[i];
+        const lip = pts[pl.lipIdx];
+        const foot = pts[pl.footIdx];
+        const lipW = waterWidths[pl.lipIdx];
+        const footW = waterWidths[pl.footIdx];
+
+        const ddx = foot.x - lip.x;
+        const ddy = foot.y - lip.y;
+        const dLen = Math.hypot(ddx, ddy) || 1;
+        const nx = -ddy / dLen;
+        const ny = ddx / dLen;
+        const hwTop = lipW * 0.52;
+        const hwBot = footW * 0.52;
+
+        // 湿润青灰陡坎岩壁基底（自岩坎唇口向下渐隐入深潭）
+        const cliffGrad = ctx.createLinearGradient(lip.x, lip.y, foot.x, foot.y);
+        cliffGrad.addColorStop(0.0, nf > 0.45 ? 'rgba(22, 42, 74, 0.58)' : 'rgba(42, 78, 98, 0.46)');
+        cliffGrad.addColorStop(0.55, nf > 0.45 ? 'rgba(28, 56, 92, 0.34)' : 'rgba(52, 114, 134, 0.24)');
+        cliffGrad.addColorStop(1.0, 'rgba(52, 114, 134, 0)');
+        ctx.fillStyle = cliffGrad;
+        ctx.beginPath();
+        ctx.moveTo(lip.x + nx * hwTop, lip.y + ny * hwTop);
+        ctx.lineTo(lip.x - nx * hwTop, lip.y - ny * hwTop);
+        ctx.lineTo(foot.x - nx * hwBot, foot.y - ny * hwBot);
+        ctx.lineTo(foot.x + nx * hwBot, foot.y + ny * hwBot);
+        ctx.closePath();
+        ctx.fill();
+
+        // 岩坎上缘柔和石阶折影（仅限河宽内 90%，零外露！）
+        ctx.strokeStyle = nf > 0.45 ? 'rgba(18, 36, 66, 0.52)' : 'rgba(38, 72, 92, 0.38)';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(lip.x + nx * hwTop * 0.90, lip.y + ny * hwTop * 0.90);
+        ctx.quadraticCurveTo(lip.x + ddx * 0.08, lip.y + ddy * 0.08, lip.x - nx * hwTop * 0.90, lip.y - ny * hwTop * 0.90);
+        ctx.stroke();
+      }
+      ctx.restore(); // 结束水体裁剪
+
+      // 6) 两级叠瀑真实弧形垂落水帘、唇口两侧湿岩肩石与蓬松跌水浪沫云枕！
+      ctx.lineCap = 'round';
+      for (let i = 0; i < this.plungePools.length; i++) {
+        const pl = this.plungePools[i];
+        const lip = pts[pl.lipIdx];
+        const foot = pts[pl.footIdx];
+        const lipW = waterWidths[pl.lipIdx];
+        const footW = waterWidths[pl.footIdx];
+        const ddx = foot.x - lip.x;
+        const ddy = foot.y - lip.y;
+        const dLen = Math.hypot(ddx, ddy) || 1;
+        const nx = -ddy / dLen;
+        const ny = ddx / dLen;
+
+        // 6a) 叠瀑唇口两侧的贴岸切面湿岩肩石（自然托住阶梯落差！）
+        const shoulderOff = Math.max(lipW, this.cascadeWidths[pl.lipIdx]) * 0.56 + 4;
+        this.drawCascadeShoulderRock(
+          ctx,
+          lip.x + nx * shoulderOff,
+          lip.y + ny * shoulderOff - 1,
+          i === 0 ? 9.5 : 11.0,
+          i === 0 ? 5.2 : 5.8,
+          -0.25,
+          i === 0
+        );
+        this.drawCascadeShoulderRock(
+          ctx,
+          lip.x - nx * shoulderOff,
+          lip.y - ny * shoulderOff + 2,
+          i === 0 ? 10.5 : 12.0,
+          i === 0 ? 5.6 : 6.2,
+          0.18,
+          i === 0
+        );
+
+        // 6b) 叠瀑半透明轻纱白练主水幕（先平出唇口再陡直垂落，呈现清晰 3D 台阶跌落感！）
+        const veilTopHalf = lipW * 0.44;
+        const veilBotHalf = footW * 0.40;
+        const sheetGrad = ctx.createLinearGradient(lip.x, lip.y, foot.x, foot.y);
+        const sheetPeak = lerp(0.34, 0.62, flow);
+        sheetGrad.addColorStop(0.0, nf > 0.45 ? `rgba(218, 238, 255, ${(sheetPeak * 0.85).toFixed(3)})` : `rgba(255, 255, 255, ${sheetPeak.toFixed(3)})`);
+        sheetGrad.addColorStop(0.55, nf > 0.45 ? `rgba(196, 228, 252, ${(sheetPeak * 0.60).toFixed(3)})` : `rgba(232, 252, 255, ${(sheetPeak * 0.72).toFixed(3)})`);
+        sheetGrad.addColorStop(1.0, 'rgba(232, 252, 255, 0)');
+
+        // 控制点朝外上方略微挑出再陡直下坠，制造“跃出岩坎垂直跌落”的抛物弧度！
+        const archCtrlX = (lip.x + foot.x) * 0.5 - 6;
+        const archCtrlY = lip.y + (foot.y - lip.y) * 0.28;
+
+        ctx.fillStyle = sheetGrad;
+        ctx.beginPath();
+        ctx.moveTo(lip.x + nx * veilTopHalf, lip.y + ny * veilTopHalf);
+        ctx.lineTo(lip.x - nx * veilTopHalf, lip.y - ny * veilTopHalf);
+        ctx.quadraticCurveTo(
+          archCtrlX - nx * veilBotHalf,
+          archCtrlY - ny * veilBotHalf,
+          foot.x - nx * veilBotHalf,
+          foot.y - ny * veilBotHalf
+        );
+        ctx.lineTo(foot.x + nx * veilBotHalf, foot.y + ny * veilBotHalf);
+        ctx.quadraticCurveTo(
+          archCtrlX + nx * veilBotHalf,
+          archCtrlY + ny * veilBotHalf,
+          lip.x + nx * veilTopHalf,
+          lip.y + ny * veilTopHalf
+        );
+        ctx.closePath();
+        ctx.fill();
+
+        // 6c) 7 缕粗细错落、抛物垂落的丝滑水帘丝（连续丝带 + 动态流动亮段，告别平铺斜虚线！）
+        const strandCount = 7;
+        for (let k = 0; k < strandCount; k++) {
+          const u = (k / (strandCount - 1)) - 0.5; // -0.5 .. +0.5
+          const jitter = (hash1(i * 31 + k * 7.3) - 0.5) * 0.08;
+          const uTop = u * 0.84 + jitter;
+          const uBot = u * 0.90 + jitter * 0.6;
+
+          const sx = lip.x + nx * (lipW * uTop);
+          const sy = lip.y + ny * (lipW * uTop);
+          const ex = foot.x + nx * (footW * uBot);
+          const ey = foot.y + ny * (footW * uBot);
+          // 抛物线控制点：水平先行挑出，随后陡直下坠！
+          const cx = lerp(sx, ex, 0.58) - 4.5;
+          const cy = lerp(sy, ey, 0.28);
+
+          const isCore = Math.abs(u) < 0.22;
+          const shimmer = 0.68 + 0.32 * Math.sin(this.cascadePhase * 0.22 + k * 1.9 + i * 2.7);
+          const baseA = lerp(0.40, 0.88, flow) * (isCore ? 1.0 : 0.72) * shimmer;
+
+          const vg = ctx.createLinearGradient(sx, sy, ex, ey);
+          vg.addColorStop(0.0, nf > 0.45 ? `rgba(226, 242, 255, ${(baseA * 0.82).toFixed(3)})` : `rgba(255, 255, 255, ${baseA.toFixed(3)})`);
+          vg.addColorStop(0.62, nf > 0.45 ? `rgba(202, 232, 255, ${(baseA * 0.64).toFixed(3)})` : `rgba(236, 253, 255, ${(baseA * 0.78).toFixed(3)})`);
+          vg.addColorStop(1.0, 'rgba(236, 253, 255, 0)');
+
+          // 柔白连续瀑布丝带
+          ctx.strokeStyle = vg;
+          ctx.lineWidth = (isCore ? 2.5 : 1.55) * lerp(0.75, 1.18, flow);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(cx, cy, ex, ey);
+          ctx.stroke();
+
+          // 叠加一小段快速下坠的亮白水花流光（动态质感！）
+          const dropT = ((this.cascadePhase * (0.022 + (k % 3) * 0.004) + k * 0.29 + i * 0.41) % 1);
+          const t0 = clamp(dropT - 0.24, 0, 1);
+          const t1 = clamp(dropT, 0, 1);
+          if (t1 - t0 > 0.05) {
+            const evalQ = (q) => {
+              const mq = 1 - q;
+              return {
+                x: mq * mq * sx + 2 * mq * q * cx + q * q * ex,
+                y: mq * mq * sy + 2 * mq * q * cy + q * q * ey,
+              };
+            };
+            const q0 = evalQ(t0);
+            const qM = evalQ((t0 + t1) * 0.5);
+            const q1 = evalQ(t1);
+            ctx.strokeStyle = nf > 0.45
+              ? `rgba(236, 246, 255, ${(baseA * 0.78).toFixed(3)})`
+              : `rgba(255, 255, 255, ${(baseA * 0.92).toFixed(3)})`;
+            ctx.lineWidth = (isCore ? 2.2 : 1.45) * lerp(0.78, 1.15, flow);
+            ctx.beginPath();
+            ctx.moveTo(q0.x, q0.y);
+            ctx.quadraticCurveTo(qM.x, qM.y, q1.x, q1.y);
+            ctx.stroke();
+          }
+        }
+
+        // 6d) 唇口跃水处的柔和亮白卷沫眉弧（严锁唇口宽度内）
+        ctx.strokeStyle = nf > 0.45
+          ? `rgba(228, 244, 255, ${lerp(0.45, 0.78, flow).toFixed(2)})`
+          : `rgba(255, 255, 255, ${lerp(0.58, 0.92, flow).toFixed(2)})`;
+        ctx.lineWidth = 2.0 * lerp(0.8, 1.15, flow);
+        ctx.beginPath();
+        ctx.moveTo(lip.x + nx * veilTopHalf * 0.88, lip.y + ny * veilTopHalf * 0.88);
+        ctx.quadraticCurveTo(lip.x - 1.5, lip.y + 1.5 + Math.sin(t * 5.2 + i) * 0.8, lip.x - nx * veilTopHalf * 0.88, lip.y - ny * veilTopHalf * 0.88);
+        ctx.stroke();
+
+        // 6e) 跌落入潭处的三簇蓬松白沫云枕 + 细碎跳跃水珠（水瀑撞潭的立体收尾！）
+        const foamScale = lerp(0.74, 1.16, flow);
+        const pillows = [
+          { ox:  0, oy:  0, rx: (15 + i * 3) * foamScale, ry: (6.2 + i * 1.0) * foamScale, a: 0.86 },
+          { ox: -10, oy: 4, rx: (11 + i * 2) * foamScale, ry: (4.8 + i * 0.8) * foamScale, a: 0.66 },
+          { ox:  9, oy: -3, rx: (10 + i * 2) * foamScale, ry: (4.4 + i * 0.7) * foamScale, a: 0.62 },
+        ];
+        for (let p = 0; p < pillows.length; p++) {
+          const pw = pillows[p];
+          const px = foot.x + pw.ox + Math.sin(t * 4.5 + p + i) * 1.0;
+          const py = foot.y + pw.oy + Math.cos(t * 4.0 + p) * 0.7;
+          const fg = ctx.createRadialGradient(px, py, 1, px, py, pw.rx);
+          fg.addColorStop(0, nf > 0.45
+            ? `rgba(228, 244, 255, ${(pw.a * 0.82).toFixed(2)})`
+            : `rgba(255, 255, 255, ${pw.a.toFixed(2)})`);
+          fg.addColorStop(0.58, `rgba(232, 252, 255, ${(pw.a * 0.42).toFixed(2)})`);
+          fg.addColorStop(1, 'rgba(232, 252, 255, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.ellipse(px, py, pw.rx, pw.ry, -0.18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 7) 错落手绘水彩流丝（按真实弧长连续采样，中快岸慢、长短不一、横向柔摆、两端羽化渐隐，彻底告别三车道公路虚线！）
+      const arcSamples = [];
+      let totalArc = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        if (i > 0) totalArc += Math.hypot(p.x - prev.x, p.y - prev.y);
+        const dx = next.x - prev.x;
+        const dy = next.y - prev.y;
+        const len = Math.hypot(dx, dy) || 1;
+        arcSamples.push({
+          s: totalArc,
+          x: p.x,
+          y: p.y,
+          nx: -dy / len,
+          ny: dx / len,
+          w: waterWidths[i],
+        });
+      }
+
+      const evalArc = (sQuery) => {
+        const sq = clamp(sQuery, 0, totalArc);
+        let lo = 0;
+        for (let i = 0; i < arcSamples.length - 1; i++) {
+          if (arcSamples[i + 1].s >= sq) { lo = i; break; }
+        }
+        const a = arcSamples[lo];
+        const b = arcSamples[Math.min(arcSamples.length - 1, lo + 1)];
+        const span = Math.max(0.001, b.s - a.s);
+        const u = clamp((sq - a.s) / span, 0, 1);
+        return {
+          x: lerp(a.x, b.x, u),
+          y: lerp(a.y, b.y, u),
+          nx: lerp(a.nx, b.nx, u),
+          ny: lerp(a.ny, b.ny, u),
+          w: lerp(a.w, b.w, u),
+        };
+      };
+
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
+      for (let r = 0; r < this.currentRibbons.length; r++) {
+        const rb = this.currentRibbons[r];
+        const headS = (rb.sOffset * totalArc + this.cascadePhase * rb.speedMul) % totalArc;
+        const tailS = headS - rb.length;
+        if (tailS < 18 || headS > totalArc - 8) continue;
+        // 避开两级垂直跌落水帘段，让瀑布垂落丝与平流河面水丝各司其职
+        const midS = (headS + tailS) * 0.5;
+        if ((midS > 66 && midS < 126) || (midS > 240 && midS < 312)) continue;
 
-      // 1) 柔和晕染的润湿青苔岩沟底影（两层柔边叠化，告别生硬蓝条感）
-      ctx.strokeStyle = 'rgba(54, 92, 82, 0.18)';
-      ctx.lineWidth = lerp(22, 34, flow);
-      ctx.beginPath();
-      Art.traceOrganicRidge(ctx, pts, true);
-      ctx.stroke();
+        const segs = 5;
+        const rPts = [];
+        for (let k = 0; k <= segs; k++) {
+          const sCur = lerp(tailS, headS, k / segs);
+          const sm = evalArc(sCur);
+          const latShift = rb.lat + Math.sin(sCur * rb.wobbleFreq + rb.phase + t * 1.1) * rb.wobbleAmp;
+          const off = sm.w * latShift;
+          rPts.push({ x: sm.x + sm.nx * off, y: sm.y + sm.ny * off });
+        }
 
-      ctx.strokeStyle = 'rgba(46, 82, 88, 0.30)';
-      ctx.lineWidth = lerp(11, 21, flow);
-      ctx.beginPath();
-      Art.traceOrganicRidge(ctx, pts, true);
-      ctx.stroke();
+        const p0 = rPts[0];
+        const pN = rPts[rPts.length - 1];
+        const peakA = rb.alpha * lerp(0.55, 1.0, flow);
+        const sg = ctx.createLinearGradient(p0.x, p0.y, pN.x, pN.y);
+        if (nf > 0.45) {
+          sg.addColorStop(0, 'rgba(208, 234, 255, 0)');
+          sg.addColorStop(0.35, `rgba(214, 238, 255, ${(peakA * 0.72).toFixed(3)})`);
+          sg.addColorStop(0.75, `rgba(226, 244, 255, ${(peakA * 0.56).toFixed(3)})`);
+          sg.addColorStop(1, 'rgba(208, 234, 255, 0)');
+        } else if (rb.isGlaze) {
+          sg.addColorStop(0, 'rgba(220, 252, 254, 0)');
+          sg.addColorStop(0.42, `rgba(226, 254, 255, ${peakA.toFixed(3)})`);
+          sg.addColorStop(1, 'rgba(220, 252, 254, 0)');
+        } else {
+          sg.addColorStop(0, 'rgba(252, 255, 254, 0)');
+          sg.addColorStop(0.32, `rgba(252, 255, 254, ${peakA.toFixed(3)})`);
+          sg.addColorStop(0.76, `rgba(242, 254, 255, ${(peakA * 0.72).toFixed(3)})`);
+          sg.addColorStop(1, 'rgba(252, 255, 254, 0)');
+        }
 
-      // 2) 清冽松石蓝山涧主水流（从天池口 3228 顺岩壁跃下至 2838 隐入林谷暗溪）
-      const cGrad = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
-      cGrad.addColorStop(0, '#9ee6ea');
-      cGrad.addColorStop(0.55, '#64c2d0');
-      cGrad.addColorStop(0.86, 'rgba(84, 178, 194, 0.72)');
-      cGrad.addColorStop(1, 'rgba(84, 178, 194, 0)');
-      ctx.strokeStyle = cGrad;
-      ctx.lineWidth = lerp(5.5, 14.5, flow);
-      ctx.beginPath();
-      Art.traceOrganicRidge(ctx, pts, true);
-      ctx.stroke();
+        ctx.strokeStyle = sg;
+        ctx.lineWidth = rb.width * lerp(0.80, 1.16, flow);
+        ctx.beginPath();
+        Art.traceOrganicRidge(ctx, rPts, true);
+        ctx.stroke();
+      }
 
-      // 3) 湍急银白飞瀑浪丝（自高向低倾泻！）
-      const foamGrad = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
-      foamGrad.addColorStop(0, `rgba(255, 255, 255, ${lerp(0.45, 0.92, flow).toFixed(2)})`);
-      foamGrad.addColorStop(0.82, `rgba(242, 254, 255, ${lerp(0.35, 0.78, flow).toFixed(2)})`);
-      foamGrad.addColorStop(1, 'rgba(242, 254, 255, 0)');
-      ctx.strokeStyle = foamGrad;
-      ctx.lineWidth = lerp(1.8, 3.6, flow);
-      ctx.setLineDash([12, 11]);
-      ctx.lineDashOffset = -this.cascadePhase;
-      ctx.beginPath();
-      Art.traceOrganicRidge(ctx, pts, true);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      // 8) 岸缘轻柔断续的水光拍岸细丝（分段羽化，替代生硬长铁丝边线）
+      for (let e = 0; e < 7; e++) {
+        const sStart = lerp(190, totalArc - 90, e / 6.5) + ((this.cascadePhase * 0.42 + e * 31) % 68);
+        const sEnd = sStart + 30 + (e % 3) * 14;
+        if (sEnd > totalArc - 10) continue;
+        const sideSign = e % 2 === 0 ? -0.45 : 0.45;
+        const a0 = evalArc(sStart);
+        const a1 = evalArc((sStart + sEnd) * 0.5);
+        const a2 = evalArc(sEnd);
+        const x0 = a0.x + a0.nx * a0.w * sideSign, y0 = a0.y + a0.ny * a0.w * sideSign;
+        const x1 = a1.x + a1.nx * a1.w * sideSign, y1 = a1.y + a1.ny * a1.w * sideSign;
+        const x2 = a2.x + a2.nx * a2.w * sideSign, y2 = a2.y + a2.ny * a2.w * sideSign;
+        const eg = ctx.createLinearGradient(x0, y0, x2, y2);
+        const ea = (nf > 0.45 ? 0.22 : 0.34) * lerp(0.65, 1.0, flow);
+        eg.addColorStop(0, 'rgba(244, 254, 252, 0)');
+        eg.addColorStop(0.5, `rgba(244, 254, 252, ${ea.toFixed(3)})`);
+        eg.addColorStop(1, 'rgba(244, 254, 252, 0)');
+        ctx.strokeStyle = eg;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(x1, y1, x2, y2);
+        ctx.stroke();
+      }
 
-      // 4) 飞瀑跌水池腾起的白色水雾
+      // 8b) 精准贴合左/右河岸的切面水彩湿石与舒展水畔芦草簇（零河心穿帮、手绘质感与主场景岩石统一！）
+      const windLean = clamp(sim.wind * 0.008, -2.8, 2.8);
+      for (let i = 0; i < this.shoreDetails.length; i++) {
+        const sd = this.shoreDetails[i];
+        if (sd.stone) {
+          const { x, y, rw, rh, tilt, seed } = sd;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(tilt);
+
+          // 湿润岸泥贴地阴影
+          ctx.fillStyle = 'rgba(34, 64, 54, 0.26)';
+          ctx.beginPath();
+          ctx.ellipse(1.8, rh * 0.42, rw * 1.06, rh * 0.50, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 不规则切面水彩河岸石多边形
+          const sp = [
+            [-rw * 0.96, rh * 0.30],
+            [-rw * 0.74, -rh * 0.56],
+            [-rw * 0.12, -rh * 0.92],
+            [rw * 0.52, -rh * 0.64],
+            [rw * 0.96, rh * 0.20],
+            [rw * 0.46, rh * 0.56],
+            [-rw * 0.54, rh * 0.54],
+          ];
+          const rg = ctx.createLinearGradient(-rw, -rh, rw, rh);
+          rg.addColorStop(0, '#dde1de');
+          rg.addColorStop(0.52, '#b2bec6');
+          rg.addColorStop(1, '#7c8e9c');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          sp.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+          ctx.closePath();
+          ctx.fill();
+
+          // 右下清透冷青背光切面
+          ctx.fillStyle = 'rgba(58, 78, 104, 0.24)';
+          ctx.beginPath();
+          ctx.moveTo(sp[2][0], sp[2][1]);
+          ctx.lineTo(sp[3][0], sp[3][1]);
+          ctx.lineTo(sp[4][0], sp[4][1]);
+          ctx.lineTo(sp[5][0], sp[5][1]);
+          ctx.lineTo(0, rh * 0.08);
+          ctx.closePath();
+          ctx.fill();
+
+          // 极克制的石肩微苔
+          ctx.fillStyle = 'rgba(112, 156, 88, 0.64)';
+          ctx.beginPath();
+          ctx.moveTo(sp[1][0] * 0.85, sp[1][1] * 0.85);
+          ctx.quadraticCurveTo(sp[2][0], sp[2][1] * 1.02, sp[2][0] + rw * 0.35, sp[2][1] + rh * 0.36);
+          ctx.quadraticCurveTo(-rw * 0.2, -rh * 0.1, sp[1][0] * 0.85, sp[1][1] * 0.85);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(62, 72, 86, 0.36)';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          sp.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+          ctx.closePath();
+          ctx.stroke();
+
+          // 伴生圆润小碎石（聚散呼应）
+          if (sd.pebble) {
+            const px = (seed % 2 === 0 ? 1 : -1) * (rw + 5.5);
+            const py = rh * 0.34;
+            ctx.fillStyle = '#bcc4c8';
+            ctx.beginPath();
+            ctx.ellipse(px, py, 4.4, 2.5, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(62, 72, 86, 0.30)';
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 舒展自然的岸边多色弯曲芦草簇（贴在石后/岸边，而非插在石头正中央！）
+        const reedBaseX = sd.x + (sd.stone ? sd.side * 5.5 : 0);
+        const reedBaseY = sd.y + (sd.stone ? 2.5 : 1.0);
+        ctx.lineCap = 'round';
+        for (let b = 0; b < sd.reeds; b++) {
+          const frac = (b / Math.max(1, sd.reeds - 1)) - 0.5;
+          const bx = reedBaseX + frac * 11 + (hash1(sd.seed + b * 3.7) - 0.5) * 2.5;
+          const by = reedBaseY + (hash1(sd.seed + b * 5.3) - 0.5) * 2.2;
+          const hBlade = 7.5 + hash1(sd.seed + b * 9.1) * 7.5;
+          const fan = frac * 11 + windLean + Math.sin(t * 2.4 + sd.seed + b) * 1.1;
+          ctx.strokeStyle = b % 2 === 0 ? 'rgba(68, 122, 70, 0.78)' : 'rgba(104, 152, 78, 0.72)';
+          ctx.lineWidth = b % 3 === 0 ? 1.45 : 1.15;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.quadraticCurveTo(bx + fan * 0.42, by - hBlade * 0.62, bx + fan, by - hBlade);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore(); // 结束地形剪裁，让水雾轻盈飘浮于叠瀑上方
+
+      // 9) 两级跌水潭腾起的柔白水雾（不受前景裁剪，轻盈飘散在叠瀑上空）
       if (this.waterfallMist.length > 0 && mistStamp) {
+        ctx.save();
         for (let i = 0; i < this.waterfallMist.length; i++) {
           const wm = this.waterfallMist[i];
-          const a = Math.sin((wm.life / wm.maxLife) * Math.PI) * 0.44 * flow;
+          const a = Math.sin((wm.life / wm.maxLife) * Math.PI) * 0.48 * flow;
           ctx.globalAlpha = a;
-          const sz = wm.r * 2.8;
+          const sz = wm.r * 3.1;
           ctx.drawImage(mistStamp, wm.x - sz * 0.5, wm.y - sz * 0.5, sz, sz);
         }
         ctx.globalAlpha = 1.0;
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     renderCairnAndFlags(ctx, x, y) {

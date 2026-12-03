@@ -144,20 +144,9 @@
       };
     }
 
-    /** 计算小人在世界坐标系中的贴地行走高度（精准贴合码头、拱桥桥面与乡间小径） */
-    getWalkY(x, onPier = false) {
-      const lm = this.sim.config.landmarks;
-      const baseSeaY = this.sim.getBaseSeaY();
-      if (onPier && x >= 575 && x <= 718) {
-        return baseSeaY - 12;
-      }
-      // 走过苔藓石拱桥时顺着柔和桥拱弧度起伏
-      if (Math.abs(x - lm.bridgeX) < 46) {
-        const u = (x - lm.bridgeX) / 46;
-        const archLift = (1 - u * u) * 14;
-        return this.sim.getGroundY(lm.bridgeX) + 14 - archLift;
-      }
-      return this.sim.getGroundY(x) + 16;
+    /** 计算小人在世界坐标系中的贴地行走高度（直接绑定 sim.getPathY 单一连续曲线，上下码头与过桥 0px 跳变！） */
+    getWalkY(x) {
+      return this.sim.getPathY(x);
     }
 
     /** 推进繁荣度并检测是否触发肉眼可见的村落扩建升级 */
@@ -1156,12 +1145,7 @@
         this.drawVillageBunting(ctx, lm.cottageX + 34, sim.getGroundY(lm.cottageX) - 34, lm.barnX - 24, sim.getGroundY(lm.barnX) - 24, this.buntingProgress);
       }
 
-      // 4) Lv.2 村口草坡丰收果蔬小集棚
-      if (this.buildProgress.stall > 0.01) {
-        const sx = lm.stallX;
-        const sy = sim.getGroundY(sx) + 48;
-        drawGrowing(this.sprites.stall, sx, sy, this.buildProgress.stall);
-      }
+      // 4) Lv.2 丰收果蔬小集棚、Lv.3 路灯与小雪人移入 renderLivingActors 统一按 Y 深度排序（彻底解决路人踩在雨篷上的穿帮！）
 
       // 5) Lv.3 山坡风向钟楼（含摇曳古铜钟与随风向转动的铜风标）
       if (this.buildProgress.bellTower > 0.01) {
@@ -1207,21 +1191,6 @@
         }
       }
 
-      // 6) Lv.3 乡间小径石灯笼路灯（雨天或低温时自动亮起温暖橘光）
-      if (this.lanternProgress > 0.05) {
-        const lanternXs = [928, 1044, 1308, 1595, 1806];
-        const glowBoost = clamp(0.28 + sim.rainAudioLevel * 0.65 + (0.5 - sim.temperature) * 0.5, 0.25, 0.95);
-        for (let i = 0; i < lanternXs.length; i++) {
-          const lx = lanternXs[i];
-          const ly = sim.getGroundY(lx) + 27;
-          this.drawPathLantern(ctx, lx, ly, this.lanternProgress, glowBoost);
-        }
-      }
-
-      // 7) 飘雪天村民自发堆起的可爱红围巾小雪人
-      if (this.snowman && this.snowman.progress > 0.05) {
-        this.drawSnowman(ctx, this.snowman.x, sim.getGroundY(this.snowman.x) + 12, this.snowman.progress);
-      }
     }
 
     drawVillageBunting(ctx, x1, y1, x2, y2, alpha) {
@@ -1326,29 +1295,86 @@
       ctx.restore();
     }
 
-    /** 渲染全部活体小人、牧羊、象形心愿气泡与飘浮反馈特效 */
+    /** 统一 2.5D 深度排序渲染：村民、牧羊、路前果蔬棚、石灯笼路灯与雪人按脚底锚点 Y 严格排序遮挡！ */
     renderLivingActors(ctx) {
-      // 1) 草坡上的绒绒小白羊
-      this.renderSheep(ctx);
+      const sim = this.sim;
+      const lm = sim.config.landmarks;
+      const drawQueue = [];
 
-      // 2) 按 Y 深度排序渲染所有村民（保证前后遮挡自然）
-      const sorted = this.villagers.slice().sort((a, b) => a.y - b.y);
-      for (let i = 0; i < sorted.length; i++) {
-        if (!sorted[i].restingIndoors) {
-          this.drawVillager(ctx, sorted[i]);
+      // 1) 活体村民
+      for (let i = 0; i < this.villagers.length; i++) {
+        const v = this.villagers[i];
+        if (!v.restingIndoors) {
+          drawQueue.push({ y: v.y, draw: () => this.drawVillager(ctx, v) });
         }
       }
 
-      // 3) 漂浮的麦穗、跃鱼、爱心、花瓣与建造尘土
+      // 2) 草坡小白羊
+      for (let i = 0; i < this.sheep.length; i++) {
+        const s = this.sheep[i];
+        const sy = sim.getGroundY(s.x) + s.depthY;
+        drawQueue.push({ y: sy, draw: () => this.drawSingleSheep(ctx, s, sy) });
+      }
+
+      // 3) Lv.2 路前丰收果蔬小集棚（anchorY > roadY，自然遮挡从棚后经过的村民，杜绝“踩雨篷”穿帮！）
+      if (this.buildProgress.stall > 0.01) {
+        const sx = lm.stallX;
+        const sy = sim.getGroundY(sx) + 48;
+        const prog = clamp(this.buildProgress.stall, 0, 1);
+        drawQueue.push({
+          y: sy,
+          draw: () => {
+            const c1 = 1.5;
+            const c3 = c1 + 1;
+            const scY = 1 + c3 * Math.pow(prog - 1, 3) + c1 * Math.pow(prog - 1, 2);
+            const sp = this.sprites.stall;
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.scale(lerp(0.85, 1.0, prog), Math.max(0.05, scY));
+            ctx.drawImage(sp.canvas, -sp.anchorX, -sp.anchorY);
+            ctx.restore();
+          },
+        });
+      }
+
+      // 4) Lv.3 乡间小径石灯笼路灯（立于路前侧，自动随 Y 与行人正确遮挡）
+      if (this.lanternProgress > 0.05) {
+        const lanternXs = [928, 1044, 1308, 1595, 1806];
+        const glowBoost = clamp(0.28 + sim.rainAudioLevel * 0.65 + (0.5 - sim.temperature) * 0.5, 0.25, 0.95);
+        for (let i = 0; i < lanternXs.length; i++) {
+          const lx = lanternXs[i];
+          const ly = sim.getPathY(lx) + 14;
+          drawQueue.push({
+            y: ly,
+            draw: () => this.drawPathLantern(ctx, lx, ly, this.lanternProgress, glowBoost),
+          });
+        }
+      }
+
+      // 5) 飘雪天小雪人
+      if (this.snowman && this.snowman.progress > 0.05) {
+        const smx = this.snowman.x;
+        const smy = sim.getGroundY(smx) + 12;
+        const smp = this.snowman.progress;
+        drawQueue.push({
+          y: smy,
+          draw: () => this.drawSnowman(ctx, smx, smy, smp),
+        });
+      }
+
+      // 严格按脚底 Y 从远到近依次绘制
+      drawQueue.sort((a, b) => a.y - b.y);
+      for (let i = 0; i < drawQueue.length; i++) {
+        drawQueue[i].draw();
+      }
+
+      // 飘浮的麦穗、跃鱼、爱心、花瓣与建造尘土始终位于角色头顶前景
       this.renderFloaters(ctx);
     }
 
-    renderSheep(ctx) {
+    drawSingleSheep(ctx, s, gy) {
       const t = this.sim.time;
-      for (let i = 0; i < this.sheep.length; i++) {
-        const s = this.sheep[i];
-        const gy = this.sim.getGroundY(s.x) + s.depthY;
-        const bob = s.state === 'walk' ? Math.abs(Math.sin(s.walkPhase)) * 2.2 : 0;
+      const bob = s.state === 'walk' ? Math.abs(Math.sin(s.walkPhase)) * 2.2 : 0;
 
         ctx.save();
         ctx.translate(s.x, gy - bob);
@@ -1387,7 +1413,6 @@
         ctx.ellipse(headX, headY, 3.6, 2.8, s.state === 'graze' ? 0.5 : 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-      }
     }
 
     /** 清透手绘吉卜力小人（草帽/贝雷帽/渔夫帽 + 随风飘扬围巾 + 撑伞/收割/扛麦/钓鱼/护帽动作 + 象形心愿气泡） */

@@ -129,15 +129,24 @@
 
     spawnRareFlower() {
       if (this.rareFlowers.length >= 22) return;
-      // 分布在村落与山坡向阳草地上，避开水体与路面中央
-      const zones = [
-        [775, 920, 26, 62],
-        [1035, 1360, 34, 78],
-        [1410, 1840, 36, 86],
-      ];
-      const z = zones[Math.floor(Math.random() * zones.length)];
-      const fx = lerp(z[0], z[1], Math.random());
-      const fy = this.sim.getGroundY(fx) + lerp(z[2], z[3], Math.random());
+      // 通过 ValleySim 5 层空间规则约束 + 泊松盘拒绝采样寻找合法草地坐标（严禁压路、压摊位、压房、压石、压溪、扎堆）
+      const spot = this.sim.findValidGroundSpot({
+        zones: [
+          [785, 920, 44, 74],
+          [1035, 1380, 38, 92],
+          [1410, 1875, 42, 98],
+        ],
+        topMargin: 28,
+        bottomMargin: 24,
+        roadPad: 22,
+        creekPad: 30,
+        itemPad: 10,
+        minSpacing: 32,
+        existing: this.rareFlowers,
+        maxAttempts: 48,
+      });
+      if (!spot) return;
+
       const kinds = [
         { petal: '#74b8ec', center: '#fff3a8' }, // 蓝勿忘我
         { petal: '#b996e8', center: '#fff5c0' }, // 紫风铃花
@@ -146,8 +155,8 @@
       ];
       const kind = kinds[Math.floor(Math.random() * kinds.length)];
       this.rareFlowers.push({
-        x: fx,
-        y: fy,
+        x: spot.x,
+        y: spot.y,
         grow: 0.05,
         scale: 0.85 + Math.random() * 0.45,
         petal: kind.petal,
