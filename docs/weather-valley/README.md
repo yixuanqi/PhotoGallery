@@ -1,1 +1,23 @@
-IyDlpKnmsJTkuYvlrZAgwrcg5b6u5rCU5YCZ5bGx6LC377yIV2VhdGhlciBWYWxsZXkgdjAuNu+8iQoK6Zu25aSW6YOo5Zu+54mH5LiO5L6d6LWW77yM55u05o6l5Y+M5Ye7IGBpbmRleC5odG1sYCDljbPlj6/lnKggQ2hyb21lIC8gRWRnZSDkuK3ov5DooYzjgIIKCiMjIHYwLjYg5paw5aKe5Lqu54K577yI55Sf5oCB6Zet546v5LiO55Sf5ZG95Yqb77yJCgoxLiAqKua0u+S9k+WQieWNnOWKm+adkeawke+8iGBzcmMvdmlsbGFnZUxpZmUuanNg77yJKirvvJoKICAgLSDlvIDlsYDoh6rluKYgMyDkvY3oo4XmnZ/lkITlvILnmoTov5Hmma/lsI/kurrvvIjojYnluL3lhpzlpKvjgIHok53luL3muJTlpKvjgIHlm7Tlt77niafnq6XvvInvvIzpmo/mnZHokL3mvJTov5vlop7oh7MgNiDkvY3vvIjmlrDlop7pnaLljIXluIjjgIHlrojnga/kurrjgIHpkp/mpbzlrojmnJvogIXvvInjgIIKICAgLSAqKuecn+WunuWkqeawlOiCouS9k+WPjeW6lCoq77yaCiAgICAgLSDmmbTml6XmlLblibLmiJDnhp/ph5HpuqbjgIHmiZvnnYDpuqbmjYbotbDov4fnn7Pmi7HmoaXpgIHlvoDosLfku5PmiJbpo47ovabvvIzmiJblnKjmnKjmoIjnoIHlpLTlnoLpkpPpk7bpsbzvvJsKICAgICAtIOS4i+mbqOiHquWKqOaSkeW8gOe6oi/pu4Qv6Z2SKirlvanoibLmsrnnurjkvJ4qKu+8m+Wkp+mjjuWkqei/jumjjuWJjeWAvuOAgSoq5Y2V5omL5oyJ5L2P6I2J5bi96Ziy6KKr5ZC56aOeKirjgIHlm7Tlt77pmo/po47miazotbfvvJsKICAgICAtIOS4i+mbqumZjea4qeWRvOWHuueZveWTiOawlO+8jOW5tuWcqOWGnOiIjeaXgeWghuWHuuWPr+eIsSoq57qi5Zu05be+5bCP6Zuq5Lq6KirvvJsKICAgICAtIOmbt+WHu+i1t+WxseeBq+aXtuacneWkqeeEpuaApeaMpeaJi+axgumbqO+8jOeBq+eBreWQjuWFqOadkei3s+i3g+asouWRvOOAggogICAtICoq6Zu25paH5a2X57qv6LGh5b2i5b+D5oS/5rCU5rOhKirvvJrnlKjnm7Top4LnmoQg8J+Sp++8iOaxgumbqO+8iS8g4piA77iP77yI55u85pm077yJLyDwn42D77yI5b6u6aOO77yJLyDwn5Sl8J+Sp++8iOaApemcgOeBreeBq++8iS8g4p2k77iP77yI5ruh6Laz5qyi5ZG877yJ5Luj5pu/5LiA5YiH5paH5a2X5pWZ56iL5LiO5pWw5a2X6Z2i5p2/44CCCjIuICoqNCDpmLbmrrXogonnnLzlj6/op4HnmoTmnZHokL3mvJTov5sqKu+8iOeUseaUtuiOt+m6puaNhiArIOa7oei2s+W/g+aEvyArIOeBreeBq+iHqueEtumpseWKqO+8jOW3puS4iuinkiAzIOacteawtOW9qeiKseiVvuaXoOWjsOiusOW9lei/m+W6pu+8ie+8mgogICAtICoqTHYuMe+8iOeDmOeEmeWwj+adke+8iSoq77ya5rKz55WU5bGx5Z2h5by55oCn56C05Zyf5bu66LW3Kirms5XlvI/mnaHnurnnr7fng5jnhJnlsI/lsYsqKu+8jOWGnOiIjeS4juiwt+S7k+S5i+mXtOaMgui1tyoq6ZqP6aOO6aOY5oms55qE5bqG5YW45b2p5peXKirvvIzlubbov47mnaXpnaLljIXluIjkuI7mlrDnvornvqTjgIIKICAgLSAqKkx2LjLvvIjnga/loZTpm4bluILmuK/vvIkqKu+8mua1t+WyuOWxseWyrOW7uui1tyoq57qi55m95rW35bK45bCP54Gv5aGUKirvvIjpmLTpm6jlpKnoh6rliqjmiavlsITmmpblhYnmn7HvvInvvIzmnZHlj6PojYnlnaHmt7vorr4qKuS4sOaUtuaenOiUrOWwj+mbhuajmioq77yM5bm26L+O5p2l5a6I54Gv5Lq644CB5pu05aSa57u1576K5LiO55uY5peL5rW36bil44CCCiAgIC0gKipMdi4z77yI5bGx6LC36ZKf5qW85bCP6ZWH77yJKirvvJrpo47ovablj7PkvqflsbHlnaHlu7rotbcqKuW4puaRh+abs+mTnOmSn+S4jumjjuWQkeagh+eahOWxseWdoemSn+alvCoq77yM5Lmh6Ze05bCP5b6E5Lqu6LW3KirmuKnmmpbnn7Pnga/nrLzot6/nga8qKu+8jOaVtOW6p+Wxseiwt+eUn+acuuebjueEtuOAggoKIyMg5pON5L2c6K+05piOCgotICoq5bem6ZSu5o6n5Yi25aSp6LGhKirvvJrmi5blpKrpmLPng6TmtbfpgKDkupEv5Y2H6ZmN5rip44CB5oqT5LqR5o+J5ZCIL+mVv+aMieaMpOmbqOOAgeWIkuepuuaOgOmjjuOAgeWPjOWHu+a1k+S6keWKiOmbt+OAggotICoq6Ieq55Sx5ryr5ri457yp5pS+KirvvJrlj7PplK4v5Lit6ZSuL+epuuagvCvlt6bplK4vYEEgRGAg5ryr5ri46ZW/5Y2377yb5rua6L2u5oiWIGArLy1gIOe8qeaUvue7hueci+Wwj+S6uuS4juW7uuetke+8m2AwYCDlvZLkuK3jgIFgUmAg6YeN572u44CBYE1gIOmdmemfs+OAggo=
+# 天气之子 · 微气候山谷（Weather Valley v0.6）
+
+零外部图片与依赖，直接双击 `index.html` 即可在 Chrome / Edge 中运行。
+
+## v0.6 新增亮点（生态闭环与生命力）
+
+1. **活体吉卜力村民（`src/villageLife.js`）**：
+   - 开局自带 3 位装束各异的近景小人（草帽农夫、蓝帽渔夫、围巾牧童），随村落演进增至 6 位（新增面包师、守灯人、钟楼守望者）。
+   - **真实天气肢体反应**：
+     - 晴日收割成熟金麦、扛着麦捆走过石拱桥送往谷仓或风车，或在木栈码头垂钓银鱼；
+     - 下雨自动撑开红/黄/青**彩色油纸伞**；大风天迎风前倾、**单手按住草帽防被吹飞**、围巾随风扬起；
+     - 下雪降温呼出白哈气，并在农舍旁堆出可爱**红围巾小雪人**；
+     - 雷击起山火时朝天焦急挥手求雨，火灭后全村跳跃欢呼。
+   - **零文字纯象形心愿气泡**：用直观的 💧（求雨）/ ☀️（盼晴）/ 🍃（微风）/ 🔥💧（急需灭火）/ ❤️（满足欢呼）代替一切文字教程与数字面板。
+2. **4 阶段肉眼可见的村落演进**（由收获麦捆 + 满足心愿 + 灭火自然驱动，左上角 3 朵水彩花蕾无声记录进度）：
+   - **Lv.1（烘焙小村）**：河畔山坡弹性破土建起**法式条纹篷烘焙小屋**，农舍与谷仓之间挂起**随风飘扬的庆典彩旗**，并迎来面包师与新羊群。
+   - **Lv.2（灯塔集市港）**：海岸山岬建起**红白海岸小灯塔**（阴雨天自动扫射暖光柱），村口草坡添设**丰收果蔬小集棚**，并迎来守灯人、更多绵羊与盘旋海鸥。
+   - **Lv.3（山谷钟楼小镇）**：风车右侧山坡建起**带摇曳铜钟与风向标的山坡钟楼**，乡间小径亮起**温暖石灯笼路灯**，整座山谷生机盎然。
+
+## 操作说明
+
+- **左键控制天象**：拖太阳烤海造云/升降温、抓云揉合/长按挤雨、划空掀风、双击浓云劈雷。
+- **自由漫游缩放**：右键/中键/空格+左键/`A D` 漫游长卷；滚轮或 `+/-` 缩放细看小人与建筑；`0` 归中、`R` 重置、`M` 静音。

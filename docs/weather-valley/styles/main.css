@@ -1,1 +1,115 @@
-KiB7CiAgYm94LXNpemluZzogYm9yZGVyLWJveDsKICBtYXJnaW46IDA7CiAgcGFkZGluZzogMDsKICB1c2VyLXNlbGVjdDogbm9uZTsKICAtd2Via2l0LXVzZXItc2VsZWN0OiBub25lOwp9CgpodG1sLCBib2R5LCAjYXBwIHsKICB3aWR0aDogMTAwJTsKICBoZWlnaHQ6IDEwMCU7CiAgb3ZlcmZsb3c6IGhpZGRlbjsKICBiYWNrZ3JvdW5kOiAjODdjNWQ4OwogIGZvbnQtZmFtaWx5OiAtYXBwbGUtc3lzdGVtLCBCbGlua01hY1N5c3RlbUZvbnQsICJTZWdvZSBVSSIsICJQaW5nRmFuZyBTQyIsICJNaWNyb3NvZnQgWWFIZWkiLCBzYW5zLXNlcmlmOwp9CgojdmFsbGV5Q2FudmFzIHsKICBkaXNwbGF5OiBibG9jazsKICB3aWR0aDogMTAwJTsKICBoZWlnaHQ6IDEwMCU7CiAgdG91Y2gtYWN0aW9uOiBub25lOwogIGN1cnNvcjogZ3JhYjsKfQoKI3ZhbGxleUNhbnZhcy5ncmFiYmluZyB7CiAgY3Vyc29yOiBncmFiYmluZzsKfQoKI3ZhbGxleUNhbnZhcy5zcGFjZS1wYW4gewogIGN1cnNvcjogbW92ZTsKfQoKI3ZhbGxleUNhbnZhcy5wYW5uaW5nIHsKICBjdXJzb3I6IGdyYWJiaW5nOwp9CgouaHVkLXRvcC1yaWdodCB7CiAgcG9zaXRpb246IGZpeGVkOwogIHRvcDogMTZweDsKICByaWdodDogMTZweDsKICBkaXNwbGF5OiBmbGV4OwogIGFsaWduLWl0ZW1zOiBjZW50ZXI7CiAgZ2FwOiA1cHg7CiAgcGFkZGluZzogNXB4IDdweDsKICBib3JkZXItcmFkaXVzOiA5OTlweDsKICBiYWNrZ3JvdW5kOiByZ2JhKDI1MiwgMjQ4LCAyMzgsIDAuODApOwogIGJvcmRlcjogMXB4IHNvbGlkIHJnYmEoODIsIDY4LCA1MiwgMC4xNik7CiAgYmFja2Ryb3AtZmlsdGVyOiBibHVyKDEwcHgpOwogIGJveC1zaGFkb3c6IDAgOHB4IDIycHggcmdiYSgzMiwgNDgsIDU4LCAwLjE0KTsKICB6LWluZGV4OiAxMDsKfQoKLmh1ZC1zZXAgewogIHdpZHRoOiAxcHg7CiAgaGVpZ2h0OiAxOHB4OwogIG1hcmdpbjogMCAzcHg7CiAgYmFja2dyb3VuZDogcmdiYSg4MiwgNjgsIDUyLCAwLjE4KTsKfQoKLmljb24tYnRuIHsKICB3aWR0aDogMzRweDsKICBoZWlnaHQ6IDM0cHg7CiAgYm9yZGVyOiBub25lOwogIGJvcmRlci1yYWRpdXM6IDUwJTsKICBiYWNrZ3JvdW5kOiB0cmFuc3BhcmVudDsKICBjb2xvcjogIzViNTA0NDsKICBkaXNwbGF5OiBmbGV4OwogIGFsaWduLWl0ZW1zOiBjZW50ZXI7CiAganVzdGlmeS1jb250ZW50OiBjZW50ZXI7CiAgY3Vyc29yOiBwb2ludGVyOwogIHRyYW5zaXRpb246IGJhY2tncm91bmQgMC4xNXMgZWFzZSwgY29sb3IgMC4xNXMgZWFzZTsKfQoKLmljb24tYnRuOmhvdmVyIHsKICBiYWNrZ3JvdW5kOiByZ2JhKDgyLCA2OCwgNTIsIDAuMTApOwogIGNvbG9yOiAjMmYyODIwOwp9CgouaWNvbi1idG4gc3ZnIHsKICB3aWR0aDogMThweDsKICBoZWlnaHQ6IDE4cHg7Cn0KCi5nZXN0dXJlLWhpbnQgewogIHBvc2l0aW9uOiBmaXhlZDsKICBib3R0b206IDE4cHg7CiAgbGVmdDogNTAlOwogIHRyYW5zZm9ybTogdHJhbnNsYXRlWCgtNTAlKTsKICBkaXNwbGF5OiBmbGV4OwogIGFsaWduLWl0ZW1zOiBjZW50ZXI7CiAgZ2FwOiAxMHB4OwogIHBhZGRpbmc6IDhweCAxOHB4OwogIGJvcmRlci1yYWRpdXM6IDk5OXB4OwogIGJhY2tncm91bmQ6IHJnYmEoMjUyLCAyNDgsIDIzOCwgMC44Mik7CiAgYm9yZGVyOiAxcHggc29saWQgcmdiYSg4MiwgNjgsIDUyLCAwLjE1KTsKICBiYWNrZHJvcC1maWx0ZXI6IGJsdXIoMTBweCk7CiAgYm94LXNoYWRvdzogMCA4cHggMjJweCByZ2JhKDMyLCA0OCwgNTgsIDAuMTQpOwogIGZvbnQtc2l6ZTogMTIuNXB4OwogIGZvbnQtd2VpZ2h0OiA2MDA7CiAgY29sb3I6ICM0YTNmMzQ7CiAgd2hpdGUtc3BhY2U6IG5vd3JhcDsKICBwb2ludGVyLWV2ZW50czogbm9uZTsKICB0cmFuc2l0aW9uOiBvcGFjaXR5IDAuOHMgZWFzZSwgdHJhbnNmb3JtIDAuOHMgZWFzZTsKICB6LWluZGV4OiAxMDsKfQoKLmdlc3R1cmUtaGludCBpIHsKICBmb250LXN0eWxlOiBub3JtYWw7CiAgb3BhY2l0eTogMC40NTsKfQoKLmdlc3R1cmUtaGludC5mYWRlZCB7CiAgb3BhY2l0eTogMDsKICB0cmFuc2Zvcm06IHRyYW5zbGF0ZVgoLTUwJSkgdHJhbnNsYXRlWSg4cHgpOwp9Cg==
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body, #app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #87c5d8;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+#valleyCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#valleyCanvas.grabbing {
+  cursor: grabbing;
+}
+
+#valleyCanvas.space-pan {
+  cursor: move;
+}
+
+#valleyCanvas.panning {
+  cursor: grabbing;
+}
+
+.hud-top-right {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: rgba(252, 248, 238, 0.80);
+  border: 1px solid rgba(82, 68, 52, 0.16);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 22px rgba(32, 48, 58, 0.14);
+  z-index: 10;
+}
+
+.hud-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: rgba(82, 68, 52, 0.18);
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #5b5044;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.icon-btn:hover {
+  background: rgba(82, 68, 52, 0.10);
+  color: #2f2820;
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.gesture-hint {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(252, 248, 238, 0.82);
+  border: 1px solid rgba(82, 68, 52, 0.15);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 22px rgba(32, 48, 58, 0.14);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4a3f34;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.8s ease, transform 0.8s ease;
+  z-index: 10;
+}
+
+.gesture-hint i {
+  font-style: normal;
+  opacity: 0.45;
+}
+
+.gesture-hint.faded {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+}
