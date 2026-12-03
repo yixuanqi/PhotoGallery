@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 26,
+  "catalogVersion": 27,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-01",
+  "updatedAt": "2026-12-03",
   "projects": [
     {
       "id": "galaxy",
@@ -1076,6 +1076,53 @@
         "radius": 1.8
       },
       "lastUpdated": "2026-12-01"
+    },
+    {
+      "id": "weather-valley",
+      "name": "天气之子",
+      "kind": "interactive-web",
+      "category": "simulation",
+      "status": "published",
+      "summary": "在手绘山谷中操控阳光、云雨、风雪与雷电，观察村民回应天气、村落逐步成长的互动气候沙盒。",
+      "tags": [
+        "Canvas 2D",
+        "天气互动",
+        "村落演进",
+        "手绘山谷"
+      ],
+      "techStack": [
+        "HTML5 Canvas",
+        "JavaScript",
+        "Web Audio API"
+      ],
+      "primaryUrl": "https://yixuanqi.github.io/PhotoGallery/weather-valley/",
+      "primaryAction": "走进山谷",
+      "repositoryUrl": "https://github.com/yixuanqi/PhotoGallery",
+      "sourcePath": "docs/weather-valley/index.html",
+      "sortOrder": 21,
+      "galaxy": {
+        "icon": "🌦️",
+        "category": "online",
+        "description": "在手绘山谷中操控阳光、云雨、风雪与雷电，观察村民回应天气、村落逐步成长的互动气候沙盒。",
+        "note": "v0.6：村民会随晴雨风雪和雷电作出反应；收获、回应心愿和救火推动村落经历四阶段成长。",
+        "linkText": "↗ 走进天气之子",
+        "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/weather-valley/index.html",
+        "palette": [
+          "#87C5D8",
+          "#F7D586",
+          "#3F765A"
+        ],
+        "atmo": "#96DCE0",
+        "ring": "#E6CFA2",
+        "style": "wave",
+        "position": [
+          37,
+          2,
+          -12
+        ],
+        "radius": 1.8
+      },
+      "lastUpdated": "2026-12-03"
     }
   ]
 }
