@@ -13,6 +13,7 @@
       this.windFilter = null;
       this.rainGain = null;
       this.fireGain = null;
+      this.nightGain = null;
       this.noiseBuf = null;
     }
 
@@ -87,6 +88,23 @@
       fGain.gain.value = 0;
       fSrc.connect(fFilter).connect(fGain).connect(master);
       this.fireGain = fGain;
+
+      // 4) 柔和夏夜虫鸣氛围（高通窄带微颤音，夜晚晴朗时轻柔浮现）
+      const nOsc = ctx.createOscillator();
+      const nLfo = ctx.createOscillator();
+      const nLfoGain = ctx.createGain();
+      const nGain = ctx.createGain();
+      nOsc.type = 'sine';
+      nOsc.frequency.value = 3920;
+      nLfo.type = 'sine';
+      nLfo.frequency.value = 5.2;
+      nLfoGain.gain.value = 0.008;
+      nGain.gain.value = 0;
+      nLfo.connect(nLfoGain).connect(nGain.gain);
+      nOsc.connect(nGain).connect(master);
+      nOsc.start();
+      nLfo.start();
+      this.nightGain = nGain;
 
       this.initialized = true;
     }
@@ -218,7 +236,110 @@
       }
     }
 
-    update(windStrength, rainStrength, fireCount) {
+    /** 雨后双彩虹浮现时的空灵水彩竖琴泛音 */
+    playRainbowChord() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [587.33, 739.99, 880.0, 1174.66, 1318.5]; // D5-F#5-A5-D6-E6 晴朗大九和弦
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + i * 0.095;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.085, t0 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 1.15);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 1.2);
+      }
+    }
+
+    /** 商船进港靠岸时的温柔远海木笛/汽笛双音 */
+    playShipHorn() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const freqs = [220.0, 277.18]; // A3 + C#4 温暖低频和声
+      for (let i = 0; i < freqs.length; i++) {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freqs[i], now);
+        osc.frequency.linearRampToValueAtTime(freqs[i] * 0.985, now + 0.9);
+        filter.type = 'lowpass';
+        filter.frequency.value = 540;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+        osc.connect(filter).connect(gain).connect(this.master);
+        osc.start(now);
+        osc.stop(now + 1.0);
+      }
+    }
+
+    /** 日落入夜或月落破晓时的柔和星辰竖琴琶音 */
+    playDayNightShift(toNight) {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = toNight
+        ? [659.25, 587.33, 493.88, 392.0]   // 入夜：宁静下行微光和弦
+        : [392.0, 493.88, 587.33, 783.99];  // 破晓：明亮上行晨曦和弦
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + i * 0.11;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.11, t0 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 1.1);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 1.15);
+      }
+    }
+
+    /** 解锁手账奇观水彩邮票时的轻柔盖章感 + 温暖三音木琴泛音 */
+    playStampUnlock() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      // 极轻的纸面落章低音“咚”
+      const thud = ctx.createOscillator();
+      const tGain = ctx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(165, now);
+      thud.frequency.exponentialRampToValueAtTime(72, now + 0.09);
+      tGain.gain.setValueAtTime(0.001, now);
+      tGain.gain.linearRampToValueAtTime(0.14, now + 0.012);
+      tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      thud.connect(tGain).connect(this.master);
+      thud.start(now);
+      thud.stop(now + 0.12);
+
+      // 温暖清透的五声和弦泛音 (G5 - B5 - D6)
+      const notes = [783.99, 987.77, 1174.66];
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + 0.05 + i * 0.085;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.11, t0 + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.65);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 0.68);
+      }
+    }
+
+    update(windStrength, rainStrength, fireCount, nightFactor = 0) {
       if (!this.initialized || !this.ctx || this.muted) return;
       const now = this.ctx.currentTime;
       const w = Math.min(1, Math.abs(windStrength) / 260);
@@ -230,6 +351,11 @@
 
       const f = Math.min(1, fireCount / 4);
       this.fireGain.gain.setTargetAtTime(f * 0.15, now, 0.18);
+
+      if (this.nightGain) {
+        const nightQuiet = Math.max(0, nightFactor * (1 - r * 1.4)) * 0.014;
+        this.nightGain.gain.setTargetAtTime(nightQuiet, now, 0.35);
+      }
     }
   }
 

@@ -17,14 +17,18 @@
       this.minZoom = 0.65;
       this.maxZoom = 1.85;
 
-      // 相机焦点（世界坐标中心点）
-      this.x = worldW * 0.44;
+      // 相机焦点（固定锚定在海湾—村落主构图中心 x=1240，东扩至 4200 时不偏离初始视口）
+      this.x = 1240;
       this.y = worldH * 0.52;
       this.zoom = 1.0;
 
       this.targetX = this.x;
       this.targetY = this.y;
       this.targetZoom = this.zoom;
+
+      // 漫游松手后的丝滑画卷惯性速度（世界像素/秒）
+      this.panVelX = 0;
+      this.panVelY = 0;
 
       this.recomputeLimits();
       this.resetView(true);
@@ -48,12 +52,12 @@
       this.clampCurrent();
     }
 
-    /** 默认构图：聚焦海港、农舍、风车与林缘，且左右均留有可探索延展空间 */
+    /** 默认构图：聚焦海港、农舍、风车与林缘，右侧平滑延展至高寒雪峰与天池 */
     resetView(immediate = false) {
       this.recomputeLimits();
       const idealZoom = clamp((this.viewH / this.worldH) * 1.08, this.minZoom, 1.35);
       this.targetZoom = idealZoom;
-      this.targetX = this.worldW * 0.44;
+      this.targetX = 1240;
       this.targetY = this.worldH * 0.52;
       this.clampTargets();
       if (immediate) {
@@ -63,11 +67,35 @@
       }
     }
 
-    /** 屏幕像素拖拽平移（除以当前缩放得到对应世界位移） */
-    panByScreenDelta(dx, dy) {
-      this.targetX -= dx / this.targetZoom;
-      this.targetY -= dy / this.targetZoom;
+    /** 丝滑漫游切换至指定世界焦点（用于快捷切换海湾 / 村落 / 东侧雪峰天池） */
+    focusOn(wx, wy, desiredZoom = null) {
+      this.stopInertia();
+      if (desiredZoom !== null) {
+        this.targetZoom = clamp(desiredZoom, this.minZoom, this.maxZoom);
+      }
+      this.targetX = wx;
+      this.targetY = wy !== undefined ? wy : this.worldH * 0.50;
       this.clampTargets();
+    }
+
+    /** 屏幕像素拖拽平移（除以当前缩放得到对应世界位移） */
+    panByScreenDelta(dx, dy, dtHint = 0) {
+      const dwx = -dx / this.targetZoom;
+      const dwy = -dy / this.targetZoom;
+      this.targetX += dwx;
+      this.targetY += dwy;
+      if (dtHint > 0.001 && dtHint < 0.08) {
+        const vx = clamp(dwx / dtHint, -2400, 2400);
+        const vy = clamp(dwy / dtHint, -1600, 1600);
+        this.panVelX = this.panVelX * 0.45 + vx * 0.55;
+        this.panVelY = this.panVelY * 0.45 + vy * 0.55;
+      }
+      this.clampTargets();
+    }
+
+    stopInertia() {
+      this.panVelX = 0;
+      this.panVelY = 0;
     }
 
     /** 键盘方向键/AD 世界空间平移 */
@@ -121,7 +149,20 @@
     }
 
     update(dt) {
-      const ease = 1 - Math.exp(-12 * dt);
+      // 松手后的柔和画卷惯性滑行（自然指数衰减）
+      if (Math.hypot(this.panVelX, this.panVelY) > 6) {
+        this.targetX += this.panVelX * dt;
+        this.targetY += this.panVelY * dt;
+        const decay = Math.exp(-6.2 * dt);
+        this.panVelX *= decay;
+        this.panVelY *= decay;
+        this.clampTargets();
+      } else {
+        this.panVelX = 0;
+        this.panVelY = 0;
+      }
+
+      const ease = 1 - Math.exp(-13 * dt);
       this.x += (this.targetX - this.x) * ease;
       this.y += (this.targetY - this.y) * ease;
       this.zoom += (this.targetZoom - this.zoom) * ease;
@@ -157,7 +198,7 @@
      * - px > 1.0：前景草丛加速掠过，呈现吉卜力镜头景深
      */
     applyParallaxTransform(ctx, px = 1.0, py = 1.0) {
-      const anchorX = this.worldW * 0.5;
+      const anchorX = this.worldW * 0.42;
       const anchorY = this.worldH * 0.65;
       const camX = anchorX + (this.x - anchorX) * px;
       const camY = anchorY + (this.y - anchorY) * py;

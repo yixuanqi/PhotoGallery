@@ -11,6 +11,7 @@
   class VillageLife {
     constructor(sim) {
       this.sim = sim;
+      this.ecology = null;
       this.w = sim.w;
       this.h = sim.h;
 
@@ -50,6 +51,10 @@
       };
 
       this.reset();
+    }
+
+    setEcology(eco) {
+      this.ecology = eco;
     }
 
     reset() {
@@ -101,6 +106,10 @@
         targetX: x,
         targetWheat: null,
         carryingWheat: false,
+        carryingFlour: false,
+        fetchingFlour: false,
+        restingIndoors: false,
+        carryingLantern: false,
         umbrellaOpen: 0, // 0..1 平滑撑伞过渡
         walkCycle: Math.random() * Math.PI * 2,
         cheerJump: 0,
@@ -138,9 +147,9 @@
     /** 计算小人在世界坐标系中的贴地行走高度（精准贴合码头、拱桥桥面与乡间小径） */
     getWalkY(x, onPier = false) {
       const lm = this.sim.config.landmarks;
-      const seaY = this.sim.getSeaY();
+      const baseSeaY = this.sim.getBaseSeaY();
       if (onPier && x >= 575 && x <= 718) {
-        return seaY - 12;
+        return baseSeaY - 12;
       }
       // 走过苔藓石拱桥时顺着柔和桥拱弧度起伏
       if (Math.abs(x - lm.bridgeX) < 46) {
@@ -330,8 +339,10 @@
       const activeWishers = this.villagers.filter((v) => v.wish && v.wish.type !== 'heart');
       if (activeWishers.length >= 1) return;
 
-      // 优先级 2：麦田口渴 -> 农夫冒出 💧 求雨气泡
-      if (stats.avgHydration < 0.36) {
+      if (sim.nightFactor > 0.55) return; // 星夜静谧时暂停白天农作心愿气泡
+
+      // 优先级 2：麦田口渴或山溪即将干涸 -> 农夫冒出 💧 求雨气泡
+      if (stats.avgHydration < 0.36 || (this.ecology && this.ecology.creekLevel < 0.28)) {
         const farmer = this.villagers.find((v) => v.role === 'farmer') || this.villagers[0];
         if (farmer) farmer.wish = { type: 'rain', timer: 9.0, maxTimer: 9.0 };
         return;
@@ -355,6 +366,50 @@
       const sim = this.sim;
       const lm = sim.config.landmarks;
       const localRain = sim.isRainingAt(v.x);
+      const isNightTime = sim.nightFactor > 0.55;
+      const isNightWatch = v.role === 'keeper' || v.role === 'ringer' || v.role === 'shepherd';
+
+      // 夜巡守望者天黑自动拎起温暖小提灯！
+      v.carryingLantern = isNightWatch && (sim.nightFactor > 0.35 || sim.duskFactor > 0.55);
+
+      // 非夜巡村民入夜归家休息，破晓后再推门而出劳作
+      if (isNightTime && !isNightWatch && sim.activeFireCount === 0) {
+        const homeX =
+          v.role === 'baker' && this.buildProgress.bakery >= 0.95
+            ? lm.bakeryX - 10
+            : v.role === 'farmer'
+            ? lm.cottageX + 2
+            : lm.cottageX - 4;
+        if (v.restingIndoors) {
+          v.x = homeX;
+          v.vx = 0;
+          v.wish = null;
+          return;
+        }
+        const dxHome = homeX - v.x;
+        if (Math.abs(dxHome) < 12) {
+          v.restingIndoors = true;
+          v.vx = 0;
+          v.wish = null;
+          v.carryingWheat = false;
+          v.carryingFlour = false;
+          v.fetchingFlour = false;
+          return;
+        } else {
+          const dir = dxHome > 0 ? 1 : -1;
+          v.facing = dir;
+          v.vx = dir * 52;
+          v.x += v.vx * dt;
+          v.walkCycle += dt * 11;
+          v.y = this.getWalkY(v.x, v.role === 'fisher' && v.x < 720);
+          return;
+        }
+      } else if (v.restingIndoors) {
+        // 破晓醒来推门而出
+        v.restingIndoors = false;
+        v.state = 'idle';
+        v.stateTimer = 0.6 + Math.random() * 1.2;
+      }
 
       // 1) 检测心愿是否刚刚被玩家的天象操作满足！
       if (v.wish) {
@@ -417,13 +472,33 @@
         if (Math.abs(dx) < 6) {
           v.vx = 0;
           if (v.state === 'carry' && v.carryingWheat) {
-            // 顺利将金麦捆送回谷仓/风车 -> 触发丰收点数与音符！
+            // 顺利将金麦捆送回谷仓/风车 -> 触发丰收点数与风车磨面链！
             v.carryingWheat = false;
             this.harvestCount++;
             this.addProsperity(1.2, v.x, v.y - 30, 'wheat');
+            if (this.ecology && Math.abs(v.x - lm.windmillX) < 42) {
+              this.ecology.deliverWheatToWindmill();
+            }
             if (sim.audio && this.harvestCount % 2 === 1) sim.audio.playWishChime();
             v.state = 'idle';
             v.stateTimer = 1.4 + Math.random() * 1.4;
+          } else if (v.state === 'carry' && v.carryingFlour) {
+            // 面包师将奶油面粉袋背回烘焙小屋 -> 点燃烤炉暖香！
+            v.carryingFlour = false;
+            if (this.ecology) this.ecology.deliverFlourToBakery();
+            v.state = 'cheer';
+            v.stateTimer = 1.4;
+          } else if (v.fetchingFlour) {
+            // 面包师到达风车门口，扛起一袋面粉往烘焙屋回走！
+            v.fetchingFlour = false;
+            if (this.ecology && this.ecology.takeFlourSack()) {
+              v.carryingFlour = true;
+              v.state = 'carry';
+              v.targetX = lm.bakeryX + 8;
+            } else {
+              v.state = 'idle';
+              v.stateTimer = 1.4;
+            }
           } else if (v.targetWheat) {
             v.state = 'harvest';
             v.stateTimer = 1.5;
@@ -506,16 +581,27 @@
         return;
       }
 
-      // 面包师在烘焙坊、石桥与农舍之间散步
+      // 面包师：风车有面粉袋时，立刻跨桥前往风车背面粉回烘焙屋烤面包！
       if (v.role === 'baker') {
+        if (this.ecology && this.ecology.flourSacks > 0 && this.buildProgress.bakery >= 0.95) {
+          v.fetchingFlour = true;
+          v.targetX = lm.windmillX - 18;
+          v.state = 'walk';
+          return;
+        }
         const spots = [lm.bakeryX - 18, lm.bakeryX + 26, lm.bridgeX, lm.cottageX - 10];
         v.targetX = spots[Math.floor(Math.random() * spots.length)];
         v.state = 'walk';
         return;
       }
 
-      // 守灯人在灯塔、码头入口与石桥间巡视
+      // 守灯人：商船靠港时优先赶到码头岸边迎接贸易！
       if (v.role === 'keeper') {
+        if (this.ecology && this.ecology.isShipDocked()) {
+          v.targetX = 720;
+          v.state = 'walk';
+          return;
+        }
         const spots = [lm.lighthouseX - 12, lm.lighthouseX + 28, 725, lm.bakeryX + 10];
         v.targetX = spots[Math.floor(Math.random() * spots.length)];
         v.state = 'walk';
@@ -537,8 +623,13 @@
     }
 
     updateSheep(dt) {
+      const nightRest = this.sim.nightFactor > 0.58;
       for (let i = 0; i < this.sheep.length; i++) {
         const s = this.sheep[i];
+        if (nightRest) {
+          s.state = 'rest';
+          continue;
+        }
         s.timer -= dt;
         if (s.state === 'walk') {
           const dx = s.targetX - s.x;
@@ -1021,21 +1112,32 @@
         drawGrowing(this.sprites.lighthouse, lx, ly, this.buildProgress.lighthouse);
 
         if (this.buildProgress.lighthouse >= 0.95) {
-          const beamAlpha = clamp(0.10 + sim.rainAudioLevel * 0.35 + (1 - sim.temperature) * 0.14, 0.10, 0.42);
-          const sweep = Math.sin(t * 0.85) * 0.55;
           const lampY = ly + this.sprites.lighthouse.lampY;
+          const lockTarget = this.ecology ? this.ecology.getLighthouseLockTarget() : null;
+          let beamAngle, beamLen, beamAlpha;
+          if (lockTarget) {
+            // 灯塔引航锁定：精准照向正在进港或穿越风暴的商船风帆！
+            beamAngle = Math.atan2(lockTarget.y - lampY, lockTarget.x - lx);
+            beamLen = clamp(Math.hypot(lockTarget.x - lx, lockTarget.y - lampY) + 55, 180, 620);
+            beamAlpha = clamp(0.24 + sim.rainAudioLevel * 0.35, 0.24, 0.54);
+          } else {
+            beamAngle = Math.PI + Math.sin(t * 0.85) * 0.48;
+            beamLen = 260;
+            beamLen = lerp(260, 480, sim.nightFactor);
+            beamAlpha = clamp(0.10 + sim.rainAudioLevel * 0.35 + sim.nightFactor * 0.34 + (1 - sim.temperature) * 0.10, 0.10, 0.56);
+          }
           ctx.save();
           ctx.globalCompositeOperation = 'screen';
           ctx.translate(lx, lampY);
-          ctx.rotate(sweep);
-          const bGrad = ctx.createLinearGradient(0, 0, -240, 0);
+          ctx.rotate(beamAngle);
+          const bGrad = ctx.createLinearGradient(0, 0, beamLen, 0);
           bGrad.addColorStop(0, `rgba(255, 244, 178, ${beamAlpha.toFixed(3)})`);
           bGrad.addColorStop(1, 'rgba(255, 244, 178, 0)');
           ctx.fillStyle = bGrad;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(-240, -34);
-          ctx.lineTo(-240, 34);
+          ctx.lineTo(beamLen, -36);
+          ctx.lineTo(beamLen, 36);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
@@ -1232,7 +1334,9 @@
       // 2) 按 Y 深度排序渲染所有村民（保证前后遮挡自然）
       const sorted = this.villagers.slice().sort((a, b) => a.y - b.y);
       for (let i = 0; i < sorted.length; i++) {
-        this.drawVillager(ctx, sorted[i]);
+        if (!sorted[i].restingIndoors) {
+          this.drawVillager(ctx, sorted[i]);
+        }
       }
 
       // 3) 漂浮的麦穗、跃鱼、爱心、花瓣与建造尘土
@@ -1377,11 +1481,46 @@
         ctx.beginPath();
         ctx.moveTo(24, -24); ctx.lineTo(25 + Math.sin(t * 2) * 1.5, 10);
         ctx.stroke();
+      } else if (v.carryingLantern) {
+        // 夜巡小人前手提着一盏暖光小提灯！
+        ctx.beginPath();
+        ctx.moveTo(3.5, -16); ctx.lineTo(8.5, -15);
+        ctx.stroke();
+        ctx.strokeStyle = '#5a3d24';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(8.5, -15); ctx.lineTo(8.5, -11.5);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe990';
+        ctx.strokeStyle = '#6a4a2e';
+        ctx.lineWidth = 0.85;
+        ctx.fillRect(6.5, -11.5, 4.0, 5.0);
+        ctx.strokeRect(6.5, -11.5, 4.0, 5.0);
       } else {
         const armSwing = isWalking ? -Math.sin(v.walkCycle) * 3.2 : 0;
         ctx.beginPath();
         ctx.moveTo(3.5, -16); ctx.lineTo(5 + armSwing, -10.5);
         ctx.stroke();
+      }
+
+      // 肩扛一袋扎口奶油面粉！
+      if (v.carryingFlour) {
+        ctx.save();
+        ctx.translate(-3.5, -20);
+        ctx.rotate(-0.22);
+        ctx.fillStyle = '#fbf4e2';
+        ctx.strokeStyle = 'rgba(116, 92, 66, 0.58)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.2, 6.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#a86c44';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-3.2, -3.5); ctx.lineTo(3.2, -3.5);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // 肩扛一捆金黄麦穗！

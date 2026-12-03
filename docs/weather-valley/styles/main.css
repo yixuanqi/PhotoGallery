@@ -4,6 +4,7 @@
   padding: 0;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html, body, #app {
@@ -26,7 +27,8 @@ html, body, #app {
   cursor: grabbing;
 }
 
-#valleyCanvas.space-pan {
+#valleyCanvas.space-pan,
+#valleyCanvas.hand-mode {
   cursor: move;
 }
 
@@ -36,28 +38,30 @@ html, body, #app {
 
 .hud-top-right {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 5px 7px;
   border-radius: 999px;
-  background: rgba(252, 248, 238, 0.80);
+  background: rgba(252, 248, 238, 0.82);
   border: 1px solid rgba(82, 68, 52, 0.16);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 8px 22px rgba(32, 48, 58, 0.14);
-  z-index: 10;
+  z-index: 15;
 }
 
 .hud-sep {
   width: 1px;
   height: 18px;
-  margin: 0 3px;
+  margin: 0 2px;
   background: rgba(82, 68, 52, 0.18);
 }
 
 .icon-btn {
+  position: relative;
   width: 34px;
   height: 34px;
   border: none;
@@ -68,7 +72,7 @@ html, body, #app {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.14s ease;
 }
 
 .icon-btn:hover {
@@ -76,14 +80,45 @@ html, body, #app {
   color: #2f2820;
 }
 
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.icon-btn.active {
+  background: rgba(212, 134, 72, 0.22);
+  color: #8f4722;
+}
+
 .icon-btn svg {
   width: 18px;
   height: 18px;
 }
 
+.btn-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #df6448;
+  box-shadow: 0 0 0 2px rgba(252, 248, 238, 0.95);
+  display: none;
+}
+
+.btn-badge.visible {
+  display: block;
+  animation: badgePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes badgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+
 .gesture-hint {
   position: fixed;
-  bottom: 18px;
+  bottom: max(18px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -91,9 +126,10 @@ html, body, #app {
   gap: 10px;
   padding: 8px 18px;
   border-radius: 999px;
-  background: rgba(252, 248, 238, 0.82);
+  background: rgba(252, 248, 238, 0.84);
   border: 1px solid rgba(82, 68, 52, 0.15);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 8px 22px rgba(32, 48, 58, 0.14);
   font-size: 12.5px;
   font-weight: 600;
@@ -112,4 +148,158 @@ html, body, #app {
 .gesture-hint.faded {
   opacity: 0;
   transform: translateX(-50%) translateY(8px);
+}
+
+/* ==================== 无字水彩奇观手账集邮浮层 ==================== */
+.journal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 44, 58, 0.34);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+  z-index: 30;
+  padding: 18px;
+}
+
+.journal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.journal-sheet {
+  position: relative;
+  width: min(468px, 100%);
+  padding: 20px 22px 24px;
+  border-radius: 22px;
+  background: radial-gradient(circle at 22% 16%, #fffdf6 0%, #f6eedc 68%, #ebe0c8 100%);
+  border: 1.5px solid rgba(114, 92, 66, 0.28);
+  box-shadow:
+    0 24px 60px rgba(24, 34, 48, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transform: translateY(14px) scale(0.96);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.journal-backdrop.open .journal-sheet {
+  transform: translateY(0) scale(1);
+}
+
+.journal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.journal-dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 4px;
+}
+
+.journal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(124, 106, 84, 0.20);
+  border: 1px solid rgba(110, 90, 68, 0.24);
+  transition: transform 0.22s ease, background 0.22s ease;
+}
+
+.journal-dot.lit {
+  background: #e48454;
+  border-color: rgba(166, 74, 46, 0.45);
+  transform: scale(1.12);
+}
+
+.journal-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stamp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.stamp-slot {
+  position: relative;
+  border: none;
+  background: rgba(226, 214, 188, 0.34);
+  border-radius: 12px;
+  padding: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.stamp-slot:hover {
+  transform: translateY(-3px) rotate(-0.8deg);
+  background: rgba(255, 252, 244, 0.72);
+  box-shadow: 0 8px 18px rgba(72, 58, 40, 0.14);
+}
+
+.stamp-slot:active {
+  transform: scale(0.95);
+}
+
+.stamp-slot canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+}
+
+.stamp-slot.unlocked canvas {
+  filter: drop-shadow(0 3px 5px rgba(64, 48, 32, 0.18));
+}
+
+@media (max-width: 680px) {
+  .hud-top-right {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 2px;
+    padding: 4px 5px;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .icon-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .gesture-hint {
+    max-width: calc(100vw - 24px);
+    padding: 7px 13px;
+    font-size: 11.5px;
+    gap: 6px;
+  }
+
+  .gesture-hint .desktop-only {
+    display: none;
+  }
+
+  .journal-sheet {
+    padding: 16px 14px 18px;
+    border-radius: 18px;
+  }
+
+  .stamp-grid {
+    gap: 8px;
+  }
 }

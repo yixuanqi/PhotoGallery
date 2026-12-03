@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 27,
+  "catalogVersion": 28,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-03",
@@ -1104,7 +1104,7 @@
         "icon": "🌦️",
         "category": "online",
         "description": "在手绘山谷中操控阳光、云雨、风雪与雷电，观察村民回应天气、村落逐步成长的互动气候沙盒。",
-        "note": "v0.6：村民会随晴雨风雪和雷电作出反应；收获、回应心愿和救火推动村落经历四阶段成长。",
+        "note": "v1.0.2：新增高山水文与生态联动、昼夜氛围和奇观手账；支持多点触控漫游与缩放，探索可解锁 9 枚水彩邮票。",
         "linkText": "↗ 走进天气之子",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/weather-valley/index.html",
         "palette": [
