@@ -6,7 +6,7 @@
   const { clamp, hash1 } = ArtKit;
 
   class ValleyRenderer {
-    constructor(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal) {
+    constructor(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal, eastern, wonders, finale) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d', { alpha: false });
       this.sim = sim;
@@ -16,6 +16,10 @@
       this.nightAtmos = nightAtmos;
       this.alpine = alpine;
       this.journal = journal;
+      this.eastern = eastern || null;
+      this.wonders = wonders || null;
+      this.finale = finale || null;
+      this.shutterFlash = 0;
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.viewW = window.innerWidth;
       this.viewH = window.innerHeight;
@@ -58,16 +62,13 @@
       }
     }
 
-    /** 6 层吉卜力多平面摄影台主渲染管线 */
-    render() {
-      const ctx = this.ctx;
+    /** 6 层吉卜力多平面摄影台核心绘制（主屏渲染与纯净明信片快照共用同一套管线！） */
+    renderPipeline(ctx, vw, vh, includeHud) {
       const sim = this.sim;
       const cam = this.camera;
-      const vw = this.viewW;
-      const vh = this.viewH;
 
       ctx.save();
-      if (sim.shake > 0.2) {
+      if (includeHud && sim.shake > 0.2) {
         ctx.translate((Math.random() - 0.5) * sim.shake, (Math.random() - 0.5) * sim.shake);
       }
 
@@ -103,22 +104,37 @@
       if (this.villageLife) this.villageLife.renderSeagulls(ctx);
       if (this.alpine) this.alpine.renderAlpineHawks(ctx);
 
+      const autumnFactor = this.wonders ? this.wonders.getAutumnFactor() : 0;
+
       this.backdrop.renderSeaAndHills(ctx);
       if (this.nightAtmos) this.nightAtmos.renderIntertidalTreasures(ctx);
-      if (this.alpine) this.alpine.renderAlpineWorld(ctx, this.backdrop.cloudStamps.mistHalo);
+      if (this.alpine) this.alpine.renderAlpineWorld(ctx, this.backdrop.cloudStamps.mistHalo, this.backdrop);
+      if (this.wonders) this.wonders.renderWatermill(ctx, this.backdrop.cloudStamps.mistHalo);
+      if (this.eastern) this.eastern.renderAlpineActors(ctx);
 
       if (this.ecology) this.ecology.renderMerchantShip(ctx);
       this.scenery.renderPierAndBoat(ctx);
-      this.scenery.renderForestLayer(ctx, 0);
+      this.scenery.renderForestLayer(ctx, 0, autumnFactor);
+      if (this.eastern) this.eastern.renderForestWildlife(ctx);
       this.scenery.renderWheatField(ctx);
       this.scenery.renderVillage(ctx, this.ecology);
       if (this.villageLife) this.villageLife.renderEvolvedStructures(ctx);
       if (this.ecology) this.ecology.renderEcologyDetails(ctx, this.backdrop.cloudStamps.mistHalo);
-      this.scenery.renderForestLayer(ctx, 1);
+      this.scenery.renderForestLayer(ctx, 1, autumnFactor);
       if (this.villageLife) this.villageLife.renderLivingActors(ctx);
+      if (this.finale) this.finale.renderWorldEffects(ctx);
+
+      // 晨曦云海与可拨散平流海雾（柔和漫于海湾与低洼山谷之间，位于前景草丘之后）
+      if (this.wonders) this.wonders.renderValleyMist(ctx, this.backdrop.cloudStamps.mistHalo);
+
+      // 独立次级前景草丘 + 1.0x 扎根草花（自然覆叠遮住东侧叠瀑下游入丘段，脊线柔和零硬边！）
+      this.backdrop.renderFrontKnoll(ctx);
+      this.scenery.renderFrontKnollFlora(ctx);
 
       this.drawParticles(ctx);
       this.drawWindRibbons(ctx);
+      if (this.wonders) this.wonders.renderSeasonalDrift(ctx);
+      if (this.eastern) this.eastern.renderSkyWildlifeAndAir(ctx, this.backdrop.cloudStamps.mistHalo);
       this.backdrop.renderClouds(ctx);
       this.drawLightningBolts(ctx);
 
@@ -131,26 +147,69 @@
       this.drawPollenMotes(ctx);
       ctx.restore();
 
-      // Layer 5 · 黄昏暖橘 / 星夜靛蓝柔光滤镜 -> 随后叠加通透暖灯火与仲夏萤火虫（确保灯火不被夜色压暗！）
+      // Layer 5 · 黄昏暖橘 / 星夜靛蓝柔光滤镜 -> 随后叠加通透极光幕、天池极光倒影、孔明灯河、暖灯火与仲夏萤火虫（确保光芒不被夜色压暗！）
       if (this.nightAtmos) {
         this.nightAtmos.renderWorldMoodWash(ctx, vw, vh);
         ctx.save();
         cam.applyWorldTransform(ctx);
+        if (this.wonders) {
+          this.wonders.renderAuroraSky(ctx);
+          this.wonders.renderLakeAuroraReflection(ctx);
+        }
         this.nightAtmos.renderVillageLights(ctx);
         this.nightAtmos.renderFireflies(ctx);
+        if (this.finale) this.finale.renderNightLanterns(ctx);
         ctx.restore();
       }
 
-      // Layer 6 · 屏幕空间闪电柔光 + 冷压水彩纸正片叠底 + 左上角繁荣花蕾
+      // Layer 6 · 屏幕空间闪电柔光 + 冷压水彩纸正片叠底 + 左上角繁荣花蕾（明信片快照隐藏 HUD！）
       if (sim.flash > 0.02) {
         ctx.fillStyle = `rgba(255, 252, 236, ${(sim.flash * 0.34).toFixed(3)})`;
         ctx.fillRect(0, 0, vw, vh);
       }
       this.backdrop.renderPaperOverlay(ctx, vw, vh);
-      if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx);
-      if (this.journal) this.journal.renderToastScreen(ctx, vw);
+
+      if (includeHud) {
+        if (this.shutterFlash > 0.01) {
+          ctx.fillStyle = `rgba(255, 252, 244, ${(this.shutterFlash * 0.55).toFixed(3)})`;
+          ctx.fillRect(0, 0, vw, vh);
+          this.shutterFlash = Math.max(0, this.shutterFlash - 0.06);
+        }
+        if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx);
+        if (this.journal) this.journal.renderToastScreen(ctx, vw);
+      }
 
       ctx.restore();
+    }
+
+    render() {
+      this.renderPipeline(this.ctx, this.viewW, this.viewH, true);
+    }
+
+    /** 渲染纯净无 HUD 的高清水彩快照（供 PostcardExporter 居中无变形导出明信片） */
+    renderCleanSnapshot(targetCtx, snapW, snapH) {
+      const cam = this.camera;
+      const oldVW = cam.viewW;
+      const oldVH = cam.viewH;
+      const oldZoom = cam.zoom;
+      const oldX = cam.x;
+      const oldY = cam.y;
+
+      // 保持与当前屏幕一致的取景中心与垂直视野，优雅适配 16:9 明信片画幅
+      const scaleAdapt = snapH / Math.max(1, oldVH);
+      cam.viewW = snapW;
+      cam.viewH = snapH;
+      cam.zoom = clamp(oldZoom * scaleAdapt, Math.max(snapW / this.sim.w, snapH / this.sim.h), 2.2);
+      cam.clampCurrent();
+
+      this.renderPipeline(targetCtx, snapW, snapH, false);
+
+      // 无缝还原实时相机参数
+      cam.viewW = oldVW;
+      cam.viewH = oldVH;
+      cam.zoom = oldZoom;
+      cam.x = oldX;
+      cam.y = oldY;
     }
 
     /**

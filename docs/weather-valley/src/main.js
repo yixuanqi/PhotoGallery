@@ -10,8 +10,12 @@
     EcologyChain,
     NightAtmosphere,
     AlpineHydrology,
+    EasternEcology,
+    AtmosphericWonders,
+    ValleyFinaleAndLandmarks,
     WonderJournal,
     ValleyRenderer,
+    PostcardExporter,
   } = global.WeatherValley;
 
   const canvas = document.getElementById('valleyCanvas');
@@ -29,8 +33,14 @@
   const journalOverlay = document.getElementById('journalOverlay');
   const journalDots = document.getElementById('journalDots');
   const stampGrid = document.getElementById('stampGrid');
+  const btnLanternFinale = document.getElementById('btnLanternFinale');
   const btnJournalClear = document.getElementById('btnJournalClear');
   const btnJournalClose = document.getElementById('btnJournalClose');
+  const btnPostcard = document.getElementById('btnPostcard');
+  const postcardOverlay = document.getElementById('postcardOverlay');
+  const postcardStage = document.getElementById('postcardStage');
+  const btnPostcardDownload = document.getElementById('btnPostcardDownload');
+  const btnPostcardClose = document.getElementById('btnPostcardClose');
   const btnReset = document.getElementById('btnReset');
   const btnZoomIn = document.getElementById('btnZoomIn');
   const btnZoomOut = document.getElementById('btnZoomOut');
@@ -46,9 +56,14 @@
   const ecology = new EcologyChain(sim, villageLife);
   ecology.setAlpine(alpine);
   villageLife.setEcology(ecology);
-  const nightAtmos = new NightAtmosphere(sim, villageLife, ecology);
-  const journal = new WonderJournal(sim, villageLife, ecology, alpine, nightAtmos);
-  const renderer = new ValleyRenderer(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal);
+  const eastern = new EasternEcology(sim, villageLife, alpine, ecology);
+  const wonders = new AtmosphericWonders(sim, villageLife, alpine, ecology);
+  const finale = new ValleyFinaleAndLandmarks(sim, villageLife, ecology, alpine, eastern, wonders);
+  const nightAtmos = new NightAtmosphere(sim, villageLife, ecology, eastern, wonders);
+  const journal = new WonderJournal(sim, villageLife, ecology, alpine, nightAtmos, eastern, wonders, finale);
+  finale.setJournal(journal);
+  const renderer = new ValleyRenderer(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal, eastern, wonders, finale);
+  const postcardExporter = new PostcardExporter(renderer, sim, journal, wonders, finale);
 
   const keys = {
     left: false,
@@ -61,6 +76,7 @@
   // 单指模式：false = 天气神明手势（默认），true = 单指漫游长卷（移动端/平板单手浏览利器）
   let handPanMode = false;
   let journalOpen = false;
+  let postcardOpen = false;
 
   // 多点触控指针追踪表（支持双指捏合缩放 + 双指平移，无抖动无缝接管）
   const activePointers = new Map(); // pointerId -> { x, y }
@@ -78,6 +94,9 @@
     target: null,
     offsetX: 0,
     offsetY: 0,
+    downScreenX: 0,
+    downScreenY: 0,
+    maxMoveDist: 0,
     lastScreenX: 0,
     lastScreenY: 0,
     lastMoveTime: 0,
@@ -136,7 +155,12 @@
   // ==================== 无字水彩奇观手账 UI 渲染与交互 ====================
 
   function renderJournalModal() {
-    // 1) 顶部 9 颗圆点进度
+    // 若已达成终局资格（Lv.3 钟楼小镇或集齐 12 枚邮票），亮起手账顶部的孔明灯庆典重温图标
+    const canCelebrate = finale.isFinaleEligible() || journal.getUnlockedCount() >= 9;
+    btnLanternFinale.style.display = canCelebrate ? 'flex' : 'none';
+    btnLanternFinale.classList.toggle('finale-glow', finale.isFinaleEligible());
+
+    // 1) 顶部 12 颗圆点进度
     journalDots.innerHTML = '';
     for (let i = 0; i < journal.defs.length; i++) {
       const def = journal.defs[i];
@@ -204,9 +228,56 @@
     if (e.target === journalOverlay) closeJournal();
   });
 
+  btnLanternFinale.addEventListener('click', () => {
+    audio.ensureInit();
+    closeJournal();
+    finale.triggerLanternCelebration(camera);
+  });
+
   btnJournalClear.addEventListener('click', () => {
     journal.clearAllStamps();
     renderJournalModal();
+  });
+
+  // ==================== 水彩明信片拍摄预览与导出 ====================
+  function openPostcard() {
+    if (journalOpen) closeJournal();
+    audio.ensureInit();
+    hideHintOnce();
+    if (audio.playPostcardShutter) audio.playPostcardShutter();
+    renderer.shutterFlash = 1.0;
+
+    const cardCanvas = postcardExporter.composePostcard();
+    postcardStage.innerHTML = '';
+    postcardStage.appendChild(cardCanvas);
+
+    postcardOpen = true;
+    postcardOverlay.classList.add('open');
+    postcardOverlay.setAttribute('aria-hidden', 'false');
+    btnPostcard.classList.add('active');
+  }
+
+  function closePostcard() {
+    postcardOpen = false;
+    postcardOverlay.classList.remove('open');
+    postcardOverlay.setAttribute('aria-hidden', 'true');
+    btnPostcard.classList.remove('active');
+  }
+
+  btnPostcard.addEventListener('click', () => {
+    if (postcardOpen) closePostcard();
+    else openPostcard();
+  });
+
+  btnPostcardClose.addEventListener('click', closePostcard);
+  postcardOverlay.addEventListener('click', (e) => {
+    if (e.target === postcardOverlay) closePostcard();
+  });
+
+  btnPostcardDownload.addEventListener('click', () => {
+    audio.ensureInit();
+    postcardExporter.downloadLastPostcard();
+    if (audio.playWishChime) audio.playWishChime();
   });
 
   // ==================== 多点触控 & 鼠标 Pointer Events ====================
@@ -214,7 +285,7 @@
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (journalOpen) return;
+    if (journalOpen || postcardOpen) return;
     audio.ensureInit();
     hideHintOnce();
     try {
@@ -238,6 +309,9 @@
     camera.stopInertia();
     input.down = true;
     input.pointerId = e.pointerId;
+    input.downScreenX = sx;
+    input.downScreenY = sy;
+    input.maxMoveDist = 0;
     input.lastScreenX = sx;
     input.lastScreenY = sy;
     input.lastMoveTime = now;
@@ -319,7 +393,18 @@
       return;
     }
 
-    if (!input.down || e.pointerId !== input.pointerId) return;
+    if (!input.down) {
+      if (!journalOpen && !postcardOpen && !handPanMode && !keys.space) {
+        const hoverW = camera.screenToWorld(e.clientX, e.clientY);
+        const onLm = !sim.hitTestSky(hoverW.x, hoverW.y) && !!finale.hitTestLandmark(hoverW.x, hoverW.y);
+        canvas.classList.toggle('landmark-hover', onLm);
+      } else {
+        canvas.classList.remove('landmark-hover');
+      }
+      return;
+    }
+    if (e.pointerId !== input.pointerId) return;
+    input.maxMoveDist = Math.max(input.maxMoveDist, Math.hypot(e.clientX - input.downScreenX, e.clientY - input.downScreenY));
     const now = performance.now();
     const dtMove = (now - input.lastMoveTime) / 1000;
     const sx = e.clientX;
@@ -355,6 +440,9 @@
     } else if (input.mode === 'wind') {
       if (Math.hypot(dwx, dwy) > 2.8) {
         sim.addWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
+        eastern.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
+        wonders.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
+        finale.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
       }
     }
 
@@ -376,6 +464,11 @@
       return;
     }
     if (e.pointerId === input.pointerId) {
+      const elapsed = performance.now() - input.downTime;
+      if (input.mode === 'wind' && input.maxMoveDist < 11 && elapsed < 360) {
+        const tapW = camera.screenToWorld(e.clientX, e.clientY);
+        finale.handleTap(tapW.x, tapW.y);
+      }
       releaseSinglePointerAction();
     }
   }
@@ -387,7 +480,7 @@
   canvas.addEventListener(
     'wheel',
     (e) => {
-      if (journalOpen) return;
+      if (journalOpen || postcardOpen) return;
       e.preventDefault();
       hideHintOnce();
       camera.stopInertia();
@@ -455,6 +548,9 @@
     villageLife.reset();
     alpine.reset();
     ecology.reset();
+    eastern.reset();
+    wonders.reset();
+    finale.reset();
     nightAtmos.reset();
     camera.resetView(false);
   }
@@ -462,15 +558,20 @@
   btnReset.addEventListener('click', resetWholeValley);
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && journalOpen) {
-      closeJournal();
+    if (e.key === 'Escape') {
+      if (postcardOpen) { closePostcard(); return; }
+      if (journalOpen) { closeJournal(); return; }
+    }
+    if (e.key === 'p' || e.key === 'P') {
+      btnPostcard.click();
       return;
     }
     if (e.key === 'j' || e.key === 'J') {
+      if (postcardOpen) closePostcard();
       btnJournal.click();
       return;
     }
-    if (journalOpen) return;
+    if (journalOpen || postcardOpen) return;
 
     if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = true;
     else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = true;
@@ -526,7 +627,7 @@
     lastTime = now;
 
     // 键盘平滑漫游
-    if (!journalOpen) {
+    if (!journalOpen && !postcardOpen) {
       const panSpeed = 640 / Math.max(0.6, camera.zoom);
       let kx = 0;
       let ky = 0;
@@ -553,6 +654,9 @@
     alpine.update(dt);
     ecology.update(dt);
     villageLife.update(dt);
+    eastern.update(dt);
+    wonders.update(dt);
+    finale.update(dt);
     nightAtmos.update(dt);
     journal.update(dt);
 

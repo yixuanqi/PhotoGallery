@@ -167,7 +167,10 @@
       // 在石桥小溪处柔和下凹河谷（让山溪顺着凹谷自高向低穿桥入海）
       const creekDist = (cx - this.config.landmarks.bridgeX) / 52;
       const creekDip = 18 * Math.exp(-creekDist * creekDist);
-      return baseY + creekDip;
+      // 天池西岸自然溢流豁口（让高山天池湖水顺着岩坎自然漫出汇入叠瀑山涧）
+      const spillDist = (cx - 3246) / 28;
+      const spillDip = 11.5 * Math.exp(-spillDist * spillDist);
+      return baseY + creekDip + spillDip;
     }
 
     /** 静态基准海平面（用于固定木栈码头桩基与离屏沙滩烘焙） */
@@ -178,6 +181,221 @@
     /** 实时潮汐海平面（月亮拉近涨潮上升，抬高远去退潮下降） */
     getSeaY() {
       return this.config.seaY + this.tideOffset;
+    }
+
+    /** 求解二次贝塞尔曲线在给定世界 X 处的精确 Y 坐标（用于道路渲染与小人行走单一数据源对齐） */
+    _evalQuadYAtX(x, x0, y0, x1, y1, x2, y2) {
+      const a = x0 - 2 * x1 + x2;
+      const b = 2 * (x1 - x0);
+      const c = x0 - x;
+      let t;
+      if (Math.abs(a) < 1e-6) {
+        t = clamp(-c / (b || 1), 0, 1);
+      } else {
+        const disc = Math.max(0, b * b - 4 * a * c);
+        const sq = Math.sqrt(disc);
+        const t1 = (-b + sq) / (2 * a);
+        const t2 = (-b - sq) / (2 * a);
+        t = t1 >= 0 && t1 <= 1 ? t1 : clamp(t2, 0, 1);
+      }
+      const u = 1 - t;
+      return u * u * y0 + 2 * u * t * y1 + t * t * y2;
+    }
+
+    /**
+     * 统一步行道路中心线（Single Source of Truth）：
+     * 渲染层（乡间小径）与逻辑层（村民/渔夫行走）共用同一条 C0 连续曲线，
+     * 彻底根除码头入口与桥头高度断层导致的瞬移！
+     */
+    getPathY(x) {
+      const lm = this.config.landmarks;
+      const pierY = this.config.seaY - 12;
+      const bridgeBaseY = this.getGroundY(lm.bridgeX);
+      const bLeftX = lm.bridgeX - 38;
+      const bLeftY = bridgeBaseY + 14;
+      const bRightX = lm.bridgeX + 38;
+      const bRightY = bridgeBaseY + 14;
+
+      // 1) 木栈码头桥面（x <= 720）
+      if (x <= 720) {
+        return pierY;
+      }
+      // 2) 码头东端 -> 海岸缓坡 -> 石桥左桥头（720 .. 942，首尾严格零跳变）
+      if (x < bLeftX) {
+        const u = (x - 720) / (bLeftX - 720);
+        const base = lerp(pierY, bLeftY, u * u * (3 - 2 * u));
+        const coastArch = -Math.sin(u * Math.PI) * 16.5;
+        return base + coastArch;
+      }
+      // 3) 苔藓石拱桥桥面弧线（942 .. 1018，两端 u=±1 处 archLift 严格归 0）
+      if (x <= bRightX) {
+        const u = (x - lm.bridgeX) / 38;
+        const archLift = (1 - u * u) * 14;
+        return bLeftY - archLift;
+      }
+      // 4) 石桥右桥头 -> 农舍 -> 谷仓 -> 风车 -> 林缘（1018 .. 2040）
+      const p2x = lm.cottageX,  p2y = this.getGroundY(p2x) + 16;
+      const p3x = lm.barnX,     p3y = this.getGroundY(p3x) + 20;
+      const p4x = lm.windmillX, p4y = this.getGroundY(p4x) + 14;
+      const p5x = 2040,         p5y = this.getGroundY(p5x) + 24;
+
+      if (x <= p2x) return this._evalQuadYAtX(x, bRightX, bRightY, 1105, p2y + 18, p2x, p2y);
+      if (x <= p3x) return this._evalQuadYAtX(x, p2x, p2y, 1345, p2y + 24, p3x, p3y);
+      if (x <= p4x) return this._evalQuadYAtX(x, p3x, p3y, 1590, p4y + 22, p4x, p4y);
+      if (x <= p5x) return this._evalQuadYAtX(x, p4x, p4y, 1880, p4y + 24, p5x, p5y);
+      return this.getGroundY(x) + 24;
+    }
+
+    /** 前景草丘近似上缘（用于批量摆放物品防穿入前景草丘） */
+    getApproxFrontKnollY(x) {
+      const nx = clamp(x / this.w, 0, 1);
+      const riseIn = clamp((x - 740) / 360, 0, 1);
+      const smoothRise = riseIn * riseIn * (3 - 2 * riseIn);
+      const swell1 = Math.exp(-Math.pow((nx - 0.30) / 0.12, 2)) * 76;
+      const swell2 = Math.exp(-Math.pow((nx - 0.52) / 0.13, 2)) * 92;
+      const swell3 = Math.exp(-Math.pow((nx - 0.72) / 0.12, 2)) * 116;
+      const swell4 = Math.exp(-Math.pow((nx - 0.94) / 0.14, 2)) * 142;
+      return lerp(this.h + 24, 884, smoothRise) - (swell1 + swell2 + swell3 + swell4) * smoothRise;
+    }
+
+    /** 统一空间占位登记表（建筑、摊位、石桥、礁石、路灯等固定与预留禁区包围盒） */
+    buildSpatialObstacles() {
+      const lm = this.config.landmarks;
+      const seaY = this.config.seaY;
+      const obs = [];
+      const addBox = (id, cx, cy, halfW, topH, botH) => {
+        obs.push({ id, minX: cx - halfW, maxX: cx + halfW, minY: cy - topH, maxY: cy + botH });
+      };
+
+      // 海岸与村落全部建筑/设施占位（包含立面视觉遮挡区，防止花草长在摊位台面或门口）
+      addBox('lighthouse', lm.lighthouseX, this.getGroundY(lm.lighthouseX) + 6, 30, 96, 18);
+      addBox('bakery',     lm.bakeryX,     this.getGroundY(lm.bakeryX) + 8,     46, 52, 20);
+      addBox('bridge',     lm.bridgeX,     this.getGroundY(lm.bridgeX) + 12,    58, 30, 38);
+      addBox('stall',      lm.stallX,      this.getGroundY(lm.stallX) + 48,     40, 48, 18);
+      addBox('cottage',    lm.cottageX - 10, this.getGroundY(lm.cottageX) + 10, 94, 62, 22);
+      addBox('barn',       lm.barnX + 12,  this.getGroundY(lm.barnX) + 12,      66, 48, 22);
+      addBox('windmill',   lm.windmillX,   this.getGroundY(lm.windmillX) + 10,  46, 62, 24);
+      addBox('bellTower',  lm.bellTowerX,  this.getGroundY(lm.bellTowerX) + 6,  34, 78, 20);
+      addBox('watermill',  2786,           666,                                 46, 62, 26);
+
+      // 海岸与溪岸礁石占位（与 backdropRenderer.js drawCoastalSeawall 完全同步）
+      const coastalRocks = [
+        [772, seaY + 7, 22, 11],
+        [828, seaY + 5, 18, 9.5],
+        [698, seaY + 25, 18, 9.5],
+        [646, seaY + 114, 22, 11],
+        [668, seaY + 158, 25, 12.5],
+      ];
+      for (let i = 0; i < coastalRocks.length; i++) {
+        const [rx, ry, rw, rh] = coastalRocks[i];
+        addBox('rock_' + i, rx, ry, rw + 12, rh + 12, rh + 10);
+      }
+
+      // 乡间小径石灯笼占位
+      const lanternXs = [928, 1044, 1308, 1595, 1806];
+      for (let i = 0; i < lanternXs.length; i++) {
+        const lx = lanternXs[i];
+        addBox('lantern_' + i, lx, this.getPathY(lx) + 14, 16, 24, 12);
+      }
+
+      // 村口小溪中轴折线（用于水体河床禁区距离检测）
+      const bridgeBaseY = this.getGroundY(lm.bridgeX);
+      this.creekGuidePts = [
+        { x: lm.bridgeX + 26, y: this.getGroundY(lm.bridgeX + 26) + 2 },
+        { x: lm.bridgeX,      y: bridgeBaseY + 24 },
+        { x: lm.bridgeX - 54, y: bridgeBaseY + 52 },
+        { x: 830,             y: 774 },
+        { x: 725,             y: 786 },
+        { x: 648,             y: 798 },
+      ];
+      this.spatialObstacles = obs;
+    }
+
+    /** 点到线段最短距离（用于水体与道路排斥场计算） */
+    _distToSegment(px, py, ax, ay, bx, by) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy || 1;
+      const t = clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0, 1);
+      return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    }
+
+    /**
+     * 通用批量化摆放空间规则约束校验（5 层规则引擎）：
+     * 1. 地形高程与前景草丘边界  2. 道路净空走廊  3. 溪流/水体禁区
+     * 4. 建筑/摊位/礁石/树根占位包围盒  5. 泊松盘同类最小间距（防重叠、防网格规律）
+     */
+    isGroundSpotValid(x, y, opts = {}) {
+      if (!this.spatialObstacles) this.buildSpatialObstacles();
+      const topMargin = opts.topMargin !== undefined ? opts.topMargin : 22;
+      const bottomMargin = opts.bottomMargin !== undefined ? opts.bottomMargin : 24;
+      const roadPad = opts.roadPad !== undefined ? opts.roadPad : 20;
+      const creekPad = opts.creekPad !== undefined ? opts.creekPad : 28;
+      const itemPad = opts.itemPad !== undefined ? opts.itemPad : 8;
+      const minSpacing = opts.minSpacing !== undefined ? opts.minSpacing : 28;
+      const existing = opts.existing || null;
+
+      // 规则 1：陆地与坡面合法范围（不浮空、不压前景草丘、不进沙滩大海）
+      if (x < 755 || x > this.w - 40) return false;
+      const topY = this.getGroundY(x);
+      const botY = Math.min(this.h - 24, this.getApproxFrontKnollY(x) - bottomMargin);
+      if (y < topY + topMargin || y > botY) return false;
+
+      // 规则 2：道路净空走廊（绝不长在土路中央或路肩上）
+      if (x <= 2050 && Math.abs(y - this.getPathY(x)) < roadPad) return false;
+
+      // 规则 3：村口小溪水体与河床禁区
+      if (this.creekGuidePts && x < 1050) {
+        for (let i = 0; i < this.creekGuidePts.length - 1; i++) {
+          const a = this.creekGuidePts[i];
+          const b = this.creekGuidePts[i + 1];
+          if (this._distToSegment(x, y, a.x, a.y, b.x, b.y) < creekPad) return false;
+        }
+      }
+
+      // 规则 4：所有建筑、果蔬棚、石桥、礁石、路灯占位包围盒（含视觉立面余量）
+      for (let i = 0; i < this.spatialObstacles.length; i++) {
+        const ob = this.spatialObstacles[i];
+        if (x >= ob.minX - itemPad && x <= ob.maxX + itemPad && y >= ob.minY - itemPad && y <= ob.maxY + itemPad) {
+          return false;
+        }
+      }
+
+      // 规则 4b：树干根部避让
+      for (let i = 0; i < this.trees.length; i++) {
+        const tr = this.trees[i];
+        const ty = this.getGroundY(tr.x) + tr.yOffset;
+        if (Math.abs(x - tr.x) < 22 * tr.scale && Math.abs(y - ty) < 16 * tr.scale) {
+          return false;
+        }
+      }
+
+      // 规则 5：泊松盘同类最小间距（消除成团重叠，也告别机械网格）
+      if (existing && minSpacing > 0) {
+        for (let i = 0; i < existing.length; i++) {
+          if (Math.hypot(x - existing[i].x, y - existing[i].y) < minSpacing) return false;
+        }
+      }
+      return true;
+    }
+
+    /** 泊松拒绝采样器：在指定候选草地区域内自动寻找满足全部 5 层约束的合法坐标 */
+    findValidGroundSpot(opts) {
+      const zones = opts.zones || [
+        [775, 920, 44, 78],
+        [1035, 1360, 32, 86],
+        [1410, 1860, 34, 92],
+      ];
+      const maxAttempts = opts.maxAttempts || 42;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const z = zones[Math.floor(Math.random() * zones.length)];
+        const x = lerp(z[0], z[1], Math.random());
+        const y = this.getGroundY(x) + lerp(z[2], z[3], Math.random());
+        if (this.isGroundSpotValid(x, y, opts)) {
+          return { x, y };
+        }
+      }
+      return null;
     }
 
     /** 任意世界 X 的局地气温（海拔直减率：东侧高寒雪峰比山谷天然低 0.25~0.35，白昼也能降雪！） */
@@ -311,11 +529,11 @@
           this.trees.push({
             x: tx,
             layer: isBack ? 0 : 1,
-            // 严格 >= +3，保证所有树干底部扎实种在草坡地形里
-            yOffset: isBack ? 3 + hash1(tIdx * 4.9) * 10 : 14 + hash1(tIdx * 8.3) * 26,
+            // 严格稳固扎根于坡面内（东侧陡坡额外加深 5px，避免树根贴近脊线边缘）
+            yOffset: (isBack ? 6 + (tx > 2450 ? 5 : 0) + hash1(tIdx * 4.9) * 10 : 15 + hash1(tIdx * 8.3) * 26),
             kind,
             scale: (isBack ? 0.74 : 0.90) + hash1(tIdx * 2.7) * 0.48,
-            baseTilt: (hash1(tIdx * 19.3) - 0.5) * 0.08,
+            baseTilt: (hash1(tIdx * 19.3) - 0.5) * 0.05,
             sway: 0,
             swayVel: 0,
             fire: 0,
@@ -374,6 +592,7 @@
         vx: 0,
         tilt: 0,
       };
+      this.buildSpatialObstacles();
     }
 
     buildCloudPuffs(seed) {
@@ -867,15 +1086,17 @@
       }
 
       let fires = 0;
+      const windNorm = clamp(Math.abs(this.wind) / 260, 0, 1);
       for (let i = 0; i < this.trees.length; i++) {
         const tr = this.trees[i];
-        const targetSway = clamp(
-          tr.baseTilt + this.wind * 0.0013 + Math.sin(this.time * 1.8 + tr.seed) * 0.026,
-          -0.40,
-          0.40
-        );
-        tr.swayVel += (targetSway - tr.sway) * 16 * dt;
-        tr.swayVel *= Math.pow(0.12, dt);
+        // 柔性饱和风弯（tanh 柔和封顶）+ 强风树冠阵风颤动，避免大风把整棵树僵硬推倒
+        const stiffness = tr.kind === 'oak' ? 0.78 : tr.kind === 'pine' ? 0.96 : 1.05;
+        const windBend = Math.tanh(this.wind / 230) * 0.21 * stiffness;
+        const gustFlutter =
+          Math.sin(this.time * (1.8 + windNorm * 2.8) + tr.seed) * (0.015 + windNorm * 0.032) * stiffness;
+        const targetSway = clamp(tr.baseTilt + windBend + gustFlutter, -0.26, 0.26);
+        tr.swayVel += (targetSway - tr.sway) * 18 * dt;
+        tr.swayVel *= Math.pow(0.10, dt);
         tr.sway += tr.swayVel * dt;
 
         if (tr.fire > 0.05) {

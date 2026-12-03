@@ -339,6 +339,263 @@
       }
     }
 
+    /** 探空气球放飞时的轻盈气泡音 + 柔和木琴单音 */
+    playBalloonRelease() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.16);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(gain).connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+
+    /** 风行滑翔翼起飞时的轻快迎风哨鸣 */
+    playGliderLaunch() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [440.0, 554.37, 659.25];
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + i * 0.065;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.075, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.34);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 0.36);
+      }
+    }
+
+    /** 滑翔信使顺利抵达雪山观测小屋时的清脆欢快四音五声和弦 */
+    playGliderDeliver() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [587.33, 739.99, 880.0, 1174.66];
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + i * 0.085;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.13, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.72);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 0.75);
+      }
+    }
+
+    /** 高寒星夜极光浮现时的空灵水晶五声泛音长和弦 */
+    playAuroraChord() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 987.77, 1318.51]; // Cmaj9 空灵晶透和弦
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + i * 0.16;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.065, t0 + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 2.2);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 2.3);
+      }
+    }
+
+    /** 轻点山坡钟楼：浑厚悠扬的古铜钟声（基频 + 非整倍泛音） */
+    playBellToll() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const partials = [
+        [293.66, 0.17, 2.3],
+        [587.33, 0.09, 1.7],
+        [704.0,  0.055, 1.3],
+        [1174.66, 0.035, 0.9],
+      ];
+      for (let i = 0; i < partials.length; i++) {
+        const [freq, amp, dur] = partials[i];
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(amp, now + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain).connect(this.master);
+        osc.start(now);
+        osc.stop(now + dur + 0.05);
+      }
+    }
+
+    /** 轻点叠瀑水车木坊：清脆温润的木槌与水滴双音 */
+    playWatermillChime() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [440.0, 659.25];
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + i * 0.09;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        osc.frequency.exponentialRampToValueAtTime(notes[i] * 1.06, t0 + 0.06);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.12, t0 + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 0.42);
+      }
+    }
+
+    /** 轻点垭口玛尼石堆风幡：空灵清澈的高山铜钵清音 */
+    playCairnChime() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const freqs = [528.0, 1056.0, 1584.0];
+      for (let i = 0; i < freqs.length; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freqs[i], now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.085 / (i + 1), now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
+        osc.connect(gain).connect(this.master);
+        osc.start(now);
+        osc.stop(now + 1.9);
+      }
+    }
+
+    /** 轻点红瓦农舍惊起白鸽：轻盈拍翅气流 + 雀鸣 */
+    playDoveFlutter() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      if (this.noiseBuf) {
+        for (let f = 0; f < 3; f++) {
+          const t0 = now + f * 0.075;
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+          const flt = ctx.createBiquadFilter();
+          flt.type = 'bandpass';
+          flt.frequency.value = 1100 + f * 180;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, t0);
+          g.gain.linearRampToValueAtTime(0.08, t0 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
+          src.connect(flt).connect(g).connect(this.master);
+          src.start(t0);
+          src.stop(t0 + 0.09);
+        }
+      }
+      const osc = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now + 0.05);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.14);
+      g2.gain.setValueAtTime(0.001, now + 0.05);
+      g2.gain.linearRampToValueAtTime(0.07, now + 0.07);
+      g2.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(g2).connect(this.master);
+      osc.start(now + 0.05);
+      osc.stop(now + 0.26);
+    }
+
+    /** 轻点码头飞鱼跃水：晶亮水滴弹跳音 */
+    playSplashJump() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [360, 540];
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + i * 0.11;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        osc.frequency.exponentialRampToValueAtTime(notes[i] * 1.9, t0 + 0.10);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.11, t0 + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 0.20);
+      }
+    }
+
+    /** 星夜孔明灯终局庆典：温暖治愈的星夜八音盒五声上行和弦 */
+    playLanternFestivalChord() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [392.0, 493.88, 587.33, 739.99, 880.0, 1174.66]; // Gmaj9 温暖星夜庆典琶音
+      for (let i = 0; i < notes.length; i++) {
+        const t0 = now + i * 0.13;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.095, t0 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 1.85);
+        osc.connect(gain).connect(this.master);
+        osc.start(t0);
+        osc.stop(t0 + 1.95);
+      }
+    }
+
+    /** 拍摄导出水彩明信片：清脆胶片快门声 + 柔和成片提示音 */
+    playPostcardShutter() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      if (this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'highpass';
+        flt.frequency.value = 1800;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.22, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        src.connect(flt).connect(g).connect(this.master);
+        src.start(now);
+        src.stop(now + 0.065);
+      }
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(987.77, now + 0.08);
+      gain.gain.setValueAtTime(0.001, now + 0.08);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.10);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.connect(gain).connect(this.master);
+      osc.start(now + 0.08);
+      osc.stop(now + 0.48);
+    }
+
     update(windStrength, rainStrength, fireCount, nightFactor = 0) {
       if (!this.initialized || !this.ctx || this.muted) return;
       const now = this.ctx.currentTime;

@@ -861,8 +861,40 @@
           ctx.restore();
         };
 
+        // 绘制自然微张的树根基座（贴地扎根，告别平直圆头木棍感）
+        const drawRootCollar = (halfW) => {
+          ctx.save();
+          ctx.fillStyle = pal.trunkDark;
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW * 0.62, baseY - 9);
+          ctx.quadraticCurveTo(cx - halfW * 0.85, baseY - 1, cx - halfW * 1.48, baseY + 2.2);
+          ctx.quadraticCurveTo(cx, baseY + 3.4, cx + halfW * 1.48, baseY + 2.2);
+          ctx.quadraticCurveTo(cx + halfW * 0.85, baseY - 1, cx + halfW * 0.62, baseY - 9);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = pal.trunk;
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW * 0.50, baseY - 9);
+          ctx.quadraticCurveTo(cx - halfW * 0.72, baseY - 1, cx - halfW * 1.24, baseY + 1.8);
+          ctx.quadraticCurveTo(cx, baseY + 2.6, cx + halfW * 1.20, baseY + 1.8);
+          ctx.quadraticCurveTo(cx + halfW * 0.68, baseY - 1, cx + halfW * 0.48, baseY - 9);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = pal.trunkLight;
+          ctx.lineWidth = 1.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(cx - halfW * 0.25, baseY - 8);
+          ctx.quadraticCurveTo(cx - halfW * 0.45, baseY - 1, cx - halfW * 0.88, baseY + 1.4);
+          ctx.stroke();
+          ctx.restore();
+        };
+
         if (kind === 'oak') {
-          drawBranch(cx, baseY + 3, 44, -Math.PI * 0.5 + (hash1(seedOffset) - 0.5) * 0.08, 9.5, 2, seedOffset + 10);
+          drawBranch(cx, baseY, 44, -Math.PI * 0.5 + (hash1(seedOffset) - 0.5) * 0.08, 9.5, 2, seedOffset + 10);
+          drawRootCollar(5.4);
           for (let i = 0; i < tips.length; i++) {
             const tp = tips[i];
             stampLeaves(stShadow, tp.x + 4, tp.y + 4, 20, 14, 7, 0.85, seedOffset + 100 + i * 29);
@@ -881,7 +913,8 @@
             }
           }
         } else if (kind === 'pine') {
-          drawBranch(cx, baseY + 3, 118, -Math.PI * 0.5, 7.2, 0, seedOffset + 5);
+          drawBranch(cx, baseY, 118, -Math.PI * 0.5, 7.2, 0, seedOffset + 5);
+          drawRootCollar(4.4);
           const tiers = [
             { y: baseY - 38, rx: 36, ry: 10 },
             { y: baseY - 62, rx: 30, ry: 9.5 },
@@ -900,7 +933,8 @@
           });
           stampLeaves(stHi, cx - 3, baseY - 130, 8, 6, 4, 0.78, seedOffset + 780);
         } else {
-          drawBranch(cx, baseY + 3, 126, -Math.PI * 0.5, 6.0, 0, seedOffset + 8);
+          drawBranch(cx, baseY, 126, -Math.PI * 0.5, 6.0, 0, seedOffset + 8);
+          drawRootCollar(3.9);
           const tiers = [
             { y: baseY - 34, rx: 20, ry: 12 },
             { y: baseY - 58, rx: 19, ry: 13 },
@@ -950,12 +984,19 @@
         trunk: '#725746', trunkDark: '#4c392d', trunkLight: '#9a7e6c',
         shadowRgb: [116, 152, 178], midRgb: [184, 212, 228], lightRgb: [232, 244, 252], hiRgb: [255, 255, 255],
       };
+      const autumnOak = {
+        trunk: '#7d5c43', trunkDark: '#4f3928', trunkLight: '#aa8664',
+        shadowRgb: [138, 66, 48], midRgb: [204, 104, 52], lightRgb: [236, 166, 68], hiRgb: [252, 214, 104],
+      };
 
       return {
         front: {
           oak: makeTree('oak', lushOak, 10),
           pine: makeTree('pine', lushPine, 110),
           cedar: makeTree('cedar', lushPine, 210),
+        },
+        autumn: {
+          oak: makeTree('oak', autumnOak, 1210),
         },
         back: {
           oak: makeTree('oak', backHaze, 310),
@@ -988,7 +1029,7 @@
       for (let i = 0; i < clusterCenters.length; i++) {
         const cx = clusterCenters[i] + (hash1(i * 5.7) - 0.5) * 40;
         const knollY = this.backdrop ? this.backdrop.getFrontKnollY(cx) : h - 55;
-        const cy = lerp(knollY + 26, h - 2, hash1(i * 9.3));
+        const cy = lerp(knollY + 24, h - 4, hash1(i * 9.3));
         const bladeCount = 5 + (i % 3);
         const blades = [];
         for (let b = 0; b < bladeCount; b++) {
@@ -1010,7 +1051,7 @@
       for (let i = 0; i < 88; i++) {
         const x = 790 + hash1(i * 8.3) * (w - 830);
         const knollY = this.backdrop ? this.backdrop.getFrontKnollY(x) : h * 0.86;
-        const y = lerp(knollY + 10, h - 14, hash1(i * 12.9));
+        const y = lerp(knollY + 18, h - 14, hash1(i * 12.9));
         const isAlpine = x > 2950;
         this.fgFlowers.push({
           x,
@@ -1373,8 +1414,11 @@
       ctx.restore();
     }
 
-    renderForestLayer(ctx, layerIndex) {
+    renderForestLayer(ctx, layerIndex, autumnFactor = 0) {
       const trees = this.sim.trees;
+      // 精灵图内树根精确锚点比例（baseY = 168 / H = 184），确保大风摇曳时树根 0px 漂移、绝不离地！
+      const anchorRatio = 168 / 184;
+
       for (let i = 0; i < trees.length; i++) {
         const tr = trees[i];
         if (tr.layer !== layerIndex) continue;
@@ -1383,24 +1427,45 @@
         const gy = this.sim.getGroundY(gx) + tr.yOffset;
         const sc = tr.scale;
 
+        // 采样局地山坡倾角，让树影与树根草簇自然贴合山势，绝不悬空平贴
+        const slopeAngle = Math.atan2(
+          this.sim.getGroundY(gx + 14) - this.sim.getGroundY(gx - 14),
+          28
+        );
+
         ctx.save();
         ctx.translate(gx, gy);
 
-        ctx.fillStyle = layerIndex === 0 ? 'rgba(42, 74, 70, 0.14)' : 'rgba(34, 62, 54, 0.24)';
+        // 1) 顺山势贴地树影（紧贴树根中心，大风时树冠投影微幅顺风拉伸而根影不动）
+        ctx.save();
+        ctx.rotate(slopeAngle);
+        ctx.fillStyle = layerIndex === 0 ? 'rgba(42, 74, 70, 0.14)' : 'rgba(34, 62, 54, 0.25)';
         ctx.beginPath();
-        ctx.ellipse(6 * sc, 2 * sc, 24 * sc, 7.5 * sc, 0, 0, Math.PI * 2);
+        ctx.ellipse((3 + tr.sway * 10) * sc, 1.5 * sc, (21 + Math.abs(tr.sway) * 14) * sc, 6.2 * sc, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
 
-        ctx.rotate(tr.sway);
-
+        // 2) 扎根式剪切弯曲（Rooted Shear）：y=0 处树根纹丝不动，越高处随风摆动幅度越大
         const baseSprite =
           layerIndex === 0 ? this.treeSprites.back[tr.kind] : this.treeSprites.front[tr.kind];
         const drawW = 134 * sc;
         const drawH = 154 * sc;
         const drawX = -drawW * 0.5;
-        const drawY = -drawH + 16 * sc;
+        const drawY = -drawH * anchorRatio;
 
+        const shear = tr.sway;
+        const compressY = 1 - Math.min(0.06, shear * shear * 0.24);
+
+        ctx.save();
+        ctx.transform(1, 0, -shear, compressY, 0, 0);
         ctx.drawImage(baseSprite, drawX, drawY, drawW, drawH);
+
+        if (autumnFactor > 0.05 && tr.kind === 'oak' && this.treeSprites.autumn && this.treeSprites.autumn.oak) {
+          ctx.save();
+          ctx.globalAlpha = clamp(autumnFactor * (layerIndex === 0 ? 0.58 : 0.90), 0, 0.92);
+          ctx.drawImage(this.treeSprites.autumn.oak, drawX, drawY, drawW, drawH);
+          ctx.restore();
+        }
 
         if (tr.charred > 0.05) {
           ctx.save();
@@ -1428,6 +1493,30 @@
           ctx.arc(0, fy, 42 * sc * fl, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+
+        // 3) 静止贴坡树根草簇/苔藓覆土（轻轻包住树根入土缝，彻底融入山坡水彩质感）
+        ctx.save();
+        ctx.rotate(slopeAngle);
+        const isAlpine = gx > 2780;
+        const rootTuftCol =
+          tr.snow > 0.35
+            ? 'rgba(232, 244, 252, 0.82)'
+            : layerIndex === 0
+            ? isAlpine
+              ? 'rgba(104, 132, 118, 0.55)'
+              : 'rgba(72, 114, 88, 0.55)'
+            : isAlpine
+            ? 'rgba(84, 118, 92, 0.72)'
+            : 'rgba(56, 102, 62, 0.76)';
+        ctx.fillStyle = rootTuftCol;
+        ctx.beginPath();
+        ctx.ellipse(-4.5 * sc, 1.4 * sc, 5.2 * sc, 2.3 * sc, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(4.8 * sc, 1.5 * sc, 4.8 * sc, 2.1 * sc, 0.15, 0, Math.PI * 2);
+        ctx.ellipse(0.4 * sc, 2.2 * sc, 5.8 * sc, 2.0 * sc, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
         ctx.restore();
       }
     }
@@ -1510,16 +1599,16 @@
       ctx.restore();
     }
 
-    renderForegroundFraming(ctx) {
+    /** 1.0x 严格扎根于前景草丘表面的野花与随风草簇（与草丘同速移动，绝不悬空滑离脊线！） */
+    renderFrontKnollFlora(ctx) {
       const windLean = clamp(this.sim.wind * 0.0018, -0.52, 0.52);
       const t = this.sim.time;
 
       ctx.save();
-
       for (let i = 0; i < this.fgFlowers.length; i++) {
         const fl = this.fgFlowers[i];
         const sway = Math.sin(t * 2.2 + fl.phase) * 2.4 + windLean * 5.0;
-        ctx.strokeStyle = 'rgba(54, 96, 56, 0.50)';
+        ctx.strokeStyle = 'rgba(54, 96, 56, 0.52)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.moveTo(fl.x, fl.y + 7);
@@ -1533,17 +1622,6 @@
         ctx.fillStyle = 'rgba(232, 174, 58, 0.78)';
         ctx.beginPath();
         ctx.arc(fl.x + sway, fl.y, fl.r * 0.36, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      for (let i = 0; i < this.fgBushes.length; i++) {
-        const bs = this.fgBushes[i];
-        const g = ctx.createRadialGradient(bs.x, bs.y - 8, 6, bs.x, bs.y, bs.rx);
-        g.addColorStop(0, bs.dark ? 'rgba(30, 62, 48, 0.72)' : 'rgba(46, 86, 56, 0.60)');
-        g.addColorStop(1, 'rgba(30, 62, 48, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.ellipse(bs.x, bs.y, bs.rx, bs.ry, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1578,6 +1656,22 @@
           ctx.closePath();
           ctx.fill();
         }
+      }
+      ctx.restore();
+    }
+
+    /** 1.16x 前景景深柔焦底边灌木框架 */
+    renderForegroundFraming(ctx) {
+      ctx.save();
+      for (let i = 0; i < this.fgBushes.length; i++) {
+        const bs = this.fgBushes[i];
+        const g = ctx.createRadialGradient(bs.x, bs.y - 8, 6, bs.x, bs.y, bs.rx);
+        g.addColorStop(0, bs.dark ? 'rgba(30, 62, 48, 0.72)' : 'rgba(46, 86, 56, 0.60)');
+        g.addColorStop(1, 'rgba(30, 62, 48, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(bs.x, bs.y, bs.rx, bs.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }

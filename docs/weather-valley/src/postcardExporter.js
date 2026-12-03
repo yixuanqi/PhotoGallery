@@ -1,0 +1,321 @@
+// postcardExporter.js — v1.3 博物馆级冷压水彩明信片合成与本地 PNG 一键导出（纯净无 HUD 采样 / 自动盖章最新奇观邮票 / 实时气象季节小徽标）
+(function (global) {
+  'use strict';
+
+  const Art = global.WeatherValley.ArtKit;
+
+  class PostcardExporter {
+    constructor(renderer, sim, journal, wonders, finale) {
+      this.renderer = renderer;
+      this.sim = sim;
+      this.journal = journal;
+      this.wonders = wonders;
+      this.finale = finale;
+      this.lastCanvas = null;
+    }
+
+    /** 合成一张 1600×1060 冷压水彩明信片画布（零 CORS，离线双击 file:// 同样 100% 可下载！） */
+    composePostcard() {
+      const W = 1600;
+      const H = 1060;
+      const card = document.createElement('canvas');
+      card.width = W;
+      card.height = H;
+      const ctx = card.getContext('2d');
+
+      // 1) 暖象牙冷压棉纸明信片底色
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#fffdf6');
+      bg.addColorStop(0.55, '#f8f1e1');
+      bg.addColorStop(1, '#efe4cc');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // 叠入冷压水彩纸肌理
+      if (this.renderer && this.renderer.backdrop && this.renderer.backdrop.paperPattern) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.globalAlpha = 0.24;
+        ctx.fillStyle = this.renderer.backdrop.paperPattern;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
+      // 2) 采集纯净无 HUD 电影宽画幅山谷画面（1488 × 838，居中嵌入明信片上部）
+      const frameX = 56;
+      const frameY = 48;
+      const frameW = 1488;
+      const frameH = 838;
+
+      const snapCanvas = document.createElement('canvas');
+      snapCanvas.width = frameW;
+      snapCanvas.height = frameH;
+      const snapCtx = snapCanvas.getContext('2d', { alpha: false });
+      this.renderer.renderCleanSnapshot(snapCtx, frameW, frameH);
+
+      // 画面内阴影与暖棕细画框
+      ctx.save();
+      ctx.shadowColor = 'rgba(64, 48, 32, 0.16)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = '#fffdf8';
+      ctx.fillRect(frameX - 3, frameY - 3, frameW + 6, frameH + 6);
+      ctx.restore();
+
+      ctx.drawImage(snapCanvas, frameX, frameY, frameW, frameH);
+
+      ctx.strokeStyle = 'rgba(116, 94, 70, 0.34)';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(frameX, frameY, frameW, frameH);
+
+      // 外缘极淡手工压痕装饰框
+      ctx.strokeStyle = 'rgba(136, 114, 88, 0.20)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(20, 20, W - 40, H - 40);
+
+      // 3) 明信片底部典雅留白手账页脚 (y = 886..1060)
+      const footY = 966;
+
+      // 左侧：典雅手写衬线落款 + 实时气象/四季象形小徽章
+      ctx.save();
+      ctx.fillStyle = '#5a4939';
+      ctx.font = '600 28px Georgia, "Times New Roman", "Songti SC", serif';
+      ctx.letterSpacing = '4px';
+      ctx.fillText('WEATHER VALLEY', frameX + 6, footY - 8);
+
+      ctx.fillStyle = 'rgba(112, 92, 72, 0.72)';
+      ctx.font = '500 15px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      const now = new Date();
+      const dateStr = `${now.getFullYear()} · ${String(now.getMonth() + 1).padStart(2, '0')} · ${String(now.getDate()).padStart(2, '0')}`;
+      ctx.fillText(`微气候山谷手绘明信片   ·   ${dateStr}`, frameX + 8, footY + 22);
+
+      // 手绘气象与四季象形小徽标（零啰嗦文字，纯图标记录此刻天色与季节！）
+      this.drawPostcardWeatherGlyphs(ctx, frameX + 412, footY - 2);
+      ctx.restore();
+
+      // 中央手绘明信片虚线分割
+      ctx.save();
+      ctx.strokeStyle = 'rgba(128, 106, 82, 0.28)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(W * 0.65, 916);
+      ctx.lineTo(W * 0.65, 1022);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 中右区 3 条优雅空白明信片横线
+      ctx.strokeStyle = 'rgba(128, 106, 82, 0.24)';
+      ctx.lineWidth = 1.1;
+      for (let l = 0; l < 3; l++) {
+        const ly = 936 + l * 32;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.68, ly);
+        ctx.lineTo(W - 235, ly);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 右下角：贴上玩家最近解锁的 1 枚彩色齿孔奇观水彩邮票 + 圆形朱红邮戳波纹！
+      this.drawPostcardStampAndPostmark(ctx, W - 188, 904, dateStr);
+
+      this.lastCanvas = card;
+      return card;
+    }
+
+    drawPostcardWeatherGlyphs(ctx, x, y) {
+      const sim = this.sim;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // 徽标 1：昼夜天色（暖阳 / 落日 / 星月 / 极光）
+      const drawBadgeCircle = (bx) => {
+        ctx.fillStyle = 'rgba(255, 252, 242, 0.85)';
+        ctx.strokeStyle = 'rgba(122, 98, 72, 0.30)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(bx, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      };
+
+      drawBadgeCircle(0);
+      if (this.wonders && this.wonders.auroraAlpha > 0.35) {
+        // 极光星夜徽标
+        ctx.fillStyle = '#38588c';
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#7ef2c8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(-7, 3); ctx.quadraticCurveTo(0, -7, 7, -1); ctx.stroke();
+      } else if (sim.nightFactor > 0.5) {
+        // 星月徽标
+        ctx.fillStyle = '#e8c868';
+        ctx.beginPath(); ctx.arc(-1, 0, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fffdf4';
+        ctx.beginPath(); ctx.arc(3, -2, 6.2, 0, Math.PI * 2); ctx.fill();
+      } else if (sim.duskFactor > 0.45) {
+        // 晚霞落日徽标
+        ctx.fillStyle = '#eb8454';
+        ctx.beginPath(); ctx.arc(0, 2, 7.5, Math.PI, 0); ctx.fill();
+        ctx.strokeStyle = '#c46c44';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-9, 3); ctx.lineTo(9, 3); ctx.stroke();
+      } else {
+        // 暖阳徽标
+        ctx.fillStyle = '#f2b844';
+        ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f2b844';
+        ctx.lineWidth = 1.5;
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 8);
+          ctx.lineTo(Math.cos(a) * 11, Math.sin(a) * 11);
+          ctx.stroke();
+        }
+      }
+
+      // 徽标 2：降水/晴风状态
+      drawBadgeCircle(48);
+      if (sim.snowflakes.length > 15) {
+        ctx.strokeStyle = '#6da8d4';
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(48 - Math.cos(a) * 8, -Math.sin(a) * 8);
+          ctx.lineTo(48 + Math.cos(a) * 8, Math.sin(a) * 8);
+          ctx.stroke();
+        }
+      } else if (sim.rainAudioLevel > 0.18) {
+        ctx.fillStyle = '#5ca8d6';
+        ctx.beginPath();
+        ctx.moveTo(48, -8); ctx.quadraticCurveTo(55, 1, 48, 8); ctx.quadraticCurveTo(41, 1, 48, -8);
+        ctx.fill();
+      } else {
+        // 微风双弧
+        ctx.strokeStyle = '#5ea4b2';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(40, -2.5); ctx.quadraticCurveTo(48, -7, 55, -2.5);
+        ctx.moveTo(41, 3.5);  ctx.quadraticCurveTo(49, 0, 56, 3.5);
+        ctx.stroke();
+      }
+
+      // 徽标 3：当前季节小印记（春花 / 夏叶 / 秋枫 / 冬雪）
+      drawBadgeCircle(96);
+      const s = this.wonders ? this.wonders.season : 0.6;
+      if (s < 1.0) {
+        // 春樱粉花
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2;
+          ctx.fillStyle = '#f2a4b8';
+          ctx.beginPath(); ctx.arc(96 + Math.cos(a) * 4.5, Math.sin(a) * 4.5, 3.0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#fce078';
+        ctx.beginPath(); ctx.arc(96, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (s < 2.0) {
+        // 夏绿嫩叶
+        ctx.fillStyle = '#72b45e';
+        ctx.beginPath();
+        ctx.moveTo(88, 5); ctx.quadraticCurveTo(96, -10, 105, -5); ctx.quadraticCurveTo(100, 9, 88, 5);
+        ctx.fill();
+      } else if (s < 3.0) {
+        // 金秋暖红叶
+        ctx.fillStyle = '#df7844';
+        ctx.beginPath();
+        ctx.moveTo(88, 5); ctx.quadraticCurveTo(96, -10, 105, -5); ctx.quadraticCurveTo(100, 9, 88, 5);
+        ctx.fill();
+      } else {
+        // 银冬冰晶
+        ctx.fillStyle = '#8cc2e6';
+        ctx.beginPath();
+        ctx.moveTo(96, -9); ctx.lineTo(102, 0); ctx.lineTo(96, 9); ctx.lineTo(90, 0); ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    drawPostcardStampAndPostmark(ctx, sx, sy, dateStr) {
+      let stampCanvas = null;
+      if (this.journal) {
+        const pickId =
+          (this.journal.lastUnlockedId && this.journal.unlocked[this.journal.lastUnlockedId])
+            ? this.journal.lastUnlockedId
+            : Object.keys(this.journal.unlocked)[0] || 'rainbow';
+        stampCanvas = this.journal.unlocked[pickId]
+          ? this.journal.stampCanvases[pickId]
+          : this.journal.stampCanvases.rainbow;
+      }
+
+      ctx.save();
+      if (stampCanvas) {
+        ctx.save();
+        ctx.translate(sx + 68, sy + 55);
+        ctx.rotate(0.035);
+        ctx.shadowColor = 'rgba(56, 42, 28, 0.22)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+        ctx.drawImage(stampCanvas, -68, -55, 136, 110);
+        ctx.restore();
+      }
+
+      // 叠加一枚复古朱红圆形邮戳与波浪戳印
+      ctx.save();
+      ctx.translate(sx - 4, sy + 58);
+      ctx.rotate(-0.18);
+      ctx.strokeStyle = 'rgba(182, 84, 62, 0.46)';
+      ctx.fillStyle = 'rgba(182, 84, 62, 0.56)';
+      ctx.lineWidth = 1.6;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = '700 9.5px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('VALLEY POST', 0, -8);
+      ctx.font = '600 9px monospace';
+      ctx.fillText(dateStr.replace(/\s+/g, ''), 0, 6);
+      const countTxt = this.journal ? `${this.journal.getUnlockedCount()} / ${this.journal.defs.length}` : 'v1.3';
+      ctx.fillText(countTxt, 0, 19);
+
+      // 左侧 3 条经典波浪邮戳线
+      ctx.lineWidth = 1.25;
+      for (let w = -1; w <= 1; w++) {
+        const wy = w * 8;
+        ctx.beginPath();
+        ctx.moveTo(-78, wy);
+        ctx.quadraticCurveTo(-66, wy - 4, -56, wy);
+        ctx.quadraticCurveTo(-46, wy + 4, -38, wy);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+
+    /** 触发浏览器直接下载高品质 PNG 水彩明信片 */
+    downloadLastPostcard() {
+      const card = this.lastCanvas || this.composePostcard();
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const fname = `weather-valley-postcard-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
+
+      const link = document.createElement('a');
+      link.download = fname;
+      link.href = card.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  }
+
+  global.WeatherValley = global.WeatherValley || {};
+  global.WeatherValley.PostcardExporter = PostcardExporter;
+})(window);

@@ -36,6 +36,10 @@ html, body, #app {
   cursor: grabbing;
 }
 
+#valleyCanvas.landmark-hover {
+  cursor: pointer;
+}
+
 .hud-top-right {
   position: fixed;
   top: max(14px, env(safe-area-inset-top));
@@ -174,7 +178,7 @@ html, body, #app {
 
 .journal-sheet {
   position: relative;
-  width: min(468px, 100%);
+  width: min(566px, 100%);
   padding: 20px 22px 24px;
   border-radius: 22px;
   background: radial-gradient(circle at 22% 16%, #fffdf6 0%, #f6eedc 68%, #ebe0c8 100%);
@@ -227,8 +231,97 @@ html, body, #app {
 
 .stamp-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 11px;
+}
+
+.icon-btn.finale-glow {
+  color: #cf6e32;
+  background: rgba(246, 192, 92, 0.24);
+}
+
+.icon-btn.finale-glow:hover {
+  background: rgba(246, 192, 92, 0.42);
+  color: #a64b1a;
+}
+
+/* ==================== 水彩明信片预览弹层 ==================== */
+.postcard-modal {
+  position: relative;
+  width: min(820px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  transform: translateY(14px) scale(0.96);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.journal-backdrop.open .postcard-modal {
+  transform: translateY(0) scale(1);
+}
+
+.postcard-stage {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 26px 64px rgba(18, 28, 42, 0.42);
+  background: #f8f1e1;
+}
+
+.postcard-stage canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.postcard-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.postcard-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(92, 74, 54, 0.20);
+  border-radius: 999px;
+  background: rgba(252, 248, 238, 0.92);
+  color: #4c3e32;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(24, 34, 48, 0.18);
+  transition: transform 0.14s ease, background 0.16s ease;
+}
+
+.postcard-btn:hover {
+  background: #fffdf7;
+  transform: translateY(-1px);
+}
+
+.postcard-btn:active {
+  transform: scale(0.95);
+}
+
+.postcard-btn.primary {
+  padding: 0 20px;
+  background: #d87a4e;
+  border-color: rgba(142, 62, 34, 0.35);
+  color: #fffdf8;
+}
+
+.postcard-btn.primary:hover {
+  background: #c8693e;
+}
+
+.postcard-btn svg {
+  width: 17px;
+  height: 17px;
 }
 
 .stamp-slot {
@@ -300,6 +393,7 @@ html, body, #app {
   }
 
   .stamp-grid {
+    grid-template-columns: repeat(3, 1fr);
     gap: 8px;
   }
 }
