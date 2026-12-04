@@ -10,6 +10,9 @@ window.MT.Audio = (function () {
   var delayFeedback = null;
   var ambGain = null;
   var ambFilter = null;
+  var ambFilter2 = null;
+  var toneShelf = null;
+  var masterCeilingLP = null;
   var boostGain = null;
   var boostFilter = null;
   var iceScrapeGain = null;
@@ -42,13 +45,70 @@ window.MT.Audio = (function () {
   var pickStep = 0;
   var lastSteamTime = 0;
   var lastSpringTime = 0;
+  var isMobileAudio = false;
+  var sharedOceanBuf = null;
+  var sharedWarmNoiseBuf = null;
+  var sharedCrispNoiseBuf = null;
+  var paramCache = {};
+  var ambParamCd = 0;
+  var boatAmbCd = 0;
+  var activeVoices = 0;
+  var maxVoices = 26;
+
+  function detectMobileAudio() {
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    var smallW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth <= 960 : false;
+    var coarse = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && typeof window !== 'undefined' && window.innerWidth <= 1180);
+    return /Mobi|Android|iPhone|iPad|iPod|HarmonyOS/i.test(ua) || smallW || coarse;
+  }
+
+  function safeHz(hz) {
+    var sr = (ctx && ctx.sampleRate) ? ctx.sampleRate : 44100;
+    var maxSafe = Math.max(2200, sr * 0.42);
+    var v = Number(hz) || 440;
+    return v < 28 ? 28 : (v > maxSafe ? maxSafe : v);
+  }
+
+  function smoothParam(param, target, now, tc, key, eps) {
+    if (!param) return;
+    var tol = eps || 0.002;
+    if (key && typeof paramCache[key] === 'number' && Math.abs(target - paramCache[key]) < tol) {
+      return;
+    }
+    if (key) paramCache[key] = target;
+    try {
+      if (param.cancelScheduledValues) param.cancelScheduledValues(now);
+      param.setTargetAtTime(target, now, tc);
+    } catch (e) {}
+  }
+
+  function acquireVoice() {
+    if (activeVoices >= maxVoices) return false;
+    activeVoices++;
+    return true;
+  }
+
+  function bindCleanup(endNode, nodes) {
+    if (!endNode) return;
+    var cleaned = false;
+    endNode.onended = function () {
+      if (cleaned) return;
+      cleaned = true;
+      activeVoices = Math.max(0, activeVoices - 1);
+      if (nodes && nodes.length) {
+        for (var i = 0; i < nodes.length; i++) {
+          try { if (nodes[i] && nodes[i].disconnect) nodes[i].disconnect(); } catch (e) {}
+        }
+      }
+    };
+  }
 
   // 六大纪元和声、音色与环境声场配置
   var ERA_SCORES = {
     // 第 2 海域 · 霜穹冰海：清透极光水晶竖琴与冰蓝和声（Dmaj9 / Em9 / Bm9 / Gmaj7）
     frost_sea: {
-      ambType: 'bandpass', ambFreq: 680, ambQ: 1.1, ambVol: 0.14,
-      delayFb: 0.44, beat: 1.95,
+      ambType: 'lowpass', ambFreq: 340, ambQ: 0.65, ambVol: 0.048,
+      delayFb: 0.30, beat: 1.95,
       chords: [
         { bass: 146.83, notes: [293.66, 369.99, 440.00, 554.37, 659.25, 880.00] },
         { bass: 164.81, notes: [329.63, 392.00, 493.88, 587.33, 739.99, 987.77] },
@@ -58,8 +118,8 @@ window.MT.Audio = (function () {
     },
     // 纪元 I · 月潮之海：温暖毛毡钢琴 Dmaj9 + 温柔海浪底噪
     moon_sea: {
-      ambType: 'lowpass', ambFreq: 420, ambQ: 0.7, ambVol: 0.17,
-      delayFb: 0.34,
+      ambType: 'lowpass', ambFreq: 250, ambQ: 0.6, ambVol: 0.058,
+      delayFb: 0.26,
       chords: [
         { bass: 146.83, notes: [293.66, 369.99, 440.00, 554.37, 659.25, 739.99] },
         { bass: 123.47, notes: [246.94, 329.63, 369.99, 440.00, 554.37, 659.25] },
@@ -69,8 +129,8 @@ window.MT.Audio = (function () {
     },
     // 纪元 II · 陨落火海：D 弗里吉亚小调 + 低沉火山心跳鼓 + 炽热轰鸣
     fire_sea: {
-      ambType: 'lowpass', ambFreq: 250, ambQ: 1.1, ambVol: 0.21,
-      delayFb: 0.30,
+      ambType: 'lowpass', ambFreq: 210, ambQ: 0.8, ambVol: 0.075,
+      delayFb: 0.24,
       chords: [
         { bass: 110.00, notes: [220.00, 233.08, 293.66, 329.63, 440.00, 523.25] },
         { bass: 116.54, notes: [233.08, 293.66, 349.23, 440.00, 523.25, 587.33] },
@@ -80,8 +140,8 @@ window.MT.Audio = (function () {
     },
     // 纪元 III · 尘冬冰原：F# 小调晶莹冰风铃 + 清冽寒风过滤层
     ice_winter: {
-      ambType: 'bandpass', ambFreq: 960, ambQ: 2.2, ambVol: 0.13,
-      delayFb: 0.46,
+      ambType: 'lowpass', ambFreq: 460, ambQ: 0.85, ambVol: 0.045,
+      delayFb: 0.32,
       chords: [
         { bass: 185.00, notes: [369.99, 440.00, 554.37, 659.25, 739.99, 880.00] },
         { bass: 146.83, notes: [293.66, 369.99, 440.00, 554.37, 659.25, 880.00] },
@@ -91,8 +151,8 @@ window.MT.Audio = (function () {
     },
     // 纪元 IV · 融冰荒土：A 多利亚空灵拨弦 + 苍茫干风
     thawed_wasteland: {
-      ambType: 'bandpass', ambFreq: 520, ambQ: 1.5, ambVol: 0.14,
-      delayFb: 0.42,
+      ambType: 'lowpass', ambFreq: 360, ambQ: 0.8, ambVol: 0.052,
+      delayFb: 0.30,
       chords: [
         { bass: 110.00, notes: [220.00, 261.63, 329.63, 369.99, 440.00, 523.25] },
         { bass: 146.83, notes: [220.00, 293.66, 369.99, 440.00, 587.33, 659.25] },
@@ -102,8 +162,8 @@ window.MT.Audio = (function () {
     },
     // 纪元 V · 萌芽青野：G 利底亚明快暖阳钢琴与悠扬长笛 + 细雨丝
     sprout_meadow: {
-      ambType: 'bandpass', ambFreq: 1680, ambQ: 0.9, ambVol: 0.08,
-      delayFb: 0.34,
+      ambType: 'lowpass', ambFreq: 520, ambQ: 0.65, ambVol: 0.042,
+      delayFb: 0.26,
       chords: [
         { bass: 196.00, notes: [293.66, 369.99, 392.00, 493.88, 587.33, 739.99] },
         { bass: 164.81, notes: [329.63, 392.00, 493.88, 587.33, 659.25, 783.99] },
@@ -113,8 +173,8 @@ window.MT.Audio = (function () {
     },
     // 纪元 VI · 巨木林海：E 大调宫崎骏风温暖弦乐交响 + 钢片琴星辉
     giant_forest: {
-      ambType: 'lowpass', ambFreq: 640, ambQ: 0.6, ambVol: 0.11,
-      delayFb: 0.44,
+      ambType: 'lowpass', ambFreq: 380, ambQ: 0.6, ambVol: 0.048,
+      delayFb: 0.30,
       chords: [
         { bass: 164.81, notes: [329.63, 415.30, 493.88, 622.25, 659.25, 830.61] },
         { bass: 138.59, notes: [277.18, 329.63, 415.30, 493.88, 659.25, 830.61] },
@@ -133,21 +193,47 @@ window.MT.Audio = (function () {
     return sc.chords[chordIndex % sc.chords.length];
   }
 
-  function createNoiseBuffer(audioCtx, seconds, pink) {
-    var len = Math.floor(audioCtx.sampleRate * seconds);
-    var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  function createNoiseBuffer(audioCtx, seconds, mode) {
+    var sr = audioCtx.sampleRate || 44100;
+    var len = Math.max(256, Math.floor(sr * seconds));
+    var buf = audioCtx.createBuffer(1, len, sr);
     var data = buf.getChannelData(0);
-    var b0 = 0, b1 = 0, b2 = 0;
-    for (var i = 0; i < len; i++) {
+    var isBrown = (mode === 'ocean' || mode === true);
+    var isWarm = (mode === 'warm');
+    var b0 = 0, b1 = 0, b2 = 0, lp1 = 0, lp2 = 0;
+    var fadeN = Math.min(Math.floor(len * 0.12), Math.floor(sr * 0.25));
+    var extra = new Float32Array(len + fadeN);
+
+    for (var i = 0; i < len + fadeN; i++) {
       var w = Math.random() * 2 - 1;
-      if (pink) {
-        b0 = 0.997 * b0 + w * 0.029;
-        b1 = 0.985 * b1 + w * 0.032;
-        b2 = 0.950 * b2 + w * 0.048;
-        data[i] = (b0 + b1 + b2 + w * 0.14) * 0.62;
+      var s;
+      if (isBrown) {
+        lp1 = lp1 * 0.965 + w * 0.035;
+        lp2 = lp2 * 0.945 + lp1 * 0.055;
+        s = lp2 * 5.2;
+      } else if (isWarm) {
+        b0 = 0.996 * b0 + w * 0.026;
+        b1 = 0.980 * b1 + w * 0.034;
+        b2 = 0.920 * b2 + w * 0.042;
+        lp1 = lp1 * 0.72 + (b0 + b1 + b2) * 0.28;
+        s = lp1 * 0.95;
       } else {
-        data[i] = w;
+        lp1 = lp1 * 0.55 + w * 0.45;
+        s = lp1 * 0.82;
       }
+      if (s > 0.92) s = 0.92;
+      else if (s < -0.92) s = -0.92;
+      extra[i] = s;
+    }
+
+    for (var j = 0; j < len; j++) {
+      data[j] = extra[j];
+    }
+    for (var k = 0; k < fadeN; k++) {
+      var u = k / fadeN;
+      var fadeIn = Math.sin(u * Math.PI * 0.5);
+      var fadeOut = Math.cos(u * Math.PI * 0.5);
+      data[k] = data[k] * fadeIn + extra[len + k] * fadeOut;
     }
     return buf;
   }
@@ -163,23 +249,42 @@ window.MT.Audio = (function () {
     if (!AC) return;
     ctx = new AC();
 
-    // 柔和母带压缩器，杜绝多音轨叠加破音
+    isMobileAudio = detectMobileAudio();
+    maxVoices = isMobileAudio ? 18 : 28;
+    paramCache = {};
+
+    sharedOceanBuf = createNoiseBuffer(ctx, 4.0, 'ocean');
+    sharedWarmNoiseBuf = createNoiseBuffer(ctx, 1.8, 'warm');
+    sharedCrispNoiseBuf = createNoiseBuffer(ctx, 0.8, 'crisp');
+
     comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16;
-    comp.knee.value = 18;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.01;
-    comp.release.value = 0.22;
+    comp.threshold.value = -12;
+    comp.knee.value = 24;
+    comp.ratio.value = 2.5;
+    comp.attack.value = 0.016;
+    comp.release.value = 0.28;
+
+    toneShelf = ctx.createBiquadFilter();
+    toneShelf.type = 'highshelf';
+    toneShelf.frequency.value = safeHz(2500);
+    toneShelf.gain.value = isMobileAudio ? -5.5 : -2.0;
+
+    masterCeilingLP = ctx.createBiquadFilter();
+    masterCeilingLP.type = 'lowpass';
+    masterCeilingLP.frequency.value = safeHz(isMobileAudio ? 5600 : 13500);
+    masterCeilingLP.Q.value = 0.65;
 
     underwaterFilter = ctx.createBiquadFilter();
     underwaterFilter.type = 'lowpass';
-    underwaterFilter.frequency.value = 18000;
-    underwaterFilter.Q.value = 0.7;
+    underwaterFilter.frequency.value = safeHz(isMobileAudio ? 6800 : 14000);
+    underwaterFilter.Q.value = 0.65;
 
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.84;
     master.connect(underwaterFilter);
-    underwaterFilter.connect(comp);
+    underwaterFilter.connect(toneShelf);
+    toneShelf.connect(masterCeilingLP);
+    masterCeilingLP.connect(comp);
     comp.connect(ctx.destination);
 
     musicBus = ctx.createGain();
@@ -190,16 +295,15 @@ window.MT.Audio = (function () {
     sfxBus.gain.value = sfxVol;
     sfxBus.connect(master);
 
-    // 柔和星海回声延迟总线
     delayNode = ctx.createDelay(1.2);
     delayNode.delayTime.value = 0.36;
     delayFeedback = ctx.createGain();
-    delayFeedback.gain.value = 0.34;
+    delayFeedback.gain.value = 0.26;
     var delayLP = ctx.createBiquadFilter();
     delayLP.type = 'lowpass';
-    delayLP.frequency.value = 1550;
+    delayLP.frequency.value = safeHz(1150);
     var delayWet = ctx.createGain();
-    delayWet.gain.value = 0.30;
+    delayWet.gain.value = 0.24;
 
     delayNode.connect(delayLP);
     delayLP.connect(delayFeedback);
@@ -207,99 +311,97 @@ window.MT.Audio = (function () {
     delayLP.connect(delayWet);
     delayWet.connect(musicBus);
 
-    // 1. 六纪元无缝形变环境声场（受音乐音量总线平滑控制）
     var ambSrc = ctx.createBufferSource();
-    ambSrc.buffer = createNoiseBuffer(ctx, 4.5, true);
+    ambSrc.buffer = sharedOceanBuf;
     ambSrc.loop = true;
     ambFilter = ctx.createBiquadFilter();
     ambFilter.type = 'lowpass';
-    ambFilter.frequency.value = 420;
-    ambFilter.Q.value = 0.7;
+    ambFilter.frequency.value = safeHz(250);
+    ambFilter.Q.value = 0.6;
+    ambFilter2 = ctx.createBiquadFilter();
+    ambFilter2.type = 'lowpass';
+    ambFilter2.frequency.value = safeHz(isMobileAudio ? 310 : 440);
+    ambFilter2.Q.value = 0.6;
     ambGain = ctx.createGain();
-    ambGain.gain.value = 0.16;
+    ambGain.gain.value = 0.055;
     ambSrc.connect(ambFilter);
-    ambFilter.connect(ambGain);
+    ambFilter.connect(ambFilter2);
+    ambFilter2.connect(ambGain);
     ambGain.connect(musicBus);
     ambSrc.start();
 
-    // 1b. Q 版小潜艇水下轻柔螺旋桨马达嘟嘟声（随航速 propSpinRate 柔和脉动，静止自动静默！）
     motorOsc = ctx.createOscillator();
-    motorOsc.type = 'triangle';
-    motorOsc.frequency.value = 68;
+    motorOsc.type = 'sine';
+    motorOsc.frequency.value = 64;
     motorSubOsc = ctx.createOscillator();
     motorSubOsc.type = 'sine';
-    motorSubOsc.frequency.value = 136;
+    motorSubOsc.frequency.value = 128;
     motorFilter = ctx.createBiquadFilter();
     motorFilter.type = 'lowpass';
-    motorFilter.frequency.value = 210;
+    motorFilter.frequency.value = safeHz(185);
     motorGain = ctx.createGain();
-    motorGain.gain.value = 0.0001;
+    motorGain.gain.value = 0;
     var motorSubG = ctx.createGain();
-    motorSubG.gain.value = 0.25;
+    motorSubG.gain.value = 0.18;
     motorOsc.connect(motorFilter);
     motorSubOsc.connect(motorSubG); motorSubG.connect(motorFilter);
     motorFilter.connect(motorGain);
     motorGain.connect(sfxBus);
     motorOsc.start(); motorSubOsc.start();
 
-    // 1c. 海面木舟轻拍水波与深潜水流沙沙声层
     var lapSrc = ctx.createBufferSource();
-    lapSrc.buffer = createNoiseBuffer(ctx, 3.2, true);
+    lapSrc.buffer = sharedWarmNoiseBuf;
     lapSrc.loop = true;
     lapFilter = ctx.createBiquadFilter();
-    lapFilter.type = 'bandpass';
-    lapFilter.frequency.value = 720;
-    lapFilter.Q.value = 1.2;
+    lapFilter.type = 'lowpass';
+    lapFilter.frequency.value = safeHz(460);
+    lapFilter.Q.value = 0.7;
     lapGain = ctx.createGain();
-    lapGain.gain.value = 0.0001;
+    lapGain.gain.value = 0;
     lapSrc.connect(lapFilter);
     lapFilter.connect(lapGain);
     lapGain.connect(sfxBus);
     lapSrc.start();
 
-    // 2. 推进火箭柔和气流喷射层
     var boostSrc = ctx.createBufferSource();
-    boostSrc.buffer = createNoiseBuffer(ctx, 2.5, false);
+    boostSrc.buffer = sharedWarmNoiseBuf;
     boostSrc.loop = true;
     boostFilter = ctx.createBiquadFilter();
     boostFilter.type = 'bandpass';
-    boostFilter.frequency.value = 340;
-    boostFilter.Q.value = 1.4;
+    boostFilter.frequency.value = safeHz(320);
+    boostFilter.Q.value = 1.1;
     boostGain = ctx.createGain();
-    boostGain.gain.value = 0.0001;
+    boostGain.gain.value = 0;
     boostSrc.connect(boostFilter);
     boostFilter.connect(boostGain);
-    boostGain.connect(master);
+    boostGain.connect(sfxBus);
     boostSrc.start();
 
-    // 3. 冰原滑行清脆冰刃刮冰声层（随速度与压坡实时呼吸）
     var iceSrc = ctx.createBufferSource();
-    iceSrc.buffer = createNoiseBuffer(ctx, 2.2, false);
+    iceSrc.buffer = sharedWarmNoiseBuf;
     iceSrc.loop = true;
     iceScrapeFilter = ctx.createBiquadFilter();
     iceScrapeFilter.type = 'bandpass';
-    iceScrapeFilter.frequency.value = 3400;
-    iceScrapeFilter.Q.value = 3.2;
+    iceScrapeFilter.frequency.value = safeHz(1650);
+    iceScrapeFilter.Q.value = 1.8;
     iceScrapeGain = ctx.createGain();
-    iceScrapeGain.gain.value = 0.0001;
+    iceScrapeGain.gain.value = 0;
     iceSrc.connect(iceScrapeFilter);
     iceScrapeFilter.connect(iceScrapeGain);
-    iceScrapeGain.connect(master);
+    iceScrapeGain.connect(sfxBus);
     iceSrc.start();
 
-    // 4. 滑轨高速滑行清亮共鸣声层
     grindOsc = ctx.createOscillator();
-    grindOsc.type = 'triangle';
-    grindOsc.frequency.value = 390;
+    grindOsc.type = 'sine';
+    grindOsc.frequency.value = 360;
     var grindBP = ctx.createBiquadFilter();
-    grindBP.type = 'bandpass';
-    grindBP.frequency.value = 1280;
-    grindBP.Q.value = 1.8;
+    grindBP.type = 'lowpass';
+    grindBP.frequency.value = safeHz(980);
     grindGain = ctx.createGain();
-    grindGain.gain.value = 0.0001;
+    grindGain.gain.value = 0;
     grindOsc.connect(grindBP);
     grindBP.connect(grindGain);
-    grindGain.connect(master);
+    grindGain.connect(sfxBus);
     grindOsc.start();
 
     initialized = true;
@@ -307,7 +409,7 @@ window.MT.Audio = (function () {
 
   // 毛毡钢琴音色（月潮之海 / 萌芽青野 / 通用点缀）
   function playFeltNote(freq, vol, dur, delayOffset, bright) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime + (delayOffset || 0);
     var osc = ctx.createOscillator();
     var sub = ctx.createOscillator();
@@ -320,14 +422,14 @@ window.MT.Audio = (function () {
     sub.frequency.setValueAtTime(freq * 2, now);
 
     var subG = ctx.createGain();
-    subG.gain.value = 0.15;
+    subG.gain.value = 0.12;
 
     flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(bright || 1240, now);
-    flt.frequency.exponentialRampToValueAtTime(340, now + dur);
+    flt.frequency.setValueAtTime(safeHz(bright || 1120), now);
+    flt.frequency.exponentialRampToValueAtTime(safeHz(320), now + dur);
 
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.025);
+    g.gain.linearRampToValueAtTime(vol, now + 0.028);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     osc.connect(flt);
@@ -336,13 +438,14 @@ window.MT.Audio = (function () {
     g.connect(musicBus || master);
     g.connect(delayNode);
 
+    bindCleanup(osc, [osc, sub, subG, flt, g]);
     osc.start(now); sub.start(now);
     osc.stop(now + dur + 0.06); sub.stop(now + dur + 0.06);
   }
 
   // 纪元 II 火山低频太鼓心跳
   function playFireDrum(vol, pitch) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime;
     var osc = ctx.createOscillator();
     var g = ctx.createGain();
@@ -353,26 +456,28 @@ window.MT.Audio = (function () {
     g.gain.linearRampToValueAtTime(vol || 0.14, now + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
     osc.connect(g); g.connect(sfxBus || master);
+    bindCleanup(osc, [osc, g]);
     osc.start(now); osc.stop(now + 0.45);
   }
 
-  // 纪元 III 冰原晶莹风铃 / 钟琴泛音
   function playIceChime(freq, vol, dur, delayOffset) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime + (delayOffset || 0);
     var o1 = ctx.createOscillator();
     var o2 = ctx.createOscillator();
     var g = ctx.createGain();
     var g2 = ctx.createGain();
 
+    var f1 = safeHz(freq);
+    var f2 = safeHz(Math.min(3100, freq * 2.0));
     o1.type = 'sine';
-    o1.frequency.setValueAtTime(freq, now);
+    o1.frequency.setValueAtTime(f1, now);
     o2.type = 'sine';
-    o2.frequency.setValueAtTime(freq * 2.756, now); // 金属风铃非整数泛音
-    g2.gain.value = 0.22;
+    o2.frequency.setValueAtTime(f2, now);
+    g2.gain.value = isMobileAudio ? 0.05 : 0.08;
 
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.012);
+    g.gain.linearRampToValueAtTime(vol, now + 0.018);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     o1.connect(g);
@@ -380,33 +485,33 @@ window.MT.Audio = (function () {
     g.connect(sfxBus || master);
     g.connect(delayNode);
 
+    bindCleanup(o1, [o1, o2, g2, g]);
     o1.start(now); o2.start(now);
     o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05);
   }
 
-  // 纪元 IV 荒土空灵拨弦
   function playPluckNote(freq, vol, dur, delayOffset) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime + (delayOffset || 0);
     var osc = ctx.createOscillator();
     var flt = ctx.createBiquadFilter();
     var g = ctx.createGain();
-    osc.type = 'sawtooth';
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, now);
     flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(2100, now);
-    flt.frequency.exponentialRampToValueAtTime(280, now + Math.min(0.65, dur));
+    flt.frequency.setValueAtTime(safeHz(1550), now);
+    flt.frequency.exponentialRampToValueAtTime(safeHz(280), now + Math.min(0.65, dur));
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.008);
+    g.gain.linearRampToValueAtTime(vol, now + 0.010);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(flt); flt.connect(g);
     g.connect(sfxBus || master); g.connect(delayNode);
+    bindCleanup(osc, [osc, flt, g]);
     osc.start(now); osc.stop(now + dur + 0.05);
   }
 
-  // 纪元 V 暖春悠扬长笛
   function playFluteNote(freq, vol, dur, delayOffset) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime + (delayOffset || 0);
     var osc = ctx.createOscillator();
     var vib = ctx.createOscillator();
@@ -417,7 +522,7 @@ window.MT.Audio = (function () {
     osc.frequency.setValueAtTime(freq, now);
     vib.type = 'sine';
     vib.frequency.value = 5.2;
-    vibG.gain.value = freq * 0.009;
+    vibG.gain.value = freq * 0.008;
     vib.connect(vibG); vibG.connect(osc.frequency);
 
     g.gain.setValueAtTime(0.0001, now);
@@ -425,32 +530,33 @@ window.MT.Audio = (function () {
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     osc.connect(g); g.connect(musicBus || master); g.connect(delayNode);
+    bindCleanup(osc, [osc, vib, vibG, g]);
     osc.start(now); vib.start(now);
     osc.stop(now + dur + 0.08); vib.stop(now + dur + 0.08);
   }
 
-  // 纪元 VI 宫崎骏风温暖宽广弦乐铺底
   function playWarmString(freq, vol, dur, delayOffset) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime + (delayOffset || 0);
     var o1 = ctx.createOscillator();
     var o2 = ctx.createOscillator();
     var flt = ctx.createBiquadFilter();
     var g = ctx.createGain();
 
-    o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq * 0.996, now);
-    o2.type = 'sawtooth'; o2.frequency.setValueAtTime(freq * 1.004, now);
+    o1.type = 'triangle'; o1.frequency.setValueAtTime(freq * 0.9965, now);
+    o2.type = 'triangle'; o2.frequency.setValueAtTime(freq * 1.0035, now);
     flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(620, now);
-    flt.frequency.linearRampToValueAtTime(1180, now + dur * 0.45);
-    flt.frequency.linearRampToValueAtTime(520, now + dur);
+    flt.frequency.setValueAtTime(safeHz(460), now);
+    flt.frequency.linearRampToValueAtTime(safeHz(820), now + dur * 0.45);
+    flt.frequency.linearRampToValueAtTime(safeHz(420), now + dur);
 
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + Math.min(0.9, dur * 0.32));
+    g.gain.linearRampToValueAtTime(vol, now + Math.min(0.9, dur * 0.34));
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     o1.connect(flt); o2.connect(flt);
     flt.connect(g); g.connect(musicBus || master); g.connect(delayNode);
+    bindCleanup(o1, [o1, o2, flt, g]);
     o1.start(now); o2.start(now);
     o1.stop(now + dur + 0.08); o2.stop(now + dur + 0.08);
   }
@@ -459,32 +565,35 @@ window.MT.Audio = (function () {
   function setBoosting(active, fuelRatio) {
     if (!initialized || !boostGain) return;
     var now = ctx.currentTime;
-    var target = (!muted && active) ? (0.068 + Math.min(1, fuelRatio || 0) * 0.032) : 0.0001;
-    boostGain.gain.setTargetAtTime(target, now, 0.08);
-    boostFilter.frequency.setTargetAtTime(280 + (fuelRatio || 0) * 300, now, 0.10);
+    var target = (!muted && active) ? (0.048 + Math.min(1, fuelRatio || 0) * 0.024) : 0;
+    smoothParam(boostGain.gain, target, now, 0.08, 'boostGain', 0.002);
+    smoothParam(boostFilter.frequency, safeHz(260 + (fuelRatio || 0) * 260), now, 0.10, 'boostFreq', 12);
     if (!active && iceScrapeGain && fuelRatio === 0) {
-      iceScrapeGain.gain.setTargetAtTime(0.0001, now, 0.06);
+      smoothParam(iceScrapeGain.gain, 0, now, 0.06, 'iceGain', 0.001);
     }
     if (!active && grindGain && fuelRatio === 0) {
-      grindGain.gain.setTargetAtTime(0.0001, now, 0.05);
+      smoothParam(grindGain.gain, 0, now, 0.05, 'grindGain', 0.001);
     }
   }
 
   function setGrinding(active, style, speedRatio) {
     if (!initialized || !grindGain || !grindOsc) return;
     var now = ctx.currentTime;
-    var target = (!muted && active) ? (0.026 + Math.min(1, speedRatio || 0.5) * 0.024) : 0.0001;
-    grindGain.gain.setTargetAtTime(target, now, 0.04);
-    var baseHz = style === 'ice_bridge' ? 540 : (style === 'root_rail' ? 330 : 420);
-    grindOsc.frequency.setTargetAtTime(baseHz + (speedRatio || 0) * 190, now, 0.06);
+    var target = (!muted && active) ? (0.022 + Math.min(1, speedRatio || 0.5) * 0.020) : 0;
+    smoothParam(grindGain.gain, target, now, 0.05, 'grindGain', 0.001);
+    if (active) {
+      var baseHz = style === 'ice_bridge' ? 480 : (style === 'root_rail' ? 310 : 380);
+      smoothParam(grindOsc.frequency, baseHz + (speedRatio || 0) * 160, now, 0.07, 'grindFreq', 8);
+    }
   }
 
-  // 潜海实时水下闷音低通滤波（0=水面清澈 18000Hz，1=深海温润沉浸 620Hz）
   function setUnderwater(ratio) {
     if (!initialized || !underwaterFilter) return;
     var r = Math.max(0, Math.min(1, ratio || 0));
-    var targetHz = 18000 * Math.pow(620 / 18000, r);
-    underwaterFilter.frequency.setTargetAtTime(targetHz, ctx.currentTime, 0.08);
+    var topHz = safeHz(isMobileAudio ? 6800 : 14000);
+    var botHz = 620;
+    var targetHz = safeHz(topHz * Math.pow(botHz / topHz, r));
+    smoothParam(underwaterFilter.frequency, targetHz, ctx.currentTime, 0.12, 'uwFreq', 35);
   }
 
   function playDiveIn(strength) {
@@ -611,7 +720,8 @@ window.MT.Audio = (function () {
     if (!initialized || muted) return;
     var now = ctx.currentTime;
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 1.4, true);
+    src.buffer = sharedWarmNoiseBuf;
+    src.loop = true;
     var flt = ctx.createBiquadFilter();
     flt.type = 'lowpass';
     flt.frequency.setValueAtTime(180, now);
@@ -622,6 +732,7 @@ window.MT.Audio = (function () {
     g.gain.linearRampToValueAtTime(0.15, now + 0.35);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 1.38);
     src.connect(flt); flt.connect(g); g.connect(sfxBus || master);
+    bindCleanup(src, [src, flt, g]);
     src.start(now); src.stop(now + 1.4);
     playFireDrum(0.16, 72);
   }
@@ -704,16 +815,17 @@ window.MT.Audio = (function () {
     osc.start(now); osc.stop(now + 0.18);
 
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 0.24, false);
+    src.buffer = sharedCrispNoiseBuf;
     var bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1450, now);
+    bp.frequency.setValueAtTime(safeHz(1250), now);
     bp.Q.value = 1.4;
     var ng = ctx.createGain();
     ng.gain.setValueAtTime(0.001, now);
     ng.gain.linearRampToValueAtTime(0.09, now + 0.008);
     ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
     src.connect(bp); bp.connect(ng); ng.connect(sfxBus || master);
+    bindCleanup(src, [src, bp, ng]);
     src.start(now); src.stop(now + 0.24);
 
     playSplash(0.85);
@@ -804,17 +916,18 @@ window.MT.Audio = (function () {
     if (!initialized || muted) return;
     var now = ctx.currentTime;
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 0.32, false);
+    src.buffer = sharedWarmNoiseBuf;
     var bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(520, now);
-    bp.frequency.exponentialRampToValueAtTime(1280, now + 0.18);
+    bp.frequency.setValueAtTime(safeHz(460), now);
+    bp.frequency.exponentialRampToValueAtTime(safeHz(1020), now + 0.18);
     bp.Q.value = 1.6;
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(0.085, now + 0.025);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
     src.connect(bp); bp.connect(g); g.connect(sfxBus || master);
+    bindCleanup(src, [src, bp, g]);
     src.start(now); src.stop(now + 0.32);
     playDiveIn(0.65);
   }
@@ -966,16 +1079,17 @@ window.MT.Audio = (function () {
     if (!initialized || muted) return;
     var now = ctx.currentTime;
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 0.24, false);
+    src.buffer = sharedCrispNoiseBuf;
     var bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1900, now);
+    bp.frequency.setValueAtTime(safeHz(1550), now);
     bp.Q.value = 1.6;
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(0.11, now + 0.014);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
     src.connect(bp); bp.connect(g); g.connect(sfxBus || master);
+    bindCleanup(src, [src, bp, g]);
     src.start(now); src.stop(now + 0.24);
     playIceChime(1046.5, 0.044, 1.4, 0.01);
     playIceChime(1318.5, 0.036, 1.5, 0.06);
@@ -1092,19 +1206,20 @@ window.MT.Audio = (function () {
   }
 
   function playShutterSnap() {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime;
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 0.08, false);
+    src.buffer = sharedCrispNoiseBuf;
     var hp = ctx.createBiquadFilter();
     hp.type = 'bandpass';
-    hp.frequency.setValueAtTime(2400, now);
-    hp.Q.value = 1.8;
+    hp.frequency.setValueAtTime(safeHz(1850), now);
+    hp.Q.value = 1.6;
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.055, now + 0.006);
+    g.gain.linearRampToValueAtTime(0.045, now + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
     src.connect(hp); hp.connect(g); g.connect(sfxBus || master);
+    bindCleanup(src, [src, hp, g]);
     src.start(now); src.stop(now + 0.08);
   }
 
@@ -1144,75 +1259,81 @@ window.MT.Audio = (function () {
     if (!initialized || !iceScrapeGain) return;
     var now = ctx.currentTime;
     var r = Math.max(0, Math.min(1.2, speedRatio || 0));
-    var target = (!muted && r > 0.05) ? (0.014 + r * 0.034 + (carving ? 0.026 : 0)) : 0.0001;
-    iceScrapeGain.gain.setTargetAtTime(target, now, 0.05);
-    iceScrapeFilter.frequency.setTargetAtTime(2700 + r * 1700 + (carving ? 850 : 0), now, 0.06);
+    var target = (!muted && r > 0.05) ? (0.010 + r * 0.024 + (carving ? 0.018 : 0)) : 0;
+    smoothParam(iceScrapeGain.gain, target, now, 0.06, 'iceGain', 0.001);
+    if (target > 0) {
+      smoothParam(iceScrapeFilter.frequency, safeHz(1450 + r * 900 + (carving ? 420 : 0)), now, 0.08, 'iceFreq', 24);
+    }
   }
 
   function playIceLand(strength) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime;
     var s = Math.max(0.3, Math.min(1.3, strength || 0.7));
-    // 清脆硬冰落地声（短促冰晶咔哒 + 高频冰屑摩擦）
     var osc = ctx.createOscillator();
     var g = ctx.createGain();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(165, now);
     osc.frequency.exponentialRampToValueAtTime(64, now + 0.085);
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.11 * s, now + 0.006);
+    g.gain.linearRampToValueAtTime(0.10 * s, now + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.10);
     osc.connect(g); g.connect(sfxBus || master);
+    bindCleanup(osc, [osc, g]);
     osc.start(now); osc.stop(now + 0.12);
 
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 0.18, false);
+    src.buffer = sharedCrispNoiseBuf;
     var hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(2600, now);
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(safeHz(1750), now);
+    hp.Q.value = 1.4;
     var ng = ctx.createGain();
     ng.gain.setValueAtTime(0.001, now);
-    ng.gain.linearRampToValueAtTime(0.065 * s, now + 0.01);
+    ng.gain.linearRampToValueAtTime(0.048 * s, now + 0.01);
     ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
     src.connect(hp); hp.connect(ng); ng.connect(sfxBus || master);
+    src.onended = function () { try { src.disconnect(); hp.disconnect(); ng.disconnect(); } catch (e) {} };
     src.start(now); src.stop(now + 0.18);
   }
 
   function playSplash(strength) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime;
     var s = Math.max(0.25, Math.min(1.4, strength || 0.7));
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 0.42, true);
+    src.buffer = sharedWarmNoiseBuf;
     var flt = ctx.createBiquadFilter();
-    flt.type = 'bandpass';
-    var baseFreq = currentEraId === 'thawed_wasteland' ? 320 : (currentEraId === 'ice_winter' ? 1150 : 620);
-    flt.frequency.setValueAtTime(baseFreq, now);
-    flt.frequency.exponentialRampToValueAtTime(baseFreq * 0.35, now + 0.34);
+    flt.type = 'lowpass';
+    var baseFreq = currentEraId === 'thawed_wasteland' ? 320 : (currentEraId === 'ice_winter' ? 760 : 520);
+    flt.frequency.setValueAtTime(safeHz(baseFreq), now);
+    flt.frequency.exponentialRampToValueAtTime(safeHz(baseFreq * 0.35), now + 0.34);
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.11 * s, now + 0.02);
+    g.gain.linearRampToValueAtTime(0.095 * s, now + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
     src.connect(flt); flt.connect(g); g.connect(sfxBus || master);
+    bindCleanup(src, [src, flt, g]);
     src.start(now); src.stop(now + 0.4);
   }
 
   function playSteamRefill(strength) {
-    if (!initialized || muted) return;
+    if (!initialized || muted || !acquireVoice()) return;
     var now = ctx.currentTime;
-    if (now - lastSteamTime < 0.25) return;
+    if (now - lastSteamTime < 0.25) { activeVoices = Math.max(0, activeVoices - 1); return; }
     lastSteamTime = now;
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 0.55, false);
+    src.buffer = sharedWarmNoiseBuf;
     var bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1400, now);
-    bp.frequency.exponentialRampToValueAtTime(480, now + 0.48);
+    bp.frequency.setValueAtTime(safeHz(1100), now);
+    bp.frequency.exponentialRampToValueAtTime(safeHz(420), now + 0.48);
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.075 * (strength || 0.8), now + 0.03);
+    g.gain.linearRampToValueAtTime(0.062 * (strength || 0.8), now + 0.03);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
     src.connect(bp); bp.connect(g); g.connect(sfxBus || master);
+    bindCleanup(src, [src, bp, g]);
     src.start(now); src.stop(now + 0.54);
   }
 
@@ -1263,16 +1384,17 @@ window.MT.Audio = (function () {
     if (!initialized || muted) return;
     var now = ctx.currentTime;
     var src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 0.24, false);
+    src.buffer = sharedCrispNoiseBuf;
     var hp = ctx.createBiquadFilter();
     hp.type = 'bandpass';
-    hp.frequency.setValueAtTime(2200, now);
-    hp.frequency.exponentialRampToValueAtTime(740, now + 0.20);
+    hp.frequency.setValueAtTime(safeHz(1680), now);
+    hp.frequency.exponentialRampToValueAtTime(safeHz(640), now + 0.20);
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(0.12, now + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
     src.connect(hp); hp.connect(g); g.connect(sfxBus || master);
+    bindCleanup(src, [src, hp, g]);
     src.start(now); src.stop(now + 0.24);
 
     var n = getChord().notes;
@@ -1367,15 +1489,19 @@ window.MT.Audio = (function () {
     }
 
     var sc = getScore();
-    var now = ctx.currentTime;
-    if (ambFilter && ambGain) {
-      if (ambFilter.type !== sc.ambType) ambFilter.type = sc.ambType;
-      ambFilter.frequency.setTargetAtTime(sc.ambFreq, now, 0.6);
-      ambFilter.Q.setTargetAtTime(sc.ambQ, now, 0.6);
-      ambGain.gain.setTargetAtTime(sc.ambVol + moonDescent * 0.02, now, 0.6);
-    }
-    if (delayFeedback) {
-      delayFeedback.gain.setTargetAtTime(sc.delayFb, now, 0.6);
+    ambParamCd -= dt;
+    if (ambParamCd <= 0) {
+      ambParamCd = 0.18;
+      var now = ctx.currentTime;
+      if (ambFilter && ambGain) {
+        if (ambFilter.type !== sc.ambType) ambFilter.type = sc.ambType;
+        smoothParam(ambFilter.frequency, safeHz(sc.ambFreq), now, 0.6, 'ambFreq', 6);
+        smoothParam(ambFilter.Q, sc.ambQ, now, 0.6, 'ambQ', 0.05);
+        smoothParam(ambGain.gain, sc.ambVol + moonDescent * 0.012, now, 0.6, 'ambVol', 0.002);
+      }
+      if (delayFeedback) {
+        smoothParam(delayFeedback.gain, sc.delayFb, now, 0.6, 'delayFb', 0.01);
+      }
     }
 
     // 1. 纪元专属和声铺底（火海低音弦 / 冰原晶垫 / 巨林交响弦乐）
@@ -1517,42 +1643,48 @@ window.MT.Audio = (function () {
   function setMuted(flag) {
     muted = !!flag;
     if (master && ctx) {
-      master.gain.setTargetAtTime(muted ? 0 : 0.84, ctx.currentTime, 0.12);
+      smoothParam(master.gain, muted ? 0 : 0.84, ctx.currentTime, 0.10, 'masterGain', 0.001);
     }
   }
 
   function setVolumes(mVol, sVol) {
     if (typeof mVol === 'number') musicVol = Math.max(0, Math.min(1, mVol));
     if (typeof sVol === 'number') sfxVol = Math.max(0, Math.min(1, sVol));
-    if (ctx && musicBus) musicBus.gain.setTargetAtTime(musicVol, ctx.currentTime, 0.08);
-    if (ctx && sfxBus) sfxBus.gain.setTargetAtTime(sfxVol, ctx.currentTime, 0.08);
+    if (ctx && musicBus) smoothParam(musicBus.gain, musicVol, ctx.currentTime, 0.08, 'musicBusGain', 0.002);
+    if (ctx && sfxBus) smoothParam(sfxBus.gain, sfxVol, ctx.currentTime, 0.08, 'sfxBusGain', 0.002);
   }
 
   function updateBoatAmbience(boat, dt) {
     if (!initialized || muted || !ctx || !boat) return;
+    boatAmbCd -= (dt || 0.016);
+    if (boatAmbCd > 0) return;
+    boatAmbCd = 0.10;
+
     var now = ctx.currentTime;
     var inSub = !!(boat.isDiving || boat.inAbyss);
     var spinNorm = Math.max(0, Math.min(1, (boat.propSpinRate || 0) / 30));
     var surfSpd = Math.min(1, Math.abs(boat.vx || 0) / 280);
 
     if (motorGain && motorOsc && motorSubOsc && motorFilter) {
-      var targetMotorVol = inSub ? (spinNorm * 0.036) : 0.0001;
-      var baseFreq = 58 + spinNorm * 46;
-      motorOsc.frequency.setTargetAtTime(baseFreq, now, 0.10);
-      motorSubOsc.frequency.setTargetAtTime(baseFreq * 2.0, now, 0.10);
-      motorFilter.frequency.setTargetAtTime(160 + spinNorm * 220, now, 0.10);
-      motorGain.gain.setTargetAtTime(targetMotorVol, now, 0.12);
+      var targetMotorVol = (inSub && spinNorm > 0.08) ? (spinNorm * 0.024) : 0;
+      smoothParam(motorGain.gain, targetMotorVol, now, 0.14, 'motorGain', 0.001);
+      if (targetMotorVol > 0) {
+        var baseFreq = 56 + spinNorm * 38;
+        smoothParam(motorOsc.frequency, baseFreq, now, 0.12, 'motorF1', 1.5);
+        smoothParam(motorSubOsc.frequency, baseFreq * 2.0, now, 0.12, 'motorF2', 3.0);
+        smoothParam(motorFilter.frequency, safeHz(150 + spinNorm * 160), now, 0.12, 'motorLP', 8);
+      }
     }
 
     if (lapGain && lapFilter) {
-      if (!inSub && boat.inWater) {
-        lapFilter.frequency.setTargetAtTime(620 + surfSpd * 520, now, 0.15);
-        lapGain.gain.setTargetAtTime(0.014 + surfSpd * 0.032, now, 0.16);
-      } else if (inSub) {
-        lapFilter.frequency.setTargetAtTime(260 + spinNorm * 160, now, 0.20);
-        lapGain.gain.setTargetAtTime(0.008 + spinNorm * 0.018, now, 0.18);
+      if (!inSub && boat.inWater && surfSpd > 0.06) {
+        smoothParam(lapFilter.frequency, safeHz(380 + surfSpd * 340), now, 0.18, 'lapFreq', 18);
+        smoothParam(lapGain.gain, 0.006 + surfSpd * 0.018, now, 0.18, 'lapGain', 0.001);
+      } else if (inSub && spinNorm > 0.10) {
+        smoothParam(lapFilter.frequency, safeHz(220 + spinNorm * 120), now, 0.20, 'lapFreq', 14);
+        smoothParam(lapGain.gain, 0.004 + spinNorm * 0.010, now, 0.20, 'lapGain', 0.001);
       } else {
-        lapGain.gain.setTargetAtTime(0.0001, now, 0.18);
+        smoothParam(lapGain.gain, 0, now, 0.18, 'lapGain', 0.001);
       }
     }
   }
@@ -1635,6 +1767,17 @@ window.MT.Audio = (function () {
     setVolumes: setVolumes,
     updateBoatAmbience: updateBoatAmbience,
     getVolumes: function () { return { musicVol: musicVol, sfxVol: sfxVol }; },
-    isMuted: function () { return muted; }
+    isMuted: function () { return muted; },
+    getDiagnostics: function () {
+      return {
+        initialized: initialized,
+        isMobileAudio: isMobileAudio,
+        prebakedBuffers: !!(sharedOceanBuf && sharedWarmNoiseBuf && sharedCrispNoiseBuf),
+        activeVoices: activeVoices,
+        maxVoices: maxVoices,
+        ambVol: (getScore() && getScore().ambVol) || 0,
+        nyquistSafe18k: safeHz(18000)
+      };
+    }
   };
 })();

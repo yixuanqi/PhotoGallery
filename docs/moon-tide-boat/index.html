@@ -16,10 +16,11 @@
   <!-- 顶部轻盈绘本状态栏 -->
   <header id="hud-top" class="hud-top hidden">
     <div class="hud-left">
-      <div class="hud-pill hull-pill" title="船体耐久度">
+      <div id="hull-pill" class="hud-pill hull-pill" title="船体耐久度">
         <span class="pill-label">船体</span>
         <span class="bar-track"><i id="hull-bar-fill" class="bar-fill"></i></span>
       </div>
+      <span id="mob-phase-glyph" class="mob-phase-glyph" aria-hidden="true">◐</span>
       <div class="hud-pill star-pill" title="收集的月尘星火（船坞货币）">
         <span class="star-icon">✦</span>
         <span id="star-count">0</span>
@@ -64,8 +65,50 @@
       <button id="btn-dock" class="hud-btn dock-btn" type="button">船坞整备</button>
       <button id="btn-mute" class="hud-btn" type="button">声景：开</button>
       <button id="btn-settings" class="hud-btn settings-btn" type="button" title="系统设置（音量 / 画质 / 键位，快捷键 Esc）">⚙ 设置</button>
+      <button id="btn-mobile-harbor" class="hud-btn mob-harbor-btn hidden" type="button">⚓ 泊港</button>
+      <button id="btn-mobile-menu" class="hud-btn mob-menu-btn" type="button" title="航行菜单" aria-label="打开航行菜单">☰<i id="mob-menu-dot" class="mob-menu-dot hidden"></i></button>
     </div>
   </header>
+
+  <!-- v14.6 移动端极简折叠菜单抽屉（轻点右上角 ☰ 展开，收纳手记/船坞/拍照/静音/设置与状态总览） -->
+  <div id="mobile-drawer" class="overlay-screen mobile-drawer-overlay hidden" role="dialog" aria-modal="true">
+    <div class="paper-card mobile-drawer-card">
+      <div class="mob-drawer-head">
+        <div>
+          <div id="mob-drawer-phase" class="mob-drawer-phase">◐ 暮光浅海</div>
+          <div class="mob-drawer-title">航行菜单</div>
+        </div>
+        <button id="btn-mob-drawer-close" class="modal-close-btn" type="button" aria-label="关闭菜单">✕</button>
+      </div>
+      <div class="mob-drawer-stats">
+        <span>✦ <strong id="mob-stat-stars">0</strong></span>
+        <span>◈ 遗物 <strong id="mob-stat-relics">0/5</strong></span>
+        <span>❖ 古碑 <strong id="mob-stat-shrines">0/3</strong></span>
+      </div>
+      <div class="mob-drawer-list">
+        <div id="btn-mob-dock" class="mob-drawer-item" role="button" tabindex="0">
+          <span class="mdi-main">⚓ 船坞整备</span>
+          <span id="mob-dock-meta" class="mdi-meta">改装 · 行囊 · 涂装 ›</span>
+        </div>
+        <div id="btn-mob-codex" class="mob-drawer-item" role="button" tabindex="0">
+          <span class="mdi-main">◈ 博物手记</span>
+          <span id="mob-codex-count" class="mdi-meta">0/26 ›</span>
+        </div>
+        <div id="btn-mob-snap" class="mob-drawer-item" role="button" tabindex="0">
+          <span class="mdi-main">❖ 拍实景快照</span>
+          <span class="mdi-meta">留影 ›</span>
+        </div>
+        <div id="btn-mob-mute" class="mob-drawer-item" role="button" tabindex="0">
+          <span class="mdi-main">♪ 海洋声景</span>
+          <span id="mob-mute-state" class="mdi-meta">已开启</span>
+        </div>
+        <div id="btn-mob-settings" class="mob-drawer-item" role="button" tabindex="0">
+          <span class="mdi-main">⚙ 航行设置</span>
+          <span class="mdi-meta">音量 · 画质 ›</span>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 纪元剧变与新生里程碑诗意横幅 -->
   <div id="era-banner" class="era-banner hidden">

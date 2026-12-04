@@ -33,6 +33,8 @@ window.MT.Main = (function () {
   function cacheDom() {
     dom.canvas = document.getElementById('game-canvas');
     dom.hudTop = document.getElementById('hud-top');
+    dom.hullPill = document.getElementById('hull-pill');
+    dom.mobPhaseGlyph = document.getElementById('mob-phase-glyph');
     dom.hullFill = document.getElementById('hull-bar-fill');
     dom.starCount = document.getElementById('star-count');
     dom.relicPill = document.getElementById('relic-pill');
@@ -111,6 +113,23 @@ window.MT.Main = (function () {
     dom.btnDetailNext = document.getElementById('btn-detail-next');
     dom.btnDetailAction = document.getElementById('btn-detail-action');
     dom.btnSettings = document.getElementById('btn-settings');
+    dom.btnMobileHarbor = document.getElementById('btn-mobile-harbor');
+    dom.btnMobileMenu = document.getElementById('btn-mobile-menu');
+    dom.mobMenuDot = document.getElementById('mob-menu-dot');
+    dom.mobileDrawer = document.getElementById('mobile-drawer');
+    dom.mobDrawerPhase = document.getElementById('mob-drawer-phase');
+    dom.btnMobDrawerClose = document.getElementById('btn-mob-drawer-close');
+    dom.mobStatStars = document.getElementById('mob-stat-stars');
+    dom.mobStatRelics = document.getElementById('mob-stat-relics');
+    dom.mobStatShrines = document.getElementById('mob-stat-shrines');
+    dom.btnMobDock = document.getElementById('btn-mob-dock');
+    dom.mobDockMeta = document.getElementById('mob-dock-meta');
+    dom.btnMobCodex = document.getElementById('btn-mob-codex');
+    dom.mobCodexCount = document.getElementById('mob-codex-count');
+    dom.btnMobSnap = document.getElementById('btn-mob-snap');
+    dom.btnMobMute = document.getElementById('btn-mob-mute');
+    dom.mobMuteState = document.getElementById('mob-mute-state');
+    dom.btnMobSettings = document.getElementById('btn-mob-settings');
     dom.settingsScreen = document.getElementById('settings-screen');
     dom.setMusicVol = document.getElementById('set-music-vol');
     dom.setMusicVal = document.getElementById('set-music-val');
@@ -442,16 +461,57 @@ window.MT.Main = (function () {
     }
   }
 
+  var mobileDrawerOpen = false;
+
+  function isCompactMobileLayout() {
+    var smallScreen = (window.innerWidth <= 920 && window.innerHeight <= 560) || window.innerWidth <= 760;
+    var coarsePtr = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    return !!(touchMode || smallScreen || (coarsePtr && window.innerWidth <= 1100));
+  }
+
+  function syncMobileHudClass() {
+    document.body.classList.toggle('mobile-hud', isCompactMobileLayout());
+  }
+
   function setTouchMode(flag) {
     touchMode = !!flag;
     document.body.classList.toggle('touch-active', !!touchMode);
+    syncMobileHudClass();
     if (running && !docked && touchMode) {
       dom.touchControls.classList.remove('hidden');
     } else {
       dom.touchControls.classList.add('hidden');
     }
-    if (dom.satchelBar) {
-      dom.satchelBar.classList.toggle('hidden', !running || docked);
+    renderSatchelHud();
+  }
+
+  function openMobileDrawer() {
+    if (!running || docked || mobileDrawerOpen || !dom.mobileDrawer) return;
+    mobileDrawerOpen = true;
+    docked = true;
+    input.left = false; input.right = false; input.up = false; input.down = false; input.boost = false;
+    input.joyX = 0; input.joyY = 0;
+    window.MT.Audio.setBoosting(false, 0);
+    updateHUD();
+    if (dom.mobMuteState) {
+      dom.mobMuteState.textContent = (window.MT.Audio && window.MT.Audio.isMuted && window.MT.Audio.isMuted()) ? '已静音' : '已开启';
+    }
+    dom.touchControls.classList.add('hidden');
+    if (dom.satchelBar) dom.satchelBar.classList.add('hidden');
+    dom.mobileDrawer.classList.remove('hidden');
+    if (window.MT.Audio && window.MT.Audio.playMenuTick) window.MT.Audio.playMenuTick();
+  }
+
+  function closeMobileDrawer(resumeWorld) {
+    if (!mobileDrawerOpen) return;
+    mobileDrawerOpen = false;
+    if (dom.mobileDrawer) dom.mobileDrawer.classList.add('hidden');
+    if (resumeWorld !== false) {
+      docked = false;
+      setTouchMode(touchMode);
+      if (window.MT.Audio && window.MT.Audio.playMenuTick) window.MT.Audio.playMenuTick();
+    } else {
+      docked = false;
     }
   }
 
@@ -1604,10 +1664,10 @@ window.MT.Main = (function () {
 
   function renderSatchelHud() {
     if (!dom.satchelBar) return;
-    dom.satchelBar.classList.toggle('hidden', !running || docked);
     var shop = window.MT.Shop;
     var items = (window.MT.Config && window.MT.Config.SATCHEL_ITEMS) || [];
     var busyTime = !!(window.MT.Items && window.MT.Items.isTimelapseActive && window.MT.Items.isTimelapseActive());
+    var totalNonZero = 0;
     for (var i = 0; i < 3; i++) {
       var slot = dom.satchelSlots && dom.satchelSlots[i];
       var cntEl = dom.satchelCnts && dom.satchelCnts[i];
@@ -1619,10 +1679,13 @@ window.MT.Main = (function () {
         icoEl.dataset.inited = '1';
       }
       var cnt = shop && shop.getItemCount ? shop.getItemCount(meta.id) : 0;
+      if (cnt > 0) totalNonZero++;
       if (cntEl) cntEl.textContent = String(cnt);
       slot.classList.toggle('empty', cnt <= 0);
       slot.classList.toggle('busy', meta.id === 'time_bottle' && busyTime);
     }
+    var hideEmptyMobile = isCompactMobileLayout() && totalNonZero === 0;
+    dom.satchelBar.classList.toggle('hidden', !running || docked || hideEmptyMobile);
   }
 
   function triggerSatchelUse(itemId) {
@@ -2040,6 +2103,7 @@ window.MT.Main = (function () {
     var hullPct = Math.max(0, Math.min(100, (boat.hull / boat.maxHull) * 100));
     dom.hullFill.style.width = hullPct.toFixed(1) + '%';
     dom.hullFill.classList.toggle('low', hullPct < 35);
+    if (dom.hullPill) dom.hullPill.classList.toggle('full-hull', hullPct >= 95);
 
     dom.starCount.textContent = String(shop.getBank() + boat.runStars);
     if (dom.relicPill && window.MT.LevelEngine && window.MT.LevelEngine.getRelicStatus) {
@@ -2132,16 +2196,23 @@ window.MT.Main = (function () {
             : (boat.inHarborZone ? '暮光灯塔港' : '海面');
         }
       }
-      if (dom.phaseGlyph) {
-        var fpHud = ebHud && ebHud.frostPhase;
-        if (fpHud) {
-          var fIcons = { polar_mist: '❄冰雾', aurora_night: '✧极光', ice_thaw: '☀冰潮' };
-          dom.phaseGlyph.textContent = fIcons[fpHud.actId] || '❄冰海';
-        } else if (spHud) {
-          var pIcons = { twilight: '◐暮光', biolum: '✦蓝潮', storm: '◉血月', boil_abyss: '◈沸海', ash_sea: '◌灰海', kelp_abyss: '✧回清', dawn: '☀破晓' };
-          dom.phaseGlyph.textContent = pIcons[spHud.actId] || '◐暮光';
-        }
+      var phaseShort = '◐暮光';
+      var phaseFull = '◐ 暮光浅海';
+      var fpHud = ebHud && ebHud.frostPhase;
+      if (fpHud) {
+        var fIcons = { polar_mist: '❄冰雾', aurora_night: '✧极光', ice_thaw: '☀冰潮' };
+        var fFulls = { polar_mist: '❄ 极昼冰雾', aurora_night: '✧ 翡翠极光', ice_thaw: '☀ 冰潮碎裂' };
+        phaseShort = fIcons[fpHud.actId] || '❄冰海';
+        phaseFull = fFulls[fpHud.actId] || '❄ 霜穹冰海';
+      } else if (spHud) {
+        var pIcons = { twilight: '◐暮光', biolum: '✦蓝潮', storm: '◉血月', boil_abyss: '◈沸海', ash_sea: '◌灰海', kelp_abyss: '✧回清', dawn: '☀破晓' };
+        var pFulls = { twilight: '◐ 暮光浅海', biolum: '✦ 蓝眼泪深潮', storm: '◉ 血月前兆', boil_abyss: '◈ 撞击沸海', ash_sea: '◌ 尘幕灰海', kelp_abyss: '✧ 沉降回清', dawn: '☀ 破晓晨海' };
+        phaseShort = pIcons[spHud.actId] || '◐暮光';
+        phaseFull = pFulls[spHud.actId] || '◐ 暮光浅海';
       }
+      if (dom.phaseGlyph) dom.phaseGlyph.textContent = phaseShort;
+      if (dom.mobPhaseGlyph) dom.mobPhaseGlyph.textContent = phaseShort.charAt(0);
+      if (dom.mobDrawerPhase) dom.mobDrawerPhase.textContent = phaseFull;
       renderSatchelHud();
       if (dom.shrinePill && dom.shrineCount) {
         dom.shrinePill.classList.remove('hidden');
@@ -2151,17 +2222,28 @@ window.MT.Main = (function () {
         dom.shrineCount.textContent = shAwNow + '/3';
         dom.shrinePill.classList.toggle('complete', shAwNow >= 3);
       }
+      var dockPromptText = boat.inPortalZone === 'frost_sea'
+        ? '✦ 启航冰海'
+        : (boat.inPortalZone === 'moon_sea' ? '✦ 返航月潮' : (boat.inHarborZone ? '⚓ 泊港' : ''));
       if (dom.btnDock) {
-        if (boat.inPortalZone === 'frost_sea') {
-          dom.btnDock.textContent = '✦ 启航冰海';
-          dom.btnDock.classList.add('harbor-ready');
-        } else if (boat.inPortalZone === 'moon_sea') {
-          dom.btnDock.textContent = '✦ 返航月潮';
-          dom.btnDock.classList.add('harbor-ready');
-        } else {
-          dom.btnDock.textContent = boat.inHarborZone ? '⚓ 泊港整备' : '船坞整备';
-          dom.btnDock.classList.toggle('harbor-ready', !!boat.inHarborZone);
-        }
+        dom.btnDock.textContent = dockPromptText ? (dockPromptText === '⚓ 泊港' ? '⚓ 泊港整备' : dockPromptText) : '船坞整备';
+        dom.btnDock.classList.toggle('harbor-ready', !!dockPromptText);
+      }
+      if (dom.btnMobileHarbor) {
+        dom.btnMobileHarbor.classList.toggle('hidden', !dockPromptText);
+        if (dockPromptText) dom.btnMobileHarbor.textContent = dockPromptText;
+      }
+      if (dom.mobStatStars) dom.mobStatStars.textContent = String(shop.getBank() + boat.runStars);
+      if (dom.mobStatRelics && dom.relicCount) dom.mobStatRelics.textContent = dom.relicCount.textContent;
+      if (dom.mobStatShrines && dom.shrineCount) dom.mobStatShrines.textContent = dom.shrineCount.textContent;
+      if (dom.mobCodexCount && shop.getCodexProgress) {
+        var cpM = shop.getCodexProgress();
+        dom.mobCodexCount.textContent = cpM.found + '/' + cpM.total + ' ›';
+      }
+      if (dom.mobMenuDot) {
+        var commsHud = (window.MT.Config && window.MT.Config.COMMISSIONS) || [];
+        var hasReadyComm = commsHud.some(function (cm) { return shop.isCommissionReady && shop.isCommissionReady(cm) && !(shop.isCommissionClaimed && shop.isCommissionClaimed(cm.id)); });
+        dom.mobMenuDot.classList.toggle('hidden', !hasReadyComm);
       }
       if (dom.codexHudCount && shop && shop.getCodexProgress) {
         var cp = shop.getCodexProgress();
@@ -2488,6 +2570,60 @@ window.MT.Main = (function () {
         else if (running && !docked) openSettings();
       });
     }
+    if (dom.btnMobileMenu) {
+      dom.btnMobileMenu.addEventListener('click', function () {
+        if (mobileDrawerOpen) closeMobileDrawer(true);
+        else openMobileDrawer();
+      });
+    }
+    if (dom.btnMobileHarbor) {
+      dom.btnMobileHarbor.addEventListener('click', function () {
+        if (dom.btnDock) dom.btnDock.click();
+      });
+    }
+    if (dom.btnMobDrawerClose) {
+      dom.btnMobDrawerClose.addEventListener('click', function () { closeMobileDrawer(true); });
+    }
+    if (dom.mobileDrawer) {
+      dom.mobileDrawer.addEventListener('click', function (e) {
+        if (e.target === dom.mobileDrawer) closeMobileDrawer(true);
+      });
+    }
+    if (dom.btnMobDock) {
+      dom.btnMobDock.addEventListener('click', function () {
+        closeMobileDrawer(false);
+        openDock('manual');
+      });
+    }
+    if (dom.btnMobCodex) {
+      dom.btnMobCodex.addEventListener('click', function () {
+        closeMobileDrawer(false);
+        openCodex();
+      });
+    }
+    if (dom.btnMobSnap) {
+      dom.btnMobSnap.addEventListener('click', function () {
+        closeMobileDrawer(true);
+        setTimeout(function () {
+          if (dom.tcSnap) dom.tcSnap.click();
+        }, 60);
+      });
+    }
+    if (dom.btnMobMute) {
+      dom.btnMobMute.addEventListener('click', function () {
+        if (dom.btnMute) dom.btnMute.click();
+        if (dom.mobMuteState) {
+          dom.mobMuteState.textContent = (window.MT.Audio && window.MT.Audio.isMuted && window.MT.Audio.isMuted()) ? '已静音' : '已开启';
+        }
+      });
+    }
+    if (dom.btnMobSettings) {
+      dom.btnMobSettings.addEventListener('click', function () {
+        closeMobileDrawer(false);
+        openSettings();
+      });
+    }
+    window.addEventListener('resize', syncMobileHudClass);
     if (dom.btnSettingsClose) {
       dom.btnSettingsClose.addEventListener('click', function () { closeSettings(); });
     }
@@ -2686,6 +2822,7 @@ window.MT.Main = (function () {
       }
       if (e.code === 'Escape') {
         if (dom.stampLightbox && !dom.stampLightbox.classList.contains('hidden')) { e.preventDefault(); closeStampLightbox(); return; }
+        if (mobileDrawerOpen) { e.preventDefault(); closeMobileDrawer(true); return; }
         if (settingsOpen) { e.preventDefault(); closeSettings(); return; }
         if (codexOpen) { e.preventDefault(); closeCodex(); return; }
         if (docked && dom.dockScreen && !dom.dockScreen.classList.contains('hidden')) { e.preventDefault(); closeDockOverlay(); return; }
@@ -2886,6 +3023,11 @@ window.MT.Main = (function () {
     if (window.MT.LevelEngine) window.MT.LevelEngine.reset(120, 'story');
     window.MT.Physics.reset(120);
     window.MT.RenderWorld.init(dom.canvas);
+    syncMobileHudClass();
+    if (isCompactMobileLayout() && ((navigator && navigator.maxTouchPoints > 0) || window.innerWidth <= 920)) {
+      touchMode = true;
+      document.body.classList.add('touch-active');
+    }
     bindEvents();
     playOpeningCutscene(false);
     requestAnimationFrame(loop);
