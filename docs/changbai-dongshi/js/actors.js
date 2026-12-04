@@ -1269,7 +1269,20 @@ window.Changbai2D = window.Changbai2D || {};
           // 黑鼻头 + 轻汪小嘴
           ctx.fillStyle = INK;
           ctx.beginPath(); ctx.ellipse(8.8, 2.0, 2.0, 1.5, 0, 0, Math.PI * 2); ctx.fill();
-          if (rig.barkPulse > 0) {
+          if (dog.carryingColor) {
+            // 大黄涉险叼回的发光稀世珍宝（稳稳叼在嘴里伴随柔光！）
+            const cg = ctx.createRadialGradient(10.5, 4.6, 1, 10.5, 4.6, 12);
+            cg.addColorStop(0, dog.carryingHi || 'rgba(210, 255, 240, 0.85)');
+            cg.addColorStop(1, 'rgba(180, 248, 232, 0)');
+            ctx.fillStyle = cg;
+            ctx.beginPath(); ctx.arc(10.5, 4.6, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = dog.carryingColor;
+            ctx.beginPath();
+            ctx.moveTo(10.5, 0.2); ctx.lineTo(14.5, 3.8); ctx.lineTo(12.2, 8.2); ctx.lineTo(8.0, 7.6); ctx.lineTo(6.8, 3.4);
+            ctx.closePath(); ctx.fill(); stroke(ctx, INK, 1.5);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(9.8, 3.2, 1.3, 0, Math.PI * 2); ctx.fill();
+          } else if (rig.barkPulse > 0) {
             ctx.fillStyle = '#e06c6c';
             ctx.beginPath(); ctx.ellipse(6.5, 5.2, 2.2, 1.8, 0, 0, Math.PI * 2); ctx.fill();
             stroke(ctx, INK, 1.2);
@@ -1344,6 +1357,17 @@ window.Changbai2D = window.Changbai2D || {};
           ctx.beginPath(); ctx.arc(3.8, -4.4, 1.2, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = INK;
           ctx.beginPath(); ctx.ellipse(0, 2.4, 2.2, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+          if (dog.carryingColor) {
+            const cg = ctx.createRadialGradient(0, 6.2, 1, 0, 6.2, 11);
+            cg.addColorStop(0, dog.carryingHi || 'rgba(210, 255, 240, 0.85)');
+            cg.addColorStop(1, 'rgba(180, 248, 232, 0)');
+            ctx.fillStyle = cg;
+            ctx.beginPath(); ctx.arc(0, 6.2, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = dog.carryingColor;
+            ctx.beginPath(); ctx.ellipse(0, 6.0, 4.4, 3.4, 0, 0, Math.PI * 2); ctx.fill(); stroke(ctx, INK, 1.5);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(-1.2, 5.0, 1.1, 0, Math.PI * 2); ctx.fill();
+          }
         }
         ctx.restore();
         ctx.restore();

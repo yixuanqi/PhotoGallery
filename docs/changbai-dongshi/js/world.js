@@ -517,6 +517,7 @@ window.Changbai2D = window.Changbai2D || {};
 
   function switchScene(targetId, spawnPos, afterLandingRide = false, crossingText = '') {
     if (transition.phase !== 'idle') return;
+    if (freeSled.active) stopFreeSled(false);
     transition.phase = 'out';
     transition.targetId = targetId;
     transition.spawnPos = spawnPos;
@@ -625,6 +626,137 @@ window.Changbai2D = window.Changbai2D || {};
     if (NS.Gameplay) {
       NS.Gameplay.showToast(chuteId === 'valleyWestSlide' ? '滑进下阶红松深谷！' : '俯冲滑回爷爷木屋前院！');
     }
+  }
+
+  // =========================================================================
+  // v3.3 自由爬犁滑行 (`freeSled`) + 野外篝火烤火推演昼夜 (`campfireRest`)
+  // =========================================================================
+  const freeSled = {
+    active: false,
+    vx: 0, vy: 0,
+    speed: 0,
+    heading: 0,
+    tilt: 0,
+    sprayTimer: 0,
+    cooldown: 0,
+    shownHint: false
+  };
+
+  const campfireRest = {
+    active: false,
+    campfire: null,
+    tier: 1,
+    elapsed: 0,
+    dur: 2.1,
+    startClock: 0,
+    deltaClock: 0,
+    toNight: true
+  };
+
+  function startFreeSled() {
+    if (freeSled.active || sledRide.active || campfireRest.active || freeSled.cooldown > 0) return false;
+    if (transition.phase !== 'idle' || (NS.Gameplay && NS.Gameplay.isBlockingWorld())) return false;
+    if (Harvest && Harvest.isActive()) return false;
+
+    const curSpd = Math.hypot(player.vx, player.vy);
+    const hasIron = !!getUpgrades().ironSled;
+    const dirX = curSpd > 14 ? (player.vx / curSpd) : (-player.facing || 1);
+    const dirY = curSpd > 14 ? (player.vy / curSpd) : 0.12;
+    const dLen = Math.hypot(dirX, dirY) || 1;
+    const launchSpd = Math.max(hasIron ? 175 : 145, Math.min(hasIron ? 360 : 300, curSpd * 1.24));
+
+    freeSled.active = true;
+    freeSled.vx = (dirX / dLen) * launchSpd;
+    freeSled.vy = (dirY / dLen) * launchSpd;
+    freeSled.speed = launchSpd;
+    freeSled.heading = Math.atan2(freeSled.vy, freeSled.vx);
+    freeSled.tilt = 0;
+    freeSled.sprayTimer = 0;
+    sled.x = player.x; sled.y = player.y;
+    sled.prevX = player.x; sled.prevY = player.y;
+    sled.facing = freeSled.vx >= 0 ? 1 : -1;
+    player.facing = freeSled.vx >= 0 ? -1 : 1;
+
+    Audio.playFootstep('heavySnow');
+    for (let k = 0; k < 8; k++) {
+      snowDigPuffs.push({
+        x: player.x + (Math.random() - 0.5) * 24, y: player.y + (Math.random() - 0.5) * 10,
+        vx: -freeSled.vx * 0.25 + (Math.random() - 0.5) * 55, vy: -22 - Math.random() * 24, age: 0.06
+      });
+    }
+    if (!freeSled.shownHint && NS.Gameplay) {
+      freeSled.shownHint = true;
+      NS.Gameplay.showToast('跃上木爬犁自由滑行！（方向键漂移，F / 空格下车）');
+    }
+    syncActionButtons(false);
+    return true;
+  }
+
+  function stopFreeSled(bumped = false) {
+    if (!freeSled.active) return false;
+    const spd = freeSled.speed;
+    const hx = Math.cos(freeSled.heading), hy = Math.sin(freeSled.heading);
+    freeSled.active = false;
+    freeSled.cooldown = 0.28;
+    freeSled.tilt = 0;
+    Audio.setSledGlideAudio(false, 0);
+    Audio.playSnowThump(bumped ? 0.72 : 0.36);
+
+    const puffN = bumped ? 12 : 7;
+    for (let k = 0; k < puffN; k++) {
+      snowDigPuffs.push({
+        x: player.x + (Math.random() - 0.5) * 24, y: player.y + (Math.random() - 0.5) * 12,
+        vx: hx * (25 + Math.random() * 45) + (Math.random() - 0.5) * 65,
+        vy: -24 - Math.random() * 32, age: 0.05
+      });
+    }
+    resetSledBehindPlayer(-hx * 68, -hy * 68);
+    if (playerRig && playerRig.snapToPlayer) playerRig.snapToPlayer(player);
+    player.vx = bumped ? -hx * 45 : hx * Math.min(85, spd * 0.35);
+    player.vy = bumped ? -hy * 45 : hy * Math.min(85, spd * 0.35);
+    syncActionButtons(false);
+    return true;
+  }
+
+  function toggleFreeSled() {
+    if (freeSled.active) return stopFreeSled(false);
+    return startFreeSled();
+  }
+
+  function startCampfireTimeAdvance(cf, tier) {
+    if (!cf || campfireRest.active || sledRide.active || transition.phase !== 'idle') return false;
+    if (freeSled.active) stopFreeSled(false);
+
+    let curClock = dynClimate.dayClock;
+    if (!dynClimate.enabled) {
+      curClock = currentMoodName === 'morning' ? 0.06
+        : (currentMoodName === 'noon' ? 0.28
+        : (currentMoodName === 'dusk' ? 0.56 : 0.78));
+    }
+    const curNight = currentMood.nightFactor || 0;
+    const toNight = (curNight < 0.45 && currentMoodName !== 'dusk' && currentMoodName !== 'night');
+    const targetClock = toNight ? 0.78 : 0.06;
+    let delta = targetClock - curClock;
+    if (delta <= 0.05) delta += 1.0;
+
+    campfireRest.active = true;
+    campfireRest.campfire = cf;
+    campfireRest.tier = tier || 1;
+    campfireRest.elapsed = 0;
+    campfireRest.dur = tier >= 2 ? 1.85 : 2.15;
+    campfireRest.startClock = curClock;
+    campfireRest.deltaClock = delta;
+    campfireRest.toNight = toNight;
+
+    player.vx = 0; player.vy = 0;
+    player.facing = (cf.x >= player.x) ? -1 : 1;
+    clearAllInputs();
+    if (Audio && Audio.playTimeAdvanceChime) Audio.playTimeAdvanceChime(toNight);
+    if (NS.Gameplay) {
+      NS.Gameplay.showToast(toNight ? '围炉烤火静待入夜…' : '围炉守夜静候天明…');
+    }
+    syncActionButtons(false);
+    return true;
   }
 
   function isPointInObstacle(x, y, pad = 2) {
@@ -871,7 +1003,9 @@ window.Changbai2D = window.Changbai2D || {};
       stampAnimalTrack,
       revealFog: (x, y, r) => { if (curScene) curScene.markVisited(x, y, r); },
       requestSave: () => requestAutoSave(),
-      switchScene: (tgt, sp, land, txt) => switchScene(tgt, sp, land, txt)
+      switchScene: (tgt, sp, land, txt) => switchScene(tgt, sp, land, txt),
+      startCampfireTimeAdvance: (cf, tier) => startCampfireTimeAdvance(cf, tier),
+      getPlayerPos: () => ({ x: player.x, y: player.y })
     };
   }
 
@@ -1015,9 +1149,35 @@ window.Changbai2D = window.Changbai2D || {};
   // ============================================================
   function clampToMountainGround(nx, ny, padX = 185) {
     nx = Math.max(padX, Math.min(curScene.def.width - padX, nx));
-    const minY = curScene.def.northWallY(nx) + 22;
     const maxY = curScene.def.southCliffY(nx) - 18;
-    ny = Math.max(minY, Math.min(maxY, ny));
+    const normalMinY = curScene.def.northWallY(nx) + 22;
+
+    // ④ 幕天池雪夜极光冰径与湖心秘礁平滑通行判定（零瞬移回弹！）
+    if (curScene.def.auroraBridge && curScene.def.auroraIslet && Ecology && Ecology.isAuroraBridgeOpen && Ecology.isAuroraBridgeOpen()) {
+      const ab = curScene.def.auroraBridge;
+      const ai = curScene.def.auroraIslet;
+      if (ny < normalMinY) {
+        const dxI = (nx - ai.x) / ai.rx;
+        const dyI = (ny - ai.y) / ai.ry;
+        const inIslet = (dxI * dxI + dyI * dyI) <= 1.0;
+        const inBridge = Math.abs(nx - ab.x) <= ab.halfW && ny >= ab.yNorth && ny <= ab.ySouth;
+        if (inIslet || inBridge) {
+          return [nx, Math.min(maxY, ny)];
+        }
+        // 在冰径或秘礁高度区向外迈出边界时，顺滑贴沿收拢到冰径或秘礁边缘
+        if (ny <= ab.yNorth + 16) {
+          const ang = Math.atan2((ny - ai.y) / ai.ry, (nx - ai.x) / ai.rx);
+          const cx = ai.x + Math.cos(ang) * (ai.rx - 2);
+          const cy = ai.y + Math.sin(ang) * (ai.ry - 2);
+          return [cx, cy];
+        }
+        if (Math.abs(nx - ab.x) < ab.halfW + 46) {
+          return [Math.max(ab.x - ab.halfW, Math.min(ab.x + ab.halfW, nx)), Math.max(ab.yNorth, ny)];
+        }
+      }
+    }
+
+    ny = Math.max(normalMinY, Math.min(maxY, ny));
     if (curScene.def.resolveMidCliffCollision) {
       [nx, ny] = curScene.def.resolveMidCliffCollision(nx, ny, 14);
       const minY2 = curScene.def.northWallY(nx) + 22;
@@ -1480,11 +1640,44 @@ window.Changbai2D = window.Changbai2D || {};
       <polygon points="13,34 11,19 18,9 24,17 21,34" fill="#f3d249" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
       <polygon points="21,34 23,15 29,7 33,18 29,34" fill="#ffe878" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
       <path d="M12 10 Q14 5 18 6 M26 6 Q30 3 33 7" fill="none" stroke="#eef9fb" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`,
+    campfireIgnite: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <path d="M10 33 L34 26 M10 26 L34 33" stroke="#3b261d" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M10 33 L34 26 M10 26 L34 33" stroke="#b97846" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M22 8 Q32 17 28 27 Q22 30 16 27 Q12 17 22 8 Z" fill="#f27232" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M22 15 Q27 21 25 27 Q22 28 19 27 Q17 21 22 15 Z" fill="#ffe47a"/>
+    </svg>`,
+    campfireRest: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <circle cx="22" cy="22" r="14" fill="#2d426c" stroke="#3b261d" stroke-width="2.6"/>
+      <path d="M24 12 A9 9 0 1 0 24 30 A7 7 0 1 1 24 12 Z" fill="#ffe17d"/>
+      <circle cx="28" cy="16" r="2.2" fill="#fff8d6"/>
+      <path d="M16 32 Q22 25 28 32" fill="#f58634" stroke="#3b261d" stroke-width="2.0"/>
+    </svg>`,
+    stoneLantern: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <path d="M11 18 Q22 8 33 18 Z" fill="#526078" stroke="#3b261d" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="14" y="18" width="16" height="11" rx="2.5" fill="#9efce8" stroke="#3b261d" stroke-width="2.4"/>
+      <ellipse cx="22" cy="24" rx="3" ry="4" fill="#fff8d4"/>
+      <rect x="18" y="29" width="8" height="6" fill="#526078" stroke="#3b261d" stroke-width="2.2"/>
+      <rect x="13" y="34" width="18" height="4" rx="2" fill="#465266" stroke="#3b261d" stroke-width="2.0"/>
+    </svg>`,
+    snowLotus: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <ellipse cx="14" cy="28" rx="6" ry="11" transform="rotate(-32 14 28)" fill="#8ceeff" stroke="#2d5a76" stroke-width="2.0"/>
+      <ellipse cx="30" cy="28" rx="6" ry="11" transform="rotate(32 30 28)" fill="#8ceeff" stroke="#2d5a76" stroke-width="2.0"/>
+      <ellipse cx="22" cy="23" rx="6.5" ry="13" fill="#f4ffff" stroke="#2d5a76" stroke-width="2.2"/>
+      <circle cx="22" cy="24" r="4.0" fill="#ffe87c" stroke="#9c6a1e" stroke-width="1.6"/>
+    </svg>`,
+    dogFetch: `<svg viewBox="0 0 44 44" width="38" height="38">
+      <circle cx="21" cy="23" r="11" fill="#f2a24c" stroke="#3b261d" stroke-width="2.4"/>
+      <path d="M12 18 L9 9 L18 14 Z" fill="#df8834" stroke="#3b261d" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M30 18 L33 9 L24 14 Z" fill="#df8834" stroke="#3b261d" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="17" cy="21" r="1.8" fill="#3b261d"/><circle cx="25" cy="21" r="1.8" fill="#3b261d"/>
+      <polygon points="21,26 27,31 24,37 18,37 15,31" fill="#6ce6c4" stroke="#3b261d" stroke-width="2.0" stroke-linejoin="round"/>
     </svg>`
   };
 
   const ctxActionBtn = document.getElementById('ctxActionBtn');
   const tapActionBtn = document.getElementById('tapActionBtn');
+  const sledActionBtn = document.getElementById('sledActionBtn');
   let lastActionKey = '';
   let lastTreeReady = false;
 
@@ -1493,10 +1686,13 @@ window.Changbai2D = window.Changbai2D || {};
       lastTreeReady = treeReady;
       tapActionBtn.classList.toggle('tree-ready', treeReady);
     }
+    if (sledActionBtn) {
+      sledActionBtn.classList.toggle('sled-active', !!freeSled.active);
+    }
     if (!ctxActionBtn) return;
 
     let key = '';
-    if (sledRide.active) {
+    if (sledRide.active || freeSled.active) {
       key = 'brake';
     } else if (currentContextPrompt) {
       const cp = currentContextPrompt;
@@ -1511,6 +1707,14 @@ window.Changbai2D = window.Changbai2D || {};
       else if (cp.kind === 'antler') key = 'antler';
       else if (cp.kind === 'antique') key = 'antique';
       else if (cp.kind === 'sulfur') key = 'sulfur';
+      else if (cp.kind === 'ecoCampfireIgnite') key = 'campfireIgnite';
+      else if (cp.kind === 'ecoCampfireRest') key = 'campfireRest';
+      else if (cp.kind === 'ecoStoneLantern') key = 'stoneLantern';
+      else if (cp.kind === 'ecoSnowLotus') key = 'snowLotus';
+      else if (cp.kind === 'ecoDogFetch') key = 'dogFetch';
+      else if (cp.kind === 'ecoNightTreasure' || cp.kind === 'ecoIcicle' || cp.kind === 'ecoSanctuaryBreak') key = 'stone';
+      else if (cp.kind === 'ecoSanctuaryPortal') key = 'portalUp';
+      else if (cp.kind === 'ecoShortcut') key = 'chagaLadder';
     }
 
     if (key !== lastActionKey) {
@@ -1528,7 +1732,7 @@ window.Changbai2D = window.Changbai2D || {};
 
   function updateContextInteraction() {
     currentContextPrompt = null;
-    if (sledRide.active || transition.phase !== 'idle' || (NS.Gameplay && NS.Gameplay.isBlockingWorld())) {
+    if (sledRide.active || freeSled.active || campfireRest.active || transition.phase !== 'idle' || (NS.Gameplay && NS.Gameplay.isBlockingWorld())) {
       syncActionButtons(false);
       return;
     }
@@ -1685,8 +1889,13 @@ window.Changbai2D = window.Changbai2D || {};
   }
 
   function triggerContextInteraction() {
+    if (campfireRest.active) return true;
     if (sledRide.active) {
       finishSledRide();
+      return true;
+    }
+    if (freeSled.active) {
+      stopFreeSled(false);
       return true;
     }
     if (!currentContextPrompt) return false;
@@ -1753,10 +1962,10 @@ window.Changbai2D = window.Changbai2D || {};
       });
       return true;
     }
-    if (Ecology && curScene.ecology && (cp.kind === 'ecoNightTreasure' || cp.kind === 'ecoSanctuaryBreak' || cp.kind === 'ecoSanctuaryPortal' || cp.kind === 'ecoShortcut' || cp.kind === 'ecoIcicle')) {
+    if (Ecology && curScene.ecology && (cp.kind === 'ecoSnowLotus' || cp.kind === 'ecoStoneLantern' || cp.kind === 'ecoDogFetch' || cp.kind === 'ecoNightTreasure' || cp.kind === 'ecoCampfireIgnite' || cp.kind === 'ecoCampfireRest' || cp.kind === 'ecoSanctuaryBreak' || cp.kind === 'ecoSanctuaryPortal' || cp.kind === 'ecoShortcut' || cp.kind === 'ecoIcicle')) {
       player.facing = (cp.groundX > player.x) ? -1 : 1;
-      if (cp.kind !== 'ecoSanctuaryPortal') playerRig.triggerTap();
-      return Ecology.triggerContextInteraction(curScene.ecology, cp, player, getEcologyHooks());
+      if (cp.kind !== 'ecoSanctuaryPortal' && cp.kind !== 'ecoCampfireRest') playerRig.triggerTap();
+      return Ecology.triggerContextInteraction(curScene.ecology, cp, player, getEcologyHooks(), { nightFactor: currentMood.nightFactor || 0, hasWindLantern: !!getUpgrades().windLantern });
     }
     if (cp.kind === 'driftCatch') {
       player.facing = (cp.groundX > player.x) ? -1 : 1;
@@ -1889,6 +2098,14 @@ window.Changbai2D = window.Changbai2D || {};
   }
 
   // 右下角动作键绑定
+  if (sledActionBtn) {
+    sledActionBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      Audio.ensure();
+      if (NS.Gameplay && NS.Gameplay.isBlockingWorld()) return;
+      toggleFreeSled();
+    });
+  }
   if (tapActionBtn) {
     tapActionBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -1952,7 +2169,32 @@ window.Changbai2D = window.Changbai2D || {};
   }
 
   window.addEventListener('keydown', (e) => {
-    if (titleMode) return;
+    if (titleMode) {
+      if (galleryModal && galleryModal.classList.contains('open')) {
+        if (e.code === 'Escape') galleryModal.classList.remove('open');
+        return;
+      }
+      if (introCinematic.phase === 'playing' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) {
+        e.preventDefault();
+        skipIntroCinematic();
+        return;
+      }
+      if (introCinematic.phase === 'menu') {
+        const navBtns = [titleStartBtn, titleNewBtn, titleReplayBtn].filter(b => b && !b.classList.contains('hidden'));
+        if (navBtns.length > 0 && (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowDown' || e.code === 'KeyS')) {
+          e.preventDefault();
+          const curIdx = navBtns.findIndex(b => b.classList.contains('kbd-focus'));
+          const delta = (e.code === 'ArrowUp' || e.code === 'KeyW') ? -1 : 1;
+          const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + navBtns.length) % navBtns.length;
+          navBtns.forEach((b, i) => b.classList.toggle('kbd-focus', i === nextIdx));
+        } else if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          const focused = navBtns.find(b => b.classList.contains('kbd-focus')) || titleStartBtn;
+          if (focused) focused.click();
+        }
+      }
+      return;
+    }
     Audio.ensure();
 
     // 浏览器/系统组合快捷键（Ctrl/Alt/Win）不写入游戏移动键，防止系统拦截 keyup 导致一直向某方向卡走
@@ -2017,9 +2259,13 @@ window.Changbai2D = window.Changbai2D || {};
     if (e.code === 'KeyE') {
       e.preventDefault();
       triggerContextInteraction();
+    } else if (e.code === 'KeyF') {
+      e.preventDefault();
+      toggleFreeSled();
     } else if (e.code === 'Space') {
       e.preventDefault();
       if (sledRide.active) finishSledRide();
+      else if (freeSled.active) stopFreeSled(false);
       else triggerStickTap();
     }
   });
@@ -2321,22 +2567,24 @@ window.Changbai2D = window.Changbai2D || {};
   const galleryModal = document.getElementById('galleryModal');
   const galleryGrid = document.getElementById('galleryGrid');
   let galleryDone = false;
+  function openSpriteGallery() {
+    if (!galleryModal || !galleryGrid) return;
+    if (!galleryDone) {
+      const all = Actors.buildActorGalleryPreviews().concat(Sprites.galleryList);
+      all.forEach(item => {
+        const div = document.createElement('div'); div.className = 'sprite-item';
+        const img = document.createElement('img'); img.src = item.canvas.toDataURL('image/png');
+        const span = document.createElement('span'); span.textContent = item.name;
+        div.appendChild(img); div.appendChild(span); galleryGrid.appendChild(div);
+      });
+      galleryDone = true;
+    }
+    setHudOpen(false);
+    galleryModal.classList.add('open');
+  }
   const openGalleryBtn = document.getElementById('openGalleryBtn');
   if (openGalleryBtn) {
-    openGalleryBtn.addEventListener('click', () => {
-      if (!galleryDone) {
-        const all = Actors.buildActorGalleryPreviews().concat(Sprites.galleryList);
-        all.forEach(item => {
-          const div = document.createElement('div'); div.className = 'sprite-item';
-          const img = document.createElement('img'); img.src = item.canvas.toDataURL('image/png');
-          const span = document.createElement('span'); span.textContent = item.name;
-          div.appendChild(img); div.appendChild(span); galleryGrid.appendChild(div);
-        });
-        galleryDone = true;
-      }
-      setHudOpen(false);
-      galleryModal.classList.add('open');
-    });
+    openGalleryBtn.addEventListener('click', openSpriteGallery);
   }
   const closeGalleryBtn = document.getElementById('closeGalleryBtn');
   if (closeGalleryBtn) closeGalleryBtn.addEventListener('click', () => galleryModal.classList.remove('open'));
@@ -2409,8 +2657,9 @@ window.Changbai2D = window.Changbai2D || {};
           });
         });
         syncBirchVisual(birchStateAfterRest);
-        if (Ecology && curScene) {
-          curScene.ecology = Ecology.createSceneEcology(curScene.def);
+        if (Ecology) {
+          Ecology.extinguishAllCampfires();
+          if (curScene) curScene.ecology = Ecology.createSceneEcology(curScene.def);
         }
         player.warmth = 1.0;
         dynClimate.dayClock = 0.04;
@@ -2640,12 +2889,123 @@ window.Changbai2D = window.Changbai2D || {};
     });
   }
 
-  // 实景开屏标题层控制
+  // ============================================================
+  // 4.6 v3.5 7.2s 实景雪林过场动画 + 左下角半透明初始化菜单
+  // ============================================================
   const titleOverlay = document.getElementById('titleOverlay');
   const titleStartBtn = document.getElementById('titleStartBtn');
   const titleStartTxt = document.getElementById('titleStartTxt');
   const titleSaveMeta = document.getElementById('titleSaveMeta');
   const titleNewBtn = document.getElementById('titleNewBtn');
+  const titleNewTxt = document.getElementById('titleNewTxt');
+  const titleReplayBtn = document.getElementById('titleReplayBtn');
+  const titleGalleryBtn = document.getElementById('titleGalleryBtn');
+  const titleSoundBtn = document.getElementById('titleSoundBtn');
+  const titleSoundTxt = document.getElementById('titleSoundTxt');
+  const titleSoundWaves = document.getElementById('titleSoundWaves');
+  const introCaption = document.getElementById('introCaption');
+  const introCapMain = document.getElementById('introCapMain');
+  const introCapSub = document.getElementById('introCapSub');
+  const introSkipBtn = document.getElementById('introSkipBtn');
+  const introProgressFill = document.getElementById('introProgressFill');
+
+  const INTRO_CAPTIONS = [
+    { t0: 0.65, t1: 3.15, main: '雪落长白 · 炊烟起处', sub: '红松林海，万籁静雪' },
+    { t0: 3.60, t1: 5.85, main: '提一盏暖灯 · 踏雪拾冬珍', sub: '循林间微迹，觅山野孤品' }
+  ];
+
+  const introCinematic = {
+    phase: 'playing', // 'playing' | 'menu' | 'done'
+    elapsed: 0,
+    duration: 7.2,
+    mistAlpha: 1.0,
+    activeCapIdx: -1,
+    menuRevealed: false
+  };
+
+  function getTitleMenuCameraPose() {
+    const cp = sceneDefs.valley.cabinPos;
+    const isNarrow = viewW < 680;
+    const targetZ = Math.max(minZoomAllowed, isNarrow ? 0.86 : 1.02);
+    // 桌面端将爷爷红松木屋与主角优雅构图在画面中右偏上，为左下角半透明菜单留出干净雪松留白！
+    const baseX = isNarrow ? (cp.x + 36) : (cp.x - 118);
+    const baseY = isNarrow ? (cp.y + 92) : (cp.y + 42);
+    return { x: baseX, y: baseY, z: targetZ };
+  }
+
+  function sampleIntroPose(u) {
+    const endPose = getTitleMenuCameraPose();
+    const kfs = [
+      { t: 0.00, x: 2640, y: 1510, z: Math.max(minZoomAllowed, 0.72) },
+      { t: 0.36, x: 2320, y: 1130, z: Math.max(minZoomAllowed, 0.84) },
+      { t: 0.70, x: 1850, y: 925,  z: Math.max(minZoomAllowed, 0.96) },
+      { t: 1.00, x: endPose.x, y: endPose.y, z: endPose.z }
+    ];
+    const cu = Math.max(0, Math.min(1, u));
+    for (let i = 0; i < kfs.length - 1; i++) {
+      const a = kfs[i], b = kfs[i + 1];
+      if (cu <= b.t || i === kfs.length - 2) {
+        const segU = Math.max(0, Math.min(1, (cu - a.t) / Math.max(0.0001, b.t - a.t)));
+        // C2 连续五次缓动曲线，全程丝滑无顿挫
+        const s = segU * segU * segU * (segU * (segU * 6 - 15) + 10);
+        return {
+          x: a.x + (b.x - a.x) * s,
+          y: a.y + (b.y - a.y) * s,
+          z: a.z + (b.z - a.z) * s
+        };
+      }
+    }
+    return endPose;
+  }
+
+  function syncTitleSoundUI() {
+    const muted = !!(Audio && Audio.isMuted && Audio.isMuted());
+    if (titleSoundTxt) titleSoundTxt.textContent = muted ? '声效 关' : '声效 开';
+    if (titleSoundBtn) titleSoundBtn.classList.toggle('muted', muted);
+    if (titleSoundWaves) titleSoundWaves.style.opacity = muted ? '0.18' : '1';
+  }
+
+  function startIntroCinematic() {
+    introCinematic.phase = 'playing';
+    introCinematic.elapsed = 0;
+    introCinematic.mistAlpha = 1.0;
+    introCinematic.activeCapIdx = -1;
+    introCinematic.menuRevealed = false;
+    snowDensity = 0.56;
+    windLevel = 0.14;
+    dynClimate.dayClock = 0.03;
+    applyBlendedDaylight(dynClimate.dayClock);
+    if (titleOverlay) {
+      titleOverlay.classList.remove('gone', 'fade-out');
+      titleOverlay.classList.add('intro-playing');
+    }
+    if (introCaption) introCaption.classList.remove('visible');
+    if (introProgressFill) introProgressFill.style.width = '0%';
+    const p0 = sampleIntroPose(0);
+    effectiveZoom = p0.z;
+    const cl0 = clampCamera(p0.x, p0.y, effectiveZoom);
+    cam.x = cl0.x; cam.y = cl0.y;
+  }
+
+  function revealTitleMenu() {
+    introCinematic.menuRevealed = true;
+    introCinematic.activeCapIdx = -1;
+    if (introCaption) introCaption.classList.remove('visible');
+    if (titleOverlay) titleOverlay.classList.remove('intro-playing');
+  }
+
+  function skipIntroCinematic() {
+    if (introCinematic.phase !== 'playing') return;
+    Audio.ensure();
+    introCinematic.phase = 'menu';
+    introCinematic.elapsed = introCinematic.duration;
+    introCinematic.mistAlpha = 0;
+    dynClimate.dayClock = 0.25;
+    applyBlendedDaylight(dynClimate.dayClock);
+    if (introProgressFill) introProgressFill.style.width = '100%';
+    revealTitleMenu();
+    if (Audio && Audio.playIntroChime) Audio.playIntroChime();
+  }
 
   function refreshTitleScreen() {
     const sum = NS.Save ? NS.Save.getSummary() : null;
@@ -2661,11 +3021,17 @@ window.Changbai2D = window.Changbai2D || {};
       if (titleSaveMeta) titleSaveMeta.classList.add('hidden');
       if (titleNewBtn) titleNewBtn.classList.add('hidden');
     }
+    syncTitleSoundUI();
   }
   refreshTitleScreen();
+  startIntroCinematic();
 
   function dismissTitleScreen(loadExisting) {
     Audio.ensure();
+    introCinematic.phase = 'done';
+    introCinematic.mistAlpha = 0;
+    if (introCaption) introCaption.classList.remove('visible');
+    if (galleryModal) galleryModal.classList.remove('open');
     if (loadExisting && NS.Save) {
       const saved = NS.Save.load();
       if (saved) applyLoadedSave(saved);
@@ -2675,28 +3041,79 @@ window.Changbai2D = window.Changbai2D || {};
     titleMode = false;
     document.body.classList.remove('in-title');
     if (titleOverlay) {
+      titleOverlay.classList.remove('intro-playing');
       titleOverlay.classList.add('fade-out');
-      setTimeout(() => { titleOverlay.classList.add('gone'); }, 560);
+      setTimeout(() => { titleOverlay.classList.add('gone'); }, 640);
     }
+    if (Audio && Audio.playIntroChime) Audio.playIntroChime();
     requestAutoSave();
   }
 
+  if (introSkipBtn) {
+    introSkipBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      skipIntroCinematic();
+    });
+  }
+  if (titleOverlay) {
+    titleOverlay.addEventListener('click', (e) => {
+      if (introCinematic.phase === 'playing' && !e.target.closest('#titleMenu')) {
+        skipIntroCinematic();
+      }
+    });
+  }
   if (titleStartBtn) {
-    titleStartBtn.addEventListener('click', () => {
+    titleStartBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       dismissTitleScreen(!!(NS.Save && NS.Save.hasSave()));
     });
   }
   if (titleNewBtn) {
     let newConfirm = false;
     let newTimer = 0;
-    titleNewBtn.addEventListener('click', () => {
+    titleNewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       if (!newConfirm) {
         newConfirm = true;
-        titleNewBtn.textContent = '再点一次确认重开';
+        titleNewBtn.classList.add('confirm');
+        if (titleNewTxt) titleNewTxt.textContent = '再点一次确认重开';
         if (newTimer) clearTimeout(newTimer);
-        newTimer = setTimeout(() => { newConfirm = false; titleNewBtn.textContent = '重新启程'; }, 3000);
+        newTimer = setTimeout(() => {
+          newConfirm = false;
+          titleNewBtn.classList.remove('confirm');
+          if (titleNewTxt) titleNewTxt.textContent = '重新启程';
+        }, 3000);
       } else {
+        newConfirm = false;
+        titleNewBtn.classList.remove('confirm');
+        if (titleNewTxt) titleNewTxt.textContent = '重新启程';
         dismissTitleScreen(false);
+      }
+    });
+  }
+  if (titleReplayBtn) {
+    titleReplayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      Audio.ensure();
+      startIntroCinematic();
+    });
+  }
+  if (titleGalleryBtn) {
+    titleGalleryBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      Audio.ensure();
+      openSpriteGallery();
+    });
+  }
+  if (titleSoundBtn) {
+    titleSoundBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      Audio.ensure();
+      if (Audio && Audio.setMuted && Audio.isMuted) {
+        const nextMuted = !Audio.isMuted();
+        Audio.setMuted(nextMuted);
+        syncTitleSoundUI();
+        if (!nextMuted && Audio.playIntroChime) Audio.playIntroChime();
       }
     });
   }
@@ -2814,8 +3231,9 @@ window.Changbai2D = window.Changbai2D || {};
       inHotSpring = Math.hypot(player.x - curScene.def.hotSpring.x, player.y - curScene.def.hotSpring.y) < 205;
     }
     const inAlcove = curScene.def.alcovePos && Math.hypot(player.x - curScene.def.alcovePos.x, player.y - curScene.def.alcovePos.y) < 145;
-    const sheltered = !!(inCabinYard || inDugout || inHotSpring || inAlcove);
-    player.shelterName = inCabinYard ? '爷爷木屋暖院' : (inHotSpring ? '聚龙火山温泉群' : (inDugout ? '谷底地窨子' : (inAlcove ? '峡谷背风岩穴' : '')));
+    const nearFire = (Ecology && curScene.ecology) ? Ecology.isNearLitCampfire(curScene.ecology, player.x, player.y, 175) : null;
+    const sheltered = !!(inCabinYard || inDugout || inHotSpring || inAlcove || nearFire);
+    player.shelterName = inCabinYard ? '爷爷木屋暖院' : (nearFire ? '野外暖石篝火' : (inHotSpring ? '聚龙火山温泉群' : (inDugout ? '谷底地窨子' : (inAlcove ? '峡谷背风岩穴' : ''))));
     player.shelterRatio += ((sheltered ? 1 : 0) - player.shelterRatio) * Math.min(1, dt * 4.5);
 
     // 树后 / 建筑 / 巨型火山浮石柱背风侧局部挡风计算（在熔岩峡谷强横风中绕行浮石柱背风面可大幅消风！）
@@ -2994,19 +3412,72 @@ window.Changbai2D = window.Changbai2D || {};
   }
 
   function update(dt, t) {
-    // 实景开屏标题态：镜头轻柔环顾飘雪冒烟的爷爷红松木屋院落，整片雪林鲜活流动
+    // 实景 7.2s 开屏雪林过场 + 左下角半透明菜单活态背景
     if (titleMode) {
       updateClimateAndSnow(dt, t, false);
       const windX = -(10 + weather.blizzard * 115 + weather.gust * 120);
       playerRig.update(dt, t, player, { sledHeavy: false, windX, onIce: false, chill: 0 });
-      const targetZ = Math.max(minZoomAllowed, viewW < 680 ? 0.88 : 1.02);
-      effectiveZoom += (targetZ - effectiveZoom) * Math.min(1, dt * 4);
-      const cp = sceneDefs.valley.cabinPos;
-      const aimX = cp.x + 60 + Math.sin(t * 0.22) * 75;
-      const aimY = cp.y + 42 + Math.cos(t * 0.17) * 28;
-      const cl = clampCamera(aimX, aimY, effectiveZoom);
-      cam.x += (cl.x - cam.x) * Math.min(1, dt * 3.5);
-      cam.y += (cl.y - cam.y) * Math.min(1, dt * 3.5);
+
+      if (introCinematic.phase === 'playing') {
+        introCinematic.elapsed = Math.min(introCinematic.duration, introCinematic.elapsed + dt);
+        const el = introCinematic.elapsed;
+        const u = el / introCinematic.duration;
+
+        // 0.0..1.05s 从柔和冬晨奶白薄雾中缓缓显现长白雪林
+        introCinematic.mistAlpha = el < 1.05 ? Math.pow(1 - el / 1.05, 1.6) : 0;
+
+        // 日照从金色冬晨(0.03)轻柔流转至童话晴雪(0.25)
+        dynClimate.dayClock = 0.03 + 0.22 * (u * u * (3 - 2 * u));
+        applyBlendedDaylight(dynClimate.dayClock);
+
+        // 更新过场进度细条
+        if (introProgressFill) introProgressFill.style.width = `${(u * 100).toFixed(1)}%`;
+
+        // 切换两段诗意短字幕
+        let wantCap = -1;
+        for (let ci = 0; ci < INTRO_CAPTIONS.length; ci++) {
+          if (el >= INTRO_CAPTIONS[ci].t0 && el <= INTRO_CAPTIONS[ci].t1) { wantCap = ci; break; }
+        }
+        if (wantCap !== introCinematic.activeCapIdx) {
+          introCinematic.activeCapIdx = wantCap;
+          if (introCaption) {
+            if (wantCap >= 0) {
+              if (introCapMain) introCapMain.textContent = INTRO_CAPTIONS[wantCap].main;
+              if (introCapSub) introCapSub.textContent = INTRO_CAPTIONS[wantCap].sub;
+              introCaption.classList.add('visible');
+            } else {
+              introCaption.classList.remove('visible');
+            }
+          }
+        }
+
+        // 在 6.05s 时提前收起画幅边并浮现左下角半透明菜单，与最后 1.15s 镜头落焦无缝衔接！
+        if (!introCinematic.menuRevealed && el >= 6.05) {
+          revealTitleMenu();
+        }
+
+        const pose = sampleIntroPose(u);
+        effectiveZoom += (pose.z - effectiveZoom) * Math.min(1, dt * 6.5);
+        const cl = clampCamera(pose.x, pose.y, effectiveZoom);
+        cam.x += (cl.x - cam.x) * Math.min(1, dt * 6.5);
+        cam.y += (cl.y - cam.y) * Math.min(1, dt * 6.5);
+
+        if (el >= introCinematic.duration) {
+          introCinematic.phase = 'menu';
+          introCinematic.mistAlpha = 0;
+          if (!introCinematic.menuRevealed) revealTitleMenu();
+        }
+      } else {
+        // 菜单待机态：实时游戏背景温柔呼吸晃动，木屋与主角始终稳居画面右中，零遮挡！
+        introCinematic.mistAlpha = Math.max(0, introCinematic.mistAlpha - dt * 2.5);
+        const base = getTitleMenuCameraPose();
+        effectiveZoom += (base.z - effectiveZoom) * Math.min(1, dt * 3.8);
+        const aimX = base.x + Math.sin(t * 0.24) * 38;
+        const aimY = base.y + Math.cos(t * 0.19) * 18;
+        const cl = clampCamera(aimX, aimY, effectiveZoom);
+        cam.x += (cl.x - cam.x) * Math.min(1, dt * 3.0);
+        cam.y += (cl.y - cam.y) * Math.min(1, dt * 3.0);
+      }
       return;
     }
 
@@ -3119,6 +3590,237 @@ window.Changbai2D = window.Changbai2D || {};
       cam.y += (lead.y - cam.y) * Math.min(1, dt * 7.5);
       const cn = clampCamera(cam.x, cam.y);
       cam.x = cn.x; cam.y = cn.y;
+      return;
+    }
+
+    if (freeSled.cooldown > 0) freeSled.cooldown = Math.max(0, freeSled.cooldown - dt);
+
+    // ---- 分支 C：野外篝火围炉推演昼夜（2.1s 实景天空延时流转，无弹窗直达雪夜或清晨！） ----
+    if (campfireRest.active) {
+      campfireRest.elapsed += dt;
+      const u = Math.min(1, campfireRest.elapsed / campfireRest.dur);
+      const ease = u * u * (3 - 2 * u);
+      dynClimate.dayClock = (campfireRest.startClock + campfireRest.deltaClock * ease) % 1.0;
+      applyBlendedDaylight(dynClimate.dayClock);
+      updateWeatherPillVisual();
+      document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('active', b.dataset.mood === currentMoodName));
+
+      player.warmth = Math.min(1.0, player.warmth + dt * 0.65);
+      player.stamina = Math.min(1.0, player.stamina + dt * 0.65);
+      player.exhausted = false;
+      player.vx = 0; player.vy = 0;
+      updateClimateAndSnow(dt, t, false);
+      const cfWindX = -14;
+      playerRig.update(dt, t, player, { sledHeavy, windX: cfWindX, onIce: false, chill: 0 });
+      if (Ecology && curScene.ecology) {
+        Ecology.update(curScene.ecology, dt, t, player, getEcologyHooks(), { nightFactor: currentMood.nightFactor || 0, hasWindLantern: !!getUpgrades().windLantern, meltSpeedMul: getJournalBonuses().meltSpeedMul, treasures: curScene.def.treasures });
+      }
+      const cf = campfireRest.campfire;
+      const targetZoomCf = Math.max(minZoomAllowed, Math.min(1.22, zoom * 1.08));
+      effectiveZoom += (targetZoomCf - effectiveZoom) * Math.min(1, dt * 3.5);
+      const aimX = cf ? (player.x * 0.55 + cf.x * 0.45) : player.x;
+      const aimY = (cf ? (player.y * 0.55 + cf.y * 0.45) : player.y) - 42;
+      const clCf = clampCamera(aimX, aimY, effectiveZoom);
+      cam.x += (clCf.x - cam.x) * Math.min(1, dt * 4.5);
+      cam.y += (clCf.y - cam.y) * Math.min(1, dt * 4.5);
+
+      if (u >= 1.0) {
+        campfireRest.active = false;
+        const finalMood = campfireRest.toNight ? 'night' : 'morning';
+        applyMood(finalMood);
+        dynClimate.dayClock = campfireRest.toNight ? 0.78 : 0.06;
+        player.warmth = 1.0; player.stamina = 1.0;
+        if (Audio && Audio.playNightChime) Audio.playNightChime();
+        if (NS.Gameplay) {
+          NS.Gameplay.showToast(campfireRest.toNight
+            ? '夜色已深 · 提灯可寻雪夜荧光秘宝！'
+            : '晨光破晓 · 晴雪暖阳照亮长白山！');
+        }
+        requestAutoSave();
+      }
+      syncActionButtons(false);
+      return;
+    }
+
+    // ---- 分支 S：全地图「自由爬犁滑行 & 冻湖冰面漂移」物理循环 ----
+    if (freeSled.active) {
+      const nowPerfS = performance.now();
+      for (const ik in imeKeyExpiry) {
+        if (nowPerfS >= imeKeyExpiry[ik]) { keys[ik] = false; delete imeKeyExpiry[ik]; }
+      }
+      let sxIn = 0, syIn = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) syIn -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) syIn += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) sxIn -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) sxIn += 1;
+      if (sxIn === 0 && syIn === 0 && vJoy.active && vJoy.mag > 0.06) {
+        sxIn = vJoy.dx; syIn = vJoy.dy;
+      }
+      const hasInput = (sxIn !== 0 || syIn !== 0);
+      if (hasInput) {
+        const iLen = Math.hypot(sxIn, syIn) || 1;
+        sxIn /= iLen; syIn /= iLen;
+      }
+
+      const onIceNow = !!(curScene.def.isOnIce && curScene.def.isOnIce(player.x, player.y));
+      const hasIron = !!getUpgrades().ironSled;
+      const wantBoost = !!(keys['ShiftLeft'] || keys['ShiftRight'] || (vJoy.active && vJoy.sprinting));
+      const canBoost = hasInput && wantBoost && !player.exhausted && player.stamina > 0.02;
+
+      let gravX = 0, gravY = 0;
+      if (curScene.def.getElevation && !onIceNow) {
+        const dH = 22;
+        const eL = curScene.def.getElevation(player.x - dH, player.y);
+        const eR = curScene.def.getElevation(player.x + dH, player.y);
+        const eU = curScene.def.getElevation(player.x, player.y - dH);
+        const eD = curScene.def.getElevation(player.x, player.y + dH);
+        const gx = (eL - eR) / (dH * 2);
+        const gy = (eU - eD) / (dH * 2);
+        const gScale = hasIron ? 5400 : 4200;
+        gravX = Math.max(-185, Math.min(185, gx * gScale));
+        gravY = Math.max(-210, Math.min(255, gy * gScale));
+      }
+
+      const snowD = curScene.snowField.sampleDepth(player.x, player.y);
+      player.snowDepthHere = onIceNow ? 0 : snowD;
+      const boostMul = canBoost ? 1.38 : 1.0;
+      const pushAcc = (onIceNow ? 365 : (hasIron ? 445 : 375)) * boostMul * (snowD > 0.65 && !hasIron ? 0.82 : 1.0);
+      if (hasInput) {
+        freeSled.vx += sxIn * pushAcc * dt;
+        freeSled.vy += syIn * pushAcc * dt;
+      }
+      freeSled.vx += gravX * dt;
+      freeSled.vy += gravY * dt;
+
+      const spdPre = Math.hypot(freeSled.vx, freeSled.vy);
+      if (spdPre > 1) {
+        const fwdDrag = onIceNow ? 0.42 : (hasIron ? 0.86 : 1.18 + Math.max(0, snowD - 0.45) * 0.55);
+        const keep = Math.exp(-fwdDrag * dt);
+        freeSled.vx *= keep;
+        freeSled.vy *= keep;
+      }
+      const maxFreeSpd = (onIceNow ? (hasIron ? 485 : 405) : (hasIron ? 455 : 375)) * (canBoost ? 1.12 : 1.0);
+      const curS = Math.hypot(freeSled.vx, freeSled.vy);
+      if (curS > maxFreeSpd) {
+        freeSled.vx = (freeSled.vx / curS) * maxFreeSpd;
+        freeSled.vy = (freeSled.vy / curS) * maxFreeSpd;
+      }
+      freeSled.speed = Math.hypot(freeSled.vx, freeSled.vy);
+
+      if (canBoost) {
+        player.stamina = Math.max(0, player.stamina - (hasIron ? 0.12 : 0.17) * dt);
+        player.staminaRegenDelay = 0.4;
+        if (player.stamina <= 0.005) { player.stamina = 0; player.exhausted = true; }
+      } else if (player.stamina < 1.0) {
+        player.stamina = Math.min(1.0, player.stamina + 0.24 * dt);
+        if (player.exhausted && player.stamina >= 0.32) player.exhausted = false;
+      }
+
+      const prevSX = player.x, prevSY = player.y;
+      const tryX = player.x + freeSled.vx * dt;
+      const tryY = player.y + freeSled.vy * dt;
+      let [nx, ny] = clampToMountainGround(tryX, tryY);
+      const mL = freeSled.speed || 1;
+      [nx, ny] = resolveBoxCollisions(nx, ny, 16);
+      [nx, ny] = resolveCircleCollisions(nx, ny, 15, freeSled.vx / mL, freeSled.vy / mL, 1.4);
+      [nx, ny] = clampToMountainGround(nx, ny);
+
+      const movedDist = Math.hypot(nx - prevSX, ny - prevSY);
+      const intendedDist = Math.hypot(tryX - prevSX, tryY - prevSY);
+      player.x = nx; player.y = ny;
+      sled.x = nx; sled.y = ny;
+
+      if (intendedDist > 2.2 && movedDist < intendedDist * 0.32 && freeSled.speed > 175) {
+        stopFreeSled(true);
+        return;
+      }
+      if (intendedDist > 0.5 && movedDist < intendedDist * 0.85) {
+        freeSled.vx = ((nx - prevSX) / Math.max(dt, 0.008)) * 0.85;
+        freeSled.vy = ((ny - prevSY) / Math.max(dt, 0.008)) * 0.85;
+        freeSled.speed = Math.hypot(freeSled.vx, freeSled.vy);
+      }
+
+      player.vx = freeSled.vx; player.vy = freeSled.vy;
+      if (freeSled.speed > 14) {
+        const nextHead = Math.atan2(freeSled.vy, freeSled.vx);
+        const turnDelta = Math.atan2(Math.sin(nextHead - freeSled.heading), Math.cos(nextHead - freeSled.heading));
+        freeSled.tilt += (Math.max(-0.22, Math.min(0.22, turnDelta * 4.5)) - freeSled.tilt) * Math.min(1, dt * 10);
+        freeSled.heading = nextHead;
+        if (Math.abs(freeSled.vx) > 12) {
+          sled.facing = freeSled.vx >= 0 ? 1 : -1;
+          player.facing = freeSled.vx >= 0 ? -1 : 1;
+        }
+      } else {
+        freeSled.tilt *= Math.pow(0.01, dt);
+      }
+
+      if (movedDist > 2.5) {
+        const snx = -(ny - prevSY) / movedDist, sny = (nx - prevSX) / movedDist;
+        stampSledTrack(prevSX + snx * 12, prevSY + sny * 12, nx + snx * 12, ny + sny * 12, sledHeavy || hasIron, Math.max(0.32, snowD));
+        stampSledTrack(prevSX - snx * 12, prevSY - sny * 12, nx - snx * 12, ny - sny * 12, sledHeavy || hasIron, Math.max(0.32, snowD));
+        sled.prevX = nx; sled.prevY = ny;
+      }
+      freeSled.sprayTimer += dt;
+      if (freeSled.speed > 95 && freeSled.sprayTimer >= 0.036) {
+        freeSled.sprayTimer = 0;
+        const hx = Math.cos(freeSled.heading), hy = Math.sin(freeSled.heading);
+        const lnx = -hy, lny = hx;
+        const colIce = onIceNow && weather.lakeSnowCover < 0.4;
+        for (let k = 0; k < 2; k++) {
+          const sdSide = k === 0 ? -13 : 13;
+          snowDigPuffs.push({
+            x: nx - hx * 16 + lnx * sdSide, y: ny - hy * 16 + lny * sdSide,
+            vx: -hx * (freeSled.speed * 0.24) + lnx * sdSide * (colIce ? 1.6 : 2.2),
+            vy: -18 - Math.random() * (colIce ? 14 : 24),
+            age: colIce ? 0.26 : 0.12
+          });
+        }
+      }
+
+      if (freeSled.speed > 140) {
+        const propsAll = curScene.staticProps;
+        for (let i = 0; i < propsAll.length; i++) {
+          const p = propsAll[i];
+          if (p.rustleCooldown > 0) continue;
+          if ((p.isLowPlant || (p.isTree && p.snowLoad > 0.35)) && Math.hypot(nx - p.x, ny - p.y) < 58) {
+            p.rustleCooldown = 0.85;
+            p.rustleVel += (freeSled.vx >= 0 ? 1 : -1) * 0.9;
+            if (p.isTree && p.shakeCooldown <= 0) triggerTreeSnowDrop(p, false);
+          }
+        }
+      }
+      for (let i = curScene.droppedItems.length - 1; i >= 0; i--) {
+        const di = curScene.droppedItems[i];
+        if (Math.hypot(nx - di.x, ny - di.y) < 46) {
+          curScene.droppedItems.splice(i, 1);
+          Audio.playHarvestSuccess();
+          if (NS.Gameplay) NS.Gameplay.addItemsToBag([{ id: 'pine_cone', name: '饱满红松塔', category: 'herb', basePrice: 24, qualityLabel: '飞橇拾获', iconType: 'pinecone' }]);
+        }
+      }
+
+      if (sledRide.cooldown <= 0 && curScene.def.expressChute && Math.hypot(nx - curScene.def.expressChute.start.x, ny - curScene.def.expressChute.start.y) < 62) {
+        freeSled.active = false;
+        startSledRide(curScene.def.expressChute, true);
+        return;
+      }
+
+      Audio.setSledGlideAudio(freeSled.speed > 26, Math.min(1.0, freeSled.speed / 380));
+      curScene.markVisited(nx, ny, 200);
+      updateClimateAndSnow(dt, t, freeSled.speed > 40);
+      const rideWindX = -freeSled.vx * 0.55 - (16 + snowDensity * 32 + weather.gust * 80);
+      playerRig.update(dt, t, player, { sledHeavy, windX: rideWindX, onIce: onIceNow, chill: 1 - player.warmth });
+      playerRig.stridePhase = 0; playerRig.moveBlend = 0;
+      if (activePet && typeof activePet.update === 'function') activePet.update(dt, t, player, { windX: rideWindX });
+      if (Ecology && curScene.ecology) {
+        Ecology.update(curScene.ecology, dt, t, player, getEcologyHooks(), { nightFactor: currentMood.nightFactor || 0, hasWindLantern: !!getUpgrades().windLantern, meltSpeedMul: getJournalBonuses().meltSpeedMul, treasures: curScene.def.treasures });
+      }
+      syncActionButtons(false);
+
+      const lead = clampCamera(nx + freeSled.vx * 0.24, ny + freeSled.vy * 0.20 - 16);
+      cam.x += (lead.x - cam.x) * Math.min(1, dt * 7.2);
+      cam.y += (lead.y - cam.y) * Math.min(1, dt * 7.2);
+      const cnS = clampCamera(cam.x, cam.y);
+      cam.x = cnS.x; cam.y = cnS.y;
       return;
     }
 
@@ -3600,6 +4302,18 @@ window.Changbai2D = window.Changbai2D || {};
     if (Ecology && curScene.ecology) {
       Ecology.update(curScene.ecology, dt, t, player, getEcologyHooks(), { nightFactor: currentMood.nightFactor || 0, hasWindLantern: !!getUpgrades().windLantern, meltSpeedMul: getJournalBonuses().meltSpeedMul, treasures: curScene.def.treasures });
     }
+    // 若天色转明导致天池极光冰径消融，而主角正身处湖心秘礁/冰径上，则柔和安全滑回观景台！
+    if (curScene.def.id === 'summit' && curScene.def.auroraBridge && Ecology && Ecology.isAuroraBridgeOpen && !Ecology.isAuroraBridgeOpen()) {
+      const rimY = curScene.def.northWallY(player.x) + 18;
+      if (player.y < rimY) {
+        if (freeSled.active) stopFreeSled(false);
+        player.x = 1910; player.y = 1166;
+        player.vx = 0; player.vy = 0;
+        resetSledBehindPlayer(-64, 14);
+        if (playerRig && playerRig.snapToPlayer) playerRig.snapToPlayer(player);
+        if (NS.Gameplay) NS.Gameplay.showToast('晨光初现，极光冰径消融，已安全退回天池观景台');
+      }
+    }
     updateContextInteraction();
 
     if (curScene.cabinProp && curScene.def.cabinPos) {
@@ -3828,6 +4542,24 @@ window.Changbai2D = window.Changbai2D || {};
         if (!Ecology.isUnlocked(s.unlockKey)) return;
         dot({ x: s.x, y: s.y }, s.portalTarget ? '#38b6dc' : '#f2c14e', 3.4);
       });
+      if (curScene.ecology.campfires) {
+        curScene.ecology.campfires.forEach(cf => {
+          const lit = Ecology.getCampfireTier && Ecology.getCampfireTier(cf.id) > 0;
+          dot({ x: cf.x, y: cf.y }, lit ? '#ff8438' : '#8b8078', lit ? 3.5 : 2.3);
+        });
+      }
+      if (curScene.ecology.stoneLanterns) {
+        curScene.ecology.stoneLanterns.forEach(sl => {
+          const lit = Ecology.isStoneLanternLit && Ecology.isStoneLanternLit(sl.id);
+          dot({ x: sl.x, y: sl.y }, lit ? '#6cf8dc' : '#7b8698', lit ? 3.4 : 2.4);
+        });
+      }
+      if (curScene.def.auroraBridge && Ecology.isAuroraBridgeOpen && Ecology.isAuroraBridgeOpen()) {
+        const [ax1, ay1] = toMap(1910, 1135);
+        const [ax2, ay2] = toMap(1910, 812);
+        ctx.strokeStyle = '#6cf8dc'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax2, ay2); ctx.stroke();
+      }
     }
 
     // 玩家红点
@@ -4829,7 +5561,7 @@ window.Changbai2D = window.Changbai2D || {};
     }
     ctx.restore();
 
-    if (!sledRide.active) {
+    if (!sledRide.active && !freeSled.active) {
       ctx.save();
       ctx.strokeStyle = '#5f402d'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
       ctx.beginPath();
@@ -4863,6 +5595,26 @@ window.Changbai2D = window.Changbai2D || {};
         if (s.returnOnly && !Ecology.isUnlocked(s.unlockKey)) continue;
         if (s.x < visLeft - 110 || s.x > visRight + 110 || s.y < visTop - 110 || s.y > visBottom + 110) continue;
         renderList.push({ y: s.y, type: 'sanctuary', data: s });
+      }
+      if (curScene.ecology.campfires) {
+        const cfList = curScene.ecology.campfires;
+        for (let i = 0; i < cfList.length; i++) {
+          const cf = cfList[i];
+          if (cf.x < visLeft - 90 || cf.x > visRight + 90 || cf.y < visTop - 90 || cf.y > visBottom + 90) continue;
+          renderList.push({ y: cf.y, type: 'campfire', data: cf });
+        }
+      }
+      if (curScene.ecology.stoneLanterns) {
+        const slList = curScene.ecology.stoneLanterns;
+        for (let i = 0; i < slList.length; i++) {
+          const sl = slList[i];
+          if (sl.x < visLeft - 90 || sl.x > visRight + 90 || sl.y < visTop - 90 || sl.y > visBottom + 90) continue;
+          renderList.push({ y: sl.y, type: 'stoneLantern', data: sl });
+        }
+      }
+      if (curScene.ecology.auroraLotus && !curScene.ecology.auroraLotus.harvested && Ecology.getAuroraBlend && Ecology.getAuroraBlend() > 0.35) {
+        const lt = curScene.ecology.auroraLotus;
+        renderList.push({ y: lt.y, type: 'snowLotus', data: lt });
       }
     }
     renderList.sort((a, b) => a.y - b.y);
@@ -4909,12 +5661,18 @@ window.Changbai2D = window.Changbai2D || {};
         const bob = Math.sin(t * 4.5 + di.bobPhase) * 2.5;
         drawSpriteSheared(Sprites.pineConeDrop, di.x, di.y + bob, 1.0, 1, 0, 0, 1.0);
       } else if (item.type === 'sled') {
-        if (!sledRide.active) drawSpriteSheared(sledSp, sled.x, sled.y, 1.0, sled.facing, 0, 0, 1.0);
+        if (!sledRide.active && !freeSled.active) drawSpriteSheared(sledSp, sled.x, sled.y, 1.0, sled.facing, 0, 0, 1.0);
       } else if (item.type === 'player') {
         if (hidePlayerGround) continue;
-        if (sledRide.active) {
-          drawSpriteSheared(sledSp, player.x, player.y + 4, 1.04, sled.facing, 0, 0, 1.0);
+        if (sledRide.active || freeSled.active) {
+          const tilt = freeSled.active ? freeSled.tilt : 0;
+          ctx.save();
+          ctx.translate(player.x, player.y + 4);
+          if (Math.abs(tilt) > 0.005) ctx.rotate(tilt * 0.45);
+          ctx.translate(-player.x, -(player.y + 4));
+          drawSpriteSheared(sledSp, player.x, player.y + 4, 1.04, sled.facing, tilt * 0.35, 0, 1.0);
           ctx.save(); ctx.translate(0, -14); playerRig.draw(ctx, player, t, 0); ctx.restore();
+          ctx.restore();
         } else {
           const subPx = Math.max(0, (player.snowDepthHere - 0.38) / 0.62) * 16.5;
           playerRig.draw(ctx, player, t, subPx);
@@ -4925,6 +5683,12 @@ window.Changbai2D = window.Changbai2D || {};
         Ecology.drawAnimal(ctx, item.data, t);
       } else if (item.type === 'sanctuary' && Ecology) {
         Ecology.drawSanctuary(ctx, item.data, t);
+      } else if (item.type === 'campfire' && Ecology) {
+        Ecology.drawCampfire(ctx, item.data, t);
+      } else if (item.type === 'stoneLantern' && Ecology) {
+        Ecology.drawStoneLantern(ctx, item.data, t);
+      } else if (item.type === 'snowLotus' && Ecology) {
+        Ecology.drawSnowLotus(ctx, item.data, t);
       }
     }
 
@@ -5165,6 +5929,25 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.globalAlpha = Math.min(0.72, currentMood.lanternAlpha + 0.08 + beacon);
       ctx.drawImage(Sprites.warmGlowDisk, ap.x - aRad, ap.y - 18 - aRad, aRad * 2, aRad * 2);
     }
+    if (Ecology && curScene.ecology && Ecology.getCampfireGlowPoints) {
+      const cfGlows = Ecology.getCampfireGlowPoints(curScene.ecology);
+      for (let i = 0; i < cfGlows.length; i++) {
+        const cg = cfGlows[i];
+        const flick = 0.92 + Math.sin(t * 12 + i * 2) * 0.08;
+        const r = cg.r * flick;
+        ctx.globalAlpha = Math.min(0.96, (0.54 + currentMood.lanternAlpha * 0.45 + beacon * 0.4) * flick);
+        ctx.drawImage(Sprites.warmGlowDisk, cg.x - r, cg.y - r, r * 2, r * 2);
+      }
+    }
+    if (Ecology && curScene.ecology && Ecology.getStoneLanternGlowPoints) {
+      const slGlows = Ecology.getStoneLanternGlowPoints(curScene.ecology);
+      for (let i = 0; i < slGlows.length; i++) {
+        const sg = slGlows[i];
+        const r = sg.r * (0.94 + Math.sin(t * 5 + i) * 0.06);
+        ctx.globalAlpha = Math.min(0.95, 0.58 + currentMood.lanternAlpha * 0.35);
+        ctx.drawImage(Sprites.warmGlowDisk, sg.x - r, sg.y - r, r * 2, r * 2);
+      }
+    }
     if (curScene.def.hotSpringTerraces) {
       ctx.globalAlpha = Math.min(0.62, currentMood.lanternAlpha + 0.08 + beacon * 0.75);
       curScene.def.hotSpringTerraces.forEach(hs => {
@@ -5254,11 +6037,28 @@ window.Changbai2D = window.Changbai2D || {};
       if (curScene.def.hotSpringTerraces) {
         curScene.def.hotSpringTerraces.forEach(hs => punchLight(hs.x, hs.y, 165, 0.68));
       }
-      // 雪夜荧光秘宝自身微光切孔
+      // 雪夜荧光秘宝 + 野外点燃篝火柔和凿光！
       if (Ecology && curScene.ecology) {
         const glows = Ecology.getNightGlowPoints(curScene.ecology, nightF);
         for (let i = 0; i < glows.length; i++) {
           punchLight(glows[i].x, glows[i].y, glows[i].r, glows[i].alpha);
+        }
+        if (Ecology.getCampfireGlowPoints) {
+          const cfGlows = Ecology.getCampfireGlowPoints(curScene.ecology);
+          for (let i = 0; i < cfGlows.length; i++) {
+            punchLight(cfGlows[i].x, cfGlows[i].y, cfGlows[i].r * 1.12, cfGlows[i].alpha);
+          }
+        }
+        if (Ecology.getStoneLanternGlowPoints) {
+          const slGlows = Ecology.getStoneLanternGlowPoints(curScene.ecology);
+          for (let i = 0; i < slGlows.length; i++) {
+            punchLight(slGlows[i].x, slGlows[i].y, slGlows[i].r * 1.15, slGlows[i].alpha);
+          }
+        }
+        if (curScene.def.id === 'summit' && Ecology.getAuroraBlend && Ecology.getAuroraBlend() > 0.25) {
+          const ab = Ecology.getAuroraBlend();
+          punchLight(1910, 965, 220 * ab, 0.72 * ab);
+          punchLight(1910, 815, 210 * ab, 0.84 * ab);
         }
       }
       nctx.restore();
@@ -5277,6 +6077,46 @@ window.Changbai2D = window.Changbai2D || {};
           ctx.arc(st.u * viewW, st.v * viewH, st.r, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+      }
+
+      // ④ 幕天池「长白冬夜水彩极光奇观」（三座石灯齐明后于夜空优雅舒展流动的翡翠-青蓝-紫罗兰极光幕！）
+      if (curScene.def.id === 'summit' && Ecology && Ecology.getAuroraBlend && Ecology.getAuroraBlend() > 0.02) {
+        const ab = Ecology.getAuroraBlend() * Math.min(1, nightF * 1.25);
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const bands = [
+          { yBase: viewH * 0.13, amp: 24, freq: 0.0042, spd: 0.65, h: 125, c0: '76, 246, 202', c1: '92, 208, 255', a: 0.44 },
+          { yBase: viewH * 0.20, amp: 30, freq: 0.0034, spd: -0.48, h: 110, c0: '98, 226, 255', c1: '162, 132, 248', a: 0.36 },
+          { yBase: viewH * 0.08, amp: 18, freq: 0.0056, spd: 0.85, h: 92,  c0: '132, 255, 224', c1: '110, 216, 255', a: 0.32 }
+        ];
+        bands.forEach((bd, bi) => {
+          const steps = 28;
+          ctx.beginPath();
+          for (let s = 0; s <= steps; s++) {
+            const sx = (s / steps) * viewW;
+            const wy = bd.yBase
+              + Math.sin(sx * bd.freq + t * bd.spd + bi * 1.9) * bd.amp
+              + Math.cos(sx * bd.freq * 1.7 - t * bd.spd * 0.7) * (bd.amp * 0.42);
+            if (s === 0) ctx.moveTo(sx, wy); else ctx.lineTo(sx, wy);
+          }
+          for (let s = steps; s >= 0; s--) {
+            const sx = (s / steps) * viewW;
+            const wy = bd.yBase
+              + Math.sin(sx * bd.freq + t * bd.spd + bi * 1.9) * bd.amp
+              + Math.cos(sx * bd.freq * 1.7 - t * bd.spd * 0.7) * (bd.amp * 0.42)
+              - bd.h * (0.72 + 0.28 * Math.sin(sx * 0.006 + t * 0.5 + bi));
+            ctx.lineTo(sx, wy);
+          }
+          ctx.closePath();
+          const ag = ctx.createLinearGradient(0, bd.yBase + 16, 0, bd.yBase - bd.h);
+          ag.addColorStop(0.00, `rgba(${bd.c0}, 0)`);
+          ag.addColorStop(0.24, `rgba(${bd.c0}, ${(bd.a * ab).toFixed(3)})`);
+          ag.addColorStop(0.62, `rgba(${bd.c1}, ${(bd.a * 0.55 * ab).toFixed(3)})`);
+          ag.addColorStop(1.00, `rgba(${bd.c1}, 0)`);
+          ctx.fillStyle = ag;
+          ctx.fill();
+        });
         ctx.restore();
       }
     }
@@ -5319,6 +6159,13 @@ window.Changbai2D = window.Changbai2D || {};
       ctx.beginPath(); ctx.arc(vJoy.curX, vJoy.curY, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = 'rgba(255, 248, 224, 0.65)';
       ctx.beginPath(); ctx.arc(vJoy.curX - 5, vJoy.curY - 5, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    if (titleMode && introCinematic.mistAlpha > 0.005) {
+      ctx.save();
+      ctx.fillStyle = `rgba(242, 246, 252, ${introCinematic.mistAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, viewW, viewH);
       ctx.restore();
     }
 

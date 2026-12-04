@@ -1051,7 +1051,8 @@ window.Changbai2D = window.Changbai2D || {};
         { x: 3360, y: 1810, r: 120 },
         { x: 2145, y: 1215, r: 82  },
         { x: 1525, y: 2685, r: 82  },
-        { x: 915,  y: 1265, r: 88  }
+        { x: 915,  y: 1265, r: 88  },
+        { x: 2630, y: 2812, r: 105 }
       ];
       const nearRes = (x, y) => reserved.some(s => Math.hypot(x - s.x, y - s.y) < s.r);
 
@@ -2786,7 +2787,8 @@ window.Changbai2D = window.Changbai2D || {};
         { x: 1830, y: 600,  r: 115 },
         { x: 1755, y: 1095, r: 84  },
         { x: 2860, y: 1275, r: 84  },
-        { x: 3145, y: 935,  r: 84  }
+        { x: 3145, y: 935,  r: 84  },
+        { x: 2340, y: 1020, r: 96  }  // 观瀑东坡野外篝火石灶
       ];
       const nearRes = (x, y) => reserved.some(s => Math.hypot(x - s.x, y - s.y) < s.r);
 
@@ -3486,7 +3488,21 @@ window.Changbai2D = window.Changbai2D || {};
 
     // 隐秘火山黑砂浅滩冰水区（贴靠西崖内湾）
     const tianchiShore = { x: 1340, y: 1098, rx: 215, ry: 68 };
+    // 天池极光冰径与湖心秘礁几何参数（雪夜三石灯齐明后凝实通行！）
+    const auroraBridge = { x: 1910, halfW: 36, ySouth: 1142, yNorth: 842 };
+    const auroraIslet  = { x: 1910, y: 812, rx: 78, ry: 44 };
+
+    function isOnAuroraIce(x, y) {
+      if (!NS.Ecology || !NS.Ecology.isAuroraBridgeOpen || !NS.Ecology.isAuroraBridgeOpen()) return false;
+      const inBridge = Math.abs(x - auroraBridge.x) <= auroraBridge.halfW && y >= auroraBridge.yNorth && y <= auroraBridge.ySouth;
+      const ix = (x - auroraIslet.x) / auroraIslet.rx;
+      const iy = (y - auroraIslet.y) / auroraIslet.ry;
+      const inIslet = (ix * ix + iy * iy) <= 1.0;
+      return inBridge || inIslet;
+    }
+
     function isOnIce(x, y) {
+      if (isOnAuroraIce(x, y)) return true;
       const dx = (x - tianchiShore.x) / tianchiShore.rx;
       const dy = (y - tianchiShore.y) / tianchiShore.ry;
       return (dx * dx + dy * dy) < 1.0;
@@ -3531,6 +3547,7 @@ window.Changbai2D = window.Changbai2D || {};
     }
 
     function isWalkableGround(x, y) {
+      if (isOnAuroraIce(x, y)) return true;
       if (x < 210 || x > W - 210) return false;
       if (y < northRimY(x) + 18 || y > southCliffY(x) - 14) return false;
       if (isInRiverGorge(x, y, 0)) return false;
@@ -4353,6 +4370,9 @@ window.Changbai2D = window.Changbai2D || {};
         { x: 1910, y: 1178, r: 240 }, // 中央天池观景木栈台
         { x: 2615, y: 1316, r: 210 }, // 乘槎河源悬桥
         { x: 2295, y: 1295, r: 120 },
+        { x: 1715, y: 1228, r: 90  }, // 天池观景台西畔篝火石灶
+        { x: 1472, y: 1205, r: 85  }, // 西崖火山石灯笼
+        { x: 2365, y: 1265, r: 85  }, // 东崖火山石灯笼
         { x: 1180, y: 1575, r: 125 },
         { x: 2915, y: 1225, r: 125 },
         { x: 560,  y: 1695, r: 165 },
@@ -4424,6 +4444,8 @@ window.Changbai2D = window.Changbai2D || {};
       overlookDeck,
       prayerFlagSpans,
       overlookDeck,
+      auroraBridge,
+      auroraIslet,
       deckLanternPos: { x: 2050, y: 1126 },
       isOnIce,
       chengchaRiver,

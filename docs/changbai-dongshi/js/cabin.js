@@ -184,6 +184,19 @@ window.Changbai2D = window.Changbai2D || {};
     if (worldApi && worldApi.requestSave) worldApi.requestSave();
   }
 
+  // 野外篝火消耗 1 份指定山货（如白桦干柴 `birch_wood`），自动刷新底部背篓计数与存档
+  function consumeBagItemById(itemId) {
+    const idx = state.bag.findIndex(b => b && b.id === itemId);
+    if (idx < 0) return null;
+    const removed = state.bag.splice(idx, 1)[0];
+    if (state.boardUid === removed.uid) state.boardUid = null;
+    state.trayUids = state.trayUids.filter(u => u !== removed.uid);
+    renderToolDock();
+    if (state.cabinOpen) renderCabinBasket();
+    if (worldApi && worldApi.requestSave) worldApi.requestSave();
+    return removed;
+  }
+
   function setLadderLoaded(loaded, silent) {
     state.ladderLoaded = !!loaded;
     if (worldApi && worldApi.setSledHeavy) {
@@ -242,15 +255,100 @@ window.Changbai2D = window.Changbai2D || {};
       x: pPos.x + 42, y: pPos.y + 24, vx: 0, vy: 0,
       facing: 1, hopPhase: 0, stepAccum: 0, state: 'follow',
       barkCooldown: 0, pawTimer: 0, stuckTimer: 0,
-      lastCheckX: pPos.x + 42, lastCheckY: pPos.y + 24, rescueTimer: 0
+      lastCheckX: pPos.x + 42, lastCheckY: pPos.y + 24, rescueTimer: 0,
+      carryingColor: '', carryingHi: ''
     };
+    let fetchJob = null; // { spot, phase: 'toTarget'|'grab'|'returning', timer, onComplete }
     const rig = Actors.createDogRig(dog);
 
     const petObj = {
+      get x() { return dog.x; },
       get y() { return dog.y; },
+      isFetching() { return !!fetchJob; },
+      startFetch(spot, onComplete) {
+        if (!spot || fetchJob) return false;
+        fetchJob = { spot, phase: 'toTarget', timer: 0, onComplete };
+        dog.state = 'fetching';
+        dog.carryingColor = '';
+        dog.carryingHi = '';
+        rig.triggerBark();
+        Audio.playDogBark();
+        return true;
+      },
       update(dt, t, player, env) {
         dog.barkCooldown = Math.max(0, dog.barkCooldown - dt);
         if (dog.rescueTimer > 0) dog.rescueTimer = Math.max(0, dog.rescueTimer - dt);
+
+        // v3.4 大黄轻身涉险叼宝任务状态机（踏薄冰/跃险岩毫不压裂、叼宝飞奔回主人身边！）
+        if (fetchJob) {
+          const sp = fetchJob.spot;
+          if (fetchJob.phase === 'toTarget') {
+            const dx = sp.x - dog.x, dy = sp.y - dog.y;
+            const d = Math.hypot(dx, dy);
+            const spd = 315;
+            if (d > 14) {
+              dog.vx = (dx / d) * spd;
+              dog.vy = (dy / d) * spd;
+              dog.x += dog.vx * dt;
+              dog.y += dog.vy * dt;
+              dog.stepAccum += spd * dt;
+              if (dog.stepAccum >= 28) {
+                dog.stepAccum = 0;
+                worldApi.spawnSnowPuff(dog.x, dog.y);
+              }
+            } else {
+              dog.x = sp.x; dog.y = sp.y;
+              dog.vx = 0; dog.vy = 0;
+              fetchJob.phase = 'grab';
+              fetchJob.timer = 0.28;
+              sp.pickedUp = true;
+              dog.carryingColor = sp.gemColor || '#68e2bc';
+              dog.carryingHi = sp.gemHi || 'rgba(188, 255, 236, 0.90)';
+              if (Audio.playNightChime) Audio.playNightChime();
+              for (let k = 0; k < 5; k++) worldApi.spawnSnowPuff(sp.x + (Math.random() - 0.5) * 20, sp.y + (Math.random() - 0.5) * 10);
+            }
+            rig.update(dt, t, dog, { isDigging: false, targetX: sp.x, windX: env.windX });
+            return;
+          } else if (fetchJob.phase === 'grab') {
+            fetchJob.timer -= dt;
+            rig.update(dt, t, dog, { isDigging: true, targetX: sp.x, windX: env.windX });
+            if (fetchJob.timer <= 0) {
+              fetchJob.phase = 'returning';
+              rig.triggerBark();
+              Audio.playDogBark();
+            }
+            return;
+          } else if (fetchJob.phase === 'returning') {
+            const dx = player.x - dog.x, dy = (player.y + 12) - dog.y;
+            const d = Math.hypot(dx, dy);
+            const spd = 330;
+            if (d > 40) {
+              dog.vx = (dx / d) * spd;
+              dog.vy = (dy / d) * spd;
+              dog.x += dog.vx * dt;
+              dog.y += dog.vy * dt;
+              dog.stepAccum += spd * dt;
+              if (dog.stepAccum >= 28) {
+                dog.stepAccum = 0;
+                worldApi.spawnSnowPuff(dog.x, dog.y);
+              }
+              rig.update(dt, t, dog, { isDigging: false, targetX: player.x, windX: env.windX });
+              return;
+            }
+            // 成功把孤品交到主角手中！
+            const cbDone = fetchJob.onComplete;
+            fetchJob = null;
+            dog.state = 'follow';
+            dog.carryingColor = '';
+            dog.carryingHi = '';
+            dog.vx = 0; dog.vy = 0;
+            rig.triggerBark();
+            Audio.playDogBark();
+            if (typeof cbDone === 'function') cbDone();
+            rig.update(dt, t, dog, { isDigging: false, targetX: player.x, windX: env.windX });
+            return;
+          }
+        }
 
         const targetSpot = worldApi.findNearestUnharvestedSpot(player.x, player.y, 420);
         let dtx, dty;
@@ -316,6 +414,8 @@ window.Changbai2D = window.Changbai2D || {};
         rig.update(dt, t, dog, { isDigging: isDig, targetX: targetSpot ? targetSpot.x : player.x, windX: env.windX });
       },
       teleportNear(px, py) {
+        fetchJob = null;
+        dog.carryingColor = ''; dog.carryingHi = '';
         dog.x = px + 40; dog.y = py + 18;
         dog.vx = 0; dog.vy = 0;
         dog.stuckTimer = 0; dog.rescueTimer = 0;
@@ -965,6 +1065,29 @@ window.Changbai2D = window.Changbai2D || {};
     }
     if (has('obsidian')) {
       drawItemGraphic(ctx, 'obsidian', 506, 250, 0.80);
+    }
+    // 镇山终极孤品「天池冰魄雪莲」窗台琉璃雪莲盏！
+    if (j && j.hasRareItem && j.hasRareItem('tianchi_snow_lotus')) {
+      const lx = 468, ly = 248;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3.4);
+      ctx.save();
+      const lg = ctx.createRadialGradient(lx, ly - 4, 2, lx, ly - 4, 26 + pulse * 6);
+      lg.addColorStop(0, 'rgba(136, 252, 232, 0.82)');
+      lg.addColorStop(0.55, 'rgba(118, 224, 255, 0.34)');
+      lg.addColorStop(1, 'rgba(118, 224, 255, 0)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly - 4, 26 + pulse * 6, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(lx, ly);
+      // 多瓣冰晶琉璃雪莲花
+      [-0.55, 0.55, -0.25, 0.25, 0].forEach((rot, pi) => {
+        ctx.save(); ctx.rotate(rot);
+        ctx.fillStyle = pi === 4 ? '#f4ffff' : (pi >= 2 ? '#aef8ff' : '#72dcf6');
+        ctx.strokeStyle = '#2c5c78'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(0, -7, 4.2, 9.0, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      });
+      ctx.fillStyle = '#ffe988';
+      ctx.beginPath(); ctx.arc(0, -6, 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
 
     // 4) 窗台右下角：雪夜访客留下的「无字手绘寻宝线索笺」（可点击展开大图！）
@@ -2321,6 +2444,7 @@ window.Changbai2D = window.Changbai2D || {};
     setLadderLoaded,
     drinkHotTea,
     addItemsToBag,
+    consumeBagItemById,
     openCabin,
     closeCabin,
     showToast,

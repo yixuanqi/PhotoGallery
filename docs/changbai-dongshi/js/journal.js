@@ -142,11 +142,11 @@ window.Changbai2D = window.Changbai2D || {};
   // 2. 《拾冬手账》12 大类绘本图章词条（图主文辅，极简短标签，零长段落！）
   // =========================================================================
   const ENTRIES = [
-    { key: 'ginseng',     title: '老山参',   iconType: 'ginseng',  zones: ['①'],                cue: 'dig',   shortTip: '① 红松深谷 · 拨冻土拉红绳',     matchIds: ['ginseng_perfect', 'night_cinnabar_berry', 'night_crystal_moss', 'ice_cordyceps', 'ginseng_good', 'hare_ginseng_sprout', 'ginseng_broken'] },
+    { key: 'ginseng',     title: '老山参',   iconType: 'ginseng',  zones: ['①'],                cue: 'dig',   shortTip: '① 红松深谷 · 拨冻土拉红绳',     matchIds: ['tianchi_snow_lotus', 'ginseng_perfect', 'night_cinnabar_berry', 'night_crystal_moss', 'ice_cordyceps', 'ginseng_good', 'hare_ginseng_sprout', 'ginseng_broken'] },
     { key: 'chaga',       title: '桦树茸',   iconType: 'chaga',    zones: ['①'],                cue: 'climb', shortTip: '① 上阶白桦 · 架梯杠杆撬茸',     matchIds: ['chaga_perfect', 'chaga_cracked'] },
     { key: 'pinecone',    title: '红松塔',   iconType: 'pinecone', zones: ['①'],                cue: 'tap',   shortTip: '① 红松林梢 · 敲树干震落',       matchIds: ['pine_cone'] },
-    { key: 'jade',        title: '松花玉',   iconType: 'jade',     zones: ['①', '②', '③', '④'], cue: 'chip',  shortTip: '四幕岩冰 · 瀑雾虹光/顺水捞玉',   matchIds: ['tianchi_star_crystal', 'night_moon_jade', 'rainbow_songhua_jade', 'cave_cold_jade', 'tianchi_drift_jade', 'cliff_ice_jade', 'songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked'] },
-    { key: 'obsidian',    title: '黑曜岩',   iconType: 'obsidian', zones: ['③', '④'],           cue: 'wind',  shortTip: '③④ 风口 · 暴雪吹薄显露',        matchIds: ['night_volcanic_fluorite', 'rift_dragon_obsidian', 'obsidian_top', 'volcanic_obsidian', 'obsidian_cracked'] },
+    { key: 'jade',        title: '松花玉',   iconType: 'jade',     zones: ['①', '②', '③', '④'], cue: 'chip',  shortTip: '四幕岩冰 · 瀑雾虹光/顺水捞玉',   matchIds: ['tianchi_star_crystal', 'abyss_star_jade', 'ice_heart_jade', 'night_moon_jade', 'rainbow_songhua_jade', 'cave_cold_jade', 'tianchi_drift_jade', 'cliff_ice_jade', 'songhua_jade_top', 'songhua_jade', 'songhua_jade_cracked'] },
+    { key: 'obsidian',    title: '黑曜岩',   iconType: 'obsidian', zones: ['③', '④'],           cue: 'wind',  shortTip: '③④ 风口 · 暴雪吹薄显露',        matchIds: ['rift_ember_obsidian', 'night_volcanic_fluorite', 'rift_dragon_obsidian', 'obsidian_top', 'volcanic_obsidian', 'obsidian_cracked'] },
     { key: 'fish',        title: '冷水冰鱼', iconType: 'fish',     zones: ['①', '②'],           cue: 'fish',  shortTip: '①② 冻冰湾 · 凿窟观黑漂提竿',    matchIds: ['night_starlight_fish', 'river_jade_fish', 'lenok_fish', 'ice_dace'] },
     { key: 'sunken_jade', title: '湖底沉玉', iconType: 'jade',     zones: ['②'],                cue: 'fish',  shortTip: '② 冰封木船 · 船尾深湖偶获',     matchIds: ['sunken_lake_jade'] },
     { key: 'honey',       title: '椴树雪蜜', iconType: 'honey',    zones: ['①'],                cue: 'smoke', shortTip: '① 枯松树洞 · 扇烟熏蜂取脾',     matchIds: ['linden_snow_honey', 'wild_winter_honey', 'amber_pine_resin'] },
@@ -157,7 +157,7 @@ window.Changbai2D = window.Changbai2D || {};
   ];
 
   const QUALITY_RANK = {
-    tianchi_star_crystal: 3, night_volcanic_fluorite: 3, night_starlight_fish: 3, night_moon_jade: 3, night_cinnabar_berry: 3, night_crystal_moss: 3, ginseng_perfect: 3, chaga_perfect: 3, rainbow_songhua_jade: 3, cave_cold_jade: 3, rift_dragon_obsidian: 3, ice_cordyceps: 3, tianchi_drift_jade: 3, songhua_jade_top: 3, obsidian_top: 3,
+    tianchi_snow_lotus: 3, abyss_star_jade: 3, ice_heart_jade: 3, rift_ember_obsidian: 3, tianchi_star_crystal: 3, night_volcanic_fluorite: 3, night_starlight_fish: 3, night_moon_jade: 3, night_cinnabar_berry: 3, night_crystal_moss: 3, ginseng_perfect: 3, chaga_perfect: 3, rainbow_songhua_jade: 3, cave_cold_jade: 3, rift_dragon_obsidian: 3, ice_cordyceps: 3, tianchi_drift_jade: 3, songhua_jade_top: 3, obsidian_top: 3,
     sunken_lake_jade: 3, river_jade_fish: 3, linden_snow_honey: 3, winter_antler: 3,
     brass_pipe: 3, hot_spring_sulfur_top: 3,
     ginseng_good: 2, hare_ginseng_sprout: 2, cliff_ice_jade: 2, amber_pine_resin: 2, lenok_fish: 2, ancient_coins: 2, wild_winter_honey: 2,

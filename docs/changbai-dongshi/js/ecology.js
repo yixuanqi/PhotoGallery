@@ -13,6 +13,32 @@ window.Changbai2D = window.Changbai2D || {};
     lakeIceCave: false,       // ② 冰瀑西翼水帘隐秘冰窟 + 通往③幕暗道
     canyonEastBridge: false   // ③ 熔岩裂谷东翼原木便桥捷径
   };
+  // 四幕野外篝火点燃状态（0=未燃, 1=松枝小火, 2=白桦旺炭大火）
+  const litCampfires = {};
+
+  function getCampfireTier(id) { return litCampfires[id] || 0; }
+  function setCampfireTier(id, tier) { litCampfires[id] = tier ? Math.max(1, Math.min(2, tier)) : 0; }
+  function extinguishAllCampfires() {
+    Object.keys(litCampfires).forEach(k => { delete litCampfires[k]; });
+  }
+
+  // ④ 幕天池三座火山石灯笼永久点燃记录（跨存档保留，雪夜三灯齐明自动展开极光冰径！）
+  const litStoneLanterns = {};
+  let auroraBlend = 0;        // 0..1 极光与冰径展开进度
+  let auroraPlayedChord = false;
+
+  function isStoneLanternLit(id) { return !!litStoneLanterns[id]; }
+  function getLitStoneLanternCount() {
+    let c = 0;
+    ['summitLanternWest', 'summitLanternMid', 'summitLanternEast'].forEach(k => { if (litStoneLanterns[k]) c++; });
+    return c;
+  }
+  function setStoneLanternLit(id, val) {
+    if (val) litStoneLanterns[id] = 1;
+    else delete litStoneLanterns[id];
+  }
+  function getAuroraBlend() { return auroraBlend; }
+  function isAuroraBridgeOpen() { return auroraBlend >= 0.45; }
 
   function getUnlocks() { return unlocks; }
   function isUnlocked(key) { return !!unlocks[key]; }
@@ -26,7 +52,9 @@ window.Changbai2D = window.Changbai2D || {};
       valleyLadder: unlocks.valleyLadder ? 1 : 0,
       valleySanctuary: unlocks.valleySanctuary ? 1 : 0,
       lakeIceCave: unlocks.lakeIceCave ? 1 : 0,
-      canyonEastBridge: unlocks.canyonEastBridge ? 1 : 0
+      canyonEastBridge: unlocks.canyonEastBridge ? 1 : 0,
+      litCampfires: Object.assign({}, litCampfires),
+      litStoneLanterns: Object.assign({}, litStoneLanterns)
     };
   }
   function importState(data) {
@@ -35,12 +63,30 @@ window.Changbai2D = window.Changbai2D || {};
     unlocks.valleySanctuary = !!data.valleySanctuary;
     unlocks.lakeIceCave = !!data.lakeIceCave;
     unlocks.canyonEastBridge = !!data.canyonEastBridge;
+    extinguishAllCampfires();
+    if (data.litCampfires && typeof data.litCampfires === 'object') {
+      Object.keys(data.litCampfires).forEach(k => {
+        if (data.litCampfires[k]) litCampfires[k] = data.litCampfires[k] >= 2 ? 2 : 1;
+      });
+    }
+    Object.keys(litStoneLanterns).forEach(k => { delete litStoneLanterns[k]; });
+    if (data.litStoneLanterns && typeof data.litStoneLanterns === 'object') {
+      Object.keys(data.litStoneLanterns).forEach(k => {
+        if (data.litStoneLanterns[k]) litStoneLanterns[k] = 1;
+      });
+    }
+    auroraBlend = 0;
+    auroraPlayedChord = false;
   }
   function resetAll() {
     unlocks.valleyLadder = false;
     unlocks.valleySanctuary = false;
     unlocks.lakeIceCave = false;
     unlocks.canyonEastBridge = false;
+    extinguishAllCampfires();
+    Object.keys(litStoneLanterns).forEach(k => { delete litStoneLanterns[k]; });
+    auroraBlend = 0;
+    auroraPlayedChord = false;
   }
 
   // =========================================================================
@@ -53,6 +99,10 @@ window.Changbai2D = window.Changbai2D || {};
     const iceCaches = [];
     const sanctuaries = [];
     const shortcuts = [];
+    const campfires = [];
+    const stoneLanterns = [];
+    const dogFetchSpots = [];
+    let auroraLotus = null;
     const nightTreasures = [];
     const fxParticles = [];
     const flyRewards = [];
@@ -151,6 +201,12 @@ window.Changbai2D = window.Changbai2D || {};
         }
       );
 
+      // 野外篝火石灶（下阶地窨子暖坪：可燃白桦干柴取暖并烤火推演昼夜！）
+      campfires.push({
+        id: 'valleyCampfire', name: '地窨子前篝火灶',
+        x: 2630, y: 2812, emberTimer: 0
+      });
+
       // 可打通回环捷径：中段悬崖红绳木梯（从上阶踢落，打通上下两阶直线通行！）
       shortcuts.push({
         id: 'valleyLadder',
@@ -245,6 +301,30 @@ window.Changbai2D = window.Changbai2D || {};
         }
       );
 
+      // v3.4 大黄涉险叼宝点（② 幕冻湖极薄危险冰区中央，主角难踏、轻巧大黄可飞奔叼回！）
+      dogFetchSpots.push(
+        {
+          id: 'lakeDogFetchWest', kind: 'thinIce',
+          x: 1835, y: 1620, triggerDist: 260,
+          gemColor: '#66e6c4', gemHi: 'rgba(182, 255, 236, 0.92)',
+          pickedUp: false, harvested: false, fetching: false,
+          reward: { id: 'ice_heart_jade', name: '冰心古玉佩', category: 'stone', basePrice: 210, qualityLabel: '大黄涉险奇珍', iconType: 'jade' }
+        },
+        {
+          id: 'lakeDogFetchEast', kind: 'thinIce',
+          x: 2625, y: 1945, triggerDist: 260,
+          gemColor: '#76d8ff', gemHi: 'rgba(202, 246, 255, 0.92)',
+          pickedUp: false, harvested: false, fetching: false,
+          reward: { id: 'abyss_star_jade', name: '冰渊星纹松花玉', category: 'stone', basePrice: 215, qualityLabel: '大黄涉险奇珍', iconType: 'jade' }
+        }
+      );
+
+      // 野外篝火石灶（观瀑东坡雪坪：俯瞰冻湖与冰瀑，随时烤火等晴雪或雪夜！）
+      campfires.push({
+        id: 'lakeCampfire', name: '观瀑东坡篝火灶',
+        x: 2340, y: 1020, emberTimer: 0
+      });
+
       // 隐藏秘境 + 跨幕暗道：冰瀑西翼水帘隐秘冰窟（破冰后爆极品玉 + 永久直通 ③ 幕背风岩穴！）
       sanctuaries.push({
         id: 'lakeIceCave',
@@ -325,6 +405,23 @@ window.Changbai2D = window.Changbai2D || {};
         }
       );
 
+      // v3.4 大黄涉险叼宝点（③ 幕熔岩裂谷激流危岩，大黄可灵巧跃岩叼回！）
+      dogFetchSpots.push(
+        {
+          id: 'canyonDogFetchRift', kind: 'riftRock',
+          x: 1620, y: 1622, triggerDist: 235,
+          gemColor: '#8cb2ff', gemHi: 'rgba(208, 228, 255, 0.92)',
+          pickedUp: false, harvested: false, fetching: false,
+          reward: { id: 'rift_ember_obsidian', name: '裂谷炽纹黑曜珠', category: 'stone', basePrice: 205, qualityLabel: '大黄涉险奇珍', iconType: 'obsidian' }
+        }
+      );
+
+      // 野外篝火石灶（背风暖石岩穴内：白毛风绝佳避寒处，烤火守夜推演天色！）
+      campfires.push({
+        id: 'canyonCampfire', name: '岩穴避风篝火灶',
+        x: 1485, y: 1138, emberTimer: 0
+      });
+
       // 隐藏暗道返程入口（与 ② 幕水帘冰窟双向贯通：一旦 ② 幕破冰开启即在此显露温暖幽蓝暗道！）
       sanctuaries.push({
         id: 'canyonCaveReturn',
@@ -380,6 +477,26 @@ window.Changbai2D = window.Changbai2D || {};
         }
       );
 
+      // 野外篝火石灶（天池观景台西畔石坪：围炉赏天池星河昼夜流转！）
+      campfires.push({
+        id: 'summitCampfire', name: '天池雪坪篝火灶',
+        x: 1715, y: 1228, emberTimer: 0
+      });
+
+      // v3.4 ④ 幕天池「三座火山石灯笼」（雪夜全数点亮即召唤长白冬夜极光与湖心冰径！）
+      stoneLanterns.push(
+        { id: 'summitLanternWest', name: '西崖火山石灯', x: 1472, y: 1205 },
+        { id: 'summitLanternMid',  name: '观景台石灯',   x: 1836, y: 1138 },
+        { id: 'summitLanternEast', name: '东崖火山石灯', x: 2365, y: 1265 }
+      );
+      // 天池湖心秘礁终极镇山孤品「天池冰魄雪莲」
+      auroraLotus = {
+        id: 'summitSnowLotus',
+        x: 1910, y: 808,
+        harvested: false,
+        reward: { id: 'tianchi_snow_lotus', name: '天池冰魄雪莲', category: 'herb', basePrice: 320, qualityLabel: '天池镇山孤品', iconType: 'ginseng' }
+      };
+
       // 雪夜镇山荧光秘宝（天池星泪寒晶）
       nightTreasures.push(
         {
@@ -406,6 +523,10 @@ window.Changbai2D = window.Changbai2D || {};
       iceCaches,
       sanctuaries,
       shortcuts,
+      campfires,
+      stoneLanterns,
+      dogFetchSpots,
+      auroraLotus,
       nightTreasures,
       fxParticles,
       flyRewards
@@ -486,6 +607,71 @@ window.Changbai2D = window.Changbai2D || {};
     }
     for (let i = 0; i < eco.sanctuaries.length; i++) {
       if (eco.sanctuaries[i].shakeT > 0) eco.sanctuaries[i].shakeT = Math.max(0, eco.sanctuaries[i].shakeT - dt * 4.5);
+    }
+
+    // 3.22 ④ 幕天池雪夜三石灯极光奇观演化（雪夜且三灯齐明 -> 丝滑展开极光与极光冰径！）
+    if (eco.sceneId === 'summit') {
+      const allLit = getLitStoneLanternCount() >= 3;
+      const targetAurora = (allLit && nightFactor >= 0.35) ? 1.0 : 0.0;
+      const rate = targetAurora > auroraBlend ? 0.55 : 0.85;
+      auroraBlend += (targetAurora - auroraBlend) * Math.min(1, dt * rate * 2.2);
+      if (Math.abs(targetAurora - auroraBlend) < 0.005) auroraBlend = targetAurora;
+      if (auroraBlend > 0.35 && Math.random() < dt * 9) {
+        eco.fxParticles.push({
+          x: 1910 + (Math.random() - 0.5) * 120,
+          y: 800 + Math.random() * 310,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -20 - Math.random() * 24,
+          r: 2.0 + Math.random() * 1.8,
+          color: Math.random() < 0.5 ? '#88fce0' : '#bceeff',
+          isIce: false, age: 0, life: 0.78
+        });
+      }
+      if (!allLit || nightFactor < 0.25) auroraPlayedChord = false;
+    } else {
+      auroraBlend = Math.max(0, auroraBlend - dt * 1.5);
+    }
+
+    // 3.25 野外点燃篝火：持续飘升暖橙火星与袅袅轻烟
+    if (eco.stoneLanterns) {
+      const lanR = (env && env.hasWindLantern) ? 132 : 102;
+      for (let i = 0; i < eco.stoneLanterns.length; i++) {
+        const sl = eco.stoneLanterns[i];
+        if (!isStoneLanternLit(sl.id) && Math.hypot(player.x - sl.x, player.y - sl.y) < lanR) {
+          return igniteStoneLantern(eco, sl, hooks, env);
+        }
+      }
+    }
+    if (eco.dogFetchSpots) {
+      for (let i = 0; i < eco.dogFetchSpots.length; i++) {
+        const df = eco.dogFetchSpots[i];
+        if (!df.harvested && !df.fetching && Math.hypot(player.x - df.x, player.y - df.y) < df.triggerDist) {
+          return commandDogFetch(eco, df, hooks);
+        }
+      }
+    }
+
+    if (eco.campfires) {
+      for (let i = 0; i < eco.campfires.length; i++) {
+        const cf = eco.campfires[i];
+        const tier = getCampfireTier(cf.id);
+        if (tier <= 0) continue;
+        cf.emberTimer = (cf.emberTimer || 0) - dt;
+        if (cf.emberTimer <= 0) {
+          cf.emberTimer = tier >= 2 ? 0.085 : 0.14;
+          eco.fxParticles.push({
+            x: cf.x + (Math.random() - 0.5) * 18,
+            y: cf.y - 16 - Math.random() * 10,
+            vx: (Math.random() - 0.5) * 22,
+            vy: -38 - Math.random() * (tier >= 2 ? 42 : 26),
+            r: tier >= 2 ? (2.2 + Math.random() * 1.6) : (1.8 + Math.random() * 1.2),
+            color: Math.random() < 0.45 ? '#fff2a6' : '#ff9838',
+            isIce: false,
+            age: 0,
+            life: 0.65 + Math.random() * 0.45
+          });
+        }
+      }
     }
 
     // 3.3 大地图物理「提灯融冰晶穴」
@@ -992,6 +1178,15 @@ window.Changbai2D = window.Changbai2D || {};
       }
     }
 
+    if (eco.campfires) {
+      for (let i = 0; i < eco.campfires.length; i++) {
+        const cf = eco.campfires[i];
+        if (getCampfireTier(cf.id) === 0 && Math.hypot(player.x - cf.x, player.y - cf.y) < 106) {
+          return igniteCampfire(eco, cf, hooks);
+        }
+      }
+    }
+
     for (let i = 0; i < eco.shortcuts.length; i++) {
       const sc = eco.shortcuts[i];
       if (isUnlocked(sc.unlockKey)) continue;
@@ -1001,6 +1196,90 @@ window.Changbai2D = window.Changbai2D || {};
     }
 
     return false;
+  }
+
+  function igniteStoneLantern(eco, sl, hooks, env) {
+    if (!sl) return false;
+    if (isStoneLanternLit(sl.id)) return false;
+    const nightFactor = (env && typeof env.nightFactor === 'number') ? env.nightFactor : 0;
+    if (nightFactor < 0.35) {
+      if (NS.Gameplay) NS.Gameplay.showToast('须待雪夜提灯方能引燃天池石灯（可借观景台西畔篝火烤火入夜）');
+      return true;
+    }
+    setStoneLanternLit(sl.id, true);
+    const litN = getLitStoneLanternCount();
+    spawnBurst(eco, sl.x, sl.y - 34, '#8cf8e4', 18, false);
+    if (Audio && Audio.playLanternChime) Audio.playLanternChime(litN);
+    if (hooks && hooks.revealFog) hooks.revealFog(sl.x, sl.y, 260);
+    if (litN >= 3) {
+      auroraPlayedChord = true;
+      if (Audio && Audio.playAuroraChord) Audio.playAuroraChord();
+      if (hooks && hooks.revealFog) hooks.revealFog(1910, 820, 420);
+      if (NS.Gameplay) NS.Gameplay.showToast('三座石灯齐明！长白极光映亮天池，湖心秘礁冰径已开！');
+    } else if (NS.Gameplay) {
+      NS.Gameplay.showToast(`点亮「${sl.name}」(${litN}/3) · 三灯齐明将唤极光冰径`);
+    }
+    if (hooks && hooks.requestSave) hooks.requestSave();
+    return true;
+  }
+
+  function collectSnowLotus(eco, lotus, hooks) {
+    if (!lotus || lotus.harvested) return false;
+    lotus.harvested = true;
+    spawnBurst(eco, lotus.x, lotus.y - 12, '#a8fff2', 26, true);
+    if (Audio && Audio.playAuroraChord) Audio.playAuroraChord();
+    awardDirectItem(eco, lotus.x, lotus.y, lotus.reward, '摘得天池终极孤品：天池冰魄雪莲！', hooks);
+    return true;
+  }
+
+  function commandDogFetch(eco, spot, hooks) {
+    if (!spot || spot.harvested || spot.fetching) return false;
+    const activePet = (NS.PetSlot && NS.PetSlot.getActivePet) ? NS.PetSlot.getActivePet() : null;
+    if (!activePet || typeof activePet.startFetch !== 'function') {
+      if (NS.Gameplay) {
+        NS.Gameplay.showToast(spot.kind === 'thinIce'
+          ? '前方冰面极薄承不住人重，去木屋收养轻巧的「大黄」即可涉险叼回！'
+          : '裂谷暗流险峻难以下脚，收养「大黄」即可轻身跃岩叼回！');
+      }
+      return true;
+    }
+    if (activePet.isFetching && activePet.isFetching()) {
+      if (NS.Gameplay) NS.Gameplay.showToast('大黄正在涉险叼宝，稍候片刻！');
+      return true;
+    }
+    spot.fetching = true;
+    if (NS.Gameplay) NS.Gameplay.showToast('「大黄」纵身跃上险境，前去叼回秘宝！');
+    activePet.startFetch(spot, () => {
+      spot.fetching = false;
+      spot.harvested = true;
+      if (hooks && hooks.revealFog) hooks.revealFog(spot.x, spot.y, 210);
+      const pPos = (hooks && hooks.getPlayerPos) ? hooks.getPlayerPos() : { x: spot.x, y: spot.y };
+      spawnBurst(eco, pPos.x, pPos.y - 14, '#ffe896', 18, false);
+      awardDirectItem(eco, pPos.x, pPos.y, spot.reward, `大黄涉险叼回：${spot.reward.name}！`, hooks);
+    });
+    return true;
+  }
+
+  function igniteCampfire(eco, cf, hooks) {
+    if (!cf) return false;
+    const prevTier = getCampfireTier(cf.id);
+    if (prevTier > 0) return false;
+    let usedWood = null;
+    if (NS.Gameplay && NS.Gameplay.consumeBagItemById) {
+      usedWood = NS.Gameplay.consumeBagItemById('birch_wood');
+    }
+    const tier = usedWood ? 2 : 1;
+    setCampfireTier(cf.id, tier);
+    spawnBurst(eco, cf.x, cf.y - 14, tier >= 2 ? '#ffe58a' : '#ffb454', tier >= 2 ? 18 : 12, false);
+    if (Audio && Audio.playCampfireIgnite) Audio.playCampfireIgnite(tier >= 2);
+    if (hooks && hooks.revealFog) hooks.revealFog(cf.x, cf.y, 260);
+    if (NS.Gameplay) {
+      NS.Gameplay.showToast(usedWood
+        ? '添入白桦干柴 · 燃起旺炭篝火！（再按 E 可烤火切昼夜）'
+        : '拾松枝引燃野外篝火！（再按 E 可烤火切昼夜）');
+    }
+    if (hooks && hooks.requestSave) hooks.requestSave();
+    return true;
   }
 
   function collectNightTreasure(eco, nt, hooks) {
@@ -1023,6 +1302,53 @@ window.Changbai2D = window.Changbai2D || {};
         if (nt.harvested || nt.bloom < 0.48) continue;
         if (Math.hypot(player.x - nt.x, player.y - nt.y) < 102) {
           return { kind: 'ecoNightTreasure', ecoObj: nt, x: nt.x, y: nt.y - 44, groundX: nt.x, groundY: nt.y };
+        }
+      }
+    }
+
+    // 0.2) ④ 幕天池极光秘礁「天池冰魄雪莲」
+    if (eco.auroraLotus && !eco.auroraLotus.harvested && isAuroraBridgeOpen()) {
+      const lt = eco.auroraLotus;
+      if (Math.hypot(player.x - lt.x, player.y - lt.y) < 92) {
+        return { kind: 'ecoSnowLotus', ecoObj: lt, x: lt.x, y: lt.y - 46, groundX: lt.x, groundY: lt.y };
+      }
+    }
+
+    // 0.3) ④ 幕天池三座火山石灯笼（雪夜提灯引燃；防风马灯照射范围更宽！）
+    if (eco.stoneLanterns && eco.stoneLanterns.length > 0) {
+      const lanR = (env && env.hasWindLantern) ? 128 : 98;
+      for (let i = 0; i < eco.stoneLanterns.length; i++) {
+        const sl = eco.stoneLanterns[i];
+        if (isStoneLanternLit(sl.id)) continue;
+        if (Math.hypot(player.x - sl.x, player.y - sl.y) < lanR) {
+          return { kind: 'ecoStoneLantern', ecoObj: sl, x: sl.x, y: sl.y - 62, groundX: sl.x, groundY: sl.y };
+        }
+      }
+    }
+
+    // 0.4) ②③ 幕危冰/险岩「大黄涉险叼宝」（玩家站在安全冰缘即可呼唤大黄出击！）
+    if (eco.dogFetchSpots && eco.dogFetchSpots.length > 0) {
+      for (let i = 0; i < eco.dogFetchSpots.length; i++) {
+        const df = eco.dogFetchSpots[i];
+        if (df.harvested || df.fetching) continue;
+        if (Math.hypot(player.x - df.x, player.y - df.y) < df.triggerDist) {
+          return { kind: 'ecoDogFetch', ecoObj: df, x: df.x, y: df.y - 36, groundX: df.x, groundY: df.y };
+        }
+      }
+    }
+
+    // 0.5) 野外篝火石灶（未燃 -> 生火；已燃 -> 烤火推演昼夜！）
+    if (eco.campfires) {
+      for (let i = 0; i < eco.campfires.length; i++) {
+        const cf = eco.campfires[i];
+        if (Math.hypot(player.x - cf.x, player.y - cf.y) < 104) {
+          const lit = getCampfireTier(cf.id) > 0;
+          return {
+            kind: lit ? 'ecoCampfireRest' : 'ecoCampfireIgnite',
+            ecoObj: cf,
+            x: cf.x, y: cf.y - 52,
+            groundX: cf.x, groundY: cf.y
+          };
         }
       }
     }
@@ -1058,10 +1384,28 @@ window.Changbai2D = window.Changbai2D || {};
     return null;
   }
 
-  function triggerContextInteraction(eco, cp, player, hooks) {
+  function triggerContextInteraction(eco, cp, player, hooks, env) {
     if (!eco || !cp) return false;
+    if (cp.kind === 'ecoSnowLotus') {
+      return collectSnowLotus(eco, cp.ecoObj, hooks);
+    }
+    if (cp.kind === 'ecoStoneLantern') {
+      return igniteStoneLantern(eco, cp.ecoObj, hooks, env);
+    }
+    if (cp.kind === 'ecoDogFetch') {
+      return commandDogFetch(eco, cp.ecoObj, hooks);
+    }
     if (cp.kind === 'ecoNightTreasure') {
       return collectNightTreasure(eco, cp.ecoObj, hooks);
+    }
+    if (cp.kind === 'ecoCampfireIgnite') {
+      return igniteCampfire(eco, cp.ecoObj, hooks);
+    }
+    if (cp.kind === 'ecoCampfireRest') {
+      if (hooks && hooks.startCampfireTimeAdvance) {
+        return hooks.startCampfireTimeAdvance(cp.ecoObj, getCampfireTier(cp.ecoObj.id));
+      }
+      return false;
     }
     if (cp.kind === 'ecoSanctuaryBreak') {
       return strikeSanctuary(eco, cp.ecoObj, hooks);
@@ -1132,6 +1476,169 @@ window.Changbai2D = window.Changbai2D || {};
   function drawGroundFeatures(ctx, eco, t, visLeft, visTop, visRight, visBottom, nightFactor) {
     if (!eco) return;
     const nf = typeof nightFactor === 'number' ? nightFactor : 0;
+
+    // 4.8 ④ 幕天池「极光冰径 + 湖心秘礁」（雪夜三石灯齐明后从观景台向天池湖心逐段凝结！）
+    if (eco.sceneId === 'summit' && auroraBlend > 0.02) {
+      const ab = auroraBlend;
+      const bx = 1910, ySouth = 1142, yNorth = 842;
+      const curNorth = ySouth - (ySouth - yNorth) * Math.min(1, ab * 1.15);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ab * 1.15);
+
+      // 冰径外围翡翠-冰蓝水波光晕
+      const bgG = ctx.createLinearGradient(bx - 52, ySouth, bx + 52, yNorth);
+      bgG.addColorStop(0.0, 'rgba(92, 244, 212, 0.24)');
+      bgG.addColorStop(0.5, 'rgba(116, 224, 255, 0.34)');
+      bgG.addColorStop(1.0, 'rgba(164, 152, 255, 0.26)');
+      ctx.fillStyle = bgG;
+      ctx.beginPath();
+      ctx.roundRect(bx - 48, curNorth - 12, 96, (ySouth - curNorth) + 20, 26);
+      ctx.fill();
+
+      // 天然错落的 8 块手绘浮冰晶盘依次凝成有机极光冰径（告别机械叠砖块！）
+      const floeSpecs = [
+        { u: 0.04, ox: -2, rx: 38, ry: 17, rot: -0.05 },
+        { u: 0.17, ox:  6, rx: 34, ry: 16, rot:  0.08 },
+        { u: 0.31, ox: -5, rx: 36, ry: 18, rot: -0.07 },
+        { u: 0.45, ox:  4, rx: 33, ry: 16, rot:  0.06 },
+        { u: 0.59, ox: -4, rx: 37, ry: 17, rot: -0.08 },
+        { u: 0.72, ox:  5, rx: 34, ry: 16, rot:  0.05 },
+        { u: 0.85, ox: -3, rx: 36, ry: 18, rot: -0.04 },
+        { u: 0.96, ox:  2, rx: 40, ry: 18, rot:  0.03 }
+      ];
+      floeSpecs.forEach((fl, fi) => {
+        const sy = ySouth - 14 - fl.u * (ySouth - yNorth - 12);
+        if (sy < curNorth - 10) return;
+        const slAlpha = Math.max(0, Math.min(1, (ab * 1.28 - fl.u * 0.62) * 2.2));
+        if (slAlpha <= 0.02) return;
+        const shim = 0.5 + 0.5 * Math.sin(t * 2.6 - fl.u * 5.4);
+        const fx = bx + fl.ox;
+        ctx.save();
+        ctx.globalAlpha = slAlpha;
+        ctx.translate(fx, sy);
+        ctx.rotate(fl.rot);
+        // 冰盘水下厚底影
+        ctx.fillStyle = 'rgba(46, 134, 186, 0.72)';
+        ctx.beginPath(); ctx.ellipse(0, 4.5, fl.rx + 2, fl.ry, 0, 0, Math.PI * 2); ctx.fill();
+        // 冰盘晶蓝主体（不规则手绘微折多边形）
+        ctx.fillStyle = 'rgba(148, 232, 255, 0.82)';
+        ctx.strokeStyle = 'rgba(232, 255, 252, 0.85)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const bump = 0.90 + 0.16 * Math.sin(a * 3 + fi * 1.7);
+          const px = Math.cos(a) * fl.rx * bump;
+          const py = Math.sin(a) * fl.ry * bump;
+          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        // 冰盘内极光翡翠流光高光 + 细霜纹
+        ctx.fillStyle = `rgba(186, 255, 240, ${(0.30 + shim * 0.32).toFixed(3)})`;
+        ctx.beginPath(); ctx.ellipse(-5, -2, fl.rx * 0.48, fl.ry * 0.36, -0.08, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+
+      // 湖心「天池极光火山秘礁」（多棱有机玄武岩暗礁 + 波浪雪坪 + 环礁冰晶簇！）
+      if (ab > 0.28) {
+        const isA = Math.min(1, (ab - 0.28) / 0.45);
+        const ix = 1910, iy = 812;
+        ctx.save();
+        ctx.globalAlpha = isA;
+        // 礁石周遭柔光环
+        const ig = ctx.createRadialGradient(ix, iy, 14, ix, iy, 120);
+        ig.addColorStop(0.0, 'rgba(128, 252, 228, 0.52)');
+        ig.addColorStop(0.55, 'rgba(116, 214, 255, 0.22)');
+        ig.addColorStop(1.0, 'rgba(116, 214, 255, 0)');
+        ctx.fillStyle = ig;
+        ctx.beginPath(); ctx.ellipse(ix, iy, 120, 68, 0, 0, Math.PI * 2); ctx.fill();
+
+        const traceOrganicReef = (rx, ry, oy, phase) => {
+          ctx.beginPath();
+          for (let k = 0; k <= 24; k++) {
+            const a = (k / 24) * Math.PI * 2;
+            const rM = 0.90 + 0.12 * Math.sin(a * 3 + phase) + 0.06 * Math.cos(a * 5 - phase);
+            const px = ix + Math.cos(a) * rx * rM;
+            const py = iy + oy + Math.sin(a) * ry * rM;
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        };
+
+        // 湖水白浪轻拍礁脚
+        ctx.strokeStyle = 'rgba(210, 250, 255, 0.52)'; ctx.lineWidth = 2.0;
+        traceOrganicReef(90, 50, 6, 0.4); ctx.stroke();
+        // 玄武岩不规则暗礁底座 + 冰青雪坪
+        traceOrganicReef(84, 46, 5, 0.4);
+        ctx.fillStyle = '#36455d'; ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.fill(); ctx.stroke();
+        traceOrganicReef(75, 39, -1, 0.5);
+        ctx.fillStyle = '#d8f4ff'; ctx.strokeStyle = '#6db8df'; ctx.lineWidth = 1.8; ctx.fill(); ctx.stroke();
+        traceOrganicReef(56, 28, -4, 0.7);
+        ctx.fillStyle = '#f8fdff'; ctx.fill();
+
+        // 秘礁东西两侧不对称冰晶护簇
+        [[-58, -10, 18], [-46, -15, 12], [58, -8, 17], [47, -14, 11], [-42, 18, 13], [46, 16, 14]].forEach(([ox, oy, h], ci) => {
+          ctx.fillStyle = ci % 2 === 0 ? '#8ef2ff' : '#a6fce8';
+          ctx.strokeStyle = '#36688a'; ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(ix + ox - 5.5, iy + oy + 2);
+          ctx.lineTo(ix + ox, iy + oy - h);
+          ctx.lineTo(ix + ox + 5.5, iy + oy + 2);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // 4.9 ②③ 幕「大黄涉险叼宝」危冰浮片 / 裂谷激流危岩孤品
+    if (eco.dogFetchSpots && eco.dogFetchSpots.length > 0) {
+      for (let i = 0; i < eco.dogFetchSpots.length; i++) {
+        const df = eco.dogFetchSpots[i];
+        if (df.x + 80 < visLeft || df.x - 80 > visRight || df.y + 70 < visTop || df.y - 70 > visBottom) continue;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3.6 + i * 2.0);
+        ctx.save();
+        ctx.translate(df.x, df.y);
+
+        if (df.kind === 'thinIce') {
+          // 危冰中心小浮冰块 + 深蓝危险冰裂圈（直观传达“人不可踩、轻巧大黄可叼！”）
+          ctx.strokeStyle = 'rgba(226, 248, 255, 0.68)'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.ellipse(0, 0, 32, 18, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#c8edfc'; ctx.strokeStyle = '#4884ad'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.ellipse(0, 1, 20, 11, -0.08, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f4fbff';
+          ctx.beginPath(); ctx.ellipse(-2, -1, 14, 7, -0.08, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // 熔岩裂谷激流中的暗黑玄武岩孤礁 + 环礁白沫
+          ctx.strokeStyle = 'rgba(232, 250, 255, 0.72)'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.ellipse(0, 4, 28 + pulse * 3, 14 + pulse * 1.5, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#3e4a5e'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-22, 4); ctx.lineTo(-16, -12); ctx.lineTo(4, -16); ctx.lineTo(22, -6); ctx.lineTo(20, 6);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#eef6ff';
+          ctx.beginPath(); ctx.ellipse(-2, -11, 10, 4, -0.1, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 未被大黄叼起时：闪烁稀世孤品宝石 + 柔和星辉
+        if (!df.harvested && !df.pickedUp) {
+          const g = ctx.createRadialGradient(0, -8, 2, 0, -8, 24 + pulse * 6);
+          g.addColorStop(0.0, df.gemHi);
+          g.addColorStop(1.0, 'rgba(180, 248, 236, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, -8, 24 + pulse * 6, 0, Math.PI * 2); ctx.fill();
+
+          const bob = Math.sin(t * 4.0 + i) * 2.0;
+          ctx.fillStyle = df.gemColor; ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(0, -18 + bob); ctx.lineTo(8, -10 + bob); ctx.lineTo(5, -2 + bob); ctx.lineTo(-5, -2 + bob); ctx.lineTo(-8, -10 + bob);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(-2, -11 + bob, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
 
     // 5.0 雪夜荧光秘宝渲染（仅入夜后显现；提灯靠近时璀璨绽放！）
     if (nf >= 0.30 && eco.nightTreasures) {
@@ -1379,6 +1886,236 @@ window.Changbai2D = window.Changbai2D || {};
       }
       ctx.restore();
     }
+  }
+
+  function isNearLitCampfire(eco, px, py, radius = 175) {
+    if (!eco || !eco.campfires) return null;
+    for (let i = 0; i < eco.campfires.length; i++) {
+      const cf = eco.campfires[i];
+      const tier = getCampfireTier(cf.id);
+      if (tier <= 0) continue;
+      if (Math.hypot(px - cf.x, py - cf.y) < radius + (tier >= 2 ? 32 : 0)) {
+        return { campfire: cf, tier };
+      }
+    }
+    return null;
+  }
+
+  function getCampfireGlowPoints(eco) {
+    const out = [];
+    if (!eco || !eco.campfires) return out;
+    for (let i = 0; i < eco.campfires.length; i++) {
+      const cf = eco.campfires[i];
+      const tier = getCampfireTier(cf.id);
+      if (tier <= 0) continue;
+      out.push({ x: cf.x, y: cf.y - 10, r: tier >= 2 ? 235 : 175, alpha: tier >= 2 ? 0.94 : 0.84, tier });
+    }
+    return out;
+  }
+
+  function getStoneLanternGlowPoints(eco) {
+    const out = [];
+    if (!eco || !eco.stoneLanterns) return out;
+    for (let i = 0; i < eco.stoneLanterns.length; i++) {
+      const sl = eco.stoneLanterns[i];
+      if (!isStoneLanternLit(sl.id)) continue;
+      out.push({ x: sl.x, y: sl.y - 38, r: 195, alpha: 0.92 });
+    }
+    if (eco.auroraLotus && !eco.auroraLotus.harvested && auroraBlend > 0.35) {
+      out.push({ x: eco.auroraLotus.x, y: eco.auroraLotus.y - 10, r: 165, alpha: 0.90 });
+    }
+    return out;
+  }
+
+  // ④ 幕纯手绘「长白火山玄武岩石灯笼」（覆雪石笠 + 镂空灯室 + 点燃后冰青暖金灵火！）
+  function drawStoneLantern(ctx, sl, t) {
+    if (!sl) return;
+    const lit = isStoneLanternLit(sl.id);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4.2 + sl.x * 0.02);
+    ctx.save();
+    ctx.translate(sl.x, sl.y);
+
+    // 地面柔影
+    ctx.fillStyle = 'rgba(46, 68, 102, 0.28)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 六角玄武岩石座与石柱
+    ctx.fillStyle = '#475266'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.roundRect(-16, -9, 32, 12, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#536076';
+    ctx.beginPath(); ctx.roundRect(-7, -30, 14, 22, 3); ctx.fill(); ctx.stroke();
+
+    // 镂空灯室
+    ctx.fillStyle = '#434f64';
+    ctx.beginPath(); ctx.roundRect(-13, -48, 26, 20, 4); ctx.fill(); ctx.stroke();
+    if (lit) {
+      const lg = ctx.createRadialGradient(0, -38, 2, 0, -38, 36 + pulse * 8);
+      lg.addColorStop(0.0, 'rgba(148, 252, 232, 0.78)');
+      lg.addColorStop(0.5, 'rgba(255, 222, 134, 0.32)');
+      lg.addColorStop(1.0, 'rgba(130, 238, 255, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath(); ctx.arc(0, -38, 36 + pulse * 8, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#b4fff0';
+      ctx.beginPath(); ctx.roundRect(-8, -44, 16, 13, 3); ctx.fill();
+      ctx.fillStyle = '#fff9d4';
+      ctx.beginPath(); ctx.ellipse(0, -37, 4.2, 5.4 + pulse * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#242e40';
+      ctx.beginPath(); ctx.roundRect(-8, -44, 16, 13, 3); ctx.fill();
+    }
+
+    // 檐角飞翘的石灯顶笠 + 奶油雪顶
+    ctx.fillStyle = '#4c586e'; ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-22, -47); ctx.quadraticCurveTo(0, -64, 22, -47); ctx.lineTo(18, -44); ctx.lineTo(-18, -44);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fafdff';
+    ctx.beginPath();
+    ctx.moveTo(-18, -49); ctx.quadraticCurveTo(0, -63, 18, -49); ctx.quadraticCurveTo(0, -52, -18, -49);
+    ctx.closePath(); ctx.fill();
+    // 顶宝珠
+    ctx.fillStyle = lit ? '#8efae4' : '#647288'; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, -60, 4.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // ④ 幕湖心秘礁终极孤品「天池冰魄雪莲」实景绘制
+  function drawSnowLotus(ctx, lt, t) {
+    if (!lt || lt.harvested || auroraBlend < 0.35) return;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3.4);
+    const visA = Math.min(1, (auroraBlend - 0.35) / 0.45);
+    ctx.save();
+    ctx.globalAlpha = visA;
+    ctx.translate(lt.x, lt.y);
+
+    // 极光星辉光环
+    const lg = ctx.createRadialGradient(0, -10, 4, 0, -10, 46 + pulse * 10);
+    lg.addColorStop(0.0, 'rgba(170, 255, 240, 0.86)');
+    lg.addColorStop(0.45, 'rgba(116, 224, 255, 0.36)');
+    lg.addColorStop(1.0, 'rgba(164, 148, 255, 0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.arc(0, -10, 46 + pulse * 10, 0, Math.PI * 2); ctx.fill();
+
+    // 莲座翡翠冰叶
+    [[-14, 0, -0.35], [14, 0, 0.35], [0, 4, 0]].forEach(([ox, oy, rot]) => {
+      ctx.save(); ctx.translate(ox, oy); ctx.rotate(rot);
+      ctx.fillStyle = '#3ea89c'; ctx.strokeStyle = '#1e5258'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(0, 0, 12, 5.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+
+    // 7 瓣晶莹琉璃冰魄莲花
+    const lift = Math.sin(t * 2.6) * 2.2;
+    ctx.translate(0, -4 + lift);
+    [-0.78, 0.78, -0.46, 0.46, -0.20, 0.20, 0].forEach((rot, pi) => {
+      ctx.save();
+      ctx.rotate(rot);
+      ctx.fillStyle = pi === 6 ? '#ffffff' : (pi >= 4 ? '#d2ffff' : (pi >= 2 ? '#9af6ff' : '#6ed6f8'));
+      ctx.strokeStyle = '#2d6282'; ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.ellipse(0, -11, pi === 6 ? 5.6 : 5.0, pi === 6 ? 13.5 : 12.2, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+    // 暖金星辉莲芯
+    ctx.fillStyle = '#ffe982'; ctx.strokeStyle = '#b47824'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(0, -10, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 纯 Canvas 2D 手绘赛璐璐「野外火山石灶篝火」（支持未燃覆霜 / 松枝暖火 / 白桦旺炭大火）
+  function drawCampfire(ctx, cf, t) {
+    if (!cf) return;
+    const tier = getCampfireTier(cf.id);
+    ctx.save();
+    ctx.translate(cf.x, cf.y);
+
+    if (tier > 0) {
+      const meltR = tier >= 2 ? 48 : 38;
+      const mg = ctx.createRadialGradient(0, 2, 6, 0, 2, meltR);
+      mg.addColorStop(0.0, 'rgba(196, 134, 72, 0.34)');
+      mg.addColorStop(0.58, 'rgba(168, 128, 92, 0.16)');
+      mg.addColorStop(1.0, 'rgba(168, 128, 92, 0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.ellipse(0, 2, meltR, meltR * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(78, 108, 146, 0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 3, 30, 14, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = tier > 0 ? '#4e2f24' : '#586274';
+    ctx.beginPath(); ctx.ellipse(0, 0, 22, 11, 0, 0, Math.PI * 2); ctx.fill();
+
+    const backStones = [[-19, -4, 7.2, 5.0], [-8, -8, 7.8, 5.2], [7, -8, 7.6, 5.2], [19, -4, 7.0, 4.8]];
+    backStones.forEach(([sx, sy, rx, ry], idx) => {
+      ctx.fillStyle = idx % 2 === 0 ? '#5b677c' : '#4a5568';
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (tier === 0) {
+        ctx.fillStyle = '#f8fbff';
+        ctx.beginPath(); ctx.ellipse(sx, sy - 2.2, rx * 0.62, ry * 0.44, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+
+    [[-14, 3, 14, -7], [14, 3, -14, -7], [-11, -2, 12, 2]].forEach(([x0, y0, x1, y1], li) => {
+      ctx.strokeStyle = INK; ctx.lineWidth = 7.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = tier > 0 ? (li === 2 ? '#593320' : '#8c5332') : (li === 1 ? '#d8cfc0' : '#9c6640');
+      ctx.lineWidth = 3.8; ctx.stroke();
+    });
+
+    if (tier > 0) {
+      const fScale = tier >= 2 ? 1.24 : 0.92;
+      const sway1 = Math.sin(t * 11.2 + cf.x) * 3.2;
+      const sway2 = Math.cos(t * 14.5 + cf.y) * 2.4;
+      const hPulse = 1 + Math.sin(t * 16.0) * 0.08;
+
+      const fg = ctx.createRadialGradient(0, -10, 3, 0, -8, 42 * fScale);
+      fg.addColorStop(0.0, 'rgba(255, 206, 98, 0.56)');
+      fg.addColorStop(0.55, 'rgba(255, 132, 46, 0.22)');
+      fg.addColorStop(1.0, 'rgba(255, 132, 46, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(0, -10, 42 * fScale, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#ef6a2e'; ctx.strokeStyle = '#6c2614'; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-14 * fScale, 0);
+      ctx.quadraticCurveTo(-18 * fScale, -16 * fScale, sway1, -34 * fScale * hPulse);
+      ctx.quadraticCurveTo(18 * fScale, -16 * fScale, 14 * fScale, 0);
+      ctx.quadraticCurveTo(0, 5 * fScale, -14 * fScale, 0);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#ffbe3d';
+      ctx.beginPath();
+      ctx.moveTo(-9 * fScale, 0);
+      ctx.quadraticCurveTo(-11 * fScale, -12 * fScale, sway2 * 0.8, -24 * fScale * hPulse);
+      ctx.quadraticCurveTo(11 * fScale, -12 * fScale, 9 * fScale, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fff9d4';
+      ctx.beginPath(); ctx.ellipse(sway2 * 0.3, -6 * fScale, 4.8 * fScale, 7.2 * fScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const p = 0.5 + 0.5 * Math.sin(t * 2.8);
+      ctx.fillStyle = `rgba(255, 214, 138, ${(0.22 + p * 0.24).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(0, -10, 4 + p * 2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    [[-15, 5, 7.2, 4.8], [0, 8, 8.2, 5.0], [15, 5, 7.2, 4.8]].forEach(([sx, sy, rx, ry], idx) => {
+      ctx.fillStyle = idx === 1 ? '#647288' : '#525e72';
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (tier === 0) {
+        ctx.fillStyle = '#f8fbff';
+        ctx.beginPath(); ctx.ellipse(sx, sy - 2.0, rx * 0.58, ry * 0.40, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+
+    ctx.restore();
   }
 
   // 独立火山雪岩冰窟（standaloneGrotto）与 崖壁秘境洞口统一手绘渲染（自然扎根雪地，彻底告别平底贴图感！）
@@ -1708,7 +2445,19 @@ window.Changbai2D = window.Changbai2D || {};
     triggerContextInteraction,
     drawGroundFeatures,
     drawSanctuary,
+    drawCampfire,
+    drawStoneLantern,
+    drawSnowLotus,
     drawAnimal,
+    isStoneLanternLit,
+    getLitStoneLanternCount,
+    getAuroraBlend,
+    isAuroraBridgeOpen,
+    getStoneLanternGlowPoints,
+    getCampfireTier,
+    isNearLitCampfire,
+    getCampfireGlowPoints,
+    extinguishAllCampfires,
     drawForegroundFX,
     getNightGlowPoints,
     findNearestTarget

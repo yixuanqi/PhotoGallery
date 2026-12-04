@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 31,
+  "catalogVersion": 32,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-04",
@@ -1007,7 +1007,7 @@
         "icon": "❄️",
         "category": "online",
         "description": "走进长白山手绘雪林，观察风雪与积雪变化，追踪脚印、寻找山珍，在一场冬日寻宝旅程里留下自己的拾冬手账。",
-        "note": "V3.2.9：重绘瀑布溪与温泉溪入湖河口，修复水流被岸线截断的视觉断层；保留成长木屋与四阶段奖励。",
+        "note": "V3.5.1：新增7.2秒实时雪林过场与左下角无卡片菜单，标题、菜单项、字幕和跳过提示均去边框，背景保持实时场景。",
         "linkText": "↗ 开始冬日寻宝",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/changbai-dongshi/index.html",
         "palette": [
@@ -1025,7 +1025,7 @@
         ],
         "radius": 1.68
       },
-      "lastUpdated": "2026-12-01"
+      "lastUpdated": "2026-12-04"
     },
     {
       "id": "shanhaijing",

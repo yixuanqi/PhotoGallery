@@ -4,15 +4,43 @@ window.Changbai2D = window.Changbai2D || {};
   'use strict';
 
   let audioCtx = null;
+  let masterGain = null;
+  let mutedFlag = false;
+
+  function getMasterOut() {
+    if (!audioCtx) return null;
+    if (!masterGain) {
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = mutedFlag ? 0.0001 : 1.0;
+      masterGain.connect(audioCtx.destination);
+    }
+    return masterGain;
+  }
 
   function ensure() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
+      if (AC) {
+        audioCtx = new AC();
+        getMasterOut();
+      }
     }
     if (audioCtx && audioCtx.state === 'suspended') {
       audioCtx.resume();
     }
+  }
+
+  function setMuted(m) {
+    mutedFlag = !!m;
+    if (audioCtx && masterGain) {
+      const now = audioCtx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setTargetAtTime(mutedFlag ? 0.0001 : 1.0, now, 0.04);
+    }
+  }
+
+  function isMuted() {
+    return mutedFlag;
   }
 
   // 复用雪地/冰面随机微粒噪声生成辅助（彻底弃用生硬周期正弦调制，还原真实长白山踩雪咯吱与冰面清脆质感！）
@@ -32,7 +60,7 @@ window.Changbai2D = window.Changbai2D || {};
       gOsc.gain.setValueAtTime(0.0005, now);
       gOsc.gain.linearRampToValueAtTime(0.032, now + 0.003);
       gOsc.gain.exponentialRampToValueAtTime(0.0005, now + 0.030);
-      osc.connect(gOsc).connect(audioCtx.destination);
+      osc.connect(gOsc).connect(getMasterOut());
       osc.start(now); osc.stop(now + 0.034);
 
       const nLen = Math.floor(sr * 0.036);
@@ -48,7 +76,7 @@ window.Changbai2D = window.Changbai2D || {};
       const gN = audioCtx.createGain();
       gN.gain.setValueAtTime(0.042, now);
       gN.gain.exponentialRampToValueAtTime(0.0005, now + 0.036);
-      src.connect(bp).connect(gN).connect(audioCtx.destination);
+      src.connect(bp).connect(gN).connect(getMasterOut());
       src.start(now);
       return;
     }
@@ -64,7 +92,7 @@ window.Changbai2D = window.Changbai2D || {};
       g1.gain.setValueAtTime(0.0005, now);
       g1.gain.linearRampToValueAtTime(0.088, now + 0.005);
       g1.gain.exponentialRampToValueAtTime(0.0005, now + 0.078);
-      osc.connect(g1).connect(audioCtx.destination);
+      osc.connect(g1).connect(getMasterOut());
       osc.start(now); osc.stop(now + 0.085);
 
       const tap = audioCtx.createOscillator();
@@ -75,7 +103,7 @@ window.Changbai2D = window.Changbai2D || {};
       g2.gain.setValueAtTime(0.0005, now);
       g2.gain.linearRampToValueAtTime(0.032, now + 0.003);
       g2.gain.exponentialRampToValueAtTime(0.0005, now + 0.028);
-      tap.connect(g2).connect(audioCtx.destination);
+      tap.connect(g2).connect(getMasterOut());
       tap.start(now); tap.stop(now + 0.032);
       return;
     }
@@ -100,7 +128,7 @@ window.Changbai2D = window.Changbai2D || {};
       const gTap = audioCtx.createGain();
       gTap.gain.setValueAtTime(hasSpikes ? 0.062 : 0.056, now);
       gTap.gain.exponentialRampToValueAtTime(0.0005, now + 0.020);
-      tapSrc.connect(tapBp).connect(gTap).connect(audioCtx.destination);
+      tapSrc.connect(tapBp).connect(gTap).connect(getMasterOut());
       tapSrc.start(now);
 
       if (hasSpikes) {
@@ -122,7 +150,7 @@ window.Changbai2D = window.Changbai2D || {};
           const pk = idx === 0 ? 0.054 : (idx === 1 ? 0.044 : 0.032);
           g.gain.setValueAtTime(pk, now + off);
           g.gain.exponentialRampToValueAtTime(0.0005, now + off + 0.022);
-          src.connect(bp).connect(g).connect(audioCtx.destination);
+          src.connect(bp).connect(g).connect(getMasterOut());
           src.start(now + off);
         });
       } else {
@@ -142,7 +170,7 @@ window.Changbai2D = window.Changbai2D || {};
         const g = audioCtx.createGain();
         g.gain.setValueAtTime(0.028, now + 0.005);
         g.gain.exponentialRampToValueAtTime(0.0005, now + 0.060);
-        src.connect(bp).connect(g).connect(audioCtx.destination);
+        src.connect(bp).connect(g).connect(getMasterOut());
         src.start(now + 0.005);
       }
       return;
@@ -173,7 +201,7 @@ window.Changbai2D = window.Changbai2D || {};
     const thumpGain = isHeavy ? 0.13 : (isCrisp ? 0.045 : 0.075);
     gThump.gain.setValueAtTime(thumpGain, now);
     gThump.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-    thumpSrc.connect(thumpFlt).connect(gThump).connect(audioCtx.destination);
+    thumpSrc.connect(thumpFlt).connect(gThump).connect(getMasterOut());
     thumpSrc.start(now);
 
     // (b) 干爽东北粉雪 / 压实雪道两段式随机冰晶微粒咯吱声（主角音色）
@@ -205,7 +233,7 @@ window.Changbai2D = window.Changbai2D || {};
     gCrunch.gain.setValueAtTime(0.001, now);
     gCrunch.gain.linearRampToValueAtTime(isHeavy ? 0.082 : (isCrisp ? 0.064 : (isIceSnow ? 0.058 : 0.072)), now + 0.012);
     gCrunch.gain.exponentialRampToValueAtTime(0.0005, now + dur);
-    crunchSrc.connect(hp).connect(lp).connect(gCrunch).connect(audioCtx.destination);
+    crunchSrc.connect(hp).connect(lp).connect(gCrunch).connect(getMasterOut());
     crunchSrc.start(now);
 
     // (c) 薄雪覆冰 ('iceSnow')：薄粉雪声下叠加极轻干脆硬冰触底噪声（无电子音调）
@@ -222,7 +250,7 @@ window.Changbai2D = window.Changbai2D || {};
       const gTap = audioCtx.createGain();
       gTap.gain.setValueAtTime(0.036, now + 0.006);
       gTap.gain.exponentialRampToValueAtTime(0.0005, now + 0.022);
-      iSrc.connect(iBp).connect(gTap).connect(audioCtx.destination);
+      iSrc.connect(iBp).connect(gTap).connect(getMasterOut());
       iSrc.start(now + 0.006);
     }
   }
@@ -240,7 +268,7 @@ window.Changbai2D = window.Changbai2D || {};
     osc.frequency.exponentialRampToValueAtTime(resonance === 'ice' ? 180 : 54, now + 0.16);
     g1.gain.setValueAtTime(0.22, now);
     g1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    osc.connect(g1).connect(audioCtx.destination);
+    osc.connect(g1).connect(getMasterOut());
     osc.start(now);
     osc.stop(now + 0.2);
 
@@ -256,7 +284,7 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.001, st);
       g.gain.linearRampToValueAtTime(resonance === 'treasure' ? 0.052 : 0.028, st + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0008, st + (resonance === 'treasure' ? 0.68 : 0.30));
-      c.connect(g).connect(audioCtx.destination);
+      c.connect(g).connect(getMasterOut());
       c.start(st);
       c.stop(st + 0.72);
     });
@@ -275,7 +303,7 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.001, st);
       g.gain.linearRampToValueAtTime(0.065, st + 0.015);
       g.gain.exponentialRampToValueAtTime(0.001, st + 0.095);
-      osc.connect(g).connect(audioCtx.destination);
+      osc.connect(g).connect(getMasterOut());
       osc.start(st);
       osc.stop(st + 0.11);
     });
@@ -337,10 +365,10 @@ window.Changbai2D = window.Changbai2D || {};
     const wfGain = audioCtx.createGain();
     wfGain.gain.value = 0.0001;
 
-    src.connect(snowFilter).connect(snowGain).connect(audioCtx.destination);
-    src.connect(windFilter).connect(windGain).connect(audioCtx.destination);
-    src.connect(lowFilter).connect(lowGain).connect(audioCtx.destination);
-    src.connect(wfFilter).connect(wfGain).connect(audioCtx.destination);
+    src.connect(snowFilter).connect(snowGain).connect(getMasterOut());
+    src.connect(windFilter).connect(windGain).connect(getMasterOut());
+    src.connect(lowFilter).connect(lowGain).connect(getMasterOut());
+    src.connect(wfFilter).connect(wfGain).connect(getMasterOut());
     src.start();
 
     windNodes = { src, snowFilter, snowGain, windFilter, windGain, lowFilter, lowGain, wfFilter, wfGain };
@@ -440,7 +468,7 @@ window.Changbai2D = window.Changbai2D || {};
     gain.gain.linearRampToValueAtTime(vol, now + 0.04);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
-    src.connect(flt).connect(gain).connect(audioCtx.destination);
+    src.connect(flt).connect(gain).connect(getMasterOut());
     src.start(now);
   }
 
@@ -456,7 +484,7 @@ window.Changbai2D = window.Changbai2D || {};
     osc.frequency.exponentialRampToValueAtTime(52, now + 0.14);
     g.gain.setValueAtTime(0.26, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    osc.connect(g).connect(audioCtx.destination);
+    osc.connect(g).connect(getMasterOut());
     osc.start(now);
     osc.stop(now + 0.18);
 
@@ -467,7 +495,7 @@ window.Changbai2D = window.Changbai2D || {};
     const src = audioCtx.createBufferSource(); src.buffer = buf;
     const flt = audioCtx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 1450; flt.Q.value = 1.6;
     const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.14, now); ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(flt).connect(ng).connect(audioCtx.destination);
+    src.connect(flt).connect(ng).connect(getMasterOut());
     src.start(now);
   }
 
@@ -486,7 +514,7 @@ window.Changbai2D = window.Changbai2D || {};
     const src = audioCtx.createBufferSource(); src.buffer = buf;
     const flt = audioCtx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = (1200 + Math.random() * 320) * pitchScale; flt.Q.value = 1.4;
     const g = audioCtx.createGain(); g.gain.setValueAtTime(0.042, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(flt).connect(g).connect(audioCtx.destination);
+    src.connect(flt).connect(g).connect(getMasterOut());
     src.start(now);
   }
 
@@ -502,7 +530,7 @@ window.Changbai2D = window.Changbai2D || {};
     osc.frequency.exponentialRampToValueAtTime(140, now + 0.16);
     g.gain.setValueAtTime(0.09, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    osc.connect(g).connect(audioCtx.destination);
+    osc.connect(g).connect(getMasterOut());
     osc.start(now);
     osc.stop(now + 0.19);
   }
@@ -521,7 +549,7 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.001, st);
       g.gain.linearRampToValueAtTime(0.07, st + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0008, st + 0.34);
-      o.connect(g).connect(audioCtx.destination);
+      o.connect(g).connect(getMasterOut());
       o.start(st);
       o.stop(st + 0.36);
     });
@@ -541,7 +569,7 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.001, st);
       g.gain.linearRampToValueAtTime(0.06, st + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0008, st + 0.42);
-      o.connect(g).connect(audioCtx.destination);
+      o.connect(g).connect(getMasterOut());
       o.start(st);
       o.stop(st + 0.44);
     });
@@ -561,7 +589,7 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.001, st);
       g.gain.linearRampToValueAtTime(0.075, st + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0008, st + 0.45);
-      o.connect(g).connect(audioCtx.destination);
+      o.connect(g).connect(getMasterOut());
       o.start(st);
       o.stop(st + 0.48);
     });
@@ -579,7 +607,7 @@ window.Changbai2D = window.Changbai2D || {};
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(0.14 * strength, now + 0.012);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    osc.connect(g).connect(audioCtx.destination);
+    osc.connect(g).connect(getMasterOut());
     osc.start(now);
     osc.stop(now + 0.18);
 
@@ -596,7 +624,7 @@ window.Changbai2D = window.Changbai2D || {};
     ng.gain.setValueAtTime(0.001, now);
     ng.gain.linearRampToValueAtTime(0.08 * strength, now + 0.015);
     ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(flt).connect(ng).connect(audioCtx.destination);
+    src.connect(flt).connect(ng).connect(getMasterOut());
     src.start(now);
   }
 
@@ -622,7 +650,7 @@ window.Changbai2D = window.Changbai2D || {};
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(0.14 * strength, now + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(flt).connect(g).connect(audioCtx.destination);
+    src.connect(flt).connect(g).connect(getMasterOut());
     src.start(now);
 
     const osc = audioCtx.createOscillator();
@@ -633,7 +661,7 @@ window.Changbai2D = window.Changbai2D || {};
     og.gain.setValueAtTime(0.001, now);
     og.gain.linearRampToValueAtTime(0.07 * strength, now + 0.015);
     og.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-    osc.connect(og).connect(audioCtx.destination);
+    osc.connect(og).connect(getMasterOut());
     osc.start(now); osc.stop(now + 0.12);
   }
 
@@ -656,7 +684,7 @@ window.Changbai2D = window.Changbai2D || {};
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(0.075 * intensity, now + 0.05);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(flt).connect(g).connect(audioCtx.destination);
+    src.connect(flt).connect(g).connect(getMasterOut());
     src.start(now);
   }
 
@@ -673,7 +701,7 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.001, now);
       g.gain.linearRampToValueAtTime(amp, now + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0008, now + 0.34 - idx * 0.06);
-      osc.connect(g).connect(audioCtx.destination);
+      osc.connect(g).connect(getMasterOut());
       osc.start(now); osc.stop(now + 0.36);
     });
   }
@@ -693,7 +721,7 @@ window.Changbai2D = window.Changbai2D || {};
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(0.08, now + 0.015);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-    osc.connect(flt).connect(g).connect(audioCtx.destination);
+    osc.connect(flt).connect(g).connect(getMasterOut());
     osc.start(now); osc.stop(now + 0.12);
   }
 
@@ -721,7 +749,7 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.001, t0);
       g.gain.linearRampToValueAtTime((0.11 + intensity * 0.09) * (1 - c * 0.18), t0 + 0.004);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-      src.connect(flt).connect(g).connect(audioCtx.destination);
+      src.connect(flt).connect(g).connect(getMasterOut());
       src.start(t0);
     }
     // 冰下空腔低频闷响
@@ -733,7 +761,7 @@ window.Changbai2D = window.Changbai2D || {};
     og.gain.setValueAtTime(0.001, now);
     og.gain.linearRampToValueAtTime(0.08 * intensity, now + 0.01);
     og.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    osc.connect(og).connect(audioCtx.destination);
+    osc.connect(og).connect(getMasterOut());
     osc.start(now); osc.stop(now + 0.19);
   }
 
@@ -766,7 +794,7 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.0001, now + off);
       g.gain.linearRampToValueAtTime(0.055, now + off + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.095);
-      osc.connect(g).connect(audioCtx.destination);
+      osc.connect(g).connect(getMasterOut());
       osc.start(now + off);
       osc.stop(now + off + 0.10);
     });
@@ -785,7 +813,7 @@ window.Changbai2D = window.Changbai2D || {};
     g.gain.setValueAtTime(0.0001, now);
     g.gain.linearRampToValueAtTime(0.042, now + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
-    osc.connect(g).connect(audioCtx.destination);
+    osc.connect(g).connect(getMasterOut());
     osc.start(now);
     osc.stop(now + 0.09);
   }
@@ -803,9 +831,136 @@ window.Changbai2D = window.Changbai2D || {};
       g.gain.setValueAtTime(0.0001, now + idx * 0.055);
       g.gain.linearRampToValueAtTime(0.048 / (1 + idx * 0.25), now + idx * 0.055 + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.36);
-      osc.connect(g).connect(audioCtx.destination);
+      osc.connect(g).connect(getMasterOut());
       osc.start(now + idx * 0.055);
       osc.stop(now + idx * 0.055 + 0.38);
+    });
+  }
+
+
+  // 野外点篝火：干柴噼啪爆裂 + 温暖火苗呼地窜起
+  function playCampfireIgnite(isRichWood = false) {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const sr = audioCtx.sampleRate;
+    const dur = isRichWood ? 0.42 : 0.30;
+    const buf = audioCtx.createBuffer(1, Math.floor(sr * dur), sr);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const u = i / d.length;
+      const env = Math.sin(Math.min(1, u / 0.25) * Math.PI * 0.5) * Math.pow(1 - u, 1.35);
+      d[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(340, now);
+    bp.frequency.exponentialRampToValueAtTime(isRichWood ? 920 : 680, now + dur * 0.65);
+    bp.Q.value = 0.85;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(isRichWood ? 0.14 : 0.10, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    src.connect(bp).connect(g).connect(getMasterOut());
+    src.start(now);
+
+    [0.05, 0.14, 0.24].forEach((off, idx) => {
+      const cLen = Math.floor(sr * 0.022);
+      const cb = audioCtx.createBuffer(1, cLen, sr);
+      const cd = cb.getChannelData(0);
+      for (let i = 0; i < cLen; i++) cd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / cLen, 3.2);
+      const cs = audioCtx.createBufferSource(); cs.buffer = cb;
+      const hp = audioCtx.createBiquadFilter(); hp.type = 'bandpass';
+      hp.frequency.value = 2100 + idx * 540 + Math.random() * 350; hp.Q.value = 1.6;
+      const cg = audioCtx.createGain();
+      cg.gain.setValueAtTime(0.055, now + off);
+      cg.gain.exponentialRampToValueAtTime(0.0005, now + off + 0.022);
+      cs.connect(hp).connect(cg).connect(getMasterOut());
+      cs.start(now + off);
+    });
+  }
+
+  // 烤火推演昼夜时的悠扬暖弦过渡音（去往雪夜偏清冷五声、去往清晨偏明亮暖和弦）
+  function playTimeAdvanceChime(toNight = true) {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const notes = toNight ? [523.25, 440.0, 392.0, 659.25] : [392.0, 493.88, 587.33, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      const st = now + idx * 0.11;
+      osc.frequency.setValueAtTime(freq, st);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.046 / (1 + idx * 0.12), st + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.62);
+      osc.connect(g).connect(getMasterOut());
+      osc.start(st);
+      osc.stop(st + 0.66);
+    });
+  }
+
+
+  // ④ 幕火山石灯点燃清越钟磬声（第 1/2/3 盏逐阶升调！）
+  function playLanternChime(litCount = 1) {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const baseFreqs = [523.25, 659.25, 783.99];
+    const f0 = baseFreqs[Math.max(0, Math.min(2, litCount - 1))];
+    [f0, f0 * 1.5, f0 * 2.0].forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = idx === 0 ? 'sine' : 'triangle';
+      const st = now + idx * 0.045;
+      osc.frequency.setValueAtTime(freq, st);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.052 / (1 + idx * 0.45), st + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.85);
+      osc.connect(g).connect(getMasterOut());
+      osc.start(st);
+      osc.stop(st + 0.88);
+    });
+  }
+
+  // ④ 幕三灯齐明 · 长白冬夜极光展开空灵天籁和弦
+  function playAuroraChord() {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const chord = [261.63, 329.63, 392.00, 493.88, 587.33, 783.99, 1046.50];
+    chord.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      const st = now + idx * 0.085;
+      osc.frequency.setValueAtTime(freq, st);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.006, st + 1.4);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.036 / (1 + idx * 0.14), st + 0.22);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 2.15);
+      osc.connect(g).connect(getMasterOut());
+      osc.start(st);
+      osc.stop(st + 2.20);
+    });
+  }
+
+
+  // 开场过场 / 推门进山清越风铃五声引音
+  function playIntroChime() {
+    ensure();
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    const notes = [392.0, 440.0, 523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      const st = now + idx * 0.095;
+      osc.frequency.setValueAtTime(freq, st);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.036 / (1 + idx * 0.14), st + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.92);
+      osc.connect(g).connect(getMasterOut());
+      osc.start(st);
+      osc.stop(st + 0.96);
     });
   }
 
@@ -833,6 +988,13 @@ window.Changbai2D = window.Changbai2D || {};
     setWaterfallAudio,
     playBirdChirp,
     playIceMelt,
-    playNightChime
+    playNightChime,
+    playCampfireIgnite,
+    playTimeAdvanceChime,
+    playLanternChime,
+    playAuroraChord,
+    playIntroChime,
+    setMuted,
+    isMuted
   };
 })(window.Changbai2D);
