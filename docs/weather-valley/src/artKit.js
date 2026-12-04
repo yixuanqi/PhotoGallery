@@ -286,6 +286,30 @@
     return c;
   }
 
+  let _canvasFilterSupported = null;
+  /** 可靠检测当前 Canvas 2D 上下文是否真实生效 ctx.filter（规避旧版 iOS WKWebView 静默失效） */
+  function supportsCanvasFilter() {
+    if (_canvasFilterSupported !== null) return _canvasFilterSupported;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 8;
+      c.height = 8;
+      const ctx = c.getContext('2d');
+      if (!ctx || !('filter' in ctx)) {
+        _canvasFilterSupported = false;
+        return false;
+      }
+      ctx.filter = 'blur(2px)';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(3, 3, 2, 2);
+      const data = ctx.getImageData(0, 0, 8, 8).data;
+      _canvasFilterSupported = data[(3 * 8 + 1) * 4 + 3] > 0;
+    } catch (e) {
+      _canvasFilterSupported = false;
+    }
+    return _canvasFilterSupported;
+  }
+
   global.WeatherValley = global.WeatherValley || {};
   global.WeatherValley.ArtKit = {
     clamp,
@@ -302,5 +326,6 @@
     drawWetWashPath,
     drawInkLine,
     traceOrganicRidge,
+    supportsCanvasFilter,
   };
 })(window);

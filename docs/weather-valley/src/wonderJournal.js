@@ -302,7 +302,7 @@
     }
 
     /** 在屏幕顶部中央渲染无字水彩邮票盖章徽章 Toast（不挡景、零文字） */
-    renderToastScreen(ctx, viewW) {
+    renderToastScreen(ctx, viewW, safeInsets) {
       if (!this.activeToast) return;
       const ts = this.activeToast;
       const p = ts.timer / ts.duration;
@@ -316,8 +316,9 @@
       const stamp = this.stampCanvases[ts.id];
       if (!stamp) return;
 
+      const safeTop = safeInsets ? safeInsets.top : 0;
       const cx = viewW * 0.5;
-      const cy = 54 + (1 - enter) * -18;
+      const cy = 54 + safeTop + (1 - enter) * -18;
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -384,9 +385,34 @@
       ctx.clip();
 
       if (isLockedSketch) {
-        ctx.filter = 'grayscale(92%) opacity(0.38) contrast(0.85)';
+        // 纯像素级灰度+低对比淡化（零依赖 ctx.filter，PC 与新旧 iOS/Android 显示 100% 一致）
+        const tmp = document.createElement('canvas');
+        tmp.width = iw;
+        tmp.height = ih;
+        const tCtx = tmp.getContext('2d');
+        this.paintStampArtwork(tCtx, id, 0, 0, iw, ih);
+        try {
+          const img = tCtx.getImageData(0, 0, iw, ih);
+          const d = img.data;
+          for (let p = 0; p < d.length; p += 4) {
+            const lum = d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114;
+            const r = d[p] * 0.08 + lum * 0.92;
+            const g = d[p + 1] * 0.08 + lum * 0.92;
+            const b = d[p + 2] * 0.08 + lum * 0.92;
+            d[p] = Math.max(0, Math.min(255, (r - 128) * 0.85 + 128));
+            d[p + 1] = Math.max(0, Math.min(255, (g - 128) * 0.85 + 128));
+            d[p + 2] = Math.max(0, Math.min(255, (b - 128) * 0.85 + 128));
+            d[p + 3] = Math.round(d[p + 3] * 0.38);
+          }
+          tCtx.putImageData(img, 0, 0);
+          ctx.drawImage(tmp, ix, iy);
+        } catch (e) {
+          ctx.globalAlpha = 0.35;
+          ctx.drawImage(tmp, ix, iy);
+        }
+      } else {
+        this.paintStampArtwork(ctx, id, ix, iy, iw, ih);
       }
-      this.paintStampArtwork(ctx, id, ix, iy, iw, ih);
       ctx.restore();
 
       // 细暖棕内框线

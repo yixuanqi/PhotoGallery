@@ -26,9 +26,11 @@
       this.shutterFlash = 0;
       this.hudAlpha = 1.0; // v1.9.4 电影慢巡游时柔和淡隐画布内 HUD（繁荣花蕾与盖章提示）
       this._frameDt = 1 / 60;
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.dpr = this.getOptimalDpr();
       this.viewW = window.innerWidth;
       this.viewH = window.innerHeight;
+      this.safeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+      this._safeProbe = null;
 
       this.backdrop = new BackdropRenderer(sim, this.ctx);
       this.scenery = new SceneryRenderer(sim, this.backdrop);
@@ -55,10 +57,48 @@
       }
     }
 
+    getOptimalDpr() {
+      const rawDpr = window.devicePixelRatio || 1;
+      const isTouchMobile = !!(
+        window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches
+      );
+      return Math.min(rawDpr, isTouchMobile ? 1.5 : 2);
+    }
+
+    /** 实时读取 iPhone 灵动岛/刘海/Home Bar 安全区像素偏移（PC 端恒为 0） */
+    measureSafeInsets() {
+      try {
+        if (!this._safeProbe && document.body) {
+          const el = document.createElement('div');
+          el.setAttribute('aria-hidden', 'true');
+          el.style.cssText =
+            'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+            'padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);' +
+            'padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);';
+          document.body.appendChild(el);
+          this._safeProbe = el;
+        }
+        if (this._safeProbe) {
+          const cs = window.getComputedStyle(this._safeProbe);
+          this.safeInsets = {
+            top: parseFloat(cs.paddingTop) || 0,
+            right: parseFloat(cs.paddingRight) || 0,
+            bottom: parseFloat(cs.paddingBottom) || 0,
+            left: parseFloat(cs.paddingLeft) || 0,
+          };
+        }
+      } catch (e) {
+        this.safeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+      }
+      return this.safeInsets;
+    }
+
     resize() {
-      this.viewW = window.innerWidth;
-      this.viewH = window.innerHeight;
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vv = window.visualViewport;
+      this.viewW = vv && vv.width > 0 ? Math.round(vv.width) : window.innerWidth;
+      this.viewH = vv && vv.height > 0 ? Math.round(vv.height) : window.innerHeight;
+      this.dpr = this.getOptimalDpr();
+      this.measureSafeInsets();
       this.canvas.width = Math.round(this.viewW * this.dpr);
       this.canvas.height = Math.round(this.viewH * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -240,8 +280,8 @@
         if (this.hudAlpha > 0.01) {
           ctx.save();
           ctx.globalAlpha = this.hudAlpha;
-          if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx);
-          if (this.journal) this.journal.renderToastScreen(ctx, vw);
+          if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx, this.safeInsets, vh);
+          if (this.journal) this.journal.renderToastScreen(ctx, vw, this.safeInsets);
           ctx.restore();
         }
         if (this.introSequence) {

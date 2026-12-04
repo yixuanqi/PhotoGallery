@@ -422,6 +422,7 @@
   const input = {
     down: false,
     pointerId: null,
+    isTouch: false,
     mode: null, // 'pan' | 'sun' | 'moon' | 'cloud' | 'wind'
     target: null,
     offsetX: 0,
@@ -465,6 +466,7 @@
     }
     input.down = false;
     input.pointerId = null;
+    input.isTouch = false;
     input.mode = null;
     input.target = null;
   }
@@ -656,8 +658,10 @@
 
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    // 2 根或以上手指同时按住 -> 无缝进入双指捏合缩放 + 双指平移，立刻释放任何单指天气拖拽！
+    // 2 根或以上手指同时按住 -> 无缝进入双指捏合缩放 + 双指平移，立刻释放任何单指天气拖拽并清除双击缓存防误劈雷！
     if (activePointers.size >= 2) {
+      input.lastClickTime = 0;
+      input.lastClickCloudId = null;
       releaseSinglePointerAction();
       initPinchFromPointers();
       return;
@@ -668,9 +672,11 @@
     const wPos = camera.screenToWorld(sx, sy);
     const now = performance.now();
 
+    const isTouch = e.pointerType === 'touch';
     camera.stopInertia();
     input.down = true;
     input.pointerId = e.pointerId;
+    input.isTouch = isTouch;
     input.downScreenX = sx;
     input.downScreenY = sy;
     input.maxMoveDist = 0;
@@ -690,11 +696,12 @@
     }
 
     canvas.classList.add('grabbing');
-    const hit = sim.hitTestSky(wPos.x, wPos.y);
+    const hit = sim.hitTestSky(wPos.x, wPos.y, isTouch ? 1.32 : 1.0);
     if (hit && hit.type === 'cloud') {
       const c = hit.target;
-      // 双击浓云 -> 落雷（触控与鼠标均适配 360ms 窗口）
-      if (now - input.lastClickTime < 360 && input.lastClickCloudId === c.id) {
+      // 双击浓云 -> 落雷（PC 保持 360ms，触屏适度放宽至 400ms）
+      const dblWindow = isTouch ? 400 : 360;
+      if (now - input.lastClickTime < dblWindow && input.lastClickCloudId === c.id) {
         sim.triggerLightning(c);
         input.lastClickTime = 0;
         input.lastClickCloudId = null;
@@ -798,7 +805,12 @@
       c.y = Math.max(56, Math.min(480, wPos.y + input.offsetY));
       c.vx = dwx * 18;
       c.vy = dwy * 12;
-      if (dwy > 2.4) c.squeezing = true;
+      // PC 鼠标维持原灵敏度；触屏拖动合并云时需明确向下按压才触发挤雨，避免水平拖云误漏雨
+      if (input.isTouch) {
+        if (dwy > 3.6 && Math.abs(dwy) > Math.abs(dwx) * 1.15) c.squeezing = true;
+      } else if (dwy > 2.4) {
+        c.squeezing = true;
+      }
     } else if (input.mode === 'wind') {
       if (Math.hypot(dwx, dwy) > 2.8) {
         sim.addWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18, input.lastWorldX, input.lastWorldY);
@@ -831,17 +843,37 @@
     }
     if (e.pointerId === input.pointerId) {
       const elapsed = performance.now() - input.downTime;
-      if (input.mode === 'wind' && input.maxMoveDist < 11 && elapsed < 360) {
+      const tapMoveLimit = input.isTouch ? 16 : 11;
+      if (input.mode === 'wind' && input.maxMoveDist < tapMoveLimit && elapsed < 380) {
         const tapW = camera.screenToWorld(e.clientX, e.clientY);
-        if (
-          !villageLife.handleTap(tapW.x, tapW.y) &&
-          !seasonal.handleTap(tapW.x, tapW.y) &&
-          !alpine.handleTap(tapW.x, tapW.y) &&
-          !climate.handleTap(tapW.x, tapW.y) &&
-          !ecology.handleTap(tapW.x, tapW.y) &&
-          !finale.handleTap(tapW.x, tapW.y) &&
-          !westernOcean.handleTap(tapW.x, tapW.y)
-        ) {
+        const tryDirectActors = (wx, wy) => (
+          villageLife.handleTap(wx, wy) ||
+          seasonal.handleTap(wx, wy) ||
+          alpine.handleTap(wx, wy) ||
+          climate.handleTap(wx, wy) ||
+          ecology.handleTap(wx, wy) ||
+          finale.handleTap(wx, wy) ||
+          westernOcean.handleTap(wx, wy) ||
+          (nightAtmos.hitTestInteractive && nightAtmos.hitTestInteractive(wx, wy) ? nightAtmos.handleTap(wx, wy) : false)
+        );
+
+        let handled = tryDirectActors(tapW.x, tapW.y);
+        // 触屏粗指针容错：中心未命中时按指腹半径做 6 向轻量探测（约 1.45x 热区放大），仅针对实体小物件与地标，PC 端不执行
+        if (!handled && input.isTouch) {
+          const padR = Math.max(14, Math.min(28, 18 / Math.max(0.45, camera.zoom)));
+          const offsets = [
+            [padR, 0], [-padR, 0],
+            [padR * 0.5, padR * 0.86], [-padR * 0.5, padR * 0.86],
+            [padR * 0.5, -padR * 0.86], [-padR * 0.5, -padR * 0.86],
+          ];
+          for (let oi = 0; oi < offsets.length; oi++) {
+            if (tryDirectActors(tapW.x + offsets[oi][0], tapW.y + offsets[oi][1])) {
+              handled = true;
+              break;
+            }
+          }
+        }
+        if (!handled) {
           nightAtmos.handleTap(tapW.x, tapW.y);
         }
       }
@@ -1055,7 +1087,30 @@
     }
   });
 
-  window.addEventListener('resize', () => renderer.resize());
+  let lastIsLandscape = window.innerWidth >= window.innerHeight;
+  let orientTimer = null;
+  function handleViewportChange(isOrientationEvent = false) {
+    renderer.resize();
+    const curW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const curH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const nowLandscape = curW >= curH;
+    const flipped = nowLandscape !== lastIsLandscape;
+    lastIsLandscape = nowLandscape;
+    if ((flipped || isOrientationEvent) && !camera.cinematicMode) {
+      if (orientTimer) clearTimeout(orientTimer);
+      orientTimer = setTimeout(() => {
+        renderer.resize();
+        if (!introSequence.isBlockingGameplay()) {
+          camera.resetView(false);
+        }
+      }, 160);
+    }
+  }
+  window.addEventListener('resize', () => handleViewportChange(false));
+  window.addEventListener('orientationchange', () => handleViewportChange(true));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => renderer.resize());
+  }
   window.addEventListener('pagehide', () => {
     saveWorldState();
     savePrefs();
@@ -1092,10 +1147,14 @@
       }
     }
 
-    // 长按云朵 0.22s 自动像拧海绵一样挤雨（若云已完全化雾消散则平滑释放交互状态）
+    // 长按云朵自动挤雨：PC 保持 220ms；触屏端要求原地长按（位移 < 16px 且 >= 260ms）才挤雨，慢拖合并云不漏雨
     if (input.down && input.mode === 'cloud' && input.target) {
       if (!sim.clouds.includes(input.target)) {
         releaseSinglePointerAction();
+      } else if (input.isTouch) {
+        if (now - input.downTime > 260 && input.maxMoveDist < 16) {
+          input.target.squeezing = true;
+        }
       } else if (now - input.downTime > 220) {
         input.target.squeezing = true;
       }

@@ -919,11 +919,12 @@
     }
 
     /** 世界坐标命中检测（自适应每朵云独特的宽扁/高耸比例，小云团也有充足友好热区） */
-    hitTestSky(wx, wy) {
+    hitTestSky(wx, wy, hitScale = 1.0) {
+      const s = hitScale > 0 ? hitScale : 1.0;
       for (let i = this.clouds.length - 1; i >= 0; i--) {
         const c = this.clouds[i];
-        const hitRX = Math.max(46, c.radius * 1.38 * (c.aspectX || 1));
-        const hitRY = Math.max(34, c.radius * 0.94 * (c.aspectY || 1));
+        const hitRX = Math.max(46, c.radius * 1.38 * (c.aspectX || 1)) * s;
+        const hitRY = Math.max(34, c.radius * 0.94 * (c.aspectY || 1)) * s;
         const dx = (wx - c.x) / hitRX;
         const dy = (wy - c.y) / hitRY;
         if (dx * dx + dy * dy <= 1.0) {
@@ -932,12 +933,12 @@
       }
       if (!this.isNight) {
         const ds = Math.hypot(wx - this.sun.x, wy - this.sun.y);
-        if (ds <= this.sun.r * 1.65) {
+        if (ds <= this.sun.r * 1.65 * s) {
           return { type: 'sun', target: this.sun };
         }
       } else {
         const dm = Math.hypot(wx - this.moon.x, wy - this.moon.y);
-        if (dm <= this.moon.r * 1.75) {
+        if (dm <= this.moon.r * 1.75 * s) {
           return { type: 'moon', target: this.moon };
         }
       }

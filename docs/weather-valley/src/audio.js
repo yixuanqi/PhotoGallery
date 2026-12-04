@@ -111,9 +111,7 @@
 
     ensureInit() {
       if (this.initialized) {
-        if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
-        }
+        this.ensureRunning();
         return;
       }
 
@@ -347,6 +345,27 @@
       if (this.master && this.ctx) {
         this.master.gain.setTargetAtTime(this.muted ? 0 : 0.36, this.ctx.currentTime, 0.06);
       }
+    }
+
+    /** iOS / 移动端来电、控制中心或切后台后自动恢复 suspended / interrupted 音频上下文 */
+    ensureRunning() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    /** WebView 切后台自动挂起音频，避免后台持续发声 */
+    suspendForBackground() {
+      if (!this.initialized || !this.ctx) return;
+      if (this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    }
+
+    /** 返回前台自动恢复音频（兼容 iOS interrupted 与 suspended 状态） */
+    resumeFromBackground() {
+      this.ensureRunning();
     }
 
     setMusicEnabled(enabled) {

@@ -28,10 +28,12 @@
       this.cloudScratch.height = 340;
       this.cloudScratchCtx = this.cloudScratch.getContext('2d');
 
-      this.farMountainCache = document.createElement('canvas');
-      this.midMountainCache = document.createElement('canvas');
-      this.hillCache = document.createElement('canvas');
-      this.frontKnollCache = document.createElement('canvas');
+      // 移动端 GPU 纹理上限保护：将 4200×960 长卷离屏缓存横向切分为 3 块 1400×960（远低于 2048/4096 上限，带 32px 出血无缝拼接）
+      this.cacheTileWidth = 1400;
+      this.farMountainCache = [];
+      this.midMountainCache = [];
+      this.hillCache = [];
+      this.frontKnollCache = [];
       this.creekPts = [];
       this.estuaryMouth = { x: 598, y: 806 };
       this.solarHaloAlpha = 0;
@@ -145,8 +147,49 @@
 
     resize() {}
 
+    /** 通用无缝分块烘焙器：永不创建超过 1464px 宽的离屏画布，并通过 32px 左右出血保证 blur/曲线 0 接缝 */
+    bakeTiledLayer(drawFn, bleed = 32) {
+      const tileW = this.cacheTileWidth;
+      const h = this.h;
+      const count = Math.ceil(this.w / tileW);
+      const tiles = [];
+
+      const scratch = document.createElement('canvas');
+      scratch.width = tileW + bleed * 2;
+      scratch.height = h;
+      const sCtx = scratch.getContext('2d');
+
+      for (let i = 0; i < count; i++) {
+        const startX = i * tileW;
+        const curW = Math.min(tileW, this.w - startX);
+        sCtx.setTransform(1, 0, 0, 1, 0, 0);
+        sCtx.clearRect(0, 0, scratch.width, h);
+        sCtx.save();
+        sCtx.translate(bleed - startX, 0);
+        drawFn(sCtx);
+        sCtx.restore();
+
+        const tile = document.createElement('canvas');
+        tile.width = curW;
+        tile.height = h;
+        const tCtx = tile.getContext('2d');
+        tCtx.drawImage(scratch, bleed, 0, curW, h, 0, 0, curW, h);
+        tiles.push({ canvas: tile, x: startX, w: curW });
+      }
+      scratch.width = 1;
+      scratch.height = 1;
+      return tiles;
+    }
+
+    drawTiledLayer(ctx, tiles) {
+      if (!tiles) return;
+      for (let i = 0; i < tiles.length; i++) {
+        ctx.drawImage(tiles[i].canvas, tiles[i].x, 0);
+      }
+    }
+
     bakeAllCaches() {
-      this.bakeMountainLayer(this.farMountainCache, {
+      this.farMountainCache = this.bakeMountainLayer({
         seed: 2.3,
         topY: 280,
         noiseFreq: 7.5,
@@ -163,7 +206,7 @@
         },
       });
 
-      this.bakeMountainLayer(this.midMountainCache, {
+      this.midMountainCache = this.bakeMountainLayer({
         seed: 8.7,
         topY: 340,
         noiseFreq: 7.4,
@@ -183,13 +226,9 @@
       this.bakeLayeredHills();
     }
 
-    bakeMountainLayer(canvas, cfg) {
+    bakeMountainLayer(cfg) {
       const w = this.w;
       const h = this.h;
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, w, h);
 
       const pts = [];
       const steps = 110;
@@ -200,60 +239,62 @@
         pts.push({ x, y });
       }
 
-      const grad = ctx.createLinearGradient(0, cfg.topY, 0, h * 0.84);
-      grad.addColorStop(0, cfg.topColor);
-      grad.addColorStop(0.62, cfg.midColor);
-      grad.addColorStop(1, cfg.botColor);
+      return this.bakeTiledLayer((ctx) => {
+        const grad = ctx.createLinearGradient(0, cfg.topY, 0, h * 0.84);
+        grad.addColorStop(0, cfg.topColor);
+        grad.addColorStop(0.62, cfg.midColor);
+        grad.addColorStop(1, cfg.botColor);
 
-      Art.drawWetWashPath(
-        ctx,
-        (c) => {
-          c.moveTo(0, h + 20);
-          Art.traceOrganicRidge(c, pts, false);
-          c.lineTo(w, h + 20);
-          c.closePath();
-        },
-        grad,
-        cfg.wetEdge,
-        1.5
-      );
+        Art.drawWetWashPath(
+          ctx,
+          (c) => {
+            c.moveTo(0, h + 20);
+            Art.traceOrganicRidge(c, pts, false);
+            c.lineTo(w, h + 20);
+            c.closePath();
+          },
+          grad,
+          cfg.wetEdge,
+          1.5
+        );
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(0, h + 20);
-      Art.traceOrganicRidge(ctx, pts, false);
-      ctx.lineTo(w, h + 20);
-      ctx.closePath();
-      ctx.clip();
-
-      for (let i = 4; i < pts.length - 4; i += 6) {
-        const slope = pts[i + 3].y - pts[i - 3].y;
-        if (Math.abs(slope) < 4) continue;
-        const cx = pts[i].x;
-        const cy = pts[i].y + 42;
-        const rx = 110;
-        const ry = 85;
-        const sg = ctx.createRadialGradient(cx, cy, 8, cx, cy, rx);
-        if (slope > 0) {
-          sg.addColorStop(0, 'rgba(72, 102, 134, 0.16)');
-          sg.addColorStop(1, 'rgba(72, 102, 134, 0)');
-        } else {
-          sg.addColorStop(0, 'rgba(248, 246, 232, 0.16)');
-          sg.addColorStop(1, 'rgba(248, 246, 232, 0)');
-        }
-        ctx.fillStyle = sg;
+        ctx.save();
         ctx.beginPath();
-        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
+        ctx.moveTo(0, h + 20);
+        Art.traceOrganicRidge(ctx, pts, false);
+        ctx.lineTo(w, h + 20);
+        ctx.closePath();
+        ctx.clip();
 
-      const mist = ctx.createLinearGradient(0, h * 0.54, 0, h * 0.78);
-      mist.addColorStop(0, 'rgba(250, 248, 238, 0)');
-      mist.addColorStop(0.52, `rgba(250, 248, 238, ${cfg.mistAlpha})`);
-      mist.addColorStop(1, 'rgba(250, 248, 238, 0)');
-      ctx.fillStyle = mist;
-      ctx.fillRect(0, h * 0.54, w, h * 0.24);
+        for (let i = 4; i < pts.length - 4; i += 6) {
+          const slope = pts[i + 3].y - pts[i - 3].y;
+          if (Math.abs(slope) < 4) continue;
+          const cx = pts[i].x;
+          const cy = pts[i].y + 42;
+          const rx = 110;
+          const ry = 85;
+          const sg = ctx.createRadialGradient(cx, cy, 8, cx, cy, rx);
+          if (slope > 0) {
+            sg.addColorStop(0, 'rgba(72, 102, 134, 0.16)');
+            sg.addColorStop(1, 'rgba(72, 102, 134, 0)');
+          } else {
+            sg.addColorStop(0, 'rgba(248, 246, 232, 0.16)');
+            sg.addColorStop(1, 'rgba(248, 246, 232, 0)');
+          }
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        const mist = ctx.createLinearGradient(0, h * 0.54, 0, h * 0.78);
+        mist.addColorStop(0, 'rgba(250, 248, 238, 0)');
+        mist.addColorStop(0.52, `rgba(250, 248, 238, ${cfg.mistAlpha})`);
+        mist.addColorStop(1, 'rgba(250, 248, 238, 0)');
+        ctx.fillStyle = mist;
+        ctx.fillRect(0, h * 0.54, w, h * 0.24);
+      }, 12);
     }
 
     /**
@@ -265,13 +306,9 @@
       const h = this.h;
       const seaY = this.sim.getBaseSeaY();
       const lm = this.sim.config.landmarks;
+      const hasFilter = Art.supportsCanvasFilter();
 
-      this.hillCache.width = w;
-      this.hillCache.height = h;
-      const ctx = this.hillCache.getContext('2d');
-      ctx.clearRect(0, 0, w, h);
-
-      // 预烘焙过渡用水彩笔触图章
+      // 预烘焙过渡用水彩笔触图章（全分块共享，仅生成一次）
       const sandDryDab = Art.createWatercolorDabStamp([239, 224, 186], 2.7, 0.12);
       const sandWetDab = Art.createWatercolorDabStamp([196, 171, 128], 6.1, 0.14);
       const oliveBlendDab = Art.createWatercolorDabStamp([168, 186, 110], 9.3, 0.14);
@@ -280,7 +317,7 @@
       const grassDeepDab = Art.createWatercolorDabStamp([68, 122, 82], 19.9, 0.16);
       const creekWaterDab = Art.createWatercolorDabStamp([86, 182, 198], 23.1, 0.10);
 
-      // ---- A) 有机湾弧沙滩（严格沿 getShorelineX 贴合浪线，左湿右干，含水彩沙粒笔触） ----
+      // 预计算跨分块共享的岸线、坡脊与溪流几何
       const shorePts = [];
       for (let y = seaY - 2; y <= h + 24; y += 10) {
         shorePts.push({ x: this.getShorelineX(y), y });
@@ -289,7 +326,35 @@
       for (let x = 626; x <= 900; x += 14) {
         beachTopPts.push({ x, y: this.sim.getGroundY(x) });
       }
+      const mainPts = [];
+      for (let x = 716; x <= w + 10; x += 12) {
+        const cx = Math.min(w, x);
+        const y = this.sim.getGroundY(cx) + (fbm2D(cx * 0.012, 2.3, 2) - 0.5) * 3.2;
+        mainPts.push({ x: cx, y });
+      }
+      const grassEdgePts = [];
+      for (let y = mainPts[0].y; y <= h + 24; y += 12) {
+        grassEdgePts.push({ x: this.getGrassEdgeX(y), y });
+      }
+      const bridgeBaseY = this.sim.getGroundY(lm.bridgeX);
+      const creekPts = [
+        { x: lm.bridgeX + 26, y: this.sim.getGroundY(lm.bridgeX + 26) + 2 },
+        { x: lm.bridgeX + 12, y: bridgeBaseY + 10 },
+        { x: lm.bridgeX,      y: bridgeBaseY + 24 },
+        { x: lm.bridgeX - 54, y: bridgeBaseY + 52 },
+        { x: 830,             y: 774 },
+        { x: 725,             y: 786 },
+        { x: 648,             y: 798 },
+        { x: 586,             y: 808 },
+      ];
+      this.creekPts = creekPts;
+      this.estuaryMouth = { x: 598, y: 806 };
+      this.creekWaterDab = creekWaterDab;
+      this.beachTopPts = beachTopPts.filter((p) => p.x <= 716);
+      this.mainPts = mainPts;
 
+      this.hillCache = this.bakeTiledLayer((ctx) => {
+      // ---- A) 有机湾弧沙滩（严格沿 getShorelineX 贴合浪线，左湿右干，含水彩沙粒笔触） ----
       ctx.save();
       ctx.beginPath();
       // 从海底微向左延展 28px 做水下浅沙渐变底，再顺着坡脊向右
@@ -332,18 +397,6 @@
       ctx.restore();
 
       // ---- B) 主体山谷草坡（有机草缘） ----
-      const mainPts = [];
-      for (let x = 716; x <= w + 10; x += 12) {
-        const cx = Math.min(w, x);
-        const y = this.sim.getGroundY(cx) + (fbm2D(cx * 0.012, 2.3, 2) - 0.5) * 3.2;
-        mainPts.push({ x: cx, y });
-      }
-
-      const grassEdgePts = [];
-      for (let y = mainPts[0].y; y <= h + 24; y += 12) {
-        grassEdgePts.push({ x: this.getGrassEdgeX(y), y });
-      }
-
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(grassEdgePts[grassEdgePts.length - 1].x, h + 24);
@@ -422,41 +475,58 @@
         ctx.closePath();
       };
 
-      // 2) 清透湿画法草→岩大笔触层叠过渡（3 层渐进羽化水彩底染，清润蓝绿过渡到清透青岚岩灰，彻底告别脏污迷彩斑点！）
+      // 2) 清透湿画法草→岩大笔触层叠过渡（3 层渐进羽化水彩底染；不支持 ctx.filter 的旧版 iOS 自动走多遍柔边羽化）
       ctx.save();
-      ctx.filter = 'blur(26px)';
-      // 2a) 过渡带清新亚高山青松绿水彩底（桥梁色：避免绿草直接叠在死灰上变脏）
-      traceAlpineMask(-115);
       const sageBridgeGrad = ctx.createLinearGradient(2580, 420, 3260, h);
       sageBridgeGrad.addColorStop(0, 'rgba(132, 168, 134, 0.44)');
       sageBridgeGrad.addColorStop(0.55, 'rgba(104, 146, 132, 0.40)');
       sageBridgeGrad.addColorStop(1, 'rgba(72, 114, 118, 0.36)');
-      ctx.fillStyle = sageBridgeGrad;
-      ctx.fill();
 
-      // 2b) 中层浅青岚花岗岩湿画晕染
-      traceAlpineMask(-20);
       const rockSoftGrad = ctx.createLinearGradient(2800, 220, 3960, h);
       rockSoftGrad.addColorStop(0, 'rgba(196, 208, 220, 0.68)');
       rockSoftGrad.addColorStop(0.48, 'rgba(150, 168, 188, 0.72)');
       rockSoftGrad.addColorStop(1, 'rgba(102, 122, 148, 0.78)');
-      ctx.fillStyle = rockSoftGrad;
-      ctx.fill();
 
-      // 2c) 东侧高寒主体清透青灰花岗岩（明亮洁净的冷青灰蓝调，绝不发褐发脏）
-      traceAlpineMask(78);
       const alpineBodyGrad = ctx.createLinearGradient(3100, 190, 4120, h);
       alpineBodyGrad.addColorStop(0, '#cad6e2');
       alpineBodyGrad.addColorStop(0.32, '#a7b8cb');
       alpineBodyGrad.addColorStop(0.68, '#8397b2');
       alpineBodyGrad.addColorStop(1, '#617694');
-      ctx.fillStyle = alpineBodyGrad;
-      ctx.fill();
+
+      if (hasFilter) {
+        ctx.filter = 'blur(26px)';
+        traceAlpineMask(-115);
+        ctx.fillStyle = sageBridgeGrad;
+        ctx.fill();
+
+        traceAlpineMask(-20);
+        ctx.fillStyle = rockSoftGrad;
+        ctx.fill();
+
+        traceAlpineMask(78);
+        ctx.fillStyle = alpineBodyGrad;
+        ctx.fill();
+      } else {
+        const featherShifts = [-26, -12, 4, 20];
+        const drawFeatheredMask = (baseShift, style) => {
+          ctx.fillStyle = style;
+          for (let fi = 0; fi < featherShifts.length; fi++) {
+            ctx.globalAlpha = fi === featherShifts.length - 1 ? 0.52 : 0.24;
+            traceAlpineMask(baseShift + featherShifts[fi]);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1.0;
+        };
+        drawFeatheredMask(-115, sageBridgeGrad);
+        drawFeatheredMask(-20, rockSoftGrad);
+        drawFeatheredMask(78, alpineBodyGrad);
+      }
       ctx.restore();
 
       // 3) 顺山势连绵起伏的柔边水彩层带笔触（移除硬裁剪，改用沿草岩过渡斜线的水平透明渐入 + 柔化滤镜，彻底消除下水潭下方深灰硬竖边！）
       ctx.save();
-      ctx.filter = 'blur(11px)';
+      if (hasFilter) ctx.filter = 'blur(11px)';
+      else ctx.globalAlpha = 0.62;
       const rockBands = [
         { dy: 24,  width: 34, rgb: '232, 238, 242', a: 0.22 },
         { dy: 72,  width: 48, rgb: '192, 206, 220', a: 0.16 },
@@ -492,7 +562,8 @@
 
       // 4) 统一干净的吉卜力山脊大块面光影（西坡清朗暖日光 × 东坡清透靛蓝背影，连续完整无零碎脏斑！）
       ctx.save();
-      ctx.filter = 'blur(10px)';
+      if (hasFilter) ctx.filter = 'blur(10px)';
+      else ctx.globalAlpha = 0.68;
 
       // 4a) 主峰与东卫峰西侧向阳暖石坡面（洁净暖象牙石色向下自然融化消失）
       const sunlitSlopes = [
@@ -552,7 +623,8 @@
       }
 
       // 4c) 柔和连贯的高山草甸缓坡晕染（自然贴合垭口西坡与气象小屋脚下，绝无圆团绿污）
-      ctx.filter = 'blur(18px)';
+      if (hasFilter) ctx.filter = 'blur(18px)';
+      else ctx.globalAlpha = 0.56;
       const turfTongues = [
         {
           pts: [[2740, 500], [2950, 466], [3175, 444], [3125, 520], [2920, 595], [2720, 625]],
@@ -773,23 +845,6 @@
       ctx.restore();
 
       // ---- D) 烘焙凹槽砂石河床与裸露鹅卵石（动态水位水体交由 sceneryRenderer 实时按 creekLevel 绘制！） ----
-      const bridgeBaseY = this.sim.getGroundY(lm.bridgeX);
-      const creekPts = [
-        { x: lm.bridgeX + 26, y: this.sim.getGroundY(lm.bridgeX + 26) + 2 },
-        { x: lm.bridgeX + 12, y: bridgeBaseY + 10 },
-        { x: lm.bridgeX,      y: bridgeBaseY + 24 },
-        { x: lm.bridgeX - 54, y: bridgeBaseY + 52 },
-        { x: 830,             y: 774 },
-        { x: 725,             y: 786 },
-        { x: 648,             y: 798 },
-        { x: 586,             y: 808 },
-      ];
-      this.creekPts = creekPts;
-      this.estuaryMouth = { x: 598, y: 806 };
-      this.creekWaterDab = creekWaterDab;
-      this.beachTopPts = beachTopPts.filter((p) => p.x <= 716);
-      this.mainPts = mainPts;
-
       ctx.save();
       this.applyUnifiedTerrainClip(ctx);
 
@@ -873,9 +928,6 @@
       paintRoadStroke(traceLeftRoad);
       paintRoadStroke(traceRightRoad);
 
-      // ---- F) 独立烘焙次级前景起伏草丘（带柔和草叶剪影与水彩羽化脊线，在溪流与中景之后绘制，杜绝硬切缝与截断穿模！） ----
-      this.bakeFrontKnoll(grassSunDab, grassMidDab, grassDeepDab);
-
       // ---- G) 水彩海湾礁石（避开入海口河道与码头路径，错落点缀在岸边） ----
       this.drawCoastalSeawall(ctx, seaY);
 
@@ -887,16 +939,17 @@
       Art.traceOrganicRidge(ctx, mainPts, true);
       ctx.stroke();
       ctx.restore();
+      }, 32);
+
+      // ---- F) 独立烘焙次级前景起伏草丘（带柔和草叶剪影与水彩羽化脊线，在溪流与中景之后绘制，杜绝硬切缝与截断穿模！） ----
+      this.bakeFrontKnoll(grassSunDab, grassMidDab, grassDeepDab);
     }
 
     /** 独立烘焙次级前景草丘（柔和自然草叶脊线 + 水彩叠染 + 东侧溪口芦苇草丛遮挡，彻底告别纸片硬边！） */
     bakeFrontKnoll(grassSunDab, grassMidDab, grassDeepDab) {
       const w = this.w;
       const h = this.h;
-      this.frontKnollCache.width = w;
-      this.frontKnollCache.height = h;
-      const ctx = this.frontKnollCache.getContext('2d');
-      ctx.clearRect(0, 0, w, h);
+      const hasFilter = Art.supportsCanvasFilter();
 
       const knollPts = [];
       for (let x = 720; x <= w + 12; x += 14) {
@@ -905,14 +958,27 @@
       }
       this.knollPts = knollPts;
 
+      this.frontKnollCache = this.bakeTiledLayer((ctx) => {
       // 1) 柔和坡背深绿大气投影（柔化前景丘与中景坡面明暗过渡）
       ctx.save();
-      ctx.filter = 'blur(8px)';
-      ctx.strokeStyle = 'rgba(32, 66, 54, 0.34)';
-      ctx.lineWidth = 18;
-      ctx.beginPath();
-      Art.traceOrganicRidge(ctx, knollPts, true);
-      ctx.stroke();
+      if (hasFilter) {
+        ctx.filter = 'blur(8px)';
+        ctx.strokeStyle = 'rgba(32, 66, 54, 0.34)';
+        ctx.lineWidth = 18;
+        ctx.beginPath();
+        Art.traceOrganicRidge(ctx, knollPts, true);
+        ctx.stroke();
+      } else {
+        ctx.lineCap = 'round';
+        const shadowPasses = [[30, 0.11], [22, 0.14], [14, 0.16]];
+        for (let sp = 0; sp < shadowPasses.length; sp++) {
+          ctx.strokeStyle = `rgba(32, 66, 54, ${shadowPasses[sp][1]})`;
+          ctx.lineWidth = shadowPasses[sp][0];
+          ctx.beginPath();
+          Art.traceOrganicRidge(ctx, knollPts, true);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
 
       // 2) 前景草丘主体（温润协调的草坡水彩渐变，去掉刺眼的硬亮绿 2px 矢量边线！）
@@ -945,12 +1011,25 @@
 
       // 沿脊线下方铺一条柔和的顺坡日光水彩笔触带（无硬边）
       ctx.save();
-      ctx.filter = 'blur(9px)';
-      ctx.strokeStyle = 'rgba(154, 198, 96, 0.34)';
-      ctx.lineWidth = 22;
-      ctx.beginPath();
-      Art.traceOrganicRidge(ctx, knollPts.map((p) => ({ x: p.x, y: p.y + 8 })), true);
-      ctx.stroke();
+      const shiftedKnollPts = knollPts.map((p) => ({ x: p.x, y: p.y + 8 }));
+      if (hasFilter) {
+        ctx.filter = 'blur(9px)';
+        ctx.strokeStyle = 'rgba(154, 198, 96, 0.34)';
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        Art.traceOrganicRidge(ctx, shiftedKnollPts, true);
+        ctx.stroke();
+      } else {
+        ctx.lineCap = 'round';
+        const rimPasses = [[34, 0.10], [24, 0.13], [15, 0.15]];
+        for (let rp = 0; rp < rimPasses.length; rp++) {
+          ctx.strokeStyle = `rgba(154, 198, 96, ${rimPasses[rp][1]})`;
+          ctx.lineWidth = rimPasses[rp][0];
+          ctx.beginPath();
+          Art.traceOrganicRidge(ctx, shiftedKnollPts, true);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
 
       const eastKnollWash = ctx.createLinearGradient(2640, 0, 3950, 0);
@@ -1001,11 +1080,12 @@
         }
       }
       ctx.restore();
+      }, 24);
     }
 
     /** 渲染独立次级前景草丘（含干暖/霜雪联动色，自动温柔遮住东侧叠瀑下游入丘段） */
     renderFrontKnoll(ctx) {
-      ctx.drawImage(this.frontKnollCache, 0, 0);
+      this.drawTiledLayer(ctx, this.frontKnollCache);
 
       const sw = this.sim.getSeasonWeights();
       const snowCov = clamp(this.sim.groundSnow, 0, 1);
@@ -1272,11 +1352,11 @@
     }
 
     renderFarMountains(ctx) {
-      ctx.drawImage(this.farMountainCache, 0, 0);
+      this.drawTiledLayer(ctx, this.farMountainCache);
     }
 
     renderMidMountains(ctx) {
-      ctx.drawImage(this.midMountainCache, 0, 0);
+      this.drawTiledLayer(ctx, this.midMountainCache);
       const sw = this.sim.getSeasonWeights();
       const nf = this.sim.nightFactor;
       if (nf > 0.75) return;
@@ -1485,7 +1565,7 @@
       ctx.fill();
 
       // 2) 贴上烘焙好的沙滩、羽化草沙带、完整入海溪流与草丘
-      ctx.drawImage(this.hillCache, 0, 0);
+      this.drawTiledLayer(ctx, this.hillCache);
 
       // 3) 实时潮汐覆水层（从 x=410 零透明度平滑渐入，消除海面垂直色块接缝！）
       ctx.save();

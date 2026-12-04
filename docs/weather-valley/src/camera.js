@@ -52,10 +52,11 @@
     }
 
     recomputeLimits() {
-      // 保证视口在最大拉远时高度与宽度都不超过世界尺寸
+      // 保证视口在最大拉远时高度与宽度都不超过世界尺寸；手机矮横屏（viewH < 520）放宽下限以完整呈现全景天海构图
       const fitW = this.viewW / this.worldW;
       const fitH = this.viewH / this.worldH;
-      this.minZoom = Math.max(0.62, fitW, fitH);
+      const baseFloor = this.viewH < 520 ? 0.42 : 0.62;
+      this.minZoom = Math.max(baseFloor, fitW, fitH);
       this.maxZoom = Math.max(this.minZoom + 0.5, 1.85);
     }
 

@@ -1,3 +1,10 @@
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -10,6 +17,7 @@
 html, body, #app {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: #87c5d8;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -43,8 +51,8 @@ html, body, #app {
 
 .hud-season-pill {
   position: fixed;
-  top: max(11px, env(safe-area-inset-top));
-  left: max(92px, env(safe-area-inset-left));
+  top: calc(11px + var(--safe-top));
+  left: calc(92px + var(--safe-left));
   display: flex;
   align-items: center;
   padding: 2px;
@@ -75,8 +83,8 @@ html, body, #app {
 
 .hud-top-right {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
-  right: max(14px, env(safe-area-inset-right));
+  top: calc(14px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
   display: flex;
   align-items: center;
   gap: 4px;
@@ -173,7 +181,7 @@ body.cinema-mode #valleyCanvas {
 
 .gesture-hint {
   position: fixed;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  bottom: calc(18px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -219,7 +227,7 @@ body.cinema-mode #valleyCanvas {
   pointer-events: none;
   transition: opacity 0.24s ease;
   z-index: 30;
-  padding: 18px;
+  padding: calc(14px + var(--safe-top)) calc(18px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(18px + var(--safe-left));
 }
 
 .journal-backdrop.open {
@@ -429,15 +437,27 @@ body.cinema-mode #valleyCanvas {
   filter: drop-shadow(0 3px 5px rgba(64, 48, 32, 0.18));
 }
 
+/* 移动端粗指针触屏专属：横屏同样隐去桌面 +/- 缩放键与键鼠提示文案（PC 端永不触发） */
+@media (hover: none) and (pointer: coarse) {
+  #btnZoomIn,
+  #btnZoomOut {
+    display: none;
+  }
+
+  .gesture-hint .desktop-only {
+    display: none;
+  }
+}
+
 @media (max-width: 680px) {
   .hud-season-pill {
-    top: max(10px, env(safe-area-inset-top));
-    left: max(88px, env(safe-area-inset-left));
+    top: calc(10px + var(--safe-top));
+    left: calc(88px + var(--safe-left));
   }
 
   .hud-top-right {
-    top: max(10px, env(safe-area-inset-top));
-    right: max(8px, env(safe-area-inset-right));
+    top: calc(10px + var(--safe-top));
+    right: calc(8px + var(--safe-right));
     gap: 1.5px;
     padding: 3px 4px;
   }
@@ -492,7 +512,7 @@ body.cinema-mode #valleyCanvas {
 
 @media (max-width: 410px) {
   .hud-season-pill {
-    left: max(86px, env(safe-area-inset-left));
+    left: calc(86px + var(--safe-left));
   }
 
   .hud-season-pill .icon-btn,
@@ -530,7 +550,7 @@ body.intro-active .gesture-hint {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  padding: 28px clamp(26px, 5vw, 64px) max(clamp(28px, 6.5vh, 58px), env(safe-area-inset-bottom));
+  padding: calc(28px + var(--safe-top)) calc(clamp(26px, 5vw, 64px) + var(--safe-right)) calc(clamp(28px, 6.5vh, 58px) + var(--safe-bottom)) calc(clamp(26px, 5vw, 64px) + var(--safe-left));
   pointer-events: auto;
   transition: opacity 0.85s ease;
 }
@@ -870,8 +890,8 @@ body.intro-active .gesture-hint {
 /* 右下角极轻盈的无框跳过序幕提示（仅在开场过程动画期间显示） */
 .skip-intro-btn {
   position: fixed;
-  right: max(22px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
+  right: calc(22px + var(--safe-right));
+  bottom: calc(22px + var(--safe-bottom));
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -928,7 +948,7 @@ body.intro-active .gesture-hint {
 
 @media (max-height: 540px) {
   .title-overlay {
-    padding-bottom: 16px;
+    padding-bottom: calc(16px + var(--safe-bottom));
   }
 
   .title-emblem {
@@ -943,5 +963,186 @@ body.intro-active .gesture-hint {
   .menu-preview-dock {
     margin-top: 10px;
     padding-top: 8px;
+  }
+}
+
+/* 手机横屏矮屏专属排版（高度 <= 480px，PC 桌面端绝不触发） */
+@media (max-height: 480px) {
+  .hud-season-pill {
+    top: calc(8px + var(--safe-top));
+    left: calc(88px + var(--safe-left));
+  }
+
+  .hud-season-pill .icon-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hud-top-right {
+    top: calc(8px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+    gap: 2px;
+    padding: 3px 5px;
+  }
+
+  .hud-top-right .icon-btn {
+    width: 29px;
+    height: 29px;
+  }
+
+  .hud-top-right .icon-btn svg {
+    width: 15.5px;
+    height: 15.5px;
+  }
+
+  .hud-sep {
+    height: 14px;
+    margin: 0 1px;
+  }
+
+  .gesture-hint {
+    bottom: calc(10px + var(--safe-bottom));
+    padding: 5px 12px;
+    font-size: 11px;
+    gap: 6px;
+  }
+
+  .title-overlay {
+    padding: calc(14px + var(--safe-top)) calc(20px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(22px + var(--safe-left));
+  }
+
+  .title-cn {
+    font-size: 24px;
+    letter-spacing: 0.14em;
+  }
+
+  .title-seal {
+    width: 20px;
+    height: 20px;
+    font-size: 10.5px;
+  }
+
+  .title-rule {
+    width: 154px;
+    margin: 6px 0 4px;
+  }
+
+  .title-en {
+    font-size: 9.5px;
+    letter-spacing: 0.24em;
+  }
+
+  .start-menu-list {
+    margin-top: 8px;
+    gap: 0;
+  }
+
+  .menu-item {
+    height: 30px;
+    font-size: 14.5px;
+    min-width: 152px;
+  }
+
+  .menu-item.primary {
+    font-size: 15.5px;
+  }
+
+  .menu-preview-dock {
+    margin-top: 7px;
+    padding-top: 6px;
+  }
+
+  .menu-chip-btn {
+    width: 24px;
+    height: 24px;
+    font-size: 11.5px;
+  }
+
+  .menu-icon-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .journal-backdrop {
+    padding: calc(8px + var(--safe-top)) calc(14px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(14px + var(--safe-left));
+  }
+
+  /* 横屏矮屏手账：16 枚主册以 8×2 宽幅展页一屏无滚动全览 */
+  .journal-sheet {
+    width: min(700px, 100%);
+    max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bottom));
+    padding: 10px 14px 12px;
+    border-radius: 16px;
+  }
+
+  .journal-header {
+    margin-bottom: 8px;
+  }
+
+  .journal-header .icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .journal-dot {
+    width: 7.5px;
+    height: 7.5px;
+  }
+
+  .stamp-grid {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+  }
+
+  .stamp-grid.bonus-page {
+    grid-template-columns: repeat(4, 1fr);
+    max-width: 440px;
+    margin: 2px auto;
+    gap: 7px;
+  }
+
+  .stamp-slot {
+    padding: 3px;
+    border-radius: 8px;
+  }
+
+  /* 横屏矮屏明信片弹窗：严格等比缩放进单屏，绝不遮挡保存按钮 */
+  .postcard-modal {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bottom));
+    gap: 7px;
+  }
+
+  .postcard-stage {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom));
+    border-radius: 10px;
+  }
+
+  .postcard-stage canvas,
+  .postcard-stage img.postcard-save-img {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom));
+    height: auto;
+    margin: 0 auto;
+    object-fit: contain;
+  }
+
+  .postcard-mobile-tip {
+    font-size: 11px;
+    margin: -2px 0;
+  }
+
+  .postcard-btn {
+    height: 34px;
+    font-size: 12px;
+    padding: 0 13px;
+  }
+
+  .postcard-btn.primary {
+    padding: 0 16px;
   }
 }

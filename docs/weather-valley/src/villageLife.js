@@ -2682,11 +2682,14 @@
       ctx.restore();
     }
 
-    /** 左上角极简 3 朵水彩繁荣小花蕾进度（零文字！每解锁一座扩建村落阶段绽放一朵暖金小花） */
-    renderProsperityBlossoms(ctx) {
+    /** 左上角极简 3 朵水彩繁荣小花蕾进度（零文字！自动避开 iPhone 横屏灵动岛/刘海安全区，PC 端偏移恒为 0） */
+    renderProsperityBlossoms(ctx, safeInsets, viewH) {
       ctx.save();
-      const ox = 24;
-      const oy = 26;
+      const insetX = safeInsets ? safeInsets.left : 0;
+      const insetY = safeInsets ? safeInsets.top : 0;
+      const compactTop = viewH && viewH <= 480 ? 9 : 12;
+      const ox = 24 + insetX;
+      const oy = compactTop + 14 + insetY;
       const gap = 22;
 
       // 极淡暖羊皮纸椭圆胶囊衬底
@@ -2694,7 +2697,7 @@
       ctx.strokeStyle = 'rgba(82, 68, 52, 0.14)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(10, 12, 74, 28, 14);
+      ctx.roundRect(10 + insetX, compactTop + insetY, 74, 28, 14);
       ctx.fill();
       ctx.stroke();
 
