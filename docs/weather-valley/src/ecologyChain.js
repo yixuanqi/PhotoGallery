@@ -25,6 +25,10 @@
       this.rainbowAwarded = false; // 单次彩虹期间只奖励一次，避免刷分
       this.rareFlowers = [];       // 雨后彩虹下绽放的稀有山谷花卉（最多 20 株）
       this._rareBloomTimer = 0;
+      // v1.9.2 太阳雨贴地漂移低空微虹与七彩棱光微粒
+      this.sunshowerArcs = [];
+      this.prismMotes = [];
+      this._prismTapCooldown = 0;
 
       // 3) 灯塔引航 × 来访商船靠港贸易链
       this.ship = null;
@@ -58,6 +62,9 @@
       this.rainbowAwarded = false;
       this.rareFlowers = [];
       this._rareBloomTimer = 0;
+      this.sunshowerArcs = [];
+      this.prismMotes = [];
+      this._prismTapCooldown = 0;
 
       this.ship = null;
       this.shipCooldown = 9.0;
@@ -110,6 +117,52 @@
     /** 供村民查询：商船是否正在码头靠岸等待卸货迎接 */
     isShipDocked() {
       return !!(this.ship && this.ship.state === 'docked');
+    }
+
+    /** v1.9.2 悬停与轻点检测：轻点太阳雨贴地低空微虹 -> 水晶竖琴微光 + 立刻催开稀有野花！ */
+    hitTestInteractive(wx, wy) {
+      for (let i = 0; i < this.sunshowerArcs.length; i++) {
+        const arc = this.sunshowerArcs[i];
+        if (arc.alpha < 0.25) continue;
+        const dx = wx - arc.x;
+        const dy = wy - arc.y;
+        const d = Math.hypot(dx, dy);
+        if (dy <= 14 && d >= arc.r * 0.42 && d <= arc.r * 1.24) {
+          return { type: 'sunshowerArc', target: arc };
+        }
+      }
+      return null;
+    }
+
+    handleTap(wx, wy) {
+      const hit = this.hitTestInteractive(wx, wy);
+      if (!hit || this._prismTapCooldown > 0) return false;
+      this._prismTapCooldown = 0.75;
+      const arc = hit.target;
+      const cols = ['#f89892', '#facc82', '#fcf096', '#98e6a6', '#8cd4f8', '#c6b0f5'];
+      for (let k = 0; k < 14; k++) {
+        if (this.prismMotes.length >= 48) this.prismMotes.shift();
+        const ang = Math.PI * (1.1 + Math.random() * 0.8);
+        const rad = arc.r * (0.72 + Math.random() * 0.30);
+        this.prismMotes.push({
+          x: arc.x + Math.cos(ang) * rad,
+          y: arc.y + Math.sin(ang) * rad,
+          vx: (Math.random() - 0.5) * 44 + this.sim.wind * 0.10,
+          vy: -24 - Math.random() * 34,
+          r: 1.7 + Math.random() * 1.6,
+          color: cols[k % cols.length],
+          life: 0.9 + Math.random() * 0.5,
+          maxLife: 1.4,
+        });
+      }
+      this.spawnRareFlower();
+      if (this.village) {
+        this.village.addProsperity(1.2, arc.x, arc.y - arc.r * 0.75, 'sparkle');
+      }
+      if (this.sim.audio && this.sim.audio.playSunshowerPrism) {
+        this.sim.audio.playSunshowerPrism(arc.x);
+      }
+      return true;
     }
 
     spawnFlourPuff(x, y, count = 1) {
@@ -307,6 +360,49 @@
       for (let i = 0; i < this.rareFlowers.length; i++) {
         this.rareFlowers[i].grow = Math.min(1, this.rareFlowers[i].grow + dt * 1.2);
       }
+
+      // v1.9.2 太阳雨贴地低空微虹追踪（随降雨云实时漂移在阳光折射侧！）
+      this._prismTapCooldown = Math.max(0, this._prismTapCooldown - dt);
+      const sf = sim.sunshowerFactor || 0;
+      const activeIds = new Set();
+      if (sf > 0.10) {
+        for (let i = 0; i < sim.clouds.length; i++) {
+          const c = sim.clouds[i];
+          if (!c.rainOutput || c.rainOutput < 0.04 || c.x < 620 || c.x > 3350) continue;
+          activeIds.add(c.id);
+          const oppDir = c.x >= sim.sun.x ? 1 : -1;
+          const targetX = clamp(c.x + oppDir * 44, 710, 3180);
+          const targetY = sim.getGroundY(targetX) + 22;
+          const targetR = clamp(c.radius * 1.32, 74, 118);
+
+          let arc = this.sunshowerArcs.find((a) => a.cloudId === c.id);
+          if (!arc && this.sunshowerArcs.length < 3) {
+            arc = { cloudId: c.id, x: targetX, y: targetY, r: targetR, alpha: 0, phase: Math.random() * Math.PI * 2 };
+            this.sunshowerArcs.push(arc);
+          }
+          if (arc) {
+            arc.x += (targetX - arc.x) * Math.min(1, dt * 2.4);
+            arc.y += (targetY - arc.y) * Math.min(1, dt * 2.4);
+            arc.r += (targetR - arc.r) * Math.min(1, dt * 2.0);
+            arc.alpha += (clamp(sf * 1.05, 0, 1) - arc.alpha) * Math.min(1, dt * 2.2);
+          }
+        }
+      }
+      for (let i = this.sunshowerArcs.length - 1; i >= 0; i--) {
+        const arc = this.sunshowerArcs[i];
+        if (!activeIds.has(arc.cloudId)) {
+          arc.alpha -= dt * 1.25;
+          if (arc.alpha <= 0.01) this.sunshowerArcs.splice(i, 1);
+        }
+      }
+      for (let i = this.prismMotes.length - 1; i >= 0; i--) {
+        const pm = this.prismMotes[i];
+        pm.life -= dt;
+        if (pm.life <= 0) { this.prismMotes.splice(i, 1); continue; }
+        pm.x += pm.vx * dt;
+        pm.y += pm.vy * dt;
+        pm.vy += 32 * dt;
+      }
     }
 
     /** 3. 灯塔引航 × 来访商船靠港贸易链 */
@@ -374,6 +470,15 @@
           this.spawnRareFlower();
           if (this.village) {
             this.village.addProsperity(2.2, sh.x + 28, sh.y - 46, 'heart');
+          }
+          if (this.sim.seasonal && this.sim.seasonal.exportHoneyToShip) {
+            this.sim.seasonal.exportHoneyToShip(sh.x, sh.y);
+          }
+          // v1.9.0 秋 · 麦穗丰收祭：金秋商船靠港额外鸣笛致意并助燃广场丰收篝火！
+          if (sim.getSeasonWeights && sim.getSeasonWeights().autumn > 0.35 && this.sim.seasonal) {
+            this.sim.seasonal.bonfireBoost = Math.min(1.0, (this.sim.seasonal.bonfireBoost || 0) + 0.7);
+            this.sim.seasonal.ritualWitnessed = true;
+            if (sim.audio && sim.audio.playShipHorn) sim.audio.playShipHorn();
           }
           if (sim.audio) sim.audio.playWishChime();
         }
@@ -649,6 +754,61 @@
         ctx.beginPath();
         ctx.arc(cx, cy, rad, Math.PI * 1.16, Math.PI * 1.84);
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /** v1.9.2 渲染太阳雨贴地漂移的低空水彩微虹与棱光微粒（可轻点催开野花！） */
+    renderSunshowerArcs(ctx) {
+      if (this.sunshowerArcs.length === 0 && this.prismMotes.length === 0) return;
+      const t = this.sim.time;
+      const bands = [
+        [250, 136, 124],
+        [255, 192, 114],
+        [255, 238, 136],
+        [152, 232, 162],
+        [136, 208, 248],
+      ];
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.lineCap = 'round';
+      for (let aIdx = 0; aIdx < this.sunshowerArcs.length; aIdx++) {
+        const arc = this.sunshowerArcs[aIdx];
+        if (arc.alpha < 0.03) continue;
+        const pulse = 0.88 + 0.12 * Math.sin(t * 2.6 + arc.phase);
+        const a = arc.alpha * pulse;
+        for (let b = 0; b < bands.length; b++) {
+          const [r, g, bl] = bands[b];
+          const rad = Math.max(18, arc.r - b * 4.4);
+          ctx.strokeStyle = `rgba(${r}, ${g}, ${bl}, ${(a * 0.24).toFixed(3)})`;
+          ctx.lineWidth = 5.4;
+          ctx.beginPath();
+          ctx.arc(arc.x, arc.y, rad, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+        }
+        // 微虹两端落脚处的柔润暖金棱光微晕
+        for (let side = -1; side <= 1; side += 2) {
+          const fx = arc.x + side * arc.r * 0.88;
+          const fy = arc.y - arc.r * 0.30;
+          const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 18);
+          fg.addColorStop(0, `rgba(255, 248, 206, ${(a * 0.42).toFixed(3)})`);
+          fg.addColorStop(1, 'rgba(255, 248, 206, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      for (let i = 0; i < this.prismMotes.length; i++) {
+        const pm = this.prismMotes[i];
+        const a = clamp(pm.life / pm.maxLife, 0, 1) * 0.92;
+        ctx.globalAlpha = a;
+        ctx.fillStyle = pm.color;
+        ctx.beginPath();
+        ctx.arc(pm.x, pm.y, pm.r, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }

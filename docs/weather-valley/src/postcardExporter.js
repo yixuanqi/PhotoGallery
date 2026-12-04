@@ -235,6 +235,97 @@
         ctx.fill();
       }
 
+      // 徽标 4（v1.7.5）：若当前山谷已演进出避雷铜针或四维气候风貌，额外压印一枚专属气候纪念小印章！
+      const cl = this.sim && this.sim.climate;
+      if (cl) {
+        let bestAxis = null;
+        let bestVal = 0.45;
+        const axes = ['sunny', 'wet', 'windy', 'cold'];
+        for (let i = 0; i < axes.length; i++) {
+          const val = cl.getAdaptation(axes[i]);
+          if (val > bestVal) { bestVal = val; bestAxis = axes[i]; }
+        }
+        let bestCombo = null;
+        let bestComboVal = 0.45;
+        if (cl.getComboAdaptation) {
+          const combos = ['sunnyWet', 'coldSunny', 'windyWet', 'coldWindy'];
+          for (let i = 0; i < combos.length; i++) {
+            const cv = cl.getComboAdaptation(combos[i]);
+            if (cv > bestComboVal) { bestComboVal = cv; bestCombo = combos[i]; }
+          }
+        }
+        if (bestCombo) {
+          drawBadgeCircle(144);
+          if (bestCombo === 'sunnyWet') {
+            // 玻璃温室拱顶小徽章
+            ctx.fillStyle = 'rgba(164, 228, 224, 0.72)';
+            ctx.strokeStyle = '#6c9c8c'; ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.arc(144, 2, 7.5, Math.PI, 0); ctx.lineTo(151.5, 6); ctx.lineTo(136.5, 6); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#f2829b';
+            ctx.beginPath(); ctx.arc(144, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+          } else if (bestCombo === 'coldSunny') {
+            // 温泉热汽小徽章
+            ctx.fillStyle = '#62cbd0';
+            ctx.beginPath(); ctx.ellipse(144, 5, 8.5, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#7ca8c4'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+            for (let s = -1; s <= 1; s++) {
+              ctx.beginPath(); ctx.moveTo(144 + s * 4, 1); ctx.quadraticCurveTo(144 + s * 4 - 1.5, -3, 144 + s * 4 + 1, -7); ctx.stroke();
+            }
+          } else {
+            // 祈风木铃小徽章
+            ctx.fillStyle = '#d49a56';
+            ctx.beginPath(); ctx.arc(144, -2, 4.8, Math.PI, 0); ctx.lineTo(149.5, 3); ctx.lineTo(138.5, 3); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#dc684e'; ctx.fillRect(142.5, 3, 3, 6);
+          }
+        } else if (bestAxis || cl.lightningTamed) {
+          drawBadgeCircle(144);
+          if (bestAxis === 'sunny') {
+            // 追日向日葵小徽章
+            for (let p = 0; p < 8; p++) {
+              const a = (p / 8) * Math.PI * 2;
+              ctx.fillStyle = '#f8c83c';
+              ctx.beginPath(); ctx.arc(144 + Math.cos(a) * 5.2, Math.sin(a) * 5.2, 2.3, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.fillStyle = '#6c4020';
+            ctx.beginPath(); ctx.arc(144, 0, 3.6, 0, Math.PI * 2); ctx.fill();
+          } else if (bestAxis === 'wet') {
+            // 红铜雨链花杯徽章
+            ctx.fillStyle = '#d07d46';
+            ctx.beginPath();
+            ctx.moveTo(138, -5); ctx.lineTo(150, -5); ctx.quadraticCurveTo(147, 5, 144, 7); ctx.quadraticCurveTo(141, 5, 138, -5);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#7ac8d4';
+            ctx.beginPath(); ctx.arc(144, 8.5, 2.2, 0, Math.PI * 2); ctx.fill();
+          } else if (bestAxis === 'windy') {
+            // 四叶小风车徽章
+            const cols = ['#ea7a58', '#5ba4be', '#efb94e', '#7bb468'];
+            for (let k = 0; k < 4; k++) {
+              ctx.save(); ctx.translate(144, 0); ctx.rotate(k * Math.PI * 0.5 + 0.35);
+              ctx.fillStyle = cols[k];
+              ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(8, -2); ctx.lineTo(4, 4); ctx.closePath(); ctx.fill();
+              ctx.restore();
+            }
+          } else if (bestAxis === 'cold') {
+            // 霜窗六角冰花徽章
+            ctx.strokeStyle = '#68a6d4'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+            for (let k = 0; k < 3; k++) {
+              const a = (k / 3) * Math.PI;
+              ctx.beginPath();
+              ctx.moveTo(144 - Math.cos(a) * 8, -Math.sin(a) * 8);
+              ctx.lineTo(144 + Math.cos(a) * 8, Math.sin(a) * 8);
+              ctx.stroke();
+            }
+          } else {
+            // 红铜避雷针徽章
+            ctx.strokeStyle = '#c8783e'; ctx.lineWidth = 2.0; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(144, 9); ctx.lineTo(144, -8); ctx.stroke();
+            ctx.fillStyle = '#f5ca5c';
+            ctx.beginPath(); ctx.arc(144, -4, 3.2, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+
       ctx.restore();
     }
 
@@ -283,7 +374,7 @@
       ctx.fillText('VALLEY POST', 0, -8);
       ctx.font = '600 9px monospace';
       ctx.fillText(dateStr.replace(/\s+/g, ''), 0, 6);
-      const countTxt = this.journal ? `${this.journal.getUnlockedCount()} / ${this.journal.defs.length}` : 'v1.3';
+      const countTxt = this.journal ? `${this.journal.getUnlockedCount()} / ${this.journal.defs.length}` : 'v1.9.2';
       ctx.fillText(countTxt, 0, 19);
 
       // 左侧 3 条经典波浪邮戳线

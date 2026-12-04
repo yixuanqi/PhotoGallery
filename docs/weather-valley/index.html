@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>天气之子 · 微气候山谷 · v1.6.11</title>
+  <title>天气之子 · 微气候山谷 · v1.9.2</title>
   <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
@@ -132,6 +132,12 @@
         <div class="journal-header">
           <div class="journal-dots" id="journalDots"></div>
           <div class="journal-actions">
+            <button class="icon-btn" id="btnJournalPage" title="切换主册 (16) / 珍藏副页 (4)" aria-label="切换手账珍藏副页">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l1.9 4.7 5.1.4-3.9 3.3 1.2 5-4.3-2.7-4.3 2.7 1.2-5-3.9-3.3 5.1-.4L12 3z"/>
+              </svg>
+              <span class="btn-badge" id="journalBonusBadge"></span>
+            </button>
             <button class="icon-btn" id="btnLanternFinale" title="放飞星夜孔明灯祈愿祭" aria-label="放飞星夜孔明灯" style="display:none">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M8 17c-2.5-2.5-3-7-1-10.5C8.2 4.5 10 3.5 12 3.5s3.8 1 5 3c2 3.5 1.5 8-1 10.5H8z"/>
@@ -201,6 +207,7 @@
   <script src="src/atmosphericWonders.js"></script>
   <script src="src/seasonalEcosystem.js"></script>
   <script src="src/westernOcean.js"></script>
+  <script src="src/climateAdaptation.js"></script>
   <script src="src/ecologyChain.js"></script>
   <script src="src/nightAtmosphere.js"></script>
   <script src="src/finaleAndLandmarks.js"></script>

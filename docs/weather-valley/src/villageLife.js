@@ -98,6 +98,64 @@
       ];
     }
 
+    /** v1.7.5 导出村落繁荣度与演进等级（供本地断点续游） */
+    exportState() {
+      return {
+        tier: this.tier | 0,
+        prosperity: Math.round(this.prosperity * 100) / 100,
+        harvestCount: this.harvestCount | 0,
+      };
+    }
+
+    /** v1.7.5 静默还原已建成的村落演进建筑与对应居民（不重播升级号角） */
+    importState(data) {
+      if (!data || typeof data !== 'object') return;
+      const savedTier = clamp(data.tier | 0, 0, 3);
+      const savedProsp = typeof data.prosperity === 'number' ? Math.max(0, data.prosperity) : 0;
+      this.reset();
+      this.prosperity = Math.max(savedProsp, TIER_THRESHOLDS[savedTier] || 0);
+      this.harvestCount = Math.max(0, data.harvestCount | 0);
+      this.tier = savedTier;
+
+      const lm = this.sim.config.landmarks;
+      if (savedTier >= 1) {
+        this.buildProgress.bakery = 1.0;
+        this.buntingProgress = 1.0;
+        this.villagers.push(
+          this.createVillager('baker', lm.bakeryX + 12, {
+            coat: '#e6b87a', pants: '#735842', hat: 'beret', scarf: '#d8684e', umbrella: '#e89060',
+          })
+        );
+        this.sheep.push(this.createSheep(1625, 68, 2.8));
+      }
+      if (savedTier >= 2) {
+        this.buildProgress.lighthouse = 1.0;
+        this.buildProgress.stall = 1.0;
+        this.villagers.push(
+          this.createVillager('keeper', lm.lighthouseX + 18, {
+            coat: '#d8a642', pants: '#4a5a68', hat: 'cap', scarf: '#48768c', umbrella: '#4e8ca2',
+          })
+        );
+        this.sheep.push(this.createSheep(1470, 74, 4.4));
+        this.seagulls.push(this.createSeagull(220, 210, 1.1));
+        this.seagulls.push(this.createSeagull(690, 260, 4.2));
+      }
+      if (savedTier >= 3) {
+        this.buildProgress.bellTower = 1.0;
+        this.lanternProgress = 1.0;
+        this.villagers.push(
+          this.createVillager('ringer', lm.bellTowerX - 24, {
+            coat: '#766c96', pants: '#524b5c', hat: 'beret', scarf: '#f2d074', umbrella: '#8a7ab0',
+          })
+        );
+        this.villagers.push(
+          this.createVillager('farmer', 1640, {
+            coat: '#749e58', pants: '#624d3b', hat: 'straw', scarf: '#e67862', umbrella: '#d86852',
+          })
+        );
+      }
+    }
+
     createVillager(role, x, style) {
       return {
         role, // 'farmer' | 'fisher' | 'shepherd' | 'baker' | 'keeper' | 'ringer'
@@ -112,6 +170,10 @@
         carryingWheat: false,
         carryingFlour: false,
         fetchingFlour: false,
+        targetSaltPool: null,
+        targetLeafPile: null,
+        skatePuddle: null,
+        skatePhase: 0,
         restingIndoors: false,
         carryingLantern: false,
         umbrellaOpen: 0, // 0..1 平滑撑伞过渡
@@ -282,15 +344,18 @@
       }
       this.prevFireCount = sim.activeFireCount;
 
-      // 3) 低温下雪时在农舍旁自然堆出一只可爱小雪人，回暖后慢慢融化
-      if (sim.temperature < 0.34 && sim.snowflakes.length > 10) {
+      // 3) v1.8.0 冬季或低温落雪时在农舍旁堆起可爱红巾小雪人；离开冬季或气温回暖后迅速自然融化消失！
+      const sw = sim.getSeasonWeights();
+      const winterSnowReady = (sim.temperature < 0.34 && (sim.snowflakes.length > 8 || (sw.winter > 0.45 && sim.groundSnow > 0.30)));
+      if (winterSnowReady) {
         if (!this.snowman) {
-          this.snowman = { x: lm.cottageX - 66, progress: 0.05 };
+          this.snowman = { x: lm.cottageX - 66, progress: 0.06 };
         } else {
-          this.snowman.progress = Math.min(1, this.snowman.progress + dt * 0.16);
+          this.snowman.progress = Math.min(1, this.snowman.progress + dt * 0.18);
         }
-      } else if (this.snowman && sim.temperature > 0.44) {
-        this.snowman.progress -= dt * 0.12;
+      } else if (this.snowman && (sim.temperature > 0.37 || sw.winter < 0.25)) {
+        const meltSpd = 0.20 + sw.summer * 0.22 + sw.spring * 0.10;
+        this.snowman.progress -= dt * meltSpd;
         if (this.snowman.progress <= 0) this.snowman = null;
       }
 
@@ -452,15 +517,61 @@
         }
       }
 
-      // 2) 下雨自动平滑撑开彩色油纸伞
-      const wantUmbrella = localRain && v.state !== 'panic';
+      // 1b) v1.9.0 多风丰水祈风木铃廊：暴雨大风时附近最多 2 位村民停驻桥头风雨廊下收伞观雨！
+      const bridgeShelter = sim.climate && sim.climate.getBridgeShelterSpot ? sim.climate.getBridgeShelterSpot() : null;
+      const inBridgeShelter = !!(
+        bridgeShelter &&
+        (localRain || Math.abs(sim.wind) > 95) &&
+        !isNightTime &&
+        sim.activeFireCount === 0 &&
+        (Math.abs(v.x - bridgeShelter.x) < 15 || Math.abs(v.x - bridgeShelter.x2) < 15)
+      );
+
+      // 1c) v1.9.0 春 · 花筏流灯：春季樱瓣纸船穿过村口石桥时，桥畔村民驻足挥手送船入海！
+      const springBoat = this.seasonal && this.seasonal.getActiveSpringBoatAtBridge ? this.seasonal.getActiveSpringBoatAtBridge() : null;
+      if (
+        springBoat &&
+        !isNightTime &&
+        sim.activeFireCount === 0 &&
+        Math.abs(v.x - lm.bridgeX) < 125 &&
+        v.state !== 'cheer' &&
+        v.state !== 'carry' &&
+        v.state !== 'harvest' &&
+        v.state !== 'fish'
+      ) {
+        v.facing = springBoat.x >= v.x ? 1 : -1;
+        v.state = 'cheer';
+        v.stateTimer = 1.65;
+        if (!v.wish) v.wish = { type: 'heart', timer: 1.9, maxTimer: 1.9 };
+      }
+
+      // 1d) v1.9.2 太阳雨（狐狸嫁女）喜悦微生态：牧童收伞开心踏雨轻跳，闲步村民偶发抬头欢呼！
+      const inSunshower = !!(
+        sim.sunshowerFactor > 0.38 &&
+        localRain &&
+        !isNightTime &&
+        sim.activeFireCount === 0
+      );
+      if (
+        inSunshower &&
+        (v.role === 'shepherd' || v.role === 'baker') &&
+        (v.state === 'idle' || v.state === 'walk') &&
+        Math.random() < dt * (v.role === 'shepherd' ? 0.32 : 0.14)
+      ) {
+        v.state = 'cheer';
+        v.stateTimer = 1.45;
+        if (!v.wish) v.wish = { type: 'heart', timer: 1.9, maxTimer: 1.9 };
+      }
+
+      // 2) 下雨自动平滑撑开彩色油纸伞（站在祈风木铃风雨廊下、或牧童沐浴金色太阳雨时惬意收伞！）
+      const wantUmbrella = localRain && v.state !== 'panic' && !inBridgeShelter && !(inSunshower && v.role === 'shepherd');
       v.umbrellaOpen += ((wantUmbrella ? 1 : 0) - v.umbrellaOpen) * Math.min(1, dt * 8);
 
       // 3) 欢呼跳跃状态
       if (v.state === 'cheer') {
         v.stateTimer -= dt;
         v.cheerJump = Math.abs(Math.sin(sim.time * 11 + v.seed)) * 8;
-        v.vx *= 0.85;
+        v.vx *= Math.pow(0.01, dt);
         if (v.stateTimer <= 0) {
           v.state = 'idle';
           v.stateTimer = 1.0;
@@ -474,7 +585,7 @@
       if (sim.activeFireCount > 0 && (v.x > 1350 || v.role === 'farmer')) {
         v.state = 'panic';
         v.facing = 1;
-        v.vx *= 0.85;
+        v.vx *= Math.pow(0.01, dt);
         return;
       } else if (v.state === 'panic') {
         v.state = 'idle';
@@ -483,7 +594,7 @@
 
       // 5) 主日常状态机
       if (v.state === 'idle') {
-        v.vx *= 0.8;
+        v.vx *= Math.pow(0.005, dt);
         v.stateTimer -= dt;
         if (v.stateTimer <= 0) {
           this.pickNextTask(v);
@@ -521,6 +632,39 @@
               v.state = 'idle';
               v.stateTimer = 1.4;
             }
+          } else if (v.targetSaltPool) {
+            // 夏日渔夫来到滩涂采收晒好的海盐晶簇！
+            if (this.seasonal && this.seasonal.harvestSaltPool(v.targetSaltPool)) {
+              v.state = 'cheer';
+              v.stateTimer = 1.4;
+              v.wish = { type: 'heart', timer: 2.0, maxTimer: 2.0 };
+            } else {
+              v.state = 'idle';
+              v.stateTimer = 1.2;
+            }
+            v.targetSaltPool = null;
+          } else if (v.targetLeafPile) {
+            // 秋日牧童/村民扑进红叶堆开心踢叶子欢呼！
+            if (this.seasonal && this.seasonal.kickLeafPile(v.targetLeafPile, true)) {
+              v.state = 'cheer';
+              v.stateTimer = 1.6;
+              v.wish = { type: 'heart', timer: 2.2, maxTimer: 2.2 };
+            } else {
+              v.state = 'idle';
+              v.stateTimer = 1.0;
+            }
+            v.targetLeafPile = null;
+          } else if (v.skatePuddle) {
+            // 冬日踏上镜面小冰洼愉快滑行转圈！
+            if (this.seasonal && !this.seasonal.isPuddleUnsafe(v.skatePuddle)) {
+              v.state = 'skate';
+              v.stateTimer = 4.2 + Math.random() * 2.5;
+              v.skatePhase = Math.random() * Math.PI * 2;
+            } else {
+              v.skatePuddle = null;
+              v.state = 'idle';
+              v.stateTimer = 1.0;
+            }
           } else if (v.targetWheat) {
             v.state = 'harvest';
             v.stateTimer = 1.5;
@@ -537,7 +681,11 @@
           v.facing = dir;
           v.vx = dir * speed;
           v.x += v.vx * dt;
+          const prevStep = Math.floor(v.walkCycle / Math.PI);
           v.walkCycle += dt * (speed * 0.22);
+          if (Math.floor(v.walkCycle / Math.PI) !== prevStep && this.seasonal && sim.groundSnow > 0.35) {
+            this.seasonal.recordSnowFootprint(v.x, v.y, v.facing, false);
+          }
         }
       } else if (v.state === 'harvest') {
         v.vx = 0;
@@ -569,10 +717,46 @@
           v.state = 'walk';
           v.targetX = 760 + Math.random() * 260;
         }
+      } else if (v.state === 'skate') {
+        const pd = v.skatePuddle;
+        if (!pd || !this.seasonal || this.seasonal.isPuddleUnsafe(pd)) {
+          // 拖低太阳烤裂冰面 -> 溜冰小人吓得一跳慌忙逃回安全小径！
+          v.skatePuddle = null;
+          v.state = 'walk';
+          v.targetX = clamp(v.x + (v.x < 1400 ? -64 : 64), 900, 1860);
+          v.cheerJump = 7.5;
+          v.wish = { type: 'wind', timer: 1.6, maxTimer: 1.6 };
+        } else {
+          v.stateTimer -= dt;
+          v.skatePhase += dt * 2.6;
+          const prevX = v.x;
+          const sx = pd.x + Math.cos(v.skatePhase) * (pd.rx * 0.66);
+          const sy = pd.y + Math.sin(v.skatePhase * 2) * (pd.ry * 0.56);
+          v.facing = sx >= prevX ? 1 : -1;
+          v.x = sx;
+          v.y += (sy - v.y) * Math.min(1, dt * 8.0);
+          v.walkCycle += dt * 4.5;
+          if (Math.random() < dt * 4.5) {
+            this.seasonal.addSkateMark(pd, sx, sy, v.skatePhase);
+          }
+          if (v.stateTimer <= 0) {
+            v.skatePuddle = null;
+            v.state = 'walk';
+            v.targetX = clamp(pd.x + (Math.random() < 0.5 ? -58 : 58), 920, 1850);
+          }
+          return;
+        }
       }
 
       v.x = clamp(v.x, 588, 1925);
-      v.y = this.getWalkY(v.x, v.role === 'fisher' && v.x < 720);
+      // 走向草坡落叶堆或镜面冰洼时，平滑向目标 Y 贴坡过渡，走完自然回归主小径
+      const basePathY = this.getWalkY(v.x, v.role === 'fisher' && v.x < 720);
+      const customTargetY = v.targetLeafPile
+        ? v.targetLeafPile.y
+        : v.skatePuddle
+          ? v.skatePuddle.y
+          : basePathY;
+      v.y += (customTargetY - v.y) * Math.min(1, dt * 5.0);
     }
 
     pickNextTask(v) {
@@ -591,9 +775,39 @@
         }
       }
 
-      // 渔夫在木栈码头钓鱼与村口小桥间悠然往返
+      // v1.8.2 秋季草坡红叶堆踢叶玩耍 & 冬季镜面冰洼滑冰（牧童/面包师/农夫优先体验）
+      if (this.seasonal && v.role !== 'fisher' && v.role !== 'keeper') {
+        const pile = this.seasonal.getPlayableLeafPile(v.x, 220);
+        if (pile && Math.random() < 0.65) {
+          v.targetWheat = null;
+          v.targetLeafPile = pile;
+          v.targetX = pile.x;
+          v.state = 'walk';
+          return;
+        }
+        const skatersNow = this.villagers.filter((u) => u.state === 'skate' || u.skatePuddle).length;
+        if (skatersNow < 2) {
+          const puddle = this.seasonal.getSkatablePuddle(v.x, 200);
+          if (puddle && Math.random() < 0.55) {
+            v.targetWheat = null;
+            v.skatePuddle = puddle;
+            v.targetX = puddle.x;
+            v.state = 'walk';
+            return;
+          }
+        }
+      }
+
+      // 渔夫在木栈码头钓鱼、采收夏日晒好的海盐潮池与村口小桥间悠然往返
       if (v.role === 'fisher') {
         v.targetWheat = null;
+        const saltPool = this.seasonal && this.seasonal.getHarvestableSaltPool ? this.seasonal.getHarvestableSaltPool() : null;
+        if (saltPool) {
+          v.targetSaltPool = saltPool;
+          v.targetX = 636;
+          v.state = 'walk';
+          return;
+        }
         if (v.x > 660) {
           v.targetX = 596 + Math.random() * 28; // 走上木栈码头垂钓
         } else {
@@ -638,6 +852,14 @@
         return;
       }
 
+      // v1.9.0 暴雨或大风时，若石桥风雨廊已建成，村民乐意前往桥头木铃廊下避雨观雨！
+      const shelter = sim.climate && sim.climate.getBridgeShelterSpot ? sim.climate.getBridgeShelterSpot() : null;
+      if (shelter && (sim.rainAudioLevel > 0.22 || Math.abs(sim.wind) > 85) && Math.random() < 0.58) {
+        v.targetX = Math.random() < 0.5 ? shelter.x : shelter.x2;
+        v.state = 'walk';
+        return;
+      }
+
       // 牧童/村童在农舍、谷仓、石桥与风车间自由闲逛
       const wanderSpots = [lm.bridgeX, lm.cottageX - 15, lm.cottageX + 40, lm.barnX, lm.windmillX - 16];
       v.targetX = wanderSpots[Math.floor(Math.random() * wanderSpots.length)] + (Math.random() - 0.5) * 45;
@@ -662,7 +884,11 @@
             const dir = dx > 0 ? 1 : -1;
             s.facing = dir;
             s.x += dir * 16 * dt;
+            const prevStepS = Math.floor(s.walkPhase / Math.PI);
             s.walkPhase += dt * 5.5;
+            if (Math.floor(s.walkPhase / Math.PI) !== prevStepS && this.seasonal && this.sim.groundSnow > 0.35) {
+              this.seasonal.recordSnowFootprint(s.x, this.sim.getGroundY(s.x) + s.depthY, s.facing, true);
+            }
           }
         } else if (s.timer <= 0) {
           if (Math.random() < 0.55) {
@@ -1497,6 +1723,15 @@
         ctx.beginPath();
         ctx.ellipse(headX, headY, 3.6, 2.8, s.state === 'graze' ? 0.5 : 0, 0, Math.PI * 2);
         ctx.fill();
+
+        // 冬季小绵羊呼出的可爱微小白气
+        if (this.sim.temperature < 0.34 && Math.sin(t * 2.0 + s.seed) > 0.5) {
+          const bp = (Math.sin(t * 2.0 + s.seed) - 0.5) / 0.5;
+          ctx.fillStyle = `rgba(255, 255, 255, ${(0.48 * (1 - bp)).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(headX + 4 + bp * 4, headY - 1 - bp * 3, 1.5 + bp * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
     }
 
@@ -1536,31 +1771,72 @@
       ctx.moveTo(2, -8);  ctx.lineTo(2 + legSwing, 0.5);
       ctx.stroke();
 
-      // 随风轻摆的温暖小斗篷/外套（A字柔和手绘轮廓）
-      ctx.fillStyle = v.style.coat;
+      // v1.8.0 村民四季换装：夏轻凉浅衣无围巾 / 春清透外套 / 秋暖棕厚衣配围巾 / 冬厚斗篷+绒毛领+毛线球帽！
+      const sw = sim.getSeasonWeights();
+      const isWinterWear = sw.winter > 0.48 || sim.temperature < 0.30;
+      const isSummerWear = sw.summer > 0.48 && sim.temperature > 0.56;
+      const isAutumnWear = sw.autumn > 0.48 && !isWinterWear;
+
+      const summerCoatMap = {
+        farmer: '#8cc276', fisher: '#6fb4cc', shepherd: '#f2b878',
+        baker: '#fff4da', keeper: '#f0cf72', ringer: '#a89ec8',
+      };
+      const winterCoatMap = {
+        farmer: '#3d634a', fisher: '#2f4e68', shepherd: '#9e4438',
+        baker: '#a8643e', keeper: '#9c6c28', ringer: '#4c4268',
+      };
+      const coatColor = isWinterWear
+        ? (winterCoatMap[v.role] || v.style.coat)
+        : isSummerWear
+          ? (summerCoatMap[v.role] || v.style.coat)
+          : v.style.coat;
+
+      // 外套/斗篷剪裁（冬装略宽厚且带奶油绒毛下摆，夏装轻巧收腰露浅白衬衫领）
+      const hemW = isWinterWear ? 7.2 : isSummerWear ? 5.2 : 6.2;
+      const hemY = isWinterWear ? -6.2 : isSummerWear ? -8.2 : -7.2;
+      ctx.fillStyle = coatColor;
       ctx.strokeStyle = 'rgba(68, 50, 36, 0.48)';
       ctx.lineWidth = 0.95;
       ctx.beginPath();
       ctx.moveTo(-4.5, -18.5);
       ctx.lineTo(4.5, -18.5);
-      ctx.lineTo(6.2, -7.2);
-      ctx.lineTo(-6.2, -7.2);
+      ctx.lineTo(hemW, hemY);
+      ctx.lineTo(-hemW, hemY);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // 飘动的小围巾（实时顺全局风向扬起！）
-      const scarfDir = sim.wind * v.facing >= 0 ? 1 : -1;
-      const scarfLen = 5 + clamp(Math.abs(sim.wind) * 0.035, 0, 7);
-      const scarfWave = Math.sin(t * 7.5 + v.seed) * 2.0;
-      ctx.strokeStyle = v.style.scarf;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(-3.5, -17.5);
-      ctx.lineTo(3.5, -17.5);
-      ctx.moveTo(scarfDir * 2.5, -17.5);
-      ctx.quadraticCurveTo(scarfDir * (scarfLen * 0.6), -17 + scarfWave, scarfDir * scarfLen, -14.5 + scarfWave);
-      ctx.stroke();
+      if (isWinterWear) {
+        // 冬装奶油白绒毛下摆饰边
+        ctx.strokeStyle = '#faf5e8';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-hemW + 0.5, hemY);
+        ctx.lineTo(hemW - 0.5, hemY);
+        ctx.stroke();
+      } else if (isSummerWear) {
+        // 夏装清爽白衬衫小领口
+        ctx.fillStyle = '#fffef8';
+        ctx.beginPath();
+        ctx.moveTo(-2.4, -18.5); ctx.lineTo(2.4, -18.5); ctx.lineTo(0, -15.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 飘动围巾（盛夏摘掉围巾清爽轻盈，秋冬系上厚实暖围巾！）
+      if (!isSummerWear) {
+        const scarfDir = sim.wind * v.facing >= 0 ? 1 : -1;
+        const scarfLen = (isWinterWear ? 7 : 5) + clamp(Math.abs(sim.wind) * 0.035, 0, 7);
+        const scarfWave = Math.sin(t * 7.5 + v.seed) * 2.0;
+        ctx.strokeStyle = isWinterWear ? '#d85442' : isAutumnWear ? '#e69448' : v.style.scarf;
+        ctx.lineWidth = isWinterWear ? 3.0 : 2.3;
+        ctx.beginPath();
+        ctx.moveTo(-3.8, -17.5);
+        ctx.lineTo(3.8, -17.5);
+        ctx.moveTo(scarfDir * 2.5, -17.5);
+        ctx.quadraticCurveTo(scarfDir * (scarfLen * 0.6), -17 + scarfWave, scarfDir * scarfLen, -14.2 + scarfWave);
+        ctx.stroke();
+      }
 
       // 手臂动作（大风按帽 / 焦急挥手 / 扛金麦 / 钓鱼 / 撑伞 / 摆臂步行）
       ctx.strokeStyle = v.style.coat;
@@ -1672,8 +1948,23 @@
       ctx.arc(2.6, -21.2, 1.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // 标志性吉卜力帽子（宽檐金草帽 / 温暖小红贝雷帽 / 蓝布渔夫帽）
-      if (v.style.hat === 'straw') {
+      // 标志性吉卜力四季帽子（冬季换戴温暖毛线球帽，盛夏偏好透气宽檐草帽）
+      if (isWinterWear) {
+        ctx.fillStyle = v.role === 'fisher' || v.role === 'keeper' ? '#3d637d' : '#c85242';
+        ctx.strokeStyle = 'rgba(68, 38, 30, 0.48)';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(0, -24.8, 5.1, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 针织帽折边与头顶蓬松奶油毛球
+        ctx.fillStyle = '#faf4e6';
+        ctx.fillRect(-5.2, -25.8, 10.4, 2.2);
+        ctx.beginPath();
+        ctx.arc(0, -30.5, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (v.style.hat === 'straw' || (isSummerWear && v.style.hat === 'beret')) {
         ctx.fillStyle = '#f2d074';
         ctx.strokeStyle = 'rgba(124, 90, 42, 0.55)';
         ctx.lineWidth = 0.9;
@@ -1835,6 +2126,23 @@
         ctx.bezierCurveTo(-6.5, 0.2, -5.5, -5.5, 0, -2.0);
         ctx.bezierCurveTo(5.5, -5.5, 6.5, 0.2, 0, 4.5);
         ctx.fill();
+      } else if (type === 'star') {
+        // v1.9.2 星夜流星许愿金色五角星图标
+        ctx.fillStyle = '#f2be42';
+        ctx.strokeStyle = 'rgba(156, 98, 28, 0.45)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2 - Math.PI * 0.5;
+          const rad = k % 2 === 0 ? 5.8 : 2.5;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
       ctx.restore();
     }

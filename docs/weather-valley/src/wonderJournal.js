@@ -18,6 +18,15 @@
     { id: 'gliderDelivery', focusX: 3520, focusY: 420, accent: '#e07a58' }, // 10. 风行滑翔传信
     { id: 'alpineAurora',   focusX: 3580, focusY: 380, accent: '#6ce6be' }, // 11. 高寒星夜极光
     { id: 'skyLanterns',    focusX: 1380, focusY: 460, accent: '#f5b254' }, // 12. 星夜孔明灯祭
+    { id: 'solarHalo',      focusX: 1120, focusY: 420, accent: '#f4c878' }, // 13. 冰晶日晕幻日
+    { id: 'lightningTamed', focusX: 1715, focusY: 500, accent: '#f5cb62' }, // 14. 红铜避雷金辉
+    { id: 'climateHarmony', focusX: 1280, focusY: 540, accent: '#ebad4e' }, // 15. 晴风丰水聚落
+    { id: 'winterRime',     focusX: 2980, focusY: 460, accent: '#8ecae8' }, // 16. 霜窗冰柱雾凇
+    // v1.9.0 珍藏副页（4 枚双轴复合气候 & 四季社区仪式隐藏水彩邮票，不破坏 4×4 主网格与旧存档兼容）
+    { id: 'botanicalGlasshouse', focusX: 1746, focusY: 560, accent: '#7bc8b8', bonus: true }, // 17. 暖阳丰水玻璃花房
+    { id: 'alpineOnsen',         focusX: 2615, focusY: 540, accent: '#6cd0d8', bonus: true }, // 18. 高寒暖阳雪山温泉
+    { id: 'windRainBells',       focusX: 980,  focusY: 560, accent: '#e08e5a', bonus: true }, // 19. 祈风木铃廊与经幡冰铃
+    { id: 'seasonalRituals',     focusX: 1352, focusY: 560, accent: '#f2b852', bonus: true }, // 20. 四季社区微仪式
   ];
 
   class WonderJournal {
@@ -30,6 +39,8 @@
       this.eastern = eastern || null;
       this.wonders = wonders || null;
       this.finale = finale || null;
+      this.climate = null;
+      this.backdrop = null;
 
       this.defs = STAMP_DEFS;
       this.unlocked = {};
@@ -48,6 +59,14 @@
 
       // 载入本地持久化集邮记录
       this.load();
+    }
+
+    setClimate(climate) {
+      this.climate = climate;
+    }
+
+    setBackdrop(backdrop) {
+      this.backdrop = backdrop;
     }
 
     load() {
@@ -182,6 +201,54 @@
       // 12. 星夜孔明灯祭
       if (!this.unlocked.skyLanterns && this.finale && this.finale.launchedCount > 0) {
         this.unlock('skyLanterns');
+      }
+
+      // 13. 冰晶日晕幻日（v1.7.1）
+      if (!this.unlocked.solarHalo && this.backdrop && this.backdrop.solarHaloAlpha > 0.42) {
+        this.unlock('solarHalo');
+      }
+
+      // 14. 红铜避雷金辉（v1.7.2）
+      if (!this.unlocked.lightningTamed && this.climate && this.climate.tamedStrikes > 0) {
+        this.unlock('lightningTamed');
+      }
+
+      // 15. 晴风丰水聚落（v1.7.3：向日葵花圃 / 铜雨链 / 风铃彩绘小风车任意风貌盛放）
+      if (
+        !this.unlocked.climateHarmony &&
+        this.climate &&
+        (this.climate.adapt.sunny > 0.78 || this.climate.adapt.wet > 0.78 || this.climate.adapt.windy > 0.78)
+      ) {
+        this.unlock('climateHarmony');
+      }
+
+      // 16. 霜窗冰柱雾凇（v1.7.4：高寒气候风貌凝结）
+      if (!this.unlocked.winterRime && this.climate && this.climate.adapt.cold > 0.72) {
+        this.unlock('winterRime');
+      }
+
+      // 17. 暖阳丰水玻璃花房（v1.9.0 珍藏副页）
+      if (!this.unlocked.botanicalGlasshouse && this.climate && this.climate.getComboAdaptation('sunnyWet') > 0.72) {
+        this.unlock('botanicalGlasshouse');
+      }
+
+      // 18. 高寒暖阳雪山温泉（v1.9.0 珍藏副页）
+      if (!this.unlocked.alpineOnsen && this.climate && this.climate.getComboAdaptation('coldSunny') > 0.72) {
+        this.unlock('alpineOnsen');
+      }
+
+      // 19. 祈风木铃廊与垭口经幡冰铃阵（v1.9.0 珍藏副页）
+      if (
+        !this.unlocked.windRainBells &&
+        this.climate &&
+        (this.climate.getComboAdaptation('windyWet') > 0.72 || this.climate.getComboAdaptation('coldWindy') > 0.72)
+      ) {
+        this.unlock('windRainBells');
+      }
+
+      // 20. 四季社区微仪式（v1.9.0 珍藏副页：见证春花筏 / 夏夜集 / 秋麦穗丰收祭 / 冬冰灯夜）
+      if (!this.unlocked.seasonalRituals && sim.seasonal && sim.seasonal.ritualWitnessed) {
+        this.unlock('seasonalRituals');
       }
 
       // 推进顶部轻盈盖章通知动画
@@ -562,7 +629,7 @@
         ctx.strokeStyle = 'rgba(130, 248, 212, 0.75)';
         ctx.lineWidth = 2.0;
         ctx.beginPath(); ctx.moveTo(x + 28, y + 73); ctx.lineTo(x + 58, y + 73); ctx.stroke();
-      } else {
+      } else if (id === 'skyLanterns') {
         // 12. skyLanterns: 星夜孔明灯祭（靛蓝星夜 + 暖金孔明灯河 + 农舍灯火）
         gradBg('#16244e', '#324a80');
         // 夜色山谷剪影与暖光小窗
@@ -585,6 +652,236 @@
           ctx.beginPath(); ctx.ellipse(x + lx, y + ly, 4.4 * sc, 5.6 * sc, 0, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#fff9d6';
           ctx.beginPath(); ctx.arc(x + lx, y + ly + 2.2 * sc, 1.6 * sc, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (id === 'solarHalo') {
+        // 13. 冰晶日晕幻日：清透蔚蓝天幕 + 22° 柔彩日晕 + 左右幻日微光 + 远山轮廓
+        gradBg('#64a8d4', '#e4f0e8');
+        const sx = x + w * 0.5, sy = y + 36;
+        // 22° 柔彩光谱日晕环
+        ctx.strokeStyle = 'rgba(255, 198, 152, 0.65)'; ctx.lineWidth = 4.2;
+        ctx.beginPath(); ctx.arc(sx, sy, 23, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 246, 200, 0.72)'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(sx, sy, 25.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(170, 230, 252, 0.65)'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(sx, sy, 28, 0, Math.PI * 2); ctx.stroke();
+        // 左右两侧幻日微光
+        for (let side = -1; side <= 1; side += 2) {
+          const dg = ctx.createRadialGradient(sx + side * 25, sy, 0.5, sx + side * 25, sy, 8);
+          dg.addColorStop(0, 'rgba(255, 252, 224, 0.95)');
+          dg.addColorStop(1, 'rgba(255, 212, 160, 0)');
+          ctx.fillStyle = dg;
+          ctx.beginPath(); ctx.arc(sx + side * 25, sy, 8, 0, Math.PI * 2); ctx.fill();
+        }
+        // 中央暖阳
+        ctx.fillStyle = '#fff6c6';
+        ctx.beginPath(); ctx.arc(sx, sy, 8.5, 0, Math.PI * 2); ctx.fill();
+        // 远青岚山影
+        ctx.fillStyle = '#6c9c9a';
+        ctx.beginPath();
+        ctx.moveTo(x, y + h); ctx.lineTo(x + 28, y + 60); ctx.lineTo(x + 62, y + 70); ctx.lineTo(x + 92, y + 58); ctx.lineTo(x + w, y + 68); ctx.lineTo(x + w, y + h);
+        ctx.closePath(); ctx.fill();
+      } else if (id === 'lightningTamed') {
+        // 14. 红铜避雷金辉：雷云星夜 + 金色驯服闪电汇入风车铜避雷针 + 暖光村窗
+        gradBg('#26365c', '#4c648c');
+        // 顶部积雨云
+        ctx.fillStyle = '#5c7094';
+        ctx.beginPath();
+        ctx.arc(x + 36, y + 14, 14, 0, Math.PI * 2);
+        ctx.arc(x + 56, y + 12, 17, 0, Math.PI * 2);
+        ctx.arc(x + 76, y + 15, 13, 0, Math.PI * 2);
+        ctx.fill();
+        // 暖金驯雷闪电直落风车针尖
+        ctx.strokeStyle = '#ffdf78'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x + 56, y + 20); ctx.lineTo(x + 48, y + 32); ctx.lineTo(x + 59, y + 38); ctx.lineTo(x + 55, y + 48); ctx.stroke();
+        ctx.strokeStyle = '#fffef0'; ctx.lineWidth = 1.4; ctx.stroke();
+        // 避雷针尖金色共鸣光环
+        ctx.strokeStyle = 'rgba(255, 232, 142, 0.85)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(x + 55, y + 48, 8.5, 0, Math.PI * 2); ctx.stroke();
+        // 风车剪影与暖金窗口
+        ctx.fillStyle = '#485868';
+        ctx.beginPath(); ctx.moveTo(x + 45, y + h); ctx.lineTo(x + 49, y + 54); ctx.lineTo(x + 61, y + 54); ctx.lineTo(x + 65, y + h); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#e8a258'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(x + 55, y + 54); ctx.lineTo(x + 55, y + 46); ctx.stroke();
+        ctx.fillStyle = '#ffe892';
+        ctx.beginPath(); ctx.arc(x + 55, y + 66, 3.6, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'climateHarmony') {
+        // 15. 晴风丰水聚落：明朗青空 + 盛开向日葵 + 四叶彩绘小风车 + 檐下红铜雨链
+        gradBg('#84cce0', '#f4f0dc');
+        ctx.fillStyle = '#8cc264';
+        ctx.beginPath();
+        ctx.moveTo(x, y + h); ctx.quadraticCurveTo(x + w * 0.5, y + 56, x + w, y + 64); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+        // 左侧向阳向日葵
+        ctx.strokeStyle = '#4f8842'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(x + 30, y + 74); ctx.lineTo(x + 30, y + 44); ctx.stroke();
+        for (let p = 0; p < 10; p++) {
+          const a = (p / 10) * Math.PI * 2;
+          ctx.fillStyle = p % 2 === 0 ? '#f8c83c' : '#ffe268';
+          ctx.beginPath(); ctx.ellipse(x + 30 + Math.cos(a) * 8.5, y + 42 + Math.sin(a) * 8.5, 4.2, 2.0, a, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#6c4020'; ctx.beginPath(); ctx.arc(x + 30, y + 42, 5.2, 0, Math.PI * 2); ctx.fill();
+        // 右侧彩绘小风车
+        ctx.strokeStyle = '#7c5636'; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(x + 78, y + 74); ctx.lineTo(x + 78, y + 38); ctx.stroke();
+        const pwCols = ['#ea7a58', '#5ba4be', '#efb94e', '#7bb468'];
+        for (let k = 0; k < 4; k++) {
+          ctx.save(); ctx.translate(x + 78, y + 38); ctx.rotate(k * Math.PI * 0.5 + 0.35);
+          ctx.fillStyle = pwCols[k];
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(7, -5, 13, -1); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#fff8de'; ctx.beginPath(); ctx.arc(x + 78, y + 38, 2.4, 0, Math.PI * 2); ctx.fill();
+        // 顶部清透玻璃风铃小饰
+        ctx.fillStyle = '#8ed0d2'; ctx.beginPath(); ctx.arc(x + 56, y + 18, 5, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#e46c56'; ctx.fillRect(x + 54, y + 20, 4, 9);
+      } else if (id === 'botanicalGlasshouse') {
+        // 17. 暖阳丰水玻璃花房：雨后晴空 + 拱顶玻璃花房 + 爬藤山茶 + 翩翩彩蝶
+        gradBg('#86cee0', '#eef6e2');
+        ctx.fillStyle = '#84bc64';
+        ctx.beginPath();
+        ctx.moveTo(x, y + h); ctx.quadraticCurveTo(x + w * 0.5, y + 60, x + w, y + 68); ctx.lineTo(x + w, y + h);
+        ctx.closePath(); ctx.fill();
+        // 室内绿植
+        ctx.fillStyle = '#4e9658';
+        ctx.beginPath();
+        ctx.arc(x + 44, y + 58, 12, 0, Math.PI * 2);
+        ctx.arc(x + 64, y + 56, 13, 0, Math.PI * 2);
+        ctx.arc(x + 54, y + 48, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f4869e';
+        [[44,52],[55,42],[65,50],[50,58]].forEach(([fx,fy]) => {
+          ctx.beginPath(); ctx.arc(x + fx, y + fy, 2.8, 0, Math.PI * 2); ctx.fill();
+        });
+        // 清透玻璃拱顶与白色拱肋
+        ctx.fillStyle = 'rgba(218, 250, 248, 0.48)';
+        ctx.strokeStyle = '#fffdf6'; ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(x + 26, y + 64); ctx.lineTo(x + 26, y + 48);
+        ctx.bezierCurveTo(x + 26, y + 26, x + 44, y + 20, x + 55, y + 20);
+        ctx.bezierCurveTo(x + 66, y + 20, x + 84, y + 26, x + 84, y + 48);
+        ctx.lineTo(x + 84, y + 64); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(x + 55, y + 20); ctx.lineTo(x + 55, y + 64);
+        ctx.moveTo(x + 26, y + 46); ctx.lineTo(x + 84, y + 46);
+        ctx.stroke();
+        // 红砖矮墙底座
+        ctx.fillStyle = '#c47652';
+        ctx.fillRect(x + 25, y + 62, 60, 11);
+        // 阳光与雨滴小彩芒
+        ctx.fillStyle = '#ffe582';
+        ctx.beginPath(); ctx.arc(x + 20, y + 18, 8, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'alpineOnsen') {
+        // 18. 高寒暖阳雪山温泉：冬日晴雪山景 + 翡翠热泉 + 袅袅白汽 + 石灯笼
+        gradBg('#7ab8dc', '#e8f4fc');
+        ctx.fillStyle = '#dceaf6';
+        ctx.beginPath();
+        ctx.moveTo(x, y + h); ctx.lineTo(x + 28, y + 36); ctx.lineTo(x + 58, y + 52); ctx.lineTo(x + 88, y + 28); ctx.lineTo(x + w, y + h);
+        ctx.closePath(); ctx.fill();
+        // 环池岩石
+        ctx.fillStyle = '#8b9ba8';
+        [[30,62,12,6],[50,57,14,6],[70,58,13,6],[84,64,10,5]].forEach(([rx,ry,rw,rh]) => {
+          ctx.beginPath(); ctx.ellipse(x + rx, y + ry, rw, rh, 0, 0, Math.PI * 2); ctx.fill();
+        });
+        // 翡翠温泉池面
+        ctx.fillStyle = '#62ccd0';
+        ctx.beginPath(); ctx.ellipse(x + 56, y + 66, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(x + 56, y + 66, 16, 4.5, 0, 0, Math.PI * 2); ctx.stroke();
+        // 竹筒泉口与温泉热汽
+        ctx.strokeStyle = '#7c9652'; ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.moveTo(x + 86, y + 48); ctx.lineTo(x + 72, y + 56); ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        [[46,48,8],[58,40,10],[66,50,7],[52,29,7]].forEach(([sx,sy,sr]) => {
+          ctx.beginPath(); ctx.arc(x + sx, y + sy, sr, 0, Math.PI * 2); ctx.fill();
+        });
+        // 池畔暖光小灯笼
+        ctx.fillStyle = '#ffe284';
+        ctx.fillRect(x + 17, y + 52, 6, 6);
+        ctx.fillStyle = '#7c848a';
+        ctx.fillRect(x + 15, y + 49, 10, 3);
+      } else if (id === 'windRainBells') {
+        // 19. 祈风木铃廊与经幡冰铃阵：飞扬五彩风马经幡 + 黛青木铃雨廊 + 细斜风丝
+        gradBg('#689cb8', '#d8e8e6');
+        ctx.strokeStyle = 'rgba(255,255,255,0.68)'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(x + 12, y + 22); ctx.quadraticCurveTo(x + 55, y + 32, x + 98, y + 18); ctx.stroke();
+        const fCols = ['#df664c', '#f2ca58', '#5fa6c8', '#fbf6ea', '#6eaa68'];
+        for (let i = 0; i < 5; i++) {
+          ctx.fillStyle = fCols[i];
+          ctx.fillRect(x + 20 + i * 15, y + 24 + (i % 2) * 2, 9, 11);
+        }
+        // 风雨木铃小廊
+        ctx.fillStyle = '#48767e';
+        ctx.beginPath(); ctx.moveTo(x + 28, y + 52); ctx.lineTo(x + 55, y + 36); ctx.lineTo(x + 82, y + 52); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#6c482c'; ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.moveTo(x + 36, y + 52); ctx.lineTo(x + 36, y + 78); ctx.moveTo(x + 74, y + 52); ctx.lineTo(x + 74, y + 78); ctx.stroke();
+        // 双枚暖木铃
+        for (let b = 0; b < 2; b++) {
+          const bx = x + 46 + b * 18;
+          ctx.fillStyle = '#d89c54';
+          ctx.beginPath(); ctx.arc(bx, y + 58, 4.2, Math.PI, 0); ctx.lineTo(bx + 5, y + 63); ctx.lineTo(bx - 5, y + 63); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#dc684e'; ctx.fillRect(bx - 1.5, y + 63, 3, 7);
+        }
+      } else if (id === 'seasonalRituals') {
+        // 20. 四季社区微仪式：星夜港湾彩灯 + 樱瓣小纸船 + 麦穗篝火 + 冰壳暖灯四象合绘
+        gradBg('#1c2e58', '#3c5488');
+        // 顶部温暖港湾夜集串灯弧线
+        ctx.strokeStyle = 'rgba(255, 240, 200, 0.55)'; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.moveTo(x + 8, y + 14); ctx.quadraticCurveTo(x + 55, y + 32, x + 102, y + 14); ctx.stroke();
+        const bCols = ['#ffe282', '#ff9e74', '#fff5b8', '#8cf0f2', '#ffe282'];
+        for (let i = 0; i < 5; i++) {
+          const bx = x + 20 + i * 17;
+          const by = y + 18 + Math.sin(((i + 1) / 6) * Math.PI) * 9;
+          ctx.fillStyle = bCols[i];
+          ctx.beginPath(); ctx.arc(bx, by, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+        // 草地与溪岸剪影
+        ctx.fillStyle = '#2b4a4e';
+        ctx.fillRect(x, y + 54, w, h - 54);
+        // 左侧樱瓣小纸船
+        ctx.fillStyle = '#fbf4e4';
+        ctx.beginPath(); ctx.moveTo(x + 14, y + 66); ctx.lineTo(x + 34, y + 66); ctx.lineTo(x + 29, y + 72); ctx.lineTo(x + 19, y + 72); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f9b4c8';
+        ctx.beginPath(); ctx.arc(x + 24, y + 63, 3.2, 0, Math.PI * 2); ctx.fill();
+        // 中央麦穗篝火
+        ctx.fillStyle = '#ffae46';
+        ctx.beginPath(); ctx.moveTo(x + 48, y + 72); ctx.quadraticCurveTo(x + 55, y + 48, x + 62, y + 72); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff3b0';
+        ctx.beginPath(); ctx.arc(x + 55, y + 67, 3.6, 0, Math.PI * 2); ctx.fill();
+        // 右侧双色发光冰壳小灯
+        ctx.fillStyle = 'rgba(182, 232, 255, 0.85)';
+        ctx.beginPath(); ctx.arc(x + 86, y + 64, 7.5, Math.PI, 0); ctx.lineTo(x + 93.5, y + 72); ctx.lineTo(x + 78.5, y + 72); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe896';
+        ctx.beginPath(); ctx.arc(x + 86, y + 66, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // 16. winterRime: 霜窗冰柱雾凇（深冬蓝暮 + 银白雾凇松枝 + 挂满冰柱与霜花的暖光小屋窗）
+        gradBg('#263f6a', '#648cb4');
+        // 左侧银霜雾凇松树剪影
+        ctx.fillStyle = '#365868';
+        ctx.beginPath(); ctx.moveTo(x + 12, y + 76); ctx.lineTo(x + 30, y + 22); ctx.lineTo(x + 48, y + 76); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#e8f8ff'; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x + 30, y + 22); ctx.lineTo(x + 19, y + 48);
+        ctx.moveTo(x + 30, y + 22); ctx.lineTo(x + 41, y + 48);
+        ctx.moveTo(x + 21, y + 54); ctx.lineTo(x + 14, y + 66);
+        ctx.moveTo(x + 39, y + 54); ctx.lineTo(x + 46, y + 66);
+        ctx.stroke();
+        // 右侧农舍暖光霜窗与晶莹檐冰
+        ctx.fillStyle = '#4a424c'; ctx.fillRect(x + 56, y + 36, 42, 42);
+        ctx.fillStyle = '#ffe284'; ctx.fillRect(x + 66, y + 48, 22, 18);
+        // 窗棂四角冰霜
+        ctx.strokeStyle = '#eefaff'; ctx.lineWidth = 1.6;
+        ctx.strokeRect(x + 66, y + 48, 22, 18);
+        ctx.beginPath(); ctx.moveTo(x + 77, y + 48); ctx.lineTo(x + 77, y + 66); ctx.moveTo(x + 66, y + 57); ctx.lineTo(x + 88, y + 57); ctx.stroke();
+        // 屋檐积雪与垂挂发光冰柱
+        ctx.fillStyle = '#f4fbff'; ctx.fillRect(x + 52, y + 31, 50, 7);
+        for (let k = 0; k < 5; k++) {
+          const ix = x + 58 + k * 9.5;
+          const il = 8 + (k % 2) * 5;
+          ctx.fillStyle = '#d4f2ff';
+          ctx.beginPath(); ctx.moveTo(ix - 2, y + 38); ctx.lineTo(ix + 2, y + 38); ctx.lineTo(ix, y + 38 + il); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fff2b0';
+          ctx.beginPath(); ctx.arc(ix, y + 38 + il - 1, 1.4, 0, Math.PI * 2); ctx.fill();
         }
       }
     }

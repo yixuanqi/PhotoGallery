@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 30,
+  "catalogVersion": 31,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-04",
   "projects": [
     {
       "id": "galaxy",
@@ -1083,7 +1083,7 @@
       "kind": "interactive-web",
       "category": "simulation",
       "status": "published",
-      "summary": "在手绘山谷中操控晴雨风雪与雷电，触发鲸豚、四季生态、地标互动和村落成长，体验随气候变化的水彩沙盒。",
+      "summary": "在水彩山谷中操控晴雨风雪与雷电，邂逅星夜流星、晨露霜晶和太阳雨微虹，见证四季生态与村落成长。",
       "tags": [
         "Canvas 2D",
         "天气互动",
@@ -1103,8 +1103,8 @@
       "galaxy": {
         "icon": "🌦️",
         "category": "online",
-        "description": "在手绘山谷中操控晴雨风雪与雷电，触发鲸豚、四季生态、地标互动和村落成长，体验随气候变化的水彩沙盒。",
-        "note": "v1.6.11：加入西海座头鲸与海豚及鲸气造云；强化四季生态、冰雪水文、云内电光和微旋风，并加入气象自适应配乐。",
+        "description": "在水彩山谷中操控晴雨风雪与雷电，邂逅星夜流星、晨露霜晶和太阳雨微虹，见证四季生态与村落成长。",
+        "note": "v1.9.2：新增星夜流星雨与拨星许愿、落星星尘涟漪、草叶晨露与冬晨霜晶，以及太阳雨暖金雨丝、贴地微虹和霞光炊烟。",
         "linkText": "↗ 走进天气之子",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/weather-valley/index.html",
         "palette": [
@@ -1122,7 +1122,7 @@
         ],
         "radius": 1.8
       },
-      "lastUpdated": "2026-12-03"
+      "lastUpdated": "2026-12-04"
     }
   ]
 }

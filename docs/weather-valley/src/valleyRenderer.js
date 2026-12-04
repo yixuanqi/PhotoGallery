@@ -21,7 +21,9 @@
       this.finale = finale || null;
       this.seasonal = seasonal || null;
       this.westernOcean = westernOcean || null;
+      this.climate = null;
       this.shutterFlash = 0;
+      this._frameDt = 1 / 60;
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.viewW = window.innerWidth;
       this.viewH = window.innerHeight;
@@ -77,8 +79,8 @@
       // Layer 0 · 屏幕空间昼夜渐变 + 星夜繁星银河 + 黄昏火烧云地平线辉光
       this.backdrop.renderSkyScreen(ctx, vw, vh);
       if (this.nightAtmos) {
-        this.nightAtmos.renderStarfieldScreen(ctx, vw, vh);
-        this.nightAtmos.renderDuskHorizonGlow(ctx, vw, vh);
+        this.nightAtmos.renderStarfieldScreen(ctx, vw, vh, cam.x, cam.y);
+        this.nightAtmos.renderDuskHorizonGlow(ctx, vw, vh, cam);
       }
 
       // Layer 1 · 高空卷云 + 远景阿尔卑斯远峰（0.30x 缓慢视差）
@@ -99,6 +101,7 @@
       cam.applyWorldTransform(ctx);
 
       this.backdrop.renderSun(ctx);
+      this.backdrop.renderSolarHalo(ctx, this._frameDt);
       if (this.nightAtmos) this.nightAtmos.renderMoon(ctx);
       this.drawTyndallSunbeams(ctx);
       if (this.ecology) this.ecology.renderRainbow(ctx);
@@ -120,13 +123,23 @@
       if (this.ecology) this.ecology.renderMerchantShip(ctx);
       this.scenery.renderPierAndBoat(ctx);
       this.scenery.drawCreekWaterAndBridge(ctx, this.ecology);
-      if (this.seasonal) this.seasonal.renderBridgeSnow(ctx);
+      if (this.seasonal) {
+        this.seasonal.renderPaperBoats(ctx);
+        this.seasonal.renderBridgeSnow(ctx);
+      }
       if (this.eastern) this.eastern.renderAlpineGroundExtras(ctx);
+      if (this.seasonal) this.seasonal.renderSeasonalMeadowFloor(ctx);
       this.scenery.renderWheatField(ctx);
+      if (this.nightAtmos && this.nightAtmos.renderGoldenHourSidelight) {
+        this.nightAtmos.renderGoldenHourSidelight(ctx);
+      }
 
       // Stage 3B · 统一坡面脚底 anchorY 深度排序队列（全部树木 + 梅花鹿 + 村民/绵羊 + 全谷建筑/地标/摊位/路灯/篝火/野花严格按真实脚底 Y 从远到近绘制，彻底杜绝穿模！）
       const slopeQueue = [];
-      this.scenery.collectTreeItems(slopeQueue, ctx, autumnFactor);
+      const coldAdapt = this.climate
+        ? Math.max(this.climate.getAdaptation('cold'), this.alpine && this.alpine.iceCover > 0.25 ? this.alpine.iceCover * 0.52 : 0)
+        : 0;
+      this.scenery.collectTreeItems(slopeQueue, ctx, autumnFactor, coldAdapt);
       this.scenery.collectVillageBuildingItems(slopeQueue, ctx, this.seasonal);
       if (this.villageLife) {
         this.villageLife.collectEvolvedBuildingItems(slopeQueue, ctx, this.seasonal);
@@ -136,6 +149,8 @@
       if (this.wonders) this.wonders.collectWatermillItem(slopeQueue, ctx, mistHalo, this.seasonal);
       if (this.eastern) this.eastern.collectSlopeActorItems(slopeQueue, ctx);
       if (this.ecology) this.ecology.collectGroundItems(slopeQueue, ctx);
+      if (this.seasonal) this.seasonal.collectSeasonalMeadowItems(slopeQueue, ctx);
+      if (this.climate) this.climate.collectRodItems(slopeQueue, ctx);
 
       slopeQueue.sort((a, b) => a.anchorY - b.anchorY || a.tie - b.tie);
       for (let i = 0; i < slopeQueue.length; i++) {
@@ -145,9 +160,13 @@
       // Stage 3C · 角色头顶与屋檐上方飘浮特效（爱心麦穗、屋檐滴水、面粉暖烟、地形爬坡雾、地标脉冲飞鸽）
       if (this.villageLife) this.villageLife.renderFloaters(ctx);
       if (this.seasonal) this.seasonal.renderRoofDrips(ctx);
-      if (this.ecology) this.ecology.renderEcologyParticles(ctx, mistHalo);
+      if (this.ecology) {
+        this.ecology.renderEcologyParticles(ctx, mistHalo);
+        this.ecology.renderSunshowerArcs(ctx);
+      }
       if (this.alpine) this.alpine.renderOroMist(ctx, mistHalo);
       if (this.finale) this.finale.renderWorldEffects(ctx);
+      if (this.climate) this.climate.renderEffects(ctx);
 
       // 晨曦云海与可拨散平流海雾（柔和漫于海湾与低洼山谷之间，位于前景草丘之后）
       if (this.wonders) this.wonders.renderValleyMist(ctx, this.backdrop.cloudStamps.mistHalo);
@@ -157,9 +176,12 @@
       this.scenery.renderFrontKnollFlora(ctx);
 
       this.drawParticles(ctx);
+      this.drawBreezeRibbons(ctx);
       this.drawWindRibbons(ctx);
+      this.drawCycloneEyes(ctx);
       this.drawWhirlwinds(ctx);
       if (this.wonders) this.wonders.renderSeasonalDrift(ctx);
+      if (this.seasonal) this.seasonal.renderSeasonalAirWildlife(ctx);
       if (this.eastern) this.eastern.renderSkyWildlifeAndAir(ctx, this.backdrop.cloudStamps.mistHalo);
       this.backdrop.renderClouds(ctx);
       this.drawLightningBolts(ctx);
@@ -175,7 +197,7 @@
 
       // Layer 5 · 黄昏暖橘 / 星夜靛蓝柔光滤镜 -> 随后叠加通透极光幕、天池极光倒影、孔明灯河、暖灯火与仲夏萤火虫（确保光芒不被夜色压暗！）
       if (this.nightAtmos) {
-        this.nightAtmos.renderWorldMoodWash(ctx, vw, vh);
+        this.nightAtmos.renderWorldMoodWash(ctx, vw, vh, cam);
         ctx.save();
         cam.applyWorldTransform(ctx);
         if (this.wonders) {
@@ -183,9 +205,14 @@
           this.wonders.renderLakeAuroraReflection(ctx);
         }
         if (this.seasonal) this.seasonal.renderNightSeasonalGlows(ctx);
+        if (this.westernOcean) this.westernOcean.renderNightGlow(ctx);
         this.nightAtmos.renderVillageLights(ctx);
+        if (this.climate) this.climate.renderNightColdGlows(ctx);
         this.nightAtmos.renderFireflies(ctx);
         if (this.finale) this.finale.renderNightLanterns(ctx);
+        if (this.nightAtmos && this.nightAtmos.renderWorldMeteors) {
+          this.nightAtmos.renderWorldMeteors(ctx);
+        }
         ctx.restore();
       }
 
@@ -200,7 +227,7 @@
         if (this.shutterFlash > 0.01) {
           ctx.fillStyle = `rgba(255, 252, 244, ${(this.shutterFlash * 0.55).toFixed(3)})`;
           ctx.fillRect(0, 0, vw, vh);
-          this.shutterFlash = Math.max(0, this.shutterFlash - 0.06);
+          this.shutterFlash = Math.max(0, this.shutterFlash - this._frameDt * 3.4);
         }
         if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx);
         if (this.journal) this.journal.renderToastScreen(ctx, vw);
@@ -209,7 +236,8 @@
       ctx.restore();
     }
 
-    render() {
+    render(dt = 1 / 60) {
+      this._frameDt = clamp(dt, 0.001, 0.05);
       this.renderPipeline(this.ctx, this.viewW, this.viewH, true);
     }
 
@@ -288,9 +316,17 @@
           const my = (y1 + y2) * 0.5;
           const grad = ctx.createLinearGradient(sun.x, sun.y, mx, my);
           const peak = ry.alpha * visibility * pulse * (pass === 0 ? 0.55 : 0.75);
-          grad.addColorStop(0, `rgba(255, 248, 212, ${(peak * 1.05).toFixed(3)})`);
-          grad.addColorStop(0.45, `rgba(255, 240, 186, ${(peak * 0.52).toFixed(3)})`);
-          grad.addColorStop(1, 'rgba(255, 236, 176, 0)');
+          const df = sim.duskFactor || 0;
+          const dawn = sim.dawnFactor || 0;
+          const sunset = sim.sunsetFactor !== undefined ? sim.sunsetFactor : df;
+          const dawnR = clamp(dawn / Math.max(0.01, dawn + sunset), 0, 1);
+          const gCore = Math.round(lerp(248, lerp(208, 224, dawnR), df));
+          const bCore = Math.round(lerp(212, lerp(142, 188, dawnR), df));
+          const gMid = Math.round(lerp(240, lerp(186, 204, dawnR), df));
+          const bMid = Math.round(lerp(186, lerp(120, 168, dawnR), df));
+          grad.addColorStop(0, `rgba(255, ${gCore}, ${bCore}, ${(peak * (1.05 + df * 0.36)).toFixed(3)})`);
+          grad.addColorStop(0.45, `rgba(255, ${gMid}, ${bMid}, ${(peak * (0.52 + df * 0.24)).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(255, ${gMid}, ${bMid}, 0)`);
 
           ctx.fillStyle = grad;
           ctx.beginPath();
@@ -310,15 +346,16 @@
       if (pollenVis < 0.05) return;
 
       const t = sim.time;
-      const windStep = sim.wind * 0.010;
+      const dt = this._frameDt;
+      const windVel = sim.wind * 0.62;
       const w = sim.w;
       const h = sim.h;
 
       ctx.save();
       for (let i = 0; i < this.pollen.length; i++) {
         const m = this.pollen[i];
-        m.x += (windStep + 0.32 * m.speed) * 1.1;
-        m.y += Math.sin(t * 1.4 * m.speed + m.phase) * 0.28;
+        m.x += (windVel + 21 * m.speed) * dt;
+        m.y += Math.sin(t * 1.4 * m.speed + m.phase) * 16.5 * dt;
 
         if (m.x > w + 24) m.x = -18;
         if (m.x < -24) m.x = w + 18;
@@ -341,7 +378,12 @@
           ctx.arc(m.x, m.y, m.r * 1.15, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.fillStyle = `rgba(255, 244, 188, ${a.toFixed(3)})`;
+          const goldenDust = sim.duskFactor || 0;
+          const dawnDust = sim.dawnFactor || 0;
+          const dawnMixP = clamp(dawnDust / Math.max(0.01, goldenDust), 0, 1);
+          const pG = Math.round(lerp(244, lerp(206, 220, dawnMixP), goldenDust));
+          const pB = Math.round(lerp(188, lerp(136, 182, dawnMixP), goldenDust));
+          ctx.fillStyle = `rgba(255, ${pG}, ${pB}, ${clamp(a * (1 + goldenDust * 0.38), 0, 0.92).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
           ctx.fill();
@@ -354,8 +396,13 @@
       const sim = this.sim;
       ctx.save();
 
-      ctx.strokeStyle = 'rgba(228, 246, 255, 0.72)';
-      ctx.lineWidth = 1.35;
+      // v1.9.2 太阳雨（狐狸嫁女）暖金银色雨丝折射
+      const sfRain = sim.sunshowerFactor || 0;
+      const rR = Math.round(lerp(228, 255, sfRain));
+      const rG = Math.round(lerp(246, 242, sfRain));
+      const rB = Math.round(lerp(255, 188, sfRain));
+      ctx.strokeStyle = `rgba(${rR}, ${rG}, ${rB}, ${(0.72 + sfRain * 0.14).toFixed(3)})`;
+      ctx.lineWidth = 1.35 + sfRain * 0.22;
       ctx.beginPath();
       for (let i = 0; i < sim.raindrops.length; i++) {
         const rd = sim.raindrops[i];
@@ -365,12 +412,66 @@
       }
       ctx.stroke();
 
+      if (sfRain > 0.22 && sim.raindrops.length > 0) {
+        ctx.strokeStyle = `rgba(255, 252, 224, ${(sfRain * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        for (let i = 0; i < sim.raindrops.length; i += 3) {
+          const rd = sim.raindrops[i];
+          const dx = (rd.vx / rd.vy) * rd.len * 0.58;
+          ctx.moveTo(rd.x, rd.y);
+          ctx.lineTo(rd.x + dx, rd.y + rd.len * 0.58);
+        }
+        ctx.stroke();
+      }
+
       ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
       for (let i = 0; i < sim.snowflakes.length; i++) {
         const sf = sim.snowflakes[i];
         ctx.beginPath();
         ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // v1.7.1 晶莹弹跳小冰雹（带微弱下落光迹、冷青冰晶切面与高光点）
+      if (sim.hailstones && sim.hailstones.length > 0) {
+        for (let i = 0; i < sim.hailstones.length; i++) {
+          const h = sim.hailstones[i];
+          const a = h.settled ? clamp(h.life / Math.max(0.01, h.maxLife), 0, 1) : 1.0;
+          if (a < 0.03) continue;
+          if (!h.settled && Math.hypot(h.vx, h.vy) > 150) {
+            ctx.strokeStyle = `rgba(222, 246, 255, ${(a * 0.42).toFixed(3)})`;
+            ctx.lineWidth = h.r * 0.72;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(h.x, h.y);
+            ctx.lineTo(h.x - h.vx * 0.020, h.y - h.vy * 0.020);
+            ctx.stroke();
+          }
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(h.x, h.y);
+          ctx.rotate(h.rot);
+          // 淡冰青小多面体冰粒
+          ctx.fillStyle = '#e8f7ff';
+          ctx.strokeStyle = 'rgba(116, 168, 206, 0.65)';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(-h.r, -h.r * 0.25);
+          ctx.lineTo(-h.r * 0.2, -h.r);
+          ctx.lineTo(h.r * 0.95, -h.r * 0.3);
+          ctx.lineTo(h.r * 0.65, h.r * 0.85);
+          ctx.lineTo(-h.r * 0.6, h.r * 0.75);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // 冰晶亮点
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-h.r * 0.22, -h.r * 0.28, h.r * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       for (let i = 0; i < sim.splashes.length; i++) {
@@ -403,6 +504,49 @@
       }
       ctx.globalAlpha = 1.0;
 
+      ctx.restore();
+    }
+
+    /** v1.9.1 昼夜自然海陆风纤细微丝（白昼暖海风淡白金 / 晨昏柔霞金 / 星夜山谷陆风清月蓝，柔美克制） */
+    drawBreezeRibbons(ctx) {
+      const list = this.sim.breezeRibbons;
+      if (!list || list.length === 0) return;
+      const df = this.sim.duskFactor || 0;
+      const dawn = this.sim.dawnFactor || 0;
+      const nf = this.sim.nightFactor || 0;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < list.length; i++) {
+        const br = list[i];
+        if (!br.pts || br.pts.length < 3) continue;
+        const prog = 1 - br.life / br.maxLife;
+        const env = Math.sin(clamp(prog, 0, 1) * Math.PI);
+        const a = env * (nf > 0.45 ? 0.17 : 0.21);
+        if (a < 0.015) continue;
+
+        const p0 = br.pts[0];
+        const pN = br.pts[br.pts.length - 1];
+        const rgb = nf > 0.45
+          ? '196, 228, 255'
+          : df > 0.28
+            ? (dawn > 0.35 ? '255, 224, 212' : '255, 226, 178')
+            : '255, 253, 245';
+        const g = ctx.createLinearGradient(p0.x, p0.y, pN.x, pN.y);
+        g.addColorStop(0.0, `rgba(${rgb}, 0)`);
+        g.addColorStop(0.45, `rgba(${rgb}, ${a.toFixed(3)})`);
+        g.addColorStop(0.85, `rgba(${rgb}, ${(a * 0.72).toFixed(3)})`);
+        g.addColorStop(1.0, `rgba(${rgb}, 0)`);
+
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 1.45;
+        ctx.beginPath();
+        for (let k = 0; k < br.pts.length; k++) {
+          if (k === 0) ctx.moveTo(br.pts[k].x, br.pts[k].y);
+          else ctx.lineTo(br.pts[k].x, br.pts[k].y);
+        }
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -459,6 +603,57 @@
           ctx.lineWidth = 0.75;
           ctx.beginPath();
           ctx.ellipse(rp.x, rp.y, rp.r * 0.52, rp.r * 0.145, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    /** v1.7.1 高空画圈低压聚云风眼（清透手绘水彩螺旋气流丝，柔顺汇聚碎云） */
+    drawCycloneEyes(ctx) {
+      const list = this.sim.cycloneEyes;
+      if (!list || list.length === 0) return;
+      const nf = this.sim.nightFactor;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < list.length; i++) {
+        const eye = list[i];
+        const prog = 1 - eye.life / eye.maxLife;
+        const env = Math.sin(clamp(prog, 0, 1) * Math.PI);
+        if (env < 0.02) continue;
+
+        // 3 条向心汇聚的柔润水彩气流螺线
+        for (let arm = 0; arm < 3; arm++) {
+          const baseAng = eye.phase + (arm * Math.PI * 2) / 3;
+          const steps = 18;
+          const pts = [];
+          for (let k = 0; k <= steps; k++) {
+            const u = k / steps; // 0(外缘吸入) .. 1(接近风眼中心)
+            const rad = lerp(128, 16, Math.pow(u, 0.85)) * (0.85 + 0.15 * env);
+            const ang = baseAng + u * Math.PI * 1.45 * eye.spinDir;
+            pts.push({
+              x: eye.x + Math.cos(ang) * rad,
+              y: eye.y + Math.sin(ang) * rad * 0.58,
+            });
+          }
+          const p0 = pts[0];
+          const pN = pts[pts.length - 1];
+          const g = ctx.createLinearGradient(p0.x, p0.y, pN.x, pN.y);
+          const peakA = env * (nf > 0.45 ? 0.30 : 0.40);
+          const rgb = nf > 0.45 ? '204, 232, 255' : '255, 253, 244';
+          g.addColorStop(0.0, `rgba(${rgb}, 0)`);
+          g.addColorStop(0.45, `rgba(${rgb}, ${peakA.toFixed(3)})`);
+          g.addColorStop(0.85, `rgba(${rgb}, ${(peakA * 0.65).toFixed(3)})`);
+          g.addColorStop(1.0, `rgba(${rgb}, 0)`);
+
+          ctx.strokeStyle = g;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let k = 0; k < pts.length; k++) {
+            if (k === 0) ctx.moveTo(pts[k].x, pts[k].y);
+            else ctx.lineTo(pts[k].x, pts[k].y);
+          }
           ctx.stroke();
         }
       }
@@ -558,16 +753,22 @@
           ctx.stroke();
         };
 
-        ctx.strokeStyle = `rgba(172, 226, 255, ${(a * 0.64).toFixed(3)})`;
-        ctx.lineWidth = 11;
+        ctx.strokeStyle = b.tamed
+          ? `rgba(255, 222, 128, ${(a * 0.68).toFixed(3)})`
+          : `rgba(172, 226, 255, ${(a * 0.64).toFixed(3)})`;
+        ctx.lineWidth = b.tamed ? 12 : 11;
         tracePath(b.pts);
 
-        ctx.strokeStyle = `rgba(255, 255, 245, ${a.toFixed(3)})`;
+        ctx.strokeStyle = b.tamed
+          ? `rgba(255, 254, 232, ${a.toFixed(3)})`
+          : `rgba(255, 255, 245, ${a.toFixed(3)})`;
         ctx.lineWidth = 3.2;
         tracePath(b.pts);
 
         if (b.branch) {
-          ctx.strokeStyle = `rgba(218, 244, 255, ${(a * 0.76).toFixed(3)})`;
+          ctx.strokeStyle = b.tamed
+            ? `rgba(255, 236, 168, ${(a * 0.72).toFixed(3)})`
+            : `rgba(218, 244, 255, ${(a * 0.76).toFixed(3)})`;
           ctx.lineWidth = 2.0;
           tracePath(b.branch);
         }
