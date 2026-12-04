@@ -984,9 +984,91 @@
         trunk: '#725746', trunkDark: '#4c392d', trunkLight: '#9a7e6c',
         shadowRgb: [116, 152, 178], midRgb: [184, 212, 228], lightRgb: [232, 244, 252], hiRgb: [255, 255, 255],
       };
+      const springOak = {
+        trunk: '#7d5c43', trunkDark: '#4f3928', trunkLight: '#aa8664',
+        shadowRgb: [112, 152, 98], midRgb: [236, 174, 192], lightRgb: [250, 210, 222], hiRgb: [255, 246, 248],
+      };
+      const springPine = {
+        trunk: '#74543d', trunkDark: '#4a3322', trunkLight: '#a07b5c',
+        shadowRgb: [54, 114, 86], midRgb: [104, 168, 92], lightRgb: [168, 214, 104], hiRgb: [220, 240, 146],
+      };
+      const springCedar = {
+        trunk: '#74543d', trunkDark: '#4a3322', trunkLight: '#a07b5c',
+        shadowRgb: [68, 126, 84], midRgb: [128, 184, 92], lightRgb: [186, 224, 112], hiRgb: [232, 244, 158],
+      };
       const autumnOak = {
         trunk: '#7d5c43', trunkDark: '#4f3928', trunkLight: '#aa8664',
         shadowRgb: [138, 66, 48], midRgb: [204, 104, 52], lightRgb: [236, 166, 68], hiRgb: [252, 214, 104],
+      };
+      // 高山落叶松（cedar）：金秋整棵转为耀眼金黄琥珀松冠！
+      const autumnLarch = {
+        trunk: '#70503a', trunkDark: '#473121', trunkLight: '#997456',
+        shadowRgb: [148, 98, 42], midRgb: [212, 156, 54], lightRgb: [244, 198, 76], hiRgb: [255, 232, 134],
+      };
+      // 深秋青松（pine）：转为古铜暖橄榄绿与赤松暖褐调，与秋林融为一体不再突兀发冷！
+      const autumnPine = {
+        trunk: '#70503a', trunkDark: '#473121', trunkLight: '#997456',
+        shadowRgb: [68, 86, 64], midRgb: [112, 128, 68], lightRgb: [168, 164, 78], hiRgb: [214, 196, 104],
+      };
+
+      // v1.8.0 冬日落叶疏枝橡树（枝干覆雪，彻底改变冬季山谷林廓剪影！）
+      const makeWinterBareOak = (seedOffset) => {
+        const W = 160, H = 184, cx = 80, baseY = 168;
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const ctx = c.getContext('2d');
+        const snowDab = Art.createWatercolorDabStamp([246, 251, 255], seedOffset + 3.3, 0.06);
+        const branchPts = [];
+
+        const drawBare = (x, y, len, angle, width, depth, seed) => {
+          const x2 = x + Math.cos(angle) * len;
+          const y2 = y + Math.sin(angle) * len;
+          const mx = (x + x2) * 0.5 + (hash1(seed + 2.1) - 0.5) * len * 0.18;
+          const my = (y + y2) * 0.5 + (hash1(seed + 5.3) - 0.5) * len * 0.12;
+
+          ctx.strokeStyle = '#47372d';
+          ctx.lineWidth = width + 1.1;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x, y); ctx.quadraticCurveTo(mx, my, x2, y2);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#6c5648';
+          ctx.lineWidth = Math.max(1.0, width);
+          ctx.stroke();
+
+          // 枝条背风上缘轻覆一层柔白积雪线
+          if (depth <= 2) {
+            ctx.strokeStyle = 'rgba(244, 250, 255, 0.85)';
+            ctx.lineWidth = Math.max(1.0, width * 0.45);
+            ctx.beginPath();
+            ctx.moveTo(x, y - width * 0.42);
+            ctx.quadraticCurveTo(mx, my - width * 0.45, x2, y2 - width * 0.35);
+            ctx.stroke();
+          }
+
+          if (depth <= 1) branchPts.push({ x: x2, y: y2, r: 9 + depth * 4 });
+          if (depth <= 0) return;
+
+          const subLen = len * (0.68 + hash1(seed + 9.7) * 0.12);
+          drawBare(x2, y2, subLen, angle - 0.54 + (hash1(seed + 13) - 0.5) * 0.18, width * 0.65, depth - 1, seed + 17.3);
+          drawBare(x2, y2, subLen * 0.94, angle + 0.54 + (hash1(seed + 19) - 0.5) * 0.18, width * 0.65, depth - 1, seed + 31.7);
+          if (depth === 2) {
+            drawBare(x2, y2, subLen * 0.84, angle + (hash1(seed + 23) - 0.5) * 0.22, width * 0.56, depth - 1, seed + 47.1);
+          }
+        };
+
+        drawBare(cx, baseY, 44, -Math.PI * 0.5, 9.2, 3, seedOffset + 10);
+        // 枝桠分叉与梢头点缀几簇小巧柔和的蓬松枝头雪团
+        for (let i = 0; i < branchPts.length; i++) {
+          const bp = branchPts[i];
+          if (i % 2 !== 0) continue;
+          const sz = bp.r * 1.45;
+          ctx.globalAlpha = 0.78;
+          ctx.drawImage(snowDab, bp.x - sz * 0.5, bp.y - sz * 0.55, sz, sz * 0.65);
+        }
+        ctx.globalAlpha = 1.0;
+        return c;
       };
 
       return {
@@ -995,8 +1077,18 @@
           pine: makeTree('pine', lushPine, 110),
           cedar: makeTree('cedar', lushPine, 210),
         },
+        spring: {
+          oak: makeTree('oak', springOak, 1150),
+          pine: makeTree('pine', springPine, 1170),
+          cedar: makeTree('cedar', springCedar, 1190),
+        },
         autumn: {
           oak: makeTree('oak', autumnOak, 1210),
+          pine: makeTree('pine', autumnPine, 1230),
+          cedar: makeTree('cedar', autumnLarch, 1250),
+        },
+        winter: {
+          oak: makeWinterBareOak(1290),
         },
         back: {
           oak: makeTree('oak', backHaze, 310),
@@ -1012,6 +1104,86 @@
           oak: makeTree('oak', snowyPal, 910),
           pine: makeTree('pine', snowyPal, 1010),
           cedar: makeTree('cedar', snowyPal, 1110),
+        },
+        rime: {
+          pine: (() => {
+            const W = 160, H = 184, cx = 80, baseY = 168;
+            const c = document.createElement('canvas');
+            c.width = W; c.height = H;
+            const ctx = c.getContext('2d');
+            const rimeCyan = Art.createWatercolorDabStamp([214, 240, 255], 1311.3, 0.08);
+            const rimeWhite = Art.createWatercolorDabStamp([252, 254, 255], 1327.9, 0.06);
+            const tiers = [
+              { y: baseY - 38, rx: 37, ry: 10 },
+              { y: baseY - 62, rx: 31, ry: 9.5 },
+              { y: baseY - 84, rx: 25, ry: 9.0 },
+              { y: baseY - 104, rx: 18, ry: 8.5 },
+              { y: baseY - 122, rx: 12, ry: 7.5 },
+            ];
+            ctx.lineCap = 'round';
+            tiers.forEach((t, idx) => {
+              // 仅沿松枝外梢与迎光上缘凝结轻透羽毛状雾凇，保留深翠针叶底色层次！
+              for (let k = 0; k < 12; k++) {
+                const u = (k / 11) * 2 - 1;
+                const px = cx + u * t.rx * 0.94;
+                const py = t.y - (1 - Math.abs(u)) * 3.5 + (hash1(idx * 23 + k * 7.1) - 0.5) * 4.5;
+                const sz = 9 + hash1(idx * 17 + k * 11.3) * 8;
+                ctx.globalAlpha = 0.54 + Math.abs(u) * 0.24;
+                ctx.drawImage(k % 2 === 0 ? rimeWhite : rimeCyan, px - sz * 0.5, py - sz * 0.45, sz, sz * 0.72);
+                // 纤细雾凇冰针毛刺
+                ctx.globalAlpha = 0.72;
+                ctx.strokeStyle = k % 2 === 0 ? '#ffffff' : '#d6f0ff';
+                ctx.lineWidth = 0.85;
+                const dir = u >= 0 ? 1 : -1;
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(px + dir * (3.5 + hash1(idx * 13 + k) * 3.2), py - 2.2 - hash1(k * 9.7) * 2.5);
+                ctx.stroke();
+              }
+            });
+            // 树顶星芒微霜
+            ctx.globalAlpha = 0.82;
+            ctx.drawImage(rimeWhite, cx - 8, baseY - 138, 16, 13);
+            return c;
+          })(),
+          cedar: (() => {
+            const W = 160, H = 184, cx = 80, baseY = 168;
+            const c = document.createElement('canvas');
+            c.width = W; c.height = H;
+            const ctx = c.getContext('2d');
+            const rimeCyan = Art.createWatercolorDabStamp([214, 240, 255], 1411.7, 0.08);
+            const rimeWhite = Art.createWatercolorDabStamp([252, 254, 255], 1433.1, 0.06);
+            const tiers = [
+              { y: baseY - 34, rx: 21, ry: 12 },
+              { y: baseY - 58, rx: 20, ry: 13 },
+              { y: baseY - 82, rx: 17, ry: 12 },
+              { y: baseY - 104, rx: 13, ry: 11 },
+              { y: baseY - 124, rx: 9.5, ry: 9 },
+              { y: baseY - 138, rx: 6.5, ry: 6.5 },
+            ];
+            ctx.lineCap = 'round';
+            tiers.forEach((t, idx) => {
+              for (let k = 0; k < 9; k++) {
+                const u = (k / 8) * 2 - 1;
+                const px = cx + u * t.rx * 0.92;
+                const py = t.y - (1 - Math.abs(u)) * 4.0 + (hash1(idx * 19 + k * 5.7) - 0.5) * 4.0;
+                const sz = 8 + hash1(idx * 11 + k * 8.9) * 7;
+                ctx.globalAlpha = 0.56 + Math.abs(u) * 0.24;
+                ctx.drawImage(k % 2 === 0 ? rimeWhite : rimeCyan, px - sz * 0.5, py - sz * 0.45, sz, sz * 0.78);
+                ctx.globalAlpha = 0.74;
+                ctx.strokeStyle = k % 2 === 0 ? '#ffffff' : '#d6f0ff';
+                ctx.lineWidth = 0.8;
+                const dir = u >= 0 ? 1 : -1;
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(px + dir * (3.0 + hash1(idx * 7 + k) * 2.8), py - 2.4);
+                ctx.stroke();
+              }
+            });
+            ctx.globalAlpha = 0.84;
+            ctx.drawImage(rimeWhite, cx - 6.5, baseY - 150, 13, 12);
+            return c;
+          })(),
         },
       };
     }
@@ -1204,15 +1376,39 @@
       ctx.restore();
     }
 
-    /** 仅绘制农舍烟囱炊烟 */
+    /** 仅绘制农舍烟囱炊烟（v1.9.2 随破晓粉金 / 落日珊瑚 / 星夜银蓝动态叠染霞光色温） */
     renderChimneySmoke(ctx) {
-      if (this.sim.chimneySmoke.length === 0) return;
+      const list = this.sim.chimneySmoke;
+      if (list.length === 0) return;
+      const sim = this.sim;
+      const df = sim.duskFactor || 0;
+      const dawn = sim.dawnFactor || 0;
+      const sunset = sim.sunsetFactor !== undefined ? sim.sunsetFactor : df;
+      const nf = sim.nightFactor || 0;
+      const dawnRatio = clamp(dawn / Math.max(0.01, dawn + sunset), 0, 1);
+
       ctx.save();
       const mistStamp = this.backdrop ? this.backdrop.cloudStamps.mistHalo : null;
-      for (let i = 0; i < this.sim.chimneySmoke.length; i++) {
-        const sm = this.sim.chimneySmoke[i];
+      const useTinted = df > 0.14 || nf > 0.22;
+      const baseR = Math.round(lerp(lerp(255, 255, df), 188, nf));
+      const baseG = Math.round(lerp(lerp(251, lerp(202, 218, dawnRatio), df * 0.85), 210, nf));
+      const baseB = Math.round(lerp(lerp(244, lerp(152, 200, dawnRatio), df * 0.85), 244, nf));
+
+      for (let i = 0; i < list.length; i++) {
+        const sm = list[i];
         const a = Math.sin((sm.life / sm.maxLife) * Math.PI) * 0.46;
-        if (mistStamp) {
+        if (a < 0.01) continue;
+        if (useTinted) {
+          const rad = sm.r * 1.65;
+          const g = ctx.createRadialGradient(sm.x - rad * 0.18, sm.y - rad * 0.18, rad * 0.08, sm.x, sm.y, rad);
+          g.addColorStop(0.0, `rgba(${baseR}, ${baseG}, ${baseB}, ${(a * 0.92).toFixed(3)})`);
+          g.addColorStop(0.55, `rgba(${baseR}, ${baseG}, ${baseB}, ${(a * 0.44).toFixed(3)})`);
+          g.addColorStop(1.0, `rgba(${baseR}, ${baseG}, ${baseB}, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sm.x, sm.y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (mistStamp) {
           ctx.globalAlpha = a;
           const sz = sm.r * 3.3;
           ctx.drawImage(mistStamp, sm.x - sz * 0.5, sm.y - sz * 0.5, sz, sz);
@@ -1295,57 +1491,110 @@
 
         const lastP = pts[pts.length - 1];
         const creekGrad = ctx.createLinearGradient(pts[0].x, pts[0].y, lastP.x, lastP.y);
-        creekGrad.addColorStop(0, level > 0.7 ? '#9ee4e8' : '#8ed0d6');
+        creekGrad.addColorStop(0.0, level > 0.7 ? '#9ee4e8' : '#8ed0d6');
         creekGrad.addColorStop(0.45, level > 0.7 ? '#5cb8ca' : '#6cb9c4');
-        creekGrad.addColorStop(0.84, '#4faec2');
-        creekGrad.addColorStop(1, 'rgba(78, 174, 194, 0.22)');
+        creekGrad.addColorStop(0.76, 'rgba(79, 174, 194, 0.88)');
+        creekGrad.addColorStop(0.91, 'rgba(79, 174, 194, 0.36)');
+        creekGrad.addColorStop(1.0, 'rgba(78, 174, 194, 0)');
         bd.drawTaperedChannel(ctx, pts, liveWidths, creekGrad);
 
-        // 喇叭形水彩入海口羽流（随水位浓淡伸缩）
-        if (bd.creekWaterDab) {
-          const plumeScale = lerp(0.55, 1.15, level);
-          ctx.globalAlpha = lerp(0.34, 0.80, level);
-          ctx.drawImage(bd.creekWaterDab, 614 - 48 * plumeScale, 802 - 28 * plumeScale, 96 * plumeScale, 56 * plumeScale);
-          ctx.globalAlpha = lerp(0.20, 0.54, level);
-          ctx.drawImage(bd.creekWaterDab, 584 - 44 * plumeScale, 803 - 33 * plumeScale, 88 * plumeScale, 66 * plumeScale);
-          ctx.globalAlpha = 1.0;
-        }
+        // 柔和扁平水彩入海口混合羽流（单位圆等比椭圆渐变，自然融海零色块边界！）
+        const plumeScale = lerp(0.65, 1.15, level);
+        const tideShift = -this.sim.tideOffset * 1.95 * 0.55;
+        ctx.save();
+        ctx.translate(604 + tideShift, 805);
+        ctx.rotate(-0.12);
+        ctx.scale(48 * plumeScale, 17 * plumeScale);
+        const mouthG = ctx.createRadialGradient(0.18, 0, 0.06, 0, 0, 1);
+        mouthG.addColorStop(0.0, `rgba(92, 188, 204, ${(lerp(0.28, 0.52, level)).toFixed(3)})`);
+        mouthG.addColorStop(0.55, `rgba(82, 178, 198, ${(lerp(0.14, 0.26, level)).toFixed(3)})`);
+        mouthG.addColorStop(1.0, 'rgba(82, 178, 198, 0)');
+        ctx.fillStyle = mouthG;
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
 
-        // Pass 2: 沿精确溪流点列向下流动的银白水丝（速度与明亮度随水位动态响应）
+        // Pass 2: v1.8.4 错落有机手绘水彩流丝（按真实弧长连续采样、两端渐隐羽化，彻底告别整齐药丸虚线！）
+        const arcPts = [];
+        let totalArc = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const prev = pts[Math.max(0, i - 1)];
+          const next = pts[Math.min(pts.length - 1, i + 1)];
+          if (i > 0) totalArc += Math.hypot(p.x - prev.x, p.y - prev.y);
+          const dx = next.x - prev.x;
+          const dy = next.y - prev.y;
+          const len = Math.hypot(dx, dy) || 1;
+          arcPts.push({
+            s: totalArc,
+            x: p.x,
+            y: p.y,
+            nx: -dy / len,
+            ny: dx / len,
+            w: liveWidths[i],
+          });
+        }
+        const evalCreekArc = (sQ) => {
+          const sq = clamp(sQ, 0, totalArc);
+          let lo = 0;
+          for (let i = 0; i < arcPts.length - 1; i++) {
+            if (arcPts[i + 1].s >= sq) { lo = i; break; }
+          }
+          const a = arcPts[lo];
+          const b = arcPts[Math.min(arcPts.length - 1, lo + 1)];
+          const u = clamp((sq - a.s) / Math.max(0.001, b.s - a.s), 0, 1);
+          return {
+            x: lerp(a.x, b.x, u),
+            y: lerp(a.y, b.y, u),
+            nx: lerp(a.nx, b.nx, u),
+            ny: lerp(a.ny, b.ny, u),
+            w: lerp(a.w, b.w, u),
+          };
+        };
+
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+        const shimmerAlpha = lerp(0.30, 0.64, level);
+        const nf = this.sim.nightFactor;
+        const tNow = this.sim.time;
+        const strandCount = level > 0.42 ? 12 : 7;
 
-        const shimmerAlpha = lerp(0.28, 0.68, level);
-        const flowGrad = ctx.createLinearGradient(pts[0].x, pts[0].y, lastP.x, lastP.y);
-        flowGrad.addColorStop(0, 'rgba(244, 254, 253, 0)');
-        flowGrad.addColorStop(0.12, `rgba(244, 254, 253, ${shimmerAlpha.toFixed(2)})`);
-        flowGrad.addColorStop(0.80, `rgba(244, 254, 253, ${shimmerAlpha.toFixed(2)})`);
-        flowGrad.addColorStop(1, 'rgba(244, 254, 253, 0)');
+        for (let r = 0; r < strandCount; r++) {
+          const sOff = hash1(r * 17.3 + 0.9);
+          const latBase = (hash1(r * 11.7 + 2.1) - 0.5) * 0.58;
+          const spdMul = lerp(0.76, 1.18, 1 - Math.abs(latBase) / 0.36);
+          const rLen = 20 + hash1(r * 7.9 + 1.4) * 28;
+          const headS = (sOff * totalArc + phase * spdMul) % totalArc;
+          const tailS = headS - rLen;
+          if (tailS < 22 || headS > totalArc - 4) continue;
 
-        ctx.strokeStyle = flowGrad;
-        ctx.lineWidth = lerp(1.2, 2.3, level);
-        ctx.setLineDash([9, 15]);
-        ctx.lineDashOffset = -phase;
-        ctx.beginPath();
-        Art.traceOrganicRidge(ctx, pts, true);
-        ctx.stroke();
+          const mouthFade = 1 - smoothstep(totalArc * 0.78, totalArc * 0.98, headS);
+          const segs = 4;
+          const rPts = [];
+          for (let k = 0; k <= segs; k++) {
+            const sc = lerp(tailS, headS, k / segs);
+            const sm = evalCreekArc(sc);
+            const sway = latBase + Math.sin(sc * 0.022 + r * 2.3 + tNow * 1.4) * 0.06;
+            rPts.push({ x: sm.x + sm.nx * (sm.w * sway), y: sm.y + sm.ny * (sm.w * sway) });
+          }
 
-        if (level > 0.42) {
-          const flowGrad2 = ctx.createLinearGradient(pts[0].x, pts[0].y, lastP.x, lastP.y);
-          flowGrad2.addColorStop(0, 'rgba(220, 248, 250, 0)');
-          flowGrad2.addColorStop(0.16, `rgba(220, 248, 250, ${(shimmerAlpha * 0.65).toFixed(2)})`);
-          flowGrad2.addColorStop(0.82, `rgba(220, 248, 250, ${(shimmerAlpha * 0.65).toFixed(2)})`);
-          flowGrad2.addColorStop(1, 'rgba(220, 248, 250, 0)');
-          ctx.strokeStyle = flowGrad2;
-          ctx.lineWidth = 1.35;
-          ctx.setLineDash([6, 18]);
-          ctx.lineDashOffset = -phase * 0.74 + 10;
+          const p0 = rPts[0];
+          const pN = rPts[rPts.length - 1];
+          const peakA = shimmerAlpha * (0.55 + hash1(r * 5.1) * 0.45) * (0.25 + 0.75 * mouthFade);
+          const sg = ctx.createLinearGradient(p0.x, p0.y, pN.x, pN.y);
+          const rgb = nf > 0.45 ? '208, 234, 255' : '246, 255, 254';
+          sg.addColorStop(0.0, `rgba(${rgb}, 0)`);
+          sg.addColorStop(0.36, `rgba(${rgb}, ${peakA.toFixed(3)})`);
+          sg.addColorStop(0.78, `rgba(${rgb}, ${(peakA * 0.65).toFixed(3)})`);
+          sg.addColorStop(1.0, `rgba(${rgb}, 0)`);
+
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = lerp(0.95, 1.75, level) * (r % 3 === 0 ? 1.15 : 0.85);
           ctx.beginPath();
-          const shifted = pts.map((p) => ({ x: p.x + 1.5, y: p.y + 2.5 }));
-          Art.traceOrganicRidge(ctx, shifted, true);
+          Art.traceOrganicRidge(ctx, rPts, true);
           ctx.stroke();
         }
-        ctx.setLineDash([]);
         ctx.restore();
       }
 
@@ -1444,7 +1693,7 @@
     }
 
     /** 绘制单棵扎根于草坡的手绘水彩树（支持由统一 anchorY 深度队列逐棵调度） */
-    drawSingleTree(ctx, tr, autumnFactor = 0) {
+    drawSingleTree(ctx, tr, autumnFactor = 0, coldAdapt = 0) {
       const layerIndex = tr.layer;
       // 精灵图内树根精确锚点比例（baseY = 168 / H = 184），确保大风摇曳时树根 0px 漂移、绝不离地！
       const anchorRatio = 168 / 184;
@@ -1481,14 +1730,49 @@
       const shear = tr.sway;
       const compressY = 1 - Math.min(0.06, shear * shear * 0.24);
 
+      const sw = this.sim.getSeasonWeights();
+      const winterBareK = tr.kind === 'oak' ? clamp(sw.winter * 0.95, 0, 1) : 0;
+
       ctx.save();
       ctx.transform(1, 0, -shear, compressY, 0, 0);
-      ctx.drawImage(baseSprite, drawX, drawY, drawW, drawH);
 
-      if (autumnFactor > 0.05 && tr.kind === 'oak' && this.treeSprites.autumn && this.treeSprites.autumn.oak) {
+      // v1.8.0 橡树四季轮换：春樱粉绿花冠 / 夏浓翠叶 / 秋红金枫冠 / 冬落叶覆雪疏枝
+      if (winterBareK > 0.05 && this.treeSprites.winter && this.treeSprites.winter.oak) {
+        if (winterBareK < 0.95) {
+          ctx.save();
+          ctx.globalAlpha = clamp(1 - winterBareK, 0, 1);
+          ctx.drawImage(baseSprite, drawX, drawY, drawW, drawH);
+          ctx.restore();
+        }
         ctx.save();
-        ctx.globalAlpha = clamp(autumnFactor * (layerIndex === 0 ? 0.58 : 0.90), 0, 0.92);
-        ctx.drawImage(this.treeSprites.autumn.oak, drawX, drawY, drawW, drawH);
+        ctx.globalAlpha = clamp(winterBareK * (layerIndex === 0 ? 0.78 : 1.0), 0, 1);
+        ctx.drawImage(this.treeSprites.winter.oak, drawX, drawY, drawW, drawH);
+        ctx.restore();
+      } else {
+        ctx.drawImage(baseSprite, drawX, drawY, drawW, drawH);
+      }
+
+      // v1.8.1 全树种春季焕新（橡树粉樱 / 松树嫩绿新芽 / 落叶松嫩黄春梢）
+      if (sw.spring > 0.05 && this.treeSprites.spring && this.treeSprites.spring[tr.kind]) {
+        const spMul = tr.kind === 'oak' ? (layerIndex === 0 ? 0.62 : 0.90) : (layerIndex === 0 ? 0.52 : 0.78);
+        ctx.save();
+        ctx.globalAlpha = clamp(sw.spring * spMul, 0, 0.92);
+        ctx.drawImage(this.treeSprites.spring[tr.kind], drawX, drawY, drawW, drawH);
+        ctx.restore();
+      }
+
+      // v1.8.1 全树种金秋换装（橡树火红 / 落叶松金黄 / 青松古铜暖橄榄，远近林层皆有层次！）
+      const autWeight = Math.max(autumnFactor, sw.autumn);
+      if (autWeight > 0.05 && this.treeSprites.autumn && this.treeSprites.autumn[tr.kind]) {
+        const auMul =
+          tr.kind === 'oak'
+            ? (layerIndex === 0 ? 0.68 : 0.94)
+            : tr.kind === 'cedar'
+              ? (layerIndex === 0 ? 0.64 : 0.92)
+              : (layerIndex === 0 ? 0.52 : 0.78);
+        ctx.save();
+        ctx.globalAlpha = clamp(autWeight * auMul, 0, 0.94);
+        ctx.drawImage(this.treeSprites.autumn[tr.kind], drawX, drawY, drawW, drawH);
         ctx.restore();
       }
 
@@ -1499,11 +1783,27 @@
         ctx.restore();
       }
 
-      if (tr.snow > 0.08) {
+      // 冬季松柏自动渐披柔白冬雪（不依赖刚下完雪，切入冬季即有直观雪林层次）
+      const winterPineSnow = tr.kind !== 'oak' ? clamp(sw.winter * 0.72 * clamp(this.sim.groundSnow * 1.25, 0, 1), 0, 0.72) : 0;
+      const effectiveTreeSnow = Math.max(tr.snow, winterPineSnow);
+      if (effectiveTreeSnow > 0.08 && tr.fire < 0.05) {
         ctx.save();
-        ctx.globalAlpha = clamp(tr.snow * 0.9, 0, 0.92);
+        ctx.globalAlpha = clamp(effectiveTreeSnow * (layerIndex === 0 ? 0.76 : 0.92), 0, 0.92);
         ctx.drawImage(this.treeSprites.snowy[tr.kind], drawX, drawY, drawW, drawH);
         ctx.restore();
+      }
+
+      // v1.7.4 + v1.8.1 高寒与冬日松枝雾凇（东侧高海拔云杉率先挂霜，冬季全谷松柏共绽银霜晶枝！）
+      if (tr.kind !== 'oak' && this.treeSprites.rime && this.treeSprites.rime[tr.kind]) {
+        const elevBias = tr.x > 2500 ? smoothstep(2500, 3050, tr.x) * 0.34 : 0;
+        const winterRime = sw.winter * 0.78;
+        const rimeK = clamp(Math.max(coldAdapt * (0.82 + elevBias) + (coldAdapt > 0.05 ? elevBias * 0.45 : 0), winterRime), 0, 0.94);
+        if (rimeK > 0.06 && tr.fire < 0.05) {
+          ctx.save();
+          ctx.globalAlpha = rimeK * (layerIndex === 0 ? 0.68 : 0.92);
+          ctx.drawImage(this.treeSprites.rime[tr.kind], drawX, drawY, drawW, drawH);
+          ctx.restore();
+        }
       }
 
       if (tr.fire > 0.05) {
@@ -1546,7 +1846,7 @@
     }
 
     /** 收集全部林木（不再硬切 layer 0 / layer 1 绘制批次，严格按真实树根 anchorY 参与全图排序） */
-    collectTreeItems(queue, ctx, autumnFactor = 0) {
+    collectTreeItems(queue, ctx, autumnFactor = 0, coldAdapt = 0) {
       const trees = this.sim.trees;
       for (let i = 0; i < trees.length; i++) {
         const tr = trees[i];
@@ -1554,7 +1854,7 @@
         queue.push({
           anchorY,
           tie: tr.layer === 0 ? 1 : 2,
-          draw: () => this.drawSingleTree(ctx, tr, autumnFactor),
+          draw: () => this.drawSingleTree(ctx, tr, autumnFactor, coldAdapt),
         });
       }
     }
@@ -1574,6 +1874,7 @@
       if (list.length === 0) return;
 
       const phase = this.sim.wheatWavePhase;
+      const sw = this.sim.getSeasonWeights();
 
       ctx.save();
       ctx.lineCap = 'round';
@@ -1582,14 +1883,20 @@
         const gx = wh.x;
         // 双重保险：确保麦根永远在坡脊线下至少 +5px（牢牢种进草坡内，绝不浮空！）
         const gy = this.sim.getGroundY(gx) + Math.max(5, wh.depthOffset);
-        const baseH = 12 + wh.growth * 20;
+        const seasonHeightMul = lerp(1.0, 0.72, sw.spring * 0.55) * lerp(1.0, 0.58, sw.winter);
+        const baseH = (12 + wh.growth * 20) * seasonHeightMul;
 
         const waveVal = Math.sin(phase - gx * 0.015);
         const crest = waveVal * 0.5 + 0.5;
 
-        const ripeK = smoothstep(0.45, 0.82, wh.growth);
+        // 四季麦色联动：春嫩翠青苗 -> 夏盛绿泛金 -> 秋满田丰收金黄 -> 冬霜雪短茬
+        const ripeK = clamp(
+          smoothstep(0.45, 0.82, wh.growth) * (1 - sw.spring * 0.72) + sw.autumn * 0.65,
+          0,
+          1
+        );
         const dryK = smoothstep(0.32, 0.12, wh.hydration);
-        const snowK = smoothstep(0.18, 0.65, wh.snow);
+        const snowK = clamp(Math.max(smoothstep(0.18, 0.65, wh.snow), sw.winter * 0.78), 0, 1);
 
         let sR = lerp(lerp(96, 122, crest), lerp(172, 198, crest), ripeK);
         let sG = lerp(lerp(144, 168, crest), lerp(138, 162, crest), ripeK);
@@ -1650,32 +1957,48 @@
     renderFrontKnollFlora(ctx) {
       const windLean = clamp(this.sim.wind * 0.0018, -0.52, 0.52);
       const t = this.sim.time;
+      const sw = this.sim.getSeasonWeights();
+      const snowCov = clamp(this.sim.groundSnow, 0, 1);
 
       ctx.save();
-      for (let i = 0; i < this.fgFlowers.length; i++) {
-        const fl = this.fgFlowers[i];
-        const sway = Math.sin(t * 2.2 + fl.phase) * 2.4 + windLean * 5.0;
-        ctx.strokeStyle = 'rgba(54, 96, 56, 0.52)';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(fl.x, fl.y + 7);
-        ctx.quadraticCurveTo(fl.x + sway * 0.4, fl.y + 3.5, fl.x + sway, fl.y);
-        ctx.stroke();
+      // 冬季覆雪时前景野花温柔休眠隐去，春季花朵更丰润灵动
+      const flowerVis = clamp(1 - Math.max(sw.winter * 0.92, snowCov * 0.95), 0, 1);
+      if (flowerVis > 0.04) {
+        const flowerScale = lerp(1.0, 1.24, sw.spring) * flowerVis;
+        ctx.globalAlpha = flowerVis;
+        for (let i = 0; i < this.fgFlowers.length; i++) {
+          const fl = this.fgFlowers[i];
+          const sway = Math.sin(t * 2.2 + fl.phase) * 2.4 + windLean * 5.0;
+          ctx.strokeStyle = sw.autumn > 0.45 ? 'rgba(134, 102, 54, 0.54)' : 'rgba(54, 96, 56, 0.52)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(fl.x, fl.y + 7);
+          ctx.quadraticCurveTo(fl.x + sway * 0.4, fl.y + 3.5, fl.x + sway, fl.y);
+          ctx.stroke();
 
-        ctx.fillStyle = fl.color;
-        ctx.beginPath();
-        ctx.arc(fl.x + sway, fl.y, fl.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(232, 174, 58, 0.78)';
-        ctx.beginPath();
-        ctx.arc(fl.x + sway, fl.y, fl.r * 0.36, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.fillStyle = sw.autumn > 0.55 && i % 2 === 0 ? '#efb454' : fl.color;
+          ctx.beginPath();
+          ctx.arc(fl.x + sway, fl.y, fl.r * flowerScale, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(232, 174, 58, 0.78)';
+          ctx.beginPath();
+          ctx.arc(fl.x + sway, fl.y, fl.r * 0.36 * flowerScale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1.0;
       }
 
+      // 前景草簇随四季换色：春嫩青 / 夏深翠 / 秋金褐 / 冬银霜冷青
+      const mixTone = (cSpr, cSum, cAut, cWin, a) => {
+        const r = (sw.spring * cSpr[0] + sw.summer * cSum[0] + sw.autumn * cAut[0] + sw.winter * cWin[0]) | 0;
+        const g = (sw.spring * cSpr[1] + sw.summer * cSum[1] + sw.autumn * cAut[1] + sw.winter * cWin[1]) | 0;
+        const b = (sw.spring * cSpr[2] + sw.summer * cSum[2] + sw.autumn * cAut[2] + sw.winter * cWin[2]) | 0;
+        return `rgba(${r}, ${g}, ${b}, ${a})`;
+      };
       const tones = [
-        'rgba(34, 68, 50, 0.76)',
-        'rgba(52, 94, 58, 0.68)',
-        'rgba(86, 130, 66, 0.62)',
+        mixTone([56, 108, 58], [30, 68, 48],  [124, 90, 42],  [126, 152, 176], 0.76),
+        mixTone([86, 140, 62], [48, 96, 56],  [162, 114, 48], [168, 192, 214], 0.70),
+        mixTone([132, 178, 72],[84, 134, 64], [198, 146, 58], [218, 232, 246], 0.66),
       ];
       for (let i = 0; i < this.fgTufts.length; i++) {
         const tf = this.fgTufts[i];
@@ -1712,13 +2035,18 @@
       ctx.save();
       for (let i = 0; i < this.fgBushes.length; i++) {
         const bs = this.fgBushes[i];
-        const g = ctx.createRadialGradient(bs.x, bs.y - 8, 6, bs.x, bs.y, bs.rx);
+        ctx.save();
+        ctx.translate(bs.x, bs.y);
+        ctx.scale(bs.rx, bs.ry);
+        const g = ctx.createRadialGradient(0, -0.15, 0.08, 0, 0, 1);
         g.addColorStop(0, bs.dark ? 'rgba(30, 62, 48, 0.72)' : 'rgba(46, 86, 56, 0.60)');
+        g.addColorStop(0.62, bs.dark ? 'rgba(30, 62, 48, 0.28)' : 'rgba(46, 86, 56, 0.22)');
         g.addColorStop(1, 'rgba(30, 62, 48, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.ellipse(bs.x, bs.y, bs.rx, bs.ry, 0, 0, Math.PI * 2);
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }

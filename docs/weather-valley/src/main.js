@@ -14,6 +14,7 @@
     AtmosphericWonders,
     SeasonalEcosystem,
     WesternOcean,
+    ClimateAdaptation,
     ValleyFinaleAndLandmarks,
     WonderJournal,
     ValleyRenderer,
@@ -38,6 +39,8 @@
   const journalOverlay = document.getElementById('journalOverlay');
   const journalDots = document.getElementById('journalDots');
   const stampGrid = document.getElementById('stampGrid');
+  const btnJournalPage = document.getElementById('btnJournalPage');
+  const journalBonusBadge = document.getElementById('journalBonusBadge');
   const btnLanternFinale = document.getElementById('btnLanternFinale');
   const btnJournalClear = document.getElementById('btnJournalClear');
   const btnJournalClose = document.getElementById('btnJournalClose');
@@ -79,11 +82,119 @@
   const renderer = new ValleyRenderer(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal, eastern, wonders, finale, null);
   const seasonal = new SeasonalEcosystem(sim, villageLife, ecology, alpine, wonders, renderer.backdrop);
   const westernOcean = new WesternOcean(sim, ecology, seasonal, renderer.backdrop);
+  westernOcean.setVillage(villageLife);
+  const climate = new ClimateAdaptation(sim, villageLife, ecology, alpine, wonders, finale);
+  sim.setClimate(climate);
+  sim.setSeasonal(seasonal);
+  journal.setClimate(climate);
+  journal.setBackdrop(renderer.backdrop);
   renderer.seasonal = seasonal;
   renderer.westernOcean = westernOcean;
+  renderer.climate = climate;
   villageLife.setSeasonal(seasonal);
   finale.setSeasonal(seasonal);
   const postcardExporter = new PostcardExporter(renderer, sim, journal, wonders, finale);
+
+  // ==================== v1.7.5 轻盈本地持久化（村落演进 / 四维气候记忆 / 避雷铜针 / 季节昼夜 / 音量偏好） ====================
+  const WORLD_STATE_KEY = 'weather_valley_v1_state';
+  const PREFS_KEY = 'weather_valley_v1_prefs';
+  let saveAccum = 0;
+
+  function savePrefs() {
+    try {
+      if (!window.localStorage) return;
+      window.localStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({
+          musicEnabled: !!audio.musicEnabled,
+          muted: !!audio.muted,
+        })
+      );
+    } catch (e) {}
+  }
+
+  function loadPrefs() {
+    try {
+      if (!window.localStorage) return;
+      const raw = window.localStorage.getItem(PREFS_KEY);
+      if (!raw) return;
+      const prefs = JSON.parse(raw);
+      if (prefs && typeof prefs.musicEnabled === 'boolean') {
+        audio.setMusicEnabled(prefs.musicEnabled);
+        btnMusic.classList.toggle('active', prefs.musicEnabled);
+        iconMusicOn.style.display = prefs.musicEnabled ? 'block' : 'none';
+        iconMusicOff.style.display = prefs.musicEnabled ? 'none' : 'block';
+      }
+      if (prefs && typeof prefs.muted === 'boolean') {
+        audio.setMuted(prefs.muted);
+        iconAudioOn.style.display = prefs.muted ? 'none' : 'block';
+        iconAudioOff.style.display = prefs.muted ? 'block' : 'none';
+      }
+    } catch (e) {}
+  }
+
+  function saveWorldState() {
+    try {
+      if (!window.localStorage) return;
+      const payload = {
+        v: 1,
+        village: villageLife.exportState(),
+        climate: climate.exportState(),
+        season: Math.round(wonders.season * 1000) / 1000,
+        isNight: !!sim.isNight,
+        creekLevel: Math.round(ecology.creekLevel * 1000) / 1000,
+        snowpack: Math.round(alpine.snowpack * 1000) / 1000,
+        lakeLevel: Math.round(alpine.lakeLevel * 1000) / 1000,
+        iceCover: Math.round(alpine.iceCover * 1000) / 1000,
+      };
+      window.localStorage.setItem(WORLD_STATE_KEY, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function clearWorldState() {
+    try {
+      if (window.localStorage) window.localStorage.removeItem(WORLD_STATE_KEY);
+    } catch (e) {}
+  }
+
+  function loadWorldState() {
+    try {
+      if (!window.localStorage) return;
+      const raw = window.localStorage.getItem(WORLD_STATE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (!data || data.v !== 1) return;
+
+      if (data.village) villageLife.importState(data.village);
+      if (data.climate) climate.importState(data.climate);
+      if (typeof data.season === 'number' && isFinite(data.season)) {
+        wonders.season = ((data.season % 4) + 4) % 4;
+        sim.season = wonders.season;
+      }
+      if (typeof data.creekLevel === 'number') {
+        ecology.creekLevel = Math.max(0.14, Math.min(1, data.creekLevel));
+      }
+      if (typeof data.snowpack === 'number') {
+        alpine.snowpack = Math.max(0.18, Math.min(1, data.snowpack));
+      }
+      if (typeof data.lakeLevel === 'number') {
+        alpine.lakeLevel = Math.max(0.22, Math.min(1, data.lakeLevel));
+      }
+      if (typeof data.iceCover === 'number') {
+        alpine.iceCover = Math.max(0, Math.min(1, data.iceCover));
+      }
+      if (data.isNight) {
+        sim.isNight = true;
+        sim.nightFactor = 1.0;
+        sim.sun.y = 780;
+        sim.moon.x = 1120;
+        sim.moon.y = 195;
+      }
+    } catch (e) {}
+  }
+
+  loadPrefs();
+  loadWorldState();
 
   const keys = {
     left: false,
@@ -96,6 +207,7 @@
   // 单指模式：false = 天气神明手势（默认），true = 单指漫游长卷（移动端/平板单手浏览利器）
   let handPanMode = false;
   let journalOpen = false;
+  let journalPage = 0; // 0=16枚主图鉴(4×4), 1=4枚v1.9.0珍藏副页(2×2)
   let postcardOpen = false;
 
   // 多点触控指针追踪表（支持双指捏合缩放 + 双指平移，无抖动无缝接管）
@@ -180,19 +292,32 @@
     btnLanternFinale.style.display = canCelebrate ? 'flex' : 'none';
     btnLanternFinale.classList.toggle('finale-glow', finale.isFinaleEligible());
 
-    // 1) 顶部 12 颗圆点进度
+    const mainDefs = journal.defs.filter((d) => !d.bonus);
+    const bonusDefs = journal.defs.filter((d) => !!d.bonus);
+    const curDefs = journalPage === 1 ? bonusDefs : mainDefs;
+    const anyBonusUnlocked = bonusDefs.some((d) => !!journal.unlocked[d.id]);
+
+    btnJournalPage.classList.toggle('active', journalPage === 1);
+    btnJournalPage.classList.toggle('finale-glow', journalPage === 1);
+    journalBonusBadge.classList.toggle('visible', journalPage === 0 && anyBonusUnlocked);
+
+    // 1) 顶部圆点进度（16 枚主圆点 + 4 枚暖金珍藏副页圆点，点击任意圆点区也能切换页签）
     journalDots.innerHTML = '';
     for (let i = 0; i < journal.defs.length; i++) {
       const def = journal.defs[i];
       const dot = document.createElement('span');
-      dot.className = 'journal-dot' + (journal.unlocked[def.id] ? ' lit' : '');
+      dot.className =
+        'journal-dot' +
+        (def.bonus ? ' bonus' : '') +
+        (journal.unlocked[def.id] ? ' lit' : '');
       journalDots.appendChild(dot);
     }
 
-    // 2) 3×3 齿孔水彩邮票网格
+    // 2) 主页 4×4（16 枚） / 珍藏副页 2×2（4 枚双轴复合气候与四季仪式邮票）
+    stampGrid.classList.toggle('bonus-page', journalPage === 1);
     stampGrid.innerHTML = '';
-    for (let i = 0; i < journal.defs.length; i++) {
-      const def = journal.defs[i];
+    for (let i = 0; i < curDefs.length; i++) {
+      const def = curDefs[i];
       const isUnlocked = !!journal.unlocked[def.id];
       const slot = document.createElement('button');
       slot.className = 'stamp-slot' + (isUnlocked ? ' unlocked' : ' locked');
@@ -241,6 +366,13 @@
   btnJournal.addEventListener('click', () => {
     if (journalOpen) closeJournal();
     else openJournal();
+  });
+
+  btnJournalPage.addEventListener('click', () => {
+    audio.ensureInit();
+    journalPage = journalPage === 0 ? 1 : 0;
+    if (audio.playWishChime) audio.playWishChime();
+    renderJournalModal();
   });
 
   btnJournalClose.addEventListener('click', closeJournal);
@@ -416,7 +548,7 @@
     if (!input.down) {
       if (!journalOpen && !postcardOpen && !handPanMode && !keys.space) {
         const hoverW = camera.screenToWorld(e.clientX, e.clientY);
-        const onLm = !sim.hitTestSky(hoverW.x, hoverW.y) && (!!finale.hitTestLandmark(hoverW.x, hoverW.y) || westernOcean.hitTestOceanActor(hoverW.x, hoverW.y));
+        const onLm = !sim.hitTestSky(hoverW.x, hoverW.y) && (!!seasonal.hitTestInteractive(hoverW.x, hoverW.y) || !!alpine.hitTestInteractive(hoverW.x, hoverW.y) || !!climate.hitTestInteractive(hoverW.x, hoverW.y) || !!ecology.hitTestInteractive(hoverW.x, hoverW.y) || !!nightAtmos.hitTestInteractive(hoverW.x, hoverW.y) || !!finale.hitTestLandmark(hoverW.x, hoverW.y) || westernOcean.hitTestOceanActor(hoverW.x, hoverW.y));
         canvas.classList.toggle('landmark-hover', onLm);
       } else {
         canvas.classList.remove('landmark-hover');
@@ -459,10 +591,12 @@
       if (dwy > 2.4) c.squeezing = true;
     } else if (input.mode === 'wind') {
       if (Math.hypot(dwx, dwy) > 2.8) {
-        sim.addWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
+        sim.addWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18, input.lastWorldX, input.lastWorldY);
+        alpine.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         eastern.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         wonders.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         seasonal.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
+        climate.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         finale.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
       }
     }
@@ -488,8 +622,15 @@
       const elapsed = performance.now() - input.downTime;
       if (input.mode === 'wind' && input.maxMoveDist < 11 && elapsed < 360) {
         const tapW = camera.screenToWorld(e.clientX, e.clientY);
-        if (!finale.handleTap(tapW.x, tapW.y)) {
-          westernOcean.handleTap(tapW.x, tapW.y);
+        if (
+          !seasonal.handleTap(tapW.x, tapW.y) &&
+          !alpine.handleTap(tapW.x, tapW.y) &&
+          !climate.handleTap(tapW.x, tapW.y) &&
+          !ecology.handleTap(tapW.x, tapW.y) &&
+          !finale.handleTap(tapW.x, tapW.y) &&
+          !westernOcean.handleTap(tapW.x, tapW.y)
+        ) {
+          nightAtmos.handleTap(tapW.x, tapW.y);
         }
       }
       releaseSinglePointerAction();
@@ -559,6 +700,7 @@
     btnMusic.classList.toggle('active', next);
     iconMusicOn.style.display = next ? 'block' : 'none';
     iconMusicOff.style.display = next ? 'none' : 'block';
+    savePrefs();
   });
 
   btnAudio.addEventListener('click', () => {
@@ -567,6 +709,7 @@
     audio.setMuted(m);
     iconAudioOn.style.display = m ? 'none' : 'block';
     iconAudioOff.style.display = m ? 'block' : 'none';
+    savePrefs();
   });
 
   btnDayNight.addEventListener('click', () => {
@@ -590,8 +733,10 @@
     wonders.reset();
     seasonal.reset();
     westernOcean.reset();
+    climate.reset();
     finale.reset();
     nightAtmos.reset();
+    clearWorldState();
     camera.resetView(false);
   }
 
@@ -663,6 +808,18 @@
   });
 
   window.addEventListener('resize', () => renderer.resize());
+  window.addEventListener('pagehide', () => {
+    saveWorldState();
+    savePrefs();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      saveWorldState();
+      savePrefs();
+    } else {
+      lastTime = performance.now();
+    }
+  });
 
   // ==================== 主渲染与生态循环 ====================
   let lastTime = performance.now();
@@ -696,6 +853,7 @@
     }
 
     camera.update(dt);
+    sim.season = wonders.season;
     sim.update(dt);
     alpine.update(dt);
     ecology.update(dt);
@@ -704,8 +862,9 @@
     wonders.update(dt);
     seasonal.update(dt);
     westernOcean.update(dt);
+    climate.update(dt);
     finale.update(dt);
-    nightAtmos.update(dt);
+    nightAtmos.update(dt, camera.x);
     journal.update(dt);
 
     // 计算当前燃烧树木的平均 X（用于空间定位山火噼啪声）
@@ -732,6 +891,9 @@
       temp: sim.temperature,
       nightFactor: sim.nightFactor,
       duskFactor: sim.duskFactor,
+      dawnFactor: sim.dawnFactor,
+      sunsetFactor: sim.sunsetFactor,
+      groundSnow: sim.groundSnow,
       flash: sim.flash,
       fireCount: sim.activeFireCount,
       fireAvgX,
@@ -754,7 +916,13 @@
     }
     journalBadge.classList.toggle('visible', !journalOpen && journal.unseenCount > 0);
 
-    renderer.render();
+    saveAccum += dt;
+    if (saveAccum >= 3.5) {
+      saveAccum = 0;
+      saveWorldState();
+    }
+
+    renderer.render(dt);
     requestAnimationFrame(loop);
   }
 

@@ -21,7 +21,10 @@
       // v1.5 高山天池结冰、叠瀑冰凌与春季融雪大水相变系统
       this.iceCover = 0;           // 0(澄澈碧池) .. 1(冰封水彩冰面)
       this.springSurge = 0;        // 0..1 解冻瞬间激发的春季融雪洪峰（强力驱动水车与下游抽穗）
-      this.iceFloes = [];          // 冰面裂开后随水流漂向溢流口的半透明浮冰片
+      this.iceFloes = [];          // 冰面裂开后随水流漂向溢流口的手绘浮冰块
+      this.cascadeIce = [];        // v1.8.3 跨区流动叙事：顺两级叠瀑跌落碎裂并冲向水车木坊的流冰
+      this._iceFlowSpawnTimer = 4.5;
+      this._lakeTapCooldown = 0;
       this.icicleDrips = [];       // 叠瀑冰凌融化滴水
       this._wasDeepFrozen = false;
       this.wonders = null;
@@ -126,6 +129,9 @@
       this.iceCover = 0;
       this.springSurge = 0;
       this.iceFloes = [];
+      this.cascadeIce = [];
+      this._iceFlowSpawnTimer = 4.5;
+      this._lakeTapCooldown = 0;
       this.icicleDrips = [];
       this._wasDeepFrozen = false;
       this.oroMist = [];
@@ -137,20 +143,144 @@
       this.wonders = wonders;
     }
 
-    _spawnThawIceFloes() {
+    _makeIcePoly(rx, ry) {
+      const pts = [];
+      const n = 6 + (Math.random() < 0.5 ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.30;
+        const k = 0.76 + Math.random() * 0.34;
+        pts.push({ x: Math.cos(a) * rx * k, y: Math.sin(a) * ry * k });
+      }
+      return pts;
+    }
+
+    _spawnLakeIceChunk(preferredX) {
+      if (this.iceFloes.length >= 16) return null;
       const surfaceY = this.getLakeSurfaceY();
-      for (let i = 0; i < 10; i++) {
-        if (this.iceFloes.length >= 16) break;
-        this.iceFloes.push({
-          x: lerp(3265, 3555, Math.random()),
-          y: surfaceY + 2 + Math.random() * 14,
-          vx: -10 - Math.random() * 14,
-          rx: 7 + Math.random() * 10,
-          ry: 2.2 + Math.random() * 2.2,
-          life: 6.5 + Math.random() * 4.5,
-          maxLife: 11.0,
-          phase: Math.random() * Math.PI * 2,
-        });
+      const rx = 7.5 + Math.random() * 7.5;
+      const ry = 2.6 + Math.random() * 2.2;
+      const floe = {
+        x: preferredX !== undefined ? clamp(preferredX, 3255, 3560) : lerp(3265, 3545, Math.random()),
+        y: surfaceY + 2.5 + Math.random() * 13,
+        vx: -12 - Math.random() * 14,
+        rx,
+        ry,
+        angle: (Math.random() - 0.5) * 0.35,
+        spin: (Math.random() - 0.5) * 0.4,
+        poly: this._makeIcePoly(rx, ry),
+        life: 16.0 + Math.random() * 6.0,
+        maxLife: 22.0,
+        phase: Math.random() * Math.PI * 2,
+      };
+      this.iceFloes.push(floe);
+      return floe;
+    }
+
+    _spawnThawIceFloes() {
+      for (let i = 0; i < 8; i++) {
+        this._spawnLakeIceChunk(lerp(3258, 3530, i / 7.5 + (Math.random() - 0.5) * 0.08));
+      }
+    }
+
+    _spawnCascadeIce(sStart, radius, latOffset = 0, canSplit = true) {
+      if (this.cascadeIce.length >= 18) return;
+      const r = clamp(radius, 4.2, 11.5);
+      this.cascadeIce.push({
+        s: sStart,
+        lat: clamp(latOffset, -0.32, 0.32),
+        r,
+        mass: clamp(r / 8.0, 0.45, 1.35),
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 2.6,
+        poly: this._makeIcePoly(r, r * 0.56),
+        canSplit,
+        splitUpper: false,
+        splitLower: false,
+        hitWheel: false,
+        alpha: 1.0,
+        x: 3254,
+        y: 449,
+      });
+    }
+
+    /** 沿天池叠瀑 14 节点精确弧长采样位置、法向与河宽 */
+    _sampleCascadeAtArc(sQuery) {
+      const pts = this.cascadePts;
+      const widths = this.cascadeWidths;
+      const surfaceY = this.getLakeSurfaceY();
+      let acc = 0;
+      let prevX = pts[0].x;
+      let prevY = Math.max(448, surfaceY + 4);
+      for (let i = 1; i < pts.length; i++) {
+        const curX = pts[i].x;
+        const curY = i === 1 ? Math.max(456, surfaceY + 9) : pts[i].y;
+        const dx = curX - prevX;
+        const dy = curY - prevY;
+        const seg = Math.hypot(dx, dy) || 1;
+        if (acc + seg >= sQuery || i === pts.length - 1) {
+          const u = clamp((sQuery - acc) / seg, 0, 1);
+          return {
+            x: lerp(prevX, curX, u),
+            y: lerp(prevY, curY, u),
+            tx: dx / seg,
+            ty: dy / seg,
+            nx: -dy / seg,
+            ny: dx / seg,
+            w: lerp(widths[i - 1], widths[i], u),
+            total: 854.8,
+          };
+        }
+        acc += seg;
+        prevX = curX;
+        prevY = curY;
+      }
+      return { x: pts[0].x, y: pts[0].y, tx: -1, ty: 0, nx: 0, ny: -1, w: 20, total: 854.8 };
+    }
+
+    /** v1.8.3 轻点天池水面/冰面：震裂浮冰顺溢流口滑下叠瀑冲撞水车 */
+    hitTestInteractive(wx, wy) {
+      const surfaceY = this.getLakeSurfaceY();
+      if (wx >= 3222 && wx <= 3592 && wy >= surfaceY - 22 && wy <= surfaceY + 38) {
+        return { type: 'tianchiLake', x: wx, y: surfaceY };
+      }
+      return null;
+    }
+
+    handleTap(wx, wy) {
+      const hit = this.hitTestInteractive(wx, wy);
+      if (!hit || this._lakeTapCooldown > 0) return false;
+      this._lakeTapCooldown = 0.65;
+      const sim = this.sim;
+      const surfaceY = this.getLakeSurfaceY();
+
+      // 轻点天池：在点击处震裂 2 块浮冰滑向溢流口，并立刻顺溢流口放流 1 块开始沿叠瀑下冲！
+      for (let k = 0; k < 2; k++) {
+        const fl = this._spawnLakeIceChunk(clamp(wx + (k === 0 ? -14 : 18), 3254, 3550));
+        if (fl) fl.vx = -26 - Math.random() * 14;
+      }
+      this._spawnCascadeIce(12, 8.6 + Math.random() * 2.2, (Math.random() - 0.5) * 0.25, true);
+      if (sim.spawnWaterRipple) {
+        sim.spawnWaterRipple(clamp(wx, 3240, 3575), surfaceY + 6, 20, 'lake');
+      }
+      if (sim.audio && sim.audio.playIceCrack) {
+        sim.audio.playIceCrack(wx);
+      }
+      return true;
+    }
+
+    /** v1.8.3 划风掠过天池时推动浮冰群加速奔向西岸溢流口 */
+    onWindGust(wx, wy, vx, vy) {
+      if (wx < 3120 || wx > 3680 || wy < 340 || wy > 555) return;
+      const spd = Math.hypot(vx, vy);
+      if (spd < 45) return;
+      for (let i = 0; i < this.iceFloes.length; i++) {
+        const fl = this.iceFloes[i];
+        fl.vx = clamp(fl.vx + vx * 0.16, -68, 12);
+      }
+      // 顺西风向溢流口吹拂且天池含冰/偏冷时，顺势吹落浮冰入瀑
+      if (vx < -75 && (this.iceCover > 0.10 || this.snowpack > 0.50) && this.iceFloes.length < 10 && Math.random() < 0.45) {
+        const fl = this._spawnLakeIceChunk(clamp(wx, 3260, 3540));
+        if (fl) fl.vx = -32 - Math.random() * 16;
       }
     }
 
@@ -183,16 +313,16 @@
       // 下游汇水强度（供 EcologyChain 实时注入山谷小溪！）
       // 2b) v1.5 天池水文相变：高寒冬季或雪云盘踞时渐冻成冰盖；拖太阳烤山/春雨升温触发冰裂解冻与春季融雪大水！
       const lakeTemp = sim.getLocalTemperature(3410);
-      const sVal = this.wonders ? this.wonders.season : 0.55;
-      const isWinter = sVal >= 2.85 || sVal < 0.16;
+      const sw = sim.getSeasonWeights();
+      const isWinter = sw.winter > 0.45;
       const freezeDrive =
-        (lakeTemp < 0.31 ? smoothstep(0.31, 0.18, lakeTemp) * 0.11 : 0) +
-        (isWinter && lakeTemp < 0.36 ? 0.048 : 0) +
-        (sim.alpineSnowHits > 0 && lakeTemp < 0.35 ? 0.065 : 0);
+        (lakeTemp < 0.28 ? smoothstep(0.28, 0.14, lakeTemp) * 0.12 : 0) +
+        (isWinter && lakeTemp < 0.34 ? 0.075 * sw.winter : 0) +
+        (sim.alpineSnowHits > 0 && lakeTemp < 0.33 ? 0.065 : 0);
       const thawDrive =
-        (lakeTemp > 0.34 ? smoothstep(0.34, 0.64, lakeTemp) * 0.19 : 0) +
-        (sim.alpineRainHits > 0 && lakeTemp > 0.32 ? 0.095 : 0) +
-        (!isWinter && lakeTemp > 0.30 ? 0.032 : 0);
+        (lakeTemp > 0.30 ? smoothstep(0.30, 0.62, lakeTemp) * 0.22 : 0) +
+        (sim.alpineRainHits > 0 && lakeTemp > 0.28 ? 0.095 : 0) +
+        (!isWinter ? (0.045 + sw.summer * 0.12 + sw.spring * 0.07) : 0);
 
       const prevIce = this.iceCover;
       this.iceCover = clamp(this.iceCover + (freezeDrive - thawDrive) * dt, 0, 1);
@@ -212,15 +342,94 @@
         this.springSurge = Math.max(0, this.springSurge - dt * 0.072);
       }
 
-      // 更新漂浮融化碎冰与叠瀑冰凌融水珠
+      // v1.8.3 跨区水陆流动叙事：天池浮冰自然生成 -> 顺风/汇流漂至溢流口 -> 经两级叠瀑碎裂 -> 冲撞水车木坊！
+      this._lakeTapCooldown = Math.max(0, this._lakeTapCooldown - dt);
+      const canAutoIce = this.iceCover > 0.12 || this.springSurge > 0.08 || (sw.winter > 0.35 && this.lakeLevel > 0.42) || (this.snowMeltRate > 0.25 && this.snowpack > 0.48);
+      if (canAutoIce && this.iceFloes.length < 6) {
+        this._iceFlowSpawnTimer -= dt * (this.springSurge > 0.1 ? 2.6 : 1.0);
+        if (this._iceFlowSpawnTimer <= 0) {
+          this._iceFlowSpawnTimer = 6.0 + Math.random() * 5.0;
+          this._spawnLakeIceChunk(lerp(3280, 3535, Math.random()));
+        }
+      }
+
       const surfaceYNow = this.getLakeSurfaceY();
+      const spillDrift = -12 - this.watershedFlow * 16 + clamp(sim.wind * 0.06, -18, 6);
       for (let i = this.iceFloes.length - 1; i >= 0; i--) {
         const fl = this.iceFloes[i];
         fl.life -= dt;
+        fl.vx += (spillDrift - fl.vx) * Math.min(1, dt * 1.4);
         fl.x += fl.vx * dt;
-        fl.y = surfaceYNow + 3 + Math.sin(sim.time * 2.2 + fl.phase) * 1.5;
-        if (fl.life <= 0 || fl.x < 3236) {
+        fl.y = surfaceYNow + 3.5 + Math.sin(sim.time * 2.2 + fl.phase) * 1.6;
+        fl.angle += (fl.spin || 0) * dt;
+        if (fl.x <= 3246) {
+          // 无缝越过溢流岩坎进入叠瀑河道！
+          this._spawnCascadeIce(8, clamp(fl.rx * 0.72, 5.5, 10.5), (Math.random() - 0.5) * 0.26, true);
           this.iceFloes.splice(i, 1);
+          continue;
+        }
+        if (fl.life <= 0) {
+          this.iceFloes.splice(i, 1);
+        }
+      }
+
+      // 推进叠瀑流冰：瀑布段加速翻滚并在潭脚碎裂，抵达 s≈512.5 处撞击水车木轮！
+      const flowSpeedMul = lerp(0.62, 1.38, this.watershedFlow);
+      for (let i = this.cascadeIce.length - 1; i >= 0; i--) {
+        const ci = this.cascadeIce[i];
+        const inUpperDrop = ci.s >= 70 && ci.s <= 122;
+        const inLowerDrop = ci.s >= 250 && ci.s <= 306;
+        const dropBoost = (inUpperDrop || inLowerDrop) ? 2.35 : 1.0;
+        ci.s += 62 * flowSpeedMul * dropBoost * dt;
+        ci.angle += ci.spin * (dropBoost > 1 ? 2.8 : 1.0) * dt;
+
+        const sm = this._sampleCascadeAtArc(ci.s);
+        const latShift = ci.lat + Math.sin(sim.time * 2.6 + ci.s * 0.025) * 0.08;
+        ci.x = sm.x + sm.nx * (sm.w * latShift);
+        ci.y = sm.y + sm.ny * (sm.w * latShift);
+
+        // 上级叠瀑跌落入翡翠潭：激起水花并裂开一块小碎冰
+        if (ci.canSplit && !ci.splitUpper && ci.s >= 120) {
+          ci.splitUpper = true;
+          if (sim.spawnWaterRipple) sim.spawnWaterRipple(ci.x, ci.y, 14, 'pool');
+          if (this.waterfallMist.length < 34) {
+            this.waterfallMist.push({
+              x: ci.x, y: ci.y - 2,
+              vx: (Math.random() - 0.5) * 20, vy: -16 - Math.random() * 14,
+              r: 6 + Math.random() * 4, life: 0.75, maxLife: 0.75,
+            });
+          }
+          if (ci.r > 6.8 && this.cascadeIce.length < 16) {
+            const subR = ci.r * 0.68;
+            ci.r *= 0.80;
+            ci.poly = this._makeIcePoly(ci.r, ci.r * 0.56);
+            this._spawnCascadeIce(ci.s - 6, subR, clamp(ci.lat + (ci.lat >= 0 ? -0.22 : 0.22), -0.32, 0.32), false);
+          }
+        }
+
+        // 下级叠瀑跌落入草甸碧潭：激起涟漪水花
+        if (!ci.splitLower && ci.s >= 303) {
+          ci.splitLower = true;
+          if (sim.spawnWaterRipple) sim.spawnWaterRipple(ci.x, ci.y, 16, 'pool');
+        }
+
+        // 抵达水车木坊溪弯（s ≈ 512.5）：真实撞击 2.5D 木质水轮，传递动能并碎裂继续顺流！
+        if (!ci.hitWheel && ci.s >= 498 && ci.s <= 534) {
+          ci.hitWheel = true;
+          if (this.wonders && this.wonders.onIceHitWatermill) {
+            this.wonders.onIceHitWatermill(ci.x, ci.y, ci.mass, ci.r);
+          }
+          ci.r *= 0.62;
+          ci.poly = this._makeIcePoly(ci.r, ci.r * 0.56);
+          ci.spin = (Math.random() < 0.5 ? -1 : 1) * 5.2;
+        }
+
+        // 穿入前景草丘后柔和消隐
+        if (ci.s > 720) {
+          ci.alpha -= dt * 1.4;
+        }
+        if (ci.s >= 840 || ci.alpha <= 0) {
+          this.cascadeIce.splice(i, 1);
         }
       }
       if (this.iceCover > 0.18 && thawDrive > 0.04 && Math.random() < dt * 8 * this.iceCover && this.icicleDrips.length < 22) {
@@ -450,8 +659,8 @@
     /** 1a. 高寒地形与水体基底（动态雪冠、天池叠瀑与高山冰川天池） */
     renderAlpineTerrainAndWater(ctx, mistStamp, backdrop) {
       this.renderDynamicSnowcaps(ctx);
-      this.renderMountainCascade(ctx, mistStamp, backdrop);
       this.renderAlpineLake(ctx);
+      this.renderMountainCascade(ctx, mistStamp, backdrop);
     }
 
     /** 1b. 收集高山地标（玛尼石堆与雪山石木气象小屋）至统一 anchorY 深度队列 */
@@ -694,15 +903,44 @@
         }
       }
 
-      // 解冻后漂浮在碧水上的半透明碎冰片
+      // 解冻后或轻点震裂后漂浮在天池上的手绘水彩浮冰块
       if (this.iceFloes.length > 0) {
         for (let i = 0; i < this.iceFloes.length; i++) {
           const fl = this.iceFloes[i];
-          const fa = clamp(fl.life / 2.2, 0, 1) * 0.84;
-          ctx.fillStyle = nf > 0.45 ? `rgba(208, 232, 255, ${fa.toFixed(3)})` : `rgba(246, 253, 255, ${fa.toFixed(3)})`;
+          const fa = clamp(fl.life / 2.2, 0, 1) * 0.90;
+          ctx.save();
+          ctx.globalAlpha = fa;
+          ctx.translate(fl.x, fl.y);
+          ctx.rotate(fl.angle || 0);
+          // 水下冷影
+          ctx.fillStyle = nf > 0.45 ? 'rgba(28, 56, 94, 0.34)' : 'rgba(42, 108, 128, 0.24)';
           ctx.beginPath();
-          ctx.ellipse(fl.x, fl.y, fl.rx, fl.ry, 0.08, 0, Math.PI * 2);
+          if (fl.poly) {
+            fl.poly.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x + 1, pt.y + 2.2) : ctx.lineTo(pt.x + 1, pt.y + 2.2)));
+            ctx.closePath();
+          } else {
+            ctx.ellipse(1, 2.2, fl.rx, fl.ry, 0, 0, Math.PI * 2);
+          }
           ctx.fill();
+          // 冰体水彩蓝白
+          ctx.fillStyle = nf > 0.45 ? 'rgba(196, 226, 254, 0.90)' : 'rgba(238, 251, 255, 0.92)';
+          ctx.strokeStyle = nf > 0.45 ? 'rgba(122, 168, 212, 0.65)' : 'rgba(116, 164, 188, 0.56)';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          if (fl.poly) {
+            fl.poly.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+            ctx.closePath();
+          } else {
+            ctx.ellipse(0, 0, fl.rx, fl.ry, 0, 0, Math.PI * 2);
+          }
+          ctx.fill();
+          ctx.stroke();
+          // 顶面亮白高光笔触
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(-fl.rx * 0.18, -fl.ry * 0.22, fl.rx * 0.36, fl.ry * 0.28, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
       }
       ctx.restore();
@@ -819,27 +1057,36 @@
       const df = sim.duskFactor;
       const surfaceY = this.getLakeSurfaceY();
 
-      // 实时贴合天池左岸水面：水位越高溢流口越饱满，绝不与湖面脱节！
-      let lakeLeftX = 3226;
+      // v1.8.4 精准贴合天池西岸水面溢流口：河槽边缘在湖口自然收尖羽化归零，零竖直截断硬边！
+      let lakeLeftX = 3228;
       for (let x = 3205; x <= 3410; x += 2) {
         if (sim.getGroundY(x) >= surfaceY) { lakeLeftX = x; break; }
       }
+      const spillX = clamp(lakeLeftX + 12, 3234, 3288);
+      const spillY = Math.max(442.5, surfaceY + 2.2);
       const pts = this.cascadePts.slice();
-      pts[0] = { x: clamp(lakeLeftX + 18, 3236, 3292), y: Math.max(448, surfaceY + 4) };
-      pts[1] = { x: 3222, y: Math.max(456, surfaceY + 9) };
+      pts[0] = { x: spillX, y: spillY };
+      pts[1] = { x: clamp(spillX - 28, 3212, 3254), y: Math.max(451, surfaceY + 8.5) };
 
-      // 水量控制河道宽窄：低水位显露柔和湿石浅滩，高水位宽阔盈满
+      // 水量控制河道宽窄：最上游湖口处河岸/河床宽度平滑归零，彻底消除与湖面相交处的直切端面！
       const widthScale = lerp(0.68, 1.15, flow);
-      const bankWidths = this.cascadeWidths.map((w) => w * 1.44);
-      const bedWidths = this.cascadeWidths.map((w) => w * 1.07);
-      const waterWidths = this.cascadeWidths.map((w) => w * widthScale);
+      const headTaper = (i) => (i === 0 ? 0.0 : i === 1 ? 0.62 : 1.0);
+      const outerBankWidths = this.cascadeWidths.map((w, i) => w * 1.56 * headTaper(i));
+      const bankWidths = this.cascadeWidths.map((w, i) => w * 1.44 * headTaper(i));
+      const bedWidths = this.cascadeWidths.map((w, i) => w * 1.07 * headTaper(i));
+      const waterWidths = this.cascadeWidths.map((w, i) => (i === 0 ? w * widthScale * 0.42 : w * widthScale));
 
       ctx.save();
-      // 仅严锁上方主山脊线（零浮空）；下方由独立前景草丘层自然覆叠遮挡，彻底消除任何截断硬边！
+      // 严锁上方主山脊线，并在天池西岸溢流豁口处柔和下凹至湖面水线，让湖水无缝漫入山涧！
       ctx.beginPath();
       ctx.moveTo(2460, sim.getGroundY(2460) - 1);
-      for (let x = 2460; x <= 3340; x += 12) {
-        ctx.lineTo(x, sim.getGroundY(x) + 1.5);
+      for (let x = 2460; x <= 3340; x += 8) {
+        let clipY = sim.getGroundY(x) + 1.5;
+        if (x >= lakeLeftX - 18 && x <= lakeLeftX + 46) {
+          const notch = Math.exp(-Math.pow((x - (lakeLeftX + 8)) / 18, 2));
+          clipY = lerp(clipY, Math.min(clipY, surfaceY + 0.5), notch * 0.92);
+        }
+        ctx.lineTo(x, clipY);
       }
       ctx.lineTo(3340, this.h + 40);
       ctx.lineTo(2460, this.h + 40);
@@ -849,21 +1096,27 @@
       const pStart = pts[0];
       const pEnd = pts[pts.length - 1];
 
-      // 1) 柔和羽化的湿润青苔溪槽晕影（告别生硬边框线！）
-      ctx.save();
-      ctx.filter = 'blur(5px)';
-      const bankGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
-      bankGrad.addColorStop(0, 'rgba(66, 88, 110, 0.30)');
-      bankGrad.addColorStop(0.45, 'rgba(54, 96, 86, 0.34)');
-      bankGrad.addColorStop(1, 'rgba(34, 72, 54, 0.42)');
-      this.fillTaperedRibbon(ctx, pts, bankWidths, bankGrad, 1.2);
-      ctx.restore();
+      // 1) 双层清透水彩湿苔溪槽晕影（湖口端 stop 0 透明渐入，零直切灰块！）
+      const bankOuterGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+      bankOuterGrad.addColorStop(0.0, 'rgba(66, 88, 110, 0)');
+      bankOuterGrad.addColorStop(0.06, 'rgba(66, 88, 110, 0.13)');
+      bankOuterGrad.addColorStop(0.45, 'rgba(54, 96, 86, 0.16)');
+      bankOuterGrad.addColorStop(1.0, 'rgba(34, 72, 54, 0.20)');
+      this.fillTaperedRibbon(ctx, pts, outerBankWidths, bankOuterGrad, 0.8);
 
-      // 2) 清透克制的湿润卵石浅滩边缘（不再像宽大生硬的土黄色水泥河堤！）
+      const bankGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
+      bankGrad.addColorStop(0.0, 'rgba(66, 88, 110, 0)');
+      bankGrad.addColorStop(0.07, 'rgba(66, 88, 110, 0.20)');
+      bankGrad.addColorStop(0.45, 'rgba(54, 96, 86, 0.25)');
+      bankGrad.addColorStop(1.0, 'rgba(34, 72, 54, 0.30)');
+      this.fillTaperedRibbon(ctx, pts, bankWidths, bankGrad, 1.2);
+
+      // 2) 清透克制的湿润卵石浅滩边缘（湖口端透明渐入）
       const bedGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
-      bedGrad.addColorStop(0, 'rgba(136, 152, 166, 0.54)');
+      bedGrad.addColorStop(0.0, 'rgba(136, 152, 166, 0)');
+      bedGrad.addColorStop(0.07, 'rgba(136, 152, 166, 0.46)');
       bedGrad.addColorStop(0.48, 'rgba(128, 146, 134, 0.56)');
-      bedGrad.addColorStop(1, 'rgba(122, 140, 112, 0.52)');
+      bedGrad.addColorStop(1.0, 'rgba(122, 140, 112, 0.52)');
       this.fillTaperedRibbon(ctx, pts, bedWidths, bedGrad, 2.7);
 
       // 3) 溪滩圆润鹅卵石（部分露在岸缘、部分半浸水下）
@@ -875,10 +1128,18 @@
         ctx.fill();
       }
 
-      // 4) 清透松石蓝—翡翠绿主水体（水潭直接融进连续宽窄河道，零贴片椭圆硬接缝、零外凸石盆鼓包！）
-      const w0r = lerp(lerp(158, 224, df * 0.45), 68, nf) | 0;
-      const w0g = lerp(lerp(236, 178, df * 0.45), 112, nf) | 0;
-      const w0b = lerp(lerp(238, 174, df * 0.45), 162, nf) | 0;
+      // 4) 清透松石蓝—翡翠绿主水体（湖口色温实时对齐天池湖水与冬日冰色，无缝溶合零色阶断层！）
+      const iceTint = clamp(this.iceCover * 0.72, 0, 0.72);
+      const lakeTopR = lerp(lerp(136, 212, df * 0.5), 54, nf);
+      const lakeTopG = lerp(lerp(222, 166, df * 0.5), 96, nf);
+      const lakeTopB = lerp(lerp(224, 162, df * 0.5), 146, nf);
+      const iceR = nf > 0.45 ? 182 : 220;
+      const iceG = nf > 0.45 ? 214 : 244;
+      const iceB = nf > 0.45 ? 248 : 252;
+
+      const w0r = lerp(lakeTopR, iceR, iceTint) | 0;
+      const w0g = lerp(lakeTopG, iceG, iceTint) | 0;
+      const w0b = lerp(lakeTopB, iceB, iceTint) | 0;
 
       const w1r = lerp(lerp(94, 158, df * 0.40), 42, nf) | 0;
       const w1g = lerp(lerp(196, 152, df * 0.40), 82, nf) | 0;
@@ -889,10 +1150,54 @@
       const w2b = lerp(180, 104, nf) | 0;
 
       const waterGrad = ctx.createLinearGradient(pStart.x, pStart.y, pEnd.x, pEnd.y);
-      waterGrad.addColorStop(0, `rgb(${w0r}, ${w0g}, ${w0b})`);
+      waterGrad.addColorStop(0.0, `rgba(${w0r}, ${w0g}, ${w0b}, 0)`);
+      waterGrad.addColorStop(0.04, `rgba(${w0r}, ${w0g}, ${w0b}, 0.94)`);
       waterGrad.addColorStop(0.42, `rgb(${w1r}, ${w1g}, ${w1b})`);
-      waterGrad.addColorStop(1, `rgb(${w2r}, ${w2g}, ${w2b})`);
+      waterGrad.addColorStop(1.0, `rgb(${w2r}, ${w2g}, ${w2b})`);
       this.fillTaperedRibbon(ctx, pts, waterWidths, waterGrad, 4.1);
+
+      // 4b) 天池溢流口柔边衔接水舌 + 顺湖岸漫出的细碎亮白水纹（彻底柔化湖—河过渡！）
+      ctx.save();
+      ctx.translate(spillX - 4, spillY + 3.5);
+      ctx.rotate(-0.18);
+      ctx.scale(26, 9.5);
+      const jg = ctx.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+      jg.addColorStop(0.0, `rgba(${w0r}, ${w0g}, ${w0b}, 0.88)`);
+      jg.addColorStop(0.62, `rgba(${w0r}, ${w0g}, ${w0b}, 0.42)`);
+      jg.addColorStop(1.0, `rgba(${w0r}, ${w0g}, ${w0b}, 0)`);
+      ctx.fillStyle = jg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 溢流口 3 缕轻盈漫出湖岸的弯弧水纹丝
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {
+        const ph = (t * 0.85 + k * 0.34) % 1;
+        const env = Math.sin(ph * Math.PI);
+        const sx = spillX + 10 - ph * 34;
+        const sy = spillY + 1.5 + k * 2.3 + ph * 6.5;
+        const ex = sx - 12 - k * 2;
+        const ey = sy + 2.8;
+        const sg = ctx.createLinearGradient(sx, sy, ex, ey);
+        const sa = env * lerp(0.32, 0.72, flow) * (nf > 0.45 ? 0.75 : 1.0);
+        sg.addColorStop(0, 'rgba(250, 255, 255, 0)');
+        sg.addColorStop(0.45, `rgba(250, 255, 255, ${sa.toFixed(3)})`);
+        sg.addColorStop(1, 'rgba(250, 255, 255, 0)');
+        ctx.strokeStyle = sg;
+        ctx.lineWidth = 1.25 - k * 0.15;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo((sx + ex) * 0.5, (sy + ey) * 0.5 - 1.2, ex, ey);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4c) 溢流口南北两侧自然夹岸的湿润花岗岩小坎石（优雅收束天池出水口，与雪峰岩石浑然一体！）
+      this.drawCascadeShoulderRock(ctx, spillX - 18, spillY + 13.5, 9.2, 4.4, 0.14, true);
+      this.drawCascadeShoulderRock(ctx, spillX - 30, spillY + 3.2, 7.6, 3.8, -0.22, true);
 
       // 5) 严格裁剪于主水体内部的翡翠深潭晕染、柔断涟漪与阶梯叠瀑岩坎（100% 浑然一体，绝不越界出岸！）
       ctx.save();
@@ -1156,7 +1461,11 @@
           const pw = pillows[p];
           const px = foot.x + pw.ox + Math.sin(t * 4.5 + p + i) * 1.0;
           const py = foot.y + pw.oy + Math.cos(t * 4.0 + p) * 0.7;
-          const fg = ctx.createRadialGradient(px, py, 1, px, py, pw.rx);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(-0.18);
+          ctx.scale(pw.rx, pw.ry);
+          const fg = ctx.createRadialGradient(0, 0, 0.05, 0, 0, 1);
           fg.addColorStop(0, nf > 0.45
             ? `rgba(228, 244, 255, ${(pw.a * 0.82).toFixed(2)})`
             : `rgba(255, 255, 255, ${pw.a.toFixed(2)})`);
@@ -1164,8 +1473,9 @@
           fg.addColorStop(1, 'rgba(232, 252, 255, 0)');
           ctx.fillStyle = fg;
           ctx.beginPath();
-          ctx.ellipse(px, py, pw.rx, pw.ry, -0.18, 0, Math.PI * 2);
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         }
       }
 
@@ -1376,6 +1686,44 @@
           ctx.moveTo(bx, by);
           ctx.quadraticCurveTo(bx + fan * 0.42, by - hBlade * 0.62, bx + fan, by - hBlade);
           ctx.stroke();
+        }
+      }
+
+      // 8c) v1.8.3 沿天池叠瀑奔涌冲向水车木坊的手绘水彩流冰块
+      if (this.cascadeIce.length > 0) {
+        for (let i = 0; i < this.cascadeIce.length; i++) {
+          const ci = this.cascadeIce[i];
+          ctx.save();
+          ctx.globalAlpha = clamp(ci.alpha, 0, 1) * 0.92;
+          ctx.translate(ci.x, ci.y);
+          // 轻微顺水白沫尾波
+          ctx.strokeStyle = nf > 0.45 ? 'rgba(208, 234, 255, 0.45)' : 'rgba(255, 255, 255, 0.65)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(0, 0, ci.r * 1.18, -0.6, 1.4);
+          ctx.stroke();
+
+          ctx.rotate(ci.angle);
+          ctx.fillStyle = nf > 0.45 ? 'rgba(26, 56, 92, 0.34)' : 'rgba(38, 96, 118, 0.24)';
+          ctx.beginPath();
+          ci.poly.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x + 1.2, pt.y + 2.4) : ctx.lineTo(pt.x + 1.2, pt.y + 2.4)));
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = nf > 0.45 ? 'rgba(202, 230, 255, 0.92)' : 'rgba(240, 252, 255, 0.94)';
+          ctx.strokeStyle = nf > 0.45 ? 'rgba(114, 162, 206, 0.62)' : 'rgba(104, 156, 180, 0.56)';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ci.poly.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+          ctx.beginPath();
+          ctx.ellipse(-ci.r * 0.2, -ci.r * 0.14, ci.r * 0.34, ci.r * 0.18, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
       }
 

@@ -34,6 +34,7 @@
       this.frontKnollCache = document.createElement('canvas');
       this.creekPts = [];
       this.estuaryMouth = { x: 598, y: 806 };
+      this.solarHaloAlpha = 0;
 
       this.cirrusSeeds = [];
       for (let i = 0; i < 22; i++) {
@@ -815,17 +816,22 @@
         ctx.fill();
       }
 
-      // 4) 沙滩入海口的喇叭形湿沙冲刷滩涂
-      const mouthX = 612;
-      const mouthY = 804;
-      const deltaSandGrad = ctx.createRadialGradient(mouthX, mouthY, 8, mouthX - 10, mouthY + 4, 62);
-      deltaSandGrad.addColorStop(0, 'rgba(164, 140, 102, 0.54)');
-      deltaSandGrad.addColorStop(0.55, 'rgba(182, 162, 124, 0.26)');
+      // 4) 沙滩入海口的喇叭形湿沙冲刷滩涂（单位圆等比椭圆渐变，四面羽化归零无硬边）
+      const mouthX = 606;
+      const mouthY = 806;
+      ctx.save();
+      ctx.translate(mouthX, mouthY);
+      ctx.rotate(-0.14);
+      ctx.scale(62, 28);
+      const deltaSandGrad = ctx.createRadialGradient(0.1, -0.05, 0.08, 0, 0, 1);
+      deltaSandGrad.addColorStop(0, 'rgba(164, 140, 102, 0.48)');
+      deltaSandGrad.addColorStop(0.55, 'rgba(182, 162, 124, 0.22)');
       deltaSandGrad.addColorStop(1, 'rgba(182, 162, 124, 0)');
       ctx.fillStyle = deltaSandGrad;
       ctx.beginPath();
-      ctx.ellipse(mouthX - 6, mouthY + 2, 62, 28, -0.14, 0, Math.PI * 2);
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       ctx.restore();
 
@@ -1001,8 +1007,9 @@
     renderFrontKnoll(ctx) {
       ctx.drawImage(this.frontKnollCache, 0, 0);
 
-      const temp = this.sim.temperature;
-      if ((temp > 0.68 || temp < 0.34) && this.knollPts && this.knollPts.length > 1) {
+      const sw = this.sim.getSeasonWeights();
+      const snowCov = clamp(this.sim.groundSnow, 0, 1);
+      if (this.knollPts && this.knollPts.length > 1) {
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(720, this.h + 40);
@@ -1010,14 +1017,26 @@
         ctx.lineTo(this.w + 10, this.h + 40);
         ctx.closePath();
         ctx.clip();
-        if (temp > 0.68) {
-          const k = clamp((temp - 0.68) / 0.28, 0, 1);
-          ctx.fillStyle = `rgba(226, 174, 78, ${(k * 0.20).toFixed(3)})`;
-          ctx.fillRect(720, 680, this.w - 700, this.h - 660);
-        } else {
-          const k = clamp((0.34 - temp) / 0.22, 0, 1);
-          ctx.fillStyle = `rgba(222, 240, 254, ${(k * 0.28).toFixed(3)})`;
-          ctx.fillRect(720, 680, this.w - 700, this.h - 660);
+
+        if (sw.spring > 0.04 && snowCov < 0.85) {
+          ctx.fillStyle = `rgba(188, 228, 102, ${(sw.spring * (1 - snowCov) * 0.24).toFixed(3)})`;
+          ctx.fillRect(0, 600, this.w, this.h - 560);
+        }
+        if (sw.summer > 0.04 && snowCov < 0.85) {
+          ctx.fillStyle = `rgba(34, 128, 66, ${(sw.summer * (1 - snowCov) * 0.24).toFixed(3)})`;
+          ctx.fillRect(0, 600, this.w, this.h - 560);
+        }
+        if (sw.autumn > 0.04 && snowCov < 0.85) {
+          ctx.fillStyle = `rgba(208, 134, 46, ${(sw.autumn * (1 - snowCov) * 0.44).toFixed(3)})`;
+          ctx.fillRect(0, 600, this.w, this.h - 560);
+        }
+        if (snowCov > 0.02) {
+          const kSnow = ctx.createLinearGradient(0, 710, 0, this.h);
+          kSnow.addColorStop(0, `rgba(246, 251, 255, ${(snowCov * 0.86).toFixed(3)})`);
+          kSnow.addColorStop(0.55, `rgba(210, 228, 244, ${(snowCov * 0.82).toFixed(3)})`);
+          kSnow.addColorStop(1, `rgba(162, 190, 220, ${(snowCov * 0.80).toFixed(3)})`);
+          ctx.fillStyle = kSnow;
+          ctx.fillRect(0, 600, this.w, this.h - 560);
         }
         ctx.restore();
       }
@@ -1147,32 +1166,42 @@
       const df = this.sim.duskFactor;
       const nf = this.sim.nightFactor;
 
-      // 白昼基色
-      let topR = lerp(lerp(66, 74, t), 72, storm);
-      let topG = lerp(lerp(122, 152, t), 94, storm);
-      let topB = lerp(lerp(182, 212, t), 124, storm);
+      // v1.8.0 四季鲜明白昼天空基色（春清粉青 / 夏浓蔚蓝 / 秋暖金珀 / 冬清冽雪青）
+      const sw = this.sim.getSeasonWeights();
+      let topR = sw.spring * 78  + sw.summer * 48  + sw.autumn * 96  + sw.winter * 98;
+      let topG = sw.spring * 150 + sw.summer * 136 + sw.autumn * 132 + sw.winter * 128;
+      let topB = sw.spring * 204 + sw.summer * 224 + sw.autumn * 182 + sw.winter * 168;
 
-      let midR = lerp(lerp(136, 148, t), 124, storm);
-      let midG = lerp(lerp(186, 206, t), 146, storm);
-      let midB = lerp(lerp(222, 226, t), 168, storm);
+      let midR = sw.spring * 154 + sw.summer * 114 + sw.autumn * 176 + sw.winter * 168;
+      let midG = sw.spring * 208 + sw.summer * 198 + sw.autumn * 182 + sw.winter * 192;
+      let midB = sw.spring * 226 + sw.summer * 238 + sw.autumn * 198 + sw.winter * 214;
 
-      let botR = lerp(lerp(224, 254, t), 186, storm);
-      let botG = lerp(lerp(236, 242, t), 198, storm);
-      let botB = lerp(lerp(244, 212, t), 208, storm);
+      let botR = sw.spring * 246 + sw.summer * 228 + sw.autumn * 255 + sw.winter * 232;
+      let botG = sw.spring * 244 + sw.summer * 248 + sw.autumn * 228 + sw.winter * 240;
+      let botB = sw.spring * 232 + sw.summer * 238 + sw.autumn * 192 + sw.winter * 248;
 
-      // 叠入黄昏/破晓火烧云渐变（紫蓝天顶 -> 绯红珊瑚天腰 -> 暖金地平线）
+      // 叠入冷暖温差与暴风雨压暗
+      topR = lerp(topR, 72, storm);  topG = lerp(topG, 94, storm);  topB = lerp(topB, 124, storm);
+      midR = lerp(midR, 124, storm); midG = lerp(midG, 146, storm); midB = lerp(midB, 168, storm);
+      botR = lerp(botR, 186, storm); botG = lerp(botG, 198, storm); botB = lerp(botB, 208, storm);
+
+      // v1.9.1 叠入宫崎骏晨昏双态天幕（破晓：清透浅青紫→玫瑰粉霞→蜜桃金；落日：深靛紫→绯红珊瑚→暖琥珀金）
       if (df > 0.01) {
-        topR = lerp(topR, 82, df * 0.88);
-        topG = lerp(topG, 74, df * 0.88);
-        topB = lerp(topB, 134, df * 0.88);
+        const dawn = this.sim.dawnFactor || 0;
+        const sunset = this.sim.sunsetFactor !== undefined ? this.sim.sunsetFactor : df;
+        const dawnMix = clamp(dawn / Math.max(0.01, dawn + sunset), 0, 1);
 
-        midR = lerp(midR, 228, df * 0.90);
-        midG = lerp(midG, 132, df * 0.90);
-        midB = lerp(midB, 118, df * 0.90);
+        topR = lerp(topR, lerp(82,  92,  dawnMix), df * 0.88);
+        topG = lerp(topG, lerp(74,  112, dawnMix), df * 0.88);
+        topB = lerp(topB, lerp(134, 174, dawnMix), df * 0.88);
 
-        botR = lerp(botR, 255, df * 0.94);
-        botG = lerp(botG, 198, df * 0.94);
-        botB = lerp(botB, 128, df * 0.94);
+        midR = lerp(midR, lerp(228, 240, dawnMix), df * 0.90);
+        midG = lerp(midG, lerp(132, 168, dawnMix), df * 0.90);
+        midB = lerp(midB, lerp(118, 174, dawnMix), df * 0.90);
+
+        botR = lerp(botR, lerp(255, 255, dawnMix), df * 0.94);
+        botG = lerp(botG, lerp(198, 214, dawnMix), df * 0.94);
+        botB = lerp(botB, lerp(128, 168, dawnMix), df * 0.94);
       }
 
       // 叠入静谧靛蓝星夜（深海蓝天顶 -> 靛紫天腰 -> 雾青地平线）
@@ -1248,6 +1277,30 @@
 
     renderMidMountains(ctx) {
       ctx.drawImage(this.midMountainCache, 0, 0);
+      const sw = this.sim.getSeasonWeights();
+      const nf = this.sim.nightFactor;
+      if (nf > 0.75) return;
+      const vis = 1 - nf * 0.7;
+      // 仅在秋/冬给中景丘岭叠一层轻盈的暖琥珀/霜蓝空气透视，保持层次统一
+      if (sw.autumn > 0.08) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        const g = ctx.createLinearGradient(0, 380, 0, 740);
+        g.addColorStop(0, `rgba(214, 152, 92, ${(sw.autumn * 0.14 * vis).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(214, 152, 92, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 380, this.w, 360);
+        ctx.restore();
+      }
+      if (sw.winter > 0.08) {
+        ctx.save();
+        const g = ctx.createLinearGradient(0, 360, 0, 740);
+        g.addColorStop(0, `rgba(224, 238, 252, ${(sw.winter * 0.24 * vis).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(224, 238, 252, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 360, this.w, 380);
+        ctx.restore();
+      }
     }
 
     renderSun(ctx) {
@@ -1294,6 +1347,83 @@
       ctx.beginPath();
       ctx.arc(0, 0, s.r * (s.grabbed ? 1.08 : 1.0), 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    /** v1.7.1 清透水彩日晕与微光幻日（太阳靠近薄云或在清凉高空薄卷云下柔和浮现） */
+    renderSolarHalo(ctx, dt = 1 / 60) {
+      const sim = this.sim;
+      const s = sim.sun;
+      const dayVis = 1 - smoothstep(0.14, 0.50, sim.nightFactor);
+      const sunAlt = 1 - smoothstep(420, 560, s.y);
+      const stormClear = 1 - smoothstep(0.42, 0.78, sim.rainAudioLevel);
+
+      let cloudVeil = 0;
+      if (dayVis > 0.02 && sunAlt > 0.02) {
+        for (let i = 0; i < sim.clouds.length; i++) {
+          const c = sim.clouds[i];
+          const reach = s.r + c.radius * 2.75 * (c.aspectX || 1);
+          const d = Math.hypot(c.x - s.x, c.y - s.y);
+          if (d >= reach) continue;
+          const prox = 1 - smoothstep(reach * 0.14, reach, d);
+          // 轻薄至中等水汽云最易折射晶莹冰晶日晕，浓黑雷暴云则略收暗
+          const thinness = 1 - smoothstep(0.88, 1.38, c.moisture) * 0.55;
+          cloudVeil = Math.max(cloudVeil, prox * thinness);
+        }
+      }
+      // 清凉晴空下的极淡冰晶卷云底晕 + 薄云掠近时的饱满 22° 水彩日晕
+      const coolCirrus = smoothstep(0.60, 0.28, sim.temperature) * 0.42;
+      const target = clamp(Math.max(cloudVeil, coolCirrus) * dayVis * sunAlt * stormClear, 0, 1);
+      this.solarHaloAlpha += (target - this.solarHaloAlpha) * Math.min(1, dt * 3.2);
+
+      const a = this.solarHaloAlpha;
+      if (a < 0.02 || s.y > 680) return;
+
+      const df = sim.duskFactor;
+      const breathe = 0.94 + 0.06 * Math.sin(sim.time * 1.15);
+      const haloR = s.r * 3.85; // ~154px，经典 22° 日晕优雅比例
+      const peak = a * breathe * (1 - df * 0.25);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+
+      // 1) 主 22° 水彩光谱日晕环（内暖珊瑚杏 -> 莹白金 -> 淡天青 -> 极淡薰衣草紫，双侧羽化归零）
+      const ringGrad = ctx.createRadialGradient(s.x, s.y, haloR * 0.52, s.x, s.y, haloR);
+      ringGrad.addColorStop(0.00, 'rgba(255, 240, 200, 0)');
+      ringGrad.addColorStop(0.40, 'rgba(255, 220, 175, 0)');
+      ringGrad.addColorStop(0.56, `rgba(255, 198, 152, ${(peak * 0.16).toFixed(3)})`);
+      ringGrad.addColorStop(0.67, `rgba(255, 244, 198, ${(peak * 0.24).toFixed(3)})`);
+      ringGrad.addColorStop(0.77, `rgba(176, 232, 248, ${(peak * 0.18).toFixed(3)})`);
+      ringGrad.addColorStop(0.87, `rgba(182, 168, 242, ${(peak * 0.10).toFixed(3)})`);
+      ringGrad.addColorStop(1.00, 'rgba(182, 168, 242, 0)');
+      ctx.fillStyle = ringGrad;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2) 左右两侧柔和幻日微光点（Parhelia / Sundogs，冰晶折射的诗意细节）
+      if (peak > 0.20) {
+        const dogA = (peak - 0.16) * 0.34;
+        const dogDist = haloR * 0.785;
+        for (let side = -1; side <= 1; side += 2) {
+          const dx = s.x + side * dogDist;
+          const dy = s.y;
+          ctx.save();
+          ctx.translate(dx, dy);
+          ctx.scale(26, 15);
+          const dg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+          dg.addColorStop(0.0, `rgba(255, 248, 222, ${dogA.toFixed(3)})`);
+          dg.addColorStop(0.45, `rgba(255, 212, 166, ${(dogA * 0.55).toFixed(3)})`);
+          dg.addColorStop(0.78, `rgba(168, 224, 248, ${(dogA * 0.25).toFixed(3)})`);
+          dg.addColorStop(1.0, 'rgba(168, 224, 248, 0)');
+          ctx.fillStyle = dg;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       ctx.restore();
     }
 
@@ -1576,48 +1706,228 @@
         }
       }
 
-      // 6) 河流入海口轻柔水彩汇海泡沫微弧（柔化渐变短弧，告别几何圆规细线！）
+      // 6) v1.8.4 河流入海口 2.5D 扁平透视汇海波纹（严守水面俯视扁椭圆比例，两端尖收羽化，彻底告别竖直月牙贴片！）
       const em = this.estuaryMouth;
-      for (let r = 0; r < 2; r++) {
-        const phase = (t * 0.34 + r * 0.5) % 1;
+      const mouthX = em.x - 10 + tideShoreShift * 0.72;
+      const mouthY = em.y + 1.5;
+
+      // 6a) 极轻柔的淡水入海浅青水彩扩散晕（单位圆等比缩放，四面零硬边）
+      ctx.save();
+      ctx.translate(mouthX - 18, mouthY + 2);
+      ctx.rotate(-0.12);
+      ctx.scale(54, 18);
+      const plumeG = ctx.createRadialGradient(0.25, 0, 0.05, 0, 0, 1);
+      if (nf > 0.45) {
+        plumeG.addColorStop(0.0, 'rgba(98, 162, 206, 0.26)');
+        plumeG.addColorStop(0.58, 'rgba(72, 134, 182, 0.11)');
+        plumeG.addColorStop(1.0, 'rgba(72, 134, 182, 0)');
+      } else {
+        plumeG.addColorStop(0.0, 'rgba(134, 224, 228, 0.34)');
+        plumeG.addColorStop(0.58, 'rgba(102, 198, 214, 0.14)');
+        plumeG.addColorStop(1.0, 'rgba(102, 198, 214, 0)');
+      }
+      ctx.fillStyle = plumeG;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 6b) 3 道沿水平海面扁平舒展的柔尖汇海细波弧（ry = rx * 0.34 符合海面透视，两端收尖至 0px！）
+      for (let r = 0; r < 3; r++) {
+        const phase = (t * 0.28 + r / 3) % 1;
         const env = Math.sin(phase * Math.PI);
-        const mx = em.x - 4 - phase * 18 + tideShoreShift * 0.6;
-        const my = em.y + phase * 3;
-        const radX = 10 + phase * 22;
-        const radY = 14 + phase * 24;
-        const a = env * (nf > 0.45 ? 0.18 : 0.28);
-        const rg = ctx.createRadialGradient(mx, my, radX * 0.55, mx, my, radY * 1.05);
-        rg.addColorStop(0, 'rgba(240, 252, 252, 0)');
-        rg.addColorStop(0.76, nf > 0.45 ? `rgba(196, 226, 252, ${a.toFixed(3)})` : `rgba(246, 254, 253, ${a.toFixed(3)})`);
-        rg.addColorStop(1, 'rgba(240, 252, 252, 0)');
-        ctx.fillStyle = rg;
+        if (env < 0.03) continue;
+
+        const cx = mouthX - 6 - phase * 30;
+        const cy = mouthY + 1.5 + phase * 4.5;
+        const rx = lerp(14, 48, phase);
+        const ry = rx * 0.34;
+        const tilt = -0.10;
+        const cosT = Math.cos(tilt);
+        const sinT = Math.sin(tilt);
+
+        const segs = 12;
+        const outP = [];
+        const inP = [];
+        const angStart = Math.PI * 0.56;
+        const angEnd = Math.PI * 1.44;
+        for (let s = 0; s <= segs; s++) {
+          const u = s / segs;
+          const ang = lerp(angStart, angEnd, u);
+          const taper = Math.sin(u * Math.PI); // 两端严格收尖至 0
+          const wobble = Math.sin(u * Math.PI * 3 + t * 2.2 + r * 2.1) * 0.85 * taper;
+          const thick = taper * lerp(2.1, 1.0, phase) * (0.65 + 0.35 * env);
+
+          const lx = Math.cos(ang) * (rx + wobble);
+          const ly = Math.sin(ang) * (ry + wobble * 0.35);
+          const ix = Math.cos(ang) * Math.max(2, rx + wobble - thick);
+          const iy = Math.sin(ang) * Math.max(1, ry + wobble * 0.35 - thick * 0.52);
+
+          outP.push({ x: cx + lx * cosT - ly * sinT, y: cy + lx * sinT + ly * cosT });
+          inP.push({ x: cx + ix * cosT - iy * sinT, y: cy + ix * sinT + iy * cosT });
+        }
+
+        const ripA = env * (nf > 0.45 ? 0.32 : df > 0.30 ? 0.42 : 0.48) * lerp(1.0, 0.55, phase);
+        this.traceTaperedFoamRibbon(ctx, outP, inP);
+        ctx.fillStyle = nf > 0.45
+          ? `rgba(204, 232, 255, ${ripA.toFixed(3)})`
+          : df > 0.30
+          ? `rgba(255, 240, 214, ${ripA.toFixed(3)})`
+          : `rgba(250, 255, 254, ${ripA.toFixed(3)})`;
+        ctx.fill();
+      }
+
+      // 6c) 河口淡咸水交汇处随水流向外飘散的 6 颗细碎小浮沫点
+      for (let k = 0; k < 6; k++) {
+        const lp = (t * 0.34 + hash1(k * 13.7 + 1.1)) % 1;
+        const env = Math.sin(lp * Math.PI);
+        if (env < 0.05) continue;
+        const spread = (hash1(k * 7.3 + 0.5) - 0.5) * 2;
+        const fx = mouthX - 4 - lp * (34 + hash1(k * 5.9) * 24);
+        const fy = mouthY + spread * lerp(6, 15, lp) + lp * 4;
+        const fa = env * (nf > 0.45 ? 0.38 : 0.54);
+        ctx.fillStyle = nf > 0.45
+          ? `rgba(212, 236, 255, ${fa.toFixed(3)})`
+          : `rgba(252, 255, 254, ${fa.toFixed(3)})`;
         ctx.beginPath();
-        ctx.ellipse(mx, my, radX, radY, 0.10, Math.PI * 0.65, Math.PI * 1.35);
+        ctx.ellipse(fx, fy, 1.8 + (1 - lp) * 1.1, 0.85 + (1 - lp) * 0.45, -0.15, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
 
-      // 7) 动态干暖 / 寒霜滤镜 + 云朵流动地面投影
+      // 7) v1.8.1 全幅无接缝四季地形水彩叠染 + 云朵流动地面投影（严格沿地形轮廓裁剪、左右两端零透明度羽化，彻底杜绝任何矩形/直线截断！）
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(645, h + 20);
-      ctx.lineTo(710, this.sim.getGroundY(710));
-      for (let x = 720; x <= w; x += 20) {
-        ctx.lineTo(x, this.sim.getGroundY(x));
-      }
-      ctx.lineTo(w, h + 20);
-      ctx.closePath();
-      ctx.clip();
+      this.applyUnifiedTerrainClip(ctx);
 
-      const temp = this.sim.temperature;
-      if (temp > 0.68) {
-        const k = clamp((temp - 0.68) / 0.28, 0, 1);
-        ctx.fillStyle = `rgba(226, 174, 78, ${(k * 0.24).toFixed(3)})`;
-        ctx.fillRect(640, 150, w - 630, h - 130);
-      } else if (temp < 0.34) {
-        const k = clamp((0.34 - temp) / 0.22, 0, 1);
-        ctx.fillStyle = `rgba(222, 240, 254, ${(k * 0.32).toFixed(3)})`;
-        ctx.fillRect(640, 150, w - 630, h - 130);
+      const sw = this.sim.getSeasonWeights();
+      const snowCov = clamp(this.sim.groundSnow, 0, 1);
+
+      // 辅助：创建横向两端严格归零的水彩草坡过渡渐变（x<=685 沙滩完全零染色，x>=3120 高寒岩山柔和淡出，全程无硬边！）
+      const fillSeamlessMeadowWash = (rgbTop, alphaPeak, yFadeTop = false) => {
+        if (alphaPeak <= 0.008) return;
+        const g = ctx.createLinearGradient(685, 0, 3120, 0);
+        g.addColorStop(0.00, `rgba(${rgbTop}, 0)`);
+        g.addColorStop(0.06, `rgba(${rgbTop}, ${(alphaPeak * 0.72).toFixed(3)})`);
+        g.addColorStop(0.14, `rgba(${rgbTop}, ${alphaPeak.toFixed(3)})`);
+        g.addColorStop(0.76, `rgba(${rgbTop}, ${(alphaPeak * 0.94).toFixed(3)})`);
+        g.addColorStop(0.90, `rgba(${rgbTop}, ${(alphaPeak * 0.36).toFixed(3)})`);
+        g.addColorStop(1.00, `rgba(${rgbTop}, 0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 140, w, h - 100);
+
+        if (yFadeTop && this.mainPts && this.mainPts.length > 2) {
+          // 沿真实山脊线起伏轻扫一层柔润暖光坡脊带（随山势蜿蜒，彻底替代硬矩形！）
+          ctx.save();
+          ctx.lineCap = 'round';
+          const ridgeG = ctx.createLinearGradient(720, 0, 2980, 0);
+          ridgeG.addColorStop(0.00, `rgba(${yFadeTop.rgb}, 0)`);
+          ridgeG.addColorStop(0.08, `rgba(${yFadeTop.rgb}, ${yFadeTop.a.toFixed(3)})`);
+          ridgeG.addColorStop(0.78, `rgba(${yFadeTop.rgb}, ${(yFadeTop.a * 0.85).toFixed(3)})`);
+          ridgeG.addColorStop(1.00, `rgba(${yFadeTop.rgb}, 0)`);
+          ctx.strokeStyle = ridgeG;
+          ctx.lineWidth = yFadeTop.width;
+          ctx.beginPath();
+          for (let i = 0; i < this.mainPts.length; i++) {
+            const mp = this.mainPts[i];
+            if (mp.x > 3020) break;
+            const py = mp.y + yFadeTop.dy;
+            if (i === 0) ctx.moveTo(mp.x, py);
+            else ctx.lineTo(mp.x, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+      };
+
+      // A) 春季：清透嫩黄绿春日新草坡 + 柔润春阳坡脊光晕
+      if (sw.spring > 0.04) {
+        const spA = sw.spring * (1 - snowCov * 0.88);
+        fillSeamlessMeadowWash('188, 228, 102', spA * 0.24, {
+          rgb: '226, 244, 142',
+          a: spA * 0.22,
+          width: 72,
+          dy: 28,
+        });
+      }
+
+      // B) 夏季：清澈浓郁的深翠绿荫草坡（纯 source-over 横向零归零羽化，沙滩 100% 洁净无截断！）
+      if (sw.summer > 0.04) {
+        const suA = sw.summer * (1 - snowCov * 0.92);
+        fillSeamlessMeadowWash('34, 128, 66', suA * 0.24, {
+          rgb: '112, 186, 86',
+          a: suA * 0.16,
+          width: 66,
+          dy: 24,
+        });
+      }
+
+      // C) 秋季：连绵无断层的金黄琥珀秋原 + 顺山势蜿蜒的暖金夕照脊光
+      if (sw.autumn > 0.04) {
+        const auA = sw.autumn * (1 - snowCov * 0.88);
+        fillSeamlessMeadowWash('208, 134, 46', auA * 0.44, {
+          rgb: '246, 198, 96',
+          a: auA * 0.24,
+          width: 84,
+          dy: 32,
+        });
+      }
+
+      // D) 冬季：覆盖山谷的蓬松立体水彩白雪毯（沿山脊自然起伏，左端在干沙滩边缘轻柔羽化，右端无缝接入雪峰！）
+      if (snowCov > 0.02) {
+        const snowH = ctx.createLinearGradient(670, 0, 3520, 0);
+        snowH.addColorStop(0.00, 'rgba(244, 250, 255, 0)');
+        snowH.addColorStop(0.05, `rgba(244, 250, 255, ${(snowCov * 0.68).toFixed(3)})`);
+        snowH.addColorStop(0.12, `rgba(244, 250, 255, ${(snowCov * 0.84).toFixed(3)})`);
+        snowH.addColorStop(0.78, `rgba(232, 244, 254, ${(snowCov * 0.80).toFixed(3)})`);
+        snowH.addColorStop(0.92, `rgba(216, 234, 248, ${(snowCov * 0.44).toFixed(3)})`);
+        snowH.addColorStop(1.00, 'rgba(216, 234, 248, 0)');
+        ctx.fillStyle = snowH;
+        ctx.fillRect(0, 140, w, h - 100);
+
+        // 顺山势铺出 3 道清透靛蓝雪坡起伏柔影（赋予白雪毯手绘水彩立体感，绝非平板白纸！）
+        if (this.mainPts && this.mainPts.length > 2) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          const snowContours = [
+            { dy: 44,  w: 44, a: 0.14 },
+            { dy: 112, w: 62, a: 0.18 },
+            { dy: 192, w: 78, a: 0.20 },
+          ];
+          for (let sc = 0; sc < snowContours.length; sc++) {
+            const ct = snowContours[sc];
+            const cg = ctx.createLinearGradient(710, 0, 3150, 0);
+            cg.addColorStop(0.0, 'rgba(136, 170, 208, 0)');
+            cg.addColorStop(0.08, `rgba(136, 170, 208, ${(snowCov * ct.a).toFixed(3)})`);
+            cg.addColorStop(0.82, `rgba(126, 160, 202, ${(snowCov * ct.a).toFixed(3)})`);
+            cg.addColorStop(1.0, 'rgba(126, 160, 202, 0)');
+            ctx.strokeStyle = cg;
+            ctx.lineWidth = ct.w;
+            ctx.beginPath();
+            for (let i = 0; i < this.mainPts.length; i++) {
+              const mp = this.mainPts[i];
+              if (mp.x > 3180) break;
+              const py = mp.y + ct.dy + Math.sin(mp.x * 0.007 + sc * 1.9) * 14;
+              if (i === 0) ctx.moveTo(mp.x, py);
+              else ctx.lineTo(mp.x, py);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 在雪毯之上轻描一遍清浅暖灰雪辙小径，确保冬日小路依然清晰可辨！
+        ctx.save();
+        ctx.strokeStyle = `rgba(176, 166, 152, ${(snowCov * 0.42).toFixed(3)})`;
+        ctx.lineWidth = 13.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let px = 720; px <= 2040; px += 12) {
+          const py = this.sim.getPathY(px) + 2;
+          if (px === 720) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
       }
 
       const sunOffsetX = (w * 0.5 - this.sim.sun.x) * 0.14;
@@ -1627,13 +1937,18 @@
         const sy = this.sim.getGroundY(sx) + 42;
         const rx = c.radius * 1.75 * (c.aspectX || 1);
         const ry = 30;
-        const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, rx);
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.scale(rx, ry);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
         g.addColorStop(0, 'rgba(38, 68, 86, 0.20)');
+        g.addColorStop(0.6, 'rgba(38, 68, 86, 0.08)');
         g.addColorStop(1, 'rgba(38, 68, 86, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -1844,39 +2159,7 @@
           sCtx.fillRect(0, 0, SW, SH);
         }
 
-        // ==================== Step 4: 将洁净柔润的整朵云落笔到主天空画布 ====================
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.scale(c.squashX, c.squashY);
-
-        // 攥紧挤雨时，云腹正下方浮现一层清透的凝水雾纱
-        if (sq > 0.04 && baseFade > 0.08) {
-          const veilA = sq * baseFade * (nf > 0.5 ? 0.24 : 0.30);
-          const vrx = r * 1.02 * ax;
-          const vry = r * 0.36 * ay;
-          const vg = ctx.createRadialGradient(0, r * 0.30 * ay, r * 0.08, 0, r * 0.36 * ay, vrx);
-          if (nf > 0.5) {
-            vg.addColorStop(0, `rgba(148, 186, 232, ${veilA.toFixed(3)})`);
-            vg.addColorStop(0.55, `rgba(104, 142, 194, ${(veilA * 0.45).toFixed(3)})`);
-            vg.addColorStop(1, 'rgba(104, 142, 194, 0)');
-          } else {
-            vg.addColorStop(0, `rgba(122, 158, 196, ${veilA.toFixed(3)})`);
-            vg.addColorStop(0.55, `rgba(174, 206, 228, ${(veilA * 0.42).toFixed(3)})`);
-            vg.addColorStop(1, 'rgba(174, 206, 228, 0)');
-          }
-          ctx.globalAlpha = 1.0;
-          ctx.fillStyle = vg;
-          ctx.beginPath();
-          ctx.ellipse(0, r * 0.32 * ay, vrx, vry, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 绘制合成完成的云朵
-        ctx.globalAlpha = baseFade * (nf > 0.5 ? 0.90 : 0.96);
-        const invScale = 1.0 / fitScale;
-        ctx.drawImage(sCanvas, -SCX * invScale, -SCY * invScale, SW * invScale, SH * invScale);
-
-        // Pass 5 (v1.6): 劈雷瞬间云内电光透射体积感
+        // 3d) v1.7.7 劈雷云内透光电光（严锁于 source-atop 云体轮廓之内，彻底消除云外模糊椭圆圈！）
         if (c.internalFlash > 0.02) {
           const fl = c.internalFlash;
           const ph = c.flashPhase || 0;
@@ -1884,44 +2167,83 @@
           const intensity = clamp(fl * doublePulse, 0, 1.15);
           const isViolet = c.flashHue === 'violet';
 
-          ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          ctx.globalAlpha = 1.0;
+          const fRX = Math.max(24, r * 1.10 * ax * fitScale);
+          const fRY = Math.max(16, r * 0.68 * ay * fitScale);
+          const fCY = SCY + r * 0.04 * ay * fitScale;
 
-          const flashRX = r * 1.12 * ax;
-          const flashRY = r * 0.64 * ay;
-          const coreG = ctx.createRadialGradient(0, r * 0.04 * ay, r * 0.06, 0, r * 0.04 * ay, Math.max(flashRX, flashRY));
+          sCtx.save();
+          sCtx.translate(SCX, fCY);
+          sCtx.scale(fRX, fRY);
+          const coreG = sCtx.createRadialGradient(0, 0, 0.04, 0, 0, 1);
           if (isViolet) {
-            coreG.addColorStop(0.0, `rgba(255, 248, 255, ${(clamp(intensity * 0.92, 0, 0.95)).toFixed(3)})`);
-            coreG.addColorStop(0.38, `rgba(214, 178, 255, ${(clamp(intensity * 0.62, 0, 0.75)).toFixed(3)})`);
-            coreG.addColorStop(0.75, `rgba(148, 134, 242, ${(clamp(intensity * 0.28, 0, 0.40)).toFixed(3)})`);
-            coreG.addColorStop(1.0, 'rgba(130, 118, 232, 0)');
+            coreG.addColorStop(0.00, `rgba(255, 250, 255, ${clamp(intensity * 0.92, 0, 0.94).toFixed(3)})`);
+            coreG.addColorStop(0.42, `rgba(222, 192, 255, ${clamp(intensity * 0.68, 0, 0.76).toFixed(3)})`);
+            coreG.addColorStop(0.78, `rgba(164, 150, 245, ${clamp(intensity * 0.34, 0, 0.42).toFixed(3)})`);
+            coreG.addColorStop(1.00, 'rgba(148, 138, 238, 0)');
           } else {
-            coreG.addColorStop(0.0, `rgba(248, 254, 255, ${(clamp(intensity * 0.94, 0, 0.96)).toFixed(3)})`);
-            coreG.addColorStop(0.38, `rgba(168, 232, 255, ${(clamp(intensity * 0.62, 0, 0.75)).toFixed(3)})`);
-            coreG.addColorStop(0.75, `rgba(116, 176, 248, ${(clamp(intensity * 0.26, 0, 0.38)).toFixed(3)})`);
-            coreG.addColorStop(1.0, 'rgba(116, 176, 248, 0)');
+            coreG.addColorStop(0.00, `rgba(248, 254, 255, ${clamp(intensity * 0.94, 0, 0.95).toFixed(3)})`);
+            coreG.addColorStop(0.42, `rgba(176, 234, 255, ${clamp(intensity * 0.68, 0, 0.76).toFixed(3)})`);
+            coreG.addColorStop(0.78, `rgba(128, 186, 250, ${clamp(intensity * 0.32, 0, 0.40).toFixed(3)})`);
+            coreG.addColorStop(1.00, 'rgba(128, 186, 250, 0)');
           }
-          ctx.fillStyle = coreG;
-          ctx.beginPath();
-          ctx.ellipse(0, r * 0.04 * ay, flashRX, flashRY, 0, 0, Math.PI * 2);
-          ctx.fill();
+          sCtx.fillStyle = coreG;
+          sCtx.beginPath();
+          sCtx.arc(0, 0, 1, 0, Math.PI * 2);
+          sCtx.fill();
+          sCtx.restore();
 
-          if (intensity > 0.42) {
-            ctx.strokeStyle = isViolet
-              ? `rgba(248, 232, 255, ${((intensity - 0.35) * 0.85).toFixed(3)})`
-              : `rgba(232, 252, 255, ${((intensity - 0.35) * 0.85).toFixed(3)})`;
-            ctx.lineWidth = 2.0;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(-r * 0.42 * ax, -r * 0.08 * ay);
-            ctx.lineTo(-r * 0.14 * ax, r * 0.06 * ay);
-            ctx.lineTo(r * 0.08 * ax, -r * 0.04 * ay);
-            ctx.lineTo(r * 0.36 * ax, r * 0.12 * ay);
-            ctx.stroke();
+          // 云腹内部的晶亮隐约电弧丝（同样严格裁切在云体轮廓内）
+          if (intensity > 0.40) {
+            const arcA = clamp((intensity - 0.35) * 0.88, 0, 0.92);
+            sCtx.strokeStyle = isViolet
+              ? `rgba(252, 238, 255, ${arcA.toFixed(3)})`
+              : `rgba(236, 253, 255, ${arcA.toFixed(3)})`;
+            sCtx.lineWidth = Math.max(1.2, 2.0 * fitScale);
+            sCtx.lineCap = 'round';
+            sCtx.beginPath();
+            sCtx.moveTo(SCX - r * 0.42 * ax * fitScale, SCY - r * 0.08 * ay * fitScale);
+            sCtx.lineTo(SCX - r * 0.14 * ax * fitScale, SCY + r * 0.06 * ay * fitScale);
+            sCtx.lineTo(SCX + r * 0.08 * ax * fitScale, SCY - r * 0.04 * ay * fitScale);
+            sCtx.lineTo(SCX + r * 0.36 * ax * fitScale, SCY + r * 0.12 * ay * fitScale);
+            sCtx.stroke();
           }
+        }
+
+        // ==================== Step 4: 将洁净柔润的整朵云落笔到主天空画布 ====================
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.squashX, c.squashY);
+
+        // 攥紧挤雨时，云腹正下方浮现一层清透的凝水雾纱（单位圆等比椭圆渐变，四面无硬边）
+        if (sq > 0.04 && baseFade > 0.08) {
+          const veilA = sq * baseFade * (nf > 0.5 ? 0.24 : 0.30);
+          const vrx = Math.max(8, r * 1.02 * ax);
+          const vry = Math.max(6, r * 0.36 * ay);
+          ctx.save();
+          ctx.globalAlpha = 1.0;
+          ctx.translate(0, r * 0.32 * ay);
+          ctx.scale(vrx, vry);
+          const vg = ctx.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+          if (nf > 0.5) {
+            vg.addColorStop(0, `rgba(148, 186, 232, ${veilA.toFixed(3)})`);
+            vg.addColorStop(0.55, `rgba(104, 142, 194, ${(veilA * 0.42).toFixed(3)})`);
+            vg.addColorStop(1, 'rgba(104, 142, 194, 0)');
+          } else {
+            vg.addColorStop(0, `rgba(122, 158, 196, ${veilA.toFixed(3)})`);
+            vg.addColorStop(0.55, `rgba(174, 206, 228, ${(veilA * 0.40).toFixed(3)})`);
+            vg.addColorStop(1, 'rgba(174, 206, 228, 0)');
+          }
+          ctx.fillStyle = vg;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
         }
+
+        // 绘制合成完成的云朵（含内部透光电光，边缘洁净无云外模糊圈）
+        ctx.globalAlpha = baseFade * (nf > 0.5 ? 0.90 : 0.96);
+        const invScale = 1.0 / fitScale;
+        ctx.drawImage(sCanvas, -SCX * invScale, -SCY * invScale, SW * invScale, SH * invScale);
 
         ctx.globalAlpha = 1.0;
         ctx.restore();

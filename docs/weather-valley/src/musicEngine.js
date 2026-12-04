@@ -15,9 +15,9 @@
     return 440 * Math.pow(2, (m - 69) / 12);
   }
 
-  // 7 种气候与地貌自适应五声/九和弦调式配置（MIDI 音高，温和悦耳、无尖刺高音）
+  // v1.9.1 12 种气候、晨昏与四季自适应五声/九和弦调式配置（MIDI 音高，温和悦耳、无尖刺高音）
   const MOOD_SCALES = {
-    // 1. 晴日草甸（温暖明亮的 F 大调五声：吉卜力田园牧歌感）
+    // 1. 晴日草甸默认兜底（温暖明亮的 F 大调五声）
     day: {
       roots: [53, 50, 46, 48], // F3 -> Dm -> Bb2 -> C3
       melody: [65, 67, 69, 72, 74, 77, 79, 81], // F4..A5
@@ -27,7 +27,57 @@
       instrument: 'felt',
       accentInstrument: 'harp',
     },
-    // 2. 落日黄昏（怀旧温柔的 D 大九五声：夕阳暖金色）
+    // 1a. 春日晴风（轻快清澈的 G 大调五声：气声木笛与尼龙竖琴交织）
+    spring_day: {
+      roots: [55, 52, 48, 50], // G3 -> Em -> C3 -> D3
+      melody: [67, 69, 71, 74, 76, 79, 81, 83], // G4..B5
+      restMin: 2.3,
+      restMax: 4.5,
+      tempo: 0.39,
+      instrument: 'flute',
+      accentInstrument: 'harp',
+    },
+    // 1b. 盛夏暖阳（明朗舒展的 F 利底亚五声：温润马林巴与毛毡钢琴）
+    summer_day: {
+      roots: [53, 50, 46, 48], // F3 -> Dm -> Bb2 -> C3
+      melody: [65, 67, 69, 71, 72, 74, 77, 79], // F4..G5 (含清亮 #4 利底亚阳光感)
+      restMin: 2.4,
+      restMax: 4.8,
+      tempo: 0.40,
+      instrument: 'marimba',
+      accentInstrument: 'felt',
+    },
+    // 1c. 金秋暖原（怀旧温柔的 D 大九 / B 小五声：毛毡钢琴与尼龙竖琴）
+    autumn_day: {
+      roots: [50, 47, 43, 45], // D3 -> Bm -> G2 -> A2
+      melody: [62, 64, 66, 69, 71, 74, 76, 78], // D4..F#5
+      restMin: 2.9,
+      restMax: 5.4,
+      tempo: 0.47,
+      instrument: 'felt',
+      accentInstrument: 'harp',
+    },
+    // 1d. 银冬晴雪（晶莹静谧的 Eb 大九 / C 小五声：钢片琴与轻柔毛毡钢琴大留白）
+    winter_day: {
+      roots: [51, 48, 44, 46], // Eb3 -> Cm -> Ab2 -> Bb2
+      melody: [63, 65, 67, 70, 72, 75, 77, 79], // Eb4..G5
+      restMin: 3.3,
+      restMax: 6.0,
+      tempo: 0.52,
+      instrument: 'celesta',
+      accentInstrument: 'felt',
+    },
+    // 2a. 破晓晨曦（清透玫瑰粉金 A 大调五声：气声木笛轻扬起舞）
+    dawn: {
+      roots: [57, 54, 50, 52], // A3 -> F#m -> D3 -> E3
+      melody: [69, 71, 73, 76, 78, 81, 83], // A4..B5
+      restMin: 2.6,
+      restMax: 4.9,
+      tempo: 0.44,
+      instrument: 'flute',
+      accentInstrument: 'harp',
+    },
+    // 2b. 落日黄昏（怀旧温柔的 D 大九五声：夕阳暖金色）
     dusk: {
       roots: [50, 47, 43, 45], // D3 -> Bm -> G2 -> A2
       melody: [62, 64, 66, 69, 71, 74, 76, 78], // D4..F#5
@@ -146,6 +196,17 @@
       dampR.connect(panR).connect(this.duckGain);
       dampR.connect(fbR).connect(delayL);
 
+      // v1.9.1 预生成 1.5 秒柔和气声缓冲（专供春日/破晓气声木笛极轻吹气感，零嗡鸣底噪）
+      const breathLen = Math.floor(ctx.sampleRate * 1.5);
+      const breathBuf = ctx.createBuffer(1, breathLen, ctx.sampleRate);
+      const bd = breathBuf.getChannelData(0);
+      let lp = 0;
+      for (let i = 0; i < breathLen; i++) {
+        lp = lp * 0.72 + (Math.random() * 2 - 1) * 0.28;
+        bd[i] = lp;
+      }
+      this.breathBuf = breathBuf;
+
       // 不再使用持续发声的振荡器长音垫（避免极光期间出现令人不适的低频“嗡嗡嗡”持续底噪），
       // 极光氛围改由清透留白的钢片琴/竖琴散板乐句自然营造空灵静谧感。
     }
@@ -165,14 +226,22 @@
       this.musicGain.gain.setTargetAtTime(this.enabled ? 0.48 : 0.0001, now, 0.22);
     }
 
-    /** 根据当前天色、降水、极光、庆典与镜头所在区域平滑判断配乐情绪 */
+    /** v1.9.1 根据天色、晨昏、降水、极光、庆典、四季与镜头所在区域平滑判断配乐情绪与四季变奏 */
     resolveMood(state) {
       if (state.festivalActive) return 'festival';
       if ((state.auroraAlpha || 0) > 0.28) return 'aurora';
       if ((state.rain || 0) > 0.28) return 'rain';
       if ((state.nightFactor || 0) > 0.55) return 'night';
+      if ((state.dawnFactor || 0) > 0.36 && (state.dawnFactor || 0) >= (state.sunsetFactor || 0)) return 'dawn';
       if ((state.duskFactor || 0) > 0.36) return 'dusk';
       if ((state.camX || 1240) > 3020 && (state.temp || 0.55) < 0.56) return 'alpine';
+      if (state.season !== undefined) {
+        const sIdx = Math.floor(((state.season % 4) + 4) % 4);
+        if (sIdx === 0) return 'spring_day';
+        if (sIdx === 1) return 'summer_day';
+        if (sIdx === 2) return 'autumn_day';
+        return 'winter_day';
+      }
       return 'day';
     }
 
@@ -243,13 +312,23 @@
         const vel = (0.068 + Math.random() * 0.024) * arch;
         const pan = clamp(((idx / (scale.length - 1)) - 0.5) * 0.75 + (Math.random() - 0.5) * 0.18, -0.65, 0.65);
 
-        const useAccent = n === noteCount - 1 && Math.random() < 0.45;
-        const inst = useAccent ? cfg.accentInstrument : cfg.instrument;
+        const useAccent = n === noteCount - 1 && Math.random() < 0.48;
+        let inst = useAccent ? cfg.accentInstrument : cfg.instrument;
+        // 星夜也保留细腻四季音色变奏：冬夜偶现晶莹八音盒雪音，春夜偶现柔和竖琴
+        if (this.mood === 'night' && state && state.season !== undefined) {
+          const sIdx = Math.floor(((state.season % 4) + 4) % 4);
+          if (sIdx === 3 && useAccent) inst = 'musicbox';
+          else if (sIdx === 0 && useAccent) inst = 'harp';
+        }
         this._playByInstrument(inst, freq, cursor, vel, pan);
 
-        // 尾音偶发极轻高八度星光泛音（极光或孔明灯庆典时格外动人）
-        if (n === noteCount - 1 && (this.mood === 'aurora' || this.mood === 'festival') && Math.random() < 0.5) {
-          this.playCelestaNote(freq * 2, cursor + 0.14, vel * 0.45, -pan * 0.7, 2.2);
+        // 尾音偶发极轻高八度星光/冰晶泛音（极光、孔明灯庆典或银冬晴雪时格外清澈动人）
+        if (
+          n === noteCount - 1 &&
+          (this.mood === 'aurora' || this.mood === 'festival' || this.mood === 'winter_day') &&
+          Math.random() < 0.5
+        ) {
+          this.playCelestaNote(freq * 2, cursor + 0.14, vel * 0.42, -pan * 0.7, 2.2);
         }
 
         // 自然散板间隔（带微小呼吸延音）
@@ -272,6 +351,10 @@
         this.playCelestaNote(freq, time, vel * 0.92, pan, 2.4);
       } else if (inst === 'musicbox') {
         this.playMusicBoxNote(freq, time, vel * 0.88, pan, 2.1);
+      } else if (inst === 'flute') {
+        this.playWoodFluteNote(freq, time, vel * 0.86, pan, 1.55);
+      } else if (inst === 'marimba') {
+        this.playMarimbaNote(freq, time, vel * 0.95, pan, 1.35);
       } else {
         this.playFeltPianoNote(freq, time, vel, pan, 2.5);
       }
@@ -405,6 +488,106 @@
       osc2.start(time);
       osc1.stop(time + dur + 0.05);
       osc2.stop(time + dur * 0.42 + 0.05);
+    }
+
+    /** 5) v1.9.1 宫崎骏牧歌气声木笛（Wood Flute）：春日与破晓晨曦专属，清润带轻柔颤音与微气声 */
+    playWoodFluteNote(freq, time, vel, pan, dur = 1.55) {
+      const ctx = this.ctx;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const vib = ctx.createOscillator();
+      const vibGain = ctx.createGain();
+
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq * 0.992, time);
+      osc1.frequency.exponentialRampToValueAtTime(freq, time + 0.065);
+      osc2.frequency.setValueAtTime(freq * 2.0, time);
+
+      // 延迟渐入的极柔 5.2Hz 木笛自然颤音
+      vib.type = 'sine';
+      vib.frequency.setValueAtTime(5.2, time);
+      vibGain.gain.setValueAtTime(0.0, time);
+      vibGain.gain.linearRampToValueAtTime(freq * 0.0045, time + dur * 0.42);
+      vib.connect(vibGain).connect(osc1.frequency);
+
+      const g1 = ctx.createGain(); g1.gain.value = 0.86;
+      const g2 = ctx.createGain(); g2.gain.value = 0.14;
+
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(Math.min(3400, freq * 3.8), time);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, time);
+      env.gain.linearRampToValueAtTime(vel, time + 0.11);
+      env.gain.setValueAtTime(vel * 0.84, time + dur * 0.58);
+      env.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+      const panner = this._createPanner(pan);
+      osc1.connect(g1).connect(filt);
+      osc2.connect(g2).connect(filt);
+      filt.connect(env).connect(panner);
+
+      // 极克制的木笛起吹轻气声（仅在起音 160ms 轻轻一拂）
+      if (this.breathBuf) {
+        const bSrc = ctx.createBufferSource();
+        bSrc.buffer = this.breathBuf;
+        const bFlt = ctx.createBiquadFilter();
+        bFlt.type = 'bandpass';
+        bFlt.frequency.setValueAtTime(Math.min(4200, freq * 2.2), time);
+        bFlt.Q.value = 3.4;
+        const bEnv = ctx.createGain();
+        bEnv.gain.setValueAtTime(0.0001, time);
+        bEnv.gain.linearRampToValueAtTime(vel * 0.16, time + 0.04);
+        bEnv.gain.exponentialRampToValueAtTime(0.0001, time + 0.22);
+        bSrc.connect(bFlt).connect(bEnv).connect(panner);
+        bSrc.start(time, Math.random() * 0.8);
+        bSrc.stop(time + 0.26);
+      }
+
+      panner.connect(this.dryBus);
+      panner.connect(this.reverbSend);
+
+      osc1.start(time);
+      osc2.start(time);
+      vib.start(time);
+      osc1.stop(time + dur + 0.06);
+      osc2.stop(time + dur + 0.06);
+      vib.stop(time + dur + 0.06);
+    }
+
+    /** 6) v1.9.1 暖阳木质马林巴（Warm Marimba）：盛夏白昼专属，圆润木琴敲击质感与清亮四倍泛音瞬态 */
+    playMarimbaNote(freq, time, vel, pan, dur = 1.35) {
+      const ctx = this.ctx;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, time);
+      osc2.frequency.setValueAtTime(freq * 4.0, time); // 真实木琴管共鸣 4 倍泛音
+
+      const env1 = ctx.createGain();
+      env1.gain.setValueAtTime(0.0001, time);
+      env1.gain.linearRampToValueAtTime(vel * 1.05, time + 0.008);
+      env1.gain.exponentialRampToValueAtTime(vel * 0.22, time + 0.32);
+      env1.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+      const env2 = ctx.createGain();
+      env2.gain.setValueAtTime(0.0001, time);
+      env2.gain.linearRampToValueAtTime(vel * 0.24, time + 0.004);
+      env2.gain.exponentialRampToValueAtTime(0.0001, time + 0.085);
+
+      const panner = this._createPanner(pan);
+      osc1.connect(env1).connect(panner);
+      osc2.connect(env2).connect(panner);
+      panner.connect(this.dryBus);
+      panner.connect(this.reverbSend);
+
+      osc1.start(time);
+      osc2.start(time);
+      osc1.stop(time + dur + 0.05);
+      osc2.stop(time + 0.12);
     }
   }
 

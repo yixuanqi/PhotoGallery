@@ -417,7 +417,7 @@
 
         // 柔和上限保护（避免飞出画布顶边）
         if (g.y < 105 && g.vy < 0) {
-          g.vy *= 0.5;
+          g.vy *= Math.pow(0.06, dt);
         }
 
         g.x += g.vx * dt;
@@ -644,6 +644,27 @@
           continue;
         }
 
+        // v1.9.0 若东境雪山露天温泉正在氤氲开放：寒冬或晴雪时鹿群漫步至汤池畔饮水取暖！
+        const activeOnsen = sim.climate && sim.climate.getActiveOnsenSpot ? sim.climate.getActiveOnsenSpot() : null;
+        if (activeOnsen && !fireDanger && (coldOrNight || i === 0 || i === 2)) {
+          const onsenSlots = [activeOnsen.x - 42, activeOnsen.x + 36, activeOnsen.x - 24];
+          const spotX = clamp(onsenSlots[i % onsenSlots.length], 2035, 2665);
+          const dxO = spotX - d.x;
+          if (Math.abs(dxO) > 10) {
+            d.state = 'walk';
+            const dir = dxO > 0 ? 1 : -1;
+            d.facing = dir;
+            d.x = clamp(d.x + dir * 26 * dt, 2030, 2675);
+            d.walkPhase += dt * 6.0;
+            d.neckTilt += (0.2 - d.neckTilt) * Math.min(1, dt * 4);
+          } else {
+            d.facing = d.x < activeOnsen.x ? 1 : -1;
+            d.state = i === 0 ? 'graze' : 'huddle';
+            d.neckTilt += ((i === 0 ? 0.85 : 0.12) - d.neckTilt) * Math.min(1, dt * 4);
+          }
+          continue;
+        }
+
         // 寒冬降雪或深夜：三只鹿自然聚拢到避风松林空地（x ≈ 2320）卧下取暖
         if (coldOrNight && !fireDanger) {
           const huddleX = 2295 + i * 24;
@@ -684,9 +705,17 @@
           if (d.timer <= 0) {
             d.state = Math.random() < 0.65 ? 'walk' : 'alert';
             if (d.state === 'walk') {
-              // 小鹿偏向跟随雄鹿/母鹿活动，形成自然鹿群凝聚感
-              const anchor = d.kind === 'fawn' ? this.deer[1].x : d.homeX;
-              d.targetX = clamp(anchor + (Math.random() - 0.5) * 190, 2035, 2665);
+              // v1.8.2 若林坡长出雷雨荧光蘑菇环，好奇的小鹿会主动走过去闻嗅！
+              const nearRing =
+                sim.seasonal && sim.seasonal.getNearestFairyRing
+                  ? sim.seasonal.getNearestFairyRing(d.x, 340)
+                  : null;
+              if (nearRing && nearRing.x >= 2000 && nearRing.x <= 2670 && Math.random() < 0.72) {
+                d.targetX = clamp(nearRing.x + (d.x < nearRing.x ? -18 : 18), 2035, 2665);
+              } else {
+                const anchor = d.kind === 'fawn' ? this.deer[1].x : d.homeX;
+                d.targetX = clamp(anchor + (Math.random() - 0.5) * 190, 2035, 2665);
+              }
               d.timer = 6.0;
             } else {
               d.timer = 1.8 + Math.random() * 2.2;

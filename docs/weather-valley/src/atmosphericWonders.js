@@ -41,6 +41,11 @@
       this.wheelX = 2813;
       this.wheelY = 668;
       this.wheelAngle = 0;
+      this.wheelBoostVel = 0;      // v1.8.3 天池浮冰撞击带来的瞬时角速度冲量
+      this.wheelShake = 0;         // 撞冰瞬间木轮轻震
+      this.wheelIceCharge = 0;     // 撞冰动能蓄能，满 1.0 触发繁荣脉冲与暖光
+      this.wheelGlow = 0;          // 蓄能暖金光晕
+      this.wheelIceShards = [];    // 撞裂飞溅的晶莹碎冰粒
       this.wheelSplashes = [];
       this.millSmoke = [];
       this.watermillCycles = 0;
@@ -72,6 +77,11 @@
       this.initMistPuffs();
 
       this.wheelAngle = 0;
+      this.wheelBoostVel = 0;
+      this.wheelShake = 0;
+      this.wheelIceCharge = 0;
+      this.wheelGlow = 0;
+      this.wheelIceShards = [];
       this.wheelSplashes = [];
       this.millSmoke = [];
       this.watermillCycles = 0;
@@ -372,13 +382,93 @@
       }
     }
 
-    /** 3. 叠瀑水车木坊：天池汇水量直接驱动水轮顺水正转、入水飞沫、桨叶滴水与原木清烟 */
+    /** v1.8.3 跨区叙事回调：天池浮冰顺叠瀑撞击水车木轮，激起冰屑飞沫并加速水车产能！ */
+    onIceHitWatermill(wx, wy, mass = 0.85, size = 8.0) {
+      const m = clamp(mass, 0.45, 1.4);
+      this.wheelBoostVel = Math.min(5.2, this.wheelBoostVel + 1.85 * m);
+      this.wheelShake = Math.min(1.0, this.wheelShake + 0.72 * m);
+      this.wheelIceCharge += 0.36 * m;
+      this.wheelGlow = 1.0;
+
+      // 撞击水花 + 晶莹碎冰屑飞溅
+      for (let k = 0; k < 9; k++) {
+        if (this.wheelSplashes.length >= 44) break;
+        this.wheelSplashes.push({
+          x: this.wheelX - 2 + (Math.random() - 0.5) * 16,
+          y: this.wheelY + 6 + (Math.random() - 0.5) * 8,
+          vx: -24 - Math.random() * 44,
+          vy: -26 - Math.random() * 38,
+          r: 1.5 + Math.random() * 1.6,
+          life: 0.45 + Math.random() * 0.30,
+          maxLife: 0.75,
+        });
+      }
+      for (let k = 0; k < 6; k++) {
+        if (this.wheelIceShards.length >= 28) break;
+        this.wheelIceShards.push({
+          x: this.wheelX + (Math.random() - 0.5) * 14,
+          y: this.wheelY + 4 + (Math.random() - 0.5) * 8,
+          vx: (Math.random() - 0.65) * 72,
+          vy: -32 - Math.random() * 46,
+          r: 1.8 + Math.random() * 2.0,
+          rot: Math.random() * Math.PI * 2,
+          rotSpd: (Math.random() - 0.5) * 11,
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.90,
+        });
+      }
+
+      if (this.sim.audio && this.sim.audio.playIceWheelHit) {
+        this.sim.audio.playIceWheelHit(this.wheelX, m);
+      }
+
+      // 动能蓄满触发一次“冰水冲磨”高光反馈：温暖烟囱多冒几缕烟 + 繁荣星芒奖励！
+      if (this.wheelIceCharge >= 1.0) {
+        this.wheelIceCharge -= 1.0;
+        this.watermillCycles++;
+        if (this.village) {
+          this.village.addProsperity(1.3, this.millX, this.millY - 52, 'sparkle');
+        }
+        for (let s = 0; s < 3; s++) {
+          if (this.millSmoke.length < 26) {
+            this.millSmoke.push({
+              x: this.millX - 18 + (Math.random() - 0.5) * 6,
+              y: this.millY - 56 - s * 5,
+              vx: this.sim.wind * 0.24 + (Math.random() - 0.5) * 10,
+              vy: -24 - Math.random() * 10,
+              r: 4.5 + Math.random() * 2.5,
+              life: 2.3,
+              maxLife: 2.6,
+            });
+          }
+        }
+      }
+    }
+
+    /** 3. 叠瀑水车木坊：天池汇水量与浮冰动能直接驱动水轮顺水正转、入水飞沫、桨叶滴水与原木清烟 */
     updateWatermill(dt) {
       const sim = this.sim;
       const flow = this.alpine ? this.alpine.watershedFlow : 0.45;
 
+      this.wheelBoostVel = Math.max(0, this.wheelBoostVel - dt * 1.45);
+      this.wheelShake = Math.max(0, this.wheelShake - dt * 3.4);
+      this.wheelGlow = Math.max(0, this.wheelGlow - dt * 0.55);
+
+      for (let i = this.wheelIceShards.length - 1; i >= 0; i--) {
+        const sh = this.wheelIceShards[i];
+        sh.life -= dt;
+        if (sh.life <= 0) {
+          this.wheelIceShards.splice(i, 1);
+          continue;
+        }
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        sh.vy += 175 * dt;
+        sh.rot += sh.rotSpd * dt;
+      }
+
       // 溪水自右上流向左下，推动水轮底叶向左下运动 -> Canvas 2D 中正角度顺时针转动！
-      const angVel = lerp(0.45, 2.95, flow);
+      const angVel = lerp(0.45, 2.95, flow) + this.wheelBoostVel;
       this.wheelAngle += angVel * dt;
 
       // 水轮底叶拨水飞溅（下游左下侧翻涌飞沫 + 左侧出水抬升桨叶晶亮滴水）
@@ -646,10 +736,10 @@
       ctx.ellipse(cx + 10, by - 36, 5, 1.8, 0.4, 0, Math.PI * 2);
       ctx.fill();
 
-      // 门前左角整齐堆放的 5 根圆润松木原木垛（锯木水坊生活感！）
+      // 门前左外侧整齐堆放的 5 根圆润松木原木垛（为左檐红铜雨链素陶缸留出干净呼吸空间！）
       const logs = [
-        [-36, 0], [-30, 0], [-24, 0],
-        [-33, -5], [-27, -5],
+        [-52, 0], [-46, 0], [-40, 0],
+        [-49, -5], [-43, -5],
       ];
       for (let i = 0; i < logs.length; i++) {
         const [lx, ly] = logs[i];
@@ -818,9 +908,26 @@
       const sp = this.millSprite;
       ctx.drawImage(sp.canvas, mx - sp.anchorX, my - sp.anchorY);
 
+      // 2b) 浮冰撞击蓄能时木坊泛起克制暖金动能微光
+      if (this.wheelGlow > 0.03 || this.wheelIceCharge > 0.35) {
+        const ga = clamp(this.wheelGlow * 0.26 + this.wheelIceCharge * 0.14, 0, 0.36);
+        const lg = ctx.createRadialGradient(wx - 10, wy - 8, 4, wx - 10, wy - 8, 46);
+        lg.addColorStop(0, `rgba(255, 228, 146, ${ga.toFixed(3)})`);
+        lg.addColorStop(1, 'rgba(255, 212, 118, 0)');
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(wx - 10, wy - 8, 46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       // 3) 浸入叠瀑溪流中的 2.5D 木水轮（水下透影 + 水面裁切遮挡 + 水线浪沫尾流）
+      const shakeX = this.wheelShake > 0.02 ? (Math.random() - 0.5) * this.wheelShake * 2.6 : 0;
+      const shakeY = this.wheelShake > 0.02 ? (Math.random() - 0.5) * this.wheelShake * 2.0 : 0;
       ctx.save();
-      ctx.translate(wx, wy);
+      ctx.translate(wx + shakeX, wy + shakeY);
 
       // 3a) 水轮投射在水面与水底的深碧青柔影
       const sh = ctx.createRadialGradient(-2, waterCutY + 6, 2, -3, waterCutY + 7, 25);
@@ -885,16 +992,21 @@
       ctx.fill();
       ctx.stroke();
 
-      // 3e) 入水口翻涌白沫项圈 + 顺水流向左下方舒展的细柔尾流涟漪
+      // 3e) 入水口翻涌白沫项圈 + 顺水流向左下方舒展的细柔尾流涟漪（单位圆等比椭圆渐变，无硬边）
       const foamW = lerp(15, 23, flow);
-      const fg = ctx.createRadialGradient(-2, waterCutY + 1.5, 2, -3, waterCutY + 2.0, foamW);
+      ctx.save();
+      ctx.translate(-3, waterCutY + 2.0);
+      ctx.rotate(cutSlope);
+      ctx.scale(foamW, foamW * 0.34);
+      const fg = ctx.createRadialGradient(0, 0, 0.08, 0, 0, 1);
       fg.addColorStop(0, `rgba(255, 255, 255, ${lerp(0.55, 0.90, flow).toFixed(2)})`);
       fg.addColorStop(0.55, `rgba(228, 252, 255, ${lerp(0.24, 0.48, flow).toFixed(2)})`);
       fg.addColorStop(1, 'rgba(228, 252, 255, 0)');
       ctx.fillStyle = fg;
       ctx.beginPath();
-      ctx.ellipse(-3, waterCutY + 2.0, foamW, foamW * 0.32, cutSlope, 0, Math.PI * 2);
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       // 入水线亮白水膜细弧
       ctx.strokeStyle = nf > 0.45
@@ -923,6 +1035,32 @@
         ctx.stroke();
       }
       ctx.restore();
+
+      // 3f) 浮冰撞击轮叶迸出的晶莹碎冰屑
+      if (this.wheelIceShards.length > 0) {
+        ctx.save();
+        for (let i = 0; i < this.wheelIceShards.length; i++) {
+          const sh = this.wheelIceShards[i];
+          const a = clamp(sh.life / sh.maxLife, 0, 1) * 0.92;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(sh.x, sh.y);
+          ctx.rotate(sh.rot);
+          ctx.fillStyle = '#eaf8ff';
+          ctx.strokeStyle = 'rgba(108, 164, 194, 0.58)';
+          ctx.lineWidth = 0.65;
+          ctx.beginPath();
+          ctx.moveTo(-sh.r, 0);
+          ctx.lineTo(0, -sh.r * 0.72);
+          ctx.lineTo(sh.r, 0.2);
+          ctx.lineTo(0.2, sh.r * 0.68);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
 
       // 4) 轮叶飞溅水花与抬升桨叶滴落水珠
       if (this.wheelSplashes.length > 0) {
@@ -1163,7 +1301,10 @@
         const rx = 26 + (k % 2) * 14;
         const pulse = 0.55 + 0.45 * Math.sin(sp * 0.7 + k * 1.9);
         const ra = a * pulse * 0.34;
-        const rg = ctx.createRadialGradient(cx, ry, 1, cx, ry, rx);
+        ctx.save();
+        ctx.translate(cx, ry);
+        ctx.scale(rx, 3.6);
+        const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
         if (k % 3 === 0) {
           rg.addColorStop(0, `rgba(146, 255, 218, ${ra.toFixed(3)})`);
           rg.addColorStop(1, 'rgba(146, 255, 218, 0)');
@@ -1176,8 +1317,9 @@
         }
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.ellipse(cx, ry, rx, 3.6, 0, 0, Math.PI * 2);
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }

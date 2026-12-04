@@ -11,61 +11,104 @@
       this.ecology = ecology;
       this.seasonal = seasonal;
       this.backdrop = backdrop;
+      this.village = null;
       this.w = sim.w;
       this.h = sim.h;
 
-      // 1) 西海座头鲸（单只优雅主角，周期性浮出换气喷水，水柱真实补充云团水汽！）
+      // 1) 西海座头鲸（单只优雅主角：白昼换气喷水造云 + v1.8.3 仲夏蓝眼泪星夜破水跃鲸！）
       this.whale = null;
       this.whaleCooldown = 8.5; // 开局 8.5s 后首次在西海优雅露面
       this.whaleSpouts = 0;
+      this.whaleBreaches = 0;
       this.spoutDroplets = [];
+      this.breachGlowDrops = []; // 跃鲸空中甩落的青蓝荧光水幕颗粒
+      this.shorePearls = [];     // 跃鲸巨浪冲上沙滩的可拾取蓝眼泪荧光贝珠
 
       // 2) 西海跃水海豚群（2~3 只顺风晴日或伴随商船跃水嬉戏）
       this.dolphins = [];
       this.dolphinCooldown = 6.0;
 
-      // 3) 鲸豚专属海面大波纹
+      // 3) 鲸豚专属海面大波纹（支持发光蓝眼泪浪环）
       this.oceanRings = [];
 
       this.reset();
+    }
+
+    setVillage(village) {
+      this.village = village;
     }
 
     reset() {
       this.whale = null;
       this.whaleCooldown = 8.5;
       this.whaleSpouts = 0;
+      this.whaleBreaches = 0;
       this.spoutDroplets = [];
+      this.breachGlowDrops = [];
+      this.shorePearls = [];
 
       this.dolphins = [];
       this.dolphinCooldown = 5.5;
       this.oceanRings = [];
     }
 
-    /** 检查点击是否命中座头鲸或西海开阔海域（轻点鲸鱼即刻喷水，轻点西海温柔呼唤鲸豚） */
+    isBlueTearsActive() {
+      return !!(this.seasonal && this.seasonal.blueTearsAlpha > 0.24);
+    }
+
+    /** 检查点击是否命中岸边蓝眼泪荧光贝珠、座头鲸或西海开阔海域 */
     handleTap(wx, wy) {
       const sim = this.sim;
       const seaY = sim.getSeaY();
-      if (wx > 520 || wy < seaY - 45) return false;
 
-      // 1) 直接轻点正在海面的座头鲸 -> 立刻开心喷水柱补云并激起浪花！
-      if (this.whale && this.whale.phase !== 'submerge') {
-        const w = this.whale;
-        if (Math.hypot(wx - w.x, wy - w.y) < 76) {
-          this._triggerWhaleSpout(w);
-          this.spawnOceanRing(w.x, w.y + 8, 56, 1.3);
+      // 0) v1.8.3 轻点跃鲸巨浪冲上岸边的蓝眼泪荧光贝珠 -> 拾取星辉繁荣！
+      for (let i = this.shorePearls.length - 1; i >= 0; i--) {
+        const pr = this.shorePearls[i];
+        if (Math.hypot(wx - pr.x, wy - pr.y) < 22) {
+          this.shorePearls.splice(i, 1);
+          this._spawnBreachGlowDrops(pr.x, pr.y - 4, 10, 44);
+          if (this.seasonal && this.seasonal.onBaySplash) {
+            this.seasonal.onBaySplash(pr.x - 10, pr.y);
+          }
+          if (this.village) {
+            this.village.addProsperity(1.2, pr.x, pr.y - 18, 'sparkle');
+          }
+          if (sim.audio && sim.audio.playSaltChime) {
+            sim.audio.playSaltChime(pr.x);
+          }
           return true;
         }
       }
 
-      // 2) 轻点西海开阔水面 -> 漾开柔和蓝波，呼唤座头鲸或海豚提前浮现！
-      if (wy >= seaY + 12 && wx >= 50 && wx <= 470) {
-        this.spawnOceanRing(wx, wy, 44, 1.1);
+      if (wx > 535 || wy < seaY - 95) return false;
+      const nightBlueTears = this.isBlueTearsActive() || sim.nightFactor > 0.45;
+
+      // 1) 直接轻点正在海面的座头鲸 -> 星夜/蓝眼泪时立刻激发腾空跃鲸，白昼则开心喷水造云！
+      if (this.whale && this.whale.phase !== 'submerge') {
+        const w = this.whale;
+        const wyHit = w.phase === 'breach' ? w.y - Math.sin(w.breachProg * Math.PI) * 112 : w.y;
+        if (Math.hypot(wx - w.x, wy - wyHit) < 82) {
+          if (nightBlueTears && w.phase !== 'breach' && w.phase !== 'breach_prep') {
+            this.triggerBlueTearsBreach(w);
+          } else {
+            this._triggerWhaleSpout(w);
+            this.spawnOceanRing(w.x, w.y + 8, 56, 1.3, nightBlueTears);
+          }
+          return true;
+        }
+      }
+
+      // 2) 轻点西海开阔水面 -> 漾开柔和蓝波；星夜呼唤座头鲸立刻破水腾跃，白昼呼唤鲸豚！
+      if (wy >= seaY + 12 && wx >= 50 && wx <= 480) {
+        this.spawnOceanRing(wx, wy, 48, 1.15, nightBlueTears);
         if (this.seasonal && this.seasonal.onBaySplash) {
           this.seasonal.onBaySplash(wx, wy);
         }
         if (!this.whale) {
-          this.whaleCooldown = Math.min(this.whaleCooldown, 1.2);
-          this.spawnWhale(clamp(wx, 145, 395));
+          this.whaleCooldown = Math.min(this.whaleCooldown, 1.0);
+          this.spawnWhale(clamp(wx, 145, 385), nightBlueTears);
+        } else if (nightBlueTears && this.whale.phase !== 'breach' && this.whale.phase !== 'breach_prep') {
+          this.triggerBlueTearsBreach(this.whale);
         } else if (this.dolphins.length === 0) {
           this.spawnDolphinPod(clamp(wx - 45, 70, 320), Math.min(this.h - 56, wy + 10), 1);
         }
@@ -79,16 +122,21 @@
 
     /** 用于鼠标悬停指针反馈 */
     hitTestOceanActor(wx, wy) {
+      for (let i = 0; i < this.shorePearls.length; i++) {
+        if (Math.hypot(wx - this.shorePearls[i].x, wy - this.shorePearls[i].y) < 22) return true;
+      }
       if (this.whale && this.whale.phase !== 'submerge') {
-        if (Math.hypot(wx - this.whale.x, wy - this.whale.y) < 72) {
+        const w = this.whale;
+        const wyHit = w.phase === 'breach' ? w.y - Math.sin((w.breachProg || 0) * Math.PI) * 112 : w.y;
+        if (Math.hypot(wx - w.x, wy - wyHit) < 76) {
           return true;
         }
       }
       return false;
     }
 
-    spawnOceanRing(x, y, maxR = 46, dur = 1.2) {
-      if (this.oceanRings.length > 26) return;
+    spawnOceanRing(x, y, maxR = 46, dur = 1.2, glow = false) {
+      if (this.oceanRings.length > 32) this.oceanRings.shift();
       this.oceanRings.push({
         x,
         y,
@@ -96,10 +144,49 @@
         maxR,
         life: dur,
         maxLife: dur,
+        glow: !!glow,
       });
     }
 
-    spawnWhale(preferredX) {
+    _spawnBreachGlowDrops(x, y, count = 8, spreadV = 64) {
+      for (let k = 0; k < count; k++) {
+        if (this.breachGlowDrops.length >= 110) this.breachGlowDrops.shift();
+        const ang = -Math.PI * (0.12 + Math.random() * 0.76);
+        const spd = spreadV * (0.45 + Math.random() * 0.85);
+        this.breachGlowDrops.push({
+          x: x + (Math.random() - 0.5) * 26,
+          y: y + (Math.random() - 0.5) * 14,
+          vx: Math.cos(ang) * spd + this.sim.wind * 0.12,
+          vy: Math.sin(ang) * spd - 24,
+          r: 1.6 + Math.random() * 2.4,
+          life: 0.9 + Math.random() * 0.8,
+          maxLife: 1.7,
+          hue: 186 + Math.random() * 24,
+        });
+      }
+    }
+
+    /** 触发仲夏蓝眼泪星夜跃鲸（水下莹蓝蓄势滑行 -> 破水腾空 -> 荧光巨浪落水） */
+    triggerBlueTearsBreach(w) {
+      if (!w) return;
+      const seaY = this.sim.getSeaY();
+      w.phase = 'breach_prep';
+      w.timer = 0;
+      w.breachProg = 0;
+      w.rise = 0;
+      w.flukeLift = 0;
+      w.dir = w.x < 275 ? 1 : -1;
+      w.breachStartX = clamp(w.x, 125, 390);
+      w.breachStartY = clamp(w.y, seaY + 38, this.h - 68);
+      w.breachEndX = clamp(w.breachStartX + w.dir * 138, 105, 445);
+      w.breachEndY = clamp(w.breachStartY + (Math.random() - 0.5) * 18, seaY + 38, this.h - 64);
+      this.spawnOceanRing(w.x, w.y + 4, 58, 1.3, true);
+      if (this.sim.audio && this.sim.audio.playWhaleBreachCall) {
+        this.sim.audio.playWhaleBreachCall(w.x);
+      }
+    }
+
+    spawnWhale(preferredX, immediateBreach = false) {
       const seaY = this.sim.getSeaY();
       const dir = preferredX !== undefined
         ? (preferredX < 280 ? 1 : -1)
@@ -114,13 +201,21 @@
         y: laneY,
         dir,
         vx: dir * 16,
-        phase: 'approach', // 'approach' | 'surface' | 'spout' | 'dive' | 'submerge'
+        phase: 'approach', // 'approach' | 'surface' | 'spout' | 'dive' | 'breach_prep' | 'breach' | 'submerge'
         timer: 0,
         rise: 0,           // 0(水下深影) .. 1(完整浮出拱背)
         flukeLift: 0,      // 0..1 下潜时高高翘起的标志性尾鳍
+        breachProg: 0,
+        breachStartX: startX,
+        breachStartY: laneY,
+        breachEndX: startX + dir * 130,
+        breachEndY: laneY,
         spoutTriggered: false,
         seed: Math.random() * 100,
       };
+      if (immediateBreach) {
+        this.triggerBlueTearsBreach(this.whale);
+      }
     }
 
     /** 触发座头鲸换气水柱 -> 真实升腾水汽并滋养西海低空云团！ */
@@ -244,12 +339,117 @@
       w.x = clamp(w.x + w.vx * dt, 95, 455);
       w.y = clamp(w.y + Math.sin(sim.time * 1.1 + w.seed) * 2.5 * dt, seaY + 26, this.h - 58);
 
+      if (w.phase === 'breach_prep') {
+        // 仲夏蓝眼泪星夜：水下荧光巨影蓄势加速冲刺
+        const p = clamp(w.timer / 1.9, 0, 1);
+        w.x = lerp(w.breachStartX, w.breachStartX + w.dir * 32, p);
+        w.y = w.breachStartY + Math.sin(p * Math.PI * 2) * 5;
+        if (Math.random() < dt * 16) {
+          this._spawnBreachGlowDrops(w.x, w.y + 2, 1, 24);
+        }
+        if (Math.random() < dt * 2.4) {
+          this.spawnOceanRing(w.x, w.y + 4, 52, 1.1, true);
+        }
+        if (p >= 1.0) {
+          w.phase = 'breach';
+          w.timer = 0;
+          w.breachProg = 0;
+          w.breachStartX = w.x;
+          w.breachStartY = w.y;
+          this.spawnOceanRing(w.x, w.y + 2, 82, 1.4, true);
+          this._spawnBreachGlowDrops(w.x, w.y - 6, 18, 92);
+          if (this.seasonal && this.seasonal.onBaySplash) {
+            this.seasonal.onBaySplash(w.x, w.y + 4);
+          }
+        }
+        return;
+      } else if (w.phase === 'breach') {
+        // 仲夏蓝眼泪跃鲸破水腾空弧线！
+        const dur = 2.45;
+        w.breachProg = clamp(w.timer / dur, 0, 1);
+        const p = w.breachProg;
+        w.x = lerp(w.breachStartX, w.breachEndX, p);
+        w.y = lerp(w.breachStartY, w.breachEndY, p);
+        const arcH = Math.sin(p * Math.PI) * 116;
+
+        // 空中鲸身不断甩落发光蓝眼泪水珠幕
+        if (Math.random() < dt * 36) {
+          this._spawnBreachGlowDrops(w.x + (Math.random() - 0.5) * 28, w.y - arcH * 0.78, 2, 34);
+        }
+
+        if (p >= 1.0) {
+          // 重击落水：双层荧光巨浪 + 点亮全西岸蓝眼泪 + 颠起海上纸船 + 岸边冲上蓝眼泪贝珠！
+          this.whaleBreaches++;
+          if (sim.audio && sim.audio.playWhaleBreachSplash) {
+            sim.audio.playWhaleBreachSplash(w.x);
+          }
+          this.spawnOceanRing(w.x, w.y + 4, 142, 1.85, true);
+          this.spawnOceanRing(w.x, w.y + 4, 92, 1.45, true);
+          this._spawnBreachGlowDrops(w.x, w.y - 4, 34, 118);
+
+          for (let k = 0; k < 14; k++) {
+            sim.splashes.push({
+              x: w.x + (Math.random() - 0.5) * 34,
+              y: w.y + 2,
+              vx: (Math.random() - 0.5) * 98,
+              vy: -(48 + Math.random() * 64),
+              life: 0.62,
+              maxLife: 0.62,
+              hot: false,
+            });
+          }
+
+          if (this.seasonal) {
+            this.seasonal.blueTearsExcite = 1.4;
+            if (this.seasonal.onBaySplash) {
+              this.seasonal.onBaySplash(w.x, w.y + 4);
+              this.seasonal.onBaySplash(clamp(w.x + 120, 160, 560), w.y + 10);
+            }
+            if (this.seasonal.onWhaleWave) {
+              this.seasonal.onWhaleWave(w.x, w.y);
+            }
+          }
+
+          // 巨浪将 2 颗莹蓝微光的蓝眼泪荧光贝珠冲上西岸湿沙滩！
+          if (this.backdrop) {
+            const tideShift = -sim.tideOffset * 1.95;
+            for (let k = 0; k < 2; k++) {
+              if (this.shorePearls.length >= 5) break;
+              const py = lerp(seaY + 34, this.h - 38, Math.random());
+              const px = this.backdrop.getShorelineX(py) + tideShift + 4 + Math.random() * 12;
+              this.shorePearls.push({
+                x: px,
+                y: py,
+                life: 38.0,
+                maxLife: 38.0,
+                phase: Math.random() * Math.PI * 2,
+              });
+            }
+          }
+
+          if (this.village) {
+            this.village.addProsperity(1.0, w.x, w.y - 36, 'sparkle');
+          }
+
+          w.phase = 'submerge';
+          w.timer = 0;
+          w.rise = 0;
+          w.flukeLift = 0;
+        }
+        return;
+      }
+
       if (w.phase === 'approach') {
         w.rise = clamp(w.timer / 2.4, 0, 0.25);
         if (w.timer >= 2.4) {
-          w.phase = 'surface';
-          w.timer = 0;
-          this.spawnOceanRing(w.x, w.y + 4, 48, 1.3);
+          // 仲夏蓝眼泪星夜高概率直接转入「破水跃鲸」奇观！
+          if (this.isBlueTearsActive() && Math.random() < 0.78) {
+            this.triggerBlueTearsBreach(w);
+          } else {
+            w.phase = 'surface';
+            w.timer = 0;
+            this.spawnOceanRing(w.x, w.y + 4, 48, 1.3);
+          }
         }
       } else if (w.phase === 'surface') {
         const p = clamp(w.timer / 2.2, 0, 1);
@@ -426,6 +626,23 @@
         const prog = 1 - rg.life / rg.maxLife;
         rg.r = lerp(6, rg.maxR, 1 - Math.pow(1 - prog, 2.2));
       }
+      for (let i = this.breachGlowDrops.length - 1; i >= 0; i--) {
+        const gd = this.breachGlowDrops[i];
+        gd.life -= dt;
+        if (gd.life <= 0) {
+          this.breachGlowDrops.splice(i, 1);
+          continue;
+        }
+        gd.x += gd.vx * dt;
+        gd.y += gd.vy * dt;
+        gd.vy += 155 * dt;
+      }
+      for (let i = this.shorePearls.length - 1; i >= 0; i--) {
+        this.shorePearls[i].life -= dt * (sim.nightFactor < 0.25 ? 4.0 : 1.0);
+        if (this.shorePearls[i].life <= 0) {
+          this.shorePearls.splice(i, 1);
+        }
+      }
     }
 
     // ==================== 清透吉卜力水彩绘制 ====================
@@ -477,8 +694,197 @@
       }
     }
 
-    /** 绘制优雅手绘水彩座头鲸（水下蓝影 + 拱背脊线 + 胸鳍 + 标志性双叉尾鳍下潜） */
+    /** 绘制仲夏蓝眼泪跃鲸破水腾空体态（多段弯弓水墨鲸躯 + 莹蓝发光腹纹 + 月牙双叉尾鳍） */
+    drawBreachingWhale(ctx, w) {
+      const p = w.breachProg || 0;
+      const segs = 10;
+      const pts = [];
+      for (let i = 0; i < segs; i++) {
+        const sp = clamp(p - i * 0.034, 0, 1);
+        const px = lerp(w.breachStartX, w.breachEndX, sp);
+        const py = lerp(w.breachStartY, w.breachEndY, sp) - Math.sin(sp * Math.PI) * 116;
+        const above = Math.sin(sp * Math.PI) > 0.025;
+        const rad = i === 0 ? 10.5 : i < 4 ? 19.5 - i * 1.5 : Math.max(3.2, 16.5 - i * 1.65);
+        pts.push({ x: px, y: py, r: rad, above });
+      }
+
+      ctx.save();
+      // 水面柔和投影
+      ctx.fillStyle = 'rgba(18, 52, 86, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(w.x, w.y + 4, 48, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 从尾至头叠绘柔和流畅的弯弓鲸身
+      for (let i = segs - 1; i >= 0; i--) {
+        const pt = pts[i];
+        if (!pt.above) continue;
+        // 靛蓝水墨背部
+        ctx.fillStyle = i < 3 ? 'rgba(34, 62, 98, 0.96)' : 'rgba(42, 78, 118, 0.92)';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 迎月清蓝脊背高光
+        ctx.fillStyle = 'rgba(164, 224, 255, 0.36)';
+        ctx.beginPath();
+        ctx.arc(pt.x - w.dir * pt.r * 0.14, pt.y - pt.r * 0.34, pt.r * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 腹部发光青蓝斑纹
+        ctx.fillStyle = 'rgba(128, 246, 255, 0.62)';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y + pt.r * 0.32, pt.r * 0.44, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 优雅展开的长胸鳍（座头鲸标志特征）
+      const finBase = pts[3];
+      if (finBase && finBase.above) {
+        const finAng = Math.atan2(pts[2].y - pts[4].y, pts[2].x - pts[4].x);
+        ctx.save();
+        ctx.translate(finBase.x, finBase.y + 4);
+        ctx.rotate(finAng + w.dir * 0.65);
+        ctx.fillStyle = '#3b6896';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-w.dir * 10, 16, -w.dir * 26, 22);
+        ctx.quadraticCurveTo(-w.dir * 12, 8, -w.dir * 4, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(182, 244, 255, 0.68)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 月牙形双叉尾鳍
+      const tail = pts[segs - 1];
+      const prev = pts[segs - 2];
+      if (tail && tail.above && prev) {
+        const ang = Math.atan2(tail.y - prev.y, tail.x - prev.x);
+        ctx.save();
+        ctx.translate(tail.x, tail.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#315984';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(10, -17, 20, -20);
+        ctx.quadraticCurveTo(9, 0, 20, 20);
+        ctx.quadraticCurveTo(10, 17, 0, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(188, 246, 255, 0.72)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    /** v1.8.3 Layer 5 夜幕滤镜之后：渲染蓝眼泪跃鲸莹蓝光晕、空中荧光水幕、发光巨浪环与岸边荧光贝珠！ */
+    renderNightGlow(ctx) {
+      const t = this.sim.time;
+      const w = this.whale;
+      const hasBreach = w && (w.phase === 'breach_prep' || w.phase === 'breach');
+      const hasGlowRings = this.oceanRings.some((r) => r.glow);
+      if (!hasBreach && !hasGlowRings && this.breachGlowDrops.length === 0 && this.shorePearls.length === 0) {
+        return;
+      }
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+
+      // 1) 跃鲸水下荧光潜影 & 腾空莹蓝轮廓柔光
+      if (hasBreach) {
+        if (w.phase === 'breach_prep') {
+          const pulse = 0.65 + 0.35 * Math.sin(t * 5.2);
+          ctx.save();
+          ctx.translate(w.x, w.y + 4);
+          ctx.scale(68, 20);
+          const g = ctx.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+          g.addColorStop(0, `rgba(128, 248, 255, ${(0.48 * pulse).toFixed(3)})`);
+          g.addColorStop(0.55, `rgba(56, 198, 255, ${(0.24 * pulse).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(32, 130, 240, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (w.phase === 'breach') {
+          const p = w.breachProg || 0;
+          const arcH = Math.sin(p * Math.PI) * 116;
+          const gx = w.x;
+          const gy = w.y - arcH * 0.85;
+          const rad = 64 + Math.sin(p * Math.PI) * 24;
+          const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, rad);
+          g.addColorStop(0, 'rgba(182, 252, 255, 0.42)');
+          g.addColorStop(0.48, 'rgba(72, 224, 255, 0.22)');
+          g.addColorStop(1, 'rgba(40, 156, 255, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(gx, gy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 2) 发光青蓝落水巨浪环
+      for (let i = 0; i < this.oceanRings.length; i++) {
+        const rg = this.oceanRings[i];
+        if (!rg.glow) continue;
+        const a = clamp(rg.life / rg.maxLife, 0, 1) * 0.85;
+        ctx.strokeStyle = `rgba(116, 244, 255, ${a.toFixed(3)})`;
+        ctx.lineWidth = 2.4 + a * 2.2;
+        ctx.beginPath();
+        ctx.ellipse(rg.x, rg.y, rg.r, rg.r * 0.29, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 3) 空中甩落的发光蓝眼泪水珠星幕
+      for (let i = 0; i < this.breachGlowDrops.length; i++) {
+        const gd = this.breachGlowDrops[i];
+        const a = clamp(gd.life / gd.maxLife, 0, 1) * 0.92;
+        const rg = ctx.createRadialGradient(gd.x, gd.y, 0.3, gd.x, gd.y, gd.r * 3.0);
+        rg.addColorStop(0, `rgba(232, 255, 255, ${a.toFixed(3)})`);
+        rg.addColorStop(0.45, `hsla(${gd.hue}, 96%, 68%, ${(a * 0.58).toFixed(3)})`);
+        rg.addColorStop(1, 'rgba(42, 168, 255, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(gd.x, gd.y, gd.r * 3.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4) 跃鲸巨浪冲上岸边的可拾取蓝眼泪荧光贝珠
+      for (let i = 0; i < this.shorePearls.length; i++) {
+        const pr = this.shorePearls[i];
+        const env = clamp(pr.life / 4.0, 0, 1);
+        const pulse = 0.72 + 0.28 * Math.sin(t * 4.2 + pr.phase);
+        const gr = 13 * pulse;
+        const g = ctx.createRadialGradient(pr.x, pr.y, 0.8, pr.x, pr.y, gr);
+        g.addColorStop(0, `rgba(236, 255, 255, ${(0.95 * env).toFixed(3)})`);
+        g.addColorStop(0.42, `rgba(82, 234, 255, ${(0.65 * env).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(42, 156, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, gr, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(245, 255, 255, ${(0.95 * env).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    /** 绘制优雅手绘水彩座头鲸（水下蓝影 + 拱背脊线 + 胸鳍 + 标志性双叉尾鳍下潜 / 仲夏蓝眼泪跃水） */
     drawWhale(ctx, w) {
+      if (w.phase === 'breach') {
+        this.drawBreachingWhale(ctx, w);
+        return;
+      }
       const t = this.sim.time;
       const nf = this.sim.nightFactor;
 
@@ -492,14 +898,18 @@
         : w.phase === 'approach'
         ? clamp(w.timer / 2.4, 0, 1) * 0.34
         : 0.34;
-      const sg = ctx.createRadialGradient(0, 5, 6, 0, 6, 62);
+      ctx.save();
+      ctx.translate(0, 6);
+      ctx.scale(64, 17);
+      const sg = ctx.createRadialGradient(0, 0, 0.08, 0, 0, 1);
       sg.addColorStop(0, `rgba(18, 48, 76, ${shadowA.toFixed(3)})`);
-      sg.addColorStop(0.65, `rgba(22, 62, 92, ${(shadowA * 0.55).toFixed(3)})`);
+      sg.addColorStop(0.62, `rgba(22, 62, 92, ${(shadowA * 0.45).toFixed(3)})`);
       sg.addColorStop(1, 'rgba(22, 62, 92, 0)');
       ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.ellipse(0, 6, 64, 17, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       // B) 严格以水线 y=4 为界裁剪上半身，呈现真实“半身破水而出”的立体感！
       ctx.save();

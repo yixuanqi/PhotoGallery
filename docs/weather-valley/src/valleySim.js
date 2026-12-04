@@ -60,8 +60,13 @@
       this.shake = 0;
       this.flash = 0;
 
-      this.wind = 20;
-      this.targetWind = 20;
+      this.wind = 22;
+      this.targetWind = 22;
+      // v1.9.1 昼夜自然海陆风环流（白昼海风西→东 / 星夜陆风东→西，不覆盖玩家划风手感）
+      this.breezeWind = 22;
+      this.playerWindBias = 0;
+      this.breezeRibbons = [];
+      this._breezeRibbonTimer = 1.6;
 
       this.sun = {
         x: 430,
@@ -80,7 +85,10 @@
       // 昼夜光影与月亮微潮汐状态
       this.isNight = false;
       this.nightFactor = 0;   // 0=白昼, 1=深邃星夜
-      this.duskFactor = 0;    // 0..1 黄昏火烧云 / 破晓晨曦强度
+      this.duskFactor = 0;    // 0..1 黄昏火烧云 / 破晓晨曦总强度（向下兼容）
+      this.dawnFactor = 0;    // v1.9.1 破晓粉蓝金晨曦强度 [0..1]
+      this.sunsetFactor = 0;  // v1.9.1 落日珊瑚琥珀黄昏强度 [0..1]
+      this._dawnPulse = 0;    // 刚由夜转昼时的柔美破晓余韵计时
       this.tideOffset = 0;    // -15(涨潮漫滩) .. +13(退潮露贝壳与潮池)
 
       this.clouds = [];
@@ -101,6 +109,14 @@
       this.whirlwinds = [];
       this._windSwipeHistory = [];
       this._whirlwindCooldown = 0;
+      // v1.7.1 划切分云、高空画圈聚云风眼与弹跳小冰雹
+      this.cycloneEyes = [];
+      this.hailstones = [];
+      this._circleTrace = [];
+      this._splitCooldown = 0;
+      this._cycloneCooldown = 0;
+      this._hailAudioCooldown = 0;
+      this.climate = null;
 
       this.wheat = [];
       this.trees = [];
@@ -108,6 +124,10 @@
       this.windmillAngle = 0;
 
       this.temperature = 0.56;
+      this.season = 0.55;      // 0=春, 1=夏, 2=秋, 3=冬（与 AtmosphericWonders.season 实时同步）
+      this.groundSnow = 0;     // 0..1 山谷大地积雪覆盖度（冬季/下雪自然积厚，春夏秋回暖平滑融化）
+      this.morningDew = 0.36;  // v1.9.2 破晓草叶晨露 / 冬晨霜晶蓄积度 [0..1]
+      this.sunshowerFactor = 0; // v1.9.2 太阳雨（狐狸嫁女）暖阳阵雨强度 [0..1]
       this.rainAudioLevel = 0;
       this.activeFireCount = 0;
       this.wheatWavePhase = 0;
@@ -284,6 +304,7 @@
       addBox('bellTower',  lm.bellTowerX,  this.getGroundY(lm.bellTowerX) + 6,  34, 78, 20);
       addBox('watermill',  2786,           666,                                 46, 62, 26);
       addBox('bonfire',    1352,           736,                                 34, 24, 18);
+      addBox('beehive',    1134,           this.getGroundY(1134) + 14,          18, 28, 12);
 
       // 海岸与溪岸礁石占位（与 backdropRenderer.js drawCoastalSeawall 完全同步）
       const coastalRocks = [
@@ -303,6 +324,19 @@
       for (let i = 0; i < lanternXs.length; i++) {
         const lx = lanternXs[i];
         addBox('lantern_' + i, lx, this.getPathY(lx) + 14, 16, 24, 12);
+      }
+
+      // v1.7.5 + v1.9.0 气候风貌与双轴复合设施占位（向日葵/温室花房/雪山温泉，严防野花与道具穿模）
+      addBox('sunflower_bed_a', 1086, this.getGroundY(1086) + 61, 28, 34, 14);
+      addBox('sunflower_bed_b', 1517, this.getGroundY(1517) + 90, 42, 36, 14);
+      addBox('greenhouse',      1746, 736,                        44, 52, 18);
+      addBox('alpine_onsen',    2615, 676,                        48, 28, 22);
+      const pwSpots = [
+        [836, 56], [1238, 76], [1666, 72], [1852, 74], [2635, 64],
+      ];
+      for (let i = 0; i < pwSpots.length; i++) {
+        const [px, pdy] = pwSpots[i];
+        addBox('pinwheel_' + i, px, this.getGroundY(px) + pdy, 16, 32, 12);
       }
 
       // 村口小溪中轴折线（用于水体河床禁区距离检测）
@@ -443,6 +477,9 @@
         this.moon.grabbed = false;
         this.sun.x = fx;
         this.sun.y = 650;  // 晨曦太阳从地平线缓缓升起
+        this._dawnPulse = 1.0;
+        // 破晓晨露凝结：由星夜转入黎明时在草坡凝出晶莹晨露（冬日为晨霜）
+        this.morningDew = Math.max(this.morningDew, 0.86);
       }
       if (this.audio) this.audio.playDayNightShift(toNight);
     }
@@ -454,12 +491,45 @@
     /** 保留空 resize 兼容，世界尺寸不再被浏览器窗口拉伸变形 */
     resize() {}
 
+    setClimate(climate) {
+      this.climate = climate;
+    }
+
+    setSeasonal(seasonal) {
+      this.seasonal = seasonal;
+    }
+
+    /** v1.8.0 获取当前四季平滑循环权重 { spring, summer, autumn, winter }（之和恒为 1.0） */
+    getSeasonWeights() {
+      const s = ((this.season % 4) + 4) % 4;
+      const dist = (center) => {
+        let d = Math.abs(s - center);
+        if (d > 2) d = 4 - d;
+        return d;
+      };
+      const wSpr = smoothstep(1.0, 0.25, dist(0.5));
+      const wSum = smoothstep(1.0, 0.25, dist(1.5));
+      const wAut = smoothstep(1.0, 0.25, dist(2.5));
+      const wWin = smoothstep(1.0, 0.25, dist(3.5));
+      const total = wSpr + wSum + wAut + wWin || 1;
+      return {
+        spring: wSpr / total,
+        summer: wSum / total,
+        autumn: wAut / total,
+        winter: wWin / total,
+      };
+    }
+
     initWorld() {
       this.time = 0;
       this.shake = 0;
       this.flash = 0;
-      this.wind = 20;
-      this.targetWind = 20;
+      this.wind = 22;
+      this.targetWind = 22;
+      this.breezeWind = 22;
+      this.playerWindBias = 0;
+      this.breezeRibbons = [];
+      this._breezeRibbonTimer = 1.6;
 
       this.sun.x = 430;
       this.sun.y = 195;
@@ -472,7 +542,14 @@
       this.isNight = false;
       this.nightFactor = 0;
       this.duskFactor = 0;
+      this.dawnFactor = 0;
+      this.sunsetFactor = 0;
+      this._dawnPulse = 0;
       this.tideOffset = 0;
+      this.season = 0.55;
+      this.groundSnow = 0;
+      this.morningDew = 0.36;
+      this.sunshowerFactor = 0;
 
       this.clouds = [];
       this.steamWisps = [];
@@ -489,6 +566,12 @@
       this.whirlwinds = [];
       this._windSwipeHistory = [];
       this._whirlwindCooldown = 0;
+      this.cycloneEyes = [];
+      this.hailstones = [];
+      this._circleTrace = [];
+      this._splitCooldown = 0;
+      this._cycloneCooldown = 0;
+      this._hailAudioCooldown = 0;
 
       // 沿 4200 宽长卷天空随机铺展 9 朵大小悬殊、轮廓各异的柔润吉卜力水彩云（高低错层 + 东侧雪峰地形云）
       const cloudBlueprints = [
@@ -793,6 +876,7 @@
         rainTimer: 0,
         rainOutput: 0,
         wispTimer: 0,
+        mergeImmunity: 0,
         internalFlash: 0,
         flashPhase: 0,
         flashHue: 'violet',
@@ -856,18 +940,47 @@
       return null;
     }
 
-    addWindGust(wx, wy, vx, vy) {
+    addWindGust(wx, wy, vx, vy, prevX, prevY) {
       const clampedVx = clamp(vx, -540, 540);
-      this.wind = clamp(this.wind + clampedVx * 0.42, -340, 340);
+      const clampedVy = clamp(vy, -460, 460);
+      this.playerWindBias = clamp(this.playerWindBias + clampedVx * 0.42, -320, 320);
+      this.wind = clamp(this.breezeWind + this.playerWindBias, -340, 340);
 
-      for (let i = 0; i < this.clouds.length; i++) {
-        const c = this.clouds[i];
-        if (c.grabbed) continue;
-        const d = Math.hypot(c.x - wx, c.y - wy);
-        if (d < 340) {
-          const w = 1 - d / 340;
-          c.vx += clampedVx * 0.48 * w;
-          c.vy += clamp(vy, -180, 180) * 0.18 * w;
+      // v1.7.1 划切分云：从空域快速划过一朵较大云团中心 -> 利落劈成两朵小云并向两侧弹开！
+      let didSplit = false;
+      if (prevX !== undefined && prevY !== undefined && this._splitCooldown <= 0 && this.clouds.length < 15) {
+        const swipeSpeed = Math.hypot(clampedVx, clampedVy);
+        const stepDist = Math.hypot(wx - prevX, wy - prevY);
+        if (swipeSpeed > 235 && stepDist > 7.5) {
+          for (let i = this.clouds.length - 1; i >= 0; i--) {
+            const c = this.clouds[i];
+            if (c.grabbed || c.radius < 50 || (c.mergeImmunity || 0) > 0) continue;
+            const rx = Math.max(38, c.radius * 0.88 * (c.aspectX || 1));
+            const ry = Math.max(26, c.radius * 0.64 * (c.aspectY || 1));
+            // 在归一化云椭圆空间求划切线段到云心的最短距离
+            const ax = (prevX - c.x) / rx, ay = (prevY - c.y) / ry;
+            const bx = (wx - c.x) / rx,    by = (wy - c.y) / ry;
+            const normDist = this._distToSegment(0, 0, ax, ay, bx, by);
+            if (normDist <= 0.80) {
+              this.splitCloud(c, clampedVx, clampedVy);
+              this._splitCooldown = 0.44;
+              didSplit = true;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!didSplit) {
+        for (let i = 0; i < this.clouds.length; i++) {
+          const c = this.clouds[i];
+          if (c.grabbed) continue;
+          const d = Math.hypot(c.x - wx, c.y - wy);
+          if (d < 340) {
+            const w = 1 - d / 340;
+            c.vx += clampedVx * 0.48 * w;
+            c.vy += clamp(vy, -180, 180) * 0.18 * w;
+          }
         }
       }
 
@@ -883,8 +996,66 @@
         });
       }
 
+      // v1.7.1 高空画圈聚云：在天空区域持续绕圈划风 -> 生成低压风眼，牵引周围碎云螺旋汇聚合并！
+      let triggeredCyclone = false;
+      const inHighSky = wy < Math.min(this.getGroundY(wx) - 85, 485);
+      if (inHighSky && !didSplit) {
+        const lastPt = this._circleTrace.length > 0 ? this._circleTrace[this._circleTrace.length - 1] : null;
+        if (!lastPt || Math.hypot(wx - lastPt.x, wy - lastPt.y) >= 8) {
+          this._circleTrace.push({ x: wx, y: wy, t: this.time });
+        }
+        while (this._circleTrace.length > 0 && this.time - this._circleTrace[0].t > 1.35) {
+          this._circleTrace.shift();
+        }
+        if (this._circleTrace.length >= 9) {
+          let sumX = 0, sumY = 0;
+          const nPts = this._circleTrace.length;
+          for (let i = 0; i < nPts; i++) {
+            sumX += this._circleTrace[i].x;
+            sumY += this._circleTrace[i].y;
+          }
+          const cx = sumX / nPts;
+          const cy = sumY / nPts;
+          let sumR = 0;
+          for (let i = 0; i < nPts; i++) {
+            sumR += Math.hypot(this._circleTrace[i].x - cx, this._circleTrace[i].y - cy);
+          }
+          const avgR = sumR / nPts;
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          for (let i = 0; i < nPts; i++) {
+            const pt = this._circleTrace[i];
+            if (pt.x < minX) minX = pt.x;
+            if (pt.x > maxX) maxX = pt.x;
+            if (pt.y < minY) minY = pt.y;
+            if (pt.y > maxY) maxY = pt.y;
+          }
+          const spanX = maxX - minX;
+          const spanY = maxY - minY;
+          if (avgR >= 24 && avgR <= 270 && spanX >= 34 && spanY >= 26) {
+            let netAngle = 0;
+            for (let i = 1; i < nPts; i++) {
+              const a0 = Math.atan2(this._circleTrace[i - 1].y - cy, this._circleTrace[i - 1].x - cx);
+              const a1 = Math.atan2(this._circleTrace[i].y - cy, this._circleTrace[i].x - cx);
+              let da = a1 - a0;
+              while (da > Math.PI) da -= Math.PI * 2;
+              while (da < -Math.PI) da += Math.PI * 2;
+              netAngle += da;
+            }
+            if (Math.abs(netAngle) >= 4.2) {
+              const spinDir = netAngle >= 0 ? 1 : -1;
+              this.spawnOrRefreshCycloneEye(cx, cy, spinDir);
+              this._circleTrace = [];
+              this._windSwipeHistory = [];
+              triggeredCyclone = true;
+            }
+          }
+        }
+      } else if (!inHighSky && this._circleTrace.length > 0) {
+        this._circleTrace = [];
+      }
+
       // v1.6 检测快速来回交叉划风 -> 卷起一阵轻柔可爱的小微旋风！
-      if (Math.abs(clampedVx) > 105 && this._whirlwindCooldown <= 0) {
+      if (!triggeredCyclone && !didSplit && Math.abs(clampedVx) > 105 && this._whirlwindCooldown <= 0) {
         const dirSign = clampedVx >= 0 ? 1 : -1;
         this._windSwipeHistory.push({ t: this.time, dir: dirSign, x: wx, y: wy });
         // 仅保留近 0.85 秒内的划风样本
@@ -905,8 +1076,97 @@
         }
       }
 
-      if (this.audio && Math.abs(clampedVx) > 90 && Math.random() < 0.25) {
+      if (!didSplit && this.audio && Math.abs(clampedVx) > 90 && Math.random() < 0.25) {
         this.audio.playWindSwipe(Math.min(1, Math.abs(clampedVx) / 420));
+      }
+    }
+
+    /** v1.7.1 将一朵较大的云团利落劈成两朵弹性小云（与拖云合并对称） */
+    splitCloud(c, swipeVx, swipeVy) {
+      const idx = this.clouds.indexOf(c);
+      if (idx < 0) return;
+
+      const sLen = Math.hypot(swipeVx, swipeVy) || 1;
+      // 取划切线的法向，并轻柔偏向水平张开，避免上下子云撞出天空边界
+      let nx = -swipeVy / sLen;
+      let ny = swipeVx / sLen;
+      if (Math.abs(nx) < 0.52) {
+        nx = nx >= 0 ? 0.65 : -0.65;
+        const nLen = Math.hypot(nx, ny) || 1;
+        nx /= nLen;
+        ny /= nLen;
+      }
+
+      const rA = clamp(c.radius * 0.74, 34, 82);
+      const rB = clamp(c.radius * 0.68, 32, 78);
+      const mA = clamp(c.moisture * 0.88, 0.22, 1.35);
+      const mB = clamp(c.moisture * 0.82, 0.20, 1.30);
+      const sep = clamp(c.radius * 0.52, 26, 52);
+
+      // 沿切口逸散一缕蓬松水彩云雾
+      this.spawnCloudWisp(c, 6, true);
+      this.clouds.splice(idx, 1);
+
+      const cA = this.spawnCloud(
+        clamp(c.x + nx * sep, 70, this.w - 70),
+        clamp(c.y + ny * sep * 0.58, 78, 430),
+        mA,
+        rA
+      );
+      const cB = this.spawnCloud(
+        clamp(c.x - nx * sep, 70, this.w - 70),
+        clamp(c.y - ny * sep * 0.58, 78, 430),
+        mB,
+        rB
+      );
+
+      cA.vx = clamp(c.vx + nx * 96 + swipeVx * 0.08, -220, 220);
+      cA.vy = clamp(ny * 36, -65, 65);
+      cB.vx = clamp(c.vx - nx * 96 + swipeVx * 0.08, -220, 220);
+      cB.vy = clamp(-ny * 36, -65, 65);
+
+      cA.squashX = 0.82; cA.squashY = 1.18; cA.squashVx = 1.2; cA.squashVy = -0.9;
+      cB.squashX = 0.82; cB.squashY = 1.18; cB.squashVx = 1.2; cB.squashVy = -0.9;
+      // 赋予 2.0 秒防瞬时回融保护期，让两朵子云优雅分开后再参与后续合并
+      cA.mergeImmunity = 2.0;
+      cB.mergeImmunity = 2.0;
+
+      if (this.audio && this.audio.playCloudSplit) {
+        this.audio.playCloudSplit(c.x);
+      }
+    }
+
+    /** v1.7.1 高空画圈生成或刷新低压聚云风眼 */
+    spawnOrRefreshCycloneEye(cx, cy, spinDir = 1) {
+      const tx = clamp(cx, 120, this.w - 120);
+      const ty = clamp(cy, 92, 415);
+      for (let i = 0; i < this.cycloneEyes.length; i++) {
+        const eye = this.cycloneEyes[i];
+        if (Math.hypot(eye.x - tx, eye.y - ty) < 260) {
+          eye.x = lerp(eye.x, tx, 0.45);
+          eye.y = lerp(eye.y, ty, 0.45);
+          eye.life = Math.min(5.6, eye.life + 2.4);
+          eye.spinDir = spinDir;
+          if (this.audio && this.audio.playCycloneGather) {
+            this.audio.playCycloneGather(eye.x);
+          }
+          return;
+        }
+      }
+      if (this._cycloneCooldown > 0 || this.cycloneEyes.length >= 2) return;
+      this.cycloneEyes.push({
+        x: tx,
+        y: ty,
+        radius: 520,
+        spinDir,
+        life: 5.2,
+        maxLife: 5.2,
+        phase: Math.random() * Math.PI * 2,
+        wispTimer: 0,
+      });
+      this._cycloneCooldown = 1.8;
+      if (this.audio && this.audio.playCycloneGather) {
+        this.audio.playCycloneGather(tx);
       }
     }
 
@@ -970,15 +1230,26 @@
       if (!cloud) return;
       const startX = cloud.x + (Math.random() - 0.5) * cloud.radius * 0.6;
       const startY = cloud.y + cloud.radius * 0.32;
-      const endX = clamp(startX + (Math.random() - 0.5) * 52, 30, this.w - 30);
-      const endY = Math.min(this.getGroundY(endX), this.getSeaY());
+      let endX = clamp(startX + (Math.random() - 0.5) * 52, 30, this.w - 30);
+      let endY = Math.min(this.getGroundY(endX), this.getSeaY());
+
+      // v1.7.2 避雷铜针引雷吸附：落雷落在已装避雷针的保护半径内时安全导入铜针，绝不烧树！
+      const capturedRod =
+        this.climate && this.climate.tryCaptureLightning
+          ? this.climate.tryCaptureLightning(startX, startY, endX)
+          : null;
+      if (capturedRod) {
+        endX = capturedRod.tipX;
+        endY = capturedRod.tipY;
+      }
 
       const segs = 10;
       const pts = [{ x: startX, y: startY }];
       for (let s = 1; s < segs; s++) {
         const f = s / segs;
+        const spread = capturedRod ? 24 : 34;
         pts.push({
-          x: lerp(startX, endX, f) + (Math.random() - 0.5) * 34,
+          x: lerp(startX, endX, f) + (Math.random() - 0.5) * spread,
           y: lerp(startY, endY, f),
         });
       }
@@ -991,16 +1262,16 @@
         { x: bStart.x + (Math.random() > 0.5 ? 52 : -52), y: bStart.y + 80 },
       ];
 
-      this.lightningBolts.push({ pts, branch, life: 0.36, maxLife: 0.36 });
-      this.shake = 10;
-      this.flash = 0.62;
+      this.lightningBolts.push({ pts, branch, life: capturedRod ? 0.44 : 0.36, maxLife: capturedRod ? 0.44 : 0.36, tamed: !!capturedRod });
+      this.shake = capturedRod ? 4.5 : 10;
+      this.flash = capturedRod ? 0.38 : 0.62;
       cloud.squashVx += 1.6;
       cloud.squashVy -= 1.3;
       cloud.moisture = Math.max(0.25, cloud.moisture - 0.14);
       // v1.6 云内透光电光（双脉冲暖紫/青白电弧照亮整团积雨云腹）
       cloud.internalFlash = 1.0;
       cloud.flashPhase = 0;
-      cloud.flashHue = Math.random() < 0.52 ? 'violet' : 'cyan';
+      cloud.flashHue = capturedRod ? 'cyan' : (Math.random() < 0.52 ? 'violet' : 'cyan');
       for (let ni = 0; ni < this.clouds.length; ni++) {
         const nb = this.clouds[ni];
         if (nb === cloud) continue;
@@ -1012,7 +1283,15 @@
         }
       }
 
+      if (capturedRod) {
+        this.climate.onLightningCaptured(capturedRod);
+        return;
+      }
+
       if (this.audio) this.audio.playThunder(endX);
+      if (this.seasonal && this.seasonal.onLightningStrike) {
+        this.seasonal.onLightningStrike(endX, endY);
+      }
 
       let hitTree = false;
       for (let i = 0; i < this.trees.length; i++) {
@@ -1044,7 +1323,7 @@
         for (let j = i + 1; j < this.clouds.length; j++) {
           const b = this.clouds[j];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < (a.radius + b.radius) * 0.60) {
+          if ((a.mergeImmunity || 0) <= 0 && (b.mergeImmunity || 0) <= 0 && d < (a.radius + b.radius) * 0.60) {
             const keeper = a.grabbed ? a : b.grabbed ? b : a.radius >= b.radius ? a : b;
             const other = keeper === a ? b : a;
             keeper.x = lerp(keeper.x, other.x, 0.28);
@@ -1094,8 +1373,12 @@
       this.nightFactor += (targetNight - this.nightFactor) * Math.min(1, dt * 1.75);
 
       let targetDusk = 0;
+      let targetDawn = 0;
+      let targetSunset = 0;
+      this._dawnPulse = Math.max(0, this._dawnPulse - dt * 0.24);
+
       if (!this.isNight) {
-        // 白昼：如果太阳刚从晨曦升起（y > 540 且未被抓握），自动温和升回晨光高度
+        // 白昼：如果太阳刚从晨曦升起（y > 460 且未被抓握），自动温和升回晨光高度
         if (!this.sun.grabbed && this.sun.y > 460) {
           this.sun.y += (230 - this.sun.y) * Math.min(1, dt * 1.8);
         }
@@ -1103,8 +1386,13 @@
         if (this.sun.grabbed && this.sun.y > 565) {
           this.setNightMode(true, this.sun.x);
         } else {
-          // 太阳接近地平线（y: 380 -> 535）激发灿烂火烧云黄昏
-          targetDusk = clamp((this.sun.y - 380) / 145, 0, 1);
+          // 太阳接近地平线（y: 355 -> 530）激发宫崎骏晨昏侧光：东侧低阳或破晓余韵偏玫瑰粉金晨曦，西侧低阳偏珊瑚琥珀落日！
+          const lowSun = clamp((this.sun.y - 355) / 165, 0, 1);
+          const eastBias = smoothstep(1850, 2650, this.sun.x);
+          const dawnMix = clamp(Math.max(this._dawnPulse * 0.92, eastBias * 0.85), 0, 1);
+          targetDawn = clamp(lowSun * dawnMix + this._dawnPulse * 0.58, 0, 1);
+          targetSunset = clamp(lowSun * (1 - dawnMix * 0.78), 0, 1);
+          targetDusk = clamp(Math.max(lowSun, this._dawnPulse * 0.65), 0, 1);
         }
         // 月亮隐入地平线下方
         this.moon.y += (790 - this.moon.y) * Math.min(1, dt * 2.2);
@@ -1118,14 +1406,18 @@
           this.setNightMode(false, this.moon.x);
         } else if (this.moon.grabbed && this.moon.y > 395) {
           // 拖月亮临近海面/地平线时露出柔粉破晓晨曦
-          targetDusk = clamp((this.moon.y - 395) / 150, 0, 0.92);
+          targetDawn = clamp((this.moon.y - 395) / 150, 0, 0.92);
+          targetDusk = targetDawn;
         } else {
           // 刚入夜的几秒保留一丝温柔晚霞余晖
-          targetDusk = clamp((1 - this.nightFactor) * 1.6, 0, 0.85);
+          targetSunset = clamp((1 - this.nightFactor) * 1.6, 0, 0.85);
+          targetDusk = targetSunset;
         }
         // 太阳沉入地平线下方
         this.sun.y += (790 - this.sun.y) * Math.min(1, dt * 2.2);
       }
+      this.dawnFactor += (targetDawn - this.dawnFactor) * Math.min(1, dt * 2.8);
+      this.sunsetFactor += (targetSunset - this.sunsetFactor) * Math.min(1, dt * 2.8);
       this.duskFactor += (targetDusk - this.duskFactor) * Math.min(1, dt * 3.0);
 
       // 2) 月亮引力微潮汐（负值=涨潮水面抬高漫上木桩，正值=退潮露出湿沙潮池与贝壳）
@@ -1139,20 +1431,94 @@
       }
       this.tideOffset += (targetTide - this.tideOffset) * Math.min(1, dt * 2.2);
 
-      // 3) 昼夜自然温度曲线（白天太阳越低越暖热；黄昏转舒爽；夜晚静谧清凉，把月亮拉极高可降月夜初雪）
+      // 3) v1.8.0 四季耦合昼夜温度曲线（春温/夏热/秋爽/冬寒，彻底修复星夜气温锁死导致四季不化雪的 Bug！）
+      const sw = this.getSeasonWeights();
+      const seasonTempBias =
+        sw.spring * 0.04 +
+        sw.summer * 0.18 +
+        sw.autumn * 0.00 -
+        sw.winter * 0.25;
+
       let targetTemp;
       if (!this.isNight) {
         const sunHeatCurve = this.sun.y <= 410
           ? clamp((this.sun.y - 75) / 335, 0, 1)
           : lerp(1.0, 0.48, clamp((this.sun.y - 410) / 160, 0, 1));
-        targetTemp = clamp(0.18 + sunHeatCurve * 0.74, 0.12, 0.94);
+        targetTemp = clamp(0.26 + sunHeatCurve * 0.58 + seasonTempBias, 0.12, 0.96);
       } else {
         const moonWarmth = clamp((this.moon.y - 70) / 320, 0, 1);
-        targetTemp = clamp(0.26 + moonWarmth * 0.22, 0.22, 0.50);
+        targetTemp = clamp(0.42 + moonWarmth * 0.16 + seasonTempBias, 0.14, 0.68);
       }
-      this.temperature += (targetTemp - this.temperature) * Math.min(1, dt * 2.2);
+      this.temperature += (targetTemp - this.temperature) * Math.min(1, dt * 2.4);
 
-      this.wind += (this.targetWind - this.wind) * Math.min(1, dt * 1.15);
+      // 3b) v1.8.0 山谷大地积雪覆盖度（冬季自动覆雪，飘雪加深；离开冬季或回暖平滑融化归零）
+      const snowFallDrive = Math.min(1, this.snowflakes.length / 26) * 0.14;
+      const winterBlanketTarget = sw.winter > 0.35 && this.temperature < 0.36 ? sw.winter * 0.88 : 0;
+      if (this.groundSnow < winterBlanketTarget) {
+        this.groundSnow = Math.min(winterBlanketTarget, this.groundSnow + (0.09 + snowFallDrive) * dt);
+      } else if (snowFallDrive > 0.01 && this.temperature < 0.35) {
+        this.groundSnow = clamp(this.groundSnow + snowFallDrive * dt, 0, 0.95);
+      }
+      if (this.temperature > 0.37 || sw.winter < 0.22) {
+        const meltRate =
+          0.11 +
+          smoothstep(0.36, 0.72, this.temperature) * 0.24 +
+          (sw.summer * 0.16 + sw.spring * 0.08);
+        this.groundSnow = Math.max(0, this.groundSnow - meltRate * dt);
+      }
+
+      // 3c) v1.9.1 昼夜自然海陆风环流：白昼暖陆生海风（西→东 +），星夜冷峰生陆风（东→西 -），晨昏柔缓过渡
+      const thermalDayDrive = clamp((this.temperature - 0.24) / 0.52, 0.25, 1.15);
+      const daySeaBreeze = (20 + thermalDayDrive * 22 + sw.summer * 8 + sw.autumn * 5) * (1 - this.duskFactor * 0.52);
+      const nightLandBreeze = -(18 + sw.winter * 12 + sw.autumn * 6 + clamp((0.55 - this.temperature) * 18, 0, 12));
+      const diurnalBase = lerp(daySeaBreeze, nightLandBreeze, smoothstep(0.18, 0.82, this.nightFactor));
+      const gentleBreath = Math.sin(this.time * 0.24) * 5.5 + Math.cos(this.time * 0.13 + 1.2) * 3.2;
+      const targetBreeze = diurnalBase + gentleBreath;
+      this.breezeWind += (targetBreeze - this.breezeWind) * Math.min(1, dt * 0.85);
+
+      // 玩家手势划风动量平滑回落，松手约 6-8 秒优雅回归自然海陆风环流
+      this.playerWindBias *= Math.pow(0.56, dt);
+      if (Math.abs(this.playerWindBias) < 0.2) this.playerWindBias = 0;
+
+      this.targetWind = clamp(this.breezeWind + this.playerWindBias, -340, 340);
+      this.wind += (this.targetWind - this.wind) * Math.min(1, dt * 1.45);
+
+      // 周期性飘出极纤细柔和的自然海陆风空气微丝（让昼夜风向反转清晰可感，零杂乱！）
+      this._breezeRibbonTimer -= dt;
+      if (this._breezeRibbonTimer <= 0 && Math.abs(this.breezeWind) > 13 && this.rainAudioLevel < 0.45 && this.breezeRibbons.length < 7) {
+        this._breezeRibbonTimer = 1.7 + Math.random() * 1.6;
+        const goingEast = this.wind >= 0;
+        const rx = goingEast ? (260 + Math.random() * 2400) : (980 + Math.random() * 2600);
+        const groundRef = this.getGroundY(clamp(rx, 640, this.w - 60));
+        const ry = clamp(groundRef - 45 - Math.random() * 180, 170, Math.min(580, groundRef - 24));
+        const spd = clamp(Math.abs(this.wind) * 1.65, 36, 130) * (goingEast ? 1 : -1);
+        this.breezeRibbons.push({
+          x: rx,
+          y: ry,
+          vx: spd,
+          phase: Math.random() * Math.PI * 2,
+          amp: 3.5 + Math.random() * 5.5,
+          freq: 1.6 + Math.random() * 0.9,
+          life: 2.6 + Math.random() * 1.1,
+          maxLife: 3.7,
+          isNightLand: this.nightFactor > 0.45,
+          pts: [{ x: rx, y: ry }],
+        });
+      }
+      for (let i = this.breezeRibbons.length - 1; i >= 0; i--) {
+        const br = this.breezeRibbons[i];
+        br.life -= dt;
+        if (br.life <= 0) {
+          this.breezeRibbons.splice(i, 1);
+          continue;
+        }
+        const dirSpd = clamp(this.wind * 1.55, -145, 145);
+        br.vx += (dirSpd - br.vx) * Math.min(1, dt * 1.8);
+        br.x += br.vx * dt;
+        br.y += Math.sin(this.time * br.freq + br.phase) * br.amp * dt * 2.2;
+        br.pts.push({ x: br.x, y: br.y });
+        if (br.pts.length > 22) br.pts.shift();
+      }
 
       // 农舍烟囱柔和炊烟（锚定世界坐标 cottageX）
       this._chimneyTimer += dt;
@@ -1204,9 +1570,60 @@
       this.alpineRainHits = 0;
       this.alpineSnowHits = 0;
       this._whirlwindCooldown = Math.max(0, this._whirlwindCooldown - dt);
+      this._splitCooldown = Math.max(0, this._splitCooldown - dt);
+      this._cycloneCooldown = Math.max(0, this._cycloneCooldown - dt);
+      this._hailAudioCooldown = Math.max(0, this._hailAudioCooldown - dt);
+
+      // 更新高空低压聚云风眼并温柔牵引周围未抓握的云团螺旋汇拢
+      for (let ei = this.cycloneEyes.length - 1; ei >= 0; ei--) {
+        const eye = this.cycloneEyes[ei];
+        eye.life -= dt;
+        if (eye.life <= 0) {
+          this.cycloneEyes.splice(ei, 1);
+          continue;
+        }
+        eye.phase += dt * 4.2 * eye.spinDir;
+        const env = Math.sin(clamp(1 - eye.life / eye.maxLife, 0, 1) * Math.PI);
+        for (let ci = 0; ci < this.clouds.length; ci++) {
+          const cl = this.clouds[ci];
+          if (cl.grabbed) continue;
+          const dx = eye.x - cl.x;
+          const dy = eye.y - cl.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 14 && d < eye.radius) {
+            const k = (1 - d / eye.radius) * (0.45 + 0.55 * env);
+            const tx = (-dy / d) * eye.spinDir;
+            const ty = (dx / d) * eye.spinDir;
+            cl.vx += ((dx / d) * 185 + tx * 74) * k * dt;
+            cl.vy += ((dy / d) * 115 + ty * 36) * k * dt;
+            if (cl.mergeImmunity > 0) cl.mergeImmunity = Math.max(0, cl.mergeImmunity - dt * 1.6);
+          }
+        }
+        // 风眼边缘汇入轻盈云雾丝
+        eye.wispTimer += dt * 5.0 * env;
+        if (eye.wispTimer >= 1.0 && this.cloudWisps.length < 64) {
+          eye.wispTimer = 0;
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 65 + Math.random() * 115;
+          const sx = eye.x + Math.cos(ang) * rad;
+          const sy = eye.y + Math.sin(ang) * rad * 0.58;
+          this.cloudWisps.push({
+            x: sx,
+            y: sy,
+            vx: -Math.cos(ang) * 48 - Math.sin(ang) * 32 * eye.spinDir,
+            vy: -Math.sin(ang) * 28 + Math.cos(ang) * 18 * eye.spinDir,
+            r: 14 + Math.random() * 10,
+            life: 1.15,
+            maxLife: 1.15,
+            alpha: 0.24,
+            dark: false,
+          });
+        }
+      }
 
       for (let i = this.clouds.length - 1; i >= 0; i--) {
         const c = this.clouds[i];
+        if (c.mergeImmunity > 0) c.mergeImmunity = Math.max(0, c.mergeImmunity - dt);
         if (c.internalFlash > 0.005) {
           c.flashPhase = (c.flashPhase || 0) + dt;
           c.internalFlash = Math.max(0, c.internalFlash - dt * 1.95);
@@ -1325,9 +1742,29 @@
             const rainSpread = lerp(1.55, 1.05, c.squeezeAmt) * (0.65 + 0.35 * tailScale) * (c.aspectX || 1);
             const px = c.x + (Math.random() - 0.5) * c.radius * rainSpread;
             const py = c.y + c.radius * (0.26 + c.squeezeAmt * 0.09) * (c.aspectY || 1);
-            // 按海拔局地气温决定降雨还是降雪：山谷暖雨 × 雪峰大雪可同时发生！
-            const localCold = this.getLocalTemperature(px) < 0.34;
-            if (localCold) {
+            // 按海拔局地气温与强对流云厚度决定降雨、降雪或弹跳小冰雹！
+            const localTemp = this.getLocalTemperature(px);
+            const hailCond =
+              (c.moisture > 0.72 && localTemp >= 0.20 && localTemp <= 0.45) ||
+              (c.squeezing && c.moisture > 0.58 && localTemp < 0.48) ||
+              (isOrographic && c.moisture > 0.78 && localTemp < 0.46);
+            const hailChance = hailCond ? clamp((c.squeezing ? 0.24 : 0.16) * (0.58 + c.moisture * 0.42), 0.10, 0.28) : 0;
+
+            if (hailChance > 0 && Math.random() < hailChance && this.hailstones.length < 95) {
+              this.hailstones.push({
+                x: px,
+                y: py,
+                vx: this.wind * 0.46 + (Math.random() - 0.5) * 38,
+                vy: 330 + Math.random() * 120,
+                r: 2.3 + Math.random() * 1.4,
+                bounces: 0,
+                settled: false,
+                life: 3.4,
+                maxLife: 0.75,
+                rot: Math.random() * Math.PI * 2,
+                rotSpd: (Math.random() - 0.5) * 14,
+              });
+            } else if (localTemp < 0.34) {
               if (this.snowflakes.length < 480) {
                 this.snowflakes.push({
                   x: px,
@@ -1364,6 +1801,34 @@
       // 一阶指数平滑滤波：让天色阴晴、丁达尔光与雨声丝滑过渡，杜绝任何瞬时跳变
       const targetRainAudio = clamp(activeRainRate, 0, 1);
       this.rainAudioLevel += (targetRainAudio - this.rainAudioLevel) * Math.min(1, dt * 2.4);
+
+      // v1.9.2 1) 破晓草叶晨露 / 冬晨霜晶动态蓄积与日照蒸腾
+      const dewCondense =
+        (this.nightFactor > 0.48 && this.rainAudioLevel < 0.35 ? 0.048 * this.nightFactor : 0) +
+        (this.dawnFactor > 0.14 ? 0.068 * this.dawnFactor : 0) +
+        (this._dawnPulse > 0.05 ? 0.055 * this._dawnPulse : 0);
+      const sunDryDew =
+        !this.isNight && this.nightFactor < 0.25 && this.dawnFactor < 0.28
+          ? smoothstep(0.48, 0.78, this.temperature) * 0.044
+          : 0;
+      const windDryDew = Math.abs(this.wind) > 125 ? 0.032 : 0;
+      const rainWashDew = this.rainAudioLevel > 0.42 ? 0.085 : 0;
+      this.morningDew = clamp(
+        this.morningDew + (dewCondense - sunDryDew - windDryDew - rainWashDew) * dt,
+        0,
+        1
+      );
+
+      // v1.9.2 2) 太阳雨（狐狸嫁女）实时感应：暖阳明朗 + 适度液态降雨同屏
+      const sunBrightNow = !this.isNight && this.nightFactor < 0.24 && this.sun.y < 465 && this.temperature >= 0.38;
+      let targetSunshower = 0;
+      if (sunBrightNow && this.raindrops.length >= 5) {
+        const dropRich = smoothstep(4, 24, this.raindrops.length);
+        const notStorm = 1 - smoothstep(0.46, 0.74, this.rainAudioLevel);
+        const warmEnough = smoothstep(0.36, 0.50, this.temperature);
+        targetSunshower = clamp(dropRich * notStorm * warmEnough, 0, 1);
+      }
+      this.sunshowerFactor += (targetSunshower - this.sunshowerFactor) * Math.min(1, dt * 2.1);
 
       for (let i = this.steamWisps.length - 1; i >= 0; i--) {
         const s = this.steamWisps[i];
@@ -1442,14 +1907,17 @@
         wh.bendVel *= Math.pow(0.08, dt);
         wh.bend += wh.bendVel * dt;
 
-        wh.hydration = clamp(wh.hydration - (0.014 + hotBake * 0.35) * dt, 0.05, 1);
+        const dewNourish = !this.isNight && this.morningDew > 0.12 ? this.morningDew * 0.012 : 0;
+        wh.hydration = clamp(wh.hydration + (dewNourish - (0.014 + hotBake * 0.35)) * dt, 0.05, 1);
         if (wh.hydration > 0.42 && wh.snow < 0.3) {
           wh.growth = clamp(wh.growth + 0.14 * dt, 0.18, 1.0);
         } else if (wh.hydration < 0.18) {
           wh.growth = clamp(wh.growth - 0.08 * dt, 0.18, 1.0);
         }
-        if (this.temperature > 0.40 && wh.snow > 0) {
-          wh.snow = Math.max(0, wh.snow - 0.22 * dt);
+        if (sw.winter > 0.45 && this.temperature < 0.34) {
+          wh.snow = Math.min(0.85, wh.snow + 0.06 * sw.winter * dt);
+        } else if ((this.temperature > 0.36 || sw.winter < 0.22) && wh.snow > 0) {
+          wh.snow = Math.max(0, wh.snow - (0.28 + sw.summer * 0.22) * dt);
           wh.hydration = Math.min(1, wh.hydration + 0.15 * dt);
         }
       }
@@ -1496,8 +1964,11 @@
           tr.charred = Math.max(0, tr.charred - 0.015 * dt);
         }
 
-        if (this.temperature > 0.40 && tr.snow > 0) {
-          tr.snow = Math.max(0, tr.snow - 0.20 * dt);
+        if (sw.winter > 0.45 && this.temperature < 0.34 && tr.fire < 0.05) {
+          const targetTreeSnow = tr.kind === 'oak' ? 0.45 : 0.82;
+          if (tr.snow < targetTreeSnow) tr.snow = Math.min(targetTreeSnow, tr.snow + 0.07 * sw.winter * dt);
+        } else if ((this.temperature > 0.36 || sw.winter < 0.22) && tr.snow > 0) {
+          tr.snow = Math.max(0, tr.snow - (0.26 + sw.summer * 0.22) * dt);
         }
       }
       this.activeFireCount = fires;
@@ -1603,6 +2074,45 @@
         if (Math.abs(this.trees[i].x - x) < 42) {
           this.trees[i].snow = Math.min(1, this.trees[i].snow + 0.10);
           this.trees[i].fire = Math.max(0, this.trees[i].fire - 0.12);
+        }
+      }
+    }
+
+    /** v1.7.1 查询常驻建筑斜坡屋顶碰撞面（让弹跳小冰雹真实击打农舍、谷仓、风车、水车与雪山小屋屋顶弹开！） */
+    getRoofHitSurface(x, prevY, curY) {
+      const lm = this.config.landmarks;
+      // [cx, halfW, peakY, eaveY]
+      const roofs = [
+        [lm.cottageX,  48, this.getGroundY(lm.cottageX) - 66, this.getGroundY(lm.cottageX) - 25],
+        [lm.barnX,     30, this.getGroundY(lm.barnX) - 38,    this.getGroundY(lm.barnX) - 13],
+        [lm.windmillX, 17, this.getGroundY(lm.windmillX) - 81, this.getGroundY(lm.windmillX) - 60],
+        [2772,         32, 665 - 58,                           665 - 28],
+        [lm.alpineHutX, 28, this.getGroundY(lm.alpineHutX) - 45, this.getGroundY(lm.alpineHutX) - 17],
+      ];
+      for (let i = 0; i < roofs.length; i++) {
+        const [cx, hw, peakY, eaveY] = roofs[i];
+        const dx = x - cx;
+        if (Math.abs(dx) > hw) continue;
+        const f = Math.abs(dx) / hw;
+        const surfY = lerp(peakY, eaveY, f);
+        if (prevY <= surfY + 6 && curY >= surfY) {
+          return { y: surfY, slopeDir: dx >= 0 ? 1 : -1 };
+        }
+      }
+      return null;
+    }
+
+    onHailHit(x, y) {
+      if (x > 2700) this.alpineSnowHits += 0.6;
+      for (let i = 0; i < this.wheat.length; i++) {
+        if (Math.abs(this.wheat[i].x - x) < 24) {
+          this.wheat[i].hydration = Math.min(1, this.wheat[i].hydration + 0.08);
+          this.wheat[i].bendVel += (Math.random() - 0.5) * 4.5;
+        }
+      }
+      for (let i = 0; i < this.trees.length; i++) {
+        if (Math.abs(this.trees[i].x - x) < 40 && this.trees[i].fire > 0) {
+          this.trees[i].fire = Math.max(0, this.trees[i].fire - 0.14);
         }
       }
     }
@@ -1800,6 +2310,88 @@
             mt.heightFrac = 0.02;
           }
           mt.rot += dt * 4.2 * ww.spinDir;
+        }
+      }
+
+      // v1.7.1 推进弹跳小冰雹物理（屋顶斜弹 / 地面两连跳 / 水面击起涟漪）
+      const seaY = this.getSeaY();
+      for (let i = this.hailstones.length - 1; i >= 0; i--) {
+        const h = this.hailstones[i];
+        if (h.settled) {
+          h.life -= dt;
+          if (h.life <= 0) this.hailstones.splice(i, 1);
+          continue;
+        }
+        h.life -= dt;
+        if (h.life <= 0 || h.x < -50 || h.x > this.w + 50) {
+          this.hailstones.splice(i, 1);
+          continue;
+        }
+        const prevY = h.y;
+        h.vy += 680 * dt;
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.rot += h.rotSpd * dt;
+
+        // 1) 优先检测屋顶斜坡弹跳
+        if (h.vy > 0 && h.bounces < 2) {
+          const roof = this.getRoofHitSurface(h.x, prevY, h.y);
+          if (roof) {
+            h.y = roof.y - 1.5;
+            h.vy = -Math.max(80, Math.abs(h.vy) * (0.36 + Math.random() * 0.14));
+            h.vx = h.vx * 0.5 + roof.slopeDir * (68 + Math.random() * 52);
+            h.bounces++;
+            if (this.splashes.length < 85) {
+              this.splashes.push({ x: h.x, y: roof.y, vx: roof.slopeDir * 35, vy: -42, life: 0.24, maxLife: 0.24, hot: false });
+            }
+            if (this.audio && this.audio.playHailTap && this._hailAudioCooldown <= 0) {
+              this.audio.playHailTap(h.x, true);
+              this._hailAudioCooldown = 0.055;
+            }
+            continue;
+          }
+        }
+
+        // 2) 检测水面或地面碰撞
+        const gy = this.getEffectiveSurfaceY(h.x);
+        if (h.y >= gy) {
+          const hitSea = h.x < 638 && gy >= seaY - 3;
+          const hitLake = h.x >= 3228 && h.x <= 3592 && gy <= this.alpineLakeSurfaceY + 6;
+          if (hitSea || hitLake) {
+            const rx = hitSea ? clamp(h.x, 18, 610) : h.x;
+            const ry = hitSea ? seaY + Math.random() * 55 : this.alpineLakeSurfaceY + 4 + Math.random() * 14;
+            this.spawnWaterRipple(rx, ry, hitSea ? 17 : 13, hitSea ? 'sea' : 'lake');
+            if (this.splashes.length < 85) {
+              for (let k = 0; k < 2; k++) {
+                this.splashes.push({ x: rx, y: ry, vx: (Math.random() - 0.5) * 44, vy: -34 - Math.random() * 28, life: 0.30, maxLife: 0.30, hot: false });
+              }
+            }
+            if (this.audio && this.audio.playHailTap && this._hailAudioCooldown <= 0) {
+              this.audio.playHailTap(h.x, false);
+              this._hailAudioCooldown = 0.075;
+            }
+            this.hailstones.splice(i, 1);
+            continue;
+          }
+
+          this.onHailHit(h.x, gy);
+          if (h.bounces < 2 && h.vy > 105) {
+            h.y = gy - 1.2;
+            h.vy = -Math.abs(h.vy) * (0.30 + Math.random() * 0.14);
+            h.vx = h.vx * 0.48 + (Math.random() - 0.5) * 86;
+            h.bounces++;
+            if (this.audio && this.audio.playHailTap && this._hailAudioCooldown <= 0) {
+              this.audio.playHailTap(h.x, false);
+              this._hailAudioCooldown = 0.065;
+            }
+          } else {
+            h.y = gy - 0.6;
+            h.vx = 0;
+            h.vy = 0;
+            h.settled = true;
+            h.maxLife = 0.55 + Math.random() * 0.35;
+            h.life = h.maxLife;
+          }
         }
       }
     }
