@@ -22,7 +22,9 @@
       this.seasonal = seasonal || null;
       this.westernOcean = westernOcean || null;
       this.climate = null;
+      this.introSequence = null;
       this.shutterFlash = 0;
+      this.hudAlpha = 1.0; // v1.9.4 电影慢巡游时柔和淡隐画布内 HUD（繁荣花蕾与盖章提示）
       this._frameDt = 1 / 60;
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.viewW = window.innerWidth;
@@ -140,7 +142,7 @@
         ? Math.max(this.climate.getAdaptation('cold'), this.alpine && this.alpine.iceCover > 0.25 ? this.alpine.iceCover * 0.52 : 0)
         : 0;
       this.scenery.collectTreeItems(slopeQueue, ctx, autumnFactor, coldAdapt);
-      this.scenery.collectVillageBuildingItems(slopeQueue, ctx, this.seasonal);
+      this.scenery.collectVillageBuildingItems(slopeQueue, ctx, this.seasonal, this.wonders);
       if (this.villageLife) {
         this.villageLife.collectEvolvedBuildingItems(slopeQueue, ctx, this.seasonal);
         this.villageLife.collectLivingActorItems(slopeQueue, ctx, mistHalo);
@@ -157,8 +159,11 @@
         slopeQueue[i].draw();
       }
 
-      // Stage 3C · 角色头顶与屋檐上方飘浮特效（爱心麦穗、屋檐滴水、面粉暖烟、地形爬坡雾、地标脉冲飞鸽）
-      if (this.villageLife) this.villageLife.renderFloaters(ctx);
+      // Stage 3C · 角色头顶与屋檐上方飘浮特效（低飞雨燕、爱心麦穗、屋檐滴水、面粉暖烟、地形爬坡雾、地标脉冲飞鸽）
+      if (this.villageLife) {
+        if (this.villageLife.renderLowSwallows) this.villageLife.renderLowSwallows(ctx);
+        this.villageLife.renderFloaters(ctx);
+      }
       if (this.seasonal) this.seasonal.renderRoofDrips(ctx);
       if (this.ecology) {
         this.ecology.renderEcologyParticles(ctx, mistHalo);
@@ -229,8 +234,19 @@
           ctx.fillRect(0, 0, vw, vh);
           this.shutterFlash = Math.max(0, this.shutterFlash - this._frameDt * 3.4);
         }
-        if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx);
-        if (this.journal) this.journal.renderToastScreen(ctx, vw);
+        const hideForIntro = !!(this.introSequence && this.introSequence.shouldHideHud());
+        const hudTarget = ((cam && cam.cinematicMode) || hideForIntro) ? 0 : 1;
+        this.hudAlpha += (hudTarget - this.hudAlpha) * Math.min(1, this._frameDt * 4.5);
+        if (this.hudAlpha > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = this.hudAlpha;
+          if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx);
+          if (this.journal) this.journal.renderToastScreen(ctx, vw);
+          ctx.restore();
+        }
+        if (this.introSequence) {
+          this.introSequence.renderScreen(ctx, vw, vh);
+        }
       }
 
       ctx.restore();

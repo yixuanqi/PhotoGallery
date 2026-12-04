@@ -1417,11 +1417,182 @@
       ctx.restore();
     }
 
+    /** v1.9.4 农舍门楣 (hx, hy - 21.5) 四季手绘花环 / 秋日干麦束 + 门檐两侧陪伴年轮微型挂饰 */
+    drawCottageSeasonalWreath(ctx, hx, hy, wonders) {
+      const sVal = wonders ? wonders.season : (typeof this.sim.season === 'number' ? this.sim.season : 0.55);
+      const sIdx = Math.floor(((sVal % 4) + 4) % 4);
+      const years = wonders ? (wonders.completedYears || 0) : 0;
+      const t = this.sim.time || 0;
+      const windTilt = clamp((this.sim.wind || 0) * 0.0024, -0.22, 0.22);
+
+      const wx = hx;
+      const wy = hy - 21.5;
+
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.rotate(Math.sin(t * 2.1) * 0.03 + windTilt * 0.25);
+
+      if (sIdx === 0) {
+        // 春：嫩绿柳藤与 5 朵樱粉小花环
+        ctx.strokeStyle = '#5c944c';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.1, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 - 0.3;
+          ctx.fillStyle = k % 2 === 0 ? '#f8b2c6' : '#ffe4ec';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 4.1, Math.sin(a) * 4.1, 1.55, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#fce078';
+        ctx.beginPath();
+        ctx.arc(0, -4.1, 0.8, 0, Math.PI * 2);
+        ctx.arc(3.8, 1.4, 0.75, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (sIdx === 1) {
+        // 夏：翠叶小雏菊花环 + 清蓝丝带尾
+        ctx.strokeStyle = '#6db2c8';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(-1.0, 3.8); ctx.lineTo(-2.2, 6.8);
+        ctx.moveTo(1.0, 3.8);  ctx.lineTo(2.1, 6.6);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#4c8e48';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + 0.4;
+          const fx = Math.cos(a) * 4.1;
+          const fy = Math.sin(a) * 4.1;
+          ctx.fillStyle = '#fffdf4';
+          ctx.beginPath(); ctx.arc(fx, fy, 1.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#f4c244';
+          ctx.beginPath(); ctx.arc(fx, fy, 0.72, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (sIdx === 2) {
+        // 秋：红绳束腰的金黄干麦穗挂束
+        ctx.strokeStyle = '#c88d3a';
+        ctx.lineWidth = 1.0;
+        ctx.lineCap = 'round';
+        const stalks = [-0.34, -0.16, 0, 0.16, 0.34];
+        for (let i = 0; i < stalks.length; i++) {
+          const a = stalks[i];
+          ctx.beginPath();
+          ctx.moveTo(-Math.sin(a) * 4.5, -4.4);
+          ctx.quadraticCurveTo(0, 0, Math.sin(a) * 5.2, 5.4);
+          ctx.stroke();
+        }
+        // 丰满金麦粒
+        ctx.fillStyle = '#f0be52';
+        for (let i = 0; i < stalks.length; i++) {
+          const a = stalks[i];
+          ctx.beginPath();
+          ctx.ellipse(Math.sin(a) * 3.8, 3.8, 1.15, 2.0, -a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 朱红麻绳蝴蝶结
+        ctx.fillStyle = '#d85842';
+        ctx.fillRect(-2.4, -0.9, 4.8, 1.8);
+        ctx.beginPath();
+        ctx.arc(-2.2, 0, 1.1, 0, Math.PI * 2);
+        ctx.arc(2.2, 0, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 冬：常青松柏冬青红果花环 + 暖红结
+        ctx.strokeStyle = '#2f6548';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 极细微白霜点光
+        ctx.strokeStyle = 'rgba(232, 248, 255, 0.65)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.4, -2.5, -0.6);
+        ctx.stroke();
+
+        // 冬青红果
+        ctx.fillStyle = '#dc4640';
+        const berries = [[-2.6, -2.9], [2.8, -2.5], [0, 4.1], [-3.8, 1.3], [3.7, 1.4]];
+        for (let i = 0; i < berries.length; i++) {
+          ctx.beginPath();
+          ctx.arc(berries[i][0], berries[i][1], 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // 随完整四季陪伴年轮 (completedYears) 在门檐与前檐两侧累积的微型手绘挂饰（最多展示 6 枚对称挂件）
+      if (years > 0) {
+        const charmAnchors = [
+          { dx: -10.5, dy: -21.8, kind: 'bell',   color: '#e8bc58' }, // 第 1 年：左门檐小铜铃
+          { dx:  10.5, dy: -21.8, kind: 'bell',   color: '#e8bc58' }, // 第 2 年：右门檐小铜铃
+          { dx: -27.0, dy: -35.8, kind: 'tassel', color: '#e27458' }, // 第 3 年：左屋檐暖红祈愿穗
+          { dx:  27.0, dy: -35.8, kind: 'tassel', color: '#78b8c4' }, // 第 4 年：右屋檐清青风铃穗
+          { dx: -36.5, dy: -35.2, kind: 'star',   color: '#f7d872' }, // 第 5 年：左外檐木雕星饰
+          { dx:  36.5, dy: -35.2, kind: 'star',   color: '#f7d872' }, // 第 6 年+：右外檐木雕星饰
+        ];
+        const count = Math.min(charmAnchors.length, years);
+        ctx.save();
+        for (let i = 0; i < count; i++) {
+          const ch = charmAnchors[i];
+          const sway = Math.sin(t * 2.6 + i * 1.45) * 0.09 + windTilt * 0.85;
+          ctx.save();
+          ctx.translate(hx + ch.dx, hy + ch.dy);
+          ctx.rotate(sway);
+          ctx.strokeStyle = 'rgba(92, 66, 44, 0.55)';
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, 3.6);
+          ctx.stroke();
+
+          if (ch.kind === 'bell') {
+            ctx.fillStyle = ch.color;
+            ctx.beginPath();
+            ctx.arc(0, 4.6, 1.8, Math.PI, 0);
+            ctx.lineTo(2.1, 6.4);
+            ctx.lineTo(-2.1, 6.4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fff2be';
+            ctx.beginPath(); ctx.arc(0, 6.8, 0.75, 0, Math.PI * 2); ctx.fill();
+          } else if (ch.kind === 'tassel') {
+            ctx.fillStyle = ch.color;
+            ctx.beginPath();
+            ctx.roundRect(-1.3, 3.6, 2.6, 4.8, 0.8);
+            ctx.fill();
+            ctx.fillStyle = '#f8e6b8';
+            ctx.beginPath(); ctx.arc(0, 3.6, 1.05, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = ch.color;
+            ctx.beginPath();
+            ctx.moveTo(0, 2.4);
+            ctx.lineTo(1.7, 4.8);
+            ctx.lineTo(0, 7.2);
+            ctx.lineTo(-1.7, 4.8);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    }
+
     /** 收集基础村落建筑（红瓦农舍/木谷仓/大风车）及其屋顶积雪至统一 anchorY 深度队列 */
-    collectVillageBuildingItems(queue, ctx, seasonal) {
+    collectVillageBuildingItems(queue, ctx, seasonal, wonders = null) {
       const lm = this.sim.config.landmarks;
 
-      // 1) 清透吉卜力红瓦农舍 + 炊烟 + 晾衣绳 + 屋顶雪
+      // 1) 清透吉卜力红瓦农舍 + 炊烟 + 门楣四季花环/年轮挂饰 + 晾衣绳 + 屋顶雪
       const hx = lm.cottageX;
       const hy = this.sim.getGroundY(hx) + 10;
       queue.push({
@@ -1431,6 +1602,7 @@
           this.renderChimneySmoke(ctx);
           const cs = this.cottageSprite;
           ctx.drawImage(cs.canvas, hx - cs.anchorX, hy - cs.anchorY);
+          this.drawCottageSeasonalWreath(ctx, hx, hy, wonders);
           this.drawLaundryLine(ctx, hx + 37, hy - 28, hx + 96, hy - 18);
           if (seasonal) seasonal.renderBuildingSnow(ctx, 'cottage');
         },

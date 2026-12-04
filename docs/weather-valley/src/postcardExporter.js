@@ -87,7 +87,7 @@
       ctx.font = '500 15px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
       const now = new Date();
       const dateStr = `${now.getFullYear()} · ${String(now.getMonth() + 1).padStart(2, '0')} · ${String(now.getDate()).padStart(2, '0')}`;
-      ctx.fillText(`微气候山谷手绘明信片   ·   ${dateStr}`, frameX + 8, footY + 22);
+      ctx.fillText(`微气候山谷手绘明信片   ·   ${dateStr}   ·   v1.9.5`, frameX + 8, footY + 22);
 
       // 手绘气象与四季象形小徽标（零啰嗦文字，纯图标记录此刻天色与季节！）
       this.drawPostcardWeatherGlyphs(ctx, frameX + 412, footY - 2);
@@ -326,6 +326,23 @@
         }
       }
 
+      // 徽标 5（v1.9.4）：若已陪伴山谷走过完整四季年轮，轻印一枚极简同心年轮花环微标
+      if (this.wonders && this.wonders.completedYears > 0) {
+        const ringX = (cl && (cl.lightningTamed || ['sunny', 'wet', 'windy', 'cold'].some((k) => cl.getAdaptation(k) > 0.45) || (cl.getComboAdaptation && ['sunnyWet', 'coldSunny', 'windyWet', 'coldWindy'].some((k) => cl.getComboAdaptation(k) > 0.45)))) ? 192 : 144;
+        drawBadgeCircle(ringX);
+        ctx.strokeStyle = '#7ea264';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(ringX, 0, 9.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(180, 128, 72, 0.65)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(ringX, 0, 5.2, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#df6c52';
+        for (let k = 0; k < Math.min(4, this.wonders.completedYears); k++) {
+          const a = (k / 4) * Math.PI * 2 - Math.PI * 0.5;
+          ctx.beginPath(); ctx.arc(ringX + Math.cos(a) * 9.5, Math.sin(a) * 9.5, 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
       ctx.restore();
     }
 
@@ -374,7 +391,7 @@
       ctx.fillText('VALLEY POST', 0, -8);
       ctx.font = '600 9px monospace';
       ctx.fillText(dateStr.replace(/\s+/g, ''), 0, 6);
-      const countTxt = this.journal ? `${this.journal.getUnlockedCount()} / ${this.journal.defs.length}` : 'v1.9.2';
+      const countTxt = this.journal ? `${this.journal.getUnlockedCount()} / ${this.journal.defs.length}` : '24 · v1.9.5';
       ctx.fillText(countTxt, 0, 19);
 
       // 左侧 3 条经典波浪邮戳线

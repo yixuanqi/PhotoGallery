@@ -54,6 +54,7 @@ html, body, #app {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   box-shadow: 0 6px 16px rgba(32, 48, 58, 0.12);
+  transition: opacity 0.65s ease, transform 0.65s ease;
   z-index: 15;
 }
 
@@ -86,7 +87,25 @@ html, body, #app {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 8px 22px rgba(32, 48, 58, 0.14);
+  transition: opacity 0.65s ease, transform 0.65s ease;
   z-index: 15;
+}
+
+/* v1.9.4 电影慢巡游纯画幅模式：柔和淡隐全部 HUD，呈无字动态水彩挂画 */
+body.cinema-mode .hud-season-pill,
+body.cinema-mode .hud-top-right {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-10px);
+}
+
+body.cinema-mode .gesture-hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.cinema-mode #valleyCanvas {
+  cursor: default;
 }
 
 .hud-sep {
@@ -271,10 +290,10 @@ html, body, #app {
 }
 
 .stamp-grid.bonus-page {
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  max-width: 420px;
-  margin: 8px auto 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  max-width: none;
+  margin: 6px 0 4px;
 }
 
 .journal-dot.bonus {
@@ -467,7 +486,7 @@ html, body, #app {
 
   .stamp-grid.bonus-page {
     grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
+    gap: 8px;
   }
 }
 
@@ -485,5 +504,444 @@ html, body, #app {
   .hud-top-right .icon-btn svg {
     width: 14px;
     height: 14px;
+  }
+}
+
+
+/* ==================== v1.9.5 绘本开卷过程动画 & 无框沉浸式左下初始化菜单 ==================== */
+body.intro-active .hud-season-pill,
+body.intro-active .hud-top-right {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-10px);
+}
+
+body.intro-active .gesture-hint {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(10px);
+}
+
+.title-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 28px clamp(26px, 5vw, 64px) max(clamp(28px, 6.5vh, 58px), env(safe-area-inset-bottom));
+  pointer-events: auto;
+  transition: opacity 0.85s ease;
+}
+
+.title-overlay.stage-sketch {
+  cursor: pointer;
+}
+
+.title-overlay.stage-entering {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title-overlay.stage-done {
+  display: none;
+  pointer-events: none;
+}
+
+/* 彻底零卡片、零边框、零毛玻璃盒子：文字与图标直接悬浮于活态山谷海面之上 */
+.title-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  width: min(320px, calc(100vw - 44px));
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+  transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.95s ease;
+}
+
+.title-overlay.stage-title .title-stage,
+.title-overlay.stage-menu .title-stage {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.title-overlay.stage-menu .title-stage {
+  pointer-events: auto;
+}
+
+.title-overlay.stage-entering .title-stage {
+  opacity: 0;
+  transform: translate(-10px, 10px);
+  pointer-events: none;
+}
+
+.title-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.95s ease 0.08s, transform 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+  pointer-events: none;
+}
+
+.title-overlay.stage-title .title-brand,
+.title-overlay.stage-menu .title-brand,
+.title-overlay.stage-entering .title-brand {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.title-emblem {
+  width: 58px;
+  height: 21px;
+  color: rgba(255, 248, 232, 0.90);
+  margin-bottom: 5px;
+  filter: drop-shadow(0 2px 8px rgba(16, 40, 62, 0.45));
+}
+
+.title-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.title-cn {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: clamp(28px, 3.6vw, 38px);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: #fffdf7;
+  text-shadow:
+    0 2px 18px rgba(16, 42, 66, 0.56),
+    0 1px 4px rgba(12, 32, 52, 0.48);
+  line-height: 1.2;
+}
+
+.title-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1.4px solid rgba(255, 194, 174, 0.85);
+  background: rgba(212, 88, 62, 0.34);
+  color: #ffeae0;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(24, 34, 48, 0.45);
+  transform: rotate(-8deg) scale(0.65);
+  opacity: 0;
+  transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 0.32s, opacity 0.55s ease 0.32s;
+}
+
+.title-overlay.stage-title .title-seal,
+.title-overlay.stage-menu .title-seal,
+.title-overlay.stage-entering .title-seal {
+  transform: rotate(-8deg) scale(1);
+  opacity: 0.96;
+}
+
+.title-rule {
+  width: 196px;
+  height: 1px;
+  margin: 10px 0 7px;
+  background: linear-gradient(90deg, rgba(255, 250, 236, 0.68), rgba(255, 250, 236, 0.18) 68%, rgba(255, 250, 236, 0));
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
+}
+
+.title-overlay.stage-title .title-rule,
+.title-overlay.stage-menu .title-rule,
+.title-overlay.stage-entering .title-rule {
+  transform: scaleX(1);
+}
+
+.title-en {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.30em;
+  color: rgba(255, 250, 238, 0.82);
+  text-shadow: 0 1px 10px rgba(16, 40, 62, 0.52);
+}
+
+/* 极简无框纯文字清单式菜单（悬浮直接融于游戏画面） */
+.start-menu-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 20px;
+  width: 100%;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.title-overlay.stage-menu .start-menu-list {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.menu-item {
+  position: relative;
+  width: auto;
+  min-width: 176px;
+  height: 36px;
+  padding: 0 12px 0 16px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 252, 244, 0.86);
+  font-family: "Songti SC", "PingFang SC", -apple-system, serif;
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-shadow:
+    0 2px 12px rgba(14, 36, 58, 0.62),
+    0 1px 3px rgba(12, 30, 48, 0.50);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.2s ease;
+}
+
+/* 左侧极细微菱形光点指示器（悬停/主入口点亮） */
+.menu-item::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: rgba(255, 224, 152, 0.92);
+  box-shadow: 0 0 8px rgba(255, 214, 126, 0.75);
+  transform: translateY(-50%) rotate(45deg) scale(0);
+  opacity: 0;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+}
+
+.menu-item.primary {
+  color: #fffef9;
+  font-size: 17.5px;
+}
+
+.menu-item.primary::before {
+  transform: translateY(-50%) rotate(45deg) scale(0.95);
+  opacity: 0.92;
+}
+
+.menu-item:hover {
+  color: #fff4d2;
+  transform: translateX(6px);
+}
+
+.menu-item:hover::before {
+  transform: translateY(-50%) rotate(45deg) scale(1.1);
+  opacity: 1;
+}
+
+.menu-item:active {
+  transform: translateX(4px) scale(0.98);
+}
+
+.menu-item-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 244, 214, 0.32);
+  background: rgba(18, 42, 64, 0.24);
+  color: rgba(255, 246, 222, 0.92);
+  text-shadow: none;
+}
+
+/* 初景实时微调行（完全无框，直接轻盈排布在菜单下方） */
+.menu-preview-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 16px;
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(255, 250, 236, 0.24);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.8s ease 0.15s, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
+}
+
+.title-overlay.stage-menu .menu-preview-dock {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.menu-season-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.menu-chip-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 251, 242, 0.78);
+  text-shadow: 0 1px 6px rgba(14, 36, 56, 0.58);
+  font-family: "Songti SC", "PingFang SC", serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.menu-chip-btn:hover {
+  background: rgba(255, 252, 244, 0.16);
+  color: #ffffff;
+}
+
+.menu-chip-btn.active[data-season="0"] { background: rgba(244, 152, 178, 0.34); color: #ffe6ee; }
+.menu-chip-btn.active[data-season="1"] { background: rgba(248, 198, 92, 0.34); color: #fff4cc; }
+.menu-chip-btn.active[data-season="2"] { background: rgba(232, 132, 82, 0.36); color: #ffe4d2; }
+.menu-chip-btn.active[data-season="3"] { background: rgba(132, 198, 246, 0.34); color: #e6f6ff; }
+
+.menu-dock-sep {
+  width: 1px;
+  height: 13px;
+  margin: 0 4px;
+  background: rgba(255, 250, 236, 0.28);
+}
+
+.menu-icon-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 251, 242, 0.80);
+  filter: drop-shadow(0 1px 5px rgba(14, 36, 56, 0.52));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.menu-icon-btn:hover {
+  background: rgba(255, 252, 244, 0.16);
+  color: #ffffff;
+}
+
+.menu-icon-btn.active {
+  background: rgba(255, 224, 148, 0.24);
+  color: #fff2c2;
+}
+
+.menu-icon-btn svg {
+  width: 15.5px;
+  height: 15.5px;
+}
+
+/* 右下角极轻盈的无框跳过序幕提示（仅在开场过程动画期间显示） */
+.skip-intro-btn {
+  position: fixed;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(92, 74, 56, 0.76);
+  text-shadow: 0 1px 6px rgba(255, 252, 244, 0.72);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.10em;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease, color 0.18s ease, transform 0.16s ease;
+}
+
+.skip-intro-btn i {
+  font-style: normal;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.skip-intro-btn.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.skip-intro-btn:hover {
+  color: #3a2b1f;
+  transform: translateX(2px);
+}
+
+@media (max-width: 680px) {
+  .title-overlay {
+    padding: 18px 20px max(22px, env(safe-area-inset-bottom));
+  }
+
+  .title-cn {
+    font-size: 27px;
+    letter-spacing: 0.15em;
+  }
+
+  .menu-item {
+    height: 34px;
+    font-size: 15px;
+  }
+
+  .menu-item.primary {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 540px) {
+  .title-overlay {
+    padding-bottom: 16px;
+  }
+
+  .title-emblem {
+    display: none;
+  }
+
+  .start-menu-list {
+    margin-top: 12px;
+    gap: 1px;
+  }
+
+  .menu-preview-dock {
+    margin-top: 10px;
+    padding-top: 8px;
   }
 }

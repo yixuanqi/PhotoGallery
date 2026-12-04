@@ -34,6 +34,7 @@
       // v1.9.2 多流星队列、偶发迷你流星雨、高空拨星 & 落星星尘涟漪
       this.shootingStar = null; // 向下兼容字段
       this.shootingStars = [];
+      this.meteorWishCount = 0;
       this.starRipples = [];
       this.meteorMotes = [];
       this._shootTimer = 4.2;
@@ -74,6 +75,7 @@
     reset() {
       this.shootingStar = null;
       this.shootingStars = [];
+      this.meteorWishCount = 0;
       this.starRipples = [];
       this.meteorMotes = [];
       this._shootTimer = 4.2;
@@ -115,6 +117,7 @@
       };
       this.shootingStars.push(meteor);
       this.shootingStar = meteor;
+      if (fromTap) this.meteorWishCount++;
 
       if (sim.audio && sim.audio.playShootingStar) {
         sim.audio.playShootingStar(sx);
@@ -203,6 +206,7 @@
         if (sr.overSea && sim.spawnWaterRipple) {
           sim.spawnWaterRipple(sr.x, sr.y, 26, 'sea');
         }
+        this.meteorWishCount++;
         if (this.village) {
           this.village.addProsperity(1.15, sr.x, sr.y - 18, 'sparkle');
         }

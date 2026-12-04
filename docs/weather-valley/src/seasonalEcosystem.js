@@ -1006,7 +1006,8 @@
       const nextIdx = (this.getSeasonIndex() + 1) % 4;
       // 跳至新季节的典型中段（春=0.42, 夏=1.45, 秋=2.40, 冬=3.42）
       const targets = [0.42, 1.45, 2.40, 3.42];
-      this.wonders.season = targets[nextIdx];
+      if (this.wonders.setSeasonManual) this.wonders.setSeasonManual(targets[nextIdx]);
+      else this.wonders.season = targets[nextIdx];
 
       const sim = this.sim;
       sim.season = this.wonders.season;

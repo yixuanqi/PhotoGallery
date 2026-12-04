@@ -55,6 +55,9 @@
 
       // 4) 天气联动四季微循环（0=春, 1=夏, 2=秋, 3=冬，初始 0.55 保持清新春夏交界底色）
       this.season = 0.55;
+      this.completedYears = 0;
+      this.seasonVisitedMask = 1; // 4-bit 掩码：bit0=春, bit1=夏, bit2=秋, bit3=冬
+      this._lastSeasonIdx = 0;
       this.seasonalDrift = [];
       this._driftSpawnTimer = 0;
 
@@ -89,8 +92,61 @@
       this._millSmokeTimer = 0;
 
       this.season = 0.55;
+      this.completedYears = 0;
+      this.seasonVisitedMask = 1;
+      this._lastSeasonIdx = 0;
       this.seasonalDrift = [];
       this._driftSpawnTimer = 0;
+    }
+
+    /** v1.9.4 记录四季遍历掩码，走完完整春夏秋冬四境并步入新年时累加无字年轮 */
+    trackSeasonCycle(seasonVal = this.season) {
+      const idx = Math.floor(((seasonVal % 4) + 4) % 4);
+      const bit = 1 << idx;
+      if (idx !== this._lastSeasonIdx) {
+        if ((this.seasonVisitedMask & 0b1111) === 0b1111) {
+          this.completedYears = Math.min(99, this.completedYears + 1);
+          this.seasonVisitedMask = bit;
+          if (this.village && this.sim && this.sim.config && this.sim.config.landmarks) {
+            const hx = this.sim.config.landmarks.cottageX;
+            const hy = this.sim.getGroundY(hx) - 18;
+            this.village.addProsperity(1.2, hx, hy, 'sparkle');
+          }
+        } else {
+          this.seasonVisitedMask |= bit;
+        }
+        this._lastSeasonIdx = idx;
+      } else {
+        this.seasonVisitedMask |= bit;
+      }
+    }
+
+    /** 手动切季（点击季节图标或按 C）时同步更新四季年轮掩码 */
+    setSeasonManual(newSeason) {
+      this.season = ((newSeason % 4) + 4) % 4;
+      this.trackSeasonCycle(this.season);
+    }
+
+    exportSeasonCycleState() {
+      return {
+        completedYears: this.completedYears | 0,
+        seasonVisitedMask: (this.seasonVisitedMask & 0b1111) || (1 << this._lastSeasonIdx),
+        lastSeasonIdx: this._lastSeasonIdx | 0,
+      };
+    }
+
+    importSeasonCycleState(data) {
+      if (!data || typeof data !== 'object') return;
+      if (typeof data.completedYears === 'number' && isFinite(data.completedYears)) {
+        this.completedYears = Math.max(0, Math.min(99, Math.floor(data.completedYears)));
+      }
+      const curIdx = Math.floor(((this.season % 4) + 4) % 4);
+      this._lastSeasonIdx = typeof data.lastSeasonIdx === 'number' ? (data.lastSeasonIdx & 3) : curIdx;
+      if (typeof data.seasonVisitedMask === 'number') {
+        this.seasonVisitedMask = (data.seasonVisitedMask & 0b1111) | (1 << curIdx);
+      } else {
+        this.seasonVisitedMask = 1 << curIdx;
+      }
     }
 
     /**
@@ -573,6 +629,7 @@
         rate += 0.055;
       }
       this.season = (this.season + rate * dt) % 4.0;
+      this.trackSeasonCycle(this.season);
 
       const springK = this.getSpringFactor();
       const autumnK = this.getAutumnFactor();

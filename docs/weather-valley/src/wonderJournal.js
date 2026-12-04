@@ -22,11 +22,15 @@
     { id: 'lightningTamed', focusX: 1715, focusY: 500, accent: '#f5cb62' }, // 14. 红铜避雷金辉
     { id: 'climateHarmony', focusX: 1280, focusY: 540, accent: '#ebad4e' }, // 15. 晴风丰水聚落
     { id: 'winterRime',     focusX: 2980, focusY: 460, accent: '#8ecae8' }, // 16. 霜窗冰柱雾凇
-    // v1.9.0 珍藏副页（4 枚双轴复合气候 & 四季社区仪式隐藏水彩邮票，不破坏 4×4 主网格与旧存档兼容）
+    // v1.9.0–v1.9.4 珍藏副页（8 枚 4×2 隐藏水彩邮票，不破坏 4×4 主网格与旧存档兼容）
     { id: 'botanicalGlasshouse', focusX: 1746, focusY: 560, accent: '#7bc8b8', bonus: true }, // 17. 暖阳丰水玻璃花房
     { id: 'alpineOnsen',         focusX: 2615, focusY: 540, accent: '#6cd0d8', bonus: true }, // 18. 高寒暖阳雪山温泉
     { id: 'windRainBells',       focusX: 980,  focusY: 560, accent: '#e08e5a', bonus: true }, // 19. 祈风木铃廊与经幡冰铃
     { id: 'seasonalRituals',     focusX: 1352, focusY: 560, accent: '#f2b852', bonus: true }, // 20. 四季社区微仪式
+    { id: 'meteorWish',          focusX: 1380, focusY: 420, accent: '#f6da78', bonus: true }, // 21. 星落许愿
+    { id: 'morningDewFrost',     focusX: 1420, focusY: 560, accent: '#9cdcf0', bonus: true }, // 22. 破晓晨露霜晶
+    { id: 'sunshowerPrism',      focusX: 1580, focusY: 515, accent: '#f0b868', bonus: true }, // 23. 太阳雨微虹
+    { id: 'cloudCascade',        focusX: 3540, focusY: 455, accent: '#a8cbe0', bonus: true }, // 24. 雪峰翻山云瀑
   ];
 
   class WonderJournal {
@@ -249,6 +253,40 @@
       // 20. 四季社区微仪式（v1.9.0 珍藏副页：见证春花筏 / 夏夜集 / 秋麦穗丰收祭 / 冬冰灯夜）
       if (!this.unlocked.seasonalRituals && sim.seasonal && sim.seasonal.ritualWitnessed) {
         this.unlock('seasonalRituals');
+      }
+
+      // 21. 星落许愿（v1.9.4 珍藏副页：见证星夜流星、高空拨星或拾取落星星尘涟漪）
+      if (
+        !this.unlocked.meteorWish &&
+        this.nightAtmos &&
+        (this.nightAtmos.meteorWishCount > 0 ||
+          (this.nightAtmos.shootingStars && this.nightAtmos.shootingStars.length > 0 && sim.nightFactor > 0.55))
+      ) {
+        this.unlock('meteorWish');
+      }
+
+      // 22. 破晓晨露霜晶（v1.9.4 珍藏副页：清晨凝露挂霜或划风抖落露珠霜晶）
+      if (
+        !this.unlocked.morningDewFrost &&
+        ((sim.morningDew > 0.36 && sim.nightFactor < 0.45) ||
+          (sim.seasonal && sim.seasonal.dewSparks && sim.seasonal.dewSparks.length > 0))
+      ) {
+        this.unlock('morningDewFrost');
+      }
+
+      // 23. 太阳雨微虹（v1.9.4 珍藏副页：暖阳阵雨同屏出现贴地低空微虹）
+      if (
+        !this.unlocked.sunshowerPrism &&
+        eco &&
+        (sim.sunshowerFactor > 0.28 ||
+          (eco.sunshowerArcs && eco.sunshowerArcs.length > 0 && eco.sunshowerArcs[0].alpha > 0.25))
+      ) {
+        this.unlock('sunshowerPrism');
+      }
+
+      // 24. 雪峰翻山云瀑（v1.9.4 珍藏副页：湿云西风越过东境雪峰垭口倾泻云瀑）
+      if (!this.unlocked.cloudCascade && alp && alp.cascadeCloudAlpha > 0.42) {
+        this.unlock('cloudCascade');
       }
 
       // 推进顶部轻盈盖章通知动画
@@ -853,6 +891,147 @@
         ctx.beginPath(); ctx.arc(x + 86, y + 64, 7.5, Math.PI, 0); ctx.lineTo(x + 93.5, y + 72); ctx.lineTo(x + 78.5, y + 72); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#ffe896';
         ctx.beginPath(); ctx.arc(x + 86, y + 66, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'meteorWish') {
+        // 21. 星落许愿：靛蓝银河星夜 + 双道金银流星划空 + 草坡暖金落星星尘涟漪
+        gradBg('#16264d', '#314c7e');
+        // 微光繁星点缀
+        ctx.fillStyle = 'rgba(255, 248, 220, 0.78)';
+        [[18,16,1.2],[34,11,1.0],[62,15,1.3],[88,12,1.1],[96,28,1.0],[24,34,1.0]].forEach(([sx,sy,sr]) => {
+          ctx.beginPath(); ctx.arc(x + sx, y + sy, sr, 0, Math.PI * 2); ctx.fill();
+        });
+        // 远山剪影与幽蓝草坡
+        ctx.fillStyle = '#243c58';
+        ctx.beginPath();
+        ctx.moveTo(x, y + 58); ctx.quadraticCurveTo(x + 36, y + 46, x + 70, y + 56);
+        ctx.quadraticCurveTo(x + 92, y + 50, x + w, y + 58);
+        ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+        // 主金流星拖尾
+        const mg1 = ctx.createLinearGradient(x + 86, y + 14, x + 36, y + 42);
+        mg1.addColorStop(0, 'rgba(255, 244, 196, 0.0)');
+        mg1.addColorStop(0.65, 'rgba(255, 232, 146, 0.75)');
+        mg1.addColorStop(1, '#fffdf0');
+        ctx.strokeStyle = mg1; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x + 86, y + 14); ctx.lineTo(x + 36, y + 42); ctx.stroke();
+        // 伴生银蓝细流星
+        const mg2 = ctx.createLinearGradient(x + 98, y + 26, x + 64, y + 44);
+        mg2.addColorStop(0, 'rgba(210, 236, 255, 0.0)');
+        mg2.addColorStop(1, '#eef8ff');
+        ctx.strokeStyle = mg2; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(x + 98, y + 26); ctx.lineTo(x + 64, y + 44); ctx.stroke();
+        // 流星头星芒
+        ctx.fillStyle = '#fff9d6';
+        ctx.beginPath(); ctx.arc(x + 36, y + 42, 3.2, 0, Math.PI * 2); ctx.fill();
+        // 草坡落星星尘涟漪 + 五角星愿微光
+        ctx.strokeStyle = 'rgba(255, 224, 128, 0.75)'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.ellipse(x + 56, y + 68, 17, 5.2, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 242, 186, 0.48)'; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.ellipse(x + 56, y + 68, 25, 7.6, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ffe27a';
+        ctx.beginPath(); ctx.arc(x + 56, y + 66, 3.0, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'morningDewFrost') {
+        // 22. 破晓晨露霜晶：粉金破晓天色 + 弧弯青草叶上滚落珍珠晨露与晶透六角霜晶星
+        gradBg('#f5c9b8', '#b8dcf0');
+        // 破晓淡金地平辉光
+        const dg = ctx.createRadialGradient(x + 84, y + 22, 4, x + 84, y + 22, 38);
+        dg.addColorStop(0, 'rgba(255, 244, 198, 0.92)');
+        dg.addColorStop(1, 'rgba(255, 244, 198, 0)');
+        ctx.fillStyle = dg;
+        ctx.beginPath(); ctx.arc(x + 84, y + 22, 38, 0, Math.PI * 2); ctx.fill();
+        // 柔绿晨光草丘与两片舒展弧弯草叶
+        ctx.fillStyle = '#7bb476';
+        ctx.beginPath();
+        ctx.moveTo(x, y + 64); ctx.quadraticCurveTo(x + 55, y + 54, x + w, y + 66);
+        ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#4e8a52'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x + 14, y + 78); ctx.quadraticCurveTo(x + 36, y + 34, x + 66, y + 48); ctx.stroke();
+        ctx.strokeStyle = '#62a064'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(x + 48, y + 80); ctx.quadraticCurveTo(x + 70, y + 44, x + 98, y + 56); ctx.stroke();
+        // 晶莹珍珠露珠（高光 + 折光底边）
+        const drawDew = (dx, dy, r) => {
+          const rg = ctx.createRadialGradient(dx - r * 0.3, dy - r * 0.3, 0.6, dx, dy, r);
+          rg.addColorStop(0, '#ffffff');
+          rg.addColorStop(0.55, '#c4f0ff');
+          rg.addColorStop(1, '#72b8d8');
+          ctx.fillStyle = rg;
+          ctx.beginPath(); ctx.arc(dx, dy, r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(dx - r * 0.28, dy - r * 0.28, r * 0.28, 0, Math.PI * 2); ctx.fill();
+        };
+        drawDew(x + 40, y + 46, 7.2);
+        drawDew(x + 62, y + 49, 4.6);
+        // 右上晶透六角霜晶星
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(x + 82 - Math.cos(a) * 9, y + 28 - Math.sin(a) * 9);
+          ctx.lineTo(x + 82 + Math.cos(a) * 9, y + 28 + Math.sin(a) * 9);
+          ctx.stroke();
+        }
+      } else if (id === 'sunshowerPrism') {
+        // 23. 太阳雨微虹：晴朗暖阳 + 小团白绒雨云洒下金色雨丝 + 贴地水彩七彩微虹与绽放野花
+        gradBg('#76b8de', '#f7e0b6');
+        // 左上明亮暖阳
+        ctx.fillStyle = '#ffe072';
+        ctx.beginPath(); ctx.arc(x + 22, y + 20, 10, 0, Math.PI * 2); ctx.fill();
+        // 右上软绒小雨云
+        ctx.fillStyle = '#f8f6ef';
+        [[64,22,12],[78,19,14],[90,24,10]].forEach(([cx,cy,cr]) => {
+          ctx.beginPath(); ctx.arc(x + cx, y + cy, cr, 0, Math.PI * 2); ctx.fill();
+        });
+        // 金色斜织太阳雨丝
+        ctx.strokeStyle = 'rgba(255, 232, 134, 0.85)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+        for (let r = 0; r < 6; r++) {
+          const rx = x + 56 + r * 7.5;
+          const ry = y + 32 + (r % 2) * 5;
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 16); ctx.stroke();
+        }
+        // 草坡底景
+        ctx.fillStyle = '#7bb868';
+        ctx.beginPath();
+        ctx.moveTo(x, y + 66); ctx.quadraticCurveTo(x + 55, y + 58, x + w, y + 68);
+        ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+        // 贴地半圆七彩微虹
+        const pCols = ['#f4847a', '#f7c268', '#8ad68a', '#78c4e8', '#b894e4'];
+        for (let k = 0; k < pCols.length; k++) {
+          ctx.strokeStyle = pCols[k]; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(x + 56, y + 68, 28 - k * 2.6, Math.PI, 0); ctx.stroke();
+        }
+        // 微虹脚下绽放的水彩小花
+        ctx.fillStyle = '#f892b4';
+        ctx.beginPath(); ctx.arc(x + 30, y + 67, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe478';
+        ctx.beginPath(); ctx.arc(x + 82, y + 68, 3.0, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'cloudCascade') {
+        // 24. 雪峰翻山云瀑：高寒青空双雪峰 + 越过山鞍倾泻而下的丝绸云瀑 + 翠蓝高山天池
+        gradBg('#5e92c2', '#d2e6f2');
+        // 东境双尖雪峰轮廓
+        ctx.fillStyle = '#6f8ba6';
+        ctx.beginPath();
+        ctx.moveTo(x + 10, y + 72); ctx.lineTo(x + 42, y + 26); ctx.lineTo(x + 62, y + 40);
+        ctx.lineTo(x + 86, y + 14); ctx.lineTo(x + 110, y + 72); ctx.closePath(); ctx.fill();
+        // 亮白峰顶积雪
+        ctx.fillStyle = '#f6fbff';
+        ctx.beginPath();
+        ctx.moveTo(x + 74, y + 27); ctx.lineTo(x + 86, y + 14); ctx.lineTo(x + 98, y + 32);
+        ctx.lineTo(x + 86, y + 28); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x + 34, y + 37); ctx.lineTo(x + 42, y + 26); ctx.lineTo(x + 50, y + 36);
+        ctx.closePath(); ctx.fill();
+        // 翻越垭口顺坡倾泻的丝绸白柔云瀑
+        ctx.strokeStyle = 'rgba(255, 253, 248, 0.90)'; ctx.lineWidth = 7.5; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x + 80, y + 26); ctx.quadraticCurveTo(x + 60, y + 36, x + 46, y + 58);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 253, 250, 0.88)';
+        [[72,32,9],[60,40,10],[48,50,11],[38,58,10],[56,56,9]].forEach(([cx,cy,cr]) => {
+          ctx.beginPath(); ctx.arc(x + cx, y + cy, cr, 0, Math.PI * 2); ctx.fill();
+        });
+        // 池底翠蓝高山天池
+        ctx.fillStyle = '#5ab8cc';
+        ctx.beginPath(); ctx.ellipse(x + 48, y + 71, 34, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(x + 28, y + 70); ctx.lineTo(x + 64, y + 70); ctx.stroke();
       } else {
         // 16. winterRime: 霜窗冰柱雾凇（深冬蓝暮 + 银白雾凇松枝 + 挂满冰柱与霜花的暖光小屋窗）
         gradBg('#263f6a', '#648cb4');

@@ -31,6 +31,11 @@
       // 3) 鲸豚专属海面大波纹（支持发光蓝眼泪浪环）
       this.oceanRings = [];
 
+      // 4) v1.9.3 星夜涨潮月亮水母群（半透明冰蓝/淡紫荧光伞体，划风可轻推，轻点奏响空灵玻璃铃）
+      this.jellyfish = [];
+      this.jellyVis = 0;
+      this.jellySpecks = [];
+
       this.reset();
     }
 
@@ -50,6 +55,61 @@
       this.dolphins = [];
       this.dolphinCooldown = 5.5;
       this.oceanRings = [];
+      this.jellyVis = 0;
+      this.jellySpecks = [];
+      this._initMoonJellyfish();
+    }
+
+    _initMoonJellyfish() {
+      this.jellyfish = [];
+      for (let i = 0; i < 8; i++) {
+        const bx = 115 + hash1(i * 19.3 + 1.1) * 415;
+        const by = this.sim.getBaseSeaY() + 34 + hash1(i * 13.7 + 2.4) * 145;
+        this.jellyfish.push({
+          x: bx,
+          y: by,
+          homeX: bx,
+          homeY: by,
+          vx: 0,
+          vy: 0,
+          r: 7.5 + hash1(i * 7.1) * 4.5,
+          pulsePhase: hash1(i * 11.3) * Math.PI * 2,
+          pulseSpeed: 1.7 + hash1(i * 5.3) * 0.9,
+          hueTint: i % 3 === 0 ? 'lavender' : 'cyan',
+          flash: 0,
+          highTideOnly: i >= 5, // 涨潮越深，浮现的月亮水母群越丰盛！
+        });
+      }
+    }
+
+    /** v1.9.3 划风轻拂西海浅湾 -> 柔顺推散月亮水母并逸出荧光水母微尘 */
+    onWindGust(wx, wy, vx, vy) {
+      if (this.jellyVis < 0.08 || wx > 640 || wy < this.sim.getSeaY() - 20) return;
+      const spd = Math.hypot(vx, vy);
+      if (spd < 40) return;
+      for (let i = 0; i < this.jellyfish.length; i++) {
+        const jf = this.jellyfish[i];
+        const d = Math.hypot(jf.x - wx, jf.y - wy);
+        if (d < 175) {
+          const k = 1 - d / 175;
+          jf.vx += clamp(vx * 0.16 * k, -68, 68);
+          jf.vy += clamp(vy * 0.12 * k, -42, 42);
+          jf.flash = Math.max(jf.flash, 0.55 * k);
+          for (let s = 0; s < 2; s++) {
+            if (this.jellySpecks.length >= 42) this.jellySpecks.shift();
+            this.jellySpecks.push({
+              x: jf.x + (Math.random() - 0.5) * 10,
+              y: jf.y + (Math.random() - 0.5) * 10,
+              vx: jf.vx * 0.35 + (Math.random() - 0.5) * 14,
+              vy: jf.vy * 0.35 - 6,
+              r: 1.2 + Math.random() * 1.2,
+              lavender: jf.hueTint === 'lavender',
+              life: 1.1 + Math.random() * 0.6,
+              maxLife: 1.7,
+            });
+          }
+        }
+      }
     }
 
     isBlueTearsActive() {
@@ -77,6 +137,45 @@
             sim.audio.playSaltChime(pr.x);
           }
           return true;
+        }
+      }
+
+      // 0b) v1.9.3 星夜轻点浅湾月亮水母 -> 空灵水下玻璃铃音 + 荧光脉冲推进 + 激发蓝眼泪！
+      if (this.jellyVis > 0.16) {
+        const highTideBoost = smoothstep(2.5, -6.5, sim.tideOffset);
+        for (let i = this.jellyfish.length - 1; i >= 0; i--) {
+          const jf = this.jellyfish[i];
+          if (jf.highTideOnly && highTideBoost < 0.25) continue;
+          if (Math.hypot(wx - jf.x, wy - jf.y) < jf.r + 14) {
+            jf.flash = 1.0;
+            jf.vy -= 28;
+            jf.vx += (Math.random() - 0.5) * 26;
+            this.spawnOceanRing(jf.x, jf.y, 32, 1.05, true);
+            for (let s = 0; s < 7; s++) {
+              if (this.jellySpecks.length >= 42) this.jellySpecks.shift();
+              const ang = Math.random() * Math.PI * 2;
+              this.jellySpecks.push({
+                x: jf.x,
+                y: jf.y,
+                vx: Math.cos(ang) * (16 + Math.random() * 20),
+                vy: Math.sin(ang) * (12 + Math.random() * 16) - 8,
+                r: 1.4 + Math.random() * 1.4,
+                lavender: jf.hueTint === 'lavender',
+                life: 1.0 + Math.random() * 0.6,
+                maxLife: 1.6,
+              });
+            }
+            if (this.seasonal && this.seasonal.onBaySplash) {
+              this.seasonal.onBaySplash(jf.x, jf.y);
+            }
+            if (this.village) {
+              this.village.addProsperity(0.55, jf.x, jf.y - 16, 'sparkle');
+            }
+            if (sim.audio && sim.audio.playJellyfishBell) {
+              sim.audio.playJellyfishBell(jf.x);
+            }
+            return true;
+          }
         }
       }
 
@@ -124,6 +223,14 @@
     hitTestOceanActor(wx, wy) {
       for (let i = 0; i < this.shorePearls.length; i++) {
         if (Math.hypot(wx - this.shorePearls[i].x, wy - this.shorePearls[i].y) < 22) return true;
+      }
+      if (this.jellyVis > 0.16) {
+        const highTideBoost = smoothstep(2.5, -6.5, this.sim.tideOffset);
+        for (let i = 0; i < this.jellyfish.length; i++) {
+          const jf = this.jellyfish[i];
+          if (jf.highTideOnly && highTideBoost < 0.25) continue;
+          if (Math.hypot(wx - jf.x, wy - jf.y) < jf.r + 12) return true;
+        }
       }
       if (this.whale && this.whale.phase !== 'submerge') {
         const w = this.whale;
@@ -314,7 +421,50 @@
     update(dt) {
       this.updateWhale(dt);
       this.updateDolphins(dt);
+      this.updateMoonJellyfish(dt);
       this.updateEffects(dt);
+    }
+
+    updateMoonJellyfish(dt) {
+      const sim = this.sim;
+      const seaY = sim.getSeaY();
+      const nightOk = smoothstep(0.32, 0.72, sim.nightFactor);
+      const tideFavor = lerp(0.58, 1.0, smoothstep(5.5, -6.5, sim.tideOffset));
+      const calmOk = 1 - smoothstep(0.45, 0.80, sim.rainAudioLevel);
+      const targetVis = clamp(nightOk * tideFavor * calmOk, 0, 1);
+      this.jellyVis += (targetVis - this.jellyVis) * Math.min(1, dt * 1.4);
+
+      if (this.jellyVis > 0.02) {
+        const tideShiftX = clamp(-sim.tideOffset * 3.8, -32, 42);
+        for (let i = 0; i < this.jellyfish.length; i++) {
+          const jf = this.jellyfish[i];
+          jf.pulsePhase += dt * jf.pulseSpeed;
+          jf.flash = Math.max(0, jf.flash - dt * 1.35);
+          const thrust = Math.max(0, Math.sin(jf.pulsePhase));
+          const goalX = clamp(jf.homeX + tideShiftX + Math.sin(sim.time * 0.35 + i * 2.1) * 28, 70, 540);
+          const goalY = clamp(Math.max(seaY + 26, jf.homeY + Math.cos(sim.time * 0.42 + i) * 18), seaY + 24, this.h - 32);
+
+          jf.vx += ((goalX - jf.x) * 0.42 + sim.wind * 0.04 - jf.vx * 1.9) * dt;
+          jf.vy += ((goalY - jf.y) * 0.48 - thrust * 10 - jf.vy * 2.1) * dt;
+          jf.x = clamp(jf.x + jf.vx * dt, 58, 555);
+          jf.y = clamp(jf.y + jf.vy * dt, seaY + 22, this.h - 26);
+
+          if (this.backdrop) {
+            const shoreX = this.backdrop.getShorelineX(jf.y) - sim.tideOffset * 1.95 - 18;
+            if (jf.x > shoreX) jf.x = shoreX;
+          }
+        }
+      }
+
+      for (let i = this.jellySpecks.length - 1; i >= 0; i--) {
+        const sp = this.jellySpecks[i];
+        sp.life -= dt;
+        if (sp.life <= 0) { this.jellySpecks.splice(i, 1); continue; }
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vx *= Math.pow(0.25, dt);
+        sp.vy *= Math.pow(0.25, dt);
+      }
     }
 
     updateWhale(dt) {
@@ -650,6 +800,40 @@
     render(ctx) {
       const nf = this.sim.nightFactor;
 
+      // 0) v1.9.3 山雨前奏海面碎白浪花（厚湿云逼近或大风起势时，海面提前涌起躁动碎浪尖）
+      const preludeSea = clamp(
+        Math.max(this.sim.stormPrelude || 0, smoothstep(85, 175, Math.abs(this.sim.wind))),
+        0,
+        1
+      );
+      if (preludeSea > 0.18) {
+        const seaY = this.sim.getSeaY();
+        const tNow = this.sim.time;
+        const wDir = this.sim.wind >= 0 ? 1 : -1;
+        const capAlpha = smoothstep(0.18, 0.72, preludeSea) * (nf > 0.45 ? 0.34 : 0.48);
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 14; k++) {
+          const frac = (k + 0.5) / 14;
+          const cy = lerp(seaY + 12, this.h - 20, frac);
+          const speed = (22 + (k % 3) * 11) * wDir;
+          const cx = (((hash1(k * 17.3) * 480 + tNow * speed) % 480) + 480) % 480 + 35;
+          const lifeWave = Math.sin(tNow * (2.6 + (k % 4) * 0.5) + k * 2.1) * 0.5 + 0.5;
+          const a = capAlpha * lifeWave;
+          if (a < 0.05) continue;
+          const len = (10 + frac * 16) * (0.65 + 0.55 * lifeWave);
+          ctx.strokeStyle = nf > 0.45
+            ? `rgba(202, 232, 255, ${a.toFixed(3)})`
+            : `rgba(250, 255, 254, ${a.toFixed(3)})`;
+          ctx.lineWidth = 1.2 + frac * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(cx - len * 0.5, cy + 1.2);
+          ctx.quadraticCurveTo(cx, cy - 2.4 * lifeWave, cx + len * 0.5, cy + 1.2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // 1) 鲸豚激起的海面扩散大波纹
       if (this.oceanRings.length > 0) {
         ctx.save();
@@ -789,7 +973,8 @@
       const w = this.whale;
       const hasBreach = w && (w.phase === 'breach_prep' || w.phase === 'breach');
       const hasGlowRings = this.oceanRings.some((r) => r.glow);
-      if (!hasBreach && !hasGlowRings && this.breachGlowDrops.length === 0 && this.shorePearls.length === 0) {
+      const hasJellies = this.jellyVis > 0.04 || this.jellySpecks.length > 0;
+      if (!hasBreach && !hasGlowRings && this.breachGlowDrops.length === 0 && this.shorePearls.length === 0 && !hasJellies) {
         return;
       }
 
@@ -873,6 +1058,85 @@
         ctx.fillStyle = `rgba(245, 255, 255, ${(0.95 * env).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(pr.x, pr.y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5) v1.9.3 星夜涨潮月亮水母群（半透明冰青/淡薰衣草伞体 + 摇曳飘带触手 + 呼吸微光晕）
+      if (this.jellyVis > 0.04) {
+        const highTideBoost = smoothstep(2.5, -6.5, this.sim.tideOffset);
+        for (let i = 0; i < this.jellyfish.length; i++) {
+          const jf = this.jellyfish[i];
+          const groupA = jf.highTideOnly ? highTideBoost : 1.0;
+          const vis = this.jellyVis * groupA;
+          if (vis < 0.04) continue;
+
+          const contract = Math.sin(jf.pulsePhase);
+          const rx = jf.r * (1.0 - contract * 0.14);
+          const ry = jf.r * (0.64 + contract * 0.14);
+          const boost = 1 + jf.flash * 0.85;
+          const isLav = jf.hueTint === 'lavender';
+          const coreRgb = isLav ? '234, 212, 255' : '198, 252, 255';
+          const rimRgb = isLav ? '176, 146, 252' : '86, 224, 255';
+
+          ctx.save();
+          ctx.translate(jf.x, jf.y);
+
+          // 柔润外发光微晕（单位圆等比缩放渐变，四面归零）
+          ctx.save();
+          ctx.scale(rx * 2.5 * boost, ry * 2.8 * boost);
+          const g = ctx.createRadialGradient(0, -0.1, 0.08, 0, 0, 1);
+          g.addColorStop(0.0, `rgba(${coreRgb}, ${(vis * 0.44 * boost).toFixed(3)})`);
+          g.addColorStop(0.55, `rgba(${rimRgb}, ${(vis * 0.22 * boost).toFixed(3)})`);
+          g.addColorStop(1.0, `rgba(${rimRgb}, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // 4 根如水中丝带般摇曳的透明口腕触须
+          ctx.strokeStyle = `rgba(${coreRgb}, ${(vis * 0.56).toFixed(3)})`;
+          ctx.lineWidth = 0.95;
+          ctx.lineCap = 'round';
+          for (let k = -1.5; k <= 1.5; k += 1) {
+            const ox = k * (rx * 0.34);
+            const sway1 = Math.sin(t * 2.8 + jf.pulsePhase + k) * 3.4;
+            const sway2 = Math.cos(t * 2.4 + jf.pulsePhase + k * 1.4) * 4.5;
+            ctx.beginPath();
+            ctx.moveTo(ox, 0.5);
+            ctx.quadraticCurveTo(ox + sway1, ry * 1.4, ox + sway2, ry * 2.6);
+            ctx.stroke();
+          }
+
+          // 半透明月亮水母伞冠（弧顶 + 柔光裙边 + 四叶马蹄内纹）
+          ctx.fillStyle = `rgba(${rimRgb}, ${(vis * 0.46 * boost).toFixed(3)})`;
+          ctx.strokeStyle = `rgba(${coreRgb}, ${(vis * 0.85).toFixed(3)})`;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, Math.PI, 0);
+          ctx.quadraticCurveTo(0, ry * 0.28, -rx, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(255, 252, 255, ${(vis * 0.72).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(0, -ry * 0.38, rx * 0.40, ry * 0.22, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+      }
+
+      // 6) 水母游动与划风推散逸出的微光星屑
+      for (let i = 0; i < this.jellySpecks.length; i++) {
+        const sp = this.jellySpecks[i];
+        const a = clamp(sp.life / sp.maxLife, 0, 1) * 0.86;
+        ctx.fillStyle = sp.lavender
+          ? `rgba(222, 198, 255, ${a.toFixed(3)})`
+          : `rgba(164, 246, 255, ${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
         ctx.fill();
       }
 

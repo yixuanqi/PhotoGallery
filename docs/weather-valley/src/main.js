@@ -17,6 +17,7 @@
     ClimateAdaptation,
     ValleyFinaleAndLandmarks,
     WonderJournal,
+    IntroSequence,
     ValleyRenderer,
     PostcardExporter,
   } = global.WeatherValley;
@@ -54,6 +55,7 @@
   const btnZoomOut = document.getElementById('btnZoomOut');
   const btnCamReset = document.getElementById('btnCamReset');
   const btnAlpineView = document.getElementById('btnAlpineView');
+  const btnCinemaTour = document.getElementById('btnCinemaTour');
   const btnSeason = document.getElementById('btnSeason');
   const seasonPill = btnSeason.parentElement;
   const seasonIcons = [
@@ -63,6 +65,24 @@
     document.getElementById('iconSeasonWinter'),
   ];
   const gestureHint = document.getElementById('gestureHint');
+  const titleOverlay = document.getElementById('titleOverlay');
+  const btnMenuContinue = document.getElementById('btnMenuContinue');
+  const menuSaveMeta = document.getElementById('menuSaveMeta');
+  const btnMenuStart = document.getElementById('btnMenuStart');
+  const menuStartLabel = document.getElementById('menuStartLabel');
+  const btnMenuCinema = document.getElementById('btnMenuCinema');
+  const btnSkipIntro = document.getElementById('btnSkipIntro');
+  const btnMenuDayNight = document.getElementById('btnMenuDayNight');
+  const menuIconSun = document.getElementById('menuIconSun');
+  const menuIconMoon = document.getElementById('menuIconMoon');
+  const btnMenuMusic = document.getElementById('btnMenuMusic');
+  const menuIconMusicOn = document.getElementById('menuIconMusicOn');
+  const menuIconMusicOff = document.getElementById('menuIconMusicOff');
+  const btnMenuAudio = document.getElementById('btnMenuAudio');
+  const menuIconAudioOn = document.getElementById('menuIconAudioOn');
+  const menuIconAudioOff = document.getElementById('menuIconAudioOff');
+  const btnReplayIntro = document.getElementById('btnReplayIntro');
+  const menuSeasonButtons = Array.from(document.querySelectorAll('.menu-chip-btn[data-season]'));
 
   const audio = new ValleyAudio();
   const sim = new ValleySim(audio);
@@ -94,6 +114,9 @@
   villageLife.setSeasonal(seasonal);
   finale.setSeasonal(seasonal);
   const postcardExporter = new PostcardExporter(renderer, sim, journal, wonders, finale);
+  const introSequence = new IntroSequence(sim, camera, renderer.backdrop);
+  renderer.introSequence = introSequence;
+  renderer.hudAlpha = 0;
 
   // ==================== v1.7.5 轻盈本地持久化（村落演进 / 四维气候记忆 / 避雷铜针 / 季节昼夜 / 音量偏好） ====================
   const WORLD_STATE_KEY = 'weather_valley_v1_state';
@@ -141,6 +164,7 @@
         village: villageLife.exportState(),
         climate: climate.exportState(),
         season: Math.round(wonders.season * 1000) / 1000,
+        seasonCycle: wonders.exportSeasonCycleState ? wonders.exportSeasonCycleState() : null,
         isNight: !!sim.isNight,
         creekLevel: Math.round(ecology.creekLevel * 1000) / 1000,
         snowpack: Math.round(alpine.snowpack * 1000) / 1000,
@@ -170,6 +194,9 @@
       if (typeof data.season === 'number' && isFinite(data.season)) {
         wonders.season = ((data.season % 4) + 4) % 4;
         sim.season = wonders.season;
+      }
+      if (data.seasonCycle && wonders.importSeasonCycleState) {
+        wonders.importSeasonCycleState(data.seasonCycle);
       }
       if (typeof data.creekLevel === 'number') {
         ecology.creekLevel = Math.max(0.14, Math.min(1, data.creekLevel));
@@ -207,8 +234,181 @@
   // 单指模式：false = 天气神明手势（默认），true = 单指漫游长卷（移动端/平板单手浏览利器）
   let handPanMode = false;
   let journalOpen = false;
-  let journalPage = 0; // 0=16枚主图鉴(4×4), 1=4枚v1.9.0珍藏副页(2×2)
+  let journalPage = 0; // 0=16枚主图鉴(4×4), 1=8枚珍藏副页(4×2)
   let postcardOpen = false;
+  let hasEnteredValley = false;
+
+  function hasSavedWorldState() {
+    try {
+      return !!(window.localStorage && window.localStorage.getItem(WORLD_STATE_KEY));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function syncMenuControls() {
+    const showContinue = hasEnteredValley || hasSavedWorldState();
+    if (btnMenuContinue) {
+      btnMenuContinue.style.display = showContinue ? 'inline-flex' : 'none';
+    }
+    if (menuSaveMeta) {
+      menuSaveMeta.textContent = `${journal.getUnlockedCount()} / ${journal.defs.length}`;
+    }
+    if (btnMenuStart && menuStartLabel) {
+      menuStartLabel.textContent = showContinue ? '新启一卷' : '踏入山谷';
+      btnMenuStart.classList.toggle('primary', !showContinue);
+    }
+    const curS = seasonal.getSeasonIndex();
+    for (let i = 0; i < menuSeasonButtons.length; i++) {
+      menuSeasonButtons[i].classList.toggle('active', Number(menuSeasonButtons[i].dataset.season) === curS);
+    }
+    if (menuIconSun && menuIconMoon) {
+      menuIconSun.style.display = sim.isNight ? 'block' : 'none';
+      menuIconMoon.style.display = sim.isNight ? 'none' : 'block';
+    }
+    if (btnMenuMusic && menuIconMusicOn && menuIconMusicOff) {
+      btnMenuMusic.classList.toggle('active', !!audio.musicEnabled);
+      menuIconMusicOn.style.display = audio.musicEnabled ? 'block' : 'none';
+      menuIconMusicOff.style.display = audio.musicEnabled ? 'none' : 'block';
+    }
+    if (menuIconAudioOn && menuIconAudioOff) {
+      menuIconAudioOn.style.display = audio.muted ? 'none' : 'block';
+      menuIconAudioOff.style.display = audio.muted ? 'block' : 'none';
+    }
+    document.body.classList.toggle('menu-night', sim.nightFactor > 0.45);
+  }
+
+  function applyMenuSeasonPreview(targetIdx) {
+    const idx = ((targetIdx | 0) % 4 + 4) % 4;
+    const targets = [0.42, 1.45, 2.40, 3.42];
+    if (wonders.setSeasonManual) wonders.setSeasonManual(targets[idx]);
+    else wonders.season = targets[idx];
+    sim.season = wonders.season;
+    if (idx === 0) {
+      if (!sim.isNight && sim.sun.y < 210) sim.sun.y = 245;
+      if (sim.isNight && sim.moon.y < 190) sim.moon.y = 215;
+      if (climate && climate.onSeasonWarmup) climate.onSeasonWarmup(0.55);
+    } else if (idx === 1) {
+      if (!sim.isNight) sim.sun.y = Math.max(265, Math.min(340, sim.sun.y));
+      if (sim.isNight && sim.moon.y < 210) sim.moon.y = 235;
+      if (climate && climate.onSeasonWarmup) climate.onSeasonWarmup(0.85);
+    } else if (idx === 2) {
+      if (!sim.isNight) sim.sun.y = Math.max(215, Math.min(305, sim.sun.y));
+      if (sim.isNight && sim.moon.y < 185) sim.moon.y = 205;
+      if (climate && climate.onSeasonWarmup) climate.onSeasonWarmup(0.60);
+    } else if (idx === 3) {
+      if (!sim.isNight) sim.sun.y = Math.min(sim.sun.y, 132);
+      else sim.moon.y = Math.min(sim.moon.y, 115);
+      seasonal.valleySnow = Math.max(seasonal.valleySnow, 0.36);
+      sim.groundSnow = Math.max(sim.groundSnow, 0.32);
+    }
+    if (audio.playWishChime) audio.playWishChime();
+    syncMenuControls();
+  }
+
+  introSequence.onStageChange = (stage) => {
+    if (!titleOverlay) return;
+    titleOverlay.classList.remove('stage-sketch', 'stage-title', 'stage-menu', 'stage-entering', 'stage-done');
+    titleOverlay.classList.add(`stage-${stage}`);
+    titleOverlay.setAttribute('aria-hidden', stage === 'done' ? 'true' : 'false');
+    const inIntroOrMenu = stage === 'sketch' || stage === 'title' || stage === 'menu';
+    document.body.classList.toggle('intro-active', inIntroOrMenu);
+    if (stage === 'menu') {
+      syncMenuControls();
+    }
+  };
+
+  introSequence.onEnterComplete = (mode) => {
+    hasEnteredValley = true;
+    document.body.classList.remove('intro-active', 'menu-night');
+    if (mode === 'cinema') {
+      setCinemaTour(true);
+    }
+  };
+
+  function enterFromMenu(mode = 'play', freshReset = false) {
+    audio.ensureInit();
+    if (freshReset) {
+      resetWholeValley(true);
+      introSequence.openedFromGameplay = false;
+    }
+    if (audio.playMenuEnterChord) audio.playMenuEnterChord();
+    introSequence.beginEnter(mode);
+  }
+
+  if (btnMenuContinue) {
+    btnMenuContinue.addEventListener('click', () => enterFromMenu('play', false));
+  }
+  if (btnMenuStart) {
+    btnMenuStart.addEventListener('click', () => {
+      const isFreshReset = hasEnteredValley || hasSavedWorldState();
+      enterFromMenu('play', isFreshReset);
+    });
+  }
+  if (btnMenuCinema) {
+    btnMenuCinema.addEventListener('click', () => enterFromMenu('cinema', false));
+  }
+  if (btnSkipIntro) {
+    btnSkipIntro.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.ensureInit();
+      introSequence.skipToMenu();
+    });
+  }
+  if (titleOverlay) {
+    titleOverlay.addEventListener('click', (e) => {
+      if (introSequence.state === 'intro' && e.target === titleOverlay) {
+        audio.ensureInit();
+        introSequence.skipToMenu();
+      }
+    });
+  }
+  for (let i = 0; i < menuSeasonButtons.length; i++) {
+    menuSeasonButtons[i].addEventListener('click', () => {
+      audio.ensureInit();
+      applyMenuSeasonPreview(Number(menuSeasonButtons[i].dataset.season));
+    });
+  }
+  if (btnMenuDayNight) {
+    btnMenuDayNight.addEventListener('click', () => {
+      audio.ensureInit();
+      sim.toggleDayNight(camera.x);
+      syncMenuControls();
+    });
+  }
+  if (btnMenuMusic) {
+    btnMenuMusic.addEventListener('click', () => {
+      btnMusic.click();
+      syncMenuControls();
+    });
+  }
+  if (btnMenuAudio) {
+    btnMenuAudio.addEventListener('click', () => {
+      btnAudio.click();
+      syncMenuControls();
+    });
+  }
+  if (btnReplayIntro) {
+    btnReplayIntro.addEventListener('click', () => {
+      audio.ensureInit();
+      introSequence.startIntro(true);
+      if (audio.playIntroFlourish) audio.playIntroFlourish();
+    });
+  }
+  syncMenuControls();
+
+  function setCinemaTour(enabled) {
+    const next = !!enabled;
+    if (next) {
+      if (journalOpen) closeJournal();
+      if (postcardOpen) closePostcard();
+      hideHintOnce();
+      releaseSinglePointerAction();
+    }
+    camera.setCinematicMode(next);
+    document.body.classList.toggle('cinema-mode', next);
+    if (btnCinemaTour) btnCinemaTour.classList.toggle('active', next);
+  }
 
   // 多点触控指针追踪表（支持双指捏合缩放 + 双指平移，无抖动无缝接管）
   const activePointers = new Map(); // pointerId -> { x, y }
@@ -301,7 +501,7 @@
     btnJournalPage.classList.toggle('finale-glow', journalPage === 1);
     journalBonusBadge.classList.toggle('visible', journalPage === 0 && anyBonusUnlocked);
 
-    // 1) 顶部圆点进度（16 枚主圆点 + 4 枚暖金珍藏副页圆点，点击任意圆点区也能切换页签）
+    // 1) 顶部圆点进度（16 枚主圆点 + 8 枚暖金珍藏副页圆点）
     journalDots.innerHTML = '';
     for (let i = 0; i < journal.defs.length; i++) {
       const def = journal.defs[i];
@@ -313,7 +513,7 @@
       journalDots.appendChild(dot);
     }
 
-    // 2) 主页 4×4（16 枚） / 珍藏副页 2×2（4 枚双轴复合气候与四季仪式邮票）
+    // 2) 主页 4×4（16 枚） / 珍藏副页 4×2（8 枚双轴复合气候、四季仪式与星露微虹云瀑邮票）
     stampGrid.classList.toggle('bonus-page', journalPage === 1);
     stampGrid.innerHTML = '';
     for (let i = 0; i < curDefs.length; i++) {
@@ -437,9 +637,19 @@
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (introSequence.isBlockingGameplay()) {
+      if (introSequence.state === 'intro') {
+        audio.ensureInit();
+        introSequence.skipToMenu();
+      }
+      return;
+    }
     if (journalOpen || postcardOpen) return;
     audio.ensureInit();
     hideHintOnce();
+    if (camera.cinematicMode) {
+      setCinemaTour(false);
+    }
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch (err) {}
@@ -546,9 +756,9 @@
     }
 
     if (!input.down) {
-      if (!journalOpen && !postcardOpen && !handPanMode && !keys.space) {
+      if (!introSequence.isBlockingGameplay() && !journalOpen && !postcardOpen && !handPanMode && !keys.space) {
         const hoverW = camera.screenToWorld(e.clientX, e.clientY);
-        const onLm = !sim.hitTestSky(hoverW.x, hoverW.y) && (!!seasonal.hitTestInteractive(hoverW.x, hoverW.y) || !!alpine.hitTestInteractive(hoverW.x, hoverW.y) || !!climate.hitTestInteractive(hoverW.x, hoverW.y) || !!ecology.hitTestInteractive(hoverW.x, hoverW.y) || !!nightAtmos.hitTestInteractive(hoverW.x, hoverW.y) || !!finale.hitTestLandmark(hoverW.x, hoverW.y) || westernOcean.hitTestOceanActor(hoverW.x, hoverW.y));
+        const onLm = !sim.hitTestSky(hoverW.x, hoverW.y) && (!!villageLife.hitTestInteractive(hoverW.x, hoverW.y) || !!seasonal.hitTestInteractive(hoverW.x, hoverW.y) || !!alpine.hitTestInteractive(hoverW.x, hoverW.y) || !!climate.hitTestInteractive(hoverW.x, hoverW.y) || !!ecology.hitTestInteractive(hoverW.x, hoverW.y) || !!nightAtmos.hitTestInteractive(hoverW.x, hoverW.y) || !!finale.hitTestLandmark(hoverW.x, hoverW.y) || westernOcean.hitTestOceanActor(hoverW.x, hoverW.y));
         canvas.classList.toggle('landmark-hover', onLm);
       } else {
         canvas.classList.remove('landmark-hover');
@@ -596,6 +806,7 @@
         eastern.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         wonders.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         seasonal.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
+        westernOcean.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         climate.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
         finale.onWindGust(wPos.x, wPos.y, dwx * 26, dwy * 18);
       }
@@ -623,6 +834,7 @@
       if (input.mode === 'wind' && input.maxMoveDist < 11 && elapsed < 360) {
         const tapW = camera.screenToWorld(e.clientX, e.clientY);
         if (
+          !villageLife.handleTap(tapW.x, tapW.y) &&
           !seasonal.handleTap(tapW.x, tapW.y) &&
           !alpine.handleTap(tapW.x, tapW.y) &&
           !climate.handleTap(tapW.x, tapW.y) &&
@@ -644,9 +856,10 @@
   canvas.addEventListener(
     'wheel',
     (e) => {
-      if (journalOpen || postcardOpen) return;
+      if (introSequence.isBlockingGameplay() || journalOpen || postcardOpen) return;
       e.preventDefault();
       hideHintOnce();
+      if (camera.cinematicMode) setCinemaTour(false);
       camera.stopInertia();
 
       if (e.ctrlKey) {
@@ -686,11 +899,17 @@
 
   btnAlpineView.addEventListener('click', () => {
     hideHintOnce();
+    if (camera.cinematicMode) setCinemaTour(false);
     if (camera.targetX > 2650) {
       camera.focusOn(1240, sim.h * 0.52);
     } else {
       camera.focusOn(3460, sim.h * 0.48);
     }
+  });
+
+  btnCinemaTour.addEventListener('click', () => {
+    audio.ensureInit();
+    setCinemaTour(!camera.cinematicMode);
   });
 
   btnMusic.addEventListener('click', () => {
@@ -724,7 +943,7 @@
     seasonal.cycleSeason();
   });
 
-  function resetWholeValley() {
+  function resetWholeValley(silent = false) {
     sim.initWorld();
     villageLife.reset();
     alpine.reset();
@@ -737,15 +956,44 @@
     finale.reset();
     nightAtmos.reset();
     clearWorldState();
-    camera.resetView(false);
+    setCinemaTour(false);
+    if (!silent) camera.resetView(false);
   }
 
-  btnReset.addEventListener('click', resetWholeValley);
+  btnReset.addEventListener('click', () => resetWholeValley(false));
 
   window.addEventListener('keydown', (e) => {
+    if (introSequence.isBlockingGameplay()) {
+      if (introSequence.state === 'intro' && (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape')) {
+        e.preventDefault();
+        audio.ensureInit();
+        introSequence.skipToMenu();
+      } else if (introSequence.state === 'menu') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          enterFromMenu('play', false);
+        } else if (e.key === 'Escape' && hasEnteredValley) {
+          e.preventDefault();
+          enterFromMenu('play', false);
+        }
+      }
+      return;
+    }
     if (e.key === 'Escape') {
+      if (camera.cinematicMode) { setCinemaTour(false); return; }
       if (postcardOpen) { closePostcard(); return; }
       if (journalOpen) { closeJournal(); return; }
+      releaseSinglePointerAction();
+      introSequence.openMenu(true);
+      syncMenuControls();
+      return;
+    }
+    if (e.key === 't' || e.key === 'T') {
+      if (!journalOpen && !postcardOpen) {
+        audio.ensureInit();
+        setCinemaTour(!camera.cinematicMode);
+      }
+      return;
     }
     if (e.key === 'p' || e.key === 'P') {
       btnPostcard.click();
@@ -828,7 +1076,7 @@
     lastTime = now;
 
     // 键盘平滑漫游
-    if (!journalOpen && !postcardOpen) {
+    if (!introSequence.isBlockingGameplay() && !journalOpen && !postcardOpen) {
       const panSpeed = 640 / Math.max(0.6, camera.zoom);
       let kx = 0;
       let ky = 0;
@@ -838,6 +1086,7 @@
       if (keys.down) ky += 1;
       if (kx !== 0 || ky !== 0) {
         hideHintOnce();
+        if (camera.cinematicMode) setCinemaTour(false);
         camera.stopInertia();
         camera.panByWorldDelta(kx * panSpeed * dt, ky * panSpeed * dt);
       }
@@ -852,6 +1101,25 @@
       }
     }
 
+    introSequence.update(dt);
+    if (btnSkipIntro) {
+      const showSkip = introSequence.state === 'intro' && introSequence.elapsed >= 0.4 && introSequence.elapsed < 5.85 && !introSequence.skipping;
+      btnSkipIntro.classList.toggle('visible', showSkip);
+    }
+    if (introSequence.state === 'menu') {
+      document.body.classList.toggle('menu-night', sim.nightFactor > 0.45);
+    }
+    if (!introSequence.isBlockingGameplay() && camera.cinematicMode) {
+      camera.updateCinemaTour(dt, {
+        westernOcean,
+        finale,
+        wonders,
+        nightAtmos,
+        eastern,
+        ecology,
+        alpine,
+      });
+    }
     camera.update(dt);
     sim.season = wonders.season;
     sim.update(dt);

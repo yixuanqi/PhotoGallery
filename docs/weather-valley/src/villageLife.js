@@ -37,6 +37,10 @@
       this.seagulls = [];
       this.floaters = [];     // 漂浮的麦穗、爱心、花瓣与建造尘土
       this.snowman = null;    // 下雪降温时村民自发堆起的小雪人！
+      // v1.9.3 村落常驻手绘小橘猫 + 山雨前奏低飞雨燕群
+      this.cat = null;
+      this.swallows = [];
+      this.swallowVis = 0;
 
       // 村落全局当前最紧迫的心愿冷却
       this._wishCheckTimer = 1.5;
@@ -96,6 +100,41 @@
         this.createSeagull(340, 290, 0),
         this.createSeagull(580, 230, 2.3),
       ];
+
+      // v1.9.3 村落常驻手绘小橘猫（常在农舍石阶、干草垛与烘焙窗台间打盹、追蝶、避雨、烤暖）
+      const lm = this.sim.config.landmarks;
+      this.cat = {
+        x: lm.cottageX - 18,
+        y: this.sim.getGroundY(lm.cottageX - 18) + 14,
+        vx: 0,
+        facing: 1,
+        state: 'nap', // 'nap' | 'walk' | 'chase' | 'shelter' | 'roll' | 'warm'
+        stateTimer: 5.5,
+        targetX: lm.cottageX - 18,
+        targetY: this.sim.getGroundY(lm.cottageX - 18) + 14,
+        walkPhase: 0,
+        tailPhase: 0,
+        hopY: 0,
+        hopVel: 0,
+        purrTimer: 0,
+      };
+
+      // v1.9.3 山雨前奏低飞雨燕群（5 只叉尾雨燕在暴雨前贴近麦田溪谷敏捷掠飞）
+      this.swallows = [];
+      this.swallowVis = 0;
+      for (let i = 0; i < 5; i++) {
+        const sx = 860 + i * 210 + (hash1(i * 7.3) - 0.5) * 60;
+        const gy = this.sim.getGroundY(sx);
+        this.swallows.push({
+          x: sx,
+          y: gy - 26 - hash1(i * 11.7) * 28,
+          vx: (i % 2 === 0 ? 1 : -1) * (135 + i * 14),
+          vy: 0,
+          phase: hash1(i * 5.9) * Math.PI * 2,
+          swoopFreq: 2.2 + hash1(i * 3.1) * 1.4,
+          scale: 0.85 + hash1(i * 9.3) * 0.25,
+        });
+      }
     }
 
     /** v1.7.5 导出村落繁荣度与演进等级（供本地断点续游） */
@@ -372,10 +411,193 @@
         this.updateVillager(this.villagers[i], dt, wheatStats);
       }
 
-      // 6) 更新牧羊与海鸥
+      // 6) 更新牧羊、海鸥、常驻小橘猫与山雨前奏低飞雨燕
       this.updateSheep(dt);
       this.updateSeagulls(dt);
+      this.updateVillageCat(dt);
+      this.updateLowSwallows(dt);
       this.updateFloaters(dt);
+    }
+
+    /** v1.9.3 悬停与轻点检测：轻点村落小橘猫 -> 软糯轻喵呼噜 + 开心翻肚打滚 + 爱心繁荣 */
+    hitTestInteractive(wx, wy) {
+      if (this.cat && Math.hypot(wx - this.cat.x, wy - (this.cat.y - 6)) < 20) {
+        return { type: 'villageCat', target: this.cat };
+      }
+      return null;
+    }
+
+    handleTap(wx, wy) {
+      const hit = this.hitTestInteractive(wx, wy);
+      if (!hit || hit.type !== 'villageCat') return false;
+      const c = this.cat;
+      c.state = 'roll';
+      c.stateTimer = 2.4;
+      c.purrTimer = 2.4;
+      c.hopVel = -64;
+      c.vx = 0;
+      this.addProsperity(0.65, c.x, c.y - 22, 'heart');
+      if (this.sim.audio && this.sim.audio.playCatPurr) {
+        this.sim.audio.playCatPurr(c.x);
+      }
+      return true;
+    }
+
+    /** v1.9.3 村落常驻手绘小橘猫 AI（晴日晒暖打盹 / 春风追蝶 / 山雨前钻屋檐理毛 / 冬夜秋夜烤火暖窗） */
+    updateVillageCat(dt) {
+      const c = this.cat;
+      if (!c) return;
+      const sim = this.sim;
+      const lm = sim.config.landmarks;
+      const localRain = sim.isRainingAt(c.x) || sim.rainAudioLevel > 0.28 || sim.stormPrelude > 0.56;
+      const isNight = sim.nightFactor > 0.45;
+      const isCold = sim.temperature < 0.36 || sim.groundSnow > 0.25;
+      const bonfire = this.seasonal && this.seasonal.getActiveBonfireSpot ? this.seasonal.getActiveBonfireSpot() : null;
+
+      c.tailPhase += dt * (c.state === 'chase' || c.state === 'roll' ? 6.5 : c.state === 'shelter' ? 2.8 : 2.1);
+      c.purrTimer = Math.max(0, c.purrTimer - dt);
+
+      // 小跳跃重力
+      if (c.hopY < 0 || c.hopVel < 0) {
+        c.hopY += c.hopVel * dt;
+        c.hopVel += 260 * dt;
+        if (c.hopY >= 0) {
+          c.hopY = 0;
+          c.hopVel = 0;
+        }
+      }
+
+      if (c.state === 'roll') {
+        c.stateTimer -= dt;
+        if (c.stateTimer <= 0) {
+          c.state = 'nap';
+          c.stateTimer = 3.5;
+        }
+        return;
+      }
+
+      // 1) 下雨或山雨将至 -> 立刻小跑钻回农舍门檐下（或风雨廊）避雨理毛！
+      if (localRain) {
+        const shelterX = lm.cottageX - 24;
+        const shelterY = sim.getGroundY(shelterX) + 12;
+        const dx = shelterX - c.x;
+        const dy = shelterY - c.y;
+        if (Math.hypot(dx, dy) > 6) {
+          c.state = 'walk';
+          c.facing = dx >= 0 ? 1 : -1;
+          const spd = 76;
+          const dist = Math.hypot(dx, dy);
+          c.x += (dx / dist) * spd * dt;
+          c.y += (dy / dist) * spd * dt;
+          c.walkPhase += dt * 14;
+        } else {
+          c.state = 'shelter';
+          c.vx = 0;
+          c.x = shelterX;
+          c.y = shelterY;
+        }
+        return;
+      }
+
+      // 2) 星夜或寒冷时 -> 秋夜篝火亮着就窝在篝火旁，否则蜷缩在农舍琥珀暖窗下取暖！
+      if (isNight || isCold) {
+        const warmX = bonfire ? bonfire.x - 26 : lm.cottageX - 21;
+        const warmY = bonfire ? bonfire.y + 4 : sim.getGroundY(warmX) + 13;
+        const dx = warmX - c.x;
+        const dy = warmY - c.y;
+        if (Math.hypot(dx, dy) > 7) {
+          c.state = 'walk';
+          c.facing = dx >= 0 ? 1 : -1;
+          const dist = Math.hypot(dx, dy);
+          c.x += (dx / dist) * 52 * dt;
+          c.y += (dy / dist) * 52 * dt;
+          c.walkPhase += dt * 10;
+        } else {
+          c.state = 'warm';
+          c.x = warmX;
+          c.y = warmY;
+          c.facing = bonfire ? 1 : 1;
+        }
+        return;
+      }
+
+      // 3) 晴暖白昼行为：在农舍石阶、谷仓干草垛、烘焙门前间闲逛、打盹或春日追蝴蝶！
+      c.stateTimer -= dt;
+      if (c.state === 'nap' || c.state === 'shelter' || c.state === 'warm') {
+        if (c.stateTimer <= 0) {
+          // 春季有彩蝶飞近时有 48% 概率开心蹦跳追蝶！
+          const nearBf =
+            this.seasonal && this.seasonal.butterflies && sim.getSeasonWeights().spring > 0.25
+              ? this.seasonal.butterflies.find((bf) => Math.abs(bf.x - c.x) < 165)
+              : null;
+          if (nearBf && Math.random() < 0.52) {
+            c.state = 'chase';
+            c.stateTimer = 3.2;
+            c.targetX = clamp(nearBf.x, 940, 1680);
+            c.targetY = sim.getGroundY(c.targetX) + 18 + Math.random() * 18;
+          } else {
+            const spots = [
+              [lm.cottageX - 18, sim.getGroundY(lm.cottageX - 18) + 14],
+              [lm.cottageX + 26, sim.getGroundY(lm.cottageX + 26) + 16],
+              [lm.barnX + 36, sim.getGroundY(lm.barnX + 36) + 16],
+              [lm.bridgeX + 46, sim.getPathY(lm.bridgeX + 46) + 8],
+            ];
+            if (this.buildProgress.bakery >= 0.92) {
+              spots.push([lm.bakeryX + 18, sim.getGroundY(lm.bakeryX + 18) + 13]);
+            }
+            const pick = spots[Math.floor(Math.random() * spots.length)];
+            c.targetX = pick[0];
+            c.targetY = pick[1];
+            c.state = 'walk';
+            c.stateTimer = 8.0;
+          }
+        }
+      } else if (c.state === 'walk' || c.state === 'chase') {
+        const dx = c.targetX - c.x;
+        const dy = c.targetY - c.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 6 || c.stateTimer <= 0) {
+          c.state = 'nap';
+          c.stateTimer = 5.0 + Math.random() * 5.0;
+        } else {
+          const spd = c.state === 'chase' ? 68 : 42;
+          c.facing = dx >= 0 ? 1 : -1;
+          c.x += (dx / dist) * spd * dt;
+          c.y += (dy / dist) * spd * dt;
+          c.walkPhase += dt * (c.state === 'chase' ? 14 : 9.5);
+          if (c.state === 'chase' && c.hopY >= 0 && Math.random() < dt * 2.2) {
+            c.hopVel = -54;
+          }
+        }
+      }
+      c.x = clamp(c.x, 860, 1740);
+    }
+
+    /** v1.9.3 山雨前奏低飞雨燕群推进 */
+    updateLowSwallows(dt) {
+      const sim = this.sim;
+      const active = sim.stormPrelude > 0.22 && !sim.isNight && sim.nightFactor < 0.35 && sim.rainAudioLevel < 0.58;
+      const targetVis = active ? smoothstep(0.20, 0.56, sim.stormPrelude) * (1 - smoothstep(0.38, 0.62, sim.rainAudioLevel)) : 0;
+      this.swallowVis += (targetVis - this.swallowVis) * Math.min(1, dt * 1.8);
+      if (this.swallowVis < 0.02) return;
+
+      const t = sim.time;
+      for (let i = 0; i < this.swallows.length; i++) {
+        const sw = this.swallows[i];
+        sw.x += (sw.vx + sim.wind * 0.22) * dt;
+        const gy = sim.getGroundY(clamp(sw.x, 650, 2600));
+        const desiredY = gy - 22 - Math.abs(Math.sin(t * sw.swoopFreq + sw.phase)) * 42;
+        sw.vy = (desiredY - sw.y) * 4.2;
+        sw.y += sw.vy * dt;
+
+        if (sw.x > 2460) {
+          sw.x = 2460;
+          sw.vx = -(128 + Math.random() * 42);
+        } else if (sw.x < 710) {
+          sw.x = 710;
+          sw.vx = 128 + Math.random() * 42;
+        }
+      }
     }
 
     evaluateVillageWishes() {
@@ -1659,6 +1881,15 @@
         });
       }
 
+      // 5b) v1.9.3 村落常驻手绘小橘猫（参与全图真实 Y-Sort 遮挡排序）
+      if (this.cat) {
+        queue.push({
+          anchorY: this.cat.y,
+          tie: 21,
+          draw: () => this.drawVillageCat(ctx, this.cat),
+        });
+      }
+
       // 6) 飘雪天小雪人
       if (this.snowman && this.snowman.progress > 0.05) {
         const smx = this.snowman.x;
@@ -2187,6 +2418,267 @@
         }
       }
       ctx.globalAlpha = 1.0;
+      ctx.restore();
+    }
+
+    /** v1.9.3 宫崎骏手绘村落小橘猫（暖橘虎斑、奶油肚、粉耳廓、表达情绪的尾巴与打盹/打滚/躲雨姿态） */
+    drawVillageCat(ctx, c) {
+      const t = this.sim.time;
+      const isCurled = c.state === 'nap' || c.state === 'warm';
+      const isRolling = c.state === 'roll';
+      const isWalking = c.state === 'walk' || c.state === 'chase';
+      const bob = isWalking ? Math.abs(Math.sin(c.walkPhase)) * 1.6 : 0;
+
+      ctx.save();
+      ctx.translate(c.x, c.y);
+
+      // 贴地小柔影
+      ctx.fillStyle = 'rgba(42, 68, 48, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(0, 1.4, isCurled ? 7.8 : 7.0, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(0, c.hopY - bob);
+      ctx.scale(c.facing, 1);
+
+      const coat = '#eb9646';
+      const stripe = '#c46828';
+      const cream = '#fff5df';
+      const ink = 'rgba(84, 52, 28, 0.56)';
+
+      if (isCurled) {
+        // 蜷成暖呼呼的小橘面包团
+        const breathe = 1 + Math.sin(t * 2.4) * 0.04;
+        ctx.scale(breathe, 1 / breathe);
+        ctx.fillStyle = coat;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.ellipse(0, -3.4, 6.8, 4.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 背部三条橘猫虎斑纹
+        ctx.strokeStyle = stripe;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-2.5, -7.2); ctx.lineTo(-1.8, -4.4);
+        ctx.moveTo(0.2, -7.6);  ctx.lineTo(0.6, -4.4);
+        ctx.moveTo(2.8, -7.0);  ctx.lineTo(2.6, -4.4);
+        ctx.stroke();
+
+        // 轻搭身侧的小橘尾（尖端偶尔轻点）
+        const flick = Math.sin(c.tailPhase) * 1.4;
+        ctx.strokeStyle = coat;
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-5.5, -1.6);
+        ctx.quadraticCurveTo(-8.8, 0.5, -6.2, 1.4 + flick * 0.35);
+        ctx.stroke();
+
+        // 缩在身前的小圆头 + 三角猫耳 + 弯弯睡眼
+        ctx.fillStyle = coat;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(4.8, -4.6, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 双尖耳
+        ctx.beginPath();
+        ctx.moveTo(2.6, -7.4); ctx.lineTo(2.8, -10.5); ctx.lineTo(5.0, -8.0);
+        ctx.moveTo(5.2, -7.8); ctx.lineTo(7.4, -10.2); ctx.lineTo(7.6, -6.8);
+        ctx.fill();
+        ctx.stroke();
+
+        // 弯弯幸福闭眼
+        ctx.strokeStyle = '#5a3a24';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(5.8, -4.6, 1.1, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      } else if (isRolling) {
+        // 轻点后翻肚皮开心打滚晃小爪爪！
+        const wiggle = Math.sin(t * 14) * 0.22;
+        ctx.rotate(wiggle);
+        ctx.fillStyle = coat;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.ellipse(0, -4.0, 6.8, 4.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 露出软乎乎奶油白小肚皮
+        ctx.fillStyle = cream;
+        ctx.beginPath();
+        ctx.ellipse(0.4, -5.2, 4.4, 2.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 朝天挥舞的小白爪
+        ctx.strokeStyle = cream;
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        const pawWag = Math.sin(t * 18) * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-2.2, -6.5); ctx.lineTo(-3.2, -9.8 + pawWag);
+        ctx.moveTo(2.2, -6.5);  ctx.lineTo(3.2, -9.8 - pawWag);
+        ctx.stroke();
+        // 歪着头的开心小猫脸
+        ctx.fillStyle = coat;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(5.6, -4.8, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(3.8, -7.6); ctx.lineTo(4.0, -10.4); ctx.lineTo(6.0, -8.1);
+        ctx.moveTo(6.2, -7.8); ctx.lineTo(8.2, -10.1); ctx.lineTo(8.4, -6.8);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // 站立迈步 / 屋檐避雨端坐理毛
+        const sitting = c.state === 'shelter';
+        // 摇摆尾巴（问号般高翘）
+        const tailWave = Math.sin(c.tailPhase) * 2.6;
+        ctx.strokeStyle = coat;
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-4.8, sitting ? -2.4 : -5.6);
+        ctx.quadraticCurveTo(-8.6, -9.5, -7.2 + tailWave * 0.45, sitting ? -10.5 : -13.5);
+        ctx.stroke();
+
+        // 四肢与小白袜
+        const legSwing = isWalking ? Math.sin(c.walkPhase) * 2.4 : 0;
+        ctx.strokeStyle = coat;
+        ctx.lineWidth = 1.9;
+        if (sitting) {
+          ctx.beginPath();
+          ctx.moveTo(2.5, -4.2); ctx.lineTo(2.8, 0.4);
+          ctx.stroke();
+          // 偶尔抬前爪洗脸理毛
+          const groom = Math.sin(t * 6.5) * 1.5;
+          ctx.strokeStyle = cream;
+          ctx.beginPath();
+          ctx.moveTo(3.8, -5.2); ctx.lineTo(5.6, -7.4 + groom);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(-3.6, -4.5); ctx.lineTo(-3.6 - legSwing, 0.4);
+          ctx.moveTo(3.2, -4.5);  ctx.lineTo(3.2 + legSwing, 0.4);
+          ctx.stroke();
+          ctx.fillStyle = cream;
+          ctx.beginPath();
+          ctx.arc(-3.6 - legSwing, 0.5, 1.1, 0, Math.PI * 2);
+          ctx.arc(3.2 + legSwing, 0.5, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 圆润身躯与虎斑
+        ctx.fillStyle = coat;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        if (sitting) {
+          ctx.ellipse(0, -4.8, 4.6, 5.2, -0.15, 0, Math.PI * 2);
+        } else {
+          ctx.ellipse(0, -5.8, 5.8, 3.6, 0, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        // 小圆头 + 粉耳廓 + 亮眼
+        const hx = sitting ? 2.4 : 5.4;
+        const hy = sitting ? -10.2 : -8.6;
+        ctx.fillStyle = coat;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 双尖耳
+        ctx.beginPath();
+        ctx.moveTo(hx - 2.2, hy - 2.6); ctx.lineTo(hx - 2.0, hy - 5.8); ctx.lineTo(hx + 0.2, hy - 3.3);
+        ctx.moveTo(hx + 0.4, hy - 3.2); ctx.lineTo(hx + 2.6, hy - 5.5); ctx.lineTo(hx + 2.8, hy - 2.2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 小白嘴周与亮亮小黑眼
+        ctx.fillStyle = cream;
+        ctx.beginPath();
+        ctx.arc(hx + 1.8, hy + 0.9, 1.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3a2a1c';
+        ctx.beginPath();
+        ctx.arc(hx + 1.4, hy - 0.5, 0.78, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // 打盹时偶尔冒出极轻盈的软萌小水彩“z”气息
+      if (isCurled && Math.sin(t * 1.4) > 0.35) {
+        const zp = (Math.sin(t * 1.4) - 0.35) / 0.65;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(zp * Math.PI) * 0.68;
+        ctx.fillStyle = '#fff9ec';
+        ctx.font = '600 9px Georgia, serif';
+        ctx.fillText('z', c.facing * 6 + zp * 4, -12 - zp * 9);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    /** v1.9.3 山雨前奏低飞叉尾雨燕群（贴近麦浪与小溪敏捷掠飞，预示山雨欲来） */
+    renderLowSwallows(ctx) {
+      if (this.swallowVis < 0.03 || this.swallows.length === 0) return;
+      const t = this.sim.time;
+      ctx.save();
+      ctx.globalAlpha = this.swallowVis * 0.92;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < this.swallows.length; i++) {
+        const sw = this.swallows[i];
+        const dir = sw.vx >= 0 ? 1 : -1;
+        const flap = Math.sin(t * 15.5 + sw.phase) * 5.2;
+        const bank = clamp(sw.vy * 0.004, -0.35, 0.35) * dir;
+        ctx.save();
+        ctx.translate(sw.x, sw.y);
+        ctx.scale(sw.scale * dir, sw.scale);
+        ctx.rotate(bank);
+
+        // 深靛燕身与乳白腹羽
+        ctx.fillStyle = '#2d3a4b';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.2, 2.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f6f2e8';
+        ctx.beginPath();
+        ctx.ellipse(0.8, 0.9, 3.0, 1.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 标志性剪刀叉尾
+        ctx.strokeStyle = '#253142';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-4.5, 0); ctx.lineTo(-9.5, -2.0);
+        ctx.moveTo(-4.5, 0); ctx.lineTo(-9.2, 2.2);
+        ctx.stroke();
+
+        // 细长镰刀燕翼
+        ctx.strokeStyle = '#2c394a';
+        ctx.lineWidth = 1.85;
+        ctx.beginPath();
+        ctx.moveTo(0.8, -0.5);
+        ctx.quadraticCurveTo(-2.5, -6.0 - flap, -6.5, -2.8 - flap * 0.85);
+        ctx.moveTo(1.2, -0.3);
+        ctx.quadraticCurveTo(3.8, -5.2 - flap * 0.7, 7.6, -1.8 - flap * 0.6);
+        ctx.stroke();
+
+        ctx.restore();
+      }
       ctx.restore();
     }
 

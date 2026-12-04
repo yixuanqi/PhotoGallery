@@ -128,6 +128,8 @@
       this.groundSnow = 0;     // 0..1 山谷大地积雪覆盖度（冬季/下雪自然积厚，春夏秋回暖平滑融化）
       this.morningDew = 0.36;  // v1.9.2 破晓草叶晨露 / 冬晨霜晶蓄积度 [0..1]
       this.sunshowerFactor = 0; // v1.9.2 太阳雨（狐狸嫁女）暖阳阵雨强度 [0..1]
+      this.stormPrelude = 0;    // v1.9.3 山雨前奏强度 [0..1]（厚湿云逼近或气压骤降前奏）
+      this._preludeRumbleTimer = 6.5;
       this.rainAudioLevel = 0;
       this.activeFireCount = 0;
       this.wheatWavePhase = 0;
@@ -550,6 +552,8 @@
       this.groundSnow = 0;
       this.morningDew = 0.36;
       this.sunshowerFactor = 0;
+      this.stormPrelude = 0;
+      this._preludeRumbleTimer = 6.5;
 
       this.clouds = [];
       this.steamWisps = [];
@@ -1830,6 +1834,39 @@
       }
       this.sunshowerFactor += (targetSunshower - this.sunshowerFactor) * Math.min(1, dt * 2.1);
 
+      // v1.9.3 3) 山雨前奏（山雨欲来）：统计山谷与海湾上空蓄势待发的厚湿云量，暴雨未至先起燕低飞、白浪与远空闷雷！
+      let humidBuild = 0;
+      let heavyCloudX = 1280;
+      let maxM = 0;
+      for (let i = 0; i < this.clouds.length; i++) {
+        const cl = this.clouds[i];
+        if (cl.x > 2900) continue;
+        if (cl.moisture > 0.56) {
+          const mass = smoothstep(0.56, 0.94, cl.moisture) * clamp(cl.radius / 68, 0.6, 1.35);
+          humidBuild += mass;
+          if (cl.moisture > maxM) {
+            maxM = cl.moisture;
+            heavyCloudX = cl.x;
+          }
+        }
+      }
+      const preRainWindow = 1 - smoothstep(0.32, 0.65, this.rainAudioLevel);
+      const windStir = smoothstep(55, 135, Math.abs(this.wind)) * 0.28;
+      const targetPrelude = clamp((clamp(humidBuild * 0.58, 0, 1) + windStir) * preRainWindow, 0, 1);
+      this.stormPrelude += (targetPrelude - this.stormPrelude) * Math.min(1, dt * 1.35);
+
+      if (this.stormPrelude > 0.50 && this.rainAudioLevel < 0.35 && maxM > 0.72) {
+        this._preludeRumbleTimer -= dt;
+        if (this._preludeRumbleTimer <= 0) {
+          this._preludeRumbleTimer = 11.5 + Math.random() * 8.5;
+          if (this.audio && this.audio.playDistantRumble) {
+            this.audio.playDistantRumble(heavyCloudX);
+          }
+        }
+      } else {
+        this._preludeRumbleTimer = Math.max(2.5, Math.min(this._preludeRumbleTimer, 6.5));
+      }
+
       for (let i = this.steamWisps.length - 1; i >= 0; i--) {
         const s = this.steamWisps[i];
         s.life -= dt;
@@ -1901,7 +1938,8 @@
       const hotBake = this.temperature > 0.72 ? (this.temperature - 0.72) * 0.45 : 0;
       for (let i = 0; i < this.wheat.length; i++) {
         const wh = this.wheat[i];
-        const gust = this.wind * 0.0023 + Math.sin(this.time * 2.5 + wh.x * 0.022 + wh.seed) * 0.07;
+        const preFlutter = this.stormPrelude > 0.25 ? Math.sin(this.time * 5.8 + wh.x * 0.04) * 0.08 * this.stormPrelude : 0;
+        const gust = this.wind * 0.0023 + Math.sin(this.time * 2.5 + wh.x * 0.022 + wh.seed) * 0.07 + preFlutter;
         const targetBend = clamp(gust, -0.78, 0.78);
         wh.bendVel += (targetBend - wh.bend) * 26 * dt;
         wh.bendVel *= Math.pow(0.08, dt);

@@ -2248,6 +2248,121 @@
       }
     }
 
+    /** v1.9.3 轻点村落小橘猫：软糯轻喵 + 温暖低频呼噜声 */
+    playCatPurr(worldX) {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      // 1) 温柔轻巧的“咪呜~”小猫声
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(510, now);
+      osc.frequency.exponentialRampToValueAtTime(710, now + 0.11);
+      osc.frequency.exponentialRampToValueAtTime(540, now + 0.29);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.055, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.value = 1650;
+      osc.connect(flt).connect(g);
+      this._routeSfx(g, worldX);
+      osc.start(now);
+      osc.stop(now + 0.36);
+
+      // 2) 随后的两声轻柔低频小呼噜（~26Hz 脉冲调制暖音）
+      for (let p = 0; p < 2; p++) {
+        const t0 = now + 0.32 + p * 0.34;
+        const purrOsc = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const pg = ctx.createGain();
+        purrOsc.type = 'sine';
+        purrOsc.frequency.setValueAtTime(118 + p * 8, t0);
+        lfo.type = 'sine';
+        lfo.frequency.value = 25;
+        lfoGain.gain.value = 0.018;
+        pg.gain.setValueAtTime(0.0001, t0);
+        pg.gain.linearRampToValueAtTime(0.026, t0 + 0.08);
+        pg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.30);
+        lfo.connect(lfoGain).connect(pg.gain);
+        purrOsc.connect(pg);
+        this._routeSfx(pg, worldX);
+        purrOsc.start(t0);
+        lfo.start(t0);
+        purrOsc.stop(t0 + 0.32);
+        lfo.stop(t0 + 0.32);
+      }
+    }
+
+    /** v1.9.3 轻点星夜西海月亮水母：空灵水下玻璃铃泛音 */
+    playJellyfishBell(worldX) {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const base = [783.99, 880.0, 987.77, 1046.5][Math.floor(Math.random() * 4)];
+      const freqs = [base, base * 1.498];
+      for (let i = 0; i < freqs.length; i++) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freqs[i], now + i * 0.03);
+        osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.992, now + 0.95);
+        g.gain.setValueAtTime(0.0001, now + i * 0.03);
+        g.gain.linearRampToValueAtTime(i === 0 ? 0.052 : 0.024, now + i * 0.03 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+        osc.connect(g);
+        this._routeSfx(g, worldX);
+        osc.start(now + i * 0.03);
+        osc.stop(now + 1.1);
+      }
+    }
+
+    /** v1.9.3 山雨前奏：极轻柔和的远空闷雷低吟（预示山雨欲来，绝不突兀吓人） */
+    playDistantRumble(worldX) {
+      if (!this.initialized || !this.ctx || this.muted || !this.noiseBuf) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(115, now);
+      flt.frequency.exponentialRampToValueAtTime(52, now + 2.1);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.42);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.25);
+      src.connect(flt).connect(g);
+      this._routeSfx(g, worldX);
+      src.start(now);
+      src.stop(now + 2.35);
+    }
+
+    /** v1.9.3 划风拨开东境雪峰翻山云瀑：清透山巅风雾拂散声 */
+    playCloudCascadeWhoosh(worldX) {
+      if (!this.initialized || !this.ctx || this.muted || !this.noiseBuf) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(420, now);
+      bp.frequency.exponentialRampToValueAtTime(980, now + 0.28);
+      bp.frequency.exponentialRampToValueAtTime(340, now + 0.85);
+      bp.Q.value = 1.6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.075, now + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.90);
+      src.connect(bp).connect(g);
+      this._routeSfx(g, worldX);
+      src.start(now);
+      src.stop(now + 0.95);
+    }
+
     /** 拍摄导出水彩明信片：清脆胶片快门声 + 柔和成片提示音 */
     playPostcardShutter() {
       if (!this.initialized || !this.ctx || this.muted) return;
@@ -2276,6 +2391,75 @@
       osc.connect(gain).connect(this.sfxBus);
       osc.start(now + 0.08);
       osc.stop(now + 0.48);
+    }
+
+    /** v1.9.5 重播水彩开卷过程动画：轻柔山风呼吸 + 清澈风铃长音 */
+    playIntroFlourish() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      if (this.noiseBuf) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(340, now);
+        bp.frequency.exponentialRampToValueAtTime(760, now + 0.9);
+        bp.frequency.exponentialRampToValueAtTime(380, now + 2.1);
+        bp.Q.value = 1.4;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.045, now + 0.65);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+        src.connect(bp).connect(g).connect(this.sfxBus);
+        src.start(now);
+        src.stop(now + 2.25);
+      }
+      const notes = [392.0, 587.33, 739.99, 880.0]; // G4, D5, F#5, A5
+      notes.forEach((freq, idx) => {
+        const t0 = now + 0.18 + idx * 0.24;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.045, t0 + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.55);
+        osc.connect(g).connect(this.sfxBus);
+        osc.start(t0);
+        osc.stop(t0 + 1.6);
+      });
+    }
+
+    /** v1.9.5 从初始化菜单踏入山谷：宫崎骏式温暖 Gmaj9 竖琴琶音轻拂 */
+    playMenuEnterChord() {
+      if (!this.initialized || !this.ctx || this.muted) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const notes = [392.0, 493.88, 587.33, 739.99, 880.0, 1174.66]; // G4-B4-D5-F#5-A5-D6
+      notes.forEach((freq, idx) => {
+        const t0 = now + idx * 0.075;
+        const osc = ctx.createOscillator();
+        const over = ctx.createOscillator();
+        const g = ctx.createGain();
+        const og = ctx.createGain();
+        osc.type = 'triangle';
+        over.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        over.frequency.setValueAtTime(freq * 2, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.062 - idx * 0.005, t0 + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35);
+        og.gain.setValueAtTime(0.0001, t0);
+        og.gain.linearRampToValueAtTime(0.014, t0 + 0.015);
+        og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.72);
+        osc.connect(g).connect(this.sfxBus);
+        over.connect(og).connect(this.sfxBus);
+        osc.start(t0);
+        over.start(t0);
+        osc.stop(t0 + 1.42);
+        over.stop(t0 + 0.78);
+      });
     }
   }
 

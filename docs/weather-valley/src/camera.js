@@ -30,6 +30,23 @@
       this.panVelX = 0;
       this.panVelY = 0;
 
+      // v1.9.4 自动电影慢巡游状态（纯画幅无 HUD 慢摇 + 奇观优先智能聚焦）
+      this.cinematicMode = false;
+      this.tourTime = 0;
+      this.tourWaypointIdx = 1;
+      this.tourDwellTimer = 0;
+      this.tourFocusKey = null;
+      this.tourFocusTimer = 0;
+      this.tourCooldowns = {};
+      this.tourWaypoints = [
+        { x: 640,  y: 550, zoom: 1.04, dwell: 9.0 },  // 西海湾灯塔与港湾
+        { x: 1260, y: 525, zoom: 1.08, dwell: 9.5 },  // 红瓦农舍、石桥与村落广场
+        { x: 1860, y: 515, zoom: 1.00, dwell: 8.5 },  // 大风车、花房与麦田
+        { x: 2660, y: 505, zoom: 1.04, dwell: 9.0 },  // 森林瀑布水车与温泉木屋
+        { x: 3560, y: 472, zoom: 0.98, dwell: 9.5 },  // 东境天池与雪峰垭口
+        { x: 2120, y: 498, zoom: 0.86, dwell: 7.5 },  // 中远景山谷全卷呼吸拉远
+      ];
+
       this.recomputeLimits();
       this.resetView(true);
     }
@@ -148,9 +165,131 @@
       else this.y = clamp(this.y, halfH, this.worldH - halfH);
     }
 
+    /** v1.9.4 开启/关闭电影慢巡游模式 */
+    setCinematicMode(enabled) {
+      const next = !!enabled;
+      if (this.cinematicMode === next) return;
+      this.cinematicMode = next;
+      this.stopInertia();
+      if (next) {
+        this.tourDwellTimer = 2.0;
+        this.tourFocusKey = null;
+        this.tourFocusTimer = 0;
+        // 选取距离当前镜头最近的下一个景观点，避免开启瞬间大幅跳切
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < this.tourWaypoints.length; i++) {
+          const d = Math.abs(this.tourWaypoints[i].x - this.x);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        this.tourWaypointIdx = (bestIdx + 1) % this.tourWaypoints.length;
+      }
+    }
+
+    /** v1.9.4 电影慢巡游智能导播：缓缓巡游 4200px 全卷，遇到高光奇观自动温柔摇镜追踪 */
+    updateCinemaTour(dt, refs) {
+      if (!this.cinematicMode || !refs) return;
+      this.tourTime += dt;
+
+      // 冷却已追踪过的奇观，防止镜头反复锁定同一处
+      for (const k in this.tourCooldowns) {
+        this.tourCooldowns[k] = Math.max(0, this.tourCooldowns[k] - dt);
+      }
+
+      const baseScale = clamp((this.viewH / this.worldH) * 1.05, this.minZoom, 1.24);
+
+      // 1) 扫描当前正在发生的实时奇观（按稀缺与视觉冲击度排序）
+      const pickWonder = () => {
+        const wo = refs.westernOcean;
+        const fin = refs.finale;
+        const won = refs.wonders;
+        const na = refs.nightAtmos;
+        const east = refs.eastern;
+        const eco = refs.ecology;
+        const alp = refs.alpine;
+
+        if (wo && wo.whale && wo.whale.active && !(this.tourCooldowns.whale > 0)) {
+          return { key: 'whale', x: clamp(wo.whale.x + 80, 460, 960), y: 560, zoom: 1.06, dur: 9.5, cd: 28 };
+        }
+        if (fin && fin.lanterns && fin.lanterns.length >= 3 && !(this.tourCooldowns.lanterns > 0)) {
+          return { key: 'lanterns', x: 1360, y: 445, zoom: 0.96, dur: 11.0, cd: 30 };
+        }
+        if (na && na.shootingStars && na.shootingStars.length > 0 && !(this.tourCooldowns.meteor > 0)) {
+          const st = na.shootingStars[0];
+          return { key: 'meteor', x: clamp(st.x, 680, 3550), y: 440, zoom: 0.98, dur: 8.5, cd: 22 };
+        }
+        if (won && won.auroraAlpha > 0.36 && !(this.tourCooldowns.aurora > 0)) {
+          return { key: 'aurora', x: 3520, y: 425, zoom: 0.95, dur: 10.5, cd: 34 };
+        }
+        if (east && east.glider && east.glider.state === 'flying' && !(this.tourCooldowns.glider > 0)) {
+          return { key: 'glider', x: clamp(east.glider.x, 1200, 3560), y: 455, zoom: 1.02, dur: 8.5, cd: 26 };
+        }
+        if (eco && eco.ship && eco.ship.state !== 'leaving' && !(this.tourCooldowns.ship > 0)) {
+          return { key: 'ship', x: 690, y: 552, zoom: 1.06, dur: 9.0, cd: 36 };
+        }
+        if (eco && eco.sunshowerArcs && eco.sunshowerArcs.length > 0 && eco.sunshowerArcs[0].alpha > 0.30 && !(this.tourCooldowns.sunshower > 0)) {
+          return { key: 'sunshower', x: clamp(eco.sunshowerArcs[0].x, 960, 2900), y: 515, zoom: 1.08, dur: 8.5, cd: 24 };
+        }
+        if (alp && alp.cascadeCloudAlpha > 0.44 && !(this.tourCooldowns.cloudCascade > 0)) {
+          return { key: 'cloudCascade', x: 3540, y: 462, zoom: 0.98, dur: 9.5, cd: 30 };
+        }
+        if (eco && eco.rainbowAlpha > 0.42 && !(this.tourCooldowns.rainbow > 0)) {
+          return { key: 'rainbow', x: 1460, y: 478, zoom: 0.95, dur: 9.0, cd: 30 };
+        }
+        if (wo && wo.jellyVis > 0.46 && !(this.tourCooldowns.jellyfish > 0)) {
+          return { key: 'jellyfish', x: 480, y: 575, zoom: 1.10, dur: 8.5, cd: 32 };
+        }
+        return null;
+      };
+
+      if (this.tourFocusTimer > 0) {
+        this.tourFocusTimer -= dt;
+        // 持续微跟移动中的目标（如跃海巨鲸 / 滑翔翼）
+        if (this.tourFocusKey === 'whale' && refs.westernOcean && refs.westernOcean.whale && refs.westernOcean.whale.active) {
+          this.targetX = clamp(refs.westernOcean.whale.x + 80, 460, 960);
+        } else if (this.tourFocusKey === 'glider' && refs.eastern && refs.eastern.glider && refs.eastern.glider.state === 'flying') {
+          this.targetX = clamp(refs.eastern.glider.x, 1200, 3560);
+        }
+        if (this.tourFocusTimer <= 0) {
+          this.tourFocusKey = null;
+        }
+      } else {
+        const wonder = pickWonder();
+        if (wonder) {
+          this.tourFocusKey = wonder.key;
+          this.tourFocusTimer = wonder.dur;
+          this.tourCooldowns[wonder.key] = wonder.cd;
+          this.targetX = wonder.x;
+          this.targetY = wonder.y;
+          this.targetZoom = clamp(baseScale * wonder.zoom, this.minZoom, this.maxZoom);
+        } else {
+          // 常规吉卜力电影慢摇巡游
+          const wp = this.tourWaypoints[this.tourWaypointIdx];
+          const breathe = Math.sin(this.tourTime * 0.42) * 0.028;
+          this.targetX = wp.x + Math.sin(this.tourTime * 0.25) * 46;
+          this.targetY = wp.y + Math.cos(this.tourTime * 0.31) * 14;
+          this.targetZoom = clamp(baseScale * (wp.zoom + breathe), this.minZoom, this.maxZoom);
+
+          const dist = Math.hypot(this.x - wp.x, this.y - wp.y);
+          if (dist < 130) {
+            this.tourDwellTimer += dt;
+            if (this.tourDwellTimer >= wp.dwell) {
+              this.tourDwellTimer = 0;
+              this.tourWaypointIdx = (this.tourWaypointIdx + 1) % this.tourWaypoints.length;
+            }
+          }
+        }
+      }
+
+      this.clampTargets();
+    }
+
     update(dt) {
       // 松手后的柔和画卷惯性滑行（自然指数衰减）
-      if (Math.hypot(this.panVelX, this.panVelY) > 6) {
+      if (!this.cinematicMode && Math.hypot(this.panVelX, this.panVelY) > 6) {
         this.targetX += this.panVelX * dt;
         this.targetY += this.panVelY * dt;
         const decay = Math.exp(-6.2 * dt);
@@ -162,10 +301,11 @@
         this.panVelY = 0;
       }
 
-      const ease = 1 - Math.exp(-13 * dt);
-      this.x += (this.targetX - this.x) * ease;
-      this.y += (this.targetY - this.y) * ease;
-      this.zoom += (this.targetZoom - this.zoom) * ease;
+      const posEase = this.cinematicMode ? (1 - Math.exp(-0.92 * dt)) : (1 - Math.exp(-13 * dt));
+      const zoomEase = this.cinematicMode ? (1 - Math.exp(-0.72 * dt)) : (1 - Math.exp(-13 * dt));
+      this.x += (this.targetX - this.x) * posEase;
+      this.y += (this.targetY - this.y) * posEase;
+      this.zoom += (this.targetZoom - this.zoom) * zoomEase;
       this.clampCurrent();
     }
 

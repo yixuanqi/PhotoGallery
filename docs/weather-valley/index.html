@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>天气之子 · 微气候山谷 · v1.9.2</title>
+  <title>微气候山谷 · Weather Valley v1.9.5</title>
   <link rel="stylesheet" href="styles/main.css" />
 </head>
-<body>
+<body class="intro-active">
   <div id="app">
     <canvas id="valleyCanvas"></canvas>
 
@@ -71,6 +71,12 @@
           <path d="M7.5 11.5l2 1.5 2-1.5"/>
         </svg>
       </button>
+      <button class="icon-btn" id="btnCinemaTour" title="电影慢巡游纯画幅模式 (T)" aria-label="电影慢巡游">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="5" width="19" height="14" rx="2.5"/>
+          <polygon points="10,9 15.8,12 10,15" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
       <span class="hud-sep"></span>
       <button class="icon-btn" id="btnDayNight" title="切换昼夜 (N) / 拖太阳或月亮落山" aria-label="切换昼夜">
         <svg id="iconMoonMode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -132,7 +138,7 @@
         <div class="journal-header">
           <div class="journal-dots" id="journalDots"></div>
           <div class="journal-actions">
-            <button class="icon-btn" id="btnJournalPage" title="切换主册 (16) / 珍藏副页 (4)" aria-label="切换手账珍藏副页">
+            <button class="icon-btn" id="btnJournalPage" title="切换主册 (16) / 珍藏副页 (8)" aria-label="切换手账珍藏副页">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 3l1.9 4.7 5.1.4-3.9 3.3 1.2 5-4.3-2.7-4.3 2.7 1.2-5-3.9-3.3 5.1-.4L12 3z"/>
               </svg>
@@ -185,6 +191,92 @@
       </div>
     </div>
 
+    <!-- v1.9.5 绘本水彩开卷标题与极简清单式初始化菜单（高留白零遮挡，实时预览背后活态山谷） -->
+    <div class="title-overlay stage-sketch" id="titleOverlay" aria-hidden="false">
+      <div class="title-stage">
+        <div class="title-brand">
+          <svg class="title-emblem" viewBox="0 0 88 32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="44" cy="14" r="5.5"/>
+            <path d="M44 4.5V6.5M44 21.5V23.5M34.5 14H36.5M51.5 14H53.5M37.4 7.4L38.9 8.9M49.1 19.1L50.6 20.6M50.6 7.4L49.1 8.9M38.9 19.1L37.4 20.6"/>
+            <path d="M12 20c5-4.5 11-4.5 16 0s11 2.5 16 0M44 20c5-2.5 11-4.5 16 0s11 4.5 16 0" opacity="0.65"/>
+          </svg>
+          <div class="title-heading-row">
+            <h1 class="title-cn">微气候山谷</h1>
+            <span class="title-seal" aria-hidden="true">风</span>
+          </div>
+          <div class="title-rule" aria-hidden="true"></div>
+          <p class="title-en">WEATHER VALLEY · v1.9.5</p>
+        </div>
+
+        <nav class="start-menu-list" id="startMenuList" aria-label="山谷开始菜单">
+          <button class="menu-item primary" id="btnMenuContinue" type="button" style="display:none">
+            <span class="menu-item-label">继续山谷</span>
+            <span class="menu-item-meta" id="menuSaveMeta">0 / 24</span>
+          </button>
+          <button class="menu-item primary" id="btnMenuStart" type="button">
+            <span class="menu-item-label" id="menuStartLabel">踏入山谷</span>
+          </button>
+          <button class="menu-item" id="btnMenuCinema" type="button">
+            <span class="menu-item-label">电影慢巡游</span>
+          </button>
+        </nav>
+
+        <!-- 画卷初景实时微调行：点击即刻预览背后山谷的四季 / 昼夜与配乐状态 -->
+        <div class="menu-preview-dock" id="menuPreviewDock" aria-label="画卷初景微调">
+          <div class="menu-season-group" role="group" aria-label="选择初始季节">
+            <button class="menu-chip-btn" data-season="0" type="button" title="春 · 樱风与蒲公英">春</button>
+            <button class="menu-chip-btn" data-season="1" type="button" title="夏 · 晴空与蓝眼泪">夏</button>
+            <button class="menu-chip-btn" data-season="2" type="button" title="秋 · 金叶与丰收火">秋</button>
+            <button class="menu-chip-btn" data-season="3" type="button" title="冬 · 霜窗与雪峰冰">冬</button>
+          </div>
+          <span class="menu-dock-sep" aria-hidden="true"></span>
+          <button class="menu-icon-btn" id="btnMenuDayNight" type="button" title="实时切换白昼 / 星夜">
+            <svg id="menuIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+            <svg id="menuIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <circle cx="12" cy="12" r="4.5"/>
+              <line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/>
+              <line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/>
+            </svg>
+          </button>
+          <button class="menu-icon-btn" id="btnMenuMusic" type="button" title="开关水彩动态配乐">
+            <svg id="menuIconMusicOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+            </svg>
+            <svg id="menuIconMusicOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+              <line x1="2" y1="2" x2="22" y2="22"/>
+            </svg>
+          </button>
+          <button class="menu-icon-btn" id="btnMenuAudio" type="button" title="开关自然声景与总声音">
+            <svg id="menuIconAudioOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            </svg>
+            <svg id="menuIconAudioOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/>
+              <line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>
+            </svg>
+          </button>
+          <span class="menu-dock-sep" aria-hidden="true"></span>
+          <button class="menu-icon-btn" id="btnReplayIntro" type="button" title="重播 7 秒水彩开卷序幕">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+              <polygon points="10.5,9.5 15.2,12 10.5,14.5" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <button class="skip-intro-btn" id="btnSkipIntro" type="button" aria-label="跳过开场动画">
+        <span>轻点跳过序幕</span>
+        <i aria-hidden="true">›</i>
+      </button>
+    </div>
+
     <!-- 底部极简手势提示（首次交互后自动淡出） -->
     <div class="gesture-hint" id="gestureHint">
       <span>抓太阳 · 揉云 · 划风 · 双击劈雷</span>
@@ -212,6 +304,7 @@
   <script src="src/nightAtmosphere.js"></script>
   <script src="src/finaleAndLandmarks.js"></script>
   <script src="src/wonderJournal.js"></script>
+  <script src="src/introSequence.js"></script>
   <script src="src/valleyRenderer.js"></script>
   <script src="src/postcardExporter.js"></script>
   <script src="src/main.js"></script>

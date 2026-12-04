@@ -29,10 +29,22 @@
       this._wasDeepFrozen = false;
       this.wonders = null;
 
-      // 2) 地形抬升爬坡雾气（直观可视化“湿云撞山抬升凝结”）
+      // 2) 地形抬升爬坡雾气（直观可视化“湿云撞山抬升凝结”）+ v1.9.3 雪峰翻山云瀑
       this.oroMist = [];
       this.waterfallMist = [];
       this.meltRivulets = [];
+      this.cascadeCloudAlpha = 0;  // 0..1 东境雪峰翻山云瀑强度
+      this.cascadePart = 0;        // 0..1 被玩家划风拨开露出雪峰天池的散雾度
+      this.cascadeCloudPuffs = [];
+      for (let i = 0; i < 18; i++) {
+        this.cascadeCloudPuffs.push({
+          u: i / 18, // 0(主峰垭口) -> 1(天池上方林缘化雾)
+          speed: 0.085 + hash1(i * 11.3) * 0.055,
+          r: 26 + hash1(i * 7.7) * 24,
+          yOff: (hash1(i * 17.9) - 0.5) * 18,
+          phase: hash1(i * 13.1) * Math.PI * 2,
+        });
+      }
 
       // 3) 盘旋在雪峰上空的 2 只高山金雕
       this.hawks = [
@@ -268,10 +280,31 @@
       return true;
     }
 
-    /** v1.8.3 划风掠过天池时推动浮冰群加速奔向西岸溢流口 */
+    /** v1.8.3 划风掠过天池推浮冰 + v1.9.3 划风拨开东境雪峰翻山云瀑！ */
     onWindGust(wx, wy, vx, vy) {
-      if (wx < 3120 || wx > 3680 || wy < 340 || wy > 555) return;
       const spd = Math.hypot(vx, vy);
+      // v1.9.3 划风掠过雪峰西坡与垭口 -> 拨散翻山云瀑露出晴朗天池与冰峰！
+      if (wx >= 3320 && wx <= 4060 && wy >= 140 && wy <= 485 && spd > 55 && this.cascadeCloudAlpha > 0.14) {
+        const wasClosed = this.cascadePart < 0.35;
+        this.cascadePart = clamp(this.cascadePart + spd / 420, 0, 1.0);
+        for (let k = 0; k < 4; k++) {
+          if (this.oroMist.length >= 34) break;
+          this.oroMist.push({
+            x: wx + (Math.random() - 0.5) * 65,
+            y: wy + (Math.random() - 0.5) * 35,
+            vx: clamp(vx * 0.32, -160, 160),
+            vy: -18 - Math.random() * 24,
+            r: 20 + Math.random() * 14,
+            life: 1.5,
+            maxLife: 1.5,
+          });
+        }
+        if (wasClosed && this.sim.audio && this.sim.audio.playCloudCascadeWhoosh) {
+          this.sim.audio.playCloudCascadeWhoosh(wx);
+        }
+      }
+
+      if (wx < 3120 || wx > 3680 || wy < 340 || wy > 555) return;
       if (spd < 45) return;
       for (let i = 0; i < this.iceFloes.length; i++) {
         const fl = this.iceFloes[i];
@@ -301,6 +334,32 @@
 
       this.snowpack = clamp(this.snowpack + (snowAccum - actualMelt) * dt, 0.18, 1.0);
       this.snowMeltRate = clamp(actualMelt / 0.042, 0, 1);
+
+      // 1b) v1.9.3 东境雪峰翻山云瀑：湿云或西风撞击雪峰垭口时，白柔云瀑顺主峰西坡倾泻至天池上空！
+      let eastHumid = 0;
+      for (let i = 0; i < sim.clouds.length; i++) {
+        const c = sim.clouds[i];
+        if (c.x > 3080 && c.moisture > 0.48) {
+          eastHumid = Math.max(eastHumid, smoothstep(0.48, 0.88, c.moisture));
+        }
+      }
+      const ridgeWind = smoothstep(8, 52, Math.abs(sim.wind)) * 0.42;
+      const cascadeDrive = clamp(
+        sim.orographicIntensity * 0.95 + eastHumid * 0.72 + (sim.wind > 16 ? ridgeWind : ridgeWind * 0.65),
+        0,
+        1
+      );
+      const targetCascade = cascadeDrive > 0.24 ? smoothstep(0.22, 0.72, cascadeDrive) : 0;
+      this.cascadeCloudAlpha += (targetCascade - this.cascadeCloudAlpha) * Math.min(1, dt * 1.15);
+      this.cascadePart = Math.max(0, this.cascadePart - dt * 0.16);
+
+      if (this.cascadeCloudAlpha > 0.03) {
+        const flowMul = 0.75 + clamp(Math.abs(sim.wind) / 140, 0, 1.2);
+        for (let i = 0; i < this.cascadeCloudPuffs.length; i++) {
+          const cp = this.cascadeCloudPuffs[i];
+          cp.u = (cp.u + cp.speed * flowMul * dt) % 1.0;
+        }
+      }
 
       // 2) 高山天池蓄水：接收地形雨 + 雪峰融水，并向西侧泄瀑汇入下游山谷溪流
       const rainInflow = Math.min(1, sim.alpineRainHits / 10) * 0.10;
@@ -681,8 +740,68 @@
       });
     }
 
-    /** 1c. 地形抬升爬坡雾气（浮于山坡与建筑上方） */
+    /** 1c. 地形抬升爬坡雾气 + v1.9.3 东境雪峰翻山云瀑（浮于山坡与气象小屋上方，划风可拨开！） */
     renderOroMist(ctx, mistStamp) {
+      // A) 翻山云瀑：从主雪峰西鞍 (x≈3920) 顺真实山脊坡度流泻至天池东岸 (x≈3440)，两端平滑归零无硬边
+      const casVis = clamp(this.cascadeCloudAlpha * (1 - this.cascadePart * 0.88), 0, 1);
+      if (casVis > 0.03 && mistStamp) {
+        const sim = this.sim;
+        const t = sim.time;
+        const nf = sim.nightFactor;
+        const df = sim.duskFactor;
+        ctx.save();
+
+        // 2 道顺坡流淌的极轻半透明丝绸水彩云带（随黄昏粉金 / 星夜银蓝自适应色温）
+        const rgb = nf > 0.45
+          ? '196, 218, 246'
+          : df > 0.30
+            ? '255, 224, 198'
+            : '252, 254, 255';
+        ctx.lineCap = 'round';
+        for (let strand = 0; strand < 2; strand++) {
+          const xStart = 3925 - strand * 35;
+          const xEnd = 3455 - strand * 45;
+          const steps = 12;
+          const pts = [];
+          for (let s = 0; s <= steps; s++) {
+            const u = s / steps;
+            const px = lerp(xStart, xEnd, u);
+            const gy = sim.getGroundY(px);
+            const lift = lerp(-6, -24, Math.sin(u * Math.PI)) + Math.sin(u * 5.2 - t * 1.4 + strand * 2.0) * 6;
+            pts.push({ x: px, y: gy + lift - strand * 8 });
+          }
+          const g = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[steps].x, pts[steps].y);
+          const aPeak = casVis * (strand === 0 ? 0.28 : 0.20);
+          g.addColorStop(0.0, `rgba(${rgb}, 0)`);
+          g.addColorStop(0.24, `rgba(${rgb}, ${aPeak.toFixed(3)})`);
+          g.addColorStop(0.68, `rgba(${rgb}, ${(aPeak * 0.78).toFixed(3)})`);
+          g.addColorStop(1.0, `rgba(${rgb}, 0)`);
+          ctx.strokeStyle = g;
+          ctx.lineWidth = strand === 0 ? 34 : 24;
+          ctx.beginPath();
+          for (let s = 0; s <= steps; s++) {
+            if (s === 0) ctx.moveTo(pts[s].x, pts[s].y);
+            else ctx.lineTo(pts[s].x, pts[s].y);
+          }
+          ctx.stroke();
+        }
+
+        // 18 团沿山坡柔缓倾泻的蓬松水彩云瀑雾团
+        for (let i = 0; i < this.cascadeCloudPuffs.length; i++) {
+          const cp = this.cascadeCloudPuffs[i];
+          const env = Math.sin(cp.u * Math.PI);
+          const a = env * casVis * (nf > 0.45 ? 0.24 : 0.34);
+          if (a < 0.015) continue;
+          const px = lerp(3935, 3410, cp.u);
+          const py = sim.getGroundY(px) - 8 + cp.yOff + Math.sin(t * 1.3 + cp.phase) * 5;
+          const sz = cp.r * (2.6 + cp.u * 1.4);
+          ctx.globalAlpha = a;
+          ctx.drawImage(mistStamp, px - sz * 0.5, py - sz * 0.5, sz, sz * 0.68);
+        }
+        ctx.globalAlpha = 1.0;
+        ctx.restore();
+      }
+
       if (this.oroMist.length === 0 || !mistStamp) return;
       ctx.save();
       for (let i = 0; i < this.oroMist.length; i++) {
