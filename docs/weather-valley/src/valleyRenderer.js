@@ -5,6 +5,81 @@
   const { ArtKit, BackdropRenderer, SceneryRenderer } = global.WeatherValley;
   const { clamp, lerp, hash1 } = ArtKit;
 
+  // 微信 / 手机竖屏 CSS 90° 强制横屏舞台管理器（PC 桌面端恒不触发）
+  const StageViewport = {
+    state: {
+      rawW: window.innerWidth || 1,
+      rawH: window.innerHeight || 1,
+      stageW: window.innerWidth || 1,
+      stageH: window.innerHeight || 1,
+      forceLandscape: false,
+      compactLandscape: false,
+    },
+    detectForceLandscape(rawW, rawH) {
+      if (!(rawH > rawW)) return false;
+      const isCoarse = !!(
+        window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches
+      );
+      const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|MicroMessenger|WeChat|TapTap/i.test(
+        navigator.userAgent || ''
+      );
+      const hasTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+      return isCoarse || (isMobileUA && hasTouch);
+    },
+    sync() {
+      const vv = window.visualViewport;
+      const rawW = Math.max(1, Math.round(vv && vv.width > 0 ? vv.width : window.innerWidth));
+      const rawH = Math.max(1, Math.round(vv && vv.height > 0 ? vv.height : window.innerHeight));
+      const forceLandscape = this.detectForceLandscape(rawW, rawH);
+      const stageW = forceLandscape ? rawH : rawW;
+      const stageH = forceLandscape ? rawW : rawH;
+      const compactLandscape = stageH <= 480 && stageW > stageH;
+
+      this.state.rawW = rawW;
+      this.state.rawH = rawH;
+      this.state.stageW = stageW;
+      this.state.stageH = stageH;
+      this.state.forceLandscape = forceLandscape;
+      this.state.compactLandscape = compactLandscape;
+
+      const docEl = document.documentElement;
+      if (docEl) {
+        docEl.style.setProperty('--raw-w', rawW + 'px');
+        docEl.style.setProperty('--raw-h', rawH + 'px');
+        docEl.style.setProperty('--stage-w', stageW + 'px');
+        docEl.style.setProperty('--stage-h', stageH + 'px');
+      }
+      if (document.body) {
+        document.body.classList.toggle('force-landscape', forceLandscape);
+        document.body.classList.toggle('compact-landscape', compactLandscape);
+      }
+      return this.state;
+    },
+    mapClientToStage(clientX, clientY, el) {
+      const st = this.state;
+      const rect = el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+      if (!st.forceLandscape) {
+        if (rect && rect.width > 0 && rect.height > 0) {
+          return {
+            x: (clientX - rect.left) * (st.stageW / rect.width),
+            y: (clientY - rect.top) * (st.stageH / rect.height),
+          };
+        }
+        return { x: clientX, y: clientY };
+      }
+      if (rect && rect.width > 0 && rect.height > 0) {
+        return {
+          x: (clientY - rect.top) * (st.stageW / rect.height),
+          y: (rect.right - clientX) * (st.stageH / rect.width),
+        };
+      }
+      return {
+        x: clientY,
+        y: st.rawW - clientX,
+      };
+    },
+  };
+
   class ValleyRenderer {
     constructor(canvas, sim, camera, villageLife, ecology, nightAtmos, alpine, journal, eastern, wonders, finale, seasonal, westernOcean) {
       this.canvas = canvas;
@@ -80,12 +155,22 @@
         }
         if (this._safeProbe) {
           const cs = window.getComputedStyle(this._safeProbe);
-          this.safeInsets = {
+          const raw = {
             top: parseFloat(cs.paddingTop) || 0,
             right: parseFloat(cs.paddingRight) || 0,
             bottom: parseFloat(cs.paddingBottom) || 0,
             left: parseFloat(cs.paddingLeft) || 0,
           };
+          if (StageViewport.state.forceLandscape) {
+            this.safeInsets = {
+              top: raw.right,
+              right: raw.bottom,
+              bottom: raw.left,
+              left: raw.top,
+            };
+          } else {
+            this.safeInsets = raw;
+          }
         }
       } catch (e) {
         this.safeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -94,9 +179,9 @@
     }
 
     resize() {
-      const vv = window.visualViewport;
-      this.viewW = vv && vv.width > 0 ? Math.round(vv.width) : window.innerWidth;
-      this.viewH = vv && vv.height > 0 ? Math.round(vv.height) : window.innerHeight;
+      const vp = StageViewport.sync();
+      this.viewW = vp.stageW;
+      this.viewH = vp.stageH;
       this.dpr = this.getOptimalDpr();
       this.measureSafeInsets();
       this.canvas.width = Math.round(this.viewW * this.dpr);
@@ -834,5 +919,6 @@
   }
 
   global.WeatherValley = global.WeatherValley || {};
+  global.WeatherValley.StageViewport = StageViewport;
   global.WeatherValley.ValleyRenderer = ValleyRenderer;
 })(window);

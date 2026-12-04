@@ -3,6 +3,10 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+  --stage-w: 100vw;
+  --stage-h: 100dvh;
+  --raw-w: 100vw;
+  --raw-h: 100dvh;
 }
 
 * {
@@ -1145,4 +1149,276 @@ body.intro-active .gesture-hint {
   .postcard-btn.primary {
     padding: 0 16px;
   }
+}
+
+
+/* ==================== 微信 / 手机竖屏 CSS 90° 强制横屏适配 ==================== */
+body.force-landscape {
+  --safe-top: env(safe-area-inset-right, 0px);
+  --safe-right: env(safe-area-inset-bottom, 0px);
+  --safe-bottom: env(safe-area-inset-left, 0px);
+  --safe-left: env(safe-area-inset-top, 0px);
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-overflow-scrolling: auto;
+}
+
+body.force-landscape #app {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  transform-origin: 0 0;
+  transform: translateX(var(--raw-w)) rotate(90deg);
+}
+
+/* 兼容微信 X5 / iOS WKWebView：旋转舞台内固定浮层改为相对 #app 绝对定位 */
+body.force-landscape .hud-season-pill,
+body.force-landscape .hud-top-right,
+body.force-landscape .gesture-hint,
+body.force-landscape .journal-backdrop,
+body.force-landscape .title-overlay,
+body.force-landscape .skip-intro-btn,
+body.force-landscape .landscape-tip {
+  position: absolute;
+}
+
+body.force-landscape .landscape-tip,
+body.force-landscape #btnZoomIn,
+body.force-landscape #btnZoomOut,
+body.force-landscape .gesture-hint .desktop-only {
+  display: none !important;
+}
+
+/* 覆盖竖屏物理宽度 <= 680px 时触发的窄屏规则，按旋转后的宽幅舞台排布 */
+body.force-landscape .hud-season-pill {
+  top: calc(11px + var(--safe-top));
+  left: calc(92px + var(--safe-left));
+}
+
+body.force-landscape .hud-top-right {
+  top: calc(14px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
+  gap: 4px;
+  padding: 5px 7px;
+}
+
+body.force-landscape .hud-season-pill .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+body.force-landscape .hud-top-right .icon-btn {
+  width: 34px;
+  height: 34px;
+}
+
+body.force-landscape .hud-top-right .icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+body.force-landscape .gesture-hint {
+  max-width: calc(var(--stage-w) - 24px);
+}
+
+body.force-landscape .title-stage {
+  width: min(320px, calc(var(--stage-w) - 44px));
+}
+
+body.force-landscape .journal-sheet {
+  width: min(588px, 100%);
+  max-height: calc(var(--stage-h) - 30px);
+}
+
+body.force-landscape .stamp-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+}
+
+body.force-landscape .stamp-grid.bonus-page {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+/* 强制横屏手机矮屏紧凑布局（逻辑高度 <= 480px，与原生手机横屏完全一致） */
+body.force-landscape.compact-landscape .hud-season-pill {
+  top: calc(8px + var(--safe-top));
+  left: calc(88px + var(--safe-left));
+}
+
+body.force-landscape.compact-landscape .hud-season-pill .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+body.force-landscape.compact-landscape .hud-top-right {
+  top: calc(8px + var(--safe-top));
+  right: calc(10px + var(--safe-right));
+  gap: 2px;
+  padding: 3px 5px;
+}
+
+body.force-landscape.compact-landscape .hud-top-right .icon-btn {
+  width: 29px;
+  height: 29px;
+}
+
+body.force-landscape.compact-landscape .hud-top-right .icon-btn svg {
+  width: 15.5px;
+  height: 15.5px;
+}
+
+body.force-landscape.compact-landscape .hud-sep {
+  height: 14px;
+  margin: 0 1px;
+}
+
+body.force-landscape.compact-landscape .gesture-hint {
+  bottom: calc(10px + var(--safe-bottom));
+  padding: 5px 12px;
+  font-size: 11px;
+  gap: 6px;
+}
+
+body.force-landscape.compact-landscape .title-overlay {
+  padding: calc(14px + var(--safe-top)) calc(20px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(22px + var(--safe-left));
+}
+
+body.force-landscape.compact-landscape .title-emblem {
+  display: none;
+}
+
+body.force-landscape.compact-landscape .title-cn {
+  font-size: 24px;
+  letter-spacing: 0.14em;
+}
+
+body.force-landscape.compact-landscape .title-seal {
+  width: 20px;
+  height: 20px;
+  font-size: 10.5px;
+}
+
+body.force-landscape.compact-landscape .title-rule {
+  width: 154px;
+  margin: 6px 0 4px;
+}
+
+body.force-landscape.compact-landscape .title-en {
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+}
+
+body.force-landscape.compact-landscape .start-menu-list {
+  margin-top: 8px;
+  gap: 0;
+}
+
+body.force-landscape.compact-landscape .menu-item {
+  height: 30px;
+  font-size: 14.5px;
+  min-width: 152px;
+}
+
+body.force-landscape.compact-landscape .menu-item.primary {
+  font-size: 15.5px;
+}
+
+body.force-landscape.compact-landscape .menu-preview-dock {
+  margin-top: 7px;
+  padding-top: 6px;
+}
+
+body.force-landscape.compact-landscape .menu-chip-btn {
+  width: 24px;
+  height: 24px;
+  font-size: 11.5px;
+}
+
+body.force-landscape.compact-landscape .menu-icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+body.force-landscape.compact-landscape .journal-backdrop {
+  padding: calc(8px + var(--safe-top)) calc(14px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(14px + var(--safe-left));
+}
+
+body.force-landscape.compact-landscape .journal-sheet {
+  width: min(700px, 100%);
+  max-height: calc(var(--stage-h) - 16px - var(--safe-top) - var(--safe-bottom));
+  padding: 10px 14px 12px;
+  border-radius: 16px;
+}
+
+body.force-landscape.compact-landscape .journal-header {
+  margin-bottom: 8px;
+}
+
+body.force-landscape.compact-landscape .journal-header .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+body.force-landscape.compact-landscape .journal-dot {
+  width: 7.5px;
+  height: 7.5px;
+}
+
+body.force-landscape.compact-landscape .stamp-grid {
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+
+body.force-landscape.compact-landscape .stamp-grid.bonus-page {
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 440px;
+  margin: 2px auto;
+  gap: 7px;
+}
+
+body.force-landscape.compact-landscape .stamp-slot {
+  padding: 3px;
+  border-radius: 8px;
+}
+
+body.force-landscape.compact-landscape .postcard-modal {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--stage-h) - 16px - var(--safe-top) - var(--safe-bottom));
+  gap: 7px;
+}
+
+body.force-landscape.compact-landscape .postcard-stage {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--stage-h) - 76px - var(--safe-top) - var(--safe-bottom));
+  border-radius: 10px;
+}
+
+body.force-landscape.compact-landscape .postcard-stage canvas,
+body.force-landscape.compact-landscape .postcard-stage img.postcard-save-img {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(var(--stage-h) - 76px - var(--safe-top) - var(--safe-bottom));
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+body.force-landscape.compact-landscape .postcard-mobile-tip {
+  font-size: 11px;
+  margin: -2px 0;
+}
+
+body.force-landscape.compact-landscape .postcard-btn {
+  height: 34px;
+  font-size: 12px;
+  padding: 0 13px;
+}
+
+body.force-landscape.compact-landscape .postcard-btn.primary {
+  padding: 0 16px;
 }

@@ -19,6 +19,7 @@
     WonderJournal,
     IntroSequence,
     ValleyRenderer,
+    StageViewport,
     PostcardExporter,
   } = global.WeatherValley;
 
@@ -86,7 +87,11 @@
 
   const audio = new ValleyAudio();
   const sim = new ValleySim(audio);
-  const camera = new ValleyCamera(sim.w, sim.h, window.innerWidth, window.innerHeight);
+  const initVp = StageViewport ? StageViewport.sync() : { stageW: window.innerWidth, stageH: window.innerHeight, forceLandscape: false };
+  const mapPointer = (clientX, clientY) => (
+    StageViewport ? StageViewport.mapClientToStage(clientX, clientY, canvas) : { x: clientX, y: clientY }
+  );
+  const camera = new ValleyCamera(sim.w, sim.h, initVp.stageW, initVp.stageH);
   const villageLife = new VillageLife(sim);
   const alpine = new AlpineHydrology(sim);
   const ecology = new EcologyChain(sim, villageLife);
@@ -656,7 +661,8 @@
       canvas.setPointerCapture(e.pointerId);
     } catch (err) {}
 
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pt = mapPointer(e.clientX, e.clientY);
+    activePointers.set(e.pointerId, { x: pt.x, y: pt.y });
 
     // 2 根或以上手指同时按住 -> 无缝进入双指捏合缩放 + 双指平移，立刻释放任何单指天气拖拽并清除双击缓存防误劈雷！
     if (activePointers.size >= 2) {
@@ -667,8 +673,8 @@
       return;
     }
 
-    const sx = e.clientX;
-    const sy = e.clientY;
+    const sx = pt.x;
+    const sy = pt.y;
     const wPos = camera.screenToWorld(sx, sy);
     const now = performance.now();
 
@@ -734,8 +740,9 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    const pt = mapPointer(e.clientX, e.clientY);
     if (activePointers.has(e.pointerId)) {
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      activePointers.set(e.pointerId, { x: pt.x, y: pt.y });
     }
 
     // 双指实时捏合缩放 + 同步平移
@@ -764,7 +771,7 @@
 
     if (!input.down) {
       if (!introSequence.isBlockingGameplay() && !journalOpen && !postcardOpen && !handPanMode && !keys.space) {
-        const hoverW = camera.screenToWorld(e.clientX, e.clientY);
+        const hoverW = camera.screenToWorld(pt.x, pt.y);
         const onLm = !sim.hitTestSky(hoverW.x, hoverW.y) && (!!villageLife.hitTestInteractive(hoverW.x, hoverW.y) || !!seasonal.hitTestInteractive(hoverW.x, hoverW.y) || !!alpine.hitTestInteractive(hoverW.x, hoverW.y) || !!climate.hitTestInteractive(hoverW.x, hoverW.y) || !!ecology.hitTestInteractive(hoverW.x, hoverW.y) || !!nightAtmos.hitTestInteractive(hoverW.x, hoverW.y) || !!finale.hitTestLandmark(hoverW.x, hoverW.y) || westernOcean.hitTestOceanActor(hoverW.x, hoverW.y));
         canvas.classList.toggle('landmark-hover', onLm);
       } else {
@@ -773,11 +780,11 @@
       return;
     }
     if (e.pointerId !== input.pointerId) return;
-    input.maxMoveDist = Math.max(input.maxMoveDist, Math.hypot(e.clientX - input.downScreenX, e.clientY - input.downScreenY));
+    input.maxMoveDist = Math.max(input.maxMoveDist, Math.hypot(pt.x - input.downScreenX, pt.y - input.downScreenY));
     const now = performance.now();
     const dtMove = (now - input.lastMoveTime) / 1000;
-    const sx = e.clientX;
-    const sy = e.clientY;
+    const sx = pt.x;
+    const sy = pt.y;
     const dsx = sx - input.lastScreenX;
     const dsy = sy - input.lastScreenY;
 
@@ -845,7 +852,8 @@
       const elapsed = performance.now() - input.downTime;
       const tapMoveLimit = input.isTouch ? 16 : 11;
       if (input.mode === 'wind' && input.maxMoveDist < tapMoveLimit && elapsed < 380) {
-        const tapW = camera.screenToWorld(e.clientX, e.clientY);
+        const tapPt = mapPointer(e.clientX, e.clientY);
+        const tapW = camera.screenToWorld(tapPt.x, tapPt.y);
         const tryDirectActors = (wx, wy) => (
           villageLife.handleTap(wx, wy) ||
           seasonal.handleTap(wx, wy) ||
@@ -894,17 +902,18 @@
       if (camera.cinematicMode) setCinemaTour(false);
       camera.stopInertia();
 
+      const wheelPt = mapPointer(e.clientX, e.clientY);
       if (e.ctrlKey) {
         // 笔记本触控板双指捏合（Chrome/Edge/Safari 均以 ctrlKey wheel 上报） -> 丝滑无级缩放
         const factor = Math.exp(-e.deltaY * 0.0085);
-        camera.zoomAtScreenPoint(e.clientX, e.clientY, factor);
+        camera.zoomAtScreenPoint(wheelPt.x, wheelPt.y, factor);
       } else if (Math.abs(e.deltaX) > 1.5) {
         // 触控板双指横向/斜向滑动 -> 原生般丝滑漫游 4200px 长卷！
         camera.panByScreenDelta(-e.deltaX, -e.deltaY);
       } else {
         // 标准鼠标滚轮垂直滚动 -> 光标中心丝滑缩放
         const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-        camera.zoomAtScreenPoint(e.clientX, e.clientY, factor);
+        camera.zoomAtScreenPoint(wheelPt.x, wheelPt.y, factor);
       }
     },
     { passive: false }
@@ -918,11 +927,11 @@
   });
 
   btnZoomIn.addEventListener('click', () => {
-    camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1.22);
+    camera.zoomAtScreenPoint(camera.viewW * 0.5, camera.viewH * 0.5, 1.22);
   });
 
   btnZoomOut.addEventListener('click', () => {
-    camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1 / 1.22);
+    camera.zoomAtScreenPoint(camera.viewW * 0.5, camera.viewH * 0.5, 1 / 1.22);
   });
 
   btnCamReset.addEventListener('click', () => {
@@ -1049,9 +1058,9 @@
     } else if (e.key === 'h' || e.key === 'H') {
       btnHandMode.click();
     } else if (e.key === '+' || e.key === '=') {
-      camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1.18);
+      camera.zoomAtScreenPoint(camera.viewW * 0.5, camera.viewH * 0.5, 1.18);
     } else if (e.key === '-' || e.key === '_') {
-      camera.zoomAtScreenPoint(window.innerWidth * 0.5, window.innerHeight * 0.5, 1 / 1.18);
+      camera.zoomAtScreenPoint(camera.viewW * 0.5, camera.viewH * 0.5, 1 / 1.18);
     } else if (e.key === '0') {
       camera.resetView(false);
     } else if (e.key === '1') {
@@ -1087,16 +1096,18 @@
     }
   });
 
-  let lastIsLandscape = window.innerWidth >= window.innerHeight;
+  let lastStageAspect = initVp.stageW / Math.max(1, initVp.stageH);
+  let lastForceLandscape = !!initVp.forceLandscape;
   let orientTimer = null;
   function handleViewportChange(isOrientationEvent = false) {
     renderer.resize();
-    const curW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
-    const curH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    const nowLandscape = curW >= curH;
-    const flipped = nowLandscape !== lastIsLandscape;
-    lastIsLandscape = nowLandscape;
-    if ((flipped || isOrientationEvent) && !camera.cinematicMode) {
+    const vp = StageViewport ? StageViewport.state : { stageW: window.innerWidth, stageH: window.innerHeight, forceLandscape: false };
+    const aspectNow = vp.stageW / Math.max(1, vp.stageH);
+    const aspectChanged = Math.abs(aspectNow - lastStageAspect) > 0.18;
+    const modeFlipped = !!vp.forceLandscape !== lastForceLandscape;
+    lastStageAspect = aspectNow;
+    lastForceLandscape = !!vp.forceLandscape;
+    if ((aspectChanged || modeFlipped || isOrientationEvent) && !camera.cinematicMode) {
       if (orientTimer) clearTimeout(orientTimer);
       orientTimer = setTimeout(() => {
         renderer.resize();
@@ -1109,7 +1120,7 @@
   window.addEventListener('resize', () => handleViewportChange(false));
   window.addEventListener('orientationchange', () => handleViewportChange(true));
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', () => renderer.resize());
+    window.visualViewport.addEventListener('resize', () => handleViewportChange(false));
   }
   window.addEventListener('pagehide', () => {
     saveWorldState();
