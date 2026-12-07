@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 32,
+  "catalogVersion": 33,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-07",
   "projects": [
     {
       "id": "galaxy",
@@ -1123,6 +1123,52 @@
         "radius": 1.8
       },
       "lastUpdated": "2026-12-04"
+    },
+    {
+      "id": "ink-lab",
+      "name": "赤沙悬墨",
+      "kind": "interactive-web",
+      "category": "game",
+      "status": "published",
+      "summary": "在赤砂与水墨交织的荒野里游历、探路和交锋，循着传闻与遗迹发现悬墨世界的故事。",
+      "tags": [
+        "水墨武侠",
+        "荒野探索",
+        "动作游戏"
+      ],
+      "techStack": [
+        "HTML5 Canvas 2D",
+        "JavaScript",
+        "Web Audio API"
+      ],
+      "primaryUrl": "https://yixuanqi.github.io/PhotoGallery/ink-lab/",
+      "primaryAction": "进入赤沙",
+      "repositoryUrl": "https://github.com/yixuanqi/PhotoGallery",
+      "sourcePath": "docs/ink-lab/index.html",
+      "sortOrder": 22,
+      "galaxy": {
+        "icon": "✦",
+        "category": "online",
+        "description": "在赤砂与水墨交织的荒野里游历、探路和交锋，循着传闻与遗迹发现悬墨世界的故事。",
+        "note": "当前体验为 v0.9 Step 23。",
+        "linkText": "↗ 进入赤沙悬墨",
+        "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/ink-lab",
+        "palette": [
+          "#9D4631",
+          "#DDB58F",
+          "#30262A"
+        ],
+        "atmo": "#EA9D76",
+        "ring": "#C89165",
+        "style": "dunes",
+        "position": [
+          -49,
+          2.6,
+          -22
+        ],
+        "radius": 1.85
+      },
+      "lastUpdated": "2026-12-07"
     }
   ]
 }
