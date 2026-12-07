@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>赤沙悬墨 v0.9 · 3/4 俯视角荒野基底</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+      background: #171310;
+      font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+    }
+    #stage-canvas { display: block; width: 100%; height: 100%; cursor: default; }
+
+    /* 左上极简半透水墨主角状态 */
+    #hero-hud {
+      position: fixed; top: 14px; left: 18px; z-index: 12;
+      width: 248px; padding: 8px 12px; border-radius: 7px;
+      background: rgba(20, 15, 11, 0.72);
+      border: 1px solid rgba(216, 162, 74, 0.42);
+      color: #f4e4c4; pointer-events: none;
+    }
+    .hud-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 5px; }
+    .hud-name { font-size: 13.5px; font-weight: 700; letter-spacing: 0.12em; color: #f6dfad; }
+    .hud-sub { font-size: 11px; color: #d8c096; letter-spacing: 0.05em; }
+    .bar-track {
+      position: relative; height: 7px; border-radius: 3px; overflow: hidden;
+      background: rgba(255, 244, 218, 0.12); border: 1px solid rgba(230, 184, 92, 0.34);
+    }
+    .hp-lag {
+      position: absolute; inset: 0 auto 0 0; width: 100%;
+      background: linear-gradient(90deg, #e7c87d, #fff4cc);
+      pointer-events: none;
+    }
+    .hp-fill {
+      position: relative; z-index: 1; height: 100%; width: 100%;
+      background: linear-gradient(90deg, #8b1e16, #d93829);
+    }
+    .pos-track { margin-top: 4px; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255, 244, 218, 0.08); }
+    .pos-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #c89134, #fff0a6); transition: width 0.06s linear; }
+
+    .hud-foot { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: #e2b86d; }
+
+    /* 顶部中央 Boss 血条（仅惊醒裴骁后平滑浮现） */
+    #boss-hud {
+      position: fixed; top: 14px; left: 50%; transform: translate(-50%, -14px); z-index: 12;
+      width: min(460px, calc(100vw - 560px)); min-width: 260px;
+      padding: 8px 14px; border-radius: 7px;
+      background: rgba(22, 15, 11, 0.80);
+      border: 1.2px solid rgba(208, 92, 62, 0.55);
+      color: #f4e4c4; pointer-events: none;
+      opacity: 0; transition: opacity 0.35s, transform 0.35s;
+    }
+    #boss-hud.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    #duel-banner {
+      position: fixed; top: 34%; left: 50%; transform: translate(-50%, -8px); z-index: 16;
+      padding: 12px 34px; border-radius: 6px;
+      background: rgba(20, 15, 11, 0.88);
+      border-top: 2px solid #d8a24a; border-bottom: 2px solid #d8a24a;
+      color: #f6dfad; font-size: 22px; font-weight: 700; letter-spacing: 0.24em; text-indent: 0.24em;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+    }
+    #duel-banner.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    /* 极简底部水墨残笺阅读栏（观悬赏榜/拾敌兵遗物时柔和浮现，远离或开战即隐） */
+    #lore-scroll {
+      position: fixed; left: 50%; bottom: 56px; transform: translate(-50%, 10px); z-index: 14;
+      width: min(560px, calc(100vw - 44px));
+      padding: 12px 20px; border-radius: 6px;
+      background: rgba(20, 15, 11, 0.86);
+      border-top: 1.5px solid rgba(216, 162, 74, 0.72);
+      border-bottom: 1.5px solid rgba(216, 162, 74, 0.72);
+      color: #f3e4c5; pointer-events: none;
+      opacity: 0; transition: opacity 0.28s, transform 0.28s;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    }
+    #lore-scroll.visible { opacity: 1; transform: translate(-50%, 0); }
+    .lore-title { font-size: 13.5px; font-weight: 700; letter-spacing: 0.18em; color: #f2cc7c; margin-bottom: 8px; }
+    .lore-body { font-size: 13px; line-height: 1.82; color: #ebd9b6; letter-spacing: 0.05em; display: flex; flex-direction: column; gap: 6px; }
+
+    /* 右上默认收起的精简调试台 */
+    #review-panel {
+      position: fixed; top: 14px; right: 16px; z-index: 15;
+      width: 238px; border-radius: 8px; overflow: hidden;
+      background: rgba(22, 16, 12, 0.82);
+      border: 1px solid rgba(216, 162, 74, 0.45);
+      color: #f4e4c4; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    }
+    #review-panel.collapsed { width: auto; }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 11px; border-bottom: 1px solid rgba(216, 162, 74, 0.22);
+      font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #f2cc7c;
+    }
+    #review-panel.collapsed .panel-head { border-bottom: none; }
+    #review-panel.collapsed .panel-title { display: none; }
+    #btn-panel-toggle {
+      background: transparent; border: 1px solid rgba(235, 216, 176, 0.35);
+      color: #f4e4c4; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 11px;
+    }
+    #review-panel.collapsed .panel-body { display: none; }
+    .panel-body { padding: 9px 11px 10px; display: flex; flex-direction: column; gap: 8px; }
+    .ctrl-group label { display: block; font-size: 11px; color: #cbb38a; margin-bottom: 4px; }
+    .btn-row { display: flex; gap: 5px; flex-wrap: wrap; }
+    .chip {
+      flex: 1 1 auto; padding: 4px 6px; border-radius: 5px; cursor: pointer;
+      background: rgba(235, 216, 176, 0.10); color: #efe0be;
+      border: 1px solid rgba(216, 162, 74, 0.28); font-family: inherit; font-size: 11.5px;
+    }
+    .chip:hover { background: rgba(235, 216, 176, 0.22); }
+    .chip.active { background: #9c2b22; border-color: #f2cc7c; color: #fff5d6; font-weight: 700; }
+    .chip.action-chip { border-color: rgba(230, 184, 92, 0.55); color: #ffe5a3; }
+    #fps-tag { font-size: 11px; color: #b9a482; text-align: right; }
+
+    #controls-bar {
+      position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 10;
+      display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+      padding: 5px 14px; border-radius: 999px;
+      background: rgba(20, 15, 11, 0.72);
+      border: 1px solid rgba(216, 162, 74, 0.32);
+      color: #ebd8b0; font-size: 11.5px;
+      max-width: calc(100vw - 24px);
+    }
+    #controls-bar kbd {
+      padding: 1px 5px; border-radius: 4px;
+      background: rgba(235, 216, 176, 0.15); border: 1px solid rgba(235, 216, 176, 0.32);
+      font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #fff2cf;
+    }
+
+    /* 顶部一行短存记提示（与血条/残笺/调试台零遮挡） */
+    #save-toast {
+      position: fixed; top: 18px; left: 50%; transform: translate(-50%, -8px); z-index: 18;
+      padding: 6px 18px; border-radius: 999px;
+      background: rgba(20, 15, 11, 0.86);
+      border: 1px solid rgba(216, 162, 74, 0.65);
+      color: #f6e1b2; font-size: 12.5px; letter-spacing: 0.12em;
+      white-space: nowrap; pointer-events: none;
+      opacity: 0; transition: opacity 0.24s, transform 0.24s;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+    }
+    #save-toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    /* 极简键盘可操作水墨续档/覆盖确认浮层（无弹窗感，保留背景画卷） */
+    #memory-modal {
+      position: fixed; inset: 0; z-index: 25;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(14, 10, 8, 0.48);
+    }
+    #memory-modal.visible { display: flex; }
+    .memory-card {
+      width: min(440px, calc(100vw - 40px));
+      padding: 20px 24px 16px; border-radius: 7px;
+      background: rgba(20, 15, 11, 0.92);
+      border-top: 2px solid #d8a24a; border-bottom: 2px solid #d8a24a;
+      color: #f4e4c4; text-align: center;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
+    }
+    .memory-title {
+      font-size: 18px; font-weight: 700; letter-spacing: 0.22em; text-indent: 0.22em;
+      color: #f6dfad; margin-bottom: 8px;
+    }
+    .memory-desc {
+      font-size: 12.5px; line-height: 1.7; color: #dcc59b;
+      margin-bottom: 14px; letter-spacing: 0.04em;
+    }
+    .memory-options {
+      display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;
+    }
+    .memory-opt {
+      width: 100%; padding: 8px 14px; border-radius: 5px; cursor: pointer;
+      background: rgba(235, 216, 176, 0.08);
+      border: 1px solid rgba(216, 162, 74, 0.34);
+      color: #efe0be; font-family: inherit; font-size: 14px; letter-spacing: 0.14em;
+    }
+    .memory-opt:hover { background: rgba(235, 216, 176, 0.18); }
+    .memory-opt.selected {
+      background: #9c2b22; border-color: #f2cc7c; color: #fff6da; font-weight: 700;
+    }
+    .memory-hint { font-size: 11px; color: #b89f78; letter-spacing: 0.06em; }
+  </style>
+</head>
+<body>
+  <canvas id="stage-canvas"></canvas>
+
+  <header id="hero-hud">
+    <div class="hud-row">
+      <span class="hud-name">无名捉钱客</span>
+      <span class="hud-sub" id="zone-tag">西口篝火 · 暮沙残阳</span>
+    </div>
+    <div class="bar-track"><div class="hp-lag" id="hero-hp-lag"></div><div class="hp-fill" id="hero-hp-fill"></div></div>
+    <div class="pos-track"><div class="pos-fill" id="hero-pos-fill"></div></div>
+    <div class="hud-foot">
+      <span id="hero-gourd">酒葫芦 ×2</span>
+      <span>Q 饮酒</span>
+    </div>
+  </header>
+
+  <section id="boss-hud">
+    <div class="hud-row">
+      <span class="hud-name" id="boss-name-label">镇抚司悍将 · 裴骁</span>
+      <span class="hud-sub" id="enemy-state-tag">镇关悍将</span>
+    </div>
+    <div class="bar-track"><div class="hp-lag" id="enemy-hp-lag"></div><div class="hp-fill" id="enemy-hp-fill"></div></div>
+    <div class="pos-track"><div class="pos-fill" id="enemy-pos-fill"></div></div>
+  </section>
+
+  <div id="duel-banner"></div>
+  <div id="save-toast" role="status" aria-live="polite"></div>
+  <div id="memory-modal" role="dialog" aria-modal="true">
+    <div class="memory-card">
+      <div class="memory-title" id="memory-title">江湖留记</div>
+      <div class="memory-desc" id="memory-desc"></div>
+      <div class="memory-options" id="memory-options"></div>
+      <div class="memory-hint" id="memory-hint">W/S 或 ↑/↓ 选择 · Enter / E 确认</div>
+    </div>
+  </div>
+  <section id="lore-scroll">
+    <div class="lore-title" id="lore-title"></div>
+    <div class="lore-body" id="lore-body"></div>
+  </section>
+
+  <aside id="review-panel" class="collapsed">
+    <div class="panel-head">
+      <span class="panel-title">3/4 俯视角荒野调试台</span>
+      <button type="button" id="btn-panel-toggle">切片调试台</button>
+    </div>
+    <div class="panel-body">
+      <div class="ctrl-group">
+        <label>天色时辰（亦可在篝火按 E 流转）</label>
+        <div class="btn-row">
+          <button type="button" class="chip active" data-tod="dusk">暮沙残阳</button>
+          <button type="button" class="chip" data-tod="wind">苍昼朔风</button>
+          <button type="button" class="chip" data-tod="night">血月孤夜</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label>快速传送路段</label>
+        <div class="btn-row">
+          <button type="button" class="chip action-chip" data-warp="260">篝火</button>
+          <button type="button" class="chip action-chip" data-warp="680">茶棚</button>
+          <button type="button" class="chip action-chip" data-warp="840">哨刀手</button>
+          <button type="button" class="chip action-chip" data-warp="1180">长矛卒</button>
+          <button type="button" class="chip action-chip" data-warp="1360">弓手</button>
+          <button type="button" class="chip action-chip" data-warp="1760">裴骁</button>
+        </div>
+        <div class="btn-row" style="margin-top:4px;">
+          <button type="button" class="chip" data-region-warp="0,-1">北碑林</button>
+          <button type="button" class="chip" data-region-warp="0,1">古河床</button>
+          <button type="button" class="chip" data-region-warp="-1,0">西沙口</button>
+          <button type="button" class="chip" data-region-warp="1,0">东烽道</button>
+          <button type="button" class="chip" data-region-warp="0,2">枯河暗渠</button>
+          <button type="button" class="chip" data-region-warp="1,2">赤苇水闸</button>
+          <button type="button" class="chip" data-region-warp="0,-2">霜骨绝壁</button>
+          <button type="button" class="chip" data-region-warp="1,-2">绝壁剑冢</button>
+          <button type="button" class="chip" data-region-warp="2,0">焚粮荒营</button>
+          <button type="button" class="chip" data-region-warp="3,0">铁闸关</button>
+          <button type="button" class="chip" data-region-warp="4,0">凉州总坛</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label>敌兵 AI</label>
+        <div class="btn-row">
+          <button type="button" class="chip active" data-aimode="duel">实战博弈</button>
+          <button type="button" class="chip" data-aimode="parry_drill">弹反专练</button>
+          <button type="button" class="chip" data-aimode="passive">静止观景</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label>检验与流速</label>
+        <div class="btn-row">
+          <button type="button" class="chip active" data-style="ink">纯水墨</button>
+          <button type="button" class="chip" data-style="skeleton">骨骼</button>
+          <button type="button" class="chip" data-style="silhouette">剪影</button>
+        </div>
+        <div class="btn-row" style="margin-top:4px;">
+          <button type="button" class="chip active" data-speed="1.0">1.0x</button>
+          <button type="button" class="chip" data-speed="0.3">0.3x 慢放</button>
+          <button type="button" class="chip" data-speed="pause">暂停</button>
+        </div>
+        <div class="btn-row" style="margin-top:4px;">
+          <button type="button" class="chip" data-zoom="0.78">远景</button>
+          <button type="button" class="chip active" data-zoom="0.90">标准视野</button>
+          <button type="button" class="chip" data-zoom="1.08">近景</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <div class="btn-row">
+          <button type="button" class="chip action-chip" id="btn-reset-duel">重行古道 (R)</button>
+          <button type="button" class="chip" id="btn-mute">音效：开</button>
+        </div>
+        <div class="btn-row" style="margin-top:4px;">
+          <button type="button" class="chip" id="btn-load-memory">续读存记</button>
+          <button type="button" class="chip" id="btn-clear-memory">清空存记</button>
+        </div>
+      </div>
+      <div id="fps-tag">60 FPS</div>
+    </div>
+  </aside>
+
+  <div id="controls-bar">
+    <span><kbd>WASD</kbd> 游历 / 潜行</span>
+    <span><kbd>Shift</kbd> 疾跑</span>
+    <span><kbd>Space</kbd> 轻功见影</span>
+    <span><kbd>J / 长按</kbd> 连斩 · 崩山斩</span>
+    <span><kbd>L / F</kbd> 架刀 · 弹反</span>
+    <span><kbd>K→松开</kbd> 居合一闪</span>
+    <span><kbd>C</kbd> 抛石引敌</span>
+    <span><kbd>E</kbd> 交互 / 暗袭 / 篝火 / 处决</span>
+    <span><kbd>Q</kbd> 饮酒</span>
+    <span><kbd>Tab</kbd> 舆图</span>
+    <span><kbd>滚轮</kbd> 远近视角</span>
+    <span><kbd>R</kbd> 重开</span>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
