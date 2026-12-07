@@ -192,7 +192,7 @@
         this._tone(130.81, 1.8, "sine", 0.12 * s, 0.08);
         setTimeout(() => this._tone(392.0, 1.4, "sine", 0.065 * s, 0.06), 180);
       } else if (key === "04") {
-        // 掐丝珐琅凤凰：琉璃竖琴清亮和声
+        // 青紫工笔鸣蛇：古磐清越双响与微风余韵
         const notes = [523.25, 659.25, 783.99, 1046.5];
         const idx = Math.floor(Math.random() * 2);
         this._tone(notes[idx], 1.1, "sine", 0.08 * s, 0.01);

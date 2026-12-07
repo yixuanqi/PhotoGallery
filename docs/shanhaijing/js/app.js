@@ -1,9 +1,10 @@
-// 《山海经 · 十二境》同骨异皮跨风格交互主控 v5
+// 《山海经 · 十二境》v7.0 展陈级极简交互主控
 (function () {
   "use strict";
 
   const DATA = window.SHANHAI_DATA_12;
-  if (!DATA || !DATA.beasts) return;
+  const TYPO = window.ShanhaiTypography;
+  if (!DATA || !DATA.beasts || !TYPO) return;
 
   const BEASTS = DATA.beasts;
   const audio = new window.ShanhaiAudio12();
@@ -16,24 +17,21 @@
   const track = document.getElementById("scroll-track");
   const rulerStops = document.getElementById("ruler-stops");
   const rulerFill = document.getElementById("ruler-fill");
-  const topSubtitle = document.getElementById("top-subtitle");
-  const activeStyleText = document.getElementById("active-style-text");
-  const counterText = document.getElementById("counter-text");
+  const btnHome = document.getElementById("btn-home");
+  const btnMapJump = document.getElementById("btn-map-jump");
   const btnAudio = document.getElementById("btn-audio");
-  const audioLabel = document.getElementById("audio-label");
-  const toastEl = document.getElementById("toast");
 
   const modal = document.getElementById("hotspot-modal");
-  const modalRegion = document.getElementById("modal-region");
   const modalTitle = document.getElementById("modal-title");
   const modalQuote = document.getElementById("modal-quote");
   const modalDetail = document.getElementById("modal-detail");
   const modalStepIndex = document.getElementById("modal-step-index");
 
+  btnHome.innerHTML = TYPO.renderBrandWordmarkSVG();
+
   const state = {
-    chapterIndex: 0, // 0=总览, 1..12=十二异兽
+    chapterIndex: 0,
     stages: {},
-    unlockedFinal: new Set(),
     readHotspots: new Set(),
     stageControllers: {},
     panelNodes: {},
@@ -41,31 +39,20 @@
     modalHotspotIdx: 0
   };
 
-  let toastTimer = null;
-  function showToast(msg, ms) {
-    toastEl.textContent = msg;
-    toastEl.classList.add("is-show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove("is-show"), ms || 2400);
-  }
-
-  function updateCounter() {
-    counterText.textContent = "觉醒 " + state.unlockedFinal.size + "/12 · 考据 " + state.readHotspots.size + "/48";
-  }
-
   function applyThemeSkin(chapterIdx) {
     const root = document.documentElement;
+    btnMapJump.classList.toggle("is-hidden", chapterIdx === 0);
+
     if (chapterIdx === 0) {
       document.body.dataset.skin = "map";
-      const defaults = {
-        "--bg": "#F3EDE0", "--bg-alt": "#E9E0CE", "--card-bg": "#FAF6EE", "--card-border": "#D4C8B4",
-        "--ink": "#1F1E1C", "--ink-sub": "#5E5A52", "--ink-mute": "#8E877B",
-        "--accent": "#2F5D62", "--accent2": "#B83B2A", "--radius": "12px", "--border-w": "1.5px"
-      };
-      Object.keys(defaults).forEach((k) => root.style.setProperty(k, defaults[k]));
-      topSubtitle.textContent = "卷首 · 沉浸山海大观";
-      activeStyleText.textContent = "卷首 · 沉浸山海";
-      fx.setSkin("map", "#2F5D62", "#B83B2A");
+      root.style.setProperty("--bg", "#FAF8F2");
+      root.style.setProperty("--bg-alt", "#F0ECE0");
+      root.style.setProperty("--ink", "#111111");
+      root.style.setProperty("--ink-sub", "#444440");
+      root.style.setProperty("--rule", "#D4CFC2");
+      root.style.setProperty("--accent", "#D6281E");
+      root.style.setProperty("--accent2", "#111111");
+      fx.setSkin("map", "#D6281E");
       if (audio.enabled) audio.setRegion("map");
       return;
     }
@@ -75,37 +62,29 @@
     document.body.dataset.skin = sk.id;
     root.style.setProperty("--bg", sk.bg);
     root.style.setProperty("--bg-alt", sk.bgAlt);
-    root.style.setProperty("--card-bg", sk.cardBg);
-    root.style.setProperty("--card-border", sk.cardBorder);
     root.style.setProperty("--ink", sk.ink);
     root.style.setProperty("--ink-sub", sk.inkSub);
-    root.style.setProperty("--ink-mute", sk.inkMute);
+    root.style.setProperty("--rule", sk.rule);
     root.style.setProperty("--accent", sk.accent);
     root.style.setProperty("--accent2", sk.accent2);
-    root.style.setProperty("--radius", sk.radius + "px");
-    root.style.setProperty("--border-w", sk.borderWidth + "px");
-
-    topSubtitle.textContent = b.numZh + " · " + b.name + " · " + b.region;
-    activeStyleText.textContent = b.styleGroup + " · " + b.styleName;
-    fx.setSkin(sk.id, sk.accent, sk.accent2);
+    fx.setSkin(sk.id, sk.accent);
     if (audio.enabled) audio.setRegion(b.id);
   }
 
   function updateRuler(idx) {
-    const stops = rulerStops.querySelectorAll(".ruler-stop");
-    stops.forEach((el, i) => el.classList.toggle("is-active", i === idx));
+    rulerStops.querySelectorAll(".ruler-stop").forEach((el, i) => {
+      el.classList.toggle("is-active", i === idx);
+    });
     rulerFill.style.width = ((idx / BEASTS.length) * 100) + "%";
   }
 
   function goToChapter(idx) {
     const clamped = Math.max(0, Math.min(BEASTS.length, idx));
-    if (clamped !== state.chapterIndex && audio.enabled) {
-      audio.playScrollTurn();
-    }
+    if (clamped !== state.chapterIndex && audio.enabled) audio.playScrollTurn();
     viewport.scrollTo({ left: clamped * window.innerWidth, behavior: "smooth" });
   }
 
-  // ==================== 1. 构建全屏沉浸式泼墨山海图（100vw×100vh 无框满铺 + 零截断） ====================
+  // ==================== 1. 卷首：纯净全屏泼墨山海图 ====================
   let mapCanvasEl = null;
   let mapTargetPX = 0, mapTargetPY = 0, mapCurPX = 0, mapCurPY = 0;
 
@@ -113,21 +92,14 @@
     if (!mapCanvasEl) return;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const imgW = 1624;
-    const imgH = 946;
-    // 略加 1.016 倍微冗余保证轻微视差晃动时四周永不露白边
-    const scale = Math.max(vw / imgW, vh / imgH) * 1.016;
+    const imgW = 1624, imgH = 946;
+    const scale = Math.max(vw / imgW, vh / imgH) * 1.014;
     const drawW = imgW * scale;
     const drawH = imgH * scale;
-    const left = (vw - drawW) * 0.5;
-    // 顶部保留 42% 的裁剪权重：1920x879 宽屏下主峰顶点依然稳居顶栏下方，零截断！
-    const overflowY = Math.max(0, drawH - vh);
-    const top = -overflowY * 0.42;
-
     mapCanvasEl.style.width = drawW + "px";
     mapCanvasEl.style.height = drawH + "px";
-    mapCanvasEl.style.left = left + "px";
-    mapCanvasEl.style.top = top + "px";
+    mapCanvasEl.style.left = ((vw - drawW) * 0.5) + "px";
+    mapCanvasEl.style.top = (-Math.max(0, drawH - vh) * 0.42) + "px";
   }
 
   function buildMapPanel() {
@@ -144,112 +116,63 @@
 
     const img = document.createElement("img");
     img.className = "immersive-map-img";
-    img.alt = "山海经泼墨山海图";
+    img.alt = "山海图";
     img.src = window.SHANHAI_MAP_BG || "assets/shanhai_map_bg.jpg";
     mapCanvas.appendChild(img);
 
-    // 柔和谷间流动云岚
-    const mist = document.createElement("div");
-    mist.className = "immersive-mist-layer";
-    mist.innerHTML = '<div class="imm-mist m1"></div><div class="imm-mist m2"></div><div class="imm-mist m3"></div>';
-    mapCanvas.appendChild(mist);
-
-    // 12 枚双圈古墨微缩圆形 Icon（像素锁定在 mapCanvas 内部）
     const beastsLayer = document.createElement("div");
     beastsLayer.className = "map-beasts-layer";
-    const spotItems = [];
 
     BEASTS.forEach((b, idx) => {
       const sk = b.skin;
       const artArr = (window.SHANHAI_ART_12 && window.SHANHAI_ART_12[b.id]) || null;
-      const hasArt = !!(artArr && artArr[3]);
+      const thumbSrc = (artArr && artArr[3]) ? artArr[3] : ("assets/" + b.id + "_stage3.png");
 
       const spot = document.createElement("button");
       spot.type = "button";
-      const tipSide = b.mapXPct > 66 ? " tip-left" : "";
-      spot.className = "map-beast-spot" + tipSide;
+      spot.className = "map-beast-spot" + (b.mapXPct > 66 ? " tip-left" : "");
       spot.style.left = b.mapXPct + "%";
       spot.style.top = b.mapYPct + "%";
       spot.style.setProperty("--spot-accent", sk.accent);
-      spot.style.setProperty("--spot-accent2", sk.accent2);
-      spot.style.setProperty("--spot-card-bg", sk.cardBg);
       spot.style.setProperty("--spot-bg", sk.bg);
       spot.style.setProperty("--spot-ink", sk.ink);
 
-      const orbInner = hasArt
-        ? '<span class="map-icon-avatar-wrap"><img class="map-icon-avatar' + (b.id === "08" ? " is-pixel" : "") + '" src="' + artArr[3] + '" alt="' + b.name + '" /></span>'
-        : '<span class="map-icon-char">' + b.numZh + '</span>';
-
-      const cardThumb = hasArt
-        ? '<img class="' + (b.id === "08" ? "is-pixel" : "") + '" src="' + artArr[3] + '" alt="' + b.name + '" />'
-        : '<span>' + b.numZh + '</span>';
-
       spot.innerHTML =
-        '<span class="map-icon-orb" style="animation-delay:' + ((idx * 0.27) % 2.4).toFixed(2) + 's">' + orbInner + '</span>' +
-        '<span class="map-icon-caption"><span class="map-icon-num">' + b.id + '</span>' + b.name + '</span>' +
+        '<span class="map-icon-orb">' +
+          '<span class="map-icon-avatar-wrap">' +
+            '<img class="map-icon-avatar' + (b.id === "08" ? " is-pixel" : "") + '" src="' + thumbSrc + '" alt="' + b.name + '" />' +
+          '</span>' +
+        '</span>' +
+        '<span class="map-icon-caption">' + b.name + '</span>' +
         '<div class="map-hover-card">' +
-          '<div class="mhc-thumb">' + cardThumb + '</div>' +
-          '<div class="mhc-body">' +
-            '<div class="mhc-top"><span class="mhc-name">' + b.numZh + ' · ' + b.name + '</span><span class="mhc-group">' + b.styleGroup + '</span></div>' +
-            '<div class="mhc-style">' + b.styleName + '</div>' +
+          '<div class="mhc-thumb"><img class="' + (b.id === "08" ? "is-pixel" : "") + '" src="' + thumbSrc + '" alt="' + b.name + '" /></div>' +
+          '<div>' +
+            '<div class="mhc-name">' + b.name + '</div>' +
             '<div class="mhc-region">' + b.region + '</div>' +
-            '<div class="mhc-cta">点击展卷探秘 →</div>' +
           '</div>' +
         '</div>';
 
       spot.addEventListener("click", () => goToChapter(idx + 1));
       beastsLayer.appendChild(spot);
-      spotItems.push({ el: spot, group: b.styleGroup });
     });
 
     mapCanvas.appendChild(beastsLayer);
     scene.appendChild(mapCanvas);
 
-    // 左上角竖排小朱砂印章（飘于题款下方留白处）
-    const seal = document.createElement("div");
-    seal.className = "map-seal-vert";
-    seal.innerHTML = "山<br>海<br>图";
-    scene.appendChild(seal);
-
-    // 右上角停靠在顶栏下方的轻透筛选浮条
-    const toolbar = document.createElement("div");
-    toolbar.className = "map-toolbar";
-    const groups = ["全部"].concat(DATA.styleGroups);
-    groups.forEach((grp, gi) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "filter-tab" + (gi === 0 ? " is-active" : "");
-      btn.textContent = grp;
-      btn.addEventListener("click", () => {
-        toolbar.querySelectorAll(".filter-tab").forEach((b) => b.classList.remove("is-active"));
-        btn.classList.add("is-active");
-        spotItems.forEach((item) => {
-          const match = (gi === 0) || (item.group === grp);
-          item.el.classList.toggle("is-dim", !match);
-        });
-      });
-      toolbar.appendChild(btn);
-    });
-    scene.appendChild(toolbar);
-
-    // 极轻的沉浸微视差（±7px，丝滑阻尼，不眩晕）
     scene.addEventListener("mousemove", (e) => {
-      const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-      const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
-      mapTargetPX = -nx * 7;
-      mapTargetPY = -ny * 4;
+      mapTargetPX = -(e.clientX / Math.max(1, window.innerWidth) - 0.5) * 12;
+      mapTargetPY = -(e.clientY / Math.max(1, window.innerHeight) - 0.5) * 7;
     });
-    scene.addEventListener("mouseleave", () => {
-      mapTargetPX = 0;
-      mapTargetPY = 0;
-    });
+    scene.addEventListener("mouseleave", () => { mapTargetPX = 0; mapTargetPY = 0; });
 
     sec.appendChild(scene);
     track.appendChild(sec);
     layoutImmersiveMap();
   }
 
-// ==================== 2. 构建 12 只异兽同骨异皮独立卷 ====================
+  // ==================== 2. 十二卷无框展陈页 ====================
+  const STEP_LABELS = ["启形", "渐长", "化全", "复影"];
+
   function renderBeastStage(beastId, newStage, triggerFx) {
     const b = BEASTS.find((x) => x.id === beastId);
     const ui = state.panelNodes[beastId];
@@ -261,24 +184,15 @@
     const st = b.stages[stIdx];
 
     ctrl.setStage(stIdx);
-    ui.badge.textContent = st.label;
-    ui.title.textContent = st.title;
+    ui.stageSub.textContent = st.title;
     ui.desc.textContent = st.desc;
-    ui.cta.textContent = st.cta;
-    ui.progressFill.style.width = st.progress + "%";
-    ui.progressPct.textContent = st.progress + "%";
-
-    ui.pills.forEach((p, idx) => p.classList.toggle("is-active", stIdx === idx + 1));
+    ui.advance.textContent = STEP_LABELS[stIdx];
+    ui.tabs.forEach((btn, i) => btn.classList.toggle("is-active", i === stIdx));
     ui.hotspotsLayer.classList.toggle("is-visible", stIdx === 3);
-
-    if (stIdx === 3 && !state.unlockedFinal.has(beastId)) {
-      state.unlockedFinal.add(beastId);
-      updateCounter();
-    }
 
     if (triggerFx) {
       const rect = ui.stageBox.getBoundingClientRect();
-      fx.triggerEvolveBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, b.skin.id, b.skin.accent, b.skin.accent2, stIdx === 3);
+      fx.triggerEvolveBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, b.skin.id, b.skin.accent, stIdx === 3);
       if (audio.enabled) audio.playEvolve(beastId, stIdx);
     }
   }
@@ -287,36 +201,39 @@
     BEASTS.forEach((b, idx) => {
       state.stages[b.id] = 0;
       const sec = document.createElement("section");
-      sec.className = "chapter-panel";
+      // 交替左右版式，打破模板感
+      const altLayout = (idx % 2 === 1);
+      sec.className = "chapter-panel" + (altLayout ? " is-alt-layout" : "");
       sec.dataset.chapter = String(idx + 1);
 
-      const layout = document.createElement("div");
-      layout.className = "beast-layout";
+      // 背景超大隐约卷次字印（平面海报空间感）
+      const wm = document.createElement("div");
+      wm.className = "chapter-watermark";
+      wm.setAttribute("aria-hidden", "true");
+      wm.textContent = b.numZh;
+      sec.appendChild(wm);
 
-      // 左侧舞台列
+      const grid = document.createElement("div");
+      grid.className = "editorial-grid";
+
+      // 异兽主舞台
       const stageCol = document.createElement("div");
       stageCol.className = "stage-column";
-
       const stageBox = document.createElement("div");
       stageBox.className = "beast-stage-box";
-      stageBox.dataset.frame = b.skin.stageFrame;
-
-      const backdrop = document.createElement("div");
-      backdrop.className = "stage-backdrop";
-      stageBox.appendChild(backdrop);
 
       const cv = document.createElement("canvas");
       cv.className = "stage-canvas";
       stageBox.appendChild(cv);
 
-      // 完全体 4 处差异化热区
+      // 完全体 4 处考据标记
       const hsLayer = document.createElement("div");
       hsLayer.className = "hotspots-layer";
       b.hotspots.forEach((hs, hIdx) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "hotspot-btn" + (hs.x_pct > 64 ? " label-left" : "");
-        btn.dataset.shape = b.skin.hotspotShape;
+        const dir = hs.labelDir || (hs.x_pct > 62 ? "left" : "right");
+        btn.className = "hotspot-btn label-" + dir;
         btn.style.left = hs.x_pct + "%";
         btn.style.top = hs.y_pct + "%";
         btn.innerHTML =
@@ -331,109 +248,58 @@
       });
       stageBox.appendChild(hsLayer);
 
-      // 点击舞台推进成长
+      // 点击舞台推进阶段；仍保留静默拖放本地 PNG 替换能力（无界面杂字）
       stageBox.addEventListener("click", () => {
         const cur = state.stages[b.id];
-        if (cur < 3) renderBeastStage(b.id, cur + 1, true);
-        else {
-          const rect = stageBox.getBoundingClientRect();
-          fx.triggerEvolveBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, b.skin.id, b.skin.accent, b.skin.accent2, false);
-          if (audio.enabled) audio.playRegionMotif(b.id, 0.9);
-        }
+        renderBeastStage(b.id, (cur + 1) % 4, true);
       });
-
-      // 支持直接拖拽透明 PNG 到舞台实时替换当前阶段立绘
-      const fileInput = document.createElement("input");
-      fileInput.type = "file";
-      fileInput.accept = "image/png,image/webp,image/jpeg";
-      fileInput.style.display = "none";
-
-      const handleLocalFile = (file) => {
+      stageBox.addEventListener("dragover", (e) => e.preventDefault());
+      stageBox.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const cur = state.stages[b.id];
-            state.stageControllers[b.id].setCustomImage(cur, img);
-            showToast("已将本地原画装载至「" + b.name + " · " + b.stages[cur].label + "」");
-          };
-          img.src = reader.result;
+          const im = new Image();
+          im.onload = () => state.stageControllers[b.id].setCustomImage(state.stages[b.id], im);
+          im.src = reader.result;
         };
         reader.readAsDataURL(file);
-      };
-
-      fileInput.addEventListener("change", () => handleLocalFile(fileInput.files[0]));
-      stageBox.addEventListener("dragover", (e) => { e.preventDefault(); });
-      stageBox.addEventListener("drop", (e) => {
-        e.preventDefault();
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) handleLocalFile(e.dataTransfer.files[0]);
       });
 
-      const dropHint = document.createElement("div");
-      dropHint.className = "stage-drop-hint";
-      dropHint.innerHTML = '<span>支持拖入透明 PNG 即时替换当前阶段立绘</span>';
-      const uploadBtn = document.createElement("button");
-      uploadBtn.type = "button";
-      uploadBtn.className = "stage-upload-btn";
-      uploadBtn.textContent = "载入本地立绘";
-      uploadBtn.addEventListener("click", () => fileInput.click());
-      dropHint.appendChild(uploadBtn);
-      dropHint.appendChild(fileInput);
-
       stageCol.appendChild(stageBox);
-      stageCol.appendChild(dropHint);
 
-      // 右侧信息面板
-      const panel = document.createElement("aside");
-      panel.className = "info-panel";
-      panel.innerHTML =
-        '<div class="panel-meta">' +
-          '<span class="stage-badge"></span>' +
-          '<span class="region-label">' + b.region + '</span>' +
-        '</div>' +
-        '<div class="style-tag-row">' +
-          '<span class="style-group-chip">' + b.styleGroup + '</span>' +
-          '<span>' + b.styleName + '</span>' +
-        '</div>' +
-        '<h2 class="beast-title"></h2>' +
-        '<div class="title-divider"></div>' +
+      // 无框展陈文字排版列（定制 SVG 题头 + 精炼展签文案 + 四阶极简线标）
+      const edCol = document.createElement("div");
+      edCol.className = "editorial-column";
+      edCol.innerHTML =
+        TYPO.renderBeastTitleLockup(b) +
+        '<div class="stage-subhead"></div>' +
         '<p class="beast-desc"></p>' +
-        '<div class="progress-block">' +
-          '<div class="progress-head"><span>演化进度</span><span class="progress-pct">15%</span></div>' +
-          '<div class="progress-track"><div class="progress-fill"></div></div>' +
+        '<div class="stage-tabs">' +
+          b.stages.map((st, si) => '<button type="button" class="stage-tab" data-st="' + si + '">' + st.label + '</button>').join("") +
         '</div>' +
-        '<div class="stage-pills">' +
-          '<button type="button" class="stage-pill-btn" data-st="1">一阶 · 幼态</button>' +
-          '<button type="button" class="stage-pill-btn" data-st="2">二阶 · 成长</button>' +
-          '<button type="button" class="stage-pill-btn" data-st="3">三阶 · 完全体</button>' +
-        '</div>' +
-        '<button type="button" class="cta-btn"></button>' +
-        '<div class="audio-hint-row"><span>♪ ' + b.audioHint + '</span><span>' + b.numZh + ' / 拾贰</span></div>';
+        '<button type="button" class="step-advance">启形</button>';
 
       const ui = {
         stageBox: stageBox,
         hotspotsLayer: hsLayer,
-        badge: panel.querySelector(".stage-badge"),
-        title: panel.querySelector(".beast-title"),
-        desc: panel.querySelector(".beast-desc"),
-        progressFill: panel.querySelector(".progress-fill"),
-        progressPct: panel.querySelector(".progress-pct"),
-        pills: Array.from(panel.querySelectorAll(".stage-pill-btn")),
-        cta: panel.querySelector(".cta-btn")
+        stageSub: edCol.querySelector(".stage-subhead"),
+        desc: edCol.querySelector(".beast-desc"),
+        tabs: Array.from(edCol.querySelectorAll(".stage-tab")),
+        advance: edCol.querySelector(".step-advance")
       };
 
-      ui.pills.forEach((btn) => {
+      ui.tabs.forEach((btn) => {
         btn.addEventListener("click", () => renderBeastStage(b.id, Number(btn.dataset.st), true));
       });
-      ui.cta.addEventListener("click", () => {
-        const next = (state.stages[b.id] + 1) % 4;
-        renderBeastStage(b.id, next, true);
+      ui.advance.addEventListener("click", () => {
+        renderBeastStage(b.id, (state.stages[b.id] + 1) % 4, true);
       });
 
-      layout.appendChild(stageCol);
-      layout.appendChild(panel);
-      sec.appendChild(layout);
+      grid.appendChild(stageCol);
+      grid.appendChild(edCol);
+      sec.appendChild(grid);
       track.appendChild(sec);
 
       state.panelNodes[b.id] = ui;
@@ -442,23 +308,23 @@
     });
   }
 
-  // ==================== 3. 底部 13 节点刻度卷轴尺 ====================
+  // ==================== 3. 底部无框极细章节标尺 ====================
   function buildRuler() {
-    const labels = [{ short: "卷首", title: "十二境总览" }].concat(
-      BEASTS.map((b) => ({ short: b.numZh, title: b.numZh + " · " + b.name + "（" + b.styleName + "）" }))
+    const items = [{ short: "山海", title: "山海图" }].concat(
+      BEASTS.map((b) => ({ short: b.numZh, title: b.numZh + " · " + b.name }))
     );
-    labels.forEach((item, idx) => {
+    items.forEach((item, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "ruler-stop" + (idx === 0 ? " is-active" : "");
       btn.title = item.title;
-      btn.innerHTML = '<span class="ruler-dot"></span><span>' + item.short + '</span>';
+      btn.innerHTML = '<span class="ruler-tick"></span><span>' + item.short + '</span>';
       btn.addEventListener("click", () => goToChapter(idx));
       rulerStops.appendChild(btn);
     });
   }
 
-  // ==================== 4. 部位考据浮层 ====================
+  // ==================== 4. 展签考据浮层 ====================
   function openHotspotModal(beastId, hIdx) {
     const b = BEASTS.find((x) => x.id === beastId);
     if (!b) return;
@@ -466,20 +332,17 @@
     state.modalBeastId = beastId;
     state.modalHotspotIdx = hIdx;
 
-    modalRegion.textContent = b.numZh + " · " + b.region + " · " + b.styleName;
     modalTitle.textContent = b.name + " · " + hs.title;
     modalQuote.textContent = hs.original_text;
     modalDetail.textContent = hs.detail;
-    modalStepIndex.textContent = (hIdx + 1) + " / " + b.hotspots.length;
+    modalStepIndex.textContent = "0" + (hIdx + 1) + " / 0" + b.hotspots.length;
 
     const key = beastId + ":" + hs.id;
     if (!state.readHotspots.has(key)) {
       state.readHotspots.add(key);
-      updateCounter();
       const btns = state.panelNodes[beastId].hotspotsLayer.querySelectorAll(".hotspot-btn");
       if (btns[hIdx]) btns[hIdx].classList.add("is-read");
     }
-
     if (audio.enabled) audio.playHotspot(beastId, hIdx);
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
@@ -491,18 +354,15 @@
   }
 
   document.getElementById("modal-close").addEventListener("click", closeHotspotModal);
-  document.getElementById("modal-ok").addEventListener("click", closeHotspotModal);
   modal.addEventListener("click", (e) => { if (e.target === modal) closeHotspotModal(); });
   document.getElementById("modal-prev").addEventListener("click", () => {
-    if (!state.modalBeastId) return;
-    openHotspotModal(state.modalBeastId, (state.modalHotspotIdx + 3) % 4);
+    if (state.modalBeastId) openHotspotModal(state.modalBeastId, (state.modalHotspotIdx + 3) % 4);
   });
   document.getElementById("modal-next").addEventListener("click", () => {
-    if (!state.modalBeastId) return;
-    openHotspotModal(state.modalBeastId, (state.modalHotspotIdx + 1) % 4);
+    if (state.modalBeastId) openHotspotModal(state.modalBeastId, (state.modalHotspotIdx + 1) % 4);
   });
 
-  // ==================== 5. 滚动监听、滚轮横翻与快捷键 ====================
+  // ==================== 5. 滚动与快捷键 ====================
   function syncActiveChapter() {
     const idx = Math.round(viewport.scrollLeft / Math.max(1, window.innerWidth));
     const clamped = Math.max(0, Math.min(BEASTS.length, idx));
@@ -526,20 +386,14 @@
     }
   }, { passive: false });
 
-  document.getElementById("btn-home").addEventListener("click", () => goToChapter(0));
-  document.getElementById("btn-map-jump").addEventListener("click", () => goToChapter(0));
+  btnHome.addEventListener("click", () => goToChapter(0));
+  btnMapJump.addEventListener("click", () => goToChapter(0));
 
   btnAudio.addEventListener("click", () => {
     const on = audio.toggle();
     btnAudio.classList.toggle("is-on", on);
-    audioLabel.textContent = on ? "音律 · 鸣" : "音律 · 启";
-    if (on) {
-      const key = state.chapterIndex === 0 ? "map" : BEASTS[state.chapterIndex - 1].id;
-      audio.setRegion(key);
-      showToast("已开启十二境专属合成音律");
-    } else {
-      showToast("已静音");
-    }
+    btnAudio.textContent = on ? "声 · 鸣" : "声 · 静";
+    if (on) audio.setRegion(state.chapterIndex === 0 ? "map" : BEASTS[state.chapterIndex - 1].id);
   });
 
   window.addEventListener("keydown", (e) => {
@@ -553,12 +407,13 @@
 
   window.addEventListener("resize", () => {
     fx.resize();
+    fx.setSkin(document.body.dataset.skin, getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
     layoutImmersiveMap();
     Object.values(state.stageControllers).forEach((c) => c.resize());
     viewport.scrollTo({ left: state.chapterIndex * window.innerWidth, behavior: "auto" });
   });
 
-  // ==================== 6. 启动主循环 ====================
+  // ==================== 6. 启动 ====================
   buildMapPanel();
   buildBeastPanels();
   buildRuler();

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 33,
+  "catalogVersion": 34,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-07",
@@ -1029,16 +1029,16 @@
     },
     {
       "id": "shanhaijing",
-      "name": "山海经 · 异兽活态志",
+      "name": "山海经 · 十二境",
       "nameEn": "Classic of Mountains and Seas · Living Bestiary",
       "kind": "interactive-web",
       "category": "game",
       "status": "published",
-      "summary": "展开水墨交互长卷，循着山川坐标探访《山海经》中的六只异兽，唤醒不同生长形态，点开古籍部位考据。",
+      "summary": "在全屏山海长卷中探访十二只异兽，切换形态，点击部位标记读古籍考据。",
       "tags": [
         "山海经",
         "水墨长卷",
-        "异兽图鉴",
+        "十二异兽",
         "古籍考据"
       ],
       "techStack": [
@@ -1056,8 +1056,8 @@
       "galaxy": {
         "icon": "📜",
         "category": "online",
-        "description": "展开水墨交互长卷，循着山川坐标探访《山海经》中的六只异兽，唤醒不同生长形态，点开古籍部位考据。",
-        "note": "H5 V4.1。灵蛇新增自然眨眼、视线跟随和呼吸动效，可切换分层视图。长卷包含六只异兽、四种形态与 24 处部位考据。",
+        "description": "在全屏山海长卷中探访十二只异兽，切换形态，点击部位标记读古籍考据。",
+        "note": "H5 v7.1 Editorial。十二卷采用展陈式排版，部位考据支持按位置调整标签的展开方向。",
         "linkText": "↗ 展开长卷",
         "sourceUrl": null,
         "palette": [
@@ -1075,7 +1075,7 @@
         ],
         "radius": 1.8
       },
-      "lastUpdated": "2026-12-01"
+      "lastUpdated": "2026-12-07"
     },
     {
       "id": "weather-valley",

@@ -1,0 +1,6 @@
+/* 独立标题字体扩展挂载点：将自选免费商用艺术字体（如汇文明朝体、霞鹜文楷、站酷文艺体等）放入 assets/fonts/ 即可自动生效 */
+@font-face {
+  font-family: "ShanhaiDisplayCustom";
+  src: local("Huiwen-mincho"), local("LXGW WenKai"), local("Source Han Serif CN"), local("Songti SC"), local("STSong");
+  font-display: swap;
+}
