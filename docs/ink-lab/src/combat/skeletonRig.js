@@ -1,5 +1,14 @@
-import { drawCalligraphicRibbon, drawCalligraphicSlashArc, drawCastInkShadow, drawGatherQiWisps, drawInkSilhouetteSheet, INK } from './brushEngine.js';
+import { drawCalligraphicRibbon, drawCalligraphicSlashArc, drawCastInkShadow, drawGatherQiWisps, drawInkSilhouetteSheet, INK } from '../render/brushEngine.js';
 import { clamp, COMBAT_MOVES, lerp, sampleChargeHeavyPose, sampleCombatPose, sampleHeroGuardPose } from './combatActions.js';
+import {
+  getActorAirZ,
+  getActorTerrainZ,
+  isCombatHeightCompatible,
+  LEGACY_ELEV_UNIT_PX,
+  setActorAirZ,
+  setActorTerrainZ,
+  syncActorHeightMirrors,
+} from '../physics/elevation.js';
 
 const BLADE_LEN = 78;     // 绝对锁定的长横刀身长（任何出鞘动作不得缩水！）
 const SCABBARD_LEN = 80;  // 绝对锁定的刀鞘总长（略长于刀身）
@@ -85,6 +94,18 @@ function stepChain(chain, pinX, pinY, groundY, windX, windY, dt, {
   const floorY = maxY != null ? Math.min(groundY - 3, maxY) : (groundY - 3);
   const dtSq = dt * dt;
   const nowSec = performance.now() * 0.001;
+  // 传送/进出室内防衣摆拉丝保护：若挂点瞬移 > 160 px，立即重置整条布链至新坐标（零残余惯性）
+  if (Math.hypot(pinX - nodes[0].x, pinY - nodes[0].y) > 160) {
+    for (let i = 0; i < nodes.length; i++) {
+      const nx = pinX - i * effSeg * 0.22;
+      const ny = Math.min(floorY, pinY + i * effSeg * 0.88);
+      nodes[i].x = nx;
+      nodes[i].y = ny;
+      nodes[i].ox = nx;
+      nodes[i].oy = ny;
+    }
+    return;
+  }
   nodes[0].x = pinX;
   nodes[0].y = pinY;
   nodes[0].ox = pinX;
@@ -250,6 +271,8 @@ export function createSwordsmanRig(x, y) {
     faceSign: 1,
     depthFacing: 0.22,
     elevation: 0,
+    terrainZ: 0,
+    airZ: 0,
     elevVisual: 0,
     z: 0,
     vz: 0,
@@ -279,11 +302,25 @@ export function createSwordsmanRig(x, y) {
       ironBreaker: false,
       whetstone: false,
     },
+    // 初始台地渐进解锁核心身法（默认全关，随赤沙断驿试炼与击败裴骁依次领悟！）
+    abilities: {
+      dash: false,
+      heavyCharge: false,
+      iaido: false,
+    },
+    weaponTier: 0,
+    weaponName: '锈铁横刀',
+    weaponDmgMult: 0.90,
+    weaponPostureMult: 0.92,
     leanAngle: 0,
     crouchBlend: 0,
+    crouching: false,
+    crouchStanceBlend: 0,
+    isStealthSlide: false,
     drawBlend: 0,
     torsoTwist: 0,
     inStealthCover: false,
+    inCoverShadow: false,
     stealthBlend: 0,
     throwAnimTimer: 0,
     // Step 3 博弈命架参数
@@ -293,8 +330,9 @@ export function createSwordsmanRig(x, y) {
     maxStamina: 100,
     staminaRegenDelay: 0,
     coldExposure: 0,
-    grappleZip: null,
     ziplineRide: null,
+    rappelRide: null,
+    plungeLeap: null,
     buildVisuals: null,
     inscriptions: null,
     posture: 0,
@@ -318,7 +356,13 @@ export function createSwordsmanRig(x, y) {
       charging: false,
       chargeTime: 0,
       chargeReady: false,
+      chargeReadySignaled: false,
       wasDrawHeld: false,
+      drawHold: 0,
+      drawReady: false,
+      iaidoCooldown: 0,
+      dashCooldown: 0,
+      drinkHealed: false,
       guardHeld: false,
       parryWindow: 0,
       riposteWindow: 0,
@@ -379,6 +423,10 @@ export function startCombatAction(rig, moveId, { onEffect = null, startProgress 
   if (move.isExecution) rig.iframes = Math.max(rig.iframes, move.duration);
   c.chargeTime = 0;
   c.chargeReady = false;
+  c.chargeReadySignaled = false;
+  c.drawHold = 0;
+  c.drawReady = false;
+  c.drinkHealed = false;
   c.iaidoStartX = rig.x;
   c.iaidoStartY = rig.y;
   rig.animState = move.id;
@@ -397,8 +445,8 @@ export function triggerHeroDeath(rig, { knockX = 0 } = {}) {
   rig.animState = 'dead';
   rig.deathT = 0;
   rig.dashTimer = 0;
-  rig.grappleZip = null;
   rig.ziplineRide = null;
+  rig.rappelRide = null;
   rig.iframes = 0;
   rig.vx = knockX || (-rig.faceSign * 195);
   rig.vy = 0;
@@ -417,6 +465,7 @@ export function updateSwordsmanRig(rig, dt, {
   moveX = 0,
   moveY = 0,
   wantRun = true,
+  wantCrouch = false,
   wantDraw = false,
   guardPressed = false,
   guardHeld = false,
@@ -441,13 +490,31 @@ export function updateSwordsmanRig(rig, dt, {
   rig.iframes = Math.max(0, rig.iframes - dt);
   rig.hitFlash = Math.max(0, rig.hitFlash - dt);
   rig.frostBladeTimer = Math.max(0, (rig.frostBladeTimer || 0) - dt);
-  const groundZ = (rig.elevation || 0) * 32;
+  const terrainZ = getActorTerrainZ(rig, LEGACY_ELEV_UNIT_PX);
+  const groundZ = terrainZ * LEGACY_ELEV_UNIT_PX;
+  rig.terrainZ = terrainZ;
   rig.groundZ = groundZ;
-  if (rig.z == null) rig.z = groundZ;
+  if (rig.airZ == null) rig.airZ = Math.max(0, (rig.z ?? groundZ) - groundZ);
+  syncActorHeightMirrors(rig, LEGACY_ELEV_UNIT_PX);
   if (rig.vz == null) rig.vz = 0;
   if (rig.chasmFallTimer > 0) rig.chasmFallTimer = Math.max(0, rig.chasmFallTimer - dt);
   rig.throwAnimTimer = Math.max(0, (rig.throwAnimTimer || 0) - dt);
-  const wantStealthVisual = Boolean(rig.inStealthCover && !c.activeMove && !c.charging && rig.animState !== 'run' && rig.animState !== 'dash');
+  // 按住 Ctrl 下蹲、下蹲过程中移动即为静步（松开 Ctrl 自动起身；受击/空中/出招/疾跑期间自动暂退蹲姿）
+  const prevCrouching = Boolean(rig.crouching);
+  const canCrouchNow = !forcedPose && !rig.airborne && !triggerHurt
+    && !c.activeMove && !c.charging && rig.animState !== 'draw_stance' && rig.animState !== 'dead'
+    && !(wantRun && mLen > 0.01 && rig.dashTimer <= 0);
+  rig.crouching = Boolean(wantCrouch && canCrouchNow);
+  if (rig.crouching !== prevCrouching && !forcedPose && rig.dashTimer <= 0) {
+    onEffect?.({ type: 'crouch_toggle', crouching: rig.crouching, x: rig.x, y: rig.y });
+  }
+  const crouchActive = Boolean(rig.crouching && !c.activeMove && !c.charging && rig.animState !== 'draw_stance' && rig.animState !== 'dead');
+  rig.crouchStanceBlend = lerp(rig.crouchStanceBlend || 0, crouchActive ? 1 : 0, Math.min(1, dt * 13));
+  const wantStealthVisual = Boolean(
+    (crouchActive || rig.inStealthCover || rig.inCoverShadow)
+    && !c.activeMove && !c.charging && rig.animState !== 'run'
+    && (rig.animState !== 'dash' || rig.isStealthSlide),
+  );
   rig.stealthBlend = lerp(rig.stealthBlend || 0, wantStealthVisual ? 1 : 0, Math.min(1, dt * 10));
   if (rig.postureRegenDelay > 0) rig.postureRegenDelay = Math.max(0, rig.postureRegenDelay - dt);
   else if (rig.posture > 0) rig.posture = Math.max(0, rig.posture - 18 * dt);
@@ -466,6 +533,8 @@ export function updateSwordsmanRig(rig, dt, {
 
   c.parryWindow = Math.max(0, c.parryWindow - dt);
   c.riposteWindow = Math.max(0, c.riposteWindow - dt);
+  c.dashCooldown = Math.max(0, (c.dashCooldown || 0) - dt);
+  c.iaidoCooldown = Math.max(0, (c.iaidoCooldown || 0) - dt);
   if (c.emberTimer > 0) c.emberTimer = Math.max(0, c.emberTimer - dt);
   if (c.doubleBlinkWindow > 0) {
     c.doubleBlinkWindow = Math.max(0, c.doubleBlinkWindow - dt);
@@ -530,7 +599,7 @@ export function updateSwordsmanRig(rig, dt, {
       startCombatAction(rig, 'hurt_recoil', { onEffect });
     }
 
-    // --- 0.5 飞爪铁钩凌空飞渡 (grappleZip) 与动态挂索滑行 (ziplineRide) ---
+    // --- 0.5 动态挂索滑行 (ziplineRide / 后续接入定点降索 rappelRide) ---
     if (rig.ziplineRide) {
       const zr = rig.ziplineRide;
       const zip = zr.zip;
@@ -543,7 +612,7 @@ export function updateSwordsmanRig(rig, dt, {
       rig.x = lerp(zip.x1, zip.x2, cu);
       rig.y = lerp(zip.y1, zip.y2, cu);
       const cableZ = lerp(zip.z1 ?? 54, zip.z2 ?? 54, cu) - Math.sin(cu * Math.PI) * 10;
-      rig.z = Math.max(groundZ + 22, cableZ);
+      setActorAirZ(rig, Math.max(22, cableZ - groundZ), LEGACY_ELEV_UNIT_PX);
       rig.vz = 0;
       rig.airborne = true;
       rig.jumpPeakZ = Math.max(rig.jumpPeakZ || rig.z, rig.z);
@@ -567,41 +636,8 @@ export function updateSwordsmanRig(rig, dt, {
       } else if ((zr.dir > 0 && zr.u >= 1) || (zr.dir < 0 && zr.u <= 0)) {
         const destElev = zr.dir > 0 ? (zip.elev2 || 0) : (zip.elev1 || 0);
         rig.ziplineRide = null;
-        rig.elevation = destElev;
-        rig.groundZ = destElev * 32;
-        rig.z = rig.groundZ;
-        rig.vz = 0;
-        rig.airborne = false;
-        rig.vx = 0;
-        rig.vy = 0;
-        rig.animState = 'idle';
-        onEffect?.({ type: 'jump_land', x: rig.x, y: rig.y - rig.groundZ, hard: false });
-      }
-      rig.elevVisual = rig.z;
-    } else if (rig.grappleZip) {
-      const gz = rig.grappleZip;
-      gz.timer += dt;
-      const u = clamp(gz.timer / Math.max(0.08, gz.duration), 0, 1);
-      const easeU = 1 - Math.pow(1 - u, 2.2);
-      rig.x = lerp(gz.startX, gz.tx, easeU);
-      rig.y = lerp(gz.startY, gz.ty, easeU);
-      const baseZ = lerp(gz.startZ, gz.tz, easeU);
-      rig.z = baseZ + Math.sin(u * Math.PI) * 34;
-      rig.vz = 0;
-      rig.airborne = true;
-      rig.iframes = Math.max(rig.iframes, 0.12);
-      rig.jumpPeakZ = Math.max(rig.jumpPeakZ || rig.z, rig.z);
-      rig.animState = 'jump';
-      if (Math.floor(gz.timer * 60) % 2 === 0) pushAfterimage(rig, { life: 0.22 });
-      if (attackPressed && u >= 0.25) {
-        rig.grappleZip = null;
-        c.plungeDropStartZ = rig.z + 20;
-        startCombatAction(rig, 'plunge_cleave', { onEffect });
-      } else if (u >= 1) {
-        rig.grappleZip = null;
-        rig.elevation = gz.targetElev || 0;
-        rig.groundZ = rig.elevation * 32;
-        rig.z = rig.groundZ;
+        rig.airZ = 0;
+        setActorTerrainZ(rig, destElev, LEGACY_ELEV_UNIT_PX);
         rig.vz = 0;
         rig.airborne = false;
         rig.vx = 0;
@@ -621,6 +657,7 @@ export function updateSwordsmanRig(rig, dt, {
       let bestScore = -1e9;
       for (const en of combatTargets) {
         if (!en || en.animState === 'dead' || en.standDown || en.animState === 'mercy_kneel') continue;
+        if (!isCombatHeightCompatible(en, rig, { maxTerrainZDiff: 0.45, maxTotalPxDiff: 22 })) continue;
         const dx = en.x - rig.x;
         const dy = en.y - rig.y;
         const dist = Math.hypot(dx, dy * 1.12);
@@ -646,15 +683,20 @@ export function updateSwordsmanRig(rig, dt, {
       if (Math.abs(Math.cos(baseAng)) > 0.14) rig.faceSign = Math.cos(baseAng) >= 0 ? 1 : -1;
     };
 
+    const ab = rig.abilities || { dash: true, heavyCharge: true, iaido: true };
+    const allowDash = ab.dash !== false;
+    const allowHeavyCharge = ab.heavyCharge !== false;
+    const allowIaido = ab.iaido !== false;
+
     // 8 帧（0.15s）全操作输入缓冲：出招收势前微早按下闪避、弹反或攻击绝不吞键！
-    if (triggerDash) c.dashBuffer = 0.15;
+    if (triggerDash && allowDash) c.dashBuffer = 0.15;
     else if ((c.dashBuffer || 0) > 0) c.dashBuffer = Math.max(0, c.dashBuffer - dt);
     if (guardPressed) c.guardBuffer = 0.15;
     else if ((c.guardBuffer || 0) > 0) c.guardBuffer = Math.max(0, c.guardBuffer - dt);
     if (attackPressed) c.attackBuffer = 0.15;
     else if ((c.attackBuffer || 0) > 0) c.attackBuffer = Math.max(0, c.attackBuffer - dt);
 
-    const effDashTrig = Boolean(triggerDash || (c.dashBuffer || 0) > 0);
+    const effDashTrig = Boolean(allowDash && (triggerDash || (c.dashBuffer || 0) > 0));
     const effGuardTrig = Boolean(guardPressed || (c.guardBuffer || 0) > 0);
     const effAttackTrig = Boolean(attackPressed || (c.attackBuffer || 0) > 0);
 
@@ -692,13 +734,15 @@ export function updateSwordsmanRig(rig, dt, {
       pushAfterimage(rig, { life: 0.22 });
     }
 
-    // 完美弹反（L / F 按下即开 0.24s 弹反窗；起手未挥出或命中确认后均可瞬断架刀，手感极度跟手！）
-    const canGuardCancel = !curMove || curProg >= effCancelAt || curProg < curMove.activeStart;
+    // 完美弹反（L / F 按下即开 0.24s 弹反窗；起手未挥出、饮酒后段或命中确认后均可瞬断架刀，手感极度跟手！）
+    const canGuardCancel = !curMove || curProg >= effCancelAt || curProg < curMove.activeStart || Boolean(curMove.isDrink);
     const effParryWin = (rig.skills && rig.skills.parryEmber) ? 0.30 : 0.24;
     if (effGuardTrig && canGuardCancel && rig.dashTimer <= 0) {
       c.guardBuffer = 0;
       c.activeMove = null;
       c.charging = false;
+      c.drawHold = 0;
+      c.drawReady = false;
       rig.activeArc = null;
       c.parryWindow = effParryWin;
       c.guardHeld = true;
@@ -707,29 +751,41 @@ export function updateSwordsmanRig(rig, dt, {
     c.guardHeld = Boolean(guardHeld && !c.activeMove && !c.charging && rig.dashTimer <= 0);
 
     // 残锋 · 踏墨二段掠：允许在首次瞬移后段或 0.45s 内再按 Space 二次折向掠影！
+    // 平衡校正：无敌帧严格贴合瞬移本体时长，普通瞬移设 0.34s 收势间隔，彻底杜绝连按 Space 无限无敌！
     const canDoubleBlinkNow = Boolean(
       rig.skills && rig.skills.doubleBlink && !c.doubleBlinkUsed
       && ((rig.dashTimer > 0 && rig.dashTimer <= 0.065) || (rig.dashTimer <= 0 && c.doubleBlinkWindow > 0))
     );
-    const dashStamCost = (rig.inscriptions && rig.inscriptions.blinkClasp) ? 11 : 20;
-    if (effDashTrig && canDashCancel && (rig.dashTimer <= 0 || canDoubleBlinkNow)) {
+    const canNormalDash = rig.dashTimer <= 0 && (c.dashCooldown || 0) <= 0;
+    const canDashCancelDrink = canDashCancel || Boolean(curMove && curMove.isDrink);
+    if (effDashTrig && canDashCancelDrink && (canNormalDash || canDoubleBlinkNow)) {
       c.dashBuffer = 0;
       const isSecondBlink = canDoubleBlinkNow && (rig.dashTimer > 0 || c.doubleBlinkWindow > 0);
+      const silentSlide = Boolean(rig.crouching && !isSecondBlink);
+      rig.isStealthSlide = silentSlide;
+      if (!silentSlide) rig.crouching = false;
       c.activeMove = null;
       c.charging = false;
+      c.drawHold = 0;
+      c.drawReady = false;
       c.guardHeld = false;
       c.parryWindow = 0;
       rig.activeArc = null;
-      rig.dashDuration = isSecondBlink ? 0.14 : 0.16;
+      rig.dashDuration = silentSlide ? 0.15 : (isSecondBlink ? 0.14 : 0.16);
       rig.dashTimer = rig.dashDuration;
-      rig.iframes = 0.28;
+      rig.iframes = silentSlide ? 0.12 : (isSecondBlink ? 0.14 : 0.16);
       rig.evadeRewarded = false;
+      const blinkCdMul = (rig.inscriptions && rig.inscriptions.blinkClasp) ? 0.78 : 1.0;
       if (isSecondBlink) {
         c.doubleBlinkUsed = true;
         c.doubleBlinkWindow = 0;
-      } else if (rig.skills && rig.skills.doubleBlink) {
-        c.doubleBlinkUsed = false;
-        c.doubleBlinkWindow = 0.48;
+        c.dashCooldown = 0.46 * blinkCdMul;
+      } else {
+        c.dashCooldown = 0.34 * blinkCdMul;
+        if (rig.skills && rig.skills.doubleBlink) {
+          c.doubleBlinkUsed = false;
+          c.doubleBlinkWindow = 0.46;
+        }
       }
       rig.dashAngle = mLen > 0.01 ? Math.atan2(ny, nx) : rig.facing;
       rig.dashStartX = rig.x;
@@ -741,7 +797,7 @@ export function updateSwordsmanRig(rig, dt, {
       }
       rig.animState = 'dash';
       rig.animTime = 0;
-      onEffect?.({ type: 'dash', x: rig.x, y: rig.y, angle: rig.dashAngle, doubleBlink: isSecondBlink });
+      onEffect?.({ type: 'dash', x: rig.x, y: rig.y, angle: rig.dashAngle, doubleBlink: isSecondBlink, silent: silentSlide });
       pushAfterimage(rig, { isDeparture: true, life: 0.34 });
       if (rig.blinkTraces.length > 5) rig.blinkTraces.shift();
       rig.blinkTraces.push({
@@ -754,15 +810,27 @@ export function updateSwordsmanRig(rig, dt, {
       });
     }
 
-    // K 键松开：从居合真入鞘蓄势爆发全向 2D「穿身一闪」（带轻度目标柔吸附）
-    if (c.wasDrawHeld && !wantDraw && rig.animState === 'draw_stance' && !c.activeMove) {
-      aimForStrike();
-      startCombatAction(rig, 'iaido_flash', { onEffect });
-      if (rig.inscriptions && rig.inscriptions.iaidoClasp) {
-        rig.iframes = Math.max(rig.iframes, 0.34);
+    // K 键松开：需入鞘蓄势满 0.24s（鞘锁清鸣闪光）后松开方能爆发「穿身一闪」，并附 1.1s 纳刀冷却，杜绝单帧连点刷居合！
+    const IAIDO_READY_TIME = 0.24;
+    if (allowIaido && c.wasDrawHeld && !wantDraw && rig.animState === 'draw_stance' && !c.activeMove) {
+      if (c.drawReady) {
+        aimForStrike();
+        startCombatAction(rig, 'iaido_flash', { onEffect });
+        c.iaidoCooldown = 1.10;
+        if (rig.inscriptions && rig.inscriptions.iaidoClasp) {
+          rig.iframes = Math.max(rig.iframes, 0.34);
+        }
+        c.iaidoStartX = rig.x;
+        c.iaidoStartY = rig.y - 58;
+      } else {
+        rig.animState = 'idle';
       }
-      c.iaidoStartX = rig.x;
-      c.iaidoStartY = rig.y - 58;
+      c.drawHold = 0;
+      c.drawReady = false;
+    }
+    if (!wantDraw || rig.animState !== 'draw_stance') {
+      c.drawHold = 0;
+      c.drawReady = false;
     }
     c.wasDrawHeld = wantDraw;
 
@@ -791,7 +859,7 @@ export function updateSwordsmanRig(rig, dt, {
       }
       c.elapsed += dt;
       // 空中坠星劈：高崖跃下尚未触地前锁在俯冲帧，触地瞬间无缝切入裂地顿势！
-      if (move.isPlunge && (rig.z || 0) > groundZ + 1.5 && c.elapsed > move.duration * 0.41) {
+      if (move.isPlunge && ((rig.plungeLeap && !rig.plungeLeap.impacted) || (!rig.plungeLeap && (rig.z || 0) > groundZ + 1.5)) && c.elapsed > move.duration * 0.41) {
         c.elapsed = move.duration * 0.41;
       }
       const p = c.elapsed / move.duration;
@@ -799,7 +867,15 @@ export function updateSwordsmanRig(rig, dt, {
       // 1) 独立的踏步/跃步冲刺窗口（在劈落触地之前彻底急刹，杜绝滑冰把特效甩在身后！）
       const lStart = move.lungeStart ?? move.activeStart;
       const lEnd   = move.lungeEnd ?? move.activeEnd;
-      if (p >= lStart && p <= lEnd) {
+      // 饮酒回气特殊节拍：允许缓慢移步，中段 healAt 完成回血并消耗葫芦，受击前可闪避取消！
+      if (move.isDrink) {
+        rig.vx = lerp(rig.vx, nx * 92, Math.min(1, dt * 10));
+        rig.vy = lerp(rig.vy, ny * 68, Math.min(1, dt * 10));
+        if (!c.drinkHealed && p >= (move.healAt || 0.56)) {
+          c.drinkHealed = true;
+          onEffect?.({ type: 'drink_gourd_complete', x: rig.x, y: rig.y - 42 });
+        }
+      } else if (p >= lStart && p <= lEnd) {
         const lu = clamp((p - lStart) / Math.max(0.01, lEnd - lStart), 0, 1);
         const speedCurve = move.isIaido ? (1.15 - lu * 0.35) : Math.sin(lu * Math.PI * 0.85 + 0.15);
         if (!c.lungeTriggered) {
@@ -875,13 +951,14 @@ export function updateSwordsmanRig(rig, dt, {
       if (c.bufferedNext && move.nextCombo && p >= comboCancelAt) {
         aimForStrike();
         startCombatAction(rig, move.nextCombo, { onEffect });
-      } else if (!c.bufferedNext && attackHeld && c.attackHold >= 0.24 && (move.id === 'slash_1' || move.id === 'slash_2') && p >= comboCancelAt) {
-        // 长按 J 不断手：从轻斩收势直接无缝转入崩山蓄力！
+      } else if (allowHeavyCharge && !c.bufferedNext && attackHeld && c.attackHold >= 0.18 && (move.id === 'slash_1' || move.id === 'slash_2') && p >= Math.min(comboCancelAt, 0.42)) {
+        // 长按 J 不断手：从轻斩收势直接无缝转入崩山蓄力（承接已按住时间，极大缩短无谓等待！）
         c.activeMove = null;
         rig.activeArc = null;
         c.charging = true;
-        c.chargeTime = 0.10;
+        c.chargeTime = 0.16;
         c.chargeReady = false;
+        c.chargeReadySignaled = false;
         rig.animState = 'charge_heavy';
       } else if (p >= 1.0) {
         c.nextComboId = move.nextCombo || 'slash_1';
@@ -895,6 +972,10 @@ export function updateSwordsmanRig(rig, dt, {
       c.chargeTime += dt;
       // 蓄力不再扣内息，专注地面立回与蓄力时机
       c.chargeReady = c.chargeTime >= effChargeReady;
+      if (c.chargeReady && !c.chargeReadySignaled) {
+        c.chargeReadySignaled = true;
+        onEffect?.({ type: 'charge_ready', x: rig.x, y: rig.y - 64 });
+      }
       rig.animState = 'charge_heavy';
       rig.vx = lerp(rig.vx, nx * 82, Math.min(1, dt * 10));
       rig.vy = lerp(rig.vy, ny * 50, Math.min(1, dt * 10));
@@ -917,10 +998,10 @@ export function updateSwordsmanRig(rig, dt, {
       const burstCurve = u < 0.74
         ? (1.38 * Math.sin((u / 0.74) * Math.PI * 0.82 + 0.18))
         : (0.28 * (1 - (u - 0.74) / 0.26));
-      const spd = 1120 * burstCurve;
+      const spd = (rig.isStealthSlide ? 680 : 1120) * burstCurve;
       rig.vx = Math.cos(rig.dashAngle) * spd;
       rig.vy = Math.sin(rig.dashAngle) * spd * 0.84;
-      if (u < 0.78) pushAfterimage(rig, { life: 0.22 });
+      if (u < 0.78 && !rig.isStealthSlide) pushAfterimage(rig, { life: 0.22 });
       const curTrace = rig.blinkTraces[rig.blinkTraces.length - 1];
       if (curTrace && curTrace.active) {
         curTrace.x2 = rig.x;
@@ -930,17 +1011,21 @@ export function updateSwordsmanRig(rig, dt, {
       if (effAttackTrig) {
         c.attackBuffer = 0;
         rig.dashTimer = 0;
+        rig.crouching = false;
+        rig.isStealthSlide = false;
         if (curTrace) curTrace.active = false;
         aimForStrike();
         startCombatAction(rig, 'slash_1', { onEffect });
       } else if (rig.dashTimer <= 0) {
         if (curTrace) curTrace.active = false;
+        rig.isStealthSlide = false;
         rig.vx *= 0.25;
         rig.vy *= 0.25;
-        rig.animState = mLen > 0.01 ? (wantRun ? 'run' : 'walk') : 'idle';
+        rig.animState = mLen > 0.01 ? (wantRun && !rig.crouching ? 'run' : 'walk') : 'idle';
       }
     } else if (effAttackTrig) {
       c.attackBuffer = 0;
+      rig.crouching = false;
       aimForStrike();
       c.guardHeld = false;
       if (c.riposteWindow > 0) {
@@ -953,19 +1038,27 @@ export function updateSwordsmanRig(rig, dt, {
       rig.animState = 'guard';
       rig.vx = lerp(rig.vx, nx * 85, Math.min(1, dt * 12));
       rig.vy = lerp(rig.vy, ny * 52, Math.min(1, dt * 12));
-    } else if (attackHeld && c.attackHold >= CHARGE_START) {
+    } else if (allowHeavyCharge && attackHeld && c.attackHold >= 0.14) {
       c.charging = true;
-      c.chargeTime = 0;
+      c.chargeTime = 0.10;
       c.chargeReady = false;
+      c.chargeReadySignaled = false;
       rig.animState = 'charge_heavy';
-    } else if (wantDraw) {
+    } else if (allowIaido && wantDraw && (c.iaidoCooldown || 0) <= 0) {
+      rig.crouching = false;
       rig.animState = 'draw_stance';
+      c.drawHold = (c.drawHold || 0) + dt;
+      if (c.drawHold >= IAIDO_READY_TIME && !c.drawReady) {
+        c.drawReady = true;
+        onEffect?.({ type: 'iaido_ready', x: rig.x, y: rig.y - 54 });
+      }
       rig.vx *= Math.pow(0.06, dt);
       rig.vy *= Math.pow(0.06, dt);
     } else if (mLen > 0.01) {
       // WASD 默认稳健侠客游历步速(185)；按住 Shift 消耗内息加速疾跑(348)；影雾扣在苇丛/暗渠提速且免涉水减速！
       const isAir = rig.airborne || (rig.z || 0) > groundZ + 2;
       const canSprint = Boolean(wantRun);
+      if (canSprint) rig.crouching = false;
       const insc = rig.inscriptions || {};
       let speedMult = isAir ? 1.04 : ((terrainPhysics && terrainPhysics.speedMult) || 1.0);
       if (insc.mistClasp) {
@@ -986,7 +1079,8 @@ export function updateSwordsmanRig(rig, dt, {
         }
       }
       const moveFriction = isAir ? 8.5 : ((terrainPhysics && terrainPhysics.accel) || 14);
-      const spd = (canSprint ? 348 : (isAir ? 215 : 185)) * speedMult;
+      const baseMoveSpd = canSprint ? 348 : (isAir ? 215 : (rig.crouching ? 112 : 185));
+      const spd = baseMoveSpd * speedMult;
       rig.vx = lerp(rig.vx, nx * spd, Math.min(1, dt * moveFriction));
       rig.vy = lerp(rig.vy, ny * spd * 0.80, Math.min(1, dt * moveFriction));
       rig.animState = isAir ? 'jump' : (canSprint ? 'run' : 'walk');
@@ -998,31 +1092,33 @@ export function updateSwordsmanRig(rig, dt, {
       rig.animState = isAir ? 'jump' : 'idle';
     }
 
-    // --- 真 Z 轴高度积分（跳跃抛物线 / 空中墨影平掠 / 坠星劈极速俯冲） ---
-    if (c.activeMove && c.activeMove.isPlunge) {
+    // --- 真 Z 轴高度积分（airZ 独立于 terrainZ 积分，统一回写 z = terrainZ * UNIT + airZ） ---
+    if (rig.plungeLeap) {
+      // 高台天降暗杀抛物线由 frameLoop 连续插值驱动，此处不覆写 airZ
+    } else if (c.activeMove && c.activeMove.isPlunge) {
       const pPlunge = c.elapsed / c.activeMove.duration;
       if (pPlunge < 0.15) {
         rig.vz = 52;
-        rig.z = (rig.z || groundZ) + rig.vz * dt;
+        setActorAirZ(rig, getActorAirZ(rig) + rig.vz * dt, LEGACY_ELEV_UNIT_PX);
         rig.jumpPeakZ = Math.max(rig.jumpPeakZ || rig.z, rig.z);
         rig.airborne = true;
-      } else if ((rig.z || 0) > groundZ + 1.0) {
+      } else if (getActorAirZ(rig) > 1.0) {
         rig.vz = -1240;
-        rig.z = Math.max(groundZ, (rig.z || 0) + rig.vz * dt);
+        setActorAirZ(rig, Math.max(0, getActorAirZ(rig) + rig.vz * dt), LEGACY_ELEV_UNIT_PX);
         rig.airborne = true;
         if (Math.floor(c.elapsed * 60) % 2 === 0) pushAfterimage(rig, { life: 0.24 });
-        if (rig.z <= groundZ + 0.5) {
-          rig.z = groundZ;
+        if (rig.airZ <= 0.5) {
+          setActorAirZ(rig, 0, LEGACY_ELEV_UNIT_PX);
           rig.vz = 0;
           rig.airborne = false;
           c.elapsed = Math.max(c.elapsed, c.activeMove.duration * 0.45);
         }
       } else {
-        rig.z = groundZ;
+        setActorAirZ(rig, 0, LEGACY_ELEV_UNIT_PX);
         rig.vz = 0;
         rig.airborne = false;
       }
-    } else if (rig.airborne || (rig.z || 0) > groundZ + 0.5 || (rig.vz || 0) > 1) {
+    } else if (rig.airborne || getActorAirZ(rig) > 0.5 || (rig.vz || 0) > 1) {
       rig.airborne = true;
       if (rig.dashTimer > 0) {
         // 空中墨影掠跃：瞬移期间暂缓下坠，凌空横渡宽阔断崖！
@@ -1030,11 +1126,12 @@ export function updateSwordsmanRig(rig, dt, {
       } else {
         rig.vz = (rig.vz || 0) - 1280 * dt;
       }
-      rig.z = (rig.z || 0) + rig.vz * dt;
+      const nextAirZ = getActorAirZ(rig) + rig.vz * dt;
+      setActorAirZ(rig, Math.max(0, nextAirZ), LEGACY_ELEV_UNIT_PX);
       rig.jumpPeakZ = Math.max(rig.jumpPeakZ || rig.z, rig.z);
-      if (rig.z <= groundZ && rig.vz <= 0) {
+      if (nextAirZ <= 0 && rig.vz <= 0) {
         const dropH = (rig.jumpPeakZ || groundZ) - groundZ;
-        rig.z = groundZ;
+        setActorAirZ(rig, 0, LEGACY_ELEV_UNIT_PX);
         rig.vz = 0;
         rig.airborne = false;
         rig.jumpPeakZ = groundZ;
@@ -1046,13 +1143,13 @@ export function updateSwordsmanRig(rig, dt, {
         }
       }
     } else {
-      rig.z = groundZ;
+      setActorAirZ(rig, 0, LEGACY_ELEV_UNIT_PX);
       rig.vz = 0;
       rig.airborne = false;
       rig.jumpPeakZ = groundZ;
     }
     rig.elevVisual = rig.z;
-    } // end non-grapple/non-zipline branch
+    } // end non-zipline branch
 
     const prevX = rig.x;
     const prevY = rig.y;
@@ -1098,11 +1195,31 @@ export function updateSwordsmanRig(rig, dt, {
     }
   }
 
-  const rate = rig.animState === 'run' ? 11.0 : rig.animState === 'walk' ? 7.2 : rig.animState === 'dash' ? 14.0 : 2.1;
+  const rate = rig.animState === 'run' ? 11.0
+    : rig.animState === 'walk' ? (rig.crouching ? 5.2 : 7.2)
+    : rig.animState === 'dash' ? 14.0 : 2.1;
   rig.animTime += dt * rate;
   const ph = rig.animTime;
   const gaitU = (ph / (Math.PI * 2));
   const f = rig.faceSign;
+
+  // 步态接地脚步声节拍（下蹲静步彻底消音，直立行走/疾跑严格同步水/冰/石/沙地形材质！）
+  if (!forcedPose && !c.activeMove && !rig.crouching && (rig.animState === 'walk' || rig.animState === 'run') && !rig.airborne && (rig.z || 0) <= groundZ + 2) {
+    const stepIdx = Math.floor(gaitU * 2);
+    if (stepIdx !== rig._lastStepIdx) {
+      rig._lastStepIdx = stepIdx;
+      onEffect?.({
+        type: 'footstep',
+        x: rig.x,
+        y: rig.y,
+        run: rig.animState === 'run',
+        inWater: Boolean(terrainPhysics && terrainPhysics.inWater),
+        onIce: Boolean(terrainPhysics && terrainPhysics.onIce),
+      });
+    }
+  } else {
+    rig._lastStepIdx = Math.floor(gaitU * 2);
+  }
 
   // --- 2. 采样当前帧骨骼姿态（战斗关键帧 or 基础身法） ---
   const combatPose = c.activeMove
@@ -1117,18 +1234,20 @@ export function updateSwordsmanRig(rig, dt, {
     rig.torsoTwist = combatPose.twist;
     rig.drawBlend = combatPose.sheathed ? 1 : 0;
   } else {
-    const targetLean = rig.animState === 'dash' ? 0.54
+    const cBlend = rig.crouchStanceBlend || 0;
+    const targetLean = rig.animState === 'dash' ? (rig.isStealthSlide ? 0.48 : 0.54)
       : rig.animState === 'jump' ? (rig.vz > 40 ? 0.24 : 0.16)
       : rig.animState === 'run' ? 0.28
       : rig.animState === 'draw_stance' ? 0.25
-      : rig.animState === 'walk' ? (0.08 + rig.stealthBlend * 0.14) : (0.025 + rig.stealthBlend * 0.16);
+      : rig.animState === 'walk' ? (0.08 + cBlend * 0.24 + rig.stealthBlend * 0.08)
+      : (0.025 + cBlend * 0.22 + rig.stealthBlend * 0.08);
     const galeBrace = (terrainPhysics && terrainPhysics.galeStrength > 0.15 && !(rig.skills && rig.skills.galeBlade))
       ? terrainPhysics.galeStrength : 0;
-    const targetCrouch = rig.animState === 'dash' ? 13.5
+    const targetCrouch = rig.animState === 'dash' ? (rig.isStealthSlide ? 21.5 : 13.5)
       : rig.animState === 'jump' ? (rig.vz > 40 ? 6.0 : 3.0)
       : rig.animState === 'draw_stance' ? 15
       : rig.animState === 'run' ? (3.2 + galeBrace * 3.8)
-      : (rig.stealthBlend * 14 + galeBrace * 5.2);
+      : (cBlend * 17.5 + rig.stealthBlend * 6.5 + galeBrace * 5.2);
     let targetTwist = 0;
     if (rig.animState === 'run' || rig.animState === 'walk') {
       const gKeys = rig.animState === 'run' ? RUN_GAIT_KEYS : WALK_GAIT_KEYS;
@@ -1149,10 +1268,11 @@ export function updateSwordsmanRig(rig, dt, {
   const gx = rig.x;
   const gy = rig.y;
   // 真实跑步重心起伏：单脚支撑过中点最低、蹬离腾空最高，彻底告别反向蛙跳感
+  const crouchDamp = 1 - (rig.crouchStanceBlend || 0) * 0.65;
   const bounce = combatPose ? 0
     : rig.animState === 'run' ? (0.5 + 0.5 * Math.sin((gaitU - 0.345) * Math.PI * 4)) * 4.8
-    : rig.animState === 'walk' ? (0.5 + 0.5 * Math.sin((gaitU - 0.25) * Math.PI * 4)) * 2.2
-    : Math.sin(ph) * 1.4;
+    : rig.animState === 'walk' ? (0.5 + 0.5 * Math.sin((gaitU - 0.25) * Math.PI * 4)) * 2.2 * crouchDamp
+    : Math.sin(ph) * 1.4 * crouchDamp;
 
   // 3/4 俯视角全向朝向融合权重：保留一丝 3/4 侠客微侧身韵味，杜绝正南/正北变成僵硬对称木偶！
   const rawBackBlend = clamp((-rig.depthFacing - 0.32) / 0.54, 0, 1);
@@ -1228,10 +1348,11 @@ export function updateSwordsmanRig(rig, dt, {
     bootPitchFar  = (combatPose.liftFar > 2 ? 0.25 : 0) * (1 - verticalBlend);
   } else if (isLocomoting) {
     const isRun = rig.animState === 'run';
-    const sideNearX = gx + f * gNearSample.x;
-    const sideFarX  = gx + f * gFarSample.x;
-    const sideNearY = gy + 2.4 - gNearSample.lift;
-    const sideFarY  = gy - 2.4 - gFarSample.lift;
+    const cStride = lerp(1.0, 0.74, rig.crouchStanceBlend || 0);
+    const sideNearX = gx + f * gNearSample.x * cStride;
+    const sideFarX  = gx + f * gFarSample.x * cStride;
+    const sideNearY = gy + 2.4 - gNearSample.lift * cStride;
+    const sideFarY  = gy - 2.4 - gFarSample.lift * cStride;
 
     // 3/4 纵向真实踏步：自然肩宽站距 + 前后纵深跨步 + 明显提膝落足，告别两条平行竖棍！
     const vStanceX = isRun ? 9.6 : 9.0;
@@ -1310,11 +1431,12 @@ export function updateSwordsmanRig(rig, dt, {
     legNearLift = nLift;
     legFarLift  = fLift;
   } else {
-    // 停步待机：正/背面稳健微错丁字步（一足微前、一足微后，下盘扎实如松，绝不并腿罚站！）
-    footNearX = lerp(gx - f * 10.5, gx - f * 9.8, verticalBlend);
-    footNearY = lerp(gy + 2.5, gy + vDirSign * 4.6, verticalBlend);
-    footFarX  = lerp(gx + f * 11.5, gx + f * 9.6, verticalBlend);
-    footFarY  = lerp(gy - 2.5, gy - vDirSign * 4.2, verticalBlend);
+    // 停步待机：直立微错丁字步；下蹲静伏时步幅微开压低重心，蓄势随时扑杀！
+    const cSpread = (rig.crouchStanceBlend || 0) * 6.5;
+    footNearX = lerp(gx - f * (10.5 + cSpread), gx - f * (9.8 + cSpread * 0.25), verticalBlend);
+    footNearY = lerp(gy + 2.5, gy + vDirSign * (4.6 + cSpread * 0.4), verticalBlend);
+    footFarX  = lerp(gx + f * (11.5 + cSpread), gx + f * (9.6 + cSpread * 0.25), verticalBlend);
+    footFarY  = lerp(gy - 2.5, gy - vDirSign * (4.2 + cSpread * 0.4), verticalBlend);
   }
 
   const legNearRaw = solve2BoneIK(hipNear.x, hipNear.y, footNearX, footNearY, 33, 33, -f);
@@ -1478,23 +1600,35 @@ export function updateSwordsmanRig(rig, dt, {
       bladeAng = f === 1 ? (Math.PI - 0.28 + strideBias * 0.08) : (0.28 - strideBias * 0.08);
       scabbardAng = f === 1 ? (Math.PI + 0.05) : -0.05;
     } else if (rig.animState === 'walk') {
-      // 漫步自然垂臂轻摆（手位贴近自然臂长 ~42px，避免屈肘过死）
-      const farLocalX = 6.5 + strideBias * 13.0;
-      const farLocalY = 40.5 - Math.abs(strideBias) * 2.8;
-      const nearLocalX = -10.5 - strideBias * 5.0;
-      const nearLocalY = 42.0 - Math.abs(strideBias) * 1.2;
+      const cb = rig.crouchStanceBlend || 0;
+      // 漫步自然垂臂轻摆；下蹲静步时收刀贴腰后压、前手微探保持平衡！
+      const farLocalX = lerp(6.5 + strideBias * 13.0, 18.0 + strideBias * 5.0, cb);
+      const farLocalY = lerp(40.5 - Math.abs(strideBias) * 2.8, 25.0 - Math.abs(strideBias) * 1.5, cb);
+      const nearLocalX = lerp(-10.5 - strideBias * 5.0, -18.5 - strideBias * 2.5, cb);
+      const nearLocalY = lerp(42.0 - Math.abs(strideBias) * 1.2, 26.5, cb);
       handNearTarget = { x: chestX + f * nearLocalX, y: chestY + nearLocalY };
       handFarTarget  = { x: chestX + f * farLocalX,  y: chestY + farLocalY };
-      bladeAng = f === 1 ? (Math.PI - 0.80 + strideBias * 0.05) : (0.80 - strideBias * 0.05);
-      scabbardAng = f === 1 ? (Math.PI - 0.24) : 0.24;
+      const standBlade = f === 1 ? (Math.PI - 0.80 + strideBias * 0.05) : (0.80 - strideBias * 0.05);
+      const crouchBlade = f === 1 ? (Math.PI - 0.14 + strideBias * 0.03) : (0.14 - strideBias * 0.03);
+      bladeAng = lerp(standBlade, crouchBlade, cb);
+      scabbardAng = f === 1 ? lerp(Math.PI - 0.24, Math.PI + 0.06, cb) : lerp(0.24, -0.06, cb);
     } else {
-      // 站立待机：双臂自然舒展垂落于身侧（空手自然垂至胯侧微曲，持刀手松弛垂握长横刀，彻底告别悬弯直角肘）
+      const cb = rig.crouchStanceBlend || 0;
+      // 站立待机：双臂自然舒展；下蹲伏低时贴腰横收长刀、前手轻护胸前蓄势！
       const breath = Math.sin(ph) * 1.1;
       const gentle = Math.sin(ph * 0.55) * 1.6;
-      handNearTarget = { x: chestX - f * 9.5 + gentle * 0.3,  y: chestY + 43.2 + breath * 0.75 };
-      handFarTarget  = { x: chestX + f * 8.2 + gentle * 0.45, y: chestY + 42.0 + breath * 0.55 };
-      bladeAng = f === 1 ? (Math.PI - 0.90 + Math.sin(ph * 0.7) * 0.02) : (0.90 - Math.sin(ph * 0.7) * 0.02);
-      scabbardAng = f === 1 ? (Math.PI - 0.28) : 0.28;
+      handNearTarget = {
+        x: chestX + f * lerp(-9.5, -18.0, cb) + gentle * 0.25,
+        y: chestY + lerp(43.2, 27.0, cb) + breath * 0.65,
+      };
+      handFarTarget = {
+        x: chestX + f * lerp(8.2, 17.5, cb) + gentle * 0.35,
+        y: chestY + lerp(42.0, 25.5, cb) + breath * 0.50,
+      };
+      const standBlade = f === 1 ? (Math.PI - 0.90 + Math.sin(ph * 0.7) * 0.02) : (0.90 - Math.sin(ph * 0.7) * 0.02);
+      const crouchBlade = f === 1 ? (Math.PI - 0.12) : 0.12;
+      bladeAng = lerp(standBlade, crouchBlade, cb);
+      scabbardAng = f === 1 ? lerp(Math.PI - 0.28, Math.PI + 0.08, cb) : lerp(0.28, -0.08, cb);
     }
 
     // 朝上/朝下时，贴身沉稳摆臂：背面视角空手自然收拢于披风肩缘内侧做轻微纵深前收，杜绝上下机械抽动！
@@ -2188,7 +2322,7 @@ function drawBambooHatAndHead(ctx, j, rig, silhouetteOnly) {
     ], { wStart: 4.5, wMid: 3.0, wEnd: 0.4, fillStyle: INK.CHAR, wobble: 0.25 });
   }
 
-  const tilt = f * (0.11 + rig.leanAngle * 0.42 + rig.drawBlend * 0.14) * (1 - vBlend) + sway;
+  const tilt = f * (0.11 + rig.leanAngle * 0.42 + rig.drawBlend * 0.14 + (rig.crouchStanceBlend || 0) * 0.14) * (1 - vBlend) + sway;
   ctx.rotate(tilt);
 
   // 3/4 俯视斗笠：朝上走时笠檐圆润展开、笠顶下移、俯视竹篾放射纹毕现！
@@ -2379,13 +2513,19 @@ function drawHeroCollapseAndFallen(ctx, bank, rig, silhouetteOnly) {
   ctx.restore();
 }
 
-export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhouetteOnly = false, timeId = 'dusk' } = {}) {
+export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhouetteOnly = false, timeId = 'dusk', actorScale = 0.62 } = {}) {
   const j = rig.joints;
   if (!j || !j.head) return;
   const elevLift = rig.z ?? rig.elevVisual ?? 0;
-  const groundLift = rig.groundZ ?? ((rig.elevation || 0) * 32);
+  const groundLift = rig.groundZ ?? ((rig.elevation || 0) * 112);
   const airHeight = Math.max(0, elevLift - groundLift);
   ctx.save();
+  if (actorScale !== 1) {
+    const feetY = rig.y - groundLift;
+    ctx.translate(rig.x, feetY);
+    ctx.scale(actorScale, actorScale);
+    ctx.translate(-rig.x, -feetY);
+  }
   if (rig.animState === 'dead') {
     if (groundLift > 0.1) ctx.translate(0, -groundLift);
     if (!silhouetteOnly) {
@@ -2397,8 +2537,8 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   }
   const f = rig.faceSign;
 
-  // 1. 地面投影始终锚定在脚下真实支撑地表 (-groundLift)，随腾空高度自然缩小柔化，立显真 3D 纵深！
-  if (!silhouetteOnly) {
+  // 1. 地面投影始终锚定在脚下真实支撑地表 (-groundLift)；凌空滑索时不画崖壁假影！
+  if (!silhouetteOnly && !rig.rappelRide) {
     const midX = (j.footNear.x + j.footFar.x) * 0.5;
     const span = Math.abs(j.footNear.x - j.footFar.x);
     const shScale = clamp(1 - airHeight / 195, 0.48, 1.0);
@@ -2452,26 +2592,6 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
 
   // 角色本体与刀光随真 Z 轴腾空抬升
   if (elevLift > 0.1) ctx.translate(0, -elevLift);
-
-  // 若正处于飞爪铁钩飞渡，绘制绷紧的玄铁钩锁连线！
-  if (rig.grappleZip) {
-    const gz = rig.grappleZip;
-    const anchorScreenY = gz.ty - (gz.tz || 0) + elevLift - 28;
-    ctx.save();
-    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#2e2924';
-    ctx.lineWidth = 2.6;
-    ctx.setLineDash([7, 4]);
-    ctx.beginPath();
-    ctx.moveTo(j.handFar.x, j.handFar.y);
-    ctx.lineTo(gz.tx, anchorScreenY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#f2d080';
-    ctx.beginPath();
-    ctx.arc(gz.tx, anchorScreenY, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
 
   // 0. 居合穿身朱砂长痕（横贯残影）
   for (const bm of rig.iaidoBeams) {
@@ -2537,17 +2657,20 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
 
       // 0.5 与 1. 已前置到独立高度层绘制，此处无缝衔接蓄力聚势金墨丝
 
-  // 1.5 蓄力 / 崩山聚势向心金墨丝（无死板进度圆圈）
+  // 1.5 蓄力 / 崩山 / 居合入鞘聚势向心金墨丝（无死板进度圆圈）
   const inGatherBeat = Boolean(
     rig.combat.activeMove
     && rig.combat.activeMove.gatherEnd
     && (rig.combat.elapsed / rig.combat.activeMove.duration) <= rig.combat.activeMove.gatherEnd,
   );
-  if (rig.combat.charging || inGatherBeat) {
+  const inDrawGather = rig.animState === 'draw_stance' && (rig.combat.drawHold || 0) > 0.02;
+  if (rig.combat.charging || inGatherBeat || inDrawGather) {
     const ratio = rig.combat.charging
       ? clamp(rig.combat.chargeTime / CHARGE_READY, 0, 1)
-      : clamp((rig.combat.elapsed / rig.combat.activeMove.duration) / rig.combat.activeMove.gatherEnd, 0, 1);
-    const ready = rig.combat.charging ? rig.combat.chargeReady : ratio > 0.72;
+      : inDrawGather
+        ? clamp((rig.combat.drawHold || 0) / 0.24, 0, 1)
+        : clamp((rig.combat.elapsed / rig.combat.activeMove.duration) / rig.combat.activeMove.gatherEnd, 0, 1);
+    const ready = rig.combat.charging ? rig.combat.chargeReady : inDrawGather ? Boolean(rig.combat.drawReady) : ratio > 0.72;
     const focusX = j.weapon.gripPos ? j.weapon.gripPos.x : j.chest.x;
     const focusY = j.weapon.gripPos ? j.weapon.gripPos.y : j.chest.y;
     drawGatherQiWisps(ctx, focusX, focusY, ratio, ready, performance.now() * 0.001, silhouetteOnly);
@@ -2556,7 +2679,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   const backBlend = j.backBlend || 0;
   const frontBlend = j.frontBlend || 0;
   const vBlend = j.verticalBlend || 0;
-  const chargeGlow = rig.combat.chargeReady || rig.combat.riposteWindow > 0 || (rig.combat.emberTimer > 0) || (rig.combat.activeMove && rig.combat.activeMove.id === 'heavy_cleave' && (rig.combat.elapsed / rig.combat.activeMove.duration) < 0.56);
+  const chargeGlow = rig.combat.chargeReady || rig.combat.drawReady || rig.combat.riposteWindow > 0 || (rig.combat.emberTimer > 0) || (rig.combat.activeMove && rig.combat.activeMove.id === 'heavy_cleave' && (rig.combat.elapsed / rig.combat.activeMove.duration) < 0.56);
   // 纵向步态景深明暗：离镜头较远的一条腿微降对比(INK.HEAVY)，离镜头较近的一条腿沉稳浓墨(INK.DARK)，跨步层次一目了然！
   const farLegReceded = backBlend > 0.5 ? (j.footFar.y < j.footNear.y - 2)
     : frontBlend > 0.5 ? (j.footFar.y < j.footNear.y - 2) : true;
@@ -2657,8 +2780,24 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       blinkBodyAlpha = lerp(1.0, 0.26, mistPeak);
     }
   }
+  const concealed = Boolean(rig.crouching && (rig.inStealthCover || rig.inCoverShadow));
+  if (!silhouetteOnly && (rig.crouchStanceBlend || 0) > 0.25) {
+    // 脚下极克制的静步水墨敛息细环（隐匿于苇丛/墙影时转作淡青墨晕，一眼读出潜行状态）
+    ctx.save();
+    const cbVis = rig.crouchStanceBlend || 0;
+    ctx.strokeStyle = concealed
+      ? `rgba(118, 178, 172, ${(0.42 * cbVis).toFixed(3)})`
+      : `rgba(42, 36, 30, ${(0.28 * cbVis).toFixed(3)})`;
+    ctx.lineWidth = concealed ? 1.8 : 1.3;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.ellipse(rig.x, rig.y + 1, 24, 9.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  const concealAlpha = (!silhouetteOnly && concealed) ? 0.74 : 1.0;
   ctx.save();
-  ctx.globalAlpha *= blinkBodyAlpha;
+  ctx.globalAlpha *= blinkBodyAlpha * concealAlpha;
 
   if (backBlend > 0.5) {
     // === 背面层级反转（朝上走）：刀与双臂压在身后，后背、后衣摆、大氅与俯视圆斗笠层层覆于最前！ ===

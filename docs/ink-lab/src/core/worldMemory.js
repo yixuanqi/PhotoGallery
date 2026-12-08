@@ -119,7 +119,7 @@ function sanitizeWorldFacts(rawFacts) {
   if (!rawFacts || typeof rawFacts !== 'object' || Array.isArray(rawFacts)) return out;
   let count = 0;
   for (const [k, v] of Object.entries(rawFacts)) {
-    if (count >= 64) break;
+    if (count >= 160) break;
     if (typeof k !== 'string' || k.length > 48) continue;
     if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 64)) {
       out[k] = v;
@@ -396,11 +396,15 @@ export function formatMemorySummary(data) {
   if (!data) return '';
   const rp = REST_POINTS[data.restPoint];
   const aliveGuards = VALID_GUARD_KEYS.filter((k) => data.guards[k] && data.guards[k].alive).length;
-  const bossTxt = data.world.bossDefeated
-    ? (data.worldFacts && data.worldFacts.boss_spared ? '折印留锋·狼烟已起' : '裴骁已败·狼烟已起')
-    : data.world.reachedMainNode
-      ? '已抵东门'
-      : '古道初行';
+  const wf = data.worldFacts || {};
+  let bossTxt;
+  if (wf.true_ending_unlocked) bossTxt = '悬墨归心·沉沙雪冤';
+  else if (wf.boss_xiewujiu_defeated) bossTxt = '总坛烽灭·孤刀断仇';
+  else if (wf.boss_yantuo_defeated) bossTxt = '铁闸既破·直指总坛';
+  else if (wf.boss_shen_defeated || wf.boss_chiwei_defeated) bossTxt = '四方已动·旧案渐明';
+  else if (data.world.bossDefeated) bossTxt = wf.boss_spared ? '折印留锋·狼烟已起' : '裴骁已败·狼烟已起';
+  else if (data.world.reachedMainNode) bossTxt = '已抵东门';
+  else bossTxt = '古道初行';
   const timeTxt = TIME_LABELS[data.timeId] || '暮沙残阳';
   const lampTxt = data.world.afterlightLit ? ' · 棚灯已明' : '';
   const visCount = Array.isArray(data.visitedRegions) ? data.visitedRegions.length : 1;

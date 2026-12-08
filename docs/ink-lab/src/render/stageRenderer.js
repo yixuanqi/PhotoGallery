@@ -1,3 +1,4 @@
+// 3/4 俯视角荒野场景渲染管线（从 worldStage.js 拆分）
 import {
   drawCalligraphicRibbon,
   drawCastInkShadow,
@@ -6,10 +7,9 @@ import {
   drawWallCastShadow,
   INK,
 } from './brushEngine.js';
-import { clamp, lerp } from './combatActions.js';
-import { BLADE_SCARS, isTravelerPresent } from './worldFacts.js';
+import { clamp, lerp } from '../core/math.js';
+import { BLADE_SCARS, isTravelerPresent } from '../narrative/worldFacts.js';
 import {
-  clampToWalkableSectors,
   DEFAULT_REGION_ID,
   getRegionDef,
   listRegionDefs,
@@ -29,2522 +29,16 @@ import {
   WORLD_BOUNDARY_CORNERS,
   WORLD_BOUNDARY_EDGES,
   WORLD_OUTER_MASSES,
-} from './worldRegions.js';
-import { createAct1TerrainEngine } from './terrainEngine.js';
-
-export const WORLD_BOUNDS = { x1: 80, x2: 2520, y1: 120, y2: 960 };
-export const AFTERLIGHT_LAMP_POS = { x: 572, y: 578, radius: 52 };
-export const AFTERLIGHT_REST_SPOT = { x: 648, y: 586, faceSign: -1 };
-
-export const TIME_PRESETS = {
-  dusk: {
-    id: 'dusk',
-    label: '暮沙残阳',
-    skyTop: 'rgba(232, 186, 128, 0.44)',
-    skyMid: 'rgba(242, 214, 172, 0.16)',
-    sunColor: 'rgba(188, 52, 32, 0.30)',
-    sunCore: 'rgba(214, 72, 42, 0.45)',
-    sunPos: { x: 0.72, y: 0.25, r: 72 },
-    farMount: 'rgba(92, 66, 48, 0.20)',
-    midMount: 'rgba(72, 54, 42, 0.28)',
-    wallTint: 'rgba(66, 50, 38, 0.48)',
-    nightWash: 0,
-    ambientWind: 1.0,
-    fireGlowAlpha: 0.34,
-  },
-  wind: {
-    id: 'wind',
-    label: '苍昼朔风',
-    skyTop: 'rgba(246, 240, 226, 0.56)',
-    skyMid: 'rgba(232, 222, 200, 0.12)',
-    sunColor: 'rgba(170, 148, 114, 0.16)',
-    sunCore: 'rgba(248, 240, 220, 0.35)',
-    sunPos: { x: 0.24, y: 0.20, r: 54 },
-    farMount: 'rgba(68, 60, 52, 0.18)',
-    midMount: 'rgba(54, 48, 42, 0.26)',
-    wallTint: 'rgba(54, 46, 38, 0.44)',
-    nightWash: 0,
-    ambientWind: 1.65,
-    fireGlowAlpha: 0.22,
-  },
-  night: {
-    id: 'night',
-    label: '血月孤夜',
-    skyTop: 'rgba(22, 28, 38, 0.62)',
-    skyMid: 'rgba(34, 40, 50, 0.36)',
-    sunColor: 'rgba(196, 62, 48, 0.26)',
-    sunCore: 'rgba(235, 194, 168, 0.62)',
-    sunPos: { x: 0.76, y: 0.20, r: 58 },
-    farMount: 'rgba(22, 26, 34, 0.34)',
-    midMount: 'rgba(18, 20, 26, 0.44)',
-    wallTint: 'rgba(24, 24, 28, 0.58)',
-    nightWash: 0.34,
-    ambientWind: 1.25,
-    fireGlowAlpha: 0.58,
-  },
-};
-
-export const TIME_ORDER = ['dusk', 'wind', 'night'];
-
-function makeBannerChain(x, y, count = 6, seg = 11) {
-  const nodes = [];
-  for (let i = 0; i < count; i++) {
-    nodes.push({ x: x - i * seg, y: y + i * 2, ox: x - i * seg, oy: y + i * 2 });
-  }
-  return { nodes, seg };
-}
-
-function stepBannerChain(ch, pinX, pinY, windX, dt, phase = 0) {
-  const { nodes, seg } = ch;
-  const dtSq = dt * dt;
-  const t = performance.now() * 0.001;
-  nodes[0].x = pinX; nodes[0].y = pinY; nodes[0].ox = pinX; nodes[0].oy = pinY;
-  for (let i = 1; i < nodes.length; i++) {
-    const p = nodes[i];
-    const vx = (p.x - p.ox) * 0.90;
-    const vy = (p.y - p.oy) * 0.90;
-    p.ox = p.x; p.oy = p.y;
-    const wave = Math.sin(t * 7.2 - i * 0.9 + phase) * (95 + i * 32);
-    p.x += vx + windX * dtSq;
-    p.y += vy + (240 + wave) * dtSq;
-  }
-  for (let it = 0; it < 4; it++) {
-    nodes[0].x = pinX; nodes[0].y = pinY;
-    for (let i = 1; i < nodes.length; i++) {
-      const a = nodes[i - 1], b = nodes[i];
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const d = Math.hypot(dx, dy) || 0.001;
-      const diff = (d - seg) / d;
-      b.x -= dx * diff;
-      b.y -= dy * diff;
-    }
-  }
-}
-
-/** 创建「赤沙断驿 · 孤烟古道」单区交互切片状态 */
-/** 为场景所有静态物件与芦苇挂接统一 3/4 空间元数据（heightClass / sortY / footprints / occluderBox） */
-function buildPropSpatialMeta(pr) {
-  const x = pr.x;
-  const y = pr.y;
-  if (pr.type === 'tea_shed') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 8,
-      occluderSortY: y + 6,
-      roofAlpha: 1,
-      // 仅茶炉/老马内芯与四根棚柱占地面脚印；棚北与西口(696,590)/(648,586)完全畅通
-      footprints: [
-        { kind: 'rect', x1: x - 18, y1: y - 20, x2: x + 34, y2: y - 4 },
-        { kind: 'ellipse', cx: x - 48, cy: y - 24, rx: 7, ry: 4.5 },
-        { kind: 'ellipse', cx: x + 48, cy: y - 24, rx: 7, ry: 4.5 },
-        { kind: 'ellipse', cx: x - 48, cy: y + 2,  rx: 7, ry: 4.5 },
-        { kind: 'ellipse', cx: x + 48, cy: y + 2,  rx: 7, ry: 4.5 },
-      ],
-      occluderBox: { x1: x - 70, x2: x + 70, y1: y - 104, y2: y + 4 },
-    };
-  }
-  if (pr.type === 'gate') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 6,
-      occluderSortY: y + 2,
-      roofAlpha: 1,
-      // 仅左右双石柱墩占地面脚印，中央拱门通道完全可南北穿行！
-      footprints: [
-        { kind: 'ellipse', cx: x - 50, cy: y + 2, rx: 14, ry: 8.5 },
-        { kind: 'ellipse', cx: x + 50, cy: y + 2, rx: 14, ry: 8.5 },
-      ],
-      occluderBox: { x1: x - 80, x2: x + 80, y1: y - 160, y2: y + 2 },
-    };
-  }
-  if (pr.type === 'cover_wall') {
-    return {
-      heightClass: 'low',
-      sortY: y + 2,
-      footprints: [
-        { kind: 'rect', x1: pr.x1, y1: y - 8, x2: pr.x2, y2: y + 6 },
-      ],
-    };
-  }
-  if (pr.type === 'pillar') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [
-        { kind: 'ellipse', cx: x, cy: y, rx: 21, ry: 12 },
-      ],
-    };
-  }
-  if (pr.type === 'beacon') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 6,
-      occluderSortY: y + 2,
-      roofAlpha: 1,
-      footprints: [
-        { kind: 'rect', x1: x - 38, y1: y - 18, x2: x + 38, y2: y + 6 },
-      ],
-      occluderBox: { x1: x - 52, x2: x + 52, y1: y - 138, y2: y - 12 },
-    };
-  }
-  if (pr.type === 'campfire') {
-    return {
-      heightClass: 'low',
-      sortY: y,
-      footprints: [
-        { kind: 'ellipse', cx: x, cy: y, rx: 20, ry: 11 },
-      ],
-    };
-  }
-  if (pr.type === 'afterlight_lamp') {
-    return {
-      heightClass: 'low',
-      sortY: y + 4,
-      // 灯柱与矮茶桌占小脚印，东侧木凳(x+64..92, AFTERLIGHT_REST_SPOT=648,586)留空方便落座
-      footprints: [
-        { kind: 'ellipse', cx: x, cy: y + 2, rx: 7, ry: 4.5 },
-        { kind: 'rect', x1: x + 21, y1: y - 6, x2: x + 60, y2: y + 4, tag: 'afterlight_table' },
-      ],
-    };
-  }
-  if (pr.type === 'bounty_post' || pr.type === 'lore_tablet') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 13, ry: 7 }],
-    };
-  }
-  if (pr.type === 'blade_scar') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 22, ry: 11 }],
-    };
-  }
-  if (pr.type === 'traveler_npc') {
-    return {
-      heightClass: 'low',
-      sortY: y + 2,
-      footprints: [],
-    };
-  }
-  if (pr.type === 'canal_brazier') {
-    return {
-      heightClass: 'low',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 14, ry: 8 }],
-    };
-  }
-  if (pr.type === 'sluice_wheel' || pr.type === 'zipline_post' || pr.type === 'drawbridge_lever') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 18, ry: 10 }],
-    };
-  }
-  if (pr.type === 'wood_barricade') {
-    return {
-      heightClass: 'low',
-      sortY: y + 2,
-      footprints: [{ kind: 'rect', x1: x - 18, y1: y - 34, x2: x + 18, y2: y + 34 }],
-    };
-  }
-  if (pr.type === 'cracked_rock') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 28, ry: 34 }],
-    };
-  }
-  if (pr.type === 'banner') {
-    return {
-      heightClass: 'solid',
-      sortY: y,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 7, ry: 4.5 }],
-    };
-  }
-  if (pr.type === 'lantern') {
-    return {
-      heightClass: 'solid',
-      sortY: y - 2,
-      footprints: [{ kind: 'ellipse', cx: x - 62, cy: y - 6, rx: 9, ry: 5.5 }],
-    };
-  }
-  if (pr.type === 'stele') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 14, ry: 8 }],
-    };
-  }
-  if (pr.type === 'dead_tree') {
-    return {
-      hp: pr.hp ?? 2,
-      maxHp: pr.maxHp ?? 2,
-      shake: 0,
-      fallT: 0,
-      fallDirX: pr.flip || 1,
-      fallDirY: 0,
-      bridgedChasmId: null,
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 12, ry: 7.5 }],
-    };
-  }
-  if (pr.type === 'frost_stone') {
-    return {
-      shake: 0,
-      pulse: 0,
-      cooldown: 0,
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 16, ry: 9.5 }],
-    };
-  }
-  if (pr.type === 'grapple_post') {
-    return {
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 10, ry: 6 }],
-    };
-  }
-  if (pr.type === 'sword_shrine') {
-    return {
-      solved: Boolean(pr.solved),
-      pulse: 0,
-      shake: 0,
-      heightClass: 'solid',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx: 18, ry: 10 }],
-    };
-  }
-  if (pr.type === 'desert_rock') {
-    const rx = Math.max(16, (pr.rx || 32) * 0.62);
-    const ry = Math.max(9, (pr.ry || 16) * 0.56);
-    return {
-      heightClass: 'low',
-      sortY: y + 2,
-      footprints: [{ kind: 'ellipse', cx: x, cy: y, rx, ry }],
-    };
-  }
-  return {
-    heightClass: 'low',
-    sortY: y,
-    footprints: [],
-  };
-}
-
-/** 返回该物件当前生效的地面碰撞脚印（倒塌残柱自动失效） */
-export function getActivePropFootprints(pr) {
-  if (!pr || !pr.footprints || pr.footprints.length === 0) return [];
-  if ((pr.type === 'pillar' || pr.type === 'wood_barricade' || pr.type === 'cracked_rock' || pr.type === 'dead_tree') && pr.hp <= 0) return [];
-  return pr.footprints;
-}
-
-function testFootprintOverlap(fp, x, y, padX, padY) {
-  if (fp.kind === 'ellipse') {
-    const erx = fp.rx + padX;
-    const ery = fp.ry + padY;
-    const nx = (x - fp.cx) / erx;
-    const ny = (y - fp.cy) / ery;
-    return (nx * nx + ny * ny) < 1;
-  }
-  if (fp.kind === 'rect') {
-    const qx = clamp(x, fp.x1, fp.x2);
-    const qy = clamp(y, fp.y1, fp.y2);
-    const dx = x - qx;
-    const dy = y - qy;
-    const sy = padX / Math.max(1, padY);
-    return Math.hypot(dx, dy * sy) < padX;
-  }
-  return false;
-}
-
-/** 统一 3/4 地面脚印碰撞解算：支持椭圆与圆角矩形双向顺滑贴墙滑行，绝不卡死或抖动 */
-export function resolveFootprintCollisions(stage, actors) {
-  const padX = 12.5;
-  const padY = 7.8;
-  const sy = padX / padY;
-
-  for (let pass = 0; pass < 2; pass++) {
-    for (const pr of stage.props) {
-      const fps = getActivePropFootprints(pr);
-      if (!fps.length) continue;
-      const prX = pr.x != null ? pr.x : ((pr.x1 + pr.x2) * 0.5);
-      const prY = pr.y;
-      for (const act of actors) {
-        if (!act || act.animState === 'dead') continue;
-        if (Math.abs(act.x - prX) > 260 || Math.abs(act.y - prY) > 180) continue;
-        // 真 Z 轴跳跃凌空翻越：腾空高度超过 24px 时可直接飞越矮垣与低矮路障！
-        const actAirH = (act.z || 0) - ((act.elevation || 0) * 32);
-        if ((pr.type === 'cover_wall' || pr.type === 'wood_barricade') && actAirH > 24) continue;
-        // 赴茶棚落座的幸存者在落座阶段豁免矮桌微碰，避免被推离木凳
-        const skipAfterlightTable = Boolean(
-          pr.type === 'afterlight_lamp'
-          && (act.afterlightState === 'settling' || act.afterlightState === 'resting'),
-        );
-        for (const fp of fps) {
-          if (skipAfterlightTable && fp.tag === 'afterlight_table') continue;
-          if (fp.kind === 'ellipse') {
-            const erx = fp.rx + padX;
-            const ery = fp.ry + padY;
-            const dx = act.x - fp.cx;
-            const dyScaled = (act.y - fp.cy) * (erx / ery);
-            const d = Math.hypot(dx, dyScaled);
-            if (d < erx) {
-              if (d > 0.001) {
-                const push = erx - d;
-                act.x += (dx / d) * push;
-                act.y += (dyScaled / d) * push * (ery / erx);
-              } else {
-                act.y += ery;
-              }
-            }
-          } else if (fp.kind === 'rect') {
-            const qx = clamp(act.x, fp.x1, fp.x2);
-            const qy = clamp(act.y, fp.y1, fp.y2);
-            const dx = act.x - qx;
-            const dy = act.y - qy;
-            const d = Math.hypot(dx, dy * sy);
-            if (d > 0.0001 && d < padX) {
-              const push = padX - d;
-              act.x += (dx / d) * push;
-              act.y += ((dy * sy) / d) * (push / sy);
-            } else if (d <= 0.0001) {
-              // 角色中心进入矩形内部时沿最小穿透轴推出
-              const penL = act.x - fp.x1 + padX;
-              const penR = fp.x2 - act.x + padX;
-              const penT = (act.y - fp.y1 + padY) * sy;
-              const penB = (fp.y2 - act.y + padY) * sy;
-              const minP = Math.min(penL, penR, penT, penB);
-              if (minP === penL) act.x = fp.x1 - padX;
-              else if (minP === penR) act.x = fp.x2 + padX;
-              else if (minP === penT) act.y = fp.y1 - padY;
-              else act.y = fp.y2 + padY;
-            }
-          }
-        }
-      }
-    }
-    for (const act of actors) {
-      if (!act || act.animState === 'dead') continue;
-      const cl = clampToWalkableSectors(act.x, act.y, 16);
-      if (cl.clamped) {
-        if (Math.abs(cl.x - act.x) > 0.1) act.vx = 0;
-        if (Math.abs(cl.y - act.y) > 0.1) act.vy = 0;
-        act.x = cl.x;
-        act.y = cl.y;
-      }
-    }
-  }
-}
-
-export function createWorldStage(timeId = 'dusk', regionId = DEFAULT_REGION_ID) {
-  const regionDef = getRegionDef(regionId);
-  const bounds = { ...SEAMLESS_WORLD_BOUNDS };
-  const exits = [];
-
-  if (false) {
-    const reeds = (regionDef.reeds || []).map((r, i) => ({
-      ...r,
-      id: i,
-      cut: false,
-      heightClass: r.tall ? 'cover' : 'ground',
-      sortY: r.y + (r.tall ? 6 : 0),
-      swayPhase: i * 1.37,
-      blades: r.tall ? 9 : (5 + (i % 3)),
-    }));
-
-    const props = (regionDef.props || []).map((raw) => {
-      const pr = { ...raw };
-      if (pr.type === 'banner' && !pr.chain) {
-        pr.chain = makeBannerChain(pr.x, pr.y - (pr.height || 152) + 10, 6, 12);
-      }
-      return { ...pr, ...buildPropSpatialMeta(pr) };
-    });
-
-    const cloudShadows = (regionDef.cloudShadows || []).map((c) => ({ ...c }));
-    const sandStreaks = Array.from({ length: 34 }, (_, i) => ({
-      x: (i * 197) % 1680,
-      y: 30 + (i * 97) % 980,
-      len: 20 + (i % 5) * 14,
-      spd: 145 + (i % 4) * 58,
-    }));
-
-    return {
-      regionId: regionDef.id,
-      regionDef,
-      bounds,
-      exits,
-      timeId,
-      windGust: 1.0,
-      windBlast: 0,
-      bossTriggered: false,
-      victoryLit: false,
-      teaNpc: null,
-      storyFlags: {
-        talkedTeaNpc: false,
-        teaGifted: false,
-        readBounty: false,
-        usedSidePath: false,
-        reachedMainNode: false,
-        bossDefeated: false,
-        afterlightLit: false,
-      },
-      reeds,
-      props,
-      oilPools: [],
-      fireZones: [],
-      pickups: [],
-      relics: [],
-      pebbles: [],
-      soundRipples: [],
-      arrows: [],
-      hooks: [],
-      swordWaves: [],
-      bombs: [],
-      oilTrenches: (regionDef.oilTrenches || []).map((t) => ({ ...t })),
-      waterRipples: [],
-      galeState: regionDef.galeSpec ? { timer: 0, phase: 'calm', strength: 0, forceX: 0, forceY: 0 } : null,
-      cutLeaves: [],
-      cloudShadows,
-      sandStreaks,
-    };
-  }
-
-  const reeds = [
-    { x: 185, y: 455 }, { x: 245, y: 585 }, { x: 465, y: 430 }, { x: 560, y: 600 },
-    { x: 690, y: 445 },
-    // 院落北侧高密苇丛（纵深向北拉开至 y≈300..438，提供北翼迂回与藏身动线）
-    { x: 925, y: 436, tall: true },
-    { x: 1125, y: 424, tall: true },
-    { x: 1215, y: 312, tall: true },
-    { x: 1580, y: 318, tall: true },
-    { x: 1615, y: 438, tall: true },
-    { x: 1830, y: 392, tall: true },
-    // 南墙苇沟短支路（tall: true — 紧贴茶棚后方三段矮垣与缺口，覆盖斜角视线，按 Shift 慢步即可悄声绕抵东石门）
-    { x: 795, y: 606, tall: true },
-    { x: 880, y: 608, tall: true },
-    { x: 1135, y: 608, tall: true },
-    { x: 1230, y: 610, tall: true },
-    { x: 1420, y: 608, tall: true },
-    { x: 1495, y: 608, tall: true },
-    { x: 1665, y: 598, tall: true },
-    { x: 2040, y: 605 },
-    { x: 2340, y: 445 },
-    // 3/4 四向荒野延展芦苇与沙草（北碑道 / 南干河床 / 西沙坡）
-    { x: 310, y: 315 }, { x: 545, y: 270 }, { x: 470, y: 185 }, { x: 675, y: 245 },
-    { x: 375, y: 715 }, { x: 525, y: 745, tall: true }, { x: 640, y: 790 }, { x: 420, y: 880 },
-    { x: 575, y: 905, tall: true }, { x: 745, y: 725 }, { x: 165, y: 345 }, { x: 190, y: 695 },
-    ...SEAMLESS_OUTER_REEDS,
-  ].map((r, i) => ({
-    ...r,
-    id: i,
-    cut: false,
-    heightClass: r.tall ? 'cover' : 'ground',
-    sortY: r.y + (r.tall ? 6 : 0),
-    swayPhase: i * 1.37,
-    blades: r.tall ? 9 : (5 + (i % 3)),
-  }));
-
-  const props = [
-    // 1. 西口篝火（歇脚调息 + 换时辰）
-    { type: 'campfire', id: 'camp_west', x: 355, y: 472, lit: true, pulse: 0 },
-    // 1.5 西口风化悬赏木桩（交代“无名捉钱客”东行缘由，无弹窗可按 E 细读）
-    {
-      type: 'bounty_post', id: 'bounty_west', x: 615, y: 452,
-      title: '大朔悬赏榜 · 残页',
-      lines: [
-        '“赤沙断驿百户裴骁，私放北境流民、抗旨拒缴官银。取其首级或残印者，赏纹银三百两。”',
-        '榜文边角已被大漠风沙撕裂，下方用炭笔歪斜添着一行小字：莫信官府，他们自己先逃了。',
-      ],
-    },
-    // 1.8 院落入口南侧废茶棚（主路清晰可见：炉烟、暖灯、断臂伤卒老马衣影，无箭头不强制对话）
-    { type: 'tea_shed', id: 'tea_shed_west', x: 725, y: 584, smokePhase: 0 },
-    // 1.85 茶棚西外沿低挂冷灯笼 + 矮茶桌与木凳（独立于战斗灯笼，仅裴骁战败后显为可互动）
-    { type: 'afterlight_lamp', id: 'tea_afterlight_lamp', x: AFTERLIGHT_LAMP_POS.x, y: AFTERLIGHT_LAMP_POS.y, litT: 0 },
-    // 1.9 院落南北残垣围合（南缘三段矮垣保留苇沟潜行，北缘新增两段风化断垣拉开 3/4 立体院落纵深）
-    { type: 'cover_wall', id: 'wall_s1', x1: 915,  x2: 1110, y: 566, h: 42 },
-    { type: 'cover_wall', id: 'wall_s2', x1: 1215, x2: 1390, y: 566, h: 40 },
-    { type: 'cover_wall', id: 'wall_s3', x1: 1490, x2: 1635, y: 566, h: 42 },
-    { type: 'cover_wall', id: 'wall_n1', x1: 950,  x2: 1130, y: 344, h: 40 },
-    { type: 'cover_wall', id: 'wall_n2', x1: 1310, x2: 1505, y: 344, h: 42 },
-    // 2. 驿道破旗（Verlet 物理残幡）
-    { type: 'banner', id: 'flag_west', x: 430, y: 416, height: 148, label: '悬', chain: makeBannerChain(430, 416 - 138, 6, 12) },
-    { type: 'banner', id: 'flag_gate', x: 1645, y: 412, height: 162, label: '驿', chain: makeBannerChain(1645, 412 - 152, 6, 13) },
-    // 3. 可破坏陶酒坛（击碎掉落回血葫芦）
-    { type: 'wine_jar', id: 'wine_1', x: 520, y: 505, intact: true, hasGourd: true },
-    { type: 'wine_jar', id: 'wine_2', x: 1475, y: 458, intact: true, hasGourd: true },
-    { type: 'wine_jar', id: 'wine_3', x: 1860, y: 562, intact: true, hasGourd: true },
-    // 4. 火油坛（轻斩泼油减速；重劈/火源/落灯瞬间引爆赤墨火海！）
-    { type: 'oil_jar', id: 'oil_1', x: 1055, y: 515, intact: true },
-    { type: 'oil_jar', id: 'oil_2', x: 1340, y: 538, intact: true },
-    { type: 'oil_jar', id: 'oil_3', x: 2015, y: 505, intact: true },
-    // 5. 悬吊铁灯笼（挂在枯木驿架下，刀风/居合断绳坠地爆燃，与下方油坛形成绝妙连锁！）
-    { type: 'lantern', id: 'lan_1', x: 1055, y: 502, anchorY: 318, state: 'hanging', curY: 382, vy: 0, swing: 0, swingV: 0 },
-    { type: 'lantern', id: 'lan_2', x: 2015, y: 492, anchorY: 312, state: 'hanging', curY: 376, vy: 0, swing: 0.4, swingV: 0 },
-    // 6. 风化夯土残柱（南北错落拉开演武坪与院落立体空间，可挡位、重劈 2 次震塌砸晕近身敌兵！）
-    { type: 'pillar', id: 'pil_1', x: 1185, y: 432, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: 1 },
-    { type: 'pillar', id: 'pil_2', x: 1410, y: 565, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: 1 },
-    { type: 'pillar', id: 'pil_3', x: 1930, y: 406, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: 1 },
-    { type: 'pillar', id: 'pil_4', x: 2245, y: 604, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: -1 },
-    // 7. 断驿石门牌坊（中段 -> Boss 演武坪的视觉地标）
-    { type: 'gate', id: 'east_gate', x: 1685, y: 422 },
-    // 8. 东端烽燧台（击败裴骁后点亮直冲云霄的朱砂狼烟）
-    { type: 'beacon', id: 'east_beacon', x: 2415, y: 438, lit: false, smokeT: 0, vistaRegionIds: ['0,0', '1,0', '0,1', '0,-1'] },
-    // 9. 3/4 四向荒野自然地标（北荒碑道 / 南干河床 / 西沙丘 / 东侧外缘）
-    { type: 'stele', id: 'stele_n1', x: 432, y: 286, h: 92, tilt: -0.08 },
-    { type: 'stele', id: 'stele_n2', x: 608, y: 204, h: 106, tilt: 0.06 },
-    { type: 'dead_tree', id: 'tree_n1', x: 252, y: 242, h: 106, flip: 1 },
-    { type: 'dead_tree', id: 'tree_n2', x: 786, y: 294, h: 92, flip: -1 },
-    { type: 'desert_rock', id: 'rock_n1', x: 326, y: 174, rx: 36, ry: 18, h: 28 },
-    { type: 'desert_rock', id: 'rock_n2', x: 716, y: 164, rx: 42, ry: 20, h: 32 },
-    { type: 'desert_rock', id: 'rock_s1', x: 458, y: 762, rx: 36, ry: 18, h: 26 },
-    { type: 'desert_rock', id: 'rock_s2', x: 794, y: 816, rx: 44, ry: 20, h: 30 },
-    { type: 'dead_tree', id: 'tree_s1', x: 288, y: 842, h: 98, flip: -1 },
-    { type: 'stele', id: 'stele_s1', x: 668, y: 884, h: 76, tilt: 0.12 },
-    { type: 'desert_rock', id: 'rock_w1', x: 146, y: 396, rx: 32, ry: 16, h: 24 },
-    { type: 'desert_rock', id: 'rock_w2', x: 160, y: 636, rx: 36, ry: 18, h: 26 },
-    { type: 'desert_rock', id: 'rock_en1', x: 1125, y: 252, rx: 44, ry: 20, h: 32 },
-    { type: 'dead_tree', id: 'tree_en1', x: 1495, y: 238, h: 102, flip: 1 },
-    { type: 'desert_rock', id: 'rock_es1', x: 1275, y: 806, rx: 46, ry: 22, h: 30 },
-    { type: 'dead_tree', id: 'tree_es1', x: 1890, y: 824, h: 94, flip: -1 },
-    ...SEAMLESS_OUTER_PROPS.map((raw) => {
-      const pr = { ...raw };
-      if (pr.type === 'banner' && !pr.chain) {
-        pr.chain = makeBannerChain(pr.x, pr.y - (pr.height || 152) + 10, 6, 12);
-      }
-      return pr;
-    }),
-  ].map((pr) => ({
-    ...pr,
-    ...buildPropSpatialMeta(pr),
-  }));
-
-  // 世界空间缓慢掠过沙地的流云暗影（烘托 3/4 俯视角开阔天光）
-  const cloudShadows = [
-    { x: 380,  y: 260, rx: 240, ry: 115, vx: -18, vy: 5.5, alpha: 0.065 },
-    { x: 1180, y: 580, rx: 290, ry: 135, vx: -15, vy: 4.5, alpha: 0.058 },
-    { x: 1960, y: 310, rx: 260, ry: 120, vx: -20, vy: 6.0, alpha: 0.060 },
-    { x: 740,  y: 830, rx: 250, ry: 110, vx: -16, vy: 4.8, alpha: 0.055 },
-  ];
-
-  // 飞沙笔丝（覆盖全视口，随风斜掠）
-  const sandStreaks = Array.from({ length: 34 }, (_, i) => ({
-    x: (i * 197) % 1680,
-    y: 30 + (i * 97) % 980,
-    len: 20 + (i % 5) * 14,
-    spd: 145 + (i % 4) * 58,
-  }));
-
-  const act1Terrain = createAct1TerrainEngine();
-  const stageObj = {
-    regionId: regionDef.id,
-    regionDef,
-    bounds,
-    exits,
-    timeId,
-    windGust: 1.0,
-    windBlast: 0,
-    bossTriggered: false,
-    victoryLit: false,
-    teaNpc: {
-      x: 738,
-      y: 584,
-      murmur: null,
-      murmurCd: 3.5,
-      greetedOnce: false,
-      cueGestureT: 0,
-    },
-    storyFlags: {
-      talkedTeaNpc: false,
-      teaGifted: false,
-      readBounty: false,
-      usedSidePath: false,
-      reachedMainNode: false,
-      bossDefeated: false,
-      afterlightLit: false,
-    },
-    reeds,
-    props,
-    oilPools: [],     // { x, y, r, life, maxLife, burning }
-    fireZones: [],    // { x, y, r, life, maxLife, tick }
-    pickups: [],      // { x, y, vx, vy, groundY, kind: 'gourd', life }
-    relics: [],       // { id, x, y, title, lines, read: false, phase }
-    pebbles: [],      // { x, y, z, vx, vy, vz, life }
-    soundRipples: [], // { x, y, r, maxR, life, maxLife }
-    arrows: [],
-    hooks: [],
-    swordWaves: [],
-    bombs: [],
-    hazardStrikes: [], // { x, y, radius, delay, timer, dmg, postureDmg, style, angle }
-    plateaus: SEAMLESS_PLATEAUS.map((p) => ({ ...p })),
-    stairs: SEAMLESS_STAIRS.map((s) => ({ ...s })),
-    chasms: SEAMLESS_CHASMS.map((c) => ({ ...c })),
-    iceZones: SEAMLESS_ICE_ZONES.map((z) => ({ ...z })),
-    waterZones: SEAMLESS_WATER_ZONES.map((z) => ({ ...z })),
-    oilTrenches: SEAMLESS_OIL_TRENCHES.map((t) => ({ ...t })),
-    ziplines: SEAMLESS_ZIPLINES.map((z) => ({ ...z })),
-    quicksands: SEAMLESS_QUICKSANDS.map((q) => ({ ...q })),
-    powderFlooded: false,
-    logBridges: [],      // 砍倒古树形成的横跨深渊原木桥：{ id, treeId, chasmId, x1, y1, x2, y2, halfW }
-    tempIcePatches: [],  // 霜风剑气水面凝结的临时浮冰：{ x, y, rx, ry, life, maxLife, seed }
-    steamClouds: [],     // 水火相激蒸腾的浓白隐身水雾：{ x, y, r, life, maxLife }
-    waterRipples: [],
-    galeState: { timer: 0, phase: 'calm', strength: 0, forceX: 0, forceY: 0, active: false },
-    activeBiome: 'post_main',
-    canalDarkness: 0,
-    cutLeaves: [],    // { x, y, vx, vy, rot, vrot, life, maxLife, color, size }
-    cloudShadows,
-    sandStreaks,
-    act1Terrain,
-  };
-  // 启动时执行 SDF 摆件净空与防错叠校验（彻底消灭枯树/石碑插进断崖裂谷或山崖接缝！）
-  stageObj.sdfAudit = act1Terrain.enforceStagePropRules(stageObj, buildPropSpatialMeta);
-  return stageObj;
-}
-
-export function cycleTimeOfDay(stage) {
-  const idx = TIME_ORDER.indexOf(stage.timeId);
-  stage.timeId = TIME_ORDER[(idx + 1) % TIME_ORDER.length];
-  return TIME_PRESETS[stage.timeId];
-}
-
-export function getTimePreset(stage) {
-  return TIME_PRESETS[stage.timeId] || TIME_PRESETS.dusk;
-}
-
-/** 敌兵陨落后在风沙中留下随身微光遗物（碎片化世界观叙事） */
-export function spawnStageRelic(stage, x, y, { id, title, lines, factKey = null, toastText = null }) {
-  if (!title || !lines || stage.relics.some((r) => r.id === id)) return;
-  stage.relics.push({ id, x, y: y + 4, title, lines, factKey, toastText, read: false, phase: Math.random() * 6 });
-}
-
-/** 查找主角身旁最近的残锋刀痕或迁徙故人 */
-export function getNearestBladeScar(stage, hero) {
-  for (const pr of stage.props) {
-    if (pr.type !== 'blade_scar') continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.4) < 92) return pr;
-  }
-  return null;
-}
-
-export function getNearestTravelerNpc(stage, hero, facts) {
-  for (const pr of stage.props) {
-    if (pr.type !== 'traveler_npc') continue;
-    if (!isTravelerPresent(pr.id, facts)) continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.4) < 92) return pr;
-  }
-  return null;
-}
-
-/** 查找主角身旁最近的可阅读物件（悬赏木桩、石碑铭文或随身遗物） */
-export function getNearestStorySpot(stage, hero) {
-  let best = null;
-  let bestD = 88;
-  for (const rl of stage.relics) {
-    const d = Math.hypot(hero.x - rl.x, (hero.y - rl.y) * 1.45);
-    if (d < bestD) { bestD = d; best = { kind: 'relic', ref: rl, x: rl.x, y: rl.y, title: rl.title, lines: rl.lines }; }
-  }
-  for (const pr of stage.props) {
-    if (pr.type !== 'bounty_post' && pr.type !== 'lore_tablet') continue;
-    const d = Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.45);
-    if (d < bestD) {
-      bestD = d;
-      best = {
-        kind: pr.type === 'bounty_post' ? 'bounty' : 'lore_tablet',
-        ref: pr,
-        x: pr.x, y: pr.y,
-        title: pr.title, lines: pr.lines,
-      };
-    }
-  }
-  return best;
-}
-
-/** 检测主角是否踏入当前区域的某个切区出口热区（校验 requiresFact 锁闭条件） */
-export function getTriggeredRegionExit(stage, hero, facts = null) {
-  if (!stage || !Array.isArray(stage.exits) || !hero) return null;
-  for (const ex of stage.exits) {
-    if (ex.requiresFact && (!facts || !facts.has(ex.requiresFact))) continue;
-    if (hero.x >= ex.x1 && hero.x <= ex.x2 && hero.y >= ex.y1 && hero.y <= ex.y2) {
-      return ex;
-    }
-  }
-  return null;
-}
-
-export function isPointOnLogBridge(stage, x, y) {
-  if (!stage || !stage.logBridges || !stage.logBridges.length) return null;
-  for (const lb of stage.logBridges) {
-    const vx = lb.x2 - lb.x1;
-    const vy = lb.y2 - lb.y1;
-    const lenSq = Math.max(1, vx * vx + vy * vy);
-    const t = clamp(((x - lb.x1) * vx + (y - lb.y1) * vy) / lenSq, 0, 1);
-    const px = lb.x1 + vx * t;
-    const py = lb.y1 + vy * t;
-    const d = Math.hypot(x - px, (y - py) * 1.15);
-    if (d <= (lb.halfW || 28)) return lb;
-  }
-  return null;
-}
-
-export function isPointOnTempIce(stage, x, y) {
-  if (!stage || !stage.tempIcePatches || !stage.tempIcePatches.length) return false;
-  for (const ip of stage.tempIcePatches) {
-    if (ip.life <= 0.12) continue;
-    const nx = (x - ip.x) / ip.rx;
-    const ny = (y - ip.y) / ip.ry;
-    if (nx * nx + ny * ny <= 1.0) return true;
-  }
-  return false;
-}
-
-export function isPointOverWaterOrWaterChasm(stage, x, y) {
-  const zones = (stage && stage.waterZones) || SEAMLESS_WATER_ZONES;
-  for (const wz of zones) {
-    if (x >= wz.x1 - 8 && x <= wz.x2 + 8 && y >= wz.y1 - 8 && y <= wz.y2 + 8) return true;
-  }
-  for (const ch of (stage && stage.chasms) || []) {
-    if (ch.style === 'water' && x >= ch.x1 - 8 && x <= ch.x2 + 8 && y >= ch.y1 - 8 && y <= ch.y2 + 8) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** 霜风剑气或寒霜落地在浅水/深水渠面凝结临时水墨浮冰，并冻结涉水敌兵双足！ */
-export function spawnTempIceAt(stage, x, y, enemies = [], { rx = 62, ry = 40, onEffect = null } = {}) {
-  if (!stage || !stage.tempIcePatches) return false;
-  if (!isPointOverWaterOrWaterChasm(stage, x, y)) return false;
-
-  let refreshed = false;
-  for (const ip of stage.tempIcePatches) {
-    if (Math.hypot(ip.x - x, (ip.y - y) * 1.25) <= 38) {
-      ip.life = ip.maxLife;
-      ip.rx = Math.max(ip.rx, rx);
-      ip.ry = Math.max(ip.ry, ry);
-      refreshed = true;
-      break;
-    }
-  }
-  if (!refreshed) {
-    stage.tempIcePatches.push({
-      x, y, rx, ry,
-      life: 9.5,
-      maxLife: 9.5,
-      seed: Math.round(Math.abs(x * 0.37 + y * 0.53)) % 97 + 1,
-    });
-    if (stage.tempIcePatches.length > 24) stage.tempIcePatches.shift();
-    onEffect?.({ type: 'ice_freeze', x, y });
-  }
-
-  for (const en of enemies || []) {
-    if (!en || en.animState === 'dead') continue;
-    if (Math.hypot(en.x - x, (en.y - y) * 1.3) <= rx + 18) {
-      if (en.inWater || isActorInWater(stage, en.x, en.y, en.elevation || 0)) {
-        en.frozenTimer = Math.max(en.frozenTimer || 0, 3.4);
-        en.vx = 0;
-        en.vy = 0;
-      }
-    }
-  }
-  return true;
-}
-
-/** 坠星劈砸击浮冰：瞬间轰碎浮冰绽放寒晶破片，重创周围敌兵架势！ */
-export function shatterTempIceNear(stage, x, y, r = 92, enemies = [], { onEffect = null, onHazardHit = null } = {}) {
-  if (!stage || !stage.tempIcePatches || !stage.tempIcePatches.length) return false;
-  let shatteredCount = 0;
-  for (let i = stage.tempIcePatches.length - 1; i >= 0; i--) {
-    const ip = stage.tempIcePatches[i];
-    if (Math.hypot(ip.x - x, (ip.y - y) * 1.25) <= r + ip.rx * 0.55) {
-      spawnShatterBits(stage, ip.x, ip.y - 6, '#cbeefa', 12);
-      stage.tempIcePatches.splice(i, 1);
-      shatteredCount += 1;
-    }
-  }
-  if (shatteredCount > 0) {
-    onEffect?.({ type: 'ice_shatter', x, y });
-    for (const en of enemies || []) {
-      if (!en || en.animState === 'dead') continue;
-      if (Math.hypot(en.x - x, (en.y - y) * 1.35) <= r + 42) {
-        onHazardHit?.(en, {
-          dmg: 24,
-          postureDmg: 48,
-          knockX: (en.x >= x ? 1 : -1) * 165,
-          ignite: false,
-          label: '碎冰破势!',
-        });
-      }
-    }
-  }
-  return shatteredCount > 0;
-}
-
-/** 砍倒场景古枯树：自动吸附邻近断崖方向搭成永久可通行独木桥（同时支持存档恢复） */
-export function fellTreeProp(stage, pr, rawDirX = 1, rawDirY = 0, { instant = false } = {}) {
-  if (!stage || !pr || pr.type !== 'dead_tree') return false;
-  pr.hp = 0;
-  pr.fallT = instant ? 1 : 0.04;
-  let dx = rawDirX;
-  let dy = rawDirY;
-  const dLen = Math.hypot(dx, dy) || 1;
-  dx /= dLen;
-  dy /= dLen;
-
-  let bridgedChasm = null;
-  const trunkSpan = Math.max(132, (pr.h || 110) * 1.08);
-  for (const ch of stage.chasms || []) {
-    const cx = clamp(pr.x, ch.x1, ch.x2);
-    const cy = clamp(pr.y, ch.y1, ch.y2);
-    const distToChasm = Math.hypot(pr.x - cx, pr.y - cy);
-    if (distToChasm > 68) continue;
-    const cw = ch.x2 - ch.x1;
-    const chH = ch.y2 - ch.y1;
-    if (chH >= cw) {
-      // 南北走向裂谷：横跨东西两岸搭桥
-      const toChasmSign = ((ch.x1 + ch.x2) * 0.5 >= pr.x) ? 1 : -1;
-      if (instant || dx * toChasmSign >= -0.35 || pr.bridgeHint) {
-        dx = toChasmSign;
-        dy = 0;
-        bridgedChasm = ch;
-        break;
-      }
-    } else {
-      // 东西走向深渠：纵跨南北两岸搭桥
-      const toChasmSign = ((ch.y1 + ch.y2) * 0.5 >= pr.y) ? 1 : -1;
-      if (instant || dy * toChasmSign >= -0.35 || pr.bridgeHint) {
-        dx = 0;
-        dy = toChasmSign;
-        bridgedChasm = ch;
-        break;
-      }
-    }
-  }
-
-  pr.fallDirX = dx;
-  pr.fallDirY = dy;
-  if (bridgedChasm) {
-    pr.bridgedChasmId = bridgedChasm.id;
-    if (!stage.logBridges) stage.logBridges = [];
-    if (!stage.logBridges.some((lb) => lb.treeId === pr.id)) {
-      const cw = bridgedChasm.x2 - bridgedChasm.x1;
-      const chH = bridgedChasm.y2 - bridgedChasm.y1;
-      const bx1 = chH >= cw ? (bridgedChasm.x1 - 24) : pr.x;
-      const bx2 = chH >= cw ? (bridgedChasm.x2 + 24) : pr.x;
-      const by1 = chH >= cw ? pr.y : (bridgedChasm.y1 - 22);
-      const by2 = chH >= cw ? pr.y : (bridgedChasm.y2 + 22);
-      stage.logBridges.push({
-        id: `log_${pr.id}`,
-        treeId: pr.id,
-        chasmId: bridgedChasm.id,
-        x1: bx1, y1: by1,
-        x2: bx2, y2: by2,
-        halfW: 30,
-      });
-    }
-  } else {
-    // 陆地倒木：同样记录原木段供视觉绘制
-    pr.trunkSpan = trunkSpan;
-  }
-  return Boolean(bridgedChasm);
-}
-
-export function isActorInWater(stage, x, y, elevation = 0) {
-  if (elevation > 0) return false;
-  if (isPointOnTempIce(stage, x, y) || isPointOnLogBridge(stage, x, y)) return false;
-  const zones = (stage && stage.waterZones) || SEAMLESS_WATER_ZONES;
-  for (const wz of zones) {
-    if (x >= wz.x1 && x <= wz.x2 && y >= wz.y1 && y <= wz.y2) return true;
-  }
-  return false;
-}
-
-export function isActorOnIce(stage, x, y) {
-  if (isPointOnTempIce(stage, x, y)) return true;
-  const zones = (stage && stage.iceZones) || SEAMLESS_ICE_ZONES;
-  for (const iz of zones) {
-    if (x >= iz.x1 && x <= iz.x2 && y >= iz.y1 && y <= iz.y2) return true;
-  }
-  return false;
-}
-
-/** 采样角色当前脚下地形物理参数（冰面低摩擦打滑 / 浅水移动阻力 / 普通沙地） */
-export function isActorInQuicksand(stage, x, y, elevation = 0) {
-  if (elevation > 0 || !stage || !stage.quicksands) return false;
-  for (const qs of stage.quicksands) {
-    const nx = (x - qs.x) / qs.rx;
-    const ny = (y - qs.y) / qs.ry;
-    if (nx * nx + ny * ny <= 1.0) return true;
-  }
-  return false;
-}
-
-export function getTerrainPhysicsAt(stage, x, y, elevation = 0) {
-  const onIce = isActorOnIce(stage, x, y);
-  const inWater = isActorInWater(stage, x, y, elevation);
-  const onQuicksand = !onIce && !inWater && isActorInQuicksand(stage, x, y, elevation);
-  const inDarkZone = Boolean(stage && (stage.canalDarkness || 0) > 0.35);
-  const gs = stage && stage.galeState;
-  const galeActive = Boolean(gs && gs.active && gs.phase === 'surge');
-  const galeSheltered = galeActive && Boolean(
-    stage.props && stage.props.some((pr) =>
-      (pr.type === 'stele' || pr.type === 'pillar') && (pr.hp == null || pr.hp > 0)
-      && x < pr.x && (pr.x - x) < 84 && Math.abs(y - pr.y) < 42,
-    ),
-  );
-  const galeStrength = galeActive && !galeSheltered ? (gs.strength || 1.0) : 0;
-  const galeDirX = -1; // 霜骨绝壁朔风自东向西劲吹
-  if (onIce) {
-    return { onIce: true, inWater: false, onQuicksand: false, inDarkZone, galeActive, galeSheltered, galeStrength, galeDirX, accel: 3.6, decel: 2.3, speedMult: 1.06 };
-  }
-  if (onQuicksand) {
-    return { onIce: false, inWater: false, onQuicksand: true, inDarkZone, galeActive, galeSheltered, galeStrength, galeDirX, accel: 8.5, decel: 18, speedMult: 0.74 };
-  }
-  if (inWater) {
-    return { onIce: false, inWater: true, onQuicksand: false, inDarkZone, galeActive, galeSheltered, galeStrength, galeDirX, accel: 11, decel: 15, speedMult: 0.78 };
-  }
-  return { onIce: false, inWater: false, onQuicksand: false, inDarkZone, galeActive, galeSheltered, galeStrength, galeDirX, accel: 14, decel: 14, speedMult: 1.0 };
-}
-
-function findPlateauAt(stage, x, y, pad = 0) {
-  for (const pl of stage.plateaus || []) {
-    if (x >= pl.x1 - pad && x <= pl.x2 + pad && y >= pl.y1 - pad && y <= pl.y2 + pad) return pl;
-  }
-  return null;
-}
-
-function isInStairZone(stage, x, y) {
-  for (const st of stage.stairs || []) {
-    if (x >= st.x1 && x <= st.x2 && y >= st.y1 && y <= st.y2) return true;
-  }
-  return false;
-}
-
-/** 单一数据源：计算有机弯曲峡谷/护城深壑在主轴坐标上的精确左右（或上下）崖缘位置，保证画面与碰撞 1:1 严丝合缝！ */
-function sampleChasmCrossSection(ch, mainCoord) {
-  const cw = ch.x2 - ch.x1;
-  const chH = ch.y2 - ch.y1;
-  const isVert = chH >= cw;
-  const seed = ch.x1 * 0.17 + ch.y1 * 0.23;
-  const lo = isVert ? ch.y1 : ch.x1;
-  const hi = isVert ? ch.y2 : ch.x2;
-  const span = Math.max(1, hi - lo);
-  const u = clamp((mainCoord - lo) / span, 0, 1);
-
-  const smoothEnd = (t) => {
-    const k = clamp(t / 0.16, 0, 1);
-    return k * k * (3 - 2 * k);
-  };
-  let widthScale = 1.0;
-  if (ch.taperTop) widthScale *= lerp(0.18, 1.0, smoothEnd(u));
-  if (ch.taperBottom) widthScale *= lerp(0.18, 1.0, smoothEnd(1 - u));
-
-  const centerBase = isVert ? ((ch.x1 + ch.x2) * 0.5) : ((ch.y1 + ch.y2) * 0.5);
-  const halfBase = (isVert ? cw : chH) * 0.5;
-  const bend = (Math.sin(mainCoord * 0.012 + seed) * 10.5 + Math.cos(mainCoord * 0.025 + seed * 1.6) * 4.5) * widthScale;
-  const jitterA = Math.sin(mainCoord * 0.058 + seed * 2.1) * 4.2 * widthScale;
-  const jitterB = Math.cos(mainCoord * 0.063 + seed * 3.3) * 4.2 * widthScale;
-  const c = centerBase + bend;
-  const hw = Math.max(8, halfBase * widthScale);
-  return {
-    isVert,
-    u,
-    widthScale,
-    center: c,
-    edgeA: c - hw + jitterA,
-    edgeB: c + hw + jitterB,
-  };
-}
-
-/** 精确判断点 (x, y) 是否落入未架桥峡谷内部（与渲染崖缘 100% 重合） */
-function testPointInChasm(ch, x, y, pad = 0) {
-  const cw = ch.x2 - ch.x1;
-  const chH = ch.y2 - ch.y1;
-  const isVert = chH >= cw;
-  if (isVert) {
-    if (y < ch.y1 + pad || y > ch.y2 - pad) return null;
-    const s = sampleChasmCrossSection(ch, y);
-    if (x > s.edgeA + pad && x < s.edgeB - pad) return s;
-    return null;
-  }
-  if (x < ch.x1 + pad || x > ch.x2 - pad) return null;
-  const s = sampleChasmCrossSection(ch, x);
-  if (y > s.edgeA + pad && y < s.edgeB - pad) return s;
-  return null;
-}
-
-/** 将角色平滑稳驻在峡谷外缘实土上（崖边护栏，彻底防止步行贴边莫名扣血！） */
-function pushActorToChasmRim(ch, act, margin = 5) {
-  const cw = ch.x2 - ch.x1;
-  const chH = ch.y2 - ch.y1;
-  const isVert = chH >= cw;
-  if (isVert) {
-    const s = sampleChasmCrossSection(ch, act.y);
-    const penL = act.x - (s.edgeA - margin);
-    const penR = (s.edgeB + margin) - act.x;
-    const penT = act.y - (ch.y1 - margin);
-    const penB = (ch.y2 + margin) - act.y;
-    const minP = Math.min(penL, penR, penT, penB);
-    if (minP === penL) { act.x = s.edgeA - margin; if (act.vx > 0) act.vx = 0; }
-    else if (minP === penR) { act.x = s.edgeB + margin; if (act.vx < 0) act.vx = 0; }
-    else if (minP === penT) { act.y = ch.y1 - margin; if (act.vy > 0) act.vy = 0; }
-    else { act.y = ch.y2 + margin; if (act.vy < 0) act.vy = 0; }
-  } else {
-    const s = sampleChasmCrossSection(ch, act.x);
-    const penT = act.y - (s.edgeA - margin);
-    const penB = (s.edgeB + margin) - act.y;
-    const penL = act.x - (ch.x1 - margin);
-    const penR = (ch.x2 + margin) - act.x;
-    const minP = Math.min(penT, penB, penL, penR);
-    if (minP === penT) { act.y = s.edgeA - margin; if (act.vy > 0) act.vy = 0; }
-    else if (minP === penB) { act.y = s.edgeB + margin; if (act.vy < 0) act.vy = 0; }
-    else if (minP === penL) { act.x = ch.x1 - margin; if (act.vx > 0) act.vx = 0; }
-    else { act.x = ch.x2 + margin; if (act.vx < 0) act.vx = 0; }
-  }
-}
-
-/** 解算立体高台、阶梯与断崖深渊（支持崖边稳驻防误摔、轻功飞越、倒木独木桥与击退敌兵坠崖绝杀！） */
-export function resolveElevationAndChasms(stage, hero, enemies, facts, { onEffect = null, onHazardHit = null } = {}) {
-  const actors = [hero, ...enemies];
-  const padX = 12, padY = 8;
-
-  for (const act of actors) {
-    if (!act || act.animState === 'dead') continue;
-    const isHero = act === hero;
-    const onStairs = isInStairZone(stage, act.x, act.y);
-    const isDashing = act.animState === 'dash' || Boolean(act.combat && act.combat.activeMove && act.combat.activeMove.isIaido);
-    const curElev = act.elevation || 0;
-
-    // 1. 高台碰撞与升降解算 + 第 1 幕下沉干涸河床真实高度场同步！
-    const insidePlat = findPlateauAt(stage, act.x, act.y, 0);
-    const riverbedDip = (curElev === 0 && stage.act1Terrain)
-      ? stage.act1Terrain.getVisualElevation(act.x, act.y)
-      : 0;
-    if (curElev === 0) {
-      if (insidePlat) {
-        const jumpedHighEnough = isHero && (act.z || 0) >= 20;
-        if (onStairs || isDashing || jumpedHighEnough) {
-          act.elevation = 1;
-          if (isHero) {
-            act.groundZ = 32;
-            act.z = Math.max(act.z || 0, 32);
-          }
-        } else {
-          // 低处步行撞上绝壁台墙：沿最短穿透轴顺滑推出
-          const penL = act.x - insidePlat.x1 + padX;
-          const penR = insidePlat.x2 - act.x + padX;
-          const penT = act.y - insidePlat.y1 + padY;
-          const penB = insidePlat.y2 - act.y + padY;
-          const minP = Math.min(penL, penR, penT, penB);
-          if (minP === penL) act.x = insidePlat.x1 - padX;
-          else if (minP === penR) act.x = insidePlat.x2 + padX;
-          else if (minP === penT) act.y = insidePlat.y1 - padY;
-          else act.y = insidePlat.y2 + padY;
-        }
-      } else if (riverbedDip < -0.2 || (act.groundZ || 0) < -0.2) {
-        // 角色步入下沉干涸河床：顺斜坡自然下沉至 -15px，走出河床平滑回升至 0！
-        if (isHero) {
-          act.groundZ = riverbedDip;
-          if (!act.airborne) {
-            act.z = lerp(act.z || 0, riverbedDip, 0.35);
-            act.elevVisual = act.z;
-          }
-        } else {
-          act.elevVisual = lerp(act.elevVisual || 0, riverbedDip, 0.25);
-        }
-      }
-    } else if (!insidePlat) {
-      // 从高台边缘迈出：保留当前真实空中高度 z=32 进入抛物线腾空（可随时按 J 触发天降坠星劈！）
-      act.elevation = 0;
-      if (isHero) {
-        act.groundZ = 0;
-        if (!onStairs) {
-          act.z = Math.max(act.z || 32, 32);
-          act.vz = Math.max(act.vz || 0, 92);
-          act.airborne = true;
-          act.jumpPeakZ = Math.max(act.jumpPeakZ || act.z, act.z);
-        } else {
-          act.z = 0;
-          act.vz = 0;
-          act.airborne = false;
-        }
-      } else if (!onStairs) {
-        onEffect?.({ type: 'ledge_drop', x: act.x, y: act.y });
-      }
-    }
-
-    // 2. 断崖裂隙与护城深壑解算（统一有机 SDF 边界 + 崖边稳驻防误摔，彻底杜绝贴边莫名扣血！）
-    let inOpenChasm = null;
-    for (const ch of stage.chasms || []) {
-      const bridged = Boolean(ch.bridgeFact && facts && facts.has(ch.bridgeFact));
-      if (bridged) continue;
-      if (testPointInChasm(ch, act.x, act.y, 4)) {
-        inOpenChasm = ch;
-        break;
-      }
-    }
-
-    const onLogBridge = Boolean(inOpenChasm && isPointOnLogBridge(stage, act.x, act.y));
-    const onIceBridge = Boolean(inOpenChasm && inOpenChasm.style === 'water' && isPointOnTempIce(stage, act.x, act.y));
-    const jumpingOverChasm = Boolean(isHero && ((act.z || 0) - (act.groundZ || 0) > 10));
-
-    if (inOpenChasm && !onLogBridge && !onIceBridge) {
-      if (isDashing || jumpingOverChasm) {
-        // 轻功瞬移或居合穿身凌空飞渡窄裂谷（记录正在跨越，落点贴近对岸自动拉上实土）
-        if (isHero) act._wasCrossingChasm = inOpenChasm.id;
-      } else if (isHero) {
-        const wasCrossing = act._wasCrossingChasm === inOpenChasm.id;
-        act._wasCrossingChasm = null;
-        if (wasCrossing && inOpenChasm.bridgeFact) {
-          // 强行瞬移冲入需开机关架桥的宽护城深壑：无伤柔和退回起跳岸边，给出清晰提示
-          act.x = act.lastSafeX ?? 318;
-          act.y = act.lastSafeY ?? 506;
-          act.vx = 0;
-          act.vy = 0;
-          onEffect?.({ type: 'chasm_ledge_hint', x: act.x, y: act.y, bridgeLabel: inOpenChasm.bridgeLabel || '机关通路', locked: true });
-        } else {
-          // 正常步行/挥刀靠边，或轻功落点贴近对岸：顺着真实有机崖缘稳驻实土（零扣血、零莫名瞬移！）
-          pushActorToChasmRim(inOpenChasm, act, 5);
-          const nowT = performance.now() * 0.001;
-          if (!wasCrossing && (!act._chasmHintT || nowT - act._chasmHintT > 5.5)) {
-            act._chasmHintT = nowT;
-            onEffect?.({
-              type: 'chasm_ledge_hint',
-              x: act.x, y: act.y,
-              bridgeLabel: inOpenChasm.bridgeLabel || null,
-              locked: Boolean(inOpenChasm.bridgeFact),
-            });
-          }
-        }
-      } else if (!act.isBoss && act.alertState === 'combat' && Math.hypot(act.vx || 0, act.vy || 0) > 65) {
-        // 非 Boss 敌兵被击退入断崖：触发爽快的「坠崖绝杀」！
-        onHazardHit?.(act, {
-          dmg: act.hp + 999,
-          postureDmg: act.maxPosture,
-          knockX: 0,
-          ignite: false,
-          label: '坠崖绝杀!',
-        });
-        onEffect?.({ type: 'chasm_enemy_kill', x: act.x, y: act.y });
-      } else {
-        // 普通巡逻敌兵/Boss 自动沿有机崖缘稳驻避让
-        pushActorToChasmRim(inOpenChasm, act, 6);
-      }
-    } else if (isHero && !isDashing) {
-      act._wasCrossingChasm = null;
-      // 安全实地上持续记录安全回退点（距断崖外沿留足安全余量）
-      const nearChasm = (stage.chasms || []).some((ch) => {
-        if (ch.bridgeFact && facts && facts.has(ch.bridgeFact)) return false;
-        return act.x >= ch.x1 - 18 && act.x <= ch.x2 + 18 && act.y >= ch.y1 - 18 && act.y <= ch.y2 + 18;
-      });
-      if (!nearChasm) {
-        act.lastSafeX = act.x;
-        act.lastSafeY = act.y;
-        act.lastSafeElev = act.elevation || 0;
-      }
-    }
-  }
-}
-
-export function spawnWaterRipple(stage, x, y, { subtle = false, maxR = 34 } = {}) {
-  if (!stage || !stage.waterRipples) return;
-  stage.waterRipples.push({ x, y, r: 5, maxR, life: subtle ? 0.85 : 0.65, maxLife: subtle ? 0.85 : 0.65, subtle });
-  if (stage.waterRipples.length > 28) stage.waterRipples.shift();
-}
-
-export function spawnEnemyHook(stage, { owner, x, y, targetX, targetY, speed = 640 }) {
-  if (!stage || !stage.hooks) return;
-  const dx = targetX - x;
-  const dy = targetY - y;
-  const d = Math.hypot(dx, dy) || 1;
-  stage.hooks.push({
-    owner,
-    x, y,
-    startX: x, startY: y,
-    vx: (dx / d) * speed,
-    vy: (dy / d) * speed,
-    maxDist: 380,
-    state: 'out',
-    life: 1.35,
-  });
-  if (stage.hooks.length > 8) stage.hooks.shift();
-}
-
-export function getNearestCanalBrazier(stage, hero) {
-  for (const pr of stage.props) {
-    if (pr.type !== 'canal_brazier') continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.4) < 88) return pr;
-  }
-  return null;
-}
-
-export function getNearestSluiceWheel(stage, hero) {
-  for (const pr of stage.props) {
-    if (pr.type !== 'sluice_wheel') continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.4) < 96) return pr;
-  }
-  return null;
-}
-
-export function getNearestZiplinePost(stage, hero) {
-  for (const pr of stage.props) {
-    if (pr.type !== 'zipline_post') continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.4) < 96) return pr;
-  }
-  return null;
-}
-
-export function getNearestDrawbridgeLever(stage, hero) {
-  for (const pr of stage.props) {
-    if (pr.type !== 'drawbridge_lever') continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.4) < 96) return pr;
-  }
-  return null;
-}
-
-/** 查找身旁可登高远眺的烽燧高塔 */
-export function getNearestBeacon(stage, hero) {
-  for (const pr of stage.props) {
-    if (pr.type !== 'beacon') continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.25) < 108) return pr;
-  }
-  return null;
-}
-
-/** 查找身旁需潜影参悟的古刀冢 */
-export function getNearestStealthShrine(stage, hero) {
-  if (!hero || !hero.inStealthCover) return null;
-  for (const pr of stage.props) {
-    if (pr.type !== 'sword_shrine' || pr.solved || pr.trialType !== 'stealth') continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.35) < 98) return pr;
-  }
-  return null;
-}
-
-/** 查找主角身旁可直接挂索滑降的飞索端点 */
-export function getNearestZiplineEndpoint(stage, hero, facts = null) {
-  if (!stage || !stage.ziplines || !hero) return null;
-  let best = null;
-  let bestD = 88;
-  for (const zip of stage.ziplines) {
-    if (zip.requiresFact && (!facts || !facts.has(zip.requiresFact))) continue;
-    const d1 = Math.hypot(hero.x - zip.x1, (hero.y - zip.y1) * 1.25);
-    if (d1 < bestD) { bestD = d1; best = { zip, u: 0, dir: 1, x: zip.x1, y: zip.y1 }; }
-    const d2 = Math.hypot(hero.x - zip.x2, (hero.y - zip.y2) * 1.25);
-    if (d2 < bestD) { bestD = d2; best = { zip, u: 1, dir: -1, x: zip.x2, y: zip.y2 }; }
-  }
-  return best;
-}
-
-/** 副手墨铁飞爪智能锚点/敌兵搜索（G / H） */
-export function findGrappleTarget(stage, hero, enemies = [], facts = null) {
-  if (!stage || !hero) return null;
-  const fAng = typeof hero.facing === 'number' ? hero.facing : (hero.faceSign === 1 ? 0 : Math.PI);
-  const fDx = Math.cos(fAng);
-  const fDy = Math.sin(fAng);
-  let best = null;
-  let bestScore = -1e9;
-  const evalCandidate = (cand, maxDist, bonus = 0) => {
-    const dx = cand.tx - hero.x;
-    const dy = cand.ty - hero.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 42 || dist > maxDist) return;
-    const dot = (dx / dist) * fDx + (dy / dist) * fDy;
-    if (dot < -0.18) return;
-    const score = dot * 220 - dist * 0.36 + bonus;
-    if (score > bestScore) { bestScore = score; best = { ...cand, dist }; }
-  };
-  for (const zip of stage.ziplines || []) {
-    if (zip.requiresFact && (!facts || !facts.has(zip.requiresFact))) continue;
-    evalCandidate({ kind: 'zipline', zip, u: 0, dir: 1, tx: zip.x1, ty: zip.y1, targetElev: zip.elev1 || 0 }, 390, 55);
-    evalCandidate({ kind: 'zipline', zip, u: 1, dir: -1, tx: zip.x2, ty: zip.y2, targetElev: zip.elev2 || 0 }, 390, 55);
-  }
-  for (const pr of stage.props || []) {
-    if (pr.type === 'grapple_post') {
-      const elev = pr.targetElev != null ? pr.targetElev : (findPlateauAt(stage, pr.x, pr.y, 12) ? 1 : 0);
-      evalCandidate({ kind: 'anchor', prop: pr, tx: pr.x, ty: pr.y, targetElev: elev }, 435, 68);
-    } else if (pr.type === 'zipline_post') {
-      const elev = findPlateauAt(stage, pr.x, pr.y, 12) ? 1 : 0;
-      evalCandidate({ kind: 'anchor', prop: pr, tx: pr.x, ty: pr.y, targetElev: elev }, 410, 38);
-    } else if ((pr.type === 'dead_tree' && (pr.hp ?? 2) > 0) || (pr.type === 'pillar' && pr.hp > 0)) {
-      const elev = findPlateauAt(stage, pr.x, pr.y, 10) ? 1 : 0;
-      evalCandidate({ kind: 'anchor', prop: pr, tx: pr.x - Math.sign(pr.x - hero.x || 1) * 26, ty: pr.y + 6, targetElev: elev }, 380, 12);
-    } else if (pr.type === 'lantern' && pr.state === 'hanging') {
-      evalCandidate({ kind: 'anchor', prop: pr, tx: pr.x - 40, ty: pr.y, targetElev: 0 }, 380, 6);
-    }
-  }
-  for (const en of enemies || []) {
-    if (!en || en.animState === 'dead' || en.standDown || en.animState === 'mercy_kneel') continue;
-    evalCandidate({ kind: 'enemy', enemy: en, tx: en.x, ty: en.y, targetElev: en.elevation || 0 }, 395, 42);
-  }
-  return best;
-}
-
-export function spawnHazardStrike(stage, {
-  x, y, radius = 74, delay = 0.85, dmg = 18, postureDmg = 26, style = 'cleft', angle = 0,
-}) {
-  if (!stage || !stage.hazardStrikes) return;
-  stage.hazardStrikes.push({
-    x, y, radius, delay, timer: delay, dmg, postureDmg, style, angle,
-  });
-  if (stage.hazardStrikes.length > 14) stage.hazardStrikes.shift();
-}
-
-export function drawStageHazardStrikes(ctx, stage, silhouetteOnly, viewRect = null) {
-  if (!stage || !stage.hazardStrikes || !stage.hazardStrikes.length) return;
-  for (const hz of stage.hazardStrikes) {
-    if (viewRect && (hz.x < viewRect.x1 - 140 || hz.x > viewRect.x2 + 140 || hz.y < viewRect.y1 - 140 || hz.y > viewRect.y2 + 140)) continue;
-    drawDelayedHazardStrike(ctx, hz, silhouetteOnly);
-  }
-}
-
-export function spawnFireBomb(stage, { owner = null, x, y, targetX, targetY }) {
-  if (!stage || !stage.bombs) return;
-  const flightT = 0.56;
-  stage.bombs.push({
-    owner,
-    team: 'enemy',
-    batted: false,
-    x, y, z: 58,
-    vx: (targetX - x) / flightT,
-    vy: (targetY - y) / flightT,
-    vz: 210,
-    fuse: 1.55,
-    maxFuse: 1.55,
-  });
-  if (stage.bombs.length > 10) stage.bombs.shift();
-}
-
-export function spawnSwordWave(stage, {
-  owner = null, team = 'enemy', x, y, groundY = null, angle = 0,
-  speed = 620, dmg = 16, postureDmg = 22, heavy = false, frost = false, life = 1.05,
-}) {
-  if (!stage || !stage.swordWaves) return;
-  stage.swordWaves.push({
-    owner, team,
-    x, y,
-    groundY: groundY ?? (y + 52),
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed * 0.78,
-    angle,
-    dmg, postureDmg,
-    heavy: Boolean(heavy),
-    frost: Boolean(frost),
-    iceSampleDist: 44,
-    life,
-    maxLife: life,
-  });
-  if (stage.swordWaves.length > 14) stage.swordWaves.shift();
-}
-
-/** 判断角色是否藏身于未斩断的高密芦苇丛或冰火蒸腾浓雾中 */
-export function isActorInReedCover(stage, x, y) {
-  if (stage && stage.steamClouds) {
-    for (const sc of stage.steamClouds) {
-      if (sc.life > 0.2 && Math.hypot(x - sc.x, (y - sc.y) * 1.35) <= sc.r) return true;
-    }
-  }
-  for (const rd of stage.reeds) {
-    if (rd.cut) continue;
-    const rx = rd.tall ? 48 : 26;
-    const ry = rd.tall ? 30 : 16;
-    if (Math.abs(x - rd.x) <= rx && Math.abs(y - rd.y) <= ry) return true;
-  }
-  return false;
-}
-
-function segmentIntersectsRect(x1, y1, x2, y2, rx1, ry1, rx2, ry2) {
-  let t0 = 0;
-  let t1 = 1;
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const checks = [
-    [-dx, x1 - rx1],
-    [dx,  rx2 - x1],
-    [-dy, y1 - ry1],
-    [dy,  ry2 - y1],
-  ];
-  for (const [p, q] of checks) {
-    if (Math.abs(p) < 1e-6) {
-      if (q < 0) return false;
-    } else {
-      const r = q / p;
-      if (p < 0) {
-        if (r > t1) return false;
-        if (r > t0) t0 = r;
-      } else {
-        if (r < t0) return false;
-        if (r < t1) t1 = r;
-      }
-    }
-  }
-  return t0 <= t1;
-}
-
-function segmentIntersectsEllipse(x1, y1, x2, y2, cx, cy, rx, ry) {
-  const ax = (x1 - cx) / rx, ay = (y1 - cy) / ry;
-  const bx = (x2 - cx) / rx, by = (y2 - cy) / ry;
-  const dx = bx - ax, dy = by - ay;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq < 1e-6) return (ax * ax + ay * ay) <= 1;
-  const t = clamp(-(ax * dx + ay * dy) / lenSq, 0, 1);
-  const px = ax + dx * t;
-  const py = ay + dy * t;
-  return (px * px + py * py) <= 1;
-}
-
-/** 统一 3/4 2D 视线遮挡检测：同时判定低矮残垣（heightClass='low'）与高大实体建筑/残柱/茶棚/石碑（heightClass='solid'） */
-export function isSightBlockedByWalls(stage, x1, y1, x2, y2, { includeLow = true } = {}) {
-  for (const pr of stage.props) {
-    if (pr.type === 'cover_wall') {
-      if (!includeLow) continue;
-      const wy = pr.y;
-      if ((y1 < wy - 2 && y2 > wy + 2) || (y2 < wy - 2 && y1 > wy + 2)) {
-        const t = (wy - y1) / (y2 - y1);
-        const ix = x1 + (x2 - x1) * t;
-        if (ix >= pr.x1 - 14 && ix <= pr.x2 + 14) return true;
-      }
-      continue;
-    }
-    if (pr.heightClass !== 'solid') continue;
-    if (pr.type === 'pillar' && pr.hp <= 0) continue;
-    if (pr.type === 'bounty_post' || pr.type === 'banner' || pr.type === 'dead_tree' || pr.type === 'lantern') continue;
-
-    if (pr.type === 'tea_shed') {
-      if (segmentIntersectsRect(x1, y1, x2, y2, pr.x - 50, pr.y - 26, pr.x + 50, pr.y + 4)) return true;
-      continue;
-    }
-    const fps = getActivePropFootprints(pr);
-    for (const fp of fps) {
-      if (fp.kind === 'ellipse') {
-        if (segmentIntersectsEllipse(x1, y1, x2, y2, fp.cx, fp.cy, fp.rx + 4, fp.ry + 3)) return true;
-      } else if (fp.kind === 'rect') {
-        if (segmentIntersectsRect(x1, y1, x2, y2, fp.x1 - 3, fp.y1 - 3, fp.x2 + 3, fp.y2 + 3)) return true;
-      }
-    }
-  }
-  return false;
-}
-export const isSightBlockedByStage = isSightBlockedByWalls;
-
-/** 检测主角是否站在废茶棚可交谈/歇脚范围内 */
-export function isNearTeaShed(stage, hero) {
-  const shed = stage.props.find((p) => p.type === 'tea_shed');
-  if (!shed) return false;
-  return Math.hypot(hero.x - shed.x, (hero.y - shed.y) * 1.35) < 98;
-}
-
-/** 检测主角是否站在茶棚外沿冷灯笼可点灯热区内（仅裴骁战败且尚未点灯时有效，与老马热区零重叠） */
-export function isNearAfterlightLamp(stage, hero) {
-  if (!stage.storyFlags || !stage.storyFlags.bossDefeated || stage.storyFlags.afterlightLit) return false;
-  const lamp = stage.props.find((p) => p.type === 'afterlight_lamp');
-  if (!lamp) return false;
-  return Math.hypot(hero.x - lamp.x, (hero.y - lamp.y) * 1.35) < AFTERLIGHT_LAMP_POS.radius;
-}
-
-/** 校验某世界坐标是否位于界内且不与任意有效地面碰撞脚印重叠 */
-export function isWalkableStagePoint(stage, x, y, { padX = 13, padY = 8 } = {}) {
-  const b = (stage && stage.bounds) || WORLD_BOUNDS;
-  if (x < b.x1 + 20 || x > b.x2 - 20) return false;
-  if (y < b.y1 + 15 || y > b.y2 - 15) return false;
-  for (const pr of stage.props) {
-    const fps = getActivePropFootprints(pr);
-    for (const fp of fps) {
-      if (testFootprintOverlap(fp, x, y, padX, padY)) return false;
-    }
-  }
-  return true;
-}
-
-/** 一次性生成赴茶棚落座的有限路点（全程锁定路线、不逐帧切换主/南路、不穿残垣与残柱） */
-export function buildAfterlightWaypoints(stage, startX, startY, target = AFTERLIGHT_REST_SPOT) {
-  const sx = clamp(startX, WORLD_BOUNDS.x1 + 20, WORLD_BOUNDS.x2 - 20);
-  const sy = clamp(startY, WORLD_BOUNDS.y1 + 15, WORLD_BOUNDS.y2 - 15);
-  const raw = [];
-  if (Math.hypot(target.x - sx, target.y - sy) <= 18) {
-    return [{ x: target.x, y: target.y }];
-  }
-
-  // 选定唯一走廊：仅当起点已处于残垣南侧且在院落东段时沿南苇沟回棚，否则统一走无障碍主路 y=516
-  const startSouthOfWall = sx >= 890 && sy > 566;
-  const laneY = startSouthOfWall ? 604 : 516;
-  let entryX = sx;
-
-  // 若起点与目标走廊之间存在未塌残柱阻挡垂向出列，则先水平侧移一步绕开残柱
-  const minY = Math.min(sy, laneY) - 18;
-  const maxY = Math.max(sy, laneY) + 18;
-  for (const pr of stage.props) {
-    if (pr.type === 'pillar' && pr.hp > 0 && pr.y >= minY && pr.y <= maxY && Math.abs(entryX - pr.x) < 42) {
-      const side = entryX >= pr.x ? 1 : -1;
-      entryX = clamp(pr.x + side * 46, WORLD_BOUNDS.x1 + 24, WORLD_BOUNDS.x2 - 24);
-    }
-  }
-
-  if (Math.abs(entryX - sx) > 8) raw.push({ x: entryX, y: sy });
-  if (Math.abs(sy - laneY) > 8) raw.push({ x: entryX, y: laneY });
-
-  if (startSouthOfWall) {
-    // 沿南路西行至残垣西侧空地后，直抵木凳落点
-    if (entryX > 790) raw.push({ x: 785, y: laneY });
-  } else {
-    // 沿主路行至茶棚西檐外侧通道（避开矮桌与灯柱），再南折入座
-    if (Math.abs(entryX - 672) > 10) raw.push({ x: 672, y: laneY });
-  }
-  raw.push({ x: target.x, y: target.y });
-
-  const dedup = [];
-  let prev = { x: sx, y: sy };
-  for (const wp of raw) {
-    if (Math.hypot(wp.x - prev.x, wp.y - prev.y) > 6) {
-      dedup.push(wp);
-      prev = wp;
-    }
-  }
-  if (!dedup.length) dedup.push({ x: target.x, y: target.y });
-  return dedup;
-}
-
-/** 检测主角是否站在西口篝火歇脚范围内 */
-export function getNearestCampfire(stage, hero) {
-  for (const pr of stage.props) {
-    if (pr.type !== 'campfire') continue;
-    if (Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.5) < 92) return pr;
-  }
-  return null;
-}
-
-export function isNearCampfire(stage, hero) {
-  return Boolean(getNearestCampfire(stage, hero));
-}
-
-/** 检测主角是否处于烈焰或危险陷阱范围内（防止将陷阱态写入存档） */
-export function isHeroInFireHazard(stage, hero) {
-  for (const fz of stage.fireZones) {
-    if (Math.hypot(hero.x - fz.x, (hero.y - fz.y) * 1.55) <= fz.r + 24) return true;
-  }
-  for (const ar of stage.arrows) {
-    if (ar.team === 'enemy' && Math.hypot(hero.x - ar.x, hero.y - ar.groundY) < 120) return true;
-  }
-  return false;
-}
-
-/** C 键抛石声东击西：沿当前朝向抛出一颗小石子，落地发出脆响与水墨声波纹引敌探查 */
-export function throwDistractionPebble(stage, hero, { onEffect = null } = {}) {
-  const f = hero.faceSign || 1;
-  stage.pebbles.push({
-    x: hero.x + f * 18,
-    y: hero.y - 2,
-    z: 64,
-    vx: f * 355,
-    vy: 0,
-    vz: 145,
-    bounces: 0,
-    life: 2.2,
-  });
-  hero.throwAnimTimer = 0.24;
-  onEffect?.({ type: 'pebble_throw', x: hero.x + f * 18, y: hero.y - 64 });
-}
-
-/** 弓手放箭：生成一支具备飞行轨迹与弹反属性的实体羽箭 */
-export function spawnEnemyArrow(stage, {
-  owner, x, y, targetX, targetY, speed = 760, dmg = 14, postureDmg = 16, fiery = false,
-}) {
-  const dx = targetX - x;
-  const dy = targetY - y;
-  const d = Math.hypot(dx, dy) || 1;
-  // 3/4 俯视角全向羽箭：支持朝北/朝南/斜向放箭，同步贴合目标纵深高度
-  const vx = (dx / d) * speed;
-  const vy = clamp((dy / d) * speed, -speed * 0.88, speed * 0.88);
-  stage.arrows.push({
-    x, y,
-    vx, vy,
-    groundY: owner ? owner.y : (y + 66),
-    owner,
-    team: 'enemy',
-    dmg,
-    postureDmg,
-    fiery: Boolean(fiery),
-    reflected: false,
-    life: 2.0,
-    trail: [{ x, y }],
-  });
-  if (stage.arrows.length > 24) stage.arrows.shift();
-}
-
-/** 引燃某点附近的油渍并生成赤墨烈焰区（支持连锁爆燃 + 水火相激化生隐身浓雾！） */
-export function igniteFireAt(stage, x, y, r, enemies, { onEffect = null, onHazardHit = null } = {}) {
-  // 冰火相克：火焰触及临时浮冰或浅水时，融冰灭焰并蒸腾起大片浓白水雾（可藏身潜行暗袭！）
-  let meltedIce = false;
-  if (stage.tempIcePatches && stage.tempIcePatches.length) {
-    for (let i = stage.tempIcePatches.length - 1; i >= 0; i--) {
-      const ip = stage.tempIcePatches[i];
-      if (Math.hypot(ip.x - x, (ip.y - y) * 1.3) <= r + ip.rx * 0.75) {
-        stage.tempIcePatches.splice(i, 1);
-        meltedIce = true;
-        if (stage.steamClouds) {
-          stage.steamClouds.push({ x: ip.x, y: ip.y, r: 92, life: 6.8, maxLife: 6.8 });
-          if (stage.steamClouds.length > 10) stage.steamClouds.shift();
-        }
-      }
-    }
-  }
-  const onShallowWater = !meltedIce && isActorInWater(stage, x, y, 0);
-  if (onShallowWater && stage.steamClouds) {
-    stage.steamClouds.push({ x, y, r: 84, life: 5.8, maxLife: 5.8 });
-    if (stage.steamClouds.length > 10) stage.steamClouds.shift();
-  }
-
-  const fireLife = (meltedIce || onShallowWater) ? 1.15 : 5.5;
-  stage.fireZones.push({ x, y, r, life: fireLife, maxLife: 5.5, tick: 0 });
-  if (stage.fireZones.length > 8) stage.fireZones.shift();
-  stage.windBlast = Math.max(stage.windBlast, 1.0);
-  onEffect?.({ type: 'fire_ignite', x, y, r });
-
-  if (stage.oilTrenches && stage.oilTrenches.length) {
-    for (const tr of stage.oilTrenches) {
-      if (tr.ignited) continue;
-      const qx = clamp(x, tr.x1, tr.x2);
-      const qy = clamp(y, tr.y1, tr.y2);
-      if (Math.hypot(x - qx, y - qy) <= r + 28) {
-        tr.ignited = true;
-        const midY = (tr.y1 + tr.y2) * 0.5;
-        const steps = 3;
-        for (let s = 0; s < steps; s++) {
-          const fx = lerp(tr.x1 + 48, tr.x2 - 48, s / (steps - 1));
-          stage.fireZones.push({ x: fx, y: midY, r: 74, life: 6.2, maxLife: 6.2, tick: 0 });
-        }
-        if (stage.fireZones.length > 12) stage.fireZones.splice(0, stage.fireZones.length - 12);
-      }
-    }
-  }
-
-  // 爆炸瞬间直接冲击范围内敌人！
-  for (const en of enemies) {
-    if (en.animState === 'dead') continue;
-    const d = Math.hypot(en.x - x, (en.y - y) * 1.5);
-    if (d <= r + 32) {
-      const kDir = en.x >= x ? 1 : -1;
-      onHazardHit?.(en, {
-        dmg: en.archetype === 'raider' ? 44 : 38,
-        postureDmg: 52,
-        knockX: kDir * 240,
-        ignite: true,
-        label: '火油爆燃!',
-      });
-    }
-  }
-
-  // 连锁引燃邻近油池与未碎油坛！
-  for (const pool of stage.oilPools) {
-    if (!pool.burning && Math.hypot(pool.x - x, (pool.y - y) * 1.4) <= r + pool.r) {
-      pool.burning = true;
-      pool.life = Math.min(pool.life, 0.35);
-      igniteFireAt(stage, pool.x, pool.y, pool.r * 1.15, enemies, { onEffect, onHazardHit });
-    }
-  }
-  for (const pr of stage.props) {
-    if (pr.type === 'oil_jar' && pr.intact && Math.hypot(pr.x - x, (pr.y - y) * 1.4) <= r + 34) {
-      pr.intact = false;
-      spawnShatterBits(stage, pr.x, pr.y - 16, '#261e19', 10);
-      igniteFireAt(stage, pr.x, pr.y, 92, enemies, { onEffect, onHazardHit });
-    }
-  }
-}
-
-function spawnShatterBits(stage, x, y, color, count = 8) {
-  for (let i = 0; i < count; i++) {
-    const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.2;
-    const spd = 90 + Math.random() * 220;
-    const maxL = 0.45 + Math.random() * 0.35;
-    stage.cutLeaves.push({
-      x: x + (Math.random() - 0.5) * 16,
-      y: y + (Math.random() - 0.5) * 10,
-      vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd - 40,
-      rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 14,
-      life: maxL, maxLife: maxL,
-      color,
-      size: 3.5 + Math.random() * 4.5,
-    });
-  }
-  if (stage.cutLeaves.length > 80) stage.cutLeaves.splice(0, stage.cutLeaves.length - 80);
-}
-
-/** 玩家或敌将挥刀时触发环境物件交互（斩苇 / 碎坛 / 断绳落灯 / 重劈塌柱） */
-export function resolveWeaponEnvHits(stage, actor, move, enemies, { onEffect = null, onHazardHit = null } = {}) {
-  const f = actor.faceSign || 1;
-  const hasFacing = typeof actor.facing === 'number';
-  const dirX = hasFacing ? Math.cos(actor.facing) : f;
-  const dirY = hasFacing ? Math.sin(actor.facing) : 0;
-  const reach = (move.reach || 126) + 18;
-  const hitCx = actor.x + dirX * (reach * 0.52);
-  const hitCy = actor.y + dirY * (reach * 0.42);
-  const isHeavy = Boolean(move.heavy || move.guardBreak || move.isIaido);
-
-  // 1. 斩断风摇芦苇（刀过处芦花飞散）
-  const hasFireBlade = Boolean(actor.inscriptions && actor.inscriptions.fireBlade);
-  for (const rd of stage.reeds) {
-    if (rd.cut) continue;
-    if (Math.abs(rd.x - hitCx) <= reach * 0.62 && Math.abs(rd.y - hitCy) <= 44) {
-      rd.cut = true;
-      spawnShatterBits(stage, rd.x, rd.y - 18, '#584836', 6);
-      onEffect?.({ type: 'reed_cut', x: rd.x, y: rd.y - 14, byHero: actor.inscriptions !== undefined });
-      if (hasFireBlade && stage.fireZones.length < 8) {
-        igniteFireAt(stage, rd.x, rd.y, 58, enemies, { onEffect, onHazardHit });
-      }
-    }
-  }
-
-  // 2. 悬吊铁灯笼断绳（在灯笼下方附近挥刀/居合即可斩断垂绳！）
-  for (const pr of stage.props) {
-    if (pr.type === 'lantern' && pr.state === 'hanging') {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.68 && Math.abs(pr.y - hitCy) <= 78) {
-        pr.state = 'falling';
-        pr.vy = 140;
-        onEffect?.({ type: 'rope_snap', x: pr.x, y: pr.curY - 12 });
-      }
-    }
-
-    // 3. 陶酒坛（击碎掉落可拾取回血葫芦）
-    if (pr.type === 'wine_jar' && pr.intact) {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.58 && Math.abs(pr.y - hitCy) <= 46) {
-        pr.intact = false;
-        spawnShatterBits(stage, pr.x, pr.y - 14, '#7d4d32', 9);
-        onEffect?.({ type: 'pot_break', x: pr.x, y: pr.y - 14 });
-        if (pr.hasGourd) {
-          stage.pickups.push({
-            x: pr.x, y: pr.y - 16, groundY: pr.y + 2,
-            vx: f * 85, vy: -180, kind: 'gourd', life: 24,
-          });
-        }
-      }
-    }
-
-    // 4. 黑火油坛（普通刀泼油减速；重劈/崩山火星直接引爆！）
-    if (pr.type === 'oil_jar' && pr.intact) {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.60 && Math.abs(pr.y - hitCy) <= 48) {
-        pr.intact = false;
-        spawnShatterBits(stage, pr.x, pr.y - 16, '#221c18', 10);
-        onEffect?.({ type: 'pot_break', x: pr.x, y: pr.y - 16 });
-        const nearFire = stage.fireZones.some((fz) => Math.hypot(fz.x - pr.x, fz.y - pr.y) < fz.r + 48);
-        if (isHeavy || nearFire || hasFireBlade) {
-          igniteFireAt(stage, pr.x, pr.y, 96, enemies, { onEffect, onHazardHit });
-        } else {
-          stage.oilPools.push({ x: pr.x, y: pr.y, r: 76, life: 14, maxLife: 14, burning: false });
-          onEffect?.({ type: 'oil_spill', x: pr.x, y: pr.y });
-        }
-      }
-    }
-
-    // 4.5 可劈碎枯木栅栏（任意挥刀 2 击或重劈 1 击劈开捷径！）
-    if (pr.type === 'wood_barricade' && pr.hp > 0) {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.65 && Math.abs(pr.y - hitCy) <= 62) {
-        if (!actor.combat.hitPillars) actor.combat.hitPillars = new Set();
-        if (!actor.combat.hitPillars.has(pr.id)) {
-          actor.combat.hitPillars.add(pr.id);
-          pr.hp -= isHeavy ? 2 : 1;
-          pr.shake = 0.28;
-          spawnShatterBits(stage, pr.x, pr.y - 24, '#5a3d24', 10);
-          onEffect?.({ type: pr.hp <= 0 ? 'barricade_break' : 'pot_break', x: pr.x, y: pr.y - 20 });
-        }
-      }
-    }
-
-    // 4.6 隐藏脆岩暗墙（轻斩弹火花提示；蓄力重劈/崩山/居合一击碎岩！）
-    if (pr.type === 'cracked_rock' && pr.hp > 0) {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.65 && Math.abs(pr.y - hitCy) <= 64) {
-        if (!actor.combat.hitPillars) actor.combat.hitPillars = new Set();
-        if (!actor.combat.hitPillars.has(pr.id)) {
-          actor.combat.hitPillars.add(pr.id);
-          if (!isHeavy) {
-            pr.shake = 0.16;
-            onEffect?.({ type: 'cracked_rock_clang', x: pr.x, y: pr.y - 32 });
-          } else {
-            pr.hp -= (actor.skills && actor.skills.ironBreaker ? 2 : 2);
-            pr.shake = 0.35;
-            spawnShatterBits(stage, pr.x, pr.y - 34, '#4c4238', 16);
-            onEffect?.({ type: 'pillar_collapse', x: pr.x, y: pr.y, faceSign: f, shake: 14, hitstop: 0.06 });
-          }
-        }
-      }
-    }
-
-    // 4.7 古枯树劈砍搭桥（轻斩两刀出木屑豁口、重劈/居合/坠星劈一刀轰然放倒，崖边自动横架成独木桥！）
-    if (pr.type === 'dead_tree' && (pr.hp ?? 2) > 0) {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.64 && Math.abs(pr.y - hitCy) <= 58) {
-        if (!actor.combat.hitPillars) actor.combat.hitPillars = new Set();
-        if (!actor.combat.hitPillars.has(pr.id)) {
-          actor.combat.hitPillars.add(pr.id);
-          pr.hp = (pr.hp ?? 2) - (isHeavy ? 2 : 1);
-          pr.shake = 0.32;
-          spawnShatterBits(stage, pr.x, pr.y - 32, '#5c4228', isHeavy ? 14 : 8);
-          if (pr.hp <= 0) {
-            const bridged = fellTreeProp(stage, pr, dirX, dirY, { instant: false });
-            onEffect?.({
-              type: 'tree_fell',
-              x: pr.x,
-              y: pr.y,
-              faceSign: f,
-              bridged,
-              shake: 14,
-              hitstop: 0.065,
-            });
-            // 倒下的粗壮树干同样能砸伤倒向路径上的敌兵！
-            const tipX = pr.x + pr.fallDirX * 118;
-            const tipY = pr.y + pr.fallDirY * 118;
-            for (const en of enemies) {
-              if (en.animState === 'dead') continue;
-              const vxT = tipX - pr.x, vyT = tipY - pr.y;
-              const lenSq = Math.max(1, vxT * vxT + vyT * vyT);
-              const tProj = clamp(((en.x - pr.x) * vxT + (en.y - pr.y) * vyT) / lenSq, 0, 1);
-              const qx = pr.x + vxT * tProj, qy = pr.y + vyT * tProj;
-              if (Math.hypot(en.x - qx, (en.y - qy) * 1.3) <= 52) {
-                onHazardHit?.(en, {
-                  dmg: 38,
-                  postureDmg: 70,
-                  knockX: (pr.fallDirX || f) * 190,
-                  ignite: false,
-                  label: '枯木压顶!',
-                });
-              }
-            }
-          } else {
-            onEffect?.({ type: 'tree_chop', x: pr.x, y: pr.y - 30, shake: 6 });
-          }
-        }
-      }
-    }
-
-    // 4.8 寒髓冰石（挥刀击中迸发凛冽霜华：为长刀附着 24s「寒霜刃」并顺斩向激发一道凝冰霜风剑气！）
-    if (pr.type === 'frost_stone' && (pr.cooldown || 0) <= 0 && actor.frostBladeTimer !== undefined) {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.66 && Math.abs(pr.y - hitCy) <= 58) {
-        if (!actor.combat.hitPillars) actor.combat.hitPillars = new Set();
-        if (!actor.combat.hitPillars.has(pr.id)) {
-          actor.combat.hitPillars.add(pr.id);
-          pr.cooldown = 0.55;
-          pr.shake = 0.30;
-          actor.frostBladeTimer = (actor.inscriptions && actor.inscriptions.frostGuard) ? 48.0 : 24.0;
-          spawnShatterBits(stage, pr.x, pr.y - 26, '#c8f2ff', 12);
-          spawnSwordWave(stage, {
-            owner: actor,
-            team: 'hero',
-            x: actor.x + dirX * 44,
-            y: actor.y - 52 + dirY * 22,
-            groundY: actor.y + dirY * 18,
-            angle: hasFacing ? actor.facing : (f === 1 ? 0 : Math.PI),
-            speed: 640,
-            dmg: 22,
-            postureDmg: 28,
-            heavy: true,
-            frost: true,
-            life: 0.92,
-          });
-          onEffect?.({ type: 'frost_imbue', x: pr.x, y: pr.y - 24, shake: 8, hitstop: 0.045 });
-        }
-      }
-    }
-
-    // 4.9 古刀冢 · 残局试炼
-    if (pr.type === 'sword_shrine' && !pr.solved && actor.inscriptions !== undefined) {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.72 && Math.abs(pr.y - hitCy) <= 66) {
-        if (!actor.combat.hitPillars) actor.combat.hitPillars = new Set();
-        if (!actor.combat.hitPillars.has(pr.id)) {
-          actor.combat.hitPillars.add(pr.id);
-          let pass = false;
-          if (pr.trialType === 'plunge') pass = Boolean(move.isPlunge);
-          else if (pr.trialType === 'iaido') pass = Boolean(move.isIaido);
-          else if (pr.trialType === 'heavy') pass = Boolean(isHeavy || hasFireBlade);
-          else if (pr.trialType === 'frost') pass = Boolean((actor.frostBladeTimer || 0) > 0 || (actor.skills && actor.skills.galeBlade));
-          if (pass) {
-            pr.solved = true;
-            pr.shake = 0.36;
-            spawnShatterBits(stage, pr.x, pr.y - 32, '#ffe498', 16);
-            onEffect?.({ type: 'shrine_solved', shrine: pr, x: pr.x, y: pr.y, shake: 12, hitstop: 0.06 });
-          } else {
-            pr.shake = 0.18;
-            onEffect?.({ type: 'shrine_hint', shrine: pr, x: pr.x, y: pr.y - 28 });
-          }
-        }
-      }
-    }
-
-    // 5. 风化残柱（重劈/崩山斩/敌将裂地劈可轰裂、二次轰塌砸晕近身敌兵！）
-    if (pr.type === 'pillar' && pr.hp > 0 && isHeavy) {
-      if (Math.abs(pr.x - hitCx) <= reach * 0.62 && Math.abs(pr.y - hitCy) <= 56) {
-        if (!actor.combat.hitPillars) actor.combat.hitPillars = new Set();
-        if (!actor.combat.hitPillars.has(pr.id)) {
-          actor.combat.hitPillars.add(pr.id);
-          const breakDmg = (actor.skills && actor.skills.ironBreaker && move.id === 'heavy_cleave') ? 2 : 1;
-          pr.hp -= breakDmg;
-          pr.shake = 0.35;
-          pr.collapseDir = f;
-          spawnShatterBits(stage, pr.x, pr.y - 42, '#5a4a3a', 10);
-          if (pr.hp <= 0) {
-            stage.windBlast = Math.max(stage.windBlast, 1.2);
-            onEffect?.({ type: 'pillar_collapse', x: pr.x, y: pr.y, faceSign: f, shake: 18, hitstop: 0.08 });
-            // 倒塌砸向击打方向前方 135px 范围内的敌兵！
-            const fallCx = pr.x + f * 68;
-            for (const en of enemies) {
-              if (en.animState === 'dead') continue;
-              if (Math.abs(en.x - fallCx) <= 84 && Math.abs(en.y - pr.y) <= 58) {
-                onHazardHit?.(en, {
-                  dmg: 40,
-                  postureDmg: 75,
-                  knockX: f * 180,
-                  ignite: false,
-                  label: '塌柱压顶!',
-                });
-              }
-            }
-          } else {
-            onEffect?.({ type: 'pillar_crack', x: pr.x, y: pr.y - 30, shake: 9 });
-          }
-        }
-      }
-    }
-  }
-
-  // 6. 重劈火星也能直接引燃地上的黑油池！
-  if (isHeavy || hasFireBlade) {
-    for (const pool of stage.oilPools) {
-      if (!pool.burning && Math.hypot(pool.x - hitCx, (pool.y - hitCy) * 1.4) <= pool.r + 42) {
-        pool.burning = true;
-        pool.life = Math.min(pool.life, 0.25);
-        igniteFireAt(stage, pool.x, pool.y, pool.r * 1.18, enemies, { onEffect, onHazardHit });
-      }
-    }
-  }
-}
-
-/** 每帧推进环境风场、物理布幡、坠落灯笼、油池/烈焰与拾取物 */
-export function updateWorldStage(stage, hero, enemies, dt, { facts = null, onEffect = null, onHazardHit = null, onNoise = null } = {}) {
-  const preset = getTimePreset(stage);
-  const now = performance.now() * 0.001;
-  stage.windBlast = Math.max(0, stage.windBlast - dt * 2.2);
-  // 连续无缝大世界实时环境态：根据主角当前坐标平滑过渡暗渠暗度与霜崖阵风！
-  const curReg = hero ? resolveRegionAtPoint(hero.x, hero.y) : stage.regionDef;
-  stage.regionId = curReg.id;
-  stage.regionDef = curReg;
-  stage.activeBiome = curReg.terrain;
-  stage.powderFlooded = Boolean(facts && facts.has('drained_canal_gate'));
-  const targetDark = hero
-    ? clamp((hero.y - 1720) / 220, 0, 1) * (hero.x > 1760 ? 0.84 : 0.78)
-    : 0;
-  stage.canalDarkness = lerp(stage.canalDarkness || 0, targetDark, Math.min(1, dt * 4.5));
-
-  let galeBoost = 0;
-  const inFrostGaleZone = Boolean(hero && hero.y < -740);
-  if (stage.galeState) {
-    stage.galeState.active = inFrostGaleZone;
-  }
-  if (inFrostGaleZone && stage.galeState) {
-    const gs = (curReg && curReg.galeSpec) || { period: 11.0, warnDur: 2.0, surgeDur: 3.8, forceX: -152, forceY: 20 };
-    const st = stage.galeState;
-    st.timer = (st.timer + dt) % gs.period;
-    const warnStart = gs.period - gs.warnDur - gs.surgeDur;
-    const surgeStart = gs.period - gs.surgeDur;
-    if (st.timer >= surgeStart) {
-      const su = clamp((st.timer - surgeStart) / Math.max(0.1, gs.surgeDur), 0, 1);
-      const env = Math.sin(su * Math.PI);
-      st.phase = 'surge';
-      st.strength = 0.55 + 0.45 * env;
-      st.forceX = gs.forceX * st.strength;
-      st.forceY = gs.forceY * st.strength;
-      galeBoost = 2.6 * st.strength;
-    } else if (st.timer >= warnStart) {
-      const wu = clamp((st.timer - warnStart) / Math.max(0.1, gs.warnDur), 0, 1);
-      st.phase = 'warn';
-      st.strength = 0.28 * wu;
-      st.forceX = gs.forceX * 0.15 * wu;
-      st.forceY = gs.forceY * 0.15 * wu;
-      galeBoost = 0.85 * wu;
-    } else {
-      st.phase = 'calm';
-      st.strength = 0;
-      st.forceX = 0;
-      st.forceY = 0;
-    }
-  }
-  stage.windGust = preset.ambientWind * (0.85 + Math.sin(now * 1.4) * 0.22 + Math.sin(now * 3.1) * 0.12) + stage.windBlast * 1.8 + galeBoost;
-
-  // 飞沙笔丝与流云暗影
-  for (const s of stage.sandStreaks) {
-    s.x -= s.spd * stage.windGust * dt;
-    s.y += s.spd * 0.09 * stage.windGust * dt;
-    if (s.x < -90 || s.y > 1120) {
-      s.x = 1680 + Math.random() * 140;
-      s.y = Math.random() * 960;
-    }
-  }
-  if (stage.cloudShadows) {
-    for (const cl of stage.cloudShadows) {
-      cl.x += cl.vx * stage.windGust * dt;
-      cl.y += cl.vy * stage.windGust * dt;
-      const cb = stage.bounds || WORLD_BOUNDS;
-      if (cl.x < cb.x1 - 360) cl.x = cb.x2 + 340;
-      if (cl.y > cb.y2 + 220) cl.y = cb.y1 - 180;
-    }
-  }
-
-  // 残旗布幡 + 悬吊铁灯笼 + 残柱震动倒塌 + 篝火/烽燧
-  const bannerWindX = -320 * stage.windGust;
-  for (const pr of stage.props) {
-    if (pr.type === 'banner') {
-      stepBannerChain(pr.chain, pr.x, pr.y - pr.height + 10, bannerWindX, dt, pr.x * 0.01);
-    } else if (pr.type === 'campfire' || pr.type === 'canal_brazier') {
-      pr.pulse = (pr.pulse || 0) + dt * 6.2;
-    } else if (pr.type === 'tea_shed') {
-      pr.smokePhase += dt * 2.4;
-      if (stage.teaNpc && stage.teaNpc.cueGestureT > 0) {
-        stage.teaNpc.cueGestureT = Math.max(0, stage.teaNpc.cueGestureT - dt);
-      }
-    } else if (pr.type === 'afterlight_lamp') {
-      const curLit = pr.litT || 0;
-      const targetLit = stage.storyFlags.afterlightLit ? 1 : 0;
-      if (curLit < targetLit) pr.litT = Math.min(targetLit, curLit + dt * 3.8);
-      else if (curLit > targetLit) pr.litT = Math.max(targetLit, curLit - dt * 4.5);
-      else pr.litT = targetLit;
-    } else if (pr.type === 'beacon' && pr.lit) {
-      pr.smokeT += dt;
-    } else if (pr.type === 'pillar' || pr.type === 'wood_barricade' || pr.type === 'cracked_rock' || pr.type === 'dead_tree' || pr.type === 'frost_stone') {
-      pr.shake = Math.max(0, (pr.shake || 0) - dt);
-      if (pr.type === 'pillar' && pr.hp <= 0 && pr.collapseT < 1) {
-        pr.collapseT = Math.min(1, pr.collapseT + dt * 3.4);
-      }
-      if (pr.type === 'dead_tree' && pr.hp <= 0 && pr.fallT < 1) {
-        pr.fallT = Math.min(1, (pr.fallT || 0) + dt * 3.2);
-      }
-      if (pr.type === 'frost_stone') {
-        pr.pulse = (pr.pulse || 0) + dt * 3.8;
-        pr.cooldown = Math.max(0, (pr.cooldown || 0) - dt);
-      }
-    } else if (pr.type === 'sword_shrine') {
-      pr.pulse = (pr.pulse || 0) + dt * 3.4;
-      pr.shake = Math.max(0, (pr.shake || 0) - dt);
-    } else if (pr.type === 'lantern') {
-      if (pr.state === 'hanging') {
-        const targetAng = -0.14 * stage.windGust + Math.sin(now * 2.4 + pr.x) * 0.12 * stage.windGust;
-        pr.swing = lerp(pr.swing, targetAng, Math.min(1, dt * 4));
-      } else if (pr.state === 'falling') {
-        pr.vy += 1180 * dt;
-        pr.curY += pr.vy * dt;
-        if (pr.curY >= pr.y) {
-          pr.curY = pr.y;
-          pr.state = 'smashed';
-          spawnShatterBits(stage, pr.x, pr.y - 8, '#36261d', 10);
-          igniteFireAt(stage, pr.x, pr.y, 88, enemies, { onEffect, onHazardHit });
-        }
-      }
-    }
-    // 绕背自动半透：主角走入茶棚/牌坊/烽燧台后侧遮挡区时，屋顶/横梁丝滑褪至 0.36，永不丢失角色视野
-    if (pr.occluderBox && hero) {
-      const b = pr.occluderBox;
-      const sortCut = pr.occluderSortY ?? pr.sortY ?? pr.y;
-      const heroBehind = hero.y < sortCut;
-      const inBox = hero.x >= b.x1 && hero.x <= b.x2
-        && ((hero.y >= b.y1 && hero.y <= b.y2) || (hero.y - 52 >= b.y1 && hero.y - 52 <= b.y2));
-      const targetAlpha = (heroBehind && inBox) ? 0.36 : 1.0;
-      pr.roofAlpha = lerp(pr.roofAlpha ?? 1.0, targetAlpha, Math.min(1, dt * 10));
-    }
-  }
-
-  // 黑火油池减速判定
-  for (let i = stage.oilPools.length - 1; i >= 0; i--) {
-    const pool = stage.oilPools[i];
-    pool.life -= dt;
-    if (!pool.burning) {
-      for (const en of enemies) {
-        if (en.animState === 'dead') continue;
-        if (Math.hypot(en.x - pool.x, (en.y - pool.y) * 1.6) <= pool.r) {
-          en.oiledTimer = Math.max(en.oiledTimer || 0, 1.4);
-        }
-      }
-    }
-    if (pool.life <= 0) stage.oilPools.splice(i, 1);
-  }
-
-  // 赤墨烈焰持续灼烧 + 顺风蔓烧枯苇丛 + 「风助火威」古刀冢
-  const windShiftX = -28 * clamp(stage.windGust, 0.5, 2.5);
-  for (let i = stage.fireZones.length - 1; i >= 0; i--) {
-    const fz = stage.fireZones[i];
-    fz.life -= dt;
-    fz.tick += dt;
-    if (fz.tick >= 0.45) {
-      fz.tick = 0;
-      for (const en of enemies) {
-        if (en.animState === 'dead') continue;
-        if (Math.hypot(en.x - fz.x, (en.y - fz.y) * 1.6) <= fz.r + 12) {
-          en.burnTimer = Math.max(en.burnTimer || 0, 2.2);
-        }
-      }
-      for (const rd of stage.reeds) {
-        if (rd.cut) continue;
-        if (Math.hypot(rd.x - (fz.x + windShiftX), (rd.y - fz.y) * 1.25) <= fz.r + 44) {
-          rd.cut = true;
-          spawnShatterBits(stage, rd.x, rd.y - 14, '#d95826', 6);
-          if (stage.fireZones.length < 11) {
-            stage.fireZones.push({ x: rd.x, y: rd.y, r: 58, life: 3.6, maxLife: 3.6, tick: 0, fromReed: true });
-            onEffect?.({ type: 'reed_fire_spread', x: rd.x, y: rd.y, r: 58 });
-          }
-        }
-      }
-      for (const pr of stage.props) {
-        if (pr.type === 'sword_shrine' && !pr.solved && pr.trialType === 'fire_wind') {
-          if (Math.hypot(pr.x - fz.x, (pr.y - fz.y) * 1.3) <= fz.r + 58) {
-            pr.solved = true;
-            pr.shake = 0.36;
-            spawnShatterBits(stage, pr.x, pr.y - 32, '#ffe498', 16);
-            onEffect?.({ type: 'shrine_solved', shrine: pr, x: pr.x, y: pr.y, shake: 12, hitstop: 0.06 });
-          }
-        }
-      }
-    }
-    if (fz.life <= 0) stage.fireZones.splice(i, 1);
-  }
-
-  // 掉落回血葫芦物理与自动拾取
-  for (let i = stage.pickups.length - 1; i >= 0; i--) {
-    const pk = stage.pickups[i];
-    pk.life -= dt;
-    pk.x += pk.vx * dt;
-    pk.y += pk.vy * dt;
-    pk.vy += 880 * dt;
-    if (pk.y > pk.groundY) {
-      pk.y = pk.groundY;
-      pk.vy *= -0.35;
-      pk.vx *= 0.65;
-    }
-    if (Math.hypot(hero.x - pk.x, (hero.y - pk.y) * 1.4) <= 44 && hero.hp > 0) {
-      const heal = Math.min(hero.maxHp - hero.hp, 38);
-      hero.hp = Math.min(hero.maxHp, hero.hp + 38);
-      hero.gourds = Math.min(3, (hero.gourds || 0) + (heal < 12 ? 1 : 0));
-      onEffect?.({ type: 'gourd_pickup', x: hero.x, y: hero.y - 96, heal });
-      stage.pickups.splice(i, 1);
-      continue;
-    }
-    if (pk.life <= 0) stage.pickups.splice(i, 1);
-  }
-
-  // 抛石物理与落地声东击西引敌
-  for (let i = stage.pebbles.length - 1; i >= 0; i--) {
-    const pb = stage.pebbles[i];
-    pb.life -= dt;
-    const sb = stage.bounds || WORLD_BOUNDS;
-    pb.x = clamp(pb.x + pb.vx * dt, sb.x1 + 10, sb.x2 - 10);
-    pb.y = clamp(pb.y + pb.vy * dt, sb.y1 + 10, sb.y2 - 10);
-    pb.z += pb.vz * dt;
-    pb.vz -= 780 * dt;
-    if (pb.z <= 0) {
-      pb.z = 0;
-      if (pb.bounces === 0) {
-        pb.bounces = 1;
-        pb.vz = 110;
-        pb.vx *= 0.36;
-        stage.soundRipples.push({ x: pb.x, y: pb.y, r: 8, maxR: 138, life: 0.95, maxLife: 0.95 });
-        onEffect?.({ type: 'pebble_land', x: pb.x, y: pb.y });
-        onNoise?.(pb.x, pb.y, 355);
-      } else {
-        pb.vx *= 0.35;
-        pb.vz = 0;
-        pb.life = Math.min(pb.life, 0.35);
-      }
-    }
-    if (pb.life <= 0) stage.pebbles.splice(i, 1);
-  }
-
-  // 落地水墨声波纹
-  for (let i = stage.soundRipples.length - 1; i >= 0; i--) {
-    const sr = stage.soundRipples[i];
-    sr.life -= dt;
-    const u = 1 - clamp(sr.life / sr.maxLife, 0, 1);
-    sr.r = 10 + (1 - Math.pow(1 - u, 2.4)) * sr.maxR;
-    if (sr.life <= 0) stage.soundRipples.splice(i, 1);
-  }
-
-  // 飞行羽箭物理与场景掩体/机关交互（残柱挡箭、火箭引燃油坛/油池！）
-  for (let i = stage.arrows.length - 1; i >= 0; i--) {
-    const ar = stage.arrows[i];
-    ar.life -= dt;
-    ar.x += ar.vx * dt;
-    ar.y += ar.vy * dt;
-    const ab = stage.bounds || WORLD_BOUNDS;
-    ar.groundY = clamp(ar.groundY + ar.vy * dt, ab.y1, ab.y2);
-    ar.trail.push({ x: ar.x, y: ar.y });
-    if (ar.trail.length > 8) ar.trail.shift();
-
-    let deadArrow = ar.life <= 0
-      || ar.x < ab.x1 - 40 || ar.x > ab.x2 + 40
-      || ar.groundY < ab.y1 - 30 || ar.groundY > ab.y2 + 30;
-
-    // 残柱可实打实挡住弓手羽箭（掩体博弈！）
-    if (!deadArrow) {
-      for (const pr of stage.props) {
-        if (pr.type === 'pillar' && pr.hp > 0) {
-          if (Math.abs(ar.x - pr.x) <= 22 && Math.abs(ar.groundY - pr.y) <= 42 && ar.y >= pr.y - 118 && ar.y <= pr.y) {
-            deadArrow = true;
-            spawnShatterBits(stage, ar.x, ar.y, '#6d5c48', 5);
-            onEffect?.({ type: 'arrow_hit_stone', x: ar.x, y: ar.y });
-            break;
-          }
-        }
-        if (pr.type === 'cover_wall') {
-          if (ar.x >= pr.x1 - 6 && ar.x <= pr.x2 + 6 && Math.abs(ar.groundY - pr.y) <= 16 && ar.y >= pr.y - pr.h - 24) {
-            deadArrow = true;
-            spawnShatterBits(stage, ar.x, ar.y, '#6d5c48', 4);
-            onEffect?.({ type: 'arrow_hit_stone', x: ar.x, y: ar.y });
-            break;
-          }
-        }
-        if (pr.type === 'oil_jar' && pr.intact && Math.abs(ar.x - pr.x) <= 20 && Math.abs(ar.groundY - pr.y) <= 38) {
-          pr.intact = false;
-          deadArrow = true;
-          spawnShatterBits(stage, pr.x, pr.y - 16, '#221c18', 10);
-          onEffect?.({ type: 'pot_break', x: pr.x, y: pr.y - 16 });
-          if (ar.fiery || ar.reflected) {
-            igniteFireAt(stage, pr.x, pr.y, 96, enemies, { onEffect, onHazardHit });
-          } else {
-            stage.oilPools.push({ x: pr.x, y: pr.y, r: 76, life: 14, maxLife: 14, burning: false });
-            onEffect?.({ type: 'oil_spill', x: pr.x, y: pr.y });
-          }
-          break;
-        }
-        if (pr.type === 'wine_jar' && pr.intact && Math.abs(ar.x - pr.x) <= 18 && Math.abs(ar.groundY - pr.y) <= 36) {
-          pr.intact = false;
-          deadArrow = true;
-          spawnShatterBits(stage, pr.x, pr.y - 14, '#7d4d32', 8);
-          onEffect?.({ type: 'pot_break', x: pr.x, y: pr.y - 14 });
-          if (pr.hasGourd) {
-            stage.pickups.push({ x: pr.x, y: pr.y - 16, groundY: pr.y + 2, vx: Math.sign(ar.vx) * 65, vy: -165, kind: 'gourd', life: 24 });
-          }
-          break;
-        }
-      }
-    }
-
-    // 火箭掠过地上油池时也能瞬间引爆！
-    if (!deadArrow && ar.fiery) {
-      for (const pool of stage.oilPools) {
-        if (!pool.burning && Math.abs(ar.x - pool.x) <= pool.r * 0.85 && Math.abs(ar.groundY - pool.y) <= 34) {
-          pool.burning = true;
-          pool.life = Math.min(pool.life, 0.25);
-          igniteFireAt(stage, pool.x, pool.y, pool.r * 1.15, enemies, { onEffect, onHazardHit });
-        }
-      }
-    }
-
-    if (deadArrow) stage.arrows.splice(i, 1);
-  }
-
-  // 碎叶与陶片
-  for (let i = stage.cutLeaves.length - 1; i >= 0; i--) {
-    const lf = stage.cutLeaves[i];
-    lf.life -= dt;
-    lf.x += (lf.vx - 85 * stage.windGust) * dt;
-    lf.y += lf.vy * dt;
-    lf.vy += 460 * dt;
-    lf.rot += lf.vrot * dt;
-    if (lf.life <= 0) stage.cutLeaves.splice(i, 1);
-  }
-
-  if (stage.waterRipples) {
-    for (let i = stage.waterRipples.length - 1; i >= 0; i--) {
-      const wrp = stage.waterRipples[i];
-      wrp.life -= dt;
-      const u = 1 - clamp(wrp.life / wrp.maxLife, 0, 1);
-      wrp.r = 5 + u * wrp.maxR;
-      if (wrp.life <= 0) stage.waterRipples.splice(i, 1);
-    }
-  }
-  if (stage.hooks) {
-    for (let i = stage.hooks.length - 1; i >= 0; i--) {
-      const hk = stage.hooks[i];
-      hk.life -= dt;
-      if (!hk.owner || hk.owner.animState === 'dead') {
-        stage.hooks.splice(i, 1);
-        continue;
-      }
-      const ox = hk.owner.x, oy = hk.owner.y - 62;
-      if (hk.state === 'out') {
-        hk.x += hk.vx * dt;
-        hk.y += hk.vy * dt;
-        if (Math.hypot(hk.x - ox, hk.y - oy) >= hk.maxDist || hk.life < 0.72) {
-          hk.state = 'retract';
-        }
-      } else {
-        const rdx = ox - hk.x, rdy = oy - hk.y;
-        const rd = Math.hypot(rdx, rdy) || 1;
-        hk.x += (rdx / rd) * 760 * dt;
-        hk.y += (rdy / rd) * 760 * dt;
-        if (rd < 24) hk.life = 0;
-      }
-      if (hk.life <= 0) stage.hooks.splice(i, 1);
-    }
-  }
-
-  if (stage.hazardStrikes && stage.hazardStrikes.length) {
-    for (let i = stage.hazardStrikes.length - 1; i >= 0; i--) {
-      const hz = stage.hazardStrikes[i];
-      hz.timer -= dt;
-      if (hz.timer <= 0) {
-        stage.hazardStrikes.splice(i, 1);
-        onEffect?.({
-          type: 'hazard_strike_detonate',
-          x: hz.x, y: hz.y,
-          radius: hz.radius,
-          dmg: hz.dmg,
-          postureDmg: hz.postureDmg,
-          style: hz.style,
-          angle: hz.angle,
-        });
-      }
-    }
-  }
-
-  if (stage.bombs) {
-    const bb = stage.bounds || WORLD_BOUNDS;
-    for (let i = stage.bombs.length - 1; i >= 0; i--) {
-      const bm = stage.bombs[i];
-      bm.fuse -= dt;
-      bm.x = clamp(bm.x + bm.vx * dt, bb.x1 + 14, bb.x2 - 14);
-      bm.y = clamp(bm.y + bm.vy * dt, bb.y1 + 14, bb.y2 - 14);
-      bm.z += bm.vz * dt;
-      bm.vz -= 780 * dt;
-      if (bm.z <= 0) {
-        bm.z = 0;
-        bm.vz = Math.abs(bm.vz) > 120 ? -bm.vz * 0.32 : 0;
-        bm.vx *= Math.pow(0.06, dt);
-        bm.vy *= Math.pow(0.06, dt);
-      }
-      let detonateNow = bm.fuse <= 0;
-      if (!detonateNow && bm.batted && bm.team === 'hero') {
-        for (const en of enemies) {
-          if (en.animState === 'dead') continue;
-          if (Math.hypot(en.x - bm.x, (en.y - bm.y) * 1.25) <= 52) {
-            detonateNow = true;
-            break;
-          }
-        }
-      }
-      if (detonateNow) {
-        stage.bombs.splice(i, 1);
-        igniteFireAt(stage, bm.x, bm.y, bm.batted ? 114 : 92, enemies, { onEffect, onHazardHit });
-        if (!bm.batted && hero && hero.hp > 0 && hero.iframes <= 0) {
-          if (Math.hypot(hero.x - bm.x, (hero.y - bm.y) * 1.35) <= 92) {
-            onEffect?.({ type: 'bomb_hit_hero', x: bm.x, y: bm.y, dmg: 18 });
-          }
-        }
-      }
-    }
-  }
-
-  if (stage.swordWaves) {
-    const wb = stage.bounds || WORLD_BOUNDS;
-    for (let i = stage.swordWaves.length - 1; i >= 0; i--) {
-      const sw = stage.swordWaves[i];
-      sw.life -= dt;
-      const stepDist = Math.hypot(sw.vx, sw.vy) * dt;
-      sw.x += sw.vx * dt;
-      sw.y += sw.vy * dt;
-      sw.groundY += sw.vy * dt;
-      if (sw.frost) {
-        sw.iceSampleDist = (sw.iceSampleDist || 0) + stepDist;
-        if (sw.iceSampleDist >= 42) {
-          sw.iceSampleDist = 0;
-          spawnTempIceAt(stage, sw.x, sw.groundY, enemies, { rx: 62, ry: 40, onEffect });
-        }
-      }
-      if (sw.life <= 0 || sw.x < wb.x1 - 50 || sw.x > wb.x2 + 50 || sw.groundY < wb.y1 - 40 || sw.groundY > wb.y2 + 40) {
-        stage.swordWaves.splice(i, 1);
-      }
-    }
-  }
-
-  if (stage.tempIcePatches && stage.tempIcePatches.length) {
-    for (let i = stage.tempIcePatches.length - 1; i >= 0; i--) {
-      stage.tempIcePatches[i].life -= dt;
-      if (stage.tempIcePatches[i].life <= 0) stage.tempIcePatches.splice(i, 1);
-    }
-  }
-  if (stage.steamClouds && stage.steamClouds.length) {
-    for (let i = stage.steamClouds.length - 1; i >= 0; i--) {
-      stage.steamClouds[i].life -= dt;
-      if (stage.steamClouds[i].life <= 0) stage.steamClouds.splice(i, 1);
-    }
-  }
-
-  const actors = [hero, ...enemies];
-  // 朔风物理重构：彻底取消直接改写角色坐标造成的“原地吹着滑步”，仅偏折空中箭矢；
-  // 角色的逆风步阻、顺风借势与扎马顶风姿态交由 skeletonRig 结合步态自然解算！
-  if (stage.galeState && stage.galeState.active && stage.galeState.phase === 'surge') {
-    const fxGale = stage.galeState.forceX;
-    const fyGale = stage.galeState.forceY;
-    for (const ar of stage.arrows) {
-      ar.vx += fxGale * 1.15 * dt;
-      ar.vy += fyGale * 0.85 * dt;
-    }
-  }
-  for (const act of actors) {
-    if (!act || act.animState === 'dead') continue;
-    const inWater = isActorInWater(stage, act.x, act.y, act.elevation || 0);
-    act.inWater = inWater;
-    act.onIce = isActorOnIce(stage, act.x, act.y);
-    if (inWater) {
-      if (act.burnTimer > 0) act.burnTimer = Math.max(0, act.burnTimer - dt * 3.5);
-      const spd = Math.hypot(act.vx || 0, act.vy || 0);
-      act._waterStepCd = Math.max(0, (act._waterStepCd || 0) - dt);
-      if (spd > 42 && act._waterStepCd <= 0) {
-        act._waterStepCd = spd > 240 ? 0.16 : 0.30;
-        spawnWaterRipple(stage, act.x, act.y + 1, { subtle: false, maxR: spd > 240 ? 42 : 28 });
-      }
-    }
-  }
-
-  // 大漠流沙旋涡（重甲兵深陷破防）
-  if (stage.quicksands && stage.quicksands.length) {
-    for (const qs of stage.quicksands) {
-      for (const act of actors) {
-        if (!act || act.animState === 'dead' || (act.elevation || 0) > 0 || act.airborne || act.ziplineRide || act.grappleZip) continue;
-        const nx = (act.x - qs.x) / qs.rx;
-        const ny = (act.y - qs.y) / qs.ry;
-        const dSq = nx * nx + ny * ny;
-        if (dSq < 1.0) {
-          const pull = (1 - dSq) * 0.24 * dt;
-          act.x += (qs.x - act.x) * pull;
-          act.y += (qs.y - act.y) * pull;
-          if (act !== hero && act.profile && act.profile.armorType === 'heavy') {
-            act.oiledTimer = Math.max(act.oiledTimer || 0, 1.2);
-            act.quicksandMired = 0.4;
-            if (act.ai) act.ai.guardTimer = 0;
-            act.vx *= Math.pow(0.08, dt);
-            act.vy *= Math.pow(0.08, dt);
-          }
-        }
-      }
-    }
-  }
-
-  // 霜崖严寒侵体
-  if (hero && hero.hp > 0) {
-    hero.warmthTimer = Math.max(0, (hero.warmthTimer || 0) - dt);
-    let warm = (hero.warmthTimer || 0) > 0
-      || Boolean(hero.inscriptions && (hero.inscriptions.calmTea || hero.inscriptions.fireBlade));
-    if (!warm && inFrostGaleZone) {
-      warm = stage.fireZones.some((fz) => Math.hypot(hero.x - fz.x, hero.y - fz.y) <= fz.r + 135)
-        || stage.props.some((pr) => (pr.type === 'campfire' || pr.type === 'canal_brazier') && pr.lit && Math.hypot(hero.x - pr.x, hero.y - pr.y) <= 175);
-    }
-    if (inFrostGaleZone && !warm) {
-      hero.coldExposure = clamp((hero.coldExposure || 0) + dt * 0.085, 0, 1);
-    } else {
-      hero.coldExposure = Math.max(0, (hero.coldExposure || 0) - dt * 0.45);
-    }
-  }
-
-  resolveElevationAndChasms(stage, hero, enemies, facts, { onEffect, onHazardHit });
-  resolveFootprintCollisions(stage, actors);
-}
+} from '../world/worldRegions.js';
+import {
+  findPlateauAt,
+  getActivePropFootprints,
+  getTimePreset,
+  isActorInWater,
+  isNearAfterlightLamp,
+  sampleChasmCrossSection,
+  WORLD_BOUNDS,
+} from '../world/worldStage.js';
 
 /** 3/4 俯视角全画幅生宣沙地底纹 + 低角度斜射天光晕染（彻底移除固定天空与地平线） */
 export function drawWorldBackdrop(ctx, paperPattern, stage, camX, camY, effZoom, viewW, viewH, t, silhouetteOnly) {
@@ -2563,16 +57,21 @@ export function drawWorldBackdrop(ctx, paperPattern, stage, camX, camY, effZoom,
   ctx.fillRect(-512, -512, viewW + 1024, viewH + 1024);
   ctx.restore();
 
-  const terrain = stage.regionDef ? stage.regionDef.terrain : 'post_main';
-  if (terrain === 'canal_tunnels' || terrain === 'canal_sanctum') {
+  // 基于相机世界坐标的连续地貌天光混合权重（彻底消除跨区边界整屏闪烁突变！）
+  const canalW = clamp((camY - 1650) / 260, 0, 1);
+  const frostW = clamp((-640 - camY) / 220, 0, 1);
+  const burntW = clamp((camX - 3840) / 240, 0, 1) * (1 - canalW) * (1 - frostW);
+  const desertW = Math.max(0, 1 - Math.min(1, canalW + frostW + burntW));
+
+  if (canalW > 0.01) {
     ctx.save();
-    ctx.fillStyle = 'rgba(22, 34, 42, 0.44)';
+    ctx.fillStyle = `rgba(22, 34, 42, ${(0.44 * canalW).toFixed(3)})`;
     ctx.fillRect(0, 0, viewW, viewH);
     ctx.restore();
-    return;
   }
-  if (terrain === 'burnt_camp' || terrain === 'iron_gate') {
+  if (burntW > 0.01) {
     ctx.save();
+    ctx.globalAlpha = burntW;
     const emberWash = ctx.createLinearGradient(0, 0, viewW, viewH);
     emberWash.addColorStop(0, 'rgba(66, 36, 26, 0.36)');
     emberWash.addColorStop(0.55, 'rgba(46, 32, 26, 0.24)');
@@ -2580,10 +79,10 @@ export function drawWorldBackdrop(ctx, paperPattern, stage, camX, camY, effZoom,
     ctx.fillStyle = emberWash;
     ctx.fillRect(0, 0, viewW, viewH);
     ctx.restore();
-    return;
   }
-  if (terrain === 'frost_cliff' || terrain === 'sword_tomb') {
+  if (frostW > 0.01) {
     ctx.save();
+    ctx.globalAlpha = frostW;
     const snowWash = ctx.createLinearGradient(0, 0, viewW, viewH);
     snowWash.addColorStop(0, 'rgba(234, 240, 246, 0.56)');
     snowWash.addColorStop(0.55, 'rgba(216, 224, 232, 0.34)');
@@ -2591,11 +90,12 @@ export function drawWorldBackdrop(ctx, paperPattern, stage, camX, camY, effZoom,
     ctx.fillStyle = snowWash;
     ctx.fillRect(0, 0, viewW, viewH);
     ctx.restore();
-    return;
   }
+  if (desertW <= 0.02) return;
 
-  // 低仰角画外天光晕染（保留暮沙/朔风/血月三时辰苍凉氛围，但不再把画面切成天与地）
+  // 低仰角画外天光晕染（随 desertW 平滑淡入淡出）
   ctx.save();
+  ctx.globalAlpha = desertW;
   if (stage.timeId === 'dusk') {
     const sunWash = ctx.createRadialGradient(viewW * 0.10, viewH * 0.08, 20, viewW * 0.16, viewH * 0.12, viewW * 0.92);
     sunWash.addColorStop(0, 'rgba(226, 126, 62, 0.24)');
@@ -2681,8 +181,6 @@ function drawWorldCastShadows(ctx, stage, silhouetteOnly, viewRect = null) {
       }
     } else if (pr.type === 'frost_stone') {
       drawCastInkShadow(ctx, pr.x, pr.y + 2, { height: 52, radiusX: 20, radiusY: 8.5, timeId: tid, shape: 'low', alphaScale: 0.92 });
-    } else if (pr.type === 'grapple_post') {
-      drawCastInkShadow(ctx, pr.x, pr.y + 2, { height: 68, radiusX: 12, radiusY: 5.5, timeId: tid, shape: 'pillar', alphaScale: 0.90 });
     } else if (pr.type === 'sword_shrine') {
       drawCastInkShadow(ctx, pr.x, pr.y + 2, { height: 74, radiusX: 24, radiusY: 10, timeId: tid, shape: 'low', alphaScale: 0.98 });
     } else if (pr.type === 'desert_rock') {
@@ -3128,36 +626,7 @@ function drawSeamlessTerrainFeatures(ctx, stage, viewRect, facts, now) {
         ctx.fillStyle = 'rgba(28, 42, 50, 0.34)';
         ctx.fillRect(cX1, 1910, cX2 - cX1, Math.min(2580, vY2) - 1910);
       }
-
-      // 交错风化暗渠残青石板（稀疏断笔 + 入口渐隐被流沙半埋 + 水池内自动隐去不穿帮！）
-      const rowH = 74;
-      const colW = 114;
-      const r0 = Math.max(Math.floor(1730 / rowH), Math.floor(vY1 / rowH));
-      const r1 = Math.min(Math.ceil(2550 / rowH), Math.ceil(vY2 / rowH));
-      const c0 = Math.max(Math.floor(80 / colW), Math.floor(cX1 / colW) - 1);
-      const c1 = Math.min(Math.ceil(3260 / colW), Math.ceil(cX2 / colW) + 1);
-      for (let r = r0; r <= r1; r++) {
-        const sy = r * rowH;
-        const enterFade = clamp((sy - 1715) / 195, 0, 1);
-        if (enterFade <= 0.04) continue;
-        const rowShift = (r & 1) ? colW * 0.5 : 0;
-        for (let c = c0; c <= c1; c++) {
-          const sx = c * colW + rowShift;
-          const h = hashTerrain(c * 13.7 + r * 29.3);
-          if (h < 0.44) continue;
-          const cx = sx + colW * 0.5, cy = sy + rowH * 0.5;
-          if (isActorInWater(stage, cx, cy, 0)) continue;
-          const sw = 72 + (h - 0.44) * 34;
-          const sh = 42 + (hashTerrain(c * 7.1 - r * 19.1) * 16);
-          const poly = buildOrganicRockPolygon(cx - sw * 0.5, cy - sh * 0.5, cx + sw * 0.5, cy + sh * 0.5, c * 17 + r * 31, { jitter: 3.0, step: 28 });
-          ctx.fillStyle = `rgba(38, 52, 60, ${(0.08 * enterFade).toFixed(3)})`;
-          tracePolyPath(ctx, poly);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(24, 34, 42, ${(0.18 * enterFade).toFixed(3)})`;
-          ctx.lineWidth = 1.0;
-          ctx.stroke();
-        }
-      }
+      // 暗渠交错风化残青石板已由 terrainEngine 离屏烘焙进 512×512 块，此处不再每帧重算多边形！
     }
   }
 
@@ -4540,84 +2009,34 @@ export function drawWorldGroundLayer(ctx, stage, silhouetteOnly, facts = null, v
   const vy2 = viewRect ? viewRect.y2 + 240 : 2700;
 
   if (!silhouetteOnly) {
-    // 1. 外延荒漠 3/4 沙丘等高波纹（严格屏蔽暗渠 y>1640、霜崖 y<-740、水潭以及第 1 幕已烘焙区块，绝不跨地貌串线！）
-    const rStart = Math.floor((vy1 - 155) / 146) - 1;
-    const rEnd   = Math.ceil((vy2 - 155) / 146) + 1;
-    const xStart = Math.floor(vx1 / 305) * 305;
-    const xEnd   = vx2 + 305;
-    for (let row = rStart; row <= rEnd; row++) {
-      const baseY = 155 + row * 146;
-      if (baseY > 1640 || baseY < -720) continue;
-      for (let x = xStart; x < xEnd; x += 305) {
-        const yOff = Math.sin(x * 0.006 + row * 1.7) * 26;
-        const midX = x + 118;
-        const midY = baseY + yOff - 14 + Math.cos(x * 0.009 + row) * 11;
-        if (stage.act1Terrain && stage.act1Terrain.isInsideAct1BakedBounds(midX, midY)) continue;
-        if (isActorInWater(stage, midX, midY, 0)) continue;
-        drawCalligraphicRibbon(ctx, [
-          { x, y: baseY + yOff },
-          { x: midX, y: midY },
-          { x: x + 238, y: baseY + yOff + 7 },
-        ], { wStart: 0.6, wMid: 2.3, wEnd: 0.5, fillStyle: 'rgba(92, 74, 54, 0.13)', wobble: 0.24 });
-      }
-    }
-
-    // 1.1 第 1 幕「赤沙断驿」规则构造离屏 512×512 水墨分块烘焙层（立体沙丘 / 真下沉干涸河床 / 院落青石 / 演武坪 / 弓手高台！）
+    // 1. 全境 12 域 + 4 走廊规则构造离屏 512×512 水墨分块烘焙层（立体沙丘/古道车辙/古河槽/暗渠青石/剑冢铁闸总坛大石环！）
     if (stage.act1Terrain) {
       stage.act1Terrain.drawAct1BakedTerrain(ctx, viewRect, silhouetteOnly);
     }
 
-    // 1.2 动态随风轻摇的荒漠微枯草（第 1 幕内仅在 'sand' 表面动态绘制风摆小草；外延区保持完整微生态）
+    // 1.2 仅动态绘制随风轻摇的荒漠微枯草（所有静态碎石、干笔沙晕与风蚀波纹均已离屏固化进 512×512 块！）
     const mStep = 176;
     const mx0 = Math.floor(vx1 / mStep) * mStep;
     const my0 = Math.floor(vy1 / mStep) * mStep;
     ctx.save();
+    ctx.strokeStyle = 'rgba(78, 62, 44, 0.36)';
+    ctx.lineWidth = 1.05;
     for (let gy = my0; gy <= vy2; gy += mStep) {
       for (let gx = mx0; gx <= vx2; gx += mStep) {
         const h1 = hashTerrain(gx * 0.031 + gy * 0.057);
+        if (h1 >= 0.34) continue;
         const h2 = hashTerrain(gx * 0.073 - gy * 0.041);
         const px = gx + (h1 - 0.5) * 130;
         const py = gy + (h2 - 0.5) * 124;
-        if (py > 1660) continue;
-        const inAct1 = Boolean(stage.act1Terrain && stage.act1Terrain.isInsideAct1BakedBounds(px, py));
-        if (inAct1) {
-          if (h1 < 0.34 && stage.act1Terrain.getSurfaceAt(px, py) === 'sand') {
-            const swTiny = Math.sin(now * 2.2 + gx * 0.02) * 2.2 * stage.windGust;
-            ctx.strokeStyle = 'rgba(78, 62, 44, 0.36)';
-            ctx.lineWidth = 1.05;
-            for (const [ox, hh, lean] of [[-4, 11, -5], [0, 14, 1], [4, 9, 6]]) {
-              ctx.beginPath();
-              ctx.moveTo(px + ox, py);
-              ctx.quadraticCurveTo(px + ox + lean * 0.4 + swTiny * 0.4, py - hh * 0.6, px + ox + lean + swTiny, py - hh);
-              ctx.stroke();
-            }
-          }
-          continue;
-        }
-        const isFrost = py < -760;
-        if (h1 > 0.56) {
-          // 2~3 颗风化散落小石子
-          ctx.fillStyle = isFrost ? 'rgba(92, 108, 124, 0.34)' : 'rgba(84, 68, 50, 0.30)';
-          const r = 2.0 + (h2 * 3.2);
-          ctx.beginPath(); ctx.ellipse(px, py, r * 1.3, r * 0.62, h2 * 1.4, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.ellipse(px + 9, py + 3, r * 0.85, r * 0.45, -h1, 0, Math.PI * 2); ctx.fill();
-        } else if (h1 < 0.34 && !isFrost) {
-          // 极稀疏写意枯草小簇（3 根细弧墨丝，增添大漠荒凉生机）
-          const swTiny = Math.sin(now * 2.2 + gx * 0.02) * 2.2 * stage.windGust;
-          ctx.strokeStyle = 'rgba(78, 62, 44, 0.36)';
-          ctx.lineWidth = 1.05;
-          for (const [ox, hh, lean] of [[-4, 11, -5], [0, 14, 1], [4, 9, 6]]) {
-            ctx.beginPath();
-            ctx.moveTo(px + ox, py);
-            ctx.quadraticCurveTo(px + ox + lean * 0.4 + swTiny * 0.4, py - hh * 0.6, px + ox + lean + swTiny, py - hh);
-            ctx.stroke();
-          }
-        } else if (h2 > 0.72) {
-          // 淡墨干笔沙晕（丰富生宣沙地的手绘层次）
-          ctx.fillStyle = isFrost ? 'rgba(156, 178, 198, 0.10)' : 'rgba(116, 94, 68, 0.075)';
+        if (py > 1660 || py < -740) continue;
+        if (stage.act1Terrain && stage.act1Terrain.isInsideAct1BakedBounds(px, py) && stage.act1Terrain.getSurfaceAt(px, py) !== 'sand') continue;
+        if (isActorInWater(stage, px, py, 0)) continue;
+        const swTiny = Math.sin(now * 2.2 + gx * 0.02) * 2.2 * stage.windGust;
+        for (const [ox, hh, lean] of [[-4, 11, -5], [0, 14, 1], [4, 9, 6]]) {
           ctx.beginPath();
-          ctx.ellipse(px, py, 28 + h1 * 24, 8 + h2 * 6, (h1 - 0.5) * 0.4, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(px + ox, py);
+          ctx.quadraticCurveTo(px + ox + lean * 0.4 + swTiny * 0.4, py - hh * 0.6, px + ox + lean + swTiny, py - hh);
+          ctx.stroke();
         }
       }
     }
@@ -6468,18 +3887,19 @@ export function collectStageDepthDrawables(stage, hero, bank, silhouetteOnly, fa
               ctx.lineTo(x + wx * 1.05, y - 148 + Math.abs(wx) * 0.06);
               ctx.stroke();
             }
-            // 「赤沙断驿」匾额
+            // 门楼匾额（支持各关隘自定义题字，如「凉州总坛」）
+            const plaqueText = pr.label || '赤沙断驿';
             ctx.fillStyle = 'rgba(20, 15, 11, 0.90)';
             ctx.strokeStyle = 'rgba(206, 160, 72, 0.72)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.roundRect(x - 30, y - 142, 60, 24, 2);
+            ctx.roundRect(x - 32, y - 142, 64, 24, 2);
             ctx.fill();
             ctx.stroke();
             ctx.font = 'bold 13px "Songti SC", serif';
             ctx.fillStyle = '#f2d9a2';
             ctx.textAlign = 'center';
-            ctx.fillText('赤沙断驿', x, y - 125.5);
+            ctx.fillText(plaqueText, x, y - 125.5);
           }
           ctx.restore();
           ctx.restore();
@@ -6860,39 +4280,6 @@ export function collectStageDepthDrawables(stage, hero, bank, silhouetteOnly, fa
           ctx.restore();
         },
       });
-    } else if (pr.type === 'grapple_post') {
-      items.push({
-        y: pr.y + 2,
-        draw: (ctx) => {
-          const x = pr.x;
-          const elevLift = (findPlateauAt(stage, pr.x, pr.y, 4) ? 1 : 0) * 32;
-          const y = pr.y - elevLift;
-          const distH = Math.hypot(hero.x - pr.x, hero.y - pr.y);
-          const inRange = distH <= 430 && distH >= 42;
-          ctx.save();
-          ctx.translate(x, y);
-          drawCalligraphicRibbon(ctx, [{ x: 0, y: 2 }, { x: -1.5, y: -34 }, { x: 1, y: -66 }],
-            { wStart: 9.5, wMid: 7.5, wEnd: 5.8, fillStyle: silhouetteOnly ? INK.CHAR : '#38291d' });
-          ctx.strokeStyle = silhouetteOnly ? INK.CHAR : (inRange ? '#ffd978' : '#b89452');
-          ctx.lineWidth = inRange ? 2.5 : 1.9;
-          ctx.beginPath(); ctx.arc(0, -68, 7.5, 0, Math.PI * 2); ctx.stroke();
-          if (!silhouetteOnly && inRange) {
-            const pulse = 0.65 + Math.sin(now * 5.2 + x * 0.02) * 0.35;
-            ctx.strokeStyle = `rgba(255, 232, 152, ${(0.55 * pulse).toFixed(2)})`;
-            ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.arc(0, -68, 12 + pulse * 3, 0, Math.PI * 2); ctx.stroke();
-            if (distH < 340) {
-              ctx.font = 'bold 11px "Songti SC", serif';
-              ctx.textAlign = 'center';
-              ctx.fillStyle = 'rgba(20, 15, 11, 0.78)';
-              ctx.beginPath(); ctx.roundRect(-28, -94, 56, 18, 4); ctx.fill();
-              ctx.fillStyle = '#ffe8a4';
-              ctx.fillText('G · 飞爪', 0, -81.5);
-            }
-          }
-          ctx.restore();
-        },
-      });
     } else if (pr.type === 'sword_shrine') {
       items.push({
         y: pr.y + 3,
@@ -7253,13 +4640,20 @@ export function drawTeaNpcMurmur(ctx, stage, silhouetteOnly) {
   ctx.restore();
 }
 
-/** 绘制飞行中的石子与羽箭（含破空墨线拖尾、火箭赤焰、弹反熔金箭芒） */
-export function drawStageProjectiles(ctx, stage, silhouetteOnly) {
+/** 绘制飞行中的石子与羽箭（含破空墨线拖尾、火箭赤焰、弹反熔金箭芒；支持 2.5D 连续海拔抬升） */
+export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = null) {
+  const elevAt = (x, gy, owner) => {
+    if (typeof sampleElevPx === 'function') return sampleElevPx(x, gy);
+    if (owner && Number.isFinite(owner.elevVisual)) return owner.elevVisual;
+    return 0;
+  };
   if (stage.bombs && stage.bombs.length) {
     for (const bm of stage.bombs) {
+      const elev = elevAt(bm.x, bm.y, bm.owner);
       const ratio = clamp(bm.fuse / bm.maxFuse, 0, 1);
       const pulse = 0.65 + Math.sin(performance.now() * 0.032) * 0.35;
       ctx.save();
+      ctx.translate(0, -elev);
       if (!silhouetteOnly) {
         ctx.fillStyle = 'rgba(20, 14, 10, 0.36)';
         ctx.beginPath(); ctx.ellipse(bm.x, bm.y + 2, 12, 5.5, 0, 0, Math.PI * 2); ctx.fill();
@@ -7284,10 +4678,11 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly) {
 
   if (stage.swordWaves && stage.swordWaves.length) {
     for (const sw of stage.swordWaves) {
+      const elev = elevAt(sw.x, sw.groundY ?? sw.y, sw.owner);
       const a = clamp(sw.life / sw.maxLife, 0, 1);
       const r = sw.heavy ? 54 : 42;
       ctx.save();
-      ctx.translate(sw.x, sw.y);
+      ctx.translate(sw.x, sw.y - elev);
       ctx.rotate(sw.angle);
       ctx.globalAlpha = Math.min(1, a * 1.6);
       ctx.fillStyle = INK.CHAR;
@@ -7311,18 +4706,20 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly) {
   if (stage.hooks && stage.hooks.length) {
     for (const hk of stage.hooks) {
       if (!hk.owner) continue;
-      const ox = hk.owner.x, oy = hk.owner.y - 60;
+      const elev = elevAt(hk.owner.x, hk.owner.y, hk.owner);
+      const ox = hk.owner.x, oy = hk.owner.y - 60 - elev;
+      const hky = hk.y - elev;
       ctx.save();
       ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#3e3832';
       ctx.lineWidth = 2.6;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
       ctx.moveTo(ox, oy);
-      ctx.lineTo(hk.x, hk.y);
+      ctx.lineTo(hk.x, hky);
       ctx.stroke();
       ctx.setLineDash([]);
-      const ang = Math.atan2(hk.y - oy, hk.x - ox);
-      ctx.translate(hk.x, hk.y);
+      const ang = Math.atan2(hky - oy, hk.x - ox);
+      ctx.translate(hk.x, hky);
       ctx.rotate(ang);
       ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#e6eef4';
       ctx.lineWidth = 3.0;
@@ -7334,30 +4731,163 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly) {
     }
   }
 
-  // 1. 抛出的引敌小石子
-  for (const pb of stage.pebbles) {
+  // 0. 大陆模式下同步绘出油渍、声波纹与墨烟丸浓烟团（严格贴合 2.5D 海拔抬升！）
+  if (stage.continentMode && !silhouetteOnly) {
+    for (const pool of stage.oilPools || []) {
+      const elev = elevAt(pool.x, pool.y, null);
+      const a = clamp(pool.life / 3.0, 0, 1) * 0.72;
+      ctx.save();
+      ctx.translate(0, -elev);
+      const og = ctx.createRadialGradient(pool.x, pool.y, 8, pool.x, pool.y, pool.r);
+      og.addColorStop(0, `rgba(22, 18, 16, ${a.toFixed(3)})`);
+      og.addColorStop(0.7, `rgba(34, 26, 20, ${(a * 0.72).toFixed(3)})`);
+      og.addColorStop(1, 'rgba(34, 26, 20, 0)');
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.ellipse(pool.x, pool.y, pool.r, pool.r * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  for (const srip of stage.soundRipples || []) {
+    const elev = elevAt(srip.x, srip.y, null);
+    const a = clamp(srip.life / Math.max(0.01, srip.maxLife), 0, 1);
     ctx.save();
+    ctx.translate(0, -elev);
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : `rgba(232, 214, 178, ${(a * 0.56).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(srip.x, srip.y, srip.r, srip.r * 0.44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 1. 抛出的飞石与墨烟丸
+  for (const pb of stage.pebbles) {
+    const elev = elevAt(pb.x, pb.y, null);
+    const isSmoke = pb.kind === 'smoke';
+    ctx.save();
+    ctx.translate(0, -elev);
     if (!silhouetteOnly) {
       ctx.fillStyle = 'rgba(20, 15, 11, 0.32)';
-      ctx.beginPath(); ctx.ellipse(pb.x, pb.y, 4.5, 2.0, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(pb.x, pb.y, isSmoke ? 6.5 : 4.5, isSmoke ? 2.8 : 2.0, 0, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle = INK.CHAR;
+    ctx.fillStyle = isSmoke ? '#1c2428' : INK.CHAR;
     ctx.beginPath();
-    ctx.arc(pb.x, pb.y - pb.z, 3.6, 0, Math.PI * 2);
+    ctx.arc(pb.x, pb.y - pb.z, isSmoke ? 5.2 : 3.6, 0, Math.PI * 2);
     ctx.fill();
     if (!silhouetteOnly) {
-      ctx.fillStyle = '#d9ccb2';
+      ctx.fillStyle = isSmoke ? '#9ab6bc' : '#d9ccb2';
       ctx.beginPath();
-      ctx.arc(pb.x - 1, pb.y - pb.z - 1, 1.3, 0, Math.PI * 2);
+      ctx.arc(pb.x - 1.2, pb.y - pb.z - 1.2, isSmoke ? 1.9 : 1.3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
+  // 1B. 高速直飞的玄铁飞镖（寒钢梭形 + 细锐水墨破空拖尾）
+  for (const dtObj of stage.darts || []) {
+    const elev = elevAt(dtObj.x, dtObj.y, null);
+    const zOff = dtObj.zOffset || 54;
+    ctx.save();
+    ctx.translate(0, -elev);
+    if (dtObj.trail && dtObj.trail.length >= 2) {
+      ctx.strokeStyle = silhouetteOnly ? INK.CHAR : 'rgba(214, 228, 236, 0.65)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(dtObj.trail[0].x, dtObj.trail[0].y - zOff);
+      for (let k = 1; k < dtObj.trail.length; k++) {
+        ctx.lineTo(dtObj.trail[k].x, dtObj.trail[k].y - zOff);
+      }
+      ctx.stroke();
+    }
+    ctx.translate(dtObj.x, dtObj.y - zOff);
+    ctx.rotate(dtObj.angle || Math.atan2(dtObj.vy, dtObj.vx));
+    ctx.fillStyle = INK.CHAR;
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(-4, -3.2);
+    ctx.lineTo(-8, 0);
+    ctx.lineTo(-4, 3.2);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.fillStyle = '#e8f1f6';
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-1, -1.5);
+      ctx.lineTo(-1, 1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#c83a2b';
+      ctx.fillRect(-7.5, -1.0, 3.2, 2.0);
+    }
+    ctx.restore();
+  }
+
+  // 1C. 墨烟丸浓烟团与蒸腾白雾（多层翻涌宣墨烟云，遮断敌兵视线并提示隐身区！）
+  if (!silhouetteOnly) {
+    const nowSec = performance.now() * 0.001;
+    for (const sc of stage.smokeClouds || []) {
+      const elev = elevAt(sc.x, sc.y, null);
+      const fadeIn = clamp((sc.maxLife - sc.life) / 0.22, 0, 1);
+      const fadeOut = clamp(sc.life / 1.1, 0, 1);
+      const a = fadeIn * fadeOut;
+      ctx.save();
+      ctx.translate(0, -elev);
+      ctx.strokeStyle = `rgba(98, 134, 138, ${(0.34 * a).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, sc.r * 0.92, sc.r * 0.44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let k = 0; k < 5; k++) {
+        const ang = (k / 5) * Math.PI * 2 + nowSec * 0.55 + sc.x * 0.01;
+        const ox = Math.cos(ang) * (k === 0 ? 0 : sc.r * 0.36);
+        const oy = -26 - k * 7 + Math.sin(ang * 1.3) * 12;
+        const pr = sc.r * (k === 0 ? 0.88 : 0.62);
+        const sg = ctx.createRadialGradient(sc.x + ox, sc.y + oy, pr * 0.12, sc.x + ox, sc.y + oy, pr);
+        sg.addColorStop(0, `rgba(34, 38, 42, ${(0.68 * a).toFixed(3)})`);
+        sg.addColorStop(0.55, `rgba(58, 66, 70, ${(0.44 * a).toFixed(3)})`);
+        sg.addColorStop(1, 'rgba(58, 66, 70, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(sc.x + ox, sc.y + oy, pr * 1.12, pr * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (stage.continentMode) {
+      for (const stc of stage.steamClouds || []) {
+        const elev = elevAt(stc.x, stc.y, null);
+        const a = Math.sin(clamp(stc.life / stc.maxLife, 0, 1) * Math.PI * 0.85 + 0.15) * clamp(stc.life / 1.2, 0, 1);
+        ctx.save();
+        ctx.translate(0, -elev);
+        for (let k = 0; k < 3; k++) {
+          const ox = Math.sin(nowSec * 1.4 + k * 2.1 + stc.x * 0.02) * 18;
+          const oy = -14 - k * 12 + Math.cos(nowSec * 1.1 + k) * 6;
+          const pr = stc.r * (0.85 - k * 0.12);
+          const mg = ctx.createRadialGradient(stc.x + ox, stc.y + oy, pr * 0.12, stc.x + ox, stc.y + oy, pr);
+          mg.addColorStop(0, `rgba(244, 248, 250, ${(0.56 * a).toFixed(3)})`);
+          mg.addColorStop(0.6, `rgba(222, 232, 236, ${(0.28 * a).toFixed(3)})`);
+          mg.addColorStop(1, 'rgba(222, 232, 236, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.ellipse(stc.x + ox, stc.y + oy, pr * 1.15, pr * 0.68, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
   // 2. 飞行的实体羽箭
   for (const ar of stage.arrows) {
+    const elev = elevAt(ar.x, ar.groundY ?? (ar.y + 66), ar.owner);
     const ang = Math.atan2(ar.vy, ar.vx);
     ctx.save();
+    ctx.translate(0, -elev);
 
     // 破空水墨拖尾
     if (ar.trail.length >= 2) {
@@ -7437,9 +4967,11 @@ export function drawWorldForeground(ctx, stage, camX, viewW, viewH, t, silhouett
     ctx.restore();
   }
 
-  const terrain = stage.regionDef ? stage.regionDef.terrain : 'post_main';
-  const isSnowCliff = terrain === 'frost_cliff' || terrain === 'sword_tomb';
+  const canalW = clamp(((stage.canalDarkness || 0) - 0.05) / 0.55, 0, 1);
   const gs = stage.galeState;
+  const snowW = clamp(gs && gs.active ? 1 : (stage.regionDef && (stage.regionDef.terrain === 'frost_cliff' || stage.regionDef.terrain === 'sword_tomb') ? 1 : 0), 0, 1);
+  const isSnowCliff = snowW > 0.5;
+  const isCanal = canalW > 0.55;
 
   ctx.save();
   const galeMult = gs && gs.phase === 'surge' ? 2.4 : gs && gs.phase === 'warn' ? 1.45 : 1.0;
@@ -7457,8 +4989,7 @@ export function drawWorldForeground(ctx, stage, camX, viewW, viewH, t, silhouett
     ctx.stroke();
   }
 
-  // 暮沙柔光斜射与缓缓浮游的暖尘微粒（极克制氛围层次，绝不遮挡战斗读招！）
-  const isCanal = terrain === 'canal_tunnels' || terrain === 'canal_sanctum';
+  // 暮沙柔光斜射与缓缓浮游的暖尘微粒（随暗渠/雪崖平滑过渡，绝不突兀切换）
   if (!isCanal && !isSnowCliff && stage.timeId === 'dusk') {
     const beam = ctx.createLinearGradient(0, 0, viewW * 0.68, viewH * 0.62);
     beam.addColorStop(0, 'rgba(248, 178, 92, 0.10)');

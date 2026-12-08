@@ -1,0 +1,676 @@
+// 标题封面、水墨弹窗、营火整备界面、设置与提示横幅（从 main.js 拆分）
+import { INK } from './brushEngine.js';
+import { clamp } from '../core/math.js';
+import { getInkPortraitSvg } from './inkPortraits.js';
+import { cycleTimeOfDay, getTimePreset } from '../world/worldStage.js';
+import {
+  CAMPFIRE_RECIPES,
+  HERO_INSCRIPTIONS,
+  WEAPON_TIERS,
+} from '../combat/heroBuild.js';
+import { getRegionDef } from '../world/worldRegions.js';
+import { getSwordSoulCount, getTotalSwordSoulDefs } from '../world/worldCaves.js';
+import {
+  CAMPFIRE_DEFS,
+  clearWorldMemoryV4,
+  DEFAULT_CAMPFIRE_ID,
+  formatSaveSummaryV4,
+  getFastTravelTargets,
+  loadOrMigrateSaveV4,
+} from '../core/saveMemory.js';
+import { REST_POINTS } from '../core/worldMemory.js';
+
+export function installHudAndModals(app) {
+  const bannerEl = document.getElementById('duel-banner');
+  function syncBanner(text) {
+    if (!bannerEl) return;
+    bannerEl.textContent = text;
+    bannerEl.classList.toggle('visible', Boolean(text));
+  }
+
+  // 一行短存记提示（自动淡出，不抢焦不挡战斗）
+  const saveToastEl = document.getElementById('save-toast');
+  function showSaveToast(text, dur = 2.6) {
+    if (!saveToastEl) return;
+    saveToastEl.textContent = text;
+    saveToastEl.classList.toggle('visible', Boolean(text));
+    app.saveToastTimer = text ? dur : 0;
+  }
+
+  // 键盘可操作的极简水墨续档/覆盖确认浮层
+  const modalEl = document.getElementById('memory-modal');
+  const modalHeaderEl = document.getElementById('memory-header');
+  const modalPortraitEl = document.getElementById('memory-portrait');
+  const modalTitleEl = document.getElementById('memory-title');
+  const modalDescEl = document.getElementById('memory-desc');
+  const modalOptsEl = document.getElementById('memory-options');
+  const modalHintEl = document.getElementById('memory-hint');
+
+  function renderMemoryModal() {
+    if (!modalEl || !app.modalState) return;
+    if (modalTitleEl) modalTitleEl.textContent = app.modalState.title;
+    if (modalDescEl) modalDescEl.textContent = app.modalState.desc || '';
+    if (modalPortraitEl) {
+      const svg = getInkPortraitSvg(app.modalState.portrait);
+      modalPortraitEl.innerHTML = svg;
+      modalPortraitEl.classList.toggle('has-portrait', Boolean(svg));
+      modalHeaderEl?.classList.toggle('with-portrait', Boolean(svg));
+    }
+    if (modalHintEl) {
+      const hasAdjust = app.modalState.options.some((o) => typeof o.onAdjust === 'function');
+      modalHintEl.textContent = hasAdjust
+        ? 'W/S 选栏 · A/D 调节 · Enter 切换 · Esc 返回'
+        : app.modalState.onCancel
+          ? 'W/S 或 ↑/↓ 选择 · Enter / E 确认 · Esc 取消'
+          : 'W/S 或 ↑/↓ 选择 · Enter / E 确认';
+    }
+    if (modalOptsEl) {
+      modalOptsEl.innerHTML = '';
+      app.modalState.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `memory-opt${idx === app.modalState.selectedIdx ? ' selected' : ''}`;
+        btn.textContent = opt.label;
+        btn.addEventListener('mouseenter', () => {
+          if (!app.modalState || app.modalState.selectedIdx === idx) return;
+          app.modalState.selectedIdx = idx;
+          renderMemoryModal();
+        });
+        btn.addEventListener('click', () => {
+          btn.blur();
+          app.audio.unlock();
+          opt.action();
+        });
+        modalOptsEl.appendChild(btn);
+      });
+    }
+    modalEl.classList.add('visible');
+  }
+
+  function openMemoryModal(cfg) {
+    app.clearAllHeld();
+    app.pendingDash = false;
+    app.pendingJump = false;
+    app.pendingAttackPressed = false;
+    app.pendingAttackReleased = false;
+    app.pendingGuardPressed = false;
+    app.pendingInteract = false;
+    app.pendingDrink = false;
+    app.pendingThrow = false;
+    app.modalState = {
+      title: cfg.title || '江湖留记',
+      portrait: cfg.portrait || null,
+      desc: cfg.desc || '',
+      options: cfg.options || [],
+      selectedIdx: cfg.selectedIdx || 0,
+      onCancel: cfg.onCancel || null,
+    };
+    renderMemoryModal();
+  }
+
+  function closeMemoryModal() {
+    app.modalState = null;
+    modalEl?.classList.remove('visible');
+    app.clearAllHeld();
+  }
+
+  // === 商业级水墨标题封面、暂停菜单、系统设置与隐藏山洞切换 ===
+  const titleOverlayEl = document.getElementById('title-overlay');
+  const titleMenuEl = document.getElementById('title-menu');
+  const titleSaveNoteEl = document.getElementById('title-save-note');
+  const titleState = { visible: false, selectedIdx: 0, options: [] };
+
+  function renderTitleScreen() {
+    if (!titleOverlayEl || !titleMenuEl) return;
+    titleMenuEl.innerHTML = '';
+    titleState.options.forEach((opt, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `title-btn${idx === titleState.selectedIdx ? ' selected' : ''}`;
+      btn.textContent = opt.label;
+      btn.addEventListener('mouseenter', () => {
+        if (!titleState.visible || titleState.selectedIdx === idx) return;
+        titleState.selectedIdx = idx;
+        renderTitleScreen();
+      });
+      btn.addEventListener('click', () => {
+        btn.blur();
+        app.audio.unlock();
+        opt.action();
+      });
+      titleMenuEl.appendChild(btn);
+    });
+    titleOverlayEl.classList.toggle('visible', titleState.visible);
+    document.body.classList.toggle('title-active', titleState.visible);
+  }
+
+  function closeTitleScreen() {
+    app.ui.onTitleScreen = false;
+    titleState.visible = false;
+    titleOverlayEl?.classList.remove('visible');
+    document.body.classList.remove('title-active');
+    app.clearAllHeld();
+  }
+
+  function openControlsRefModal(returnFn) {
+    openMemoryModal({
+      title: '键位与手柄一览',
+      desc: [
+        '【键盘】WASD 游历 · Shift 疾跑 · Space 轻功见影',
+        'J 轻斩 / 长按崩山 · K 蓄居合 · L / F 架刀弹反',
+        'E 交互/暗袭/处决 · Q 饮酒 · C 抛石 · Tab 舆图 · Esc 暂停',
+        '【手柄】左摇杆/十字键 移动 · LT/L3 疾跑 · B/LB 见影',
+        'X 轻重斩 · Y 居合 · RB/RT 架刀弹反 · A 交互',
+        '十字键上 饮酒 · 十字键下 抛石 · Select 舆图 · Start 暂停',
+      ].join('\n'),
+      selectedIdx: 0,
+      options: [{ label: '返回设置', action: () => returnFn() }],
+      onCancel: () => returnFn(),
+    });
+  }
+
+  function openSettingsModal(returnFn, keepIdx = 0) {
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const stepVol = (key, delta, idx) => {
+      app.gameSettings[key] = clamp(Math.round((app.gameSettings[key] + delta) * 10) / 10, 0, 1);
+      app.applyGameSettingsToEngine();
+      app.audio.play('stamp_mark');
+      openSettingsModal(returnFn, idx);
+    };
+    const cycleVol = (key, idx) => {
+      const next = app.gameSettings[key] >= 0.99 ? 0 : Math.min(1, Math.round((app.gameSettings[key] + 0.2) * 10) / 10);
+      app.gameSettings[key] = next;
+      app.applyGameSettingsToEngine();
+      app.audio.play('stamp_mark');
+      openSettingsModal(returnFn, idx);
+    };
+    openMemoryModal({
+      title: '系统设置',
+      desc: '可按 A/D 或左右方向键微调音量，Enter / E 切换开关（自动保存）。',
+      selectedIdx: keepIdx,
+      options: [
+        {
+          label: `主音量：${pct(app.gameSettings.masterVol)}`,
+          action: () => cycleVol('masterVol', 0),
+          onAdjust: (d) => stepVol('masterVol', d * 0.1, 0),
+        },
+        {
+          label: `战斗音效：${pct(app.gameSettings.sfxVol)}`,
+          action: () => cycleVol('sfxVol', 1),
+          onAdjust: (d) => stepVol('sfxVol', d * 0.1, 1),
+        },
+        {
+          label: `风沙环境：${pct(app.gameSettings.ambVol)}`,
+          action: () => cycleVol('ambVol', 2),
+          onAdjust: (d) => stepVol('ambVol', d * 0.1, 2),
+        },
+        {
+          label: `首领战鼓：${pct(app.gameSettings.bossDrumVol)}`,
+          action: () => cycleVol('bossDrumVol', 3),
+          onAdjust: (d) => stepVol('bossDrumVol', d * 0.1, 3),
+        },
+        {
+          label: `镜头震动：${app.gameSettings.screenShake ? '开' : '关'}`,
+          action: () => {
+            app.gameSettings.screenShake = !app.gameSettings.screenShake;
+            app.applyGameSettingsToEngine();
+            app.audio.play('stamp_mark');
+            openSettingsModal(returnFn, 4);
+          },
+          onAdjust: () => {
+            app.gameSettings.screenShake = !app.gameSettings.screenShake;
+            app.applyGameSettingsToEngine();
+            app.audio.play('stamp_mark');
+            openSettingsModal(returnFn, 4);
+          },
+        },
+        {
+          label: `受击闪白：${app.gameSettings.hitFlash ? '开' : '关'}`,
+          action: () => {
+            app.gameSettings.hitFlash = !app.gameSettings.hitFlash;
+            app.applyGameSettingsToEngine();
+            app.audio.play('stamp_mark');
+            openSettingsModal(returnFn, 5);
+          },
+          onAdjust: () => {
+            app.gameSettings.hitFlash = !app.gameSettings.hitFlash;
+            app.applyGameSettingsToEngine();
+            app.audio.play('stamp_mark');
+            openSettingsModal(returnFn, 5);
+          },
+        },
+        {
+          label: '操作键位与手柄一览',
+          action: () => openControlsRefModal(() => openSettingsModal(returnFn, 6)),
+        },
+        {
+          label: '返回',
+          action: () => returnFn(),
+        },
+      ],
+      onCancel: () => returnFn(),
+    });
+  }
+
+  function openPauseMenu() {
+    if (app.ui.onTitleScreen || app.modalState) return;
+    app.worldState.mapOpen = false;
+    openMemoryModal({
+      title: '游历暂歇',
+      desc: app.worldState.activeCave
+        ? `当前所处：${app.worldState.activeCave.def.name}（隐窟）`
+        : `当前所处：${getRegionDef(app.worldState.currentRegion).name} · ${getTimePreset(app.stage).label}`,
+      selectedIdx: 0,
+      options: [
+        { label: '继续游历', action: () => closeMemoryModal() },
+        { label: '系统设置', action: () => openSettingsModal(() => openPauseMenu()) },
+        {
+          label: '返回标题封面',
+          action: () => {
+            closeMemoryModal();
+            openTitleScreen();
+          },
+        },
+      ],
+      onCancel: () => closeMemoryModal(),
+    });
+  }
+
+  function openTitleScreen() {
+    closeMemoryModal();
+    app.hideLore();
+    app.worldState.mapOpen = false;
+    app.worldState.activeCave = null;
+    app.ui.onTitleScreen = true;
+    titleState.visible = true;
+    titleState.selectedIdx = 0;
+
+    const mem = loadOrMigrateSaveV4();
+    const hasSave = mem.status === 'ok' && Boolean(mem.data);
+    if (titleSaveNoteEl) {
+      if (hasSave) {
+        const cDef = CAMPFIRE_DEFS[mem.data.lastCampfireId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
+        titleSaveNoteEl.textContent = `已有江湖留记：${cDef.label}（已亮营火 ${mem.data.litCampfires.length}/12）`;
+      } else if (mem.status === 'archived_v3' && mem.notice) {
+        titleSaveNoteEl.textContent = mem.notice;
+      } else {
+        titleSaveNoteEl.textContent = '32,000 × 19,000 连续水墨大陆 · 循地标、炊烟与崖势自在游历';
+      }
+    }
+    const opts = [];
+    if (hasSave) {
+      opts.push({
+        label: '继续江湖',
+        action: () => {
+          closeTitleScreen();
+          app.applyWorldMemoryToSession(mem.data);
+        },
+      });
+      opts.push({
+        label: '新启古道',
+        action: () => {
+          openMemoryModal({
+            title: '新启古道？',
+            desc: `开启新程将覆盖已有留记（${formatSaveSummaryV4(mem.data)}），确认重头游历？`,
+            selectedIdx: 0,
+            options: [
+              { label: '暂不覆盖，返回封面', action: () => closeMemoryModal() },
+              {
+                label: '清空旧记 · 孤刀入关',
+                action: () => {
+                  clearWorldMemoryV4();
+                  app.sessionDetachedFromSave = false;
+                  closeMemoryModal();
+                  closeTitleScreen();
+                  app.resetSlice(false);
+                },
+              },
+            ],
+            onCancel: () => closeMemoryModal(),
+          });
+        },
+      });
+    } else {
+      opts.push({
+        label: '孤刀入关',
+        action: () => {
+          closeTitleScreen();
+          app.resetSlice(false);
+        },
+      });
+    }
+    opts.push({
+      label: '系统设置',
+      action: () => openSettingsModal(() => closeMemoryModal()),
+    });
+    titleState.options = opts;
+    renderTitleScreen();
+  }
+
+  function openConfirmNewGameModal(savedData) {
+    const camp = CAMPFIRE_DEFS[savedData.lastCampfireId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
+    openMemoryModal({
+      title: '确认覆盖旧记？',
+      desc: `此举将抹去「${camp.label}」已有存记并从西口重来，确认继续？`,
+      selectedIdx: 0,
+      options: [
+        {
+          label: '取消，返回',
+          action: () => openEntryChoiceModal(savedData),
+        },
+        {
+          label: '确认清空并重开',
+          action: () => {
+            clearWorldMemoryV4();
+            app.sessionDetachedFromSave = false;
+            closeMemoryModal();
+            app.resetSlice(false);
+            showSaveToast('旧记已清，重行古道', 2.6);
+          },
+        },
+      ],
+      onCancel: () => openEntryChoiceModal(savedData),
+    });
+  }
+
+  function openEntryChoiceModal(savedData) {
+    openMemoryModal({
+      title: '江湖留记',
+      desc: formatSaveSummaryV4(savedData),
+      selectedIdx: 0,
+      options: [
+        {
+          label: '继续江湖',
+          action: () => {
+            closeMemoryModal();
+            app.applyWorldMemoryToSession(savedData);
+          },
+        },
+        {
+          label: '重开新程（覆盖旧记）',
+          action: () => openConfirmNewGameModal(savedData),
+        },
+      ],
+      onCancel: null,
+    });
+  }
+
+  /** 营火菜单：整备三才刀装、营火煎茶淬刃、缩地驿行（已探营火快速旅行）、流转时辰 */
+  function openInscriptionModal(restId) {
+    const bSt = app.heroBuild.state;
+    const slotDefs = [
+      ['guard', '刀镡'],
+      ['tassel', '刀穗'],
+      ['clasp', '鞘扣'],
+    ];
+    const descLines = slotDefs.map(([k, lbl]) => {
+      const info = HERO_INSCRIPTIONS[bSt.equipped[k]];
+      return `【${lbl}】${info ? `${info.name}：${info.shortDesc}` : '未佩'}`;
+    });
+    const opts = slotDefs.map(([k, lbl]) => {
+      const info = HERO_INSCRIPTIONS[bSt.equipped[k]];
+      return {
+        label: `切换${lbl}（当前：${info ? info.name : '无'}）`,
+        action: () => {
+          const next = app.heroBuild.cycleSlot(k);
+          app.heroBuild.applyStatsToHero(app.hero);
+          app.audio.play('stamp_mark');
+          if (next) showSaveToast(`已换装「${next.name}」`, 2.2);
+          openInscriptionModal(restId);
+        },
+      };
+    });
+    opts.push({ label: '返回营火', action: () => openCampfireModal(restId) });
+    openMemoryModal({
+      title: '三才刀装 · 易铭整备',
+      desc: descLines.join('\n'),
+      selectedIdx: 0,
+      options: opts,
+      onCancel: () => openCampfireModal(restId),
+    });
+  }
+
+  function openCampfireCraftModal(restId) {
+    const m = app.heroBuild.state.materials;
+    const matTxt = `行囊备料：枯苇绒 ×${m.reed_herb}  ·  霜髓晶 ×${m.frost_grass}  ·  赤硝铁 ×${m.iron_nitre}`;
+    const opts = CAMPFIRE_RECIPES.map((r) => {
+      const ok = app.heroBuild.canCraft(r.id);
+      return {
+        label: `${r.name}（${r.costText}）${ok ? '' : ' [料缺]'}`,
+        action: () => {
+          if (!app.heroBuild.craftRecipe(r.id, app.hero)) {
+            showSaveToast('备料不足（斩苇、破冰或击敌可获）', 2.2);
+            return;
+          }
+          app.heroBuild.applyStatsToHero(app.hero);
+          app.audio.play('craft_brew');
+          app.fx.healVignette = 0.42;
+          app.spawnHealWisps(app.hero.x, app.hero.y - 36, 14);
+          showSaveToast(`已制成「${r.name}」`, 2.8);
+          openCampfireCraftModal(restId);
+        },
+      };
+    });
+    opts.push({ label: '返回营火', action: () => openCampfireModal(restId) });
+    openMemoryModal({
+      title: '营火煎茶 · 淬刃备药',
+      desc: `${matTxt}\n${CAMPFIRE_RECIPES.map((r) => `◆ ${r.name}：${r.desc}`).join('\n')}`,
+      selectedIdx: 0,
+      options: opts,
+      onCancel: () => openCampfireModal(restId),
+    });
+  }
+
+  function openFastTravelModal(restId) {
+    const discovered = getFastTravelTargets({
+      litCampfires: Array.from(app.worldState.litCampfires || []),
+      currentCampId: restId,
+      bossStates: app.worldState.bossStates,
+      facts: app.worldFacts,
+    });
+    const hasDecree = app.isGreatPlateauUnlocked();
+    const opts = discovered.map((rp) => ({
+      label: `驿行至「${rp.label}」`,
+      action: () => {
+        closeMemoryModal();
+        app.worldState.lastRestPointId = rp.id;
+        app.enterRegion(rp.id, { arriveX: rp.spawnX, arriveY: rp.spawnY, arriveFacing: 0 });
+        app.audio.play('campfire_rest');
+        app.fx.flashPulse = 0.24;
+        app.spawnHealWisps(app.hero.x, app.hero.y - (app.hero.elevVisual || 0) - 34, 16);
+        showSaveToast(`缩地驿行 · 已抵「${rp.label}」`, 2.6);
+      },
+    }));
+    opts.push({ label: '返回营火', action: () => openCampfireModal(restId) });
+    openMemoryModal({
+      title: '缩地驿行 · 已点亮营火',
+      desc: !hasDecree
+        ? '尚未取得断驿铁令（破裴骁后开放营火快速传送）。'
+        : discovered.length
+          ? '择一处已亲手点亮之营火，即刻策马奔赴：'
+          : '尚未在其它地点亲手点亮营火，往四方游历点燃营火后即可快速往返。',
+      selectedIdx: 0,
+      options: opts,
+      onCancel: () => openCampfireModal(restId),
+    });
+  }
+
+  function openSwordSoulRefineModal(restId) {
+    const total = getTotalSwordSoulDefs();
+    const collected = getSwordSoulCount(app.worldFacts);
+    const avail = app.heroBuild.getAvailableSwordSouls(collected);
+    const refined = app.heroBuild.getRefinedSoulsCount();
+    const opts = [];
+    if (avail > 0) {
+      opts.push({
+        label: '凝魄锻体（消耗 1 缕 · 气血上限 +20 · 架势上限 +10）',
+        action: () => {
+          if (app.heroBuild.refineSwordSoul('hp', collected, app.hero)) {
+            app.audio.play('shrine_solve');
+            app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.28);
+            app.fx.healVignette = Math.max(app.fx.healVignette, 0.55);
+            app.spawnShockwave(app.hero.x, app.hero.y - 42, { maxR: 112, color: INK.GOLD, heavy: true, duration: 0.40 });
+            app.spawnHealWisps(app.hero.x, app.hero.y - 36, 18);
+            showSaveToast(`气血上限升至 ${app.hero.maxHp} · 架势上限升至 ${app.hero.maxPosture}`, 3.2);
+            app.requestSaveAtRestPoint(restId);
+            openSwordSoulRefineModal(restId);
+          }
+        },
+      });
+      opts.push({
+        label: '凝魄稳架（消耗 1 缕 · 架势上限 +16 · 内息上限 +22）',
+        action: () => {
+          if (app.heroBuild.refineSwordSoul('posture', collected, app.hero)) {
+            app.audio.play('shrine_solve');
+            app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.28);
+            app.fx.healVignette = Math.max(app.fx.healVignette, 0.55);
+            app.spawnShockwave(app.hero.x, app.hero.y - 42, { maxR: 112, color: '#bfe6ff', heavy: true, duration: 0.40 });
+            app.spawnHealWisps(app.hero.x, app.hero.y - 36, 18);
+            showSaveToast(`架势上限升至 ${app.hero.maxPosture} · 内息上限升至 ${app.hero.maxStamina}`, 3.2);
+            app.requestSaveAtRestPoint(restId);
+            openSwordSoulRefineModal(restId);
+          }
+        },
+      });
+    }
+    opts.push({ label: '返回营火', action: () => openCampfireModal(restId) });
+    openMemoryModal({
+      title: '营火凝魄 · 淬炼筋骨',
+      desc: [
+        `荒野古剑魄：已寻 ${collected} / ${total}  ·  已凝炼 ${refined} 缕  ·  当前待炼 ${avail} 缕`,
+        `当前体魄：气血上限 ${app.hero.maxHp}  |  架势上限 ${app.hero.maxPosture}`,
+        avail > 0
+          ? '择一法门引剑魄入体，可永久强健体魄与招架稳度：'
+          : '暂缺待炼古剑魄——多留意荒野崖缝炭烟、红布枯井、破山神庙与冰瀑微光。',
+      ].join('\n'),
+      selectedIdx: 0,
+      options: opts,
+      onCancel: () => openCampfireModal(restId),
+    });
+  }
+
+  function openWeaponForgeModal(restId) {
+    const curW = app.heroBuild.getWeaponTierInfo();
+    const nxtW = app.heroBuild.getNextWeaponTierInfo();
+    const shards = app.heroBuild.state.ironShards || 0;
+    const opts = [];
+    if (nxtW) {
+      const ok = app.heroBuild.canForgeWeapon();
+      opts.push({
+        label: `炉火重锻 →「${nxtW.name}」（需玄铁碎锋 ×${nxtW.cost}${ok ? '' : ' · 碎锋不足'}）`,
+        action: () => {
+          const forged = app.heroBuild.forgeWeapon(app.hero);
+          if (!forged) {
+            showSaveToast('玄铁碎锋不足（完成古庙试炼、参悟试锋石或击败首领可获）', 2.8);
+            return;
+          }
+          app.audio.play('parry_perfect');
+          app.audio.play('shrine_solve');
+          app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.34);
+          app.fx.shake = Math.max(app.fx.shake, 10);
+          app.spawnShockwave(app.hero.x, app.hero.y - 42, { maxR: 122, color: INK.GOLD, heavy: true, duration: 0.42 });
+          app.spawnInkFlicks(app.hero.x, app.hero.y - 42, app.hero.faceSign, 20, '#ffe290', 1.1, 68);
+          showSaveToast(`锻刀既成！「${forged.name}」开锋出炉`, 3.4);
+          app.requestSaveAtRestPoint(restId);
+          openWeaponForgeModal(restId);
+        },
+      });
+    }
+    opts.push({ label: '返回营火', action: () => openCampfireModal(restId) });
+    openMemoryModal({
+      title: '炉火锻刀 · 淬锋升阶',
+      portrait: 'hero',
+      desc: [
+        `当前佩刀：【${curW.name}】（斩伤 ×${curW.dmgMult.toFixed(2)} · 破势 ×${curW.postureMult.toFixed(2)}）`,
+        curW.desc,
+        `行囊「玄铁碎锋」：×${shards}`,
+        nxtW ? `下阶可锻：【${nxtW.name}】—— ${nxtW.desc}` : '此刀已达终极「玄墨真锋」，寒芒吞吐无坚不摧。',
+      ].join('\n'),
+      selectedIdx: 0,
+      options: opts,
+      onCancel: () => openCampfireModal(restId),
+    });
+  }
+
+  function openCampfireModal(restId) {
+    const rp = CAMPFIRE_DEFS[restId] || REST_POINTS[restId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
+    const bSt = app.heroBuild.state;
+    const curW = app.heroBuild.getWeaponTierInfo();
+    const nxtW = app.heroBuild.getNextWeaponTierInfo();
+    const eqSummary = `${HERO_INSCRIPTIONS[bSt.equipped.guard]?.name || '无'} · ${HERO_INSCRIPTIONS[bSt.equipped.tassel]?.name || '无'} · ${HERO_INSCRIPTIONS[bSt.equipped.clasp]?.name || '无'}`;
+    const collectedSouls = getSwordSoulCount(app.worldFacts);
+    const availSouls = app.heroBuild.getAvailableSwordSouls(collectedSouls);
+    const opts = [
+      {
+        label: '起身继续游历',
+        action: () => closeMemoryModal(),
+      },
+      {
+        label: nxtW
+          ? `炉火锻刀 · ${curW.name} → ${nxtW.name}（碎锋 ${bSt.ironShards || 0}/${nxtW.cost}${app.heroBuild.canForgeWeapon() ? ' · 可锻!' : ''}）`
+          : `炉火锻刀（已满阶 · ${curW.name}）`,
+        action: () => openWeaponForgeModal(restId),
+      },
+      {
+        label: availSouls > 0
+          ? `凝炼古剑魄（待炼 ${availSouls} 缕 · 永久升气血/架势上限！）`
+          : `凝炼古剑魄（已寻 ${collectedSouls}/${getTotalSwordSoulDefs()} 缕）`,
+        action: () => openSwordSoulRefineModal(restId),
+      },
+      {
+        label: '整备三才刀装（切换 镡 / 穗 / 扣）',
+        action: () => openInscriptionModal(restId),
+      },
+      {
+        label: '营火煎茶淬刃（赤硝 / 寒髓 / 苦荞）',
+        action: () => openCampfireCraftModal(restId),
+      },
+    ];
+    if (!app.worldState.activeCave && app.isGreatPlateauUnlocked()) {
+      opts.push({
+        label: '缩地驿行（传送至已探营火）',
+        action: () => openFastTravelModal(restId),
+      });
+    }
+    opts.push({
+      label: '流转天色时辰（暮沙 / 朔风 / 血月）',
+      action: () => {
+        cycleTimeOfDay(app.stage);
+        app.syncTimeChips();
+        app.audio.play('campfire_rest');
+        openCampfireModal(restId);
+      },
+    });
+    openMemoryModal({
+      title: app.worldState.activeCave ? `避风篝火 · ${app.worldState.activeCave.def.name}` : `营火歇脚 · ${rp.label}`,
+      desc: `气血与酒葫芦已复满并存记。\n当前佩刀：${curW.name}  |  气血上限：${app.hero.maxHp}  |  刀装：${eqSummary}`,
+      selectedIdx: 0,
+      options: opts,
+      onCancel: () => closeMemoryModal(),
+    });
+  }
+
+  app.bannerEl = bannerEl;
+  app.saveToastEl = saveToastEl;
+  app.modalEl = modalEl;
+  app.titleState = titleState;
+  app.syncBanner = syncBanner;
+  app.showSaveToast = showSaveToast;
+  app.renderMemoryModal = renderMemoryModal;
+  app.openMemoryModal = openMemoryModal;
+  app.closeMemoryModal = closeMemoryModal;
+  app.renderTitleScreen = renderTitleScreen;
+  app.closeTitleScreen = closeTitleScreen;
+  app.openControlsRefModal = openControlsRefModal;
+  app.openSettingsModal = openSettingsModal;
+  app.openPauseMenu = openPauseMenu;
+  app.openTitleScreen = openTitleScreen;
+  app.openConfirmNewGameModal = openConfirmNewGameModal;
+  app.openEntryChoiceModal = openEntryChoiceModal;
+  app.openInscriptionModal = openInscriptionModal;
+  app.openCampfireCraftModal = openCampfireCraftModal;
+  app.openFastTravelModal = openFastTravelModal;
+  app.openSwordSoulRefineModal = openSwordSoulRefineModal;
+  app.openWeaponForgeModal = openWeaponForgeModal;
+  app.openCampfireModal = openCampfireModal;
+}

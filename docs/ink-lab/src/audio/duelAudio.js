@@ -8,15 +8,23 @@ export function createDuelAudio() {
   let ctx = null;
   let master = null;
   let dryBus = null;
+  let sfxBus = null;
   let wetGain = null;
   let convolver = null;
   let ambBus = null;
   let driveCurve = null;
   let reverbBuffers = null;
   let foleyBank = null;
+  let foleySpecs = null;
+  let bakeQueue = [];
+  let bakeScheduled = false;
   let curSpace = 'desert';
   let pendingBiome = 'post_main';
   let muted = false;
+  let volMaster = 0.90;
+  let volSfx = 1.0;
+  let volAmb = 0.85;
+  let volDrum = 0.85;
 
   // 连续弹反音高递进状态
   let parryStreak = 0;
@@ -399,29 +407,88 @@ export function createDuelAudio() {
       });
     };
 
-    foleyBank = {
-      hit_cloth_light:    makePool(3, 0.18, 101, renderFleshHit(false), 0.90),
-      hit_cloth_heavy:    makePool(3, 0.28, 202, renderFleshHit(true),  0.96),
-      hit_garrison_light: makePool(3, 0.16, 303, renderGarrisonHit(false), 0.90),
-      hit_garrison_heavy: makePool(3, 0.25, 404, renderGarrisonHit(true),  0.96),
-      hit_heavy_light:    makePool(3, 0.17, 505, renderHeavyArmorHit(false), 0.92),
-      hit_heavy_heavy:    makePool(3, 0.24, 606, renderHeavyArmorHit(true),  0.96),
-      hit_stone:          makePool(3, 0.26, 707, renderStoneHit(), 0.94),
-      guard_steel:        makePool(3, 0.16, 808, renderGuardBlock('garrison'), 0.88),
-      guard_heavy:        makePool(3, 0.19, 909, renderGuardBlock('heavy'), 0.92),
-      guard_stone:        makePool(3, 0.26, 1010, renderGuardBlock('stone'), 0.90),
-      parry_perfect:      makePool(3, 0.36, 1111, renderParryPerfect(), 0.96),
-      slash_light:        makePool(3, 0.11, 1212, renderSlashAir(false), 0.46),
-      slash_heavy:        makePool(3, 0.20, 1313, renderSlashAir(true),  0.58),
-      iaido_draw:         makePool(3, 0.24, 1366, renderIaidoDraw(), 0.88),
-      execution:          makePool(2, 0.46, 1414, renderExecution(), 0.98),
-      posture_break:      makePool(2, 0.38, 1515, renderPostureBreak(), 0.96),
+    foleySpecs = {
+      hit_cloth_light:    () => makePool(3, 0.18, 101, renderFleshHit(false), 0.90),
+      hit_cloth_heavy:    () => makePool(3, 0.28, 202, renderFleshHit(true),  0.96),
+      hit_garrison_light: () => makePool(3, 0.16, 303, renderGarrisonHit(false), 0.90),
+      hit_garrison_heavy: () => makePool(3, 0.25, 404, renderGarrisonHit(true),  0.96),
+      hit_heavy_light:    () => makePool(3, 0.17, 505, renderHeavyArmorHit(false), 0.92),
+      hit_heavy_heavy:    () => makePool(3, 0.24, 606, renderHeavyArmorHit(true),  0.96),
+      hit_stone:          () => makePool(3, 0.26, 707, renderStoneHit(), 0.94),
+      guard_steel:        () => makePool(3, 0.16, 808, renderGuardBlock('garrison'), 0.88),
+      guard_heavy:        () => makePool(3, 0.19, 909, renderGuardBlock('heavy'), 0.92),
+      guard_stone:        () => makePool(3, 0.26, 1010, renderGuardBlock('stone'), 0.90),
+      parry_perfect:      () => makePool(3, 0.36, 1111, renderParryPerfect(), 0.96),
+      slash_light:        () => makePool(3, 0.11, 1212, renderSlashAir(false), 0.46),
+      slash_heavy:        () => makePool(3, 0.20, 1313, renderSlashAir(true),  0.58),
+      iaido_draw:         () => makePool(3, 0.24, 1366, renderIaidoDraw(), 0.88),
+      execution:          () => makePool(2, 0.46, 1414, renderExecution(), 0.98),
+      posture_break:      () => makePool(2, 0.38, 1515, renderPostureBreak(), 0.96),
     };
+    foleyBank = {};
+    // 按高频优先分片异步烘焙，消除首次按键主线程卡顿；若提前播放则按需即时补烘
+    bakeQueue = [
+      'slash_light', 'hit_cloth_light', 'guard_steel', 'parry_perfect',
+      'slash_heavy', 'hit_garrison_light', 'hit_cloth_heavy', 'hit_garrison_heavy',
+      'hit_heavy_light', 'hit_heavy_heavy', 'hit_stone', 'guard_heavy',
+      'guard_stone', 'iaido_draw', 'execution', 'posture_break',
+    ];
+    scheduleFoleyBakeChunk();
+  }
+
+  function ensureFoleyPool(poolName) {
+    if (!ctx || !foleyBank || !foleySpecs) return null;
+    if (!foleyBank[poolName] && foleySpecs[poolName]) {
+      foleyBank[poolName] = foleySpecs[poolName]();
+    }
+    return foleyBank[poolName] || null;
+  }
+
+  function ensureReverbBuffer(spaceName) {
+    if (!ctx) return null;
+    if (!reverbBuffers) reverbBuffers = {};
+    if (!reverbBuffers[spaceName]) {
+      if (spaceName === 'canal') reverbBuffers.canal = buildImpulseBuffer(0.72, 2.2, 1450, 0.045);
+      else if (spaceName === 'cliff') reverbBuffers.cliff = buildImpulseBuffer(1.10, 2.5, 2600, 0.115);
+      else if (spaceName === 'citadel') reverbBuffers.citadel = buildImpulseBuffer(0.86, 2.35, 1900, 0.068);
+      else if (spaceName === 'cave') reverbBuffers.cave = buildImpulseBuffer(1.25, 1.95, 1380, 0.058);
+      else reverbBuffers.desert = buildImpulseBuffer(0.22, 3.6, 2200, 0);
+    }
+    return reverbBuffers[spaceName] || reverbBuffers.desert;
+  }
+
+  function scheduleFoleyBakeChunk() {
+    if (bakeScheduled || !ctx || bakeQueue.length === 0) return;
+    bakeScheduled = true;
+    const step = () => {
+      bakeScheduled = false;
+      if (!ctx) return;
+      // 每次仅烘焙 2 组池（约 4~8ms），保持 60FPS 零掉帧
+      let count = 0;
+      while (bakeQueue.length > 0 && count < 2) {
+        const key = bakeQueue.shift();
+        if (foleyBank && !foleyBank[key] && foleySpecs && foleySpecs[key]) {
+          foleyBank[key] = foleySpecs[key]();
+          count += 1;
+        }
+      }
+      if (bakeQueue.length > 0) {
+        scheduleFoleyBakeChunk();
+      } else {
+        // 尾步预热其余空间卷积混响缓冲
+        ensureReverbBuffer('canal');
+        ensureReverbBuffer('cliff');
+        ensureReverbBuffer('citadel');
+        ensureReverbBuffer('cave');
+      }
+    };
+    if (typeof setTimeout === 'function') setTimeout(step, 16);
+    else step();
   }
 
   function playBaked(poolName, { vol = 0.88, rate = 1.0, pan = 0, duck = 0 } = {}) {
     if (!ctx || ctx.state !== 'running' || muted || !foleyBank) return false;
-    const pool = foleyBank[poolName];
+    const pool = ensureFoleyPool(poolName);
     if (!pool || !pool.length) return false;
     const buf = pool[Math.floor(Math.random() * pool.length)];
     const now = ctx.currentTime;
@@ -430,21 +497,23 @@ export function createDuelAudio() {
     src.playbackRate.value = Math.max(0.5, Math.min(2.2, rate));
     const g = ctx.createGain();
     g.gain.value = vol;
+    const outBus = sfxBus || dryBus;
     if (Math.abs(pan) > 0.03 && typeof ctx.createStereoPanner === 'function') {
       const pn = ctx.createStereoPanner();
       pn.pan.value = Math.max(-0.7, Math.min(0.7, pan));
-      src.connect(g).connect(pn).connect(dryBus);
+      src.connect(g).connect(pn).connect(outBus);
     } else {
-      src.connect(g).connect(dryBus);
+      src.connect(g).connect(outBus);
     }
     src.start(now);
 
     if (duck > 0 && ambBus) {
       // 重击/弹反/处决瞬间短暂压低环境底噪 130ms，让打击声彻底跳出画面！
+      const baseAmb = Math.max(0.0001, volAmb);
       ambBus.gain.cancelScheduledValues(now);
       ambBus.gain.setValueAtTime(ambBus.gain.value, now);
-      ambBus.gain.linearRampToValueAtTime(Math.max(0.18, 1 - duck), now + 0.012);
-      ambBus.gain.setTargetAtTime(1.0, now + 0.09, 0.08);
+      ambBus.gain.linearRampToValueAtTime(baseAmb * Math.max(0.18, 1 - duck), now + 0.012);
+      ambBus.gain.setTargetAtTime(baseAmb, now + 0.09, 0.08);
     }
     return true;
   }
@@ -501,7 +570,7 @@ export function createDuelAudio() {
     }
 
     ambBus = ctx.createGain();
-    ambBus.gain.value = 1.0;
+    ambBus.gain.value = volAmb;
     ambBus.connect(dryBus);
 
     const windSrc = ctx.createBufferSource();
@@ -548,18 +617,19 @@ export function createDuelAudio() {
     comp.release.value = 0.11;
 
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.90;
+    master.gain.value = muted ? 0 : volMaster;
     master.connect(comp).connect(ctx.destination);
 
     dryBus = ctx.createGain();
     dryBus.gain.value = 1.0;
     dryBus.connect(master);
 
+    sfxBus = ctx.createGain();
+    sfxBus.gain.value = volSfx;
+    sfxBus.connect(dryBus);
+
     reverbBuffers = {
-      desert:  buildImpulseBuffer(0.22, 3.6, 2200, 0),
-      canal:   buildImpulseBuffer(0.72, 2.2, 1450, 0.045),
-      cliff:   buildImpulseBuffer(1.10, 2.5, 2600, 0.115),
-      citadel: buildImpulseBuffer(0.86, 2.35, 1900, 0.068),
+      desert: buildImpulseBuffer(0.22, 3.6, 2200, 0),
     };
     convolver = ctx.createConvolver();
     convolver.buffer = reverbBuffers.desert;
@@ -578,7 +648,10 @@ export function createDuelAudio() {
     if (!ctx || !convolver || !reverbBuffers || !wetGain) return;
     let nextSpace = 'desert';
     let targetWet = 0.08;
-    if (biome === 'canal_tunnels' || biome === 'canal_sanctum') {
+    if (biome === 'cave' || (typeof biome === 'string' && biome.startsWith('cave_'))) {
+      nextSpace = 'cave';
+      targetWet = 0.44;
+    } else if (biome === 'canal_tunnels' || biome === 'canal_sanctum') {
       nextSpace = 'canal';
       targetWet = 0.34;
     } else if (biome === 'frost_cliff' || biome === 'sword_tomb') {
@@ -590,7 +663,7 @@ export function createDuelAudio() {
     }
     if (nextSpace !== curSpace) {
       curSpace = nextSpace;
-      convolver.buffer = reverbBuffers[nextSpace];
+      convolver.buffer = ensureReverbBuffer(nextSpace);
       wetGain.gain.setTargetAtTime(targetWet, ctx.currentTime, 0.18);
     }
   }
@@ -599,29 +672,198 @@ export function createDuelAudio() {
     if (!ctx || ctx.state !== 'running' || !windGain || !waterGain) return;
     setSpace(biome);
     const now = ctx.currentTime;
-    if (muted || paused) {
+    if (muted || paused || volAmb <= 0.001) {
       windGain.gain.setTargetAtTime(0, now, 0.08);
       waterGain.gain.setTargetAtTime(0, now, 0.08);
       return;
     }
+    const isCave = biome === 'cave' || (typeof biome === 'string' && biome.startsWith('cave_'));
     const isCliff = biome === 'frost_cliff' || biome === 'sword_tomb';
     const isCanal = biome === 'canal_tunnels' || biome === 'canal_sanctum';
-    const wTarget = isCanal
-      ? 0.012
-      : Math.min(0.085, (0.016 + Math.max(0, windGust - 0.7) * 0.024) * (isCliff ? 1.45 : 1.0));
-    const wFreq = isCliff ? (420 + windGust * 165) : (260 + windGust * 110);
+    const wTarget = isCave
+      ? 0.011
+      : isCanal
+        ? 0.012
+        : Math.min(0.085, (0.016 + Math.max(0, windGust - 0.7) * 0.024) * (isCliff ? 1.45 : 1.0));
+    const wFreq = isCave ? 185 : isCliff ? (420 + windGust * 165) : (260 + windGust * 110);
     windFilter.frequency.setTargetAtTime(Math.min(1400, wFreq), now, 0.16);
     windGain.gain.setTargetAtTime(wTarget, now, 0.16);
 
-    const wfTarget = Math.min(0.065, nearWater * 0.046 + nearFire * 0.022);
-    const wfFreq = nearWater >= nearFire ? 860 : 380;
+    const caveDrip = isCave ? 0.016 : 0;
+    const wfTarget = Math.min(0.068, nearWater * 0.046 + nearFire * 0.022 + caveDrip);
+    const wfFreq = isCave && nearFire < 0.35 ? 620 : (nearWater >= nearFire ? 860 : 380);
     waterFilter.frequency.setTargetAtTime(wfFreq, now, 0.18);
     waterGain.gain.setTargetAtTime(wfTarget, now, 0.18);
   }
 
+  function setVolumes({ master: mVol, sfx: sVol, amb: aVol, drum: dVol } = {}) {
+    if (typeof mVol === 'number' && Number.isFinite(mVol)) volMaster = Math.max(0, Math.min(1, mVol));
+    if (typeof sVol === 'number' && Number.isFinite(sVol)) volSfx = Math.max(0, Math.min(1, sVol));
+    if (typeof aVol === 'number' && Number.isFinite(aVol)) volAmb = Math.max(0, Math.min(1, aVol));
+    if (typeof dVol === 'number' && Number.isFinite(dVol)) volDrum = Math.max(0, Math.min(1, dVol));
+    if (ctx) {
+      const now = ctx.currentTime;
+      if (master) master.gain.setTargetAtTime(muted ? 0 : volMaster, now, 0.03);
+      if (sfxBus) sfxBus.gain.setTargetAtTime(volSfx, now, 0.03);
+      if (ambBus) ambBus.gain.setTargetAtTime(volAmb, now, 0.05);
+    }
+  }
+
+  function getVolumes() {
+    return { master: volMaster, sfx: volSfx, amb: volAmb, drum: volDrum };
+  }
+
   function setMuted(val) {
     muted = Boolean(val);
-    if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.90, ctx.currentTime, 0.03);
+    if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : volMaster, ctx.currentTime, 0.03);
+  }
+
+  // Boss 战程序化水墨战鼓氛围（1阶段沉缓压迫 / 2阶段疾促战鼓 / 3阶段血月连鼓+铜钟余韵）
+  let bossBeatTimer = 0.2;
+  let bossStepIdx = 0;
+  function updateBossMusic(dt, { active = false, phase = 1, paused = false } = {}) {
+    if (!active || paused || muted || volDrum <= 0.005 || !ctx || ctx.state !== 'running') {
+      bossBeatTimer = 0.22;
+      bossStepIdx = 0;
+      return;
+    }
+    bossBeatTimer -= dt;
+    if (bossBeatTimer > 0) return;
+    const p = phase >= 3 ? 3 : phase >= 2 ? 2 : 1;
+    const stepDur = p === 3 ? 0.235 : p === 2 ? 0.29 : 0.39;
+    bossBeatTimer = stepDur;
+    const patterns = {
+      1: [1.0, 0, 0, 0.42, 0.82, 0, 0.34, 0],
+      2: [1.0, 0, 0.48, 0.28, 0.90, 0.38, 0.56, 0.26],
+      3: [1.0, 0.36, 0.62, 0.42, 0.95, 0.46, 0.72, 0.52],
+    };
+    const hit = patterns[p][bossStepIdx % 8];
+    const step = bossStepIdx % 8;
+    bossStepIdx += 1;
+    if (hit > 0) {
+      const vol = (p === 3 ? 0.165 : p === 2 ? 0.145 : 0.125) * hit * volDrum;
+      const startF = step === 0 ? 78 : step === 4 ? 86 : 112;
+      const endF = step === 0 ? 32 : 42;
+      drumThump(vol, startF * jitter(0.03), endF, step === 0 ? 0.26 : 0.15, 0, 'sine', dryBus);
+      if (p >= 2 && (step === 2 || step === 6)) {
+        noiseBurst(0.04, 1750 * jitter(0.06), 2.4, 0.045 * hit * volDrum, 920, 0, 'bandpass', dryBus);
+      }
+      if (p === 3 && step === 0) {
+        steelRing(218, 0.95, 0.055 * volDrum, [1.0, 1.5, 2.04], 0, 'triangle', dryBus);
+      }
+    }
+  }
+
+  // 旷野之息式克制五声音阶区域探索音景（大漠古琴单音 / 霜崖孤萧 / 隐窟暗渠水滴 / 总坛残钟，开战即自动止息）
+  let exploreNoteTimer = 2.6;
+  let exploreLastNote = -1;
+  const PENTA_GUQIN = [146.83, 164.81, 196.00, 220.00, 246.94, 293.66, 329.63]; // D3 E3 G3 A3 B3 D4 E4
+  const PENTA_XIAO  = [440.00, 493.88, 587.33, 659.25, 783.99];                 // A4 B4 D5 E5 G5
+
+  function playGuqinPluck(freq, vol = 0.045) {
+    if (!ctx || ctx.state !== 'running' || muted || !ambBus) return;
+    const now = ctx.currentTime;
+    const dur = 2.2;
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const flt = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc1.type = 'triangle';
+    osc2.type = 'sine';
+    // 古琴吟揉微滑音起势
+    osc1.frequency.setValueAtTime(freq * 0.985, now);
+    osc1.frequency.exponentialRampToValueAtTime(freq, now + 0.055);
+    osc2.frequency.setValueAtTime(freq * 2.0, now);
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(Math.min(1800, freq * 4.2), now);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(220, freq * 1.4), now + dur);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc1.connect(flt);
+    osc2.connect(flt);
+    flt.connect(g).connect(ambBus);
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + dur + 0.05);
+    osc2.stop(now + dur + 0.05);
+  }
+
+  function playXiaoBreath(freq, vol = 0.032) {
+    if (!ctx || ctx.state !== 'running' || muted || !ambBus) return;
+    const now = ctx.currentTime;
+    const dur = 2.6;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq * 0.992, now);
+    osc.frequency.linearRampToValueAtTime(freq, now + 0.35);
+    osc.frequency.linearRampToValueAtTime(freq * 0.996, now + dur);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(g).connect(ambBus);
+    osc.start(now);
+    osc.stop(now + dur + 0.06);
+  }
+
+  function playCaveWaterDrip(vol = 0.034) {
+    if (!ctx || ctx.state !== 'running' || muted || !ambBus) return;
+    const now = ctx.currentTime;
+    const baseF = 1120 + Math.random() * 620;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseF, now);
+    osc.frequency.exponentialRampToValueAtTime(baseF * 1.52, now + 0.075);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    osc.connect(g).connect(ambBus);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  function updateExplorationMusic(dt, { biome = 'post_main', inCombat = false, paused = false } = {}) {
+    if (inCombat || paused || muted || volAmb <= 0.01 || !ctx || ctx.state !== 'running') {
+      exploreNoteTimer = Math.max(exploreNoteTimer, 1.8);
+      return;
+    }
+    exploreNoteTimer -= dt;
+    if (exploreNoteTimer > 0) return;
+
+    const isCave = biome === 'cave' || (typeof biome === 'string' && biome.startsWith('cave_'));
+    const isCanal = biome === 'canal_tunnels' || biome === 'canal_sanctum';
+    const isCliff = biome === 'frost_cliff' || biome === 'sword_tomb';
+    const isCitadel = biome === 'iron_gate' || biome === 'citadel';
+
+    if (isCave || isCanal) {
+      playCaveWaterDrip(0.036);
+      if (Math.random() < 0.34) {
+        const f = PENTA_GUQIN[Math.floor(Math.random() * 4)];
+        playGuqinPluck(f, 0.026);
+      }
+      exploreNoteTimer = 2.6 + Math.random() * 3.2;
+    } else if (isCliff) {
+      let idx = Math.floor(Math.random() * PENTA_XIAO.length);
+      if (idx === exploreLastNote) idx = (idx + 1) % PENTA_XIAO.length;
+      exploreLastNote = idx;
+      playXiaoBreath(PENTA_XIAO[idx], 0.028);
+      exploreNoteTimer = 4.2 + Math.random() * 3.8;
+    } else if (isCitadel) {
+      const f = PENTA_GUQIN[Math.floor(Math.random() * 3)];
+      playGuqinPluck(f, 0.042);
+      if (Math.random() < 0.45) {
+        steelRing(220, 1.8, 0.018, [1.0, 1.5, 2.02], 0.06, 'sine', ambBus);
+      }
+      exploreNoteTimer = 4.6 + Math.random() * 3.6;
+    } else {
+      let idx = Math.floor(Math.random() * PENTA_GUQIN.length);
+      if (idx === exploreLastNote) idx = (idx + 2) % PENTA_GUQIN.length;
+      exploreLastNote = idx;
+      playGuqinPluck(PENTA_GUQIN[idx], 0.044);
+      exploreNoteTimer = 3.4 + Math.random() * 3.8;
+    }
   }
 
   function isMuted() { return muted; }
@@ -651,7 +893,7 @@ export function createDuelAudio() {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    src.connect(flt).connect(shaper).connect(g).connect(dryBus);
+    src.connect(flt).connect(shaper).connect(g).connect(sfxBus || dryBus);
     src.start(now);
   }
 
@@ -672,14 +914,14 @@ export function createDuelAudio() {
     outGain.gain.setValueAtTime(vol, now);
     outGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     mod.connect(modGain).connect(car.frequency);
-    car.connect(outGain).connect(dryBus);
+    car.connect(outGain).connect(sfxBus || dryBus);
     car.start(now);
     mod.start(now);
     car.stop(now + dur + 0.03);
     mod.stop(now + dur + 0.03);
   }
 
-  function noiseBurst(dur, freq, q, vol, freqEnd = null, delay = 0, filterType = 'bandpass') {
+  function noiseBurst(dur, freq, q, vol, freqEnd = null, delay = 0, filterType = 'bandpass', targetBus = null) {
     if (!ctx || ctx.state !== 'running' || muted) return;
     const now = ctx.currentTime + delay;
     const len = Math.max(64, Math.floor(ctx.sampleRate * dur));
@@ -698,11 +940,11 @@ export function createDuelAudio() {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    src.connect(flt).connect(g).connect(dryBus);
+    src.connect(flt).connect(g).connect(targetBus || sfxBus || dryBus);
     src.start(now);
   }
 
-  function drumThump(vol, fStart, fEnd, dur, delay = 0, wave = 'sine') {
+  function drumThump(vol, fStart, fEnd, dur, delay = 0, wave = 'sine', targetBus = null) {
     if (!ctx || ctx.state !== 'running' || muted) return;
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
@@ -712,12 +954,12 @@ export function createDuelAudio() {
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), now + dur);
     g.gain.setValueAtTime(vol, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(g).connect(dryBus);
+    osc.connect(g).connect(targetBus || sfxBus || dryBus);
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
 
-  function steelRing(baseF, dur, vol, ratios = [1.0, 1.56, 2.48], delay = 0, wave = 'triangle') {
+  function steelRing(baseF, dur, vol, ratios = [1.0, 1.56, 2.48], delay = 0, wave = 'triangle', targetBus = null) {
     if (!ctx || ctx.state !== 'running' || muted) return;
     const now = ctx.currentTime + delay;
     for (let idx = 0; idx < ratios.length; idx++) {
@@ -730,7 +972,7 @@ export function createDuelAudio() {
       const partialVol = vol / Math.pow(r, 0.85);
       g.gain.setValueAtTime(partialVol, now);
       g.gain.exponentialRampToValueAtTime(0.0001, now + dur * (1 - idx * 0.1));
-      osc.connect(g).connect(dryBus);
+      osc.connect(g).connect(targetBus || sfxBus || dryBus);
       osc.start(now);
       osc.stop(now + dur + 0.04);
     }
@@ -915,8 +1157,32 @@ export function createDuelAudio() {
     } else if (kind === 'blood_moon') {
       drumThump(0.60, 78, 22, 0.75);
       fmSteel(264, 1.98, 240, 1.15, 0.22, 0.08);
+    } else if (kind === 'charge_ready') {
+      // 崩山蓄满：温润金铁清鸣（不刺耳，明确提示松手时机）
+      steelRing(1180 * j, 0.28, 0.14, [1.0, 1.5, 2.02]);
+      transientSnap(0.16, 3600 * j, 0.007);
+    } else if (kind === 'iaido_ready') {
+      // 居合入鞘锁扣：短促清脆的「咔嗒」刀镡扣鞘音
+      transientSnap(0.28, 4600 * j, 0.006);
+      steelRing(1840 * j, 0.18, 0.12, [1.0, 1.78]);
+    } else if (kind === 'footstep') {
+      const surf = opts.surface || 'sand';
+      const runGain = opts.run ? 1.0 : 0.56;
+      if (surf === 'water') {
+        noiseBurst(0.085, 1480 * j, 1.4, 0.065 * runGain, 640);
+        drumThump(0.045 * runGain, 150 * j, 62, 0.055);
+      } else if (surf === 'ice') {
+        noiseBurst(0.055, 2950 * j, 2.0, 0.055 * runGain, 1280);
+        transientSnap(0.075 * runGain, 3800 * j, 0.005);
+      } else if (surf === 'stone') {
+        drumThump(0.065 * runGain, 175 * j, 74, 0.045);
+        transientSnap(0.085 * runGain, 2400 * j, 0.005);
+      } else {
+        noiseBurst(0.065, 980 * j, 1.2, 0.048 * runGain, 420);
+        drumThump(0.040 * runGain, 118 * j, 48, 0.045);
+      }
     }
   }
 
-  return { unlock, setMuted, isMuted, setSpace, updateAmbience, play };
+  return { unlock, setMuted, isMuted, setVolumes, getVolumes, setSpace, updateAmbience, updateBossMusic, updateExplorationMusic, play };
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>赤沙悬墨 v0.9 · 3/4 俯视角荒野基底</title>
+  <title>赤沙悬墨 · 孤刀入关</title>
   <style>
     * { box-sizing: border-box; user-select: none; }
     html, body {
@@ -39,8 +39,18 @@
     }
     .pos-track { margin-top: 4px; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255, 244, 218, 0.08); }
     .pos-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #c89134, #fff0a6); transition: width 0.06s linear; }
+    .pos-fill.danger { background: linear-gradient(90deg, #c92c20, #ff7b54); box-shadow: 0 0 6px rgba(255, 92, 66, 0.75); }
 
     .hud-foot { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: #e2b86d; }
+    #hero-status-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; min-height: 0; }
+    #hero-status-pills:empty { display: none; }
+    .status-pill {
+      padding: 1px 6px; border-radius: 999px; font-size: 10px; letter-spacing: 0.06em;
+      background: rgba(216, 162, 74, 0.16); border: 1px solid rgba(242, 204, 124, 0.45); color: #ffe7a8;
+    }
+    .status-pill.frost { background: rgba(124, 198, 232, 0.18); border-color: rgba(170, 228, 255, 0.55); color: #d8f4ff; }
+    .status-pill.ember { background: rgba(218, 88, 36, 0.22); border-color: rgba(255, 146, 78, 0.62); color: #ffd49e; }
+    .status-pill.danger { background: rgba(188, 36, 28, 0.28); border-color: rgba(255, 102, 82, 0.72); color: #ffc8be; }
 
     /* 顶部中央 Boss 血条（仅惊醒裴骁后平滑浮现） */
     #boss-hud {
@@ -64,30 +74,36 @@
     }
     #duel-banner.visible { opacity: 1; transform: translate(-50%, 0); }
 
-    /* 极简底部水墨残笺阅读栏（观悬赏榜/拾敌兵遗物时柔和浮现，远离或开战即隐） */
+    /* 极简底部水墨残笺阅读栏（观悬赏榜/角色对白时柔和浮现，带水墨半身肖像框） */
     #lore-scroll {
       position: fixed; left: 50%; bottom: 56px; transform: translate(-50%, 10px); z-index: 14;
-      width: min(560px, calc(100vw - 44px));
-      padding: 12px 20px; border-radius: 6px;
-      background: rgba(20, 15, 11, 0.86);
+      width: min(620px, calc(100vw - 44px));
+      padding: 12px 18px; border-radius: 6px;
+      background: rgba(20, 15, 11, 0.88);
       border-top: 1.5px solid rgba(216, 162, 74, 0.72);
       border-bottom: 1.5px solid rgba(216, 162, 74, 0.72);
       color: #f3e4c5; pointer-events: none;
       opacity: 0; transition: opacity 0.28s, transform 0.28s;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+      display: flex; align-items: flex-start; gap: 14px;
     }
     #lore-scroll.visible { opacity: 1; transform: translate(-50%, 0); }
+    #lore-portrait { flex: 0 0 auto; display: none; padding-top: 2px; }
+    #lore-portrait.has-portrait { display: block; }
+    .lore-text-wrap { flex: 1 1 auto; min-width: 0; }
     .lore-title { font-size: 13.5px; font-weight: 700; letter-spacing: 0.18em; color: #f2cc7c; margin-bottom: 8px; }
     .lore-body { font-size: 13px; line-height: 1.82; color: #ebd9b6; letter-spacing: 0.05em; display: flex; flex-direction: column; gap: 6px; }
 
-    /* 右上默认收起的精简调试台 */
+    /* 右上调试台：商业版默认隐藏（按 F9 或 URL 加 ?debug=1 唤出） */
     #review-panel {
+      display: none;
       position: fixed; top: 14px; right: 16px; z-index: 15;
       width: 238px; border-radius: 8px; overflow: hidden;
       background: rgba(22, 16, 12, 0.82);
       border: 1px solid rgba(216, 162, 74, 0.45);
       color: #f4e4c4; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
     }
+    #review-panel.debug-visible { display: block; }
     #review-panel.collapsed { width: auto; }
     .panel-head {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -129,9 +145,9 @@
       font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #fff2cf;
     }
 
-    /* 顶部一行短存记提示（与血条/残笺/调试台零遮挡） */
+    /* 顶部一行短存记提示（置于 Boss 血条下方，彻底避免遮挡首领血条） */
     #save-toast {
-      position: fixed; top: 18px; left: 50%; transform: translate(-50%, -8px); z-index: 18;
+      position: fixed; top: 76px; left: 50%; transform: translate(-50%, -8px); z-index: 18;
       padding: 6px 18px; border-radius: 999px;
       background: rgba(20, 15, 11, 0.86);
       border: 1px solid rgba(216, 162, 74, 0.65);
@@ -150,21 +166,30 @@
     }
     #memory-modal.visible { display: flex; }
     .memory-card {
-      width: min(440px, calc(100vw - 40px));
+      width: min(500px, calc(100vw - 40px));
       padding: 20px 24px 16px; border-radius: 7px;
-      background: rgba(20, 15, 11, 0.92);
+      background: rgba(20, 15, 11, 0.94);
       border-top: 2px solid #d8a24a; border-bottom: 2px solid #d8a24a;
       color: #f4e4c4; text-align: center;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
     }
+    .memory-header {
+      display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 10px;
+    }
+    .memory-header.with-portrait { text-align: left; justify-content: flex-start; }
+    #memory-portrait { flex: 0 0 auto; display: none; }
+    #memory-portrait.has-portrait { display: block; }
+    .memory-header-text { flex: 1 1 auto; min-width: 0; }
     .memory-title {
-      font-size: 18px; font-weight: 700; letter-spacing: 0.22em; text-indent: 0.22em;
-      color: #f6dfad; margin-bottom: 8px;
+      font-size: 18px; font-weight: 700; letter-spacing: 0.20em;
+      color: #f6dfad; margin-bottom: 6px;
     }
     .memory-desc {
-      font-size: 12.5px; line-height: 1.7; color: #dcc59b;
+      font-size: 12.5px; line-height: 1.78; color: #dcc59b;
       margin-bottom: 14px; letter-spacing: 0.04em;
+      white-space: pre-line;
     }
+    .memory-header.with-portrait + .memory-desc { text-align: left; }
     .memory-options {
       display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;
     }
@@ -179,6 +204,84 @@
       background: #9c2b22; border-color: #f2cc7c; color: #fff6da; font-weight: 700;
     }
     .memory-hint { font-size: 11px; color: #b89f78; letter-spacing: 0.06em; }
+
+    /* 商业级水墨标题封面：背景保留实时摇曳的暮沙篝火长卷，封面激活时自动隐去战斗 HUD */
+    body.title-active #hero-hud,
+    body.title-active #boss-hud,
+    body.title-active #controls-bar,
+    body.title-active #lore-scroll {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    #title-overlay {
+      position: fixed; inset: 0; z-index: 22;
+      display: none; align-items: center; justify-content: flex-start;
+      padding: 0 min(10vw, 120px);
+      background: linear-gradient(
+        90deg,
+        rgba(14, 10, 8, 0.84) 0%,
+        rgba(18, 13, 10, 0.62) 44%,
+        rgba(18, 13, 10, 0.14) 76%,
+        rgba(14, 10, 8, 0.40) 100%
+      );
+      color: #f4e4c4;
+    }
+    #title-overlay.visible { display: flex; }
+    .title-panel {
+      width: min(380px, calc(100vw - 48px));
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .title-head {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .title-seal {
+      width: 34px; height: 34px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 4px; border: 1.5px solid #c9382a;
+      background: rgba(156, 36, 26, 0.82);
+      color: #fdf0d5; font-size: 13px; font-weight: 700; line-height: 1.05;
+      letter-spacing: 0.05em; writing-mode: vertical-rl;
+      box-shadow: 0 4px 16px rgba(156, 36, 26, 0.36);
+    }
+    .title-main {
+      margin: 0; font-size: clamp(34px, 4.6vw, 48px); font-weight: 700;
+      letter-spacing: 0.26em; text-indent: 0.14em; color: #f8e6be;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.72);
+    }
+    .title-sub {
+      font-size: 13.5px; letter-spacing: 0.28em; color: #d6bc8e;
+      padding-left: 48px; margin-top: -8px;
+    }
+    .title-rule {
+      height: 1px;
+      background: linear-gradient(90deg, rgba(216, 162, 74, 0.8), rgba(216, 162, 74, 0.08));
+    }
+    .title-save-note {
+      font-size: 12px; line-height: 1.65; color: #ccb48a;
+      letter-spacing: 0.05em; min-height: 18px;
+    }
+    .title-save-note:empty { display: none; }
+    .title-menu {
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .title-btn {
+      width: 100%; padding: 11px 18px; border-radius: 5px; cursor: pointer;
+      text-align: left; font-family: inherit; font-size: 16px; letter-spacing: 0.22em;
+      background: rgba(24, 18, 13, 0.68);
+      border: 1px solid rgba(216, 162, 74, 0.34);
+      color: #efe0be;
+      transition: background 0.16s, border-color 0.16s, transform 0.16s;
+    }
+    .title-btn:hover { background: rgba(46, 32, 22, 0.84); border-color: rgba(242, 204, 124, 0.65); }
+    .title-btn.selected {
+      background: linear-gradient(90deg, rgba(156, 43, 34, 0.92), rgba(114, 30, 24, 0.72));
+      border-color: #f2cc7c; color: #fff6da; font-weight: 700;
+      transform: translateX(6px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+    }
+    .title-foot {
+      font-size: 11.5px; color: #aa926c; letter-spacing: 0.08em; margin-top: 4px;
+    }
   </style>
 </head>
 <body>
@@ -193,8 +296,9 @@
     <div class="pos-track"><div class="pos-fill" id="hero-pos-fill"></div></div>
     <div class="hud-foot">
       <span id="hero-gourd">酒葫芦 ×2</span>
-      <span>Q 饮酒</span>
+      <span id="hero-throwable">飞石 ∞ · C/G</span>
     </div>
+    <div id="hero-status-pills"></div>
   </header>
 
   <section id="boss-hud">
@@ -208,17 +312,38 @@
 
   <div id="duel-banner"></div>
   <div id="save-toast" role="status" aria-live="polite"></div>
+  <section id="title-overlay" aria-label="游戏标题封面">
+    <div class="title-panel">
+      <div class="title-head">
+        <div class="title-seal">赤沙</div>
+        <h1 class="title-main">赤沙悬墨</h1>
+      </div>
+      <div class="title-sub">孤刀入关 · 无名残卷</div>
+      <div class="title-rule"></div>
+      <div class="title-save-note" id="title-save-note"></div>
+      <div class="title-menu" id="title-menu"></div>
+      <div class="title-foot">W/S 或 ↑/↓ 选择 · Enter / E 启程 · 支持手柄 · Esc 暂停设置</div>
+    </div>
+  </section>
   <div id="memory-modal" role="dialog" aria-modal="true">
     <div class="memory-card">
-      <div class="memory-title" id="memory-title">江湖留记</div>
+      <div class="memory-header" id="memory-header">
+        <div id="memory-portrait"></div>
+        <div class="memory-header-text">
+          <div class="memory-title" id="memory-title">江湖留记</div>
+        </div>
+      </div>
       <div class="memory-desc" id="memory-desc"></div>
       <div class="memory-options" id="memory-options"></div>
       <div class="memory-hint" id="memory-hint">W/S 或 ↑/↓ 选择 · Enter / E 确认</div>
     </div>
   </div>
   <section id="lore-scroll">
-    <div class="lore-title" id="lore-title"></div>
-    <div class="lore-body" id="lore-body"></div>
+    <div id="lore-portrait"></div>
+    <div class="lore-text-wrap">
+      <div class="lore-title" id="lore-title"></div>
+      <div class="lore-body" id="lore-body"></div>
+    </div>
   </section>
 
   <aside id="review-panel" class="collapsed">
@@ -300,18 +425,18 @@
   </aside>
 
   <div id="controls-bar">
-    <span><kbd>WASD</kbd> 游历 / 潜行</span>
+    <span><kbd>WASD</kbd> 游历</span>
+    <span><kbd>按住 Ctrl</kbd> 下蹲静步</span>
     <span><kbd>Shift</kbd> 疾跑</span>
-    <span><kbd>Space</kbd> 轻功见影</span>
-    <span><kbd>J / 长按</kbd> 连斩 · 崩山斩</span>
+    <span id="ctrl-dash"><kbd>Space</kbd> 轻功见影</span>
+    <span id="ctrl-attack"><kbd>J</kbd> 连斩</span>
     <span><kbd>L / F</kbd> 架刀 · 弹反</span>
-    <span><kbd>K→松开</kbd> 居合一闪</span>
-    <span><kbd>C</kbd> 抛石引敌</span>
+    <span id="ctrl-iaido"><kbd>K→松开</kbd> 居合一闪</span>
+    <span><kbd>C</kbd> 暗器 · <kbd>G / 1-3</kbd> 切换</span>
     <span><kbd>E</kbd> 交互 / 暗袭 / 篝火 / 处决</span>
     <span><kbd>Q</kbd> 饮酒</span>
     <span><kbd>Tab</kbd> 舆图</span>
-    <span><kbd>滚轮</kbd> 远近视角</span>
-    <span><kbd>R</kbd> 重开</span>
+    <span><kbd>Esc</kbd> 设置</span>
   </div>
 
   <script type="module" src="./src/main.js"></script>

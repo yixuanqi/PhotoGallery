@@ -233,20 +233,21 @@ export function drawCastInkShadow(ctx, x, y, {
     return;
   }
 
-  if (shape === 'mound') {
-    // 轮廓贴合丘石柔影：无任何直线/梯形边角，顺日照方向自然拉长的柔墨椭圆晕影！
-    const midX = x + sx * 0.42;
-    const midY = y + sy * 0.42;
-    const majorR = Math.max(radiusX * 1.05, len * 0.62 + radiusX * 0.42);
-    const minorR = Math.max(radiusY * 1.15, radiusX * 0.36);
-    const rot = Math.atan2(sy, sx);
+  if (shape === 'mound' || shape === 'low') {
+    // 轮廓贴合丘石/倒地躯体柔影：无任何垂向梯形边角，顺日照方向自然拉长的柔墨椭圆晕影！
+    const isLow = shape === 'low';
+    const midX = x + sx * (isLow ? 0.28 : 0.42);
+    const midY = y + sy * (isLow ? 0.28 : 0.42);
+    const majorR = isLow ? Math.max(radiusX * 1.05, len * 0.55 + radiusX * 0.52) : Math.max(radiusX * 1.05, len * 0.62 + radiusX * 0.42);
+    const minorR = isLow ? Math.max(radiusY * 1.12, 9) : Math.max(radiusY * 1.15, radiusX * 0.36);
+    const rot = isLow ? Math.atan2(sy, sx) * 0.35 : Math.atan2(sy, sx);
 
     ctx.save();
     ctx.translate(midX, midY);
     ctx.rotate(rot);
-    const mg = ctx.createRadialGradient(-majorR * 0.25, 0, minorR * 0.15, 0, 0, majorR);
-    mg.addColorStop(0, `rgba(${sv.rgb}, ${(a * 0.78).toFixed(3)})`);
-    mg.addColorStop(0.58, `rgba(${sv.rgb}, ${(a * 0.34).toFixed(3)})`);
+    const mg = ctx.createRadialGradient(-majorR * 0.20, 0, minorR * 0.15, 0, 0, majorR);
+    mg.addColorStop(0, `rgba(${sv.rgb}, ${(a * (isLow ? 0.68 : 0.78)).toFixed(3)})`);
+    mg.addColorStop(0.58, `rgba(${sv.rgb}, ${(a * (isLow ? 0.28 : 0.34)).toFixed(3)})`);
     mg.addColorStop(1, `rgba(${sv.rgb}, 0)`);
     ctx.fillStyle = mg;
     ctx.beginPath();
@@ -254,14 +255,14 @@ export function drawCastInkShadow(ctx, x, y, {
     ctx.fill();
     ctx.restore();
 
-    // 紧贴石底的柔化接触暗晕
-    const cg = ctx.createRadialGradient(x, y + 1, Math.min(radiusX, radiusY) * 0.15, x, y + 1, radiusX * 1.04);
-    cg.addColorStop(0, `rgba(${sv.rgb}, ${(a * 1.05).toFixed(3)})`);
-    cg.addColorStop(0.60, `rgba(${sv.rgb}, ${(a * 0.42).toFixed(3)})`);
+    // 紧贴底部的柔化接触暗晕
+    const cg = ctx.createRadialGradient(x, y + 1, Math.min(radiusX, radiusY) * 0.15, x, y + 1, radiusX * 1.02);
+    cg.addColorStop(0, `rgba(${sv.rgb}, ${(a * (isLow ? 0.85 : 1.05)).toFixed(3)})`);
+    cg.addColorStop(0.60, `rgba(${sv.rgb}, ${(a * 0.36).toFixed(3)})`);
     cg.addColorStop(1, `rgba(${sv.rgb}, 0)`);
     ctx.fillStyle = cg;
     ctx.beginPath();
-    ctx.ellipse(x, y + 1, radiusX * 1.04, radiusY * 1.08, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 1, radiusX * 1.02, radiusY * 1.05, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     return;

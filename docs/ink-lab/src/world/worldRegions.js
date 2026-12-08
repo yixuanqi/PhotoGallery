@@ -1,7 +1,4 @@
-import { INK } from './brushEngine.js';
-import { clamp } from './combatActions.js';
-import { BLADE_SCARS } from './worldFacts.js';
-import { HERO_INSCRIPTIONS, MAP_STAMP_TYPES, RUMOR_ENTRIES } from './heroBuild.js';
+import { clamp } from '../core/math.js';
 
 export const DEFAULT_REGION_ID = '0,0';
 
@@ -125,11 +122,12 @@ export const WALKABLE_SECTORS = [
   { id: 'sec_burnt',      x1: 3920,  x2: 5160, y1: 120,   y2: 960 },
   { id: 'sec_iron',       x1: 5120,  x2: 6340, y1: 120,   y2: 960 },
   { id: 'sec_citadel',    x1: 6300,  x2: 7680, y1: 120,   y2: 960 },
-  // 4 条自然山谷/暗道连通走廊（由真实断崖/悬索/水闸/吊桥物理守护！）
-  { id: 'cor_river_east', x1: 1640,  x2: 2860, y1: 920,   y2: 1340 }, // 干涸古河床东折爬坡直上东关南麓
-  { id: 'cor_north_zip',  x1: 2580,  x2: 2940, y1: -760,  y2: 160 },  // 绝壁剑冢悬索峡谷 -> 东关北口
-  { id: 'cor_south_slc',  x1: 2660,  x2: 2980, y1: 920,   y2: 1780 }, // 无灯水闸排水暗道 -> 东关南口
-  { id: 'cor_drawbridge', x1: 1960,  x2: 5820, y1: 920,   y2: 1200 }, // 铁闸吊桥南归通道 -> 东关/断驿演武坪南侧
+  // 4 条自然山谷/暗道连通走廊（由真实断崖/悬索/水闸/吊桥物理守护，严禁与东关/焚粮营南缘直接重叠绕关！）
+  { id: 'cor_river_east',      x1: 1640,  x2: 2860, y1: 920,   y2: 1340 }, // 干涸古河床东折爬坡直上东关南麓
+  { id: 'cor_north_zip',       x1: 2580,  x2: 2940, y1: -760,  y2: 160 },  // 绝壁剑冢悬索峡谷 -> 东关北口
+  { id: 'cor_south_slc',       x1: 2660,  x2: 2980, y1: 920,   y2: 1780 }, // 无灯水闸排水暗道 -> 东关南口
+  { id: 'cor_drawbridge',      x1: 2820,  x2: 5800, y1: 1020,  y2: 1200 }, // 铁闸吊桥南归通道（经古河床连回断驿，不再穿墙绕过焚粮营！）
+  { id: 'cor_drawbridge_east', x1: 5460,  x2: 5800, y1: 920,   y2: 1040 }, // 铁闸关南桥口（全宽由 chasm_iron_moat 封锁）
 ];
 
 /**
@@ -181,20 +179,20 @@ export const SEAMLESS_STAIRS = [
  * - 带 bridgeFact 的深壑在开启对应机关（悬索/水闸/吊桥）后永久铺桥畅通！
  */
 export const SEAMLESS_CHASMS = [
-  // 北荒残碑林西北断崖裂谷（自北崖缘切入，东岸古树可劈倒成桥或轻功掠跃参悟滞墨双闪！）
+  // 北荒残碑林西北断崖裂谷（自北崖缘切入，两端自然收尖成地裂！）
   { id: 'chasm_north_scar',  x1: 392,  y1: -748,  x2: 482,  y2: -455,  style: 'abyss', bridgeAtY: -610, taperTop: true, taperBottom: true },
-  // 霜骨绝壁中段贯通大断崖（横斩整个雪崖，中央保留风化断桥木桩！）
-  { id: 'chasm_cliff_mid',   x1: 995,  y1: -1680, x2: 1090, y2: -760,  style: 'frost', bridgeAtY: -1240 },
-  // 霜骨绝壁通往剑冢的飞雪绝隙（贯通两岸雪崖，中央断桥通向剑冢！）
-  { id: 'chasm_cliff_east',  x1: 1620, y1: -1680, x2: 1712, y2: -760,  style: 'frost', bridgeAtY: -1240 },
-  // 绝壁剑冢南崖深渊（先胜沈孤鸿放悬索 dropped_cliff_zipline 后铺成悬索桥直通东关！）
-  { id: 'chasm_tomb_zip',    x1: 2580, y1: -835,  x2: 2940, y2: -710,  style: 'frost', bridgeFact: 'dropped_cliff_zipline', bridgeLabel: '悬索桥' },
-  // 干涸古河床东段裂谷（沿河床南缘贯通切开，中段断木栈桥通向踏墨二段掠残锋！）
-  { id: 'chasm_river_scar',  x1: 1320, y1: 1205,  x2: 1412, y2: 1780,  style: 'abyss', bridgeAtY: 1356, taperTop: true },
-  // 无灯水闸北侧蓄水深渠（先胜赤苇娘子启水闸 drained_canal_gate 后排水露出石桥直通东关！）
-  { id: 'chasm_sluice_gate', x1: 2660, y1: 1715,  x2: 2980, y2: 1835,  style: 'water', bridgeFact: 'drained_canal_gate', bridgeLabel: '排水石桥' },
-  // 铁闸关南侧护城深壕（先胜严拓放吊桥 dropped_east_drawbridge 后落桥直归赤沙断驿！）
-  { id: 'chasm_iron_moat',   x1: 5460, y1: 885,   x2: 5800, y2: 1005,  style: 'abyss', bridgeFact: 'dropped_east_drawbridge', bridgeLabel: '玄铁吊桥' },
+  // 霜骨绝壁中段大冰隙（北端深埋北山崖，南端自然收尖成雪地冰裂，绝不平切悬空！）
+  { id: 'chasm_cliff_mid',   x1: 995,  y1: -1715, x2: 1090, y2: -745,  style: 'frost', bridgeAtY: -1240, taperBottom: true },
+  // 霜骨绝壁通往剑冢的飞雪绝隙（南北两端深埋山体崖壁内部，完全无缝衔接！）
+  { id: 'chasm_cliff_east',  x1: 1620, y1: -1715, x2: 1712, y2: -675,  style: 'frost', bridgeAtY: -1240 },
+  // 绝壁剑冢南崖深渊（东西两端深埋峡谷双侧山崖，先胜沈孤鸿放悬索后成桥！）
+  { id: 'chasm_tomb_zip',    x1: 2540, y1: -835,  x2: 2980, y2: -710,  style: 'frost', bridgeFact: 'dropped_cliff_zipline', bridgeLabel: '悬索桥' },
+  // 干涸古河床东段裂谷（北端收尖入沙地，南端埋入暗渠北崖）
+  { id: 'chasm_river_scar',  x1: 1320, y1: 1205,  x2: 1412, y2: 1795,  style: 'abyss', bridgeAtY: 1356, taperTop: true },
+  // 无灯水闸北侧蓄水深渠（东西两端深埋峡谷岩壁）
+  { id: 'chasm_sluice_gate', x1: 2620, y1: 1715,  x2: 3020, y2: 1835,  style: 'water', bridgeFact: 'drained_canal_gate', bridgeLabel: '排水石桥' },
+  // 铁闸关南侧护城深壕（东西两端深埋护城岩壁）
+  { id: 'chasm_iron_moat',   x1: 5420, y1: 940,   x2: 5840, y2: 1030,  style: 'abyss', bridgeFact: 'dropped_east_drawbridge', bridgeLabel: '玄铁吊桥' },
 ];
 
 /** 真实冰面打滑区（低摩擦惯性滑行） */
@@ -280,6 +278,8 @@ export const SEAMLESS_OUTER_PROPS = [
     ],
   },
   { type: 'cracked_rock', id: 'crock_west_secret', x: -1095, y: 452, hp: 2, maxHp: 2 },
+  { type: 'cover_wall', id: 'wsec_wall_n', x1: -1360, x2: -1092, y: 406, h: 46 },
+  { type: 'cover_wall', id: 'wsec_wall_s', x1: -1360, x2: -1092, y: 498, h: 46 },
   { type: 'blade_scar', id: 'scar_parry_ember', x: -1205, y: 452 },
   { type: 'beacon', id: 'beacon_west', x: -945, y: 278, lit: true, smokeT: 0, vistaRegionIds: ['-1,0', '0,0', '0,-1'] },
   { type: 'traveler_npc', id: 'traveler_aqi', role: 'raider', x: -910, y: 520, faceSign: 1 },
@@ -376,6 +376,7 @@ export const SEAMLESS_OUTER_PROPS = [
   { type: 'stele', id: 'rst_1', x: 390, y: 1130, h: 86, tilt: -0.11 },
   { type: 'dead_tree', id: 'rtree_1', x: 260, y: 1180, h: 108, flip: 1 },
   { type: 'dead_tree', id: 'btree_river_scar', x: 1300, y: 1465, h: 142, flip: 1, bridgeHint: true },
+  { type: 'frost_stone', id: 'fstone_river', x: 785, y: 1185 },
 
   // --- 枯河暗渠 (0,2: x ∈ 80..1760, y ∈ 1780..2560) ---
   { type: 'campfire', id: 'camp_canal', restPointId: 'canal_camp', x: 398, y: 2132, lit: true, pulse: 0 },
@@ -398,6 +399,7 @@ export const SEAMLESS_OUTER_PROPS = [
   { type: 'pillar', id: 'cpil_2', x: 1245, y: 2292, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: -1 },
   { type: 'oil_jar', id: 'oil_c1', x: 1110, y: 2286, intact: true },
   { type: 'wine_jar', id: 'wine_c1', x: 520, y: 2230, intact: true, hasGourd: true },
+  { type: 'frost_stone', id: 'fstone_canal', x: 1685, y: 2045 },
 
   // --- 无灯水闸 (1,2: x ∈ 1760..3260, y ∈ 1780..2560) ---
   { type: 'canal_brazier', id: 'brz_b1', x: 2220, y: 2055, lit: true, pulse: 0 },
@@ -423,6 +425,8 @@ export const SEAMLESS_OUTER_PROPS = [
     ],
   },
   { type: 'cracked_rock', id: 'crock_east_pass', x: 3710, y: 570, hp: 2, maxHp: 2 },
+  { type: 'cover_wall', id: 'esec_wall_n', x1: 3706, x2: 3960, y: 524, h: 46 },
+  { type: 'cover_wall', id: 'esec_wall_s', x1: 3706, x2: 3960, y: 616, h: 46 },
   {
     type: 'lore_tablet', id: 'lore_east_pass_box', x: 3825, y: 570,
     factKey: 'obtained_liangzhou_pass',
@@ -468,6 +472,7 @@ export const SEAMLESS_OUTER_PROPS = [
   { type: 'drawbridge_lever', id: 'east_drawbridge_lever', x: 5630, y: 808, opened: false },
   {
     type: 'lore_tablet', id: 'lore_liangzhou_gate_seal', x: 6225, y: 505,
+    factKey: 'read_liangzhou_gate_seal',
     promptLabel: 'E · 读总坛门阙血书',
     title: '铁闸东门 · 凉州镇抚总坛前阙',
     lines: [
@@ -475,7 +480,7 @@ export const SEAMLESS_OUTER_PROPS = [
       '门柱刀痕斑驳：若不探索四方亦可单刀直闯总坛死战；若先启水闸淹其火药库、寻路引聚断驿故人，决战之势将大不相同。',
     ],
   },
-  { type: 'gate', id: 'iron_east_gate', x: 6145, y: 425 },
+  { type: 'gate', id: 'iron_east_gate', x: 6145, y: 425, label: '凉州总坛' },
   { type: 'pillar', id: 'ypil_1', x: 5450, y: 432, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: 1 },
   { type: 'pillar', id: 'ypil_2', x: 5865, y: 586, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: -1 },
   { type: 'oil_jar', id: 'oil_y1', x: 5650, y: 356, intact: true },
@@ -486,11 +491,27 @@ export const SEAMLESS_OUTER_PROPS = [
   { type: 'campfire', id: 'camp_citadel', restPointId: 'citadel_camp', x: 6425, y: 482, lit: true, pulse: 0 },
   { type: 'banner', id: 'flag_citadel_1', x: 6580, y: 395, height: 172, label: '玄' },
   { type: 'banner', id: 'flag_citadel_2', x: 7020, y: 385, height: 178, label: '墨' },
+  { type: 'banner', id: 'flag_citadel_3', x: 6580, y: 630, height: 168, label: '镇' },
+  { type: 'banner', id: 'flag_citadel_4', x: 7490, y: 392, height: 184, label: '坛' },
+  { type: 'canal_brazier', id: 'brz_z1', x: 6825, y: 368, lit: true, pulse: 0 },
+  { type: 'canal_brazier', id: 'brz_z2', x: 6825, y: 648, lit: true, pulse: 0 },
+  { type: 'canal_brazier', id: 'brz_z3', x: 7465, y: 374, lit: true, pulse: 0 },
+  { type: 'canal_brazier', id: 'brz_z4', x: 7465, y: 642, lit: true, pulse: 0 },
+  { type: 'stele', id: 'zst_1', x: 6725, y: 356, h: 132, tilt: -0.02 },
+  { type: 'stele', id: 'zst_2', x: 6725, y: 662, h: 132, tilt: 0.02 },
   { type: 'pillar', id: 'zpil_1', x: 6960, y: 425, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: 1 },
   { type: 'pillar', id: 'zpil_2', x: 7340, y: 590, hp: 2, maxHp: 2, shake: 0, collapseT: 0, collapseDir: -1 },
   { type: 'oil_jar', id: 'oil_z1', x: 7080, y: 362, intact: true },
   { type: 'oil_jar', id: 'oil_z2', x: 7080, y: 658, intact: true },
   { type: 'wine_jar', id: 'wine_z1', x: 6520, y: 568, intact: true, hasGourd: true },
+
+  // --- 走廊地标点缀（赋予南归吊桥通道与古河床东麓真实边塞视觉节奏，告别空白长廊） ---
+  { type: 'stele', id: 'cor_st_1', x: 2180, y: 1095, h: 92, tilt: -0.08 },
+  { type: 'dead_tree', id: 'cor_tr_1', x: 2440, y: 1215, h: 106, flip: 1 },
+  { type: 'stele', id: 'cor_st_2', x: 3420, y: 1082, h: 96, tilt: 0.06 },
+  { type: 'desert_rock', id: 'cor_rk_1', x: 4060, y: 1148, rx: 42, ry: 18, h: 28 },
+  { type: 'dead_tree', id: 'cor_tr_2', x: 4620, y: 1072, h: 112, flip: -1 },
+  { type: 'stele', id: 'cor_st_3', x: 5180, y: 1138, h: 98, tilt: -0.05 },
 ];
 
 /** 全无缝世界外延敌兵配置（含初始高低台站位 elevation！） */
@@ -645,7 +666,7 @@ export const SEAMLESS_OUTER_ENEMIES = [
   },
   // 焚粮荒营 & 铁闸关（严拓东营兵马，焚毁假粮现场！严拓倒下后残部全员收兵！）
   {
-    key: 'shield_e1', archetype: 'shieldman', faction: 'east', x: 4470, y: 502, elevation: 0,
+    key: 'shield_e1', archetype: 'shieldman', faction: 'east', x: 4470, y: 412, elevation: 0,
     name: '玄铁盾卫 · 镇营盾卒', shortName: '盾卒',
     story: {
       suspiciousLines: ['列盾！绝不能让外人看见焚粮营里的麻袋！', '大都督有令，靠近火油沟者杀无赦！'],
@@ -661,7 +682,7 @@ export const SEAMLESS_OUTER_ENEMIES = [
     },
   },
   {
-    key: 'shield_e2', archetype: 'shieldman', faction: 'east', x: 4860, y: 518, elevation: 0,
+    key: 'shield_e2', archetype: 'shieldman', faction: 'east', x: 4860, y: 404, elevation: 0,
     name: '玄铁盾卫 · 铁壁卒', shortName: '铁壁卒',
     story: {
       suspiciousLines: ['盾阵合拢！护住铁闸关门户！', '别让他把火雷抽回来炸碎盾牌！'],
@@ -909,334 +930,4 @@ export function clampToWalkableSectors(x, y, pad = 16) {
     }
   }
   return { x: bestX, y: bestY, clamped: true };
-}
-
-function computeMapProjection(viewW, viewH) {
-  const scrollW = Math.min(840, viewW - 36);
-  const scrollH = Math.min(596, viewH - 28);
-  const sx = Math.round((viewW - scrollW) * 0.5);
-  const sy = Math.round((viewH - scrollH) * 0.5);
-  const mapX1 = sx + 32, mapX2 = sx + scrollW - 32;
-  const mapY1 = sy + 84, mapY2 = sy + scrollH - 108;
-  const wb = SEAMLESS_WORLD_BOUNDS;
-  const scale = Math.min((mapX2 - mapX1) / (wb.x2 - wb.x1), (mapY2 - mapY1) / (wb.y2 - wb.y1));
-  const mapOffX = (mapX1 + mapX2) * 0.5 - ((wb.x1 + wb.x2) * 0.5) * scale;
-  const mapOffY = (mapY1 + mapY2) * 0.5 - ((wb.y1 + wb.y2) * 0.5) * scale;
-  return { scrollW, scrollH, sx, sy, mapX1, mapX2, mapY1, mapY2, scale, mapOffX, mapOffY };
-}
-
-/** 将舆图上的鼠标点击坐标反算为真实世界坐标（用于点击宣纸盖下/擦除自定义朱砂目印！） */
-export function screenPointToWorldOnMap(mx, my, viewW, viewH) {
-  const p = computeMapProjection(viewW, viewH);
-  if (mx >= p.sx + p.scrollW - 195 && mx <= p.sx + p.scrollW - 24 && my >= p.sy + 18 && my <= p.sy + 52) {
-    return { hitTabToggle: true };
-  }
-  if (mx < p.mapX1 || mx > p.mapX2 || my < p.mapY1 || my > p.mapY2) return null;
-  return {
-    wx: (mx - p.mapOffX) / p.scale,
-    wy: (my - p.mapOffY) / p.scale,
-  };
-}
-
-/**
- * 无缝连续大世界手绘生宣舆图 & 《江湖风闻 · 三才刀装录》双页长卷（按 Tab 展开/收起，按 Q 翻页）
- */
-export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
-  currentRegionId = DEFAULT_REGION_ID,
-  visitedRegions = new Set([DEFAULT_REGION_ID]),
-  hero = null,
-  bossDefeated = false,
-  timeLabel = '暮沙残阳',
-  learnedScars = [],
-  earnedSeals = [],
-  worldFacts = null,
-  heroBuild = null,
-  mapPage = 'map',
-  activeStampType = 'puzzle',
-} = {}) {
-  ctx.save();
-  ctx.fillStyle = 'rgba(18, 14, 10, 0.74)';
-  ctx.fillRect(0, 0, viewW, viewH);
-
-  const proj = computeMapProjection(viewW, viewH);
-  const { scrollW, scrollH, sx, sy, scale, mapOffX, mapOffY } = proj;
-
-  const parchment = ctx.createLinearGradient(sx, sy, sx + scrollW, sy + scrollH);
-  parchment.addColorStop(0, '#efe3c6');
-  parchment.addColorStop(0.55, '#e5d4b0');
-  parchment.addColorStop(1, '#d6c198');
-  ctx.fillStyle = parchment;
-  ctx.strokeStyle = '#3a2c1e';
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.roundRect(sx, sy, scrollW, scrollH, 8);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(58, 44, 30, 0.42)';
-  ctx.lineWidth = 1.0;
-  ctx.strokeRect(sx + 10, sy + 10, scrollW - 20, scrollH - 20);
-
-  // 右上翻页签按钮（点击或按 Q 在「疆域舆图」与「风闻·刀装」间翻页）
-  const tabBtnX = sx + scrollW - 190, tabBtnY = sy + 20;
-  ctx.fillStyle = 'rgba(156, 43, 34, 0.14)';
-  ctx.strokeStyle = '#8c281e';
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.roundRect(tabBtnX, tabBtnY, 162, 28, 5);
-  ctx.fill();
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 12px "Songti SC", serif';
-  ctx.fillStyle = '#7a1e16';
-  ctx.fillText(mapPage === 'map' ? 'Q · 翻阅《风闻·刀装》' : 'Q · 返回《疆域舆图》', tabBtnX + 81, tabBtnY + 18.5);
-
-  if (mapPage === 'rumors') {
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 20px "Songti SC", "STSong", serif';
-    ctx.fillStyle = '#201811';
-    ctx.fillText('江 湖 风 闻 录  ·  三 才 刀 装', sx + 28, sy + 42);
-
-    const bSt = heroBuild ? heroBuild.state : null;
-    ctx.font = '12.5px "Songti SC", serif';
-    ctx.fillStyle = '#5a3e28';
-    const soulTxt = bSt
-      ? `古剑魄 ×${bSt.swordSouls}  |  枯苇绒 ×${bSt.materials.reed_herb} · 霜髓晶 ×${bSt.materials.frost_grass} · 赤硝铁 ×${bSt.materials.iron_nitre}（篝火按 E 淬刃/煎茶/易铭）`
-      : '';
-    ctx.fillText(soulTxt, sx + 28, sy + 66);
-
-    // 三才刀装栏
-    if (bSt) {
-      let slotY = sy + 94;
-      ctx.font = 'bold 13.5px "Songti SC", serif';
-      ctx.fillStyle = '#7c2218';
-      ctx.fillText('【当前三才刀装】', sx + 28, slotY);
-      slotY += 22;
-      for (const [slotKey, slotLabel] of [['guard', '刀镡'], ['tassel', '刀穗'], ['clasp', '鞘扣']]) {
-        const eqId = bSt.equipped[slotKey];
-        const info = eqId ? HERO_INSCRIPTIONS[eqId] : null;
-        ctx.font = 'bold 12.5px "Songti SC", serif';
-        ctx.fillStyle = '#261b12';
-        ctx.fillText(`${slotLabel}：${info ? info.name : '未佩'}`, sx + 34, slotY);
-        ctx.font = '12px "Songti SC", serif';
-        ctx.fillStyle = 'rgba(54, 42, 30, 0.85)';
-        ctx.fillText(info ? `— ${info.shortDesc}` : '', sx + 148, slotY);
-        slotY += 22;
-      }
-    }
-
-    ctx.strokeStyle = 'rgba(66, 52, 38, 0.26)';
-    ctx.beginPath(); ctx.moveTo(sx + 26, sy + 190); ctx.lineTo(sx + scrollW - 26, sy + 190); ctx.stroke();
-
-    // 江湖风闻手札列表
-    ctx.font = 'bold 13.5px "Songti SC", serif';
-    ctx.fillStyle = '#7c2218';
-    ctx.fillText('【沿途所闻手札】', sx + 28, sy + 214);
-    const activeRumors = RUMOR_ENTRIES.filter((r) => worldFacts && r.check(worldFacts, visitedRegions));
-    let ry = sy + 240;
-    if (!activeRumors.length) {
-      ctx.font = '12.5px "Songti SC", serif';
-      ctx.fillStyle = 'rgba(68, 54, 40, 0.72)';
-      ctx.fillText('风沙初起，尚未听闻关外秘辛。不妨与废茶棚老马叙话，或留心戍卒碑铭。', sx + 34, ry);
-    } else {
-      for (const rm of activeRumors) {
-        if (ry > sy + scrollH - 52) break;
-        ctx.font = 'bold 12.5px "Songti SC", serif';
-        ctx.fillStyle = '#2c1d12';
-        ctx.fillText(`◆ ${rm.title}`, sx + 32, ry);
-        ctx.font = '12px "Songti SC", serif';
-        ctx.fillStyle = 'rgba(52, 40, 28, 0.86)';
-        ctx.fillText(rm.text, sx + 46, ry + 19);
-        ry += 44;
-      }
-    }
-
-    ctx.textAlign = 'center';
-    ctx.font = '11.5px "Songti SC", serif';
-    ctx.fillStyle = 'rgba(54, 42, 30, 0.74)';
-    ctx.fillText('按 Q 返回舆图 · 按 Tab / Esc 收卷', sx + scrollW * 0.5, sy + scrollH - 16);
-    ctx.restore();
-    return;
-  }
-
-  // 标题与当前所处地理分区
-  ctx.textAlign = 'left';
-  ctx.font = 'bold 20px "Songti SC", "STSong", serif';
-  ctx.fillStyle = '#201811';
-  ctx.fillText('赤 沙 无 缝 疆 域 舆 图', sx + 28, sy + 42);
-
-  ctx.font = '12px "Songti SC", "STSong", serif';
-  ctx.fillStyle = 'rgba(54, 42, 30, 0.82)';
-  const visitedCount = VALID_REGION_IDS.filter((id) => visitedRegions.has(id)).length;
-  const curDef = getRegionDef(currentRegionId);
-  const stampTypeObj = MAP_STAMP_TYPES.find((t) => t.id === activeStampType) || MAP_STAMP_TYPES[2];
-  ctx.fillText(`当前：${curDef.name} · ${timeLabel} · 已探 ${visitedCount}/${VALID_REGION_IDS.length} 域  |  目印[1战/2碑/3疑/4宝]：当前「${stampTypeObj.label}」（左键图面落印/消印）`, sx + 28, sy + 64);
-
-  const toM = (wx, wy) => ({ x: wx * scale + mapOffX, y: wy * scale + mapOffY });
-
-  // 1. 先绘制已解锁连通走廊
-  ctx.save();
-  for (const cor of WALKABLE_SECTORS.filter((s) => s.id.startsWith('cor_'))) {
-    const p1 = toM(cor.x1, cor.y1);
-    const p2 = toM(cor.x2, cor.y2);
-    ctx.fillStyle = 'rgba(128, 108, 82, 0.24)';
-    ctx.fillRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
-  }
-  ctx.restore();
-
-  // 2. 绘制各连续地理区域（按真实世界矩形无缝相接！）
-  for (const def of listRegionDefs()) {
-    const isVis = visitedRegions.has(def.id);
-    const b = def.bounds;
-    const p1 = toM(b.x1, b.y1);
-    const p2 = toM(b.x2, b.y2);
-    const w = p2.x - p1.x;
-    const h = p2.y - p1.y;
-    const isCur = def.id === currentRegionId;
-
-    ctx.save();
-    if (isVis) {
-      let fill = '#e5d4b2';
-      if (def.terrain === 'frost_cliff' || def.terrain === 'sword_tomb') fill = '#dde5eb';
-      else if (def.terrain === 'canal_tunnels' || def.terrain === 'canal_sanctum') fill = '#b8c4c8';
-      else if (def.terrain === 'burnt_camp' || def.terrain === 'iron_gate') fill = '#d8bfa8';
-      else if (def.terrain === 'south_riverbed') fill = '#d9d3c0';
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = isCur ? '#b52b20' : 'rgba(58, 45, 32, 0.58)';
-      ctx.lineWidth = isCur ? 2.2 : 1.1;
-      ctx.beginPath(); ctx.roundRect(p1.x + 1, p1.y + 1, w - 2, h - 2, 4); ctx.fill(); ctx.stroke();
-    } else {
-      ctx.fillStyle = 'rgba(130, 114, 92, 0.14)';
-      ctx.strokeStyle = 'rgba(84, 68, 52, 0.24)';
-      ctx.lineWidth = 0.9;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.roundRect(p1.x + 2, p1.y + 2, w - 4, h - 4, 4); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // 3. 绘制已探索区内的水脉、冰原、断崖线与高台轮廓
-  ctx.save();
-  for (const wz of SEAMLESS_WATER_ZONES) {
-    const p1 = toM(wz.x1, wz.y1), p2 = toM(wz.x2, wz.y2);
-    ctx.fillStyle = 'rgba(42, 84, 98, 0.34)';
-    ctx.fillRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
-  }
-  for (const ch of SEAMLESS_CHASMS) {
-    const p1 = toM(ch.x1, ch.y1), p2 = toM(ch.x2, ch.y2);
-    const bridged = Boolean(ch.bridgeFact && worldFacts && worldFacts.has(ch.bridgeFact));
-    ctx.fillStyle = bridged ? 'rgba(166, 128, 72, 0.72)' : 'rgba(22, 18, 16, 0.72)';
-    ctx.fillRect(p1.x, p1.y, Math.max(3, p2.x - p1.x), Math.max(3, p2.y - p1.y));
-  }
-  ctx.restore();
-
-  // 4. 绘制区域地名与篝火橙点
-  for (const def of listRegionDefs()) {
-    const isVis = visitedRegions.has(def.id);
-    const b = def.bounds;
-    const mid = toM((b.x1 + b.x2) * 0.5, (b.y1 + b.y2) * 0.5);
-    const isCur = def.id === currentRegionId;
-    ctx.save();
-    ctx.textAlign = 'center';
-    if (isVis) {
-      ctx.font = `bold ${isCur ? 12.5 : 11.5}px "Songti SC", "STSong", serif`;
-      ctx.fillStyle = isCur ? '#8a1e16' : '#241b13';
-      ctx.fillText(def.name, mid.x, mid.y + 4);
-      if (def.restPointIds && def.restPointIds.length) {
-        const pCorner = toM(b.x1 + 140, b.y1 + 130);
-        ctx.fillStyle = '#d4822a';
-        ctx.beginPath(); ctx.arc(pCorner.x, pCorner.y, 3.2, 0, Math.PI * 2); ctx.fill();
-      }
-      if (def.id === '0,0' && bossDefeated) {
-        const pB = toM(2415, 438);
-        ctx.fillStyle = '#c43222';
-        ctx.fillRect(pB.x - 5, pB.y - 5, 10, 10);
-      }
-    } else {
-      ctx.font = 'bold 13px "Songti SC", serif';
-      ctx.fillStyle = 'rgba(72, 58, 44, 0.45)';
-      ctx.fillText('？', mid.x, mid.y + 4);
-    }
-    ctx.restore();
-  }
-
-  // 5. 玩家手动盖下的朱砂目印（战/碑/疑/宝）+ 已勘破古刀冢金点 + 主角朱砂印！
-  if (heroBuild && heroBuild.state) {
-    for (const shId of heroBuild.state.solvedShrines) {
-      const shProp = SEAMLESS_OUTER_PROPS.find((p) => p.id === shId);
-      if (!shProp) continue;
-      const sp = toM(shProp.x, shProp.y);
-      ctx.fillStyle = '#c8962e';
-      ctx.beginPath(); ctx.arc(sp.x, sp.y, 3.2, 0, Math.PI * 2); ctx.fill();
-    }
-    for (const st of heroBuild.state.mapStamps) {
-      const mp = toM(st.x, st.y);
-      const tInfo = MAP_STAMP_TYPES.find((t) => t.id === st.typeId) || MAP_STAMP_TYPES[2];
-      ctx.save();
-      ctx.fillStyle = 'rgba(250, 242, 224, 0.90)';
-      ctx.strokeStyle = tInfo.color;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.roundRect(mp.x - 8, mp.y - 8, 16, 16, 3); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 10.5px "Songti SC", serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = tInfo.color;
-      ctx.fillText(tInfo.label, mp.x, mp.y + 4);
-      ctx.restore();
-    }
-  }
-
-  if (hero) {
-    const hp = toM(hero.x, hero.y);
-    ctx.save();
-    ctx.fillStyle = 'rgba(186, 36, 26, 0.28)';
-    ctx.beginPath(); ctx.arc(hp.x, hp.y, 7.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = INK.CINNABAR || '#c02b20';
-    ctx.beginPath(); ctx.arc(hp.x, hp.y, 3.8, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#fff3d6';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 6. 底部自绘行迹栏
-  const footerY = sy + scrollH - 82;
-  ctx.strokeStyle = 'rgba(66, 52, 38, 0.28)';
-  ctx.lineWidth = 1.0;
-  ctx.beginPath(); ctx.moveTo(sx + 26, footerY - 12); ctx.lineTo(sx + scrollW - 26, footerY - 12); ctx.stroke();
-
-  ctx.textAlign = 'left';
-  ctx.font = 'bold 12px "Songti SC", serif';
-  ctx.fillStyle = '#382a1d';
-  const scarText = learnedScars.length
-    ? `已悟残锋：${learnedScars.map((id) => (BLADE_SCARS[id] ? BLADE_SCARS[id].name : id)).join('  ·  ')}`
-    : '已悟残锋：尚未参悟（荒野古石间偶见深刀痕）';
-  ctx.fillText(scarText, sx + 28, footerY + 6);
-
-  if (earnedSeals.length) {
-    ctx.fillStyle = '#6c241b';
-    ctx.fillText('江湖行迹：', sx + 28, footerY + 30);
-    let stampX = sx + 96;
-    ctx.font = 'bold 11px "Songti SC", serif';
-    for (const s of earnedSeals) {
-      const tw = ctx.measureText(s.label).width + 12;
-      if (stampX + tw > sx + scrollW - 24) break;
-      ctx.fillStyle = 'rgba(176, 40, 30, 0.12)';
-      ctx.strokeStyle = 'rgba(176, 40, 30, 0.68)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.roundRect(stampX, footerY + 17, tw, 18, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#922018';
-      ctx.fillText(s.label, stampX + 6, footerY + 30);
-      stampX += tw + 8;
-    }
-  } else {
-    ctx.font = '12px "Songti SC", serif';
-    ctx.fillStyle = 'rgba(72, 58, 44, 0.72)';
-    ctx.fillText('江湖行迹：风沙初起，诸事未明', sx + 28, footerY + 30);
-  }
-
-  ctx.textAlign = 'center';
-  ctx.font = '11.5px "Songti SC", "STSong", serif';
-  ctx.fillStyle = 'rgba(54, 42, 30, 0.74)';
-  ctx.fillText('左键点击舆图：落印/消印 · 1~4切印章 · Q翻阅《风闻与刀装》 · Tab/Esc收卷', sx + scrollW * 0.5, sy + scrollH - 16);
-  ctx.restore();
 }

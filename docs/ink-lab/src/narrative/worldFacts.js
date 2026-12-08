@@ -2,6 +2,18 @@
 // 摒弃线性“打卡任务列表”，所有主副线推进、NPC 迁徙、招式演化与舆图落印均由客观发生的“世界事实”驱动。
 
 export const BLADE_SCARS = {
+  trial_heavy_cleave: {
+    id: 'trial_heavy_cleave',
+    regionId: '0,0',
+    name: '崩山重劈',
+    title: '断驿试锋石 · 崩山蓄势',
+    effectShort: '解锁长按 J 键「蓄力崩山斩」：破敌架刀防势并可震塌演武坪残柱',
+    lines: [
+      '石门内侧那方半截黑碑被一道沉重纵劈斩裂，裂口深不见底——你沉肩提刀，失落已久的重斩劲力瞬间回涌双臂。',
+      '【绝学初悟 · 崩山蓄力】：长按 J 键蓄满金鸣后松开，可斩出破防「崩山斩」；亦可诱敌撞碎演武坪石柱制造眩晕破绽！',
+      '（自石缝中拾得 1 块「玄铁碎锋」，回篝火可重锻横刀升阶。）',
+    ],
+  },
   skill_shatter_guard: {
     id: 'skill_shatter_guard',
     regionId: '3,0',
@@ -86,9 +98,11 @@ export const BLADE_SCAR_IDS = Object.keys(BLADE_SCARS);
 /** 舆图自绘行迹印：仅展示玩家亲身触发过的真实经历，绝不提前画空槽催促打卡 */
 export const WORLD_SEALS = [
   { fact: 'read_west_caravan', label: '西界残牍' },
+  { fact: 'read_cave_west_mural', label: '西崖炭画' },
   { fact: 'read_north_stele',  label: '北碑旧案' },
   { fact: 'intel_north_ambush', label: '玄墨密捕' },
   { fact: 'read_river_letter', label: '苇谷暗道' },
+  { fact: 'read_cave_well_names', label: '玄墨丙七' },
   { fact: 'read_east_order',   label: '东关封路' },
   { fact: 'obtained_liangzhou_pass', label: '凉州路引' },
   { fact: 'boss_spared',       label: '折印留锋' },
@@ -98,12 +112,15 @@ export const WORLD_SEALS = [
   { fact: 'boss_chiwei_defeated', label: '赤苇息影' },
   { fact: 'drained_canal_gate', label: '水闸暗通' },
   { fact: 'read_cliff_inscription', label: '剑冢旧铭' },
+  { fact: 'read_cave_frost_healing', label: '霜崖药窟' },
   { fact: 'intel_cliff_oath',       label: '断碑旧誓' },
   { fact: 'boss_shen_defeated', label: '霜崖问剑' },
   { fact: 'dropped_cliff_zipline', label: '悬索东连' },
   { fact: 'found_red_sand_sacks',  label: '赤沙假粮' },
+  { fact: 'found_real_granary_vault', label: '地窖真米' },
   { fact: 'boss_yantuo_defeated',  label: '铁闸既破' },
   { fact: 'dropped_east_drawbridge', label: '吊桥归环' },
+  { fact: 'read_liangzhou_gate_seal', label: '总坛门阙' },
   { fact: 'citadel_allies_rallied', label: '故人破阵' },
   { fact: 'boss_xiewujiu_defeated', label: '沉沙雪冤' },
   { fact: 'true_ending_unlocked',   label: '悬墨归心' },
@@ -146,7 +163,11 @@ export function createWorldFacts(initial = null) {
   }
 
   function hasTruthLead() {
-    return has('read_north_stele') || has('read_east_order') || has('read_west_caravan') || has('intel_north_ambush') || has('found_red_sand_sacks');
+    // 孤台本地闭环（悬赏榜 + 破山古庙值夜簿）或外域实质证据均可解锁裴骁留命
+    return (has('read_bounty') && has('read_temple_watchlog'))
+      || has('read_north_stele') || has('read_east_order') || has('intel_north_ambush')
+      || has('found_red_sand_sacks') || has('found_real_granary_vault')
+      || has('read_cave_west_mural') || has('read_cave_well_names');
   }
 
   function getLearnedScars() {
@@ -195,9 +216,9 @@ export function createWorldFacts(initial = null) {
 export function isTravelerPresent(npcId, facts) {
   if (!facts) return false;
   if (!facts.has('boss_defeated')) return false;
-  if (npcId === 'traveler_aqi') return facts.has('guard_raider_alive');
+  if (npcId === 'traveler_aqi') return facts.has('guard_raider_alive') && !facts.has('afterlight_host_raider');
   if (npcId === 'traveler_laochen') return facts.has('guard_spearman_alive') && !facts.has('laochen_departed');
-  if (npcId === 'traveler_xiaolin') return facts.has('guard_archer_alive');
+  if (npcId === 'traveler_xiaolin') return facts.has('guard_archer_alive') && !facts.has('afterlight_host_archer');
   return false;
 }
 

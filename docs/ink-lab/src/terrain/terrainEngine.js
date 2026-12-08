@@ -5,8 +5,8 @@
 // 3) 512×512 离屏分块水墨烘焙（按需延迟烘焙一次，每帧仅 drawImage，稳锁 144 FPS）
 // 4) SDF 距离场摆件防穿模校验（自动规避断崖、崖壁、高台边与河岸切坡错叠）
 
-import { drawCalligraphicRibbon, INK } from './brushEngine.js';
-import { SEAMLESS_PLATEAUS, SEAMLESS_STAIRS, WALKABLE_SECTORS } from './worldRegions.js';
+import { drawCalligraphicRibbon, INK } from '../render/brushEngine.js';
+import { SEAMLESS_PLATEAUS, SEAMLESS_STAIRS, SEAMLESS_WATER_ZONES, WALKABLE_SECTORS } from '../world/worldRegions.js';
 
 function teClamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 function teLerp(a, b, t) { return a + (b - a) * t; }
@@ -251,63 +251,100 @@ function traceContourPath(ctx, pts, closed) {
   }
 }
 
-function biomeStyleAtWorld(x, y) {
-  if (y < -740) return 'frost';
-  if (y > 1740) return 'canal';
-  if (x > 3940 && y >= 100 && y <= 1040) return 'burnt';
-  return 'sand';
+function teSmoothstep(edge0, edge1, x) {
+  const t = teClamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
 }
 
-function getBiomeCliffPalette(style) {
-  if (style === 'frost') {
-    return {
-      massBase: 'rgba(68, 84, 100, 0.50)',
-      ridgeRgb: '48, 62, 78',
-      mistRgb: '234, 242, 248',
-      wallTopRgb: '124, 142, 158',
-      wallMidRgb: '74, 90, 106',
-      wallBotRgb: '38, 48, 60',
-      inkRgb: '26, 34, 44',
-      crestRgb: '238, 246, 252',
-      screeRgb: '58, 72, 86',
-    };
-  }
-  if (style === 'canal') {
-    return {
-      massBase: 'rgba(18, 26, 33, 0.78)',
-      ridgeRgb: '12, 18, 24',
-      mistRgb: '108, 134, 148',
-      wallTopRgb: '48, 60, 68',
-      wallMidRgb: '28, 36, 44',
-      wallBotRgb: '14, 20, 26',
-      inkRgb: '10, 14, 18',
-      crestRgb: '116, 136, 148',
-      screeRgb: '24, 34, 40',
-    };
-  }
-  if (style === 'burnt') {
-    return {
-      massBase: 'rgba(54, 36, 28, 0.60)',
-      ridgeRgb: '38, 24, 18',
-      mistRgb: '198, 152, 114',
-      wallTopRgb: '98, 72, 56',
-      wallMidRgb: '64, 46, 35',
-      wallBotRgb: '30, 20, 16',
-      inkRgb: '22, 14, 10',
-      crestRgb: '192, 152, 116',
-      screeRgb: '46, 32, 24',
-    };
-  }
+function teSmin(a, b, k = 52) {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+}
+
+const CLIFF_PALETTE_NUMS = {
+  sand: {
+    mass: [164, 146, 118],
+    ridge: [94, 78, 58],
+    mist: [228, 214, 186],
+    wallTop: [148, 124, 96],
+    wallMid: [96, 78, 58],
+    wallBot: [52, 41, 30],
+    ink: [34, 25, 18],
+    crest: [242, 228, 200],
+    scree: [76, 62, 46],
+  },
+  frost: {
+    mass: [152, 168, 182],
+    ridge: [74, 92, 110],
+    mist: [228, 238, 246],
+    wallTop: [132, 150, 168],
+    wallMid: [82, 98, 116],
+    wallBot: [44, 56, 70],
+    ink: [28, 38, 48],
+    crest: [242, 248, 254],
+    scree: [66, 80, 96],
+  },
+  canal: {
+    mass: [58, 72, 82],
+    ridge: [26, 36, 44],
+    mist: [112, 136, 148],
+    wallTop: [62, 76, 86],
+    wallMid: [36, 46, 56],
+    wallBot: [18, 25, 32],
+    ink: [12, 18, 24],
+    crest: [134, 154, 166],
+    scree: [32, 42, 50],
+  },
+  burnt: {
+    mass: [114, 88, 70],
+    ridge: [62, 42, 32],
+    mist: [198, 156, 120],
+    wallTop: [108, 80, 62],
+    wallMid: [68, 48, 36],
+    wallBot: [34, 22, 16],
+    ink: [22, 14, 10],
+    crest: [204, 164, 126],
+    scree: [54, 38, 28],
+  },
+};
+
+function mixRgb3(a, b, t) {
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
+  ];
+}
+
+function rgbStr(c) { return `${c[0]}, ${c[1]}, ${c[2]}`; }
+
+/** 全境平滑过渡地貌山崖色板（300px 羽化混色，彻底消灭生硬的直线色块切缝！） */
+function sampleBlendedCliffPalette(x, y) {
+  const nWarp = (teFbm2D(x * 0.004, y * 0.004) - 0.5) * 90;
+  const wFrost = teSmoothstep(-560, -900, y + nWarp);
+  const wCanal = teSmoothstep(1480, 1860, y + nWarp);
+  const wBurnt = teSmoothstep(3740, 4120, x + nWarp)
+    * teSmoothstep(1080, 920, y) * teSmoothstep(20, 170, y);
+
+  const pick = (key) => {
+    let c = CLIFF_PALETTE_NUMS.sand[key];
+    if (wFrost > 0.005) c = mixRgb3(c, CLIFF_PALETTE_NUMS.frost[key], wFrost);
+    if (wCanal > 0.005) c = mixRgb3(c, CLIFF_PALETTE_NUMS.canal[key], wCanal);
+    if (wBurnt > 0.005) c = mixRgb3(c, CLIFF_PALETTE_NUMS.burnt[key], wBurnt);
+    return c;
+  };
+  const mass = pick('mass');
   return {
-    massBase: 'rgba(78, 62, 46, 0.46)',
-    ridgeRgb: '56, 44, 32',
-    mistRgb: '238, 224, 196',
-    wallTopRgb: '138, 115, 88',
-    wallMidRgb: '88, 71, 53',
-    wallBotRgb: '44, 34, 25',
-    inkRgb: '30, 22, 16',
-    crestRgb: '238, 222, 192',
-    screeRgb: '68, 54, 40',
+    massBase: `rgb(${rgbStr(mass)})`,
+    massRgb: rgbStr(mass),
+    ridgeRgb: rgbStr(pick('ridge')),
+    mistRgb: rgbStr(pick('mist')),
+    wallTopRgb: rgbStr(pick('wallTop')),
+    wallMidRgb: rgbStr(pick('wallMid')),
+    wallBotRgb: rgbStr(pick('wallBot')),
+    inkRgb: rgbStr(pick('ink')),
+    crestRgb: rgbStr(pick('crest')),
+    screeRgb: rgbStr(pick('scree')),
   };
 }
 
@@ -321,8 +358,51 @@ export function walkableBoundarySdf(x, y, pad = 16) {
   return d;
 }
 
-// === 第 1 幕「赤沙断驿」规则构造核心参数 ===
+/** 有机圆润峡谷视觉山崖 SDF（平滑合并走廊拐角 + 自然岩缘起伏，彻底告别 90° 乐高直角！） */
+function visualCliffSdf(x, y) {
+  let d = 1e9;
+  for (const s of WALKABLE_SECTORS) {
+    // 视觉崖壁比碰撞框略微宽敞 10px 并带 32px 圆角，确保有机岩缘永远不会挡住玩家脚步
+    const bd = boxSdf(x, y, s.x1 + 6, s.y1 + 6, s.x2 - 6, s.y2 - 6, 32);
+    d = d > 1e8 ? bd : teSmin(d, bd, 54);
+  }
+  const canyonWave = (teFbm2D(x * 0.0085 + 2.3, y * 0.0085 - 1.9) - 0.5) * 24;
+  return d + canyonWave;
+}
+
+// === 第 1 幕与全境 12 域规则构造核心参数 ===
 export const ACT1_TERRAIN_BOUNDS = { x1: -256, y1: -128, x2: 2816, y2: 1152 };
+export const WORLD_TERRAIN_BOUNDS = { x1: -1536, y1: -1920, x2: 7936, y2: 2816 };
+
+// 外域 11 区与 4 条走廊古道网络（自然蜿蜒 S 弯 + 断续踏石，彻底告别笔直灰胶带！）
+const OUTER_WORLD_ROADS = [
+  // 西风沙口古道 (-1,0 -> 0,0)
+  { style: 'sand', halfW: 22, ruts: true, pts: [{ x: -1320, y: 505 }, { x: -940, y: 532 }, { x: -520, y: 484 }, { x: -180, y: 506 }] },
+  // 北荒残碑林石道 (0,-1 -> 0,-2)
+  { style: 'stone', halfW: 20, ruts: false, pts: [{ x: 528, y: -90 }, { x: 655, y: -265 }, { x: 760, y: -460 }, { x: 718, y: -610 }, { x: 742, y: -740 }] },
+  // 霜骨绝壁 -> 绝壁剑冢雪道 (0,-2 -> 1,-2)
+  { style: 'frost', halfW: 22, ruts: false, pts: [{ x: 260, y: -1235 }, { x: 680, y: -1258 }, { x: 1160, y: -1225 }, { x: 1580, y: -1248 }, { x: 2150, y: -1228 }, { x: 2600, y: -1235 }] },
+  // 东关古烽道 -> 焚粮荒营 -> 铁闸关 -> 凉州总坛 东西主官道
+  { style: 'sand', halfW: 24, ruts: true, pts: [{ x: 2680, y: 506 }, { x: 3180, y: 522 }, { x: 3680, y: 492 }, { x: 4220, y: 516 }, { x: 4820, y: 496 }, { x: 5360, y: 508 }, { x: 5980, y: 504 }, { x: 6580, y: 505 }, { x: 7340, y: 505 }] },
+  // 走廊：干涸古河床 -> 东关南麓
+  { style: 'sand', halfW: 18, ruts: false, pts: [{ x: 1620, y: 1185 }, { x: 2060, y: 1142 }, { x: 2540, y: 1118 }, { x: 2740, y: 920 }] },
+  // 走廊：绝壁剑冢悬索峡谷 -> 东关北口（自然山径微弯，告别死板直线！）
+  { style: 'frost', halfW: 16, ruts: false, pts: [{ x: 2755, y: -740 }, { x: 2728, y: -530 }, { x: 2782, y: -320 }, { x: 2742, y: -105 }, { x: 2765, y: 140 }] },
+  // 走廊：无灯水闸排水暗道 -> 东关南口
+  { style: 'canal', halfW: 16, ruts: false, pts: [{ x: 2820, y: 1780 }, { x: 2796, y: 1560 }, { x: 2844, y: 1340 }, { x: 2812, y: 1120 }, { x: 2820, y: 940 }] },
+  // 走廊：铁闸吊桥南归通道
+  { style: 'burnt', halfW: 18, ruts: true, pts: [{ x: 5630, y: 940 }, { x: 5630, y: 1106 }, { x: 4680, y: 1118 }, { x: 3680, y: 1102 }, { x: 2840, y: 1110 }] },
+];
+
+// 干涸古河床 (0,1) 蜿蜒主河槽中心线
+const SOUTH_RIVERBED_CHANNEL = [
+  { x: 468, y: 1020, halfW: 66 },
+  { x: 640, y: 1190, halfW: 78 },
+  { x: 920, y: 1295, halfW: 86 },
+  { x: 1210, y: 1375, halfW: 74 },
+  { x: 1490, y: 1480, halfW: 68 },
+  { x: 1580, y: 1660, halfW: 60 },
+];
 
 const ACT1_RIVER_CENTERLINE = [
   { x: 650, y: 634, halfW: 32 },
@@ -424,7 +504,9 @@ export function sampleAct1Surface(x, y) {
 /** 创建全境无缝山崖轮廓 + 第 1 幕规则构造与离屏 512×512 水墨烘焙引擎 */
 export function createAct1TerrainEngine() {
   const CHUNK_SIZE = 512;
+  const CHUNK_PAD = 8;
   const chunkCache = new Map();
+  const cliffChunkCache = new Map();
 
   // 1. 提取第 1 幕「下沉干涸河床」Marching Squares 连续有机轮廓
   const riverContours = extractMarchingContours(360, 580, 17, 24, 24, (x, y) => -act1RiverbedSdf(x, y))
@@ -441,17 +523,16 @@ export function createAct1TerrainEngine() {
     pts: smoothContour(ch.pts, ch.closed, { passes: 2, wobble: 3.5, resampleMin: 10 }),
   }));
 
-  // 3. 提取全境 12 域无缝外围山崖 Marching Squares 连续闭合轮廓（彻底取代旧 26 条独立线段 + 拐角方石补丁！）
-  // 步长 32px，覆盖全部 12 域外包络，生成耗时 < 5ms，全图零拐角接缝！
-  const WORLD_CLIFF_BOX = { x1: -1472, y1: -1792, x2: 7808, y2: 2688 };
-  const cliffCell = 32;
+  // 3. 提取全境 12 域有机峡谷外围山崖 Marching Squares 连续闭合轮廓（采用平滑圆角+岩缘噪声 SDF，彻底消除 90° 方框拐角！）
+  const WORLD_CLIFF_BOX = { x1: -1536, y1: -1856, x2: 7872, y2: 2752 };
+  const cliffCell = 28;
   const cliffCols = Math.ceil((WORLD_CLIFF_BOX.x2 - WORLD_CLIFF_BOX.x1) / cliffCell);
   const cliffRows = Math.ceil((WORLD_CLIFF_BOX.y2 - WORLD_CLIFF_BOX.y1) / cliffCell);
   const globalCliffContours = extractMarchingContours(
     WORLD_CLIFF_BOX.x1, WORLD_CLIFF_BOX.y1, cliffCols, cliffRows, cliffCell,
-    (x, y) => walkableBoundarySdf(x, y, 16) - 4,
+    (x, y) => visualCliffSdf(x, y),
   ).map((ch) => {
-    const pts = smoothContour(ch.pts, ch.closed, { passes: 2, wobble: 5.5, resampleMin: 16 });
+    const pts = smoothContour(ch.pts, ch.closed, { passes: 2, wobble: 8.5, resampleMin: 14 });
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const p of pts) {
       if (p.x < minX) minX = p.x;
@@ -459,7 +540,32 @@ export function createAct1TerrainEngine() {
       if (p.y < minY) minY = p.y;
       if (p.y > maxY) maxY = p.y;
     }
-    return { closed: ch.closed, pts, minX, maxX, minY, maxY };
+    // 预计算每个山崖轮廓顶点的法线、顶脊点与崖脚投影点（烘焙进 512×512 块时零重复分配！）
+    const n = pts.length;
+    const vNormals = new Array(n);
+    const ridgeTops = new Array(n);
+    const aoSkirt = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i - 1 + n) % n];
+      const nxt = pts[(i + 1) % n];
+      const dx = (!ch.closed && i === 0) ? (nxt.x - pts[i].x)
+        : (!ch.closed && i === n - 1) ? (pts[i].x - prev.x)
+        : (nxt.x - prev.x);
+      const dy = (!ch.closed && i === 0) ? (nxt.y - pts[i].y)
+        : (!ch.closed && i === n - 1) ? (pts[i].y - prev.y)
+        : (nxt.y - prev.y);
+      const len = Math.hypot(dx, dy) || 1;
+      const outNx = -dy / len;
+      const outNy = dx / len;
+      vNormals[i] = { nx: outNx, ny: outNy };
+      const wave = (teFbm2D(pts[i].x * 0.011, pts[i].y * 0.011) - 0.5) * 16;
+      const upLift = teClamp(outNy * 56 + Math.abs(outNx) * 16, 4, 66) + wave * teClamp(outNy + 0.3, 0, 1);
+      const inPushX = -outNx * 44;
+      const inPushY = outNy < -0.2 ? (-outNy * 28) : (-upLift);
+      ridgeTops[i] = { x: pts[i].x + inPushX, y: pts[i].y + inPushY };
+      aoSkirt[i] = { x: pts[i].x + outNx * 34, y: pts[i].y + outNy * 32 };
+    }
+    return { closed: ch.closed, pts, vNormals, ridgeTops, aoSkirt, minX, maxX, minY, maxY };
   });
 
   // =========================================================================
@@ -721,18 +827,10 @@ export function createAct1TerrainEngine() {
     ctx.restore();
   }
 
-  /** 离屏烘焙单个 512×512 第 1 幕水墨地形块（仅烘焙一次，后续每帧极速 drawImage！） */
-  function bakeAct1Chunk(cxIdx, cyIdx) {
-    const x0 = cxIdx * CHUNK_SIZE;
-    const y0 = cyIdx * CHUNK_SIZE;
-    const canvas = document.createElement('canvas');
-    canvas.width = CHUNK_SIZE;
-    canvas.height = CHUNK_SIZE;
-    const ctx = canvas.getContext('2d');
-    const cRect = { x1: x0, y1: y0, x2: x0 + CHUNK_SIZE, y2: y0 + CHUNK_SIZE };
-
-    ctx.save();
-    ctx.translate(-x0, -y0);
+  /** 离屏烘焙第 1 幕水墨地形内容（供 bakeWorldChunk 在重叠第 1 幕区域时调用） */
+  function renderAct1ChunkContent(ctx, cRect) {
+    const x0 = cRect.x1;
+    const y0 = cRect.y1;
 
     // 1. 立体沙丘柔和起伏明暗（按 32px 格点仅在 'sand' 表面渲染温润迎风亮坡与背风淡影！）
     const dStep = 36;
@@ -925,18 +1023,387 @@ export function createAct1TerrainEngine() {
 
     // 8. 规则构造立体弓手高台与石阶（Marching Squares 连续砂岩台体 + 3/4 斧劈皴崖壁！）
     renderArcherMesaAndStairs(ctx, cRect);
+  }
+
+  /** 判断某点是否位于外域浅水区内（供暗渠残石板烘焙避让） */
+  function isInsideOuterWater(x, y) {
+    for (const wz of SEAMLESS_WATER_ZONES) {
+      if (x >= wz.x1 && x <= wz.x2 && y >= wz.y1 && y <= wz.y2) return true;
+    }
+    return false;
+  }
+
+  /** 离屏烘焙外域 11 区与 4 条走廊水墨地表特征（古道车辙、古河槽、暗渠残石板、剑冢/铁闸/总坛演武石环！） */
+  function renderOuterWorldChunk(ctx, cRect) {
+    const x0 = cRect.x1, y0 = cRect.y1;
+    const inAct1 = (x, y) =>
+      x >= ACT1_TERRAIN_BOUNDS.x1 && x <= ACT1_TERRAIN_BOUNDS.x2
+      && y >= ACT1_TERRAIN_BOUNDS.y1 && y <= ACT1_TERRAIN_BOUNDS.y2;
+
+    // 1. 全境立体地形起伏光影 + 水墨等高线山脊坡纹（让雪原、西沙口、北碑林、焚粮营都有真实起伏地貌而非空白纸面！）
+    const dStep = 40;
+    const dx0 = Math.floor((x0 - 48) / dStep) * dStep;
+    const dy0 = Math.floor((y0 - 48) / dStep) * dStep;
+    for (let gy = dy0; gy <= cRect.y2 + 48; gy += dStep) {
+      for (let gx = dx0; gx <= cRect.x2 + 48; gx += dStep) {
+        if (inAct1(gx, gy) || visualCliffSdf(gx, gy) > 8) continue;
+        if (gy > 1700) continue; // 暗渠由交错残石板表现
+        const n0 = teFbm2D(gx * 0.0032, gy * 0.0044);
+        const n1 = teFbm2D((gx + 24) * 0.0032, (gy + 18) * 0.0044);
+        const slope = n1 - n0;
+        const wFrost = teSmoothstep(-580, -880, gy);
+        const wBurnt = teSmoothstep(3760, 4120, gx) * teSmoothstep(1040, 900, gy) * teSmoothstep(40, 180, gy);
+
+        // 1a) 地貌坡面立体明暗（迎风亮坡 + 背阴淡墨坡）
+        if (Math.abs(slope) >= 0.010) {
+          const r = 56;
+          const g = ctx.createRadialGradient(gx, gy, 5, gx, gy, r);
+          if (slope > 0) {
+            const rgb = wFrost > 0.5 ? '252, 255, 255' : wBurnt > 0.5 ? '194, 146, 108' : '255, 248, 228';
+            g.addColorStop(0, `rgba(${rgb}, ${Math.min(wFrost > 0.5 ? 0.28 : 0.19, slope * 1.85).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${rgb}, 0)`);
+          } else {
+            const rgb = wFrost > 0.5 ? '106, 134, 162' : wBurnt > 0.5 ? '38, 22, 16' : '102, 80, 54';
+            g.addColorStop(0, `rgba(${rgb}, ${Math.min(wFrost > 0.5 ? 0.22 : 0.17, -slope * 1.65).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${rgb}, 0)`);
+          }
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.ellipse(gx, gy, r * 1.15, r * 0.62, -0.22, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 1b) 细腻中国山水坡阶等高线笔触（h≈0.38 / 0.58 / 0.72 处落淡墨坡脊，赋予空旷地形清晰层次感！）
+        const contourBand = Math.min(Math.abs(n0 - 0.38), Math.abs(n0 - 0.56), Math.abs(n0 - 0.70));
+        if (contourBand < 0.018 && teHash(gx * 0.07 + gy * 0.11) > 0.42) {
+          const ang = Math.atan2(slope, 0.045) * 0.35 - 0.12;
+          const len = 26 + teHash(gx * 0.13 - gy * 0.09) * 28;
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(ang);
+          ctx.strokeStyle = wFrost > 0.5
+            ? 'rgba(110, 138, 164, 0.24)'
+            : wBurnt > 0.5
+              ? 'rgba(48, 30, 22, 0.24)'
+              : 'rgba(104, 82, 56, 0.19)';
+          ctx.lineWidth = 1.35;
+          ctx.beginPath();
+          ctx.moveTo(-len * 0.5, 0);
+          ctx.quadraticCurveTo(0, -6, len * 0.5, 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 1.5 地貌过渡柔和羽化色带（沙地 <-> 霜雪 / 沙地 <-> 焦土，消除一切水平/垂直生硬切线！）
+    if (cRect.y1 <= -560 && cRect.y2 >= -940) {
+      const fg = ctx.createLinearGradient(0, -560, 0, -920);
+      fg.addColorStop(0, 'rgba(218, 232, 244, 0)');
+      fg.addColorStop(0.55, 'rgba(214, 228, 240, 0.18)');
+      fg.addColorStop(1, 'rgba(210, 226, 240, 0.32)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(cRect.x1, Math.max(cRect.y1, -940), cRect.x2 - cRect.x1, Math.min(cRect.y2, -560) - Math.max(cRect.y1, -940));
+    }
+    if (cRect.x1 <= 4160 && cRect.x2 >= 3760 && cRect.y1 <= 1040 && cRect.y2 >= 80) {
+      const bg = ctx.createLinearGradient(3760, 0, 4160, 0);
+      bg.addColorStop(0, 'rgba(72, 46, 32, 0)');
+      bg.addColorStop(0.55, 'rgba(66, 42, 30, 0.14)');
+      bg.addColorStop(1, 'rgba(58, 36, 26, 0.24)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(Math.max(cRect.x1, 3760), Math.max(cRect.y1, 80), Math.min(cRect.x2, 4160) - Math.max(cRect.x1, 3760), Math.min(cRect.y2, 1040) - Math.max(cRect.y1, 80));
+    }
+
+    // 2. 外域风蚀笔纹 / 霜崖风雪纹（离屏固化，不再每帧调用 drawCalligraphicRibbon 重算！）
+    const rStart = Math.floor((y0 - 200) / 146) - 1;
+    const rEnd = Math.ceil((y0 + CHUNK_SIZE + 200) / 146) + 1;
+    const xStart = Math.floor((x0 - 260) / 305) * 305;
+    const xEnd = x0 + CHUNK_SIZE + 260;
+    for (let row = rStart; row <= rEnd; row++) {
+      const baseY = 155 + row * 146;
+      if (baseY > 1650) continue;
+      for (let x = xStart; x < xEnd; x += 305) {
+        const yOff = Math.sin(x * 0.006 + row * 1.7) * 26;
+        const p0 = { x, y: baseY + yOff };
+        const p1 = { x: x + 118, y: baseY + yOff - 14 + Math.cos(x * 0.009 + row) * 11 };
+        const p2 = { x: x + 238, y: baseY + yOff + 7 };
+        if (inAct1(p1.x, p1.y) || walkableBoundarySdf(p1.x, p1.y, 16) > 2 || isInsideOuterWater(p1.x, p1.y)) continue;
+        const isFrost = p1.y < -740;
+        const isBurnt = p1.x >= 3960 && p1.y >= 100 && p1.y <= 980;
+        const fill = isFrost ? 'rgba(134, 158, 182, 0.16)' : isBurnt ? 'rgba(42, 26, 20, 0.16)' : 'rgba(92, 74, 54, 0.13)';
+        drawCalligraphicRibbon(ctx, [p0, p1, p2], { wStart: 0.6, wMid: 2.2, wEnd: 0.5, fillStyle: fill, wobble: 0.24 });
+      }
+    }
+
+    // 3. 外域风化碎石与干笔沙晕（离屏固化，消除每帧散石绘制）
+    const mStep = 176;
+    const mx0 = Math.floor((x0 - 120) / mStep) * mStep;
+    const my0 = Math.floor((y0 - 120) / mStep) * mStep;
+    for (let gy = my0; gy <= y0 + CHUNK_SIZE + 120; gy += mStep) {
+      for (let gx = mx0; gx <= x0 + CHUNK_SIZE + 120; gx += mStep) {
+        const h1 = teHash(gx * 0.031 + gy * 0.057);
+        const h2 = teHash(gx * 0.073 - gy * 0.041);
+        const px = gx + (h1 - 0.5) * 130;
+        const py = gy + (h2 - 0.5) * 124;
+        if (py > 1680 || inAct1(px, py) || walkableBoundarySdf(px, py, 16) > 2 || isInsideOuterWater(px, py)) continue;
+        const isFrost = py < -740;
+        const isBurnt = px >= 3960 && py >= 100 && py <= 980;
+        if (h1 > 0.56) {
+          ctx.fillStyle = isFrost ? 'rgba(92, 108, 124, 0.32)' : isBurnt ? 'rgba(46, 32, 26, 0.34)' : 'rgba(84, 68, 50, 0.30)';
+          const r = 2.0 + h2 * 3.0;
+          ctx.beginPath(); ctx.ellipse(px, py, r * 1.3, r * 0.62, h2 * 1.4, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(px + 9, py + 3, r * 0.85, r * 0.45, -h1, 0, Math.PI * 2); ctx.fill();
+        } else if (h2 > 0.72) {
+          ctx.fillStyle = isFrost ? 'rgba(156, 178, 198, 0.11)' : isBurnt ? 'rgba(56, 36, 26, 0.10)' : 'rgba(116, 94, 68, 0.075)';
+          ctx.beginPath(); ctx.ellipse(px, py, 28 + h1 * 22, 8 + h2 * 6, (h1 - 0.5) * 0.4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // 4. 南境暗渠交错风化残青石板（从 worldStage 每帧重算迁入离屏烘焙！）
+    if (cRect.y2 >= 1700 && cRect.y1 <= 2580 && cRect.x2 >= 60 && cRect.x1 <= 3300) {
+      const rowH = 74, colW = 114;
+      const r0 = Math.max(Math.floor(1730 / rowH), Math.floor((cRect.y1 - 60) / rowH));
+      const r1 = Math.min(Math.ceil(2550 / rowH), Math.ceil((cRect.y2 + 60) / rowH));
+      const c0 = Math.max(Math.floor(80 / colW), Math.floor((cRect.x1 - 80) / colW));
+      const c1 = Math.min(Math.ceil(3260 / colW), Math.ceil((cRect.x2 + 80) / colW));
+      for (let r = r0; r <= r1; r++) {
+        const sy = r * rowH;
+        const enterFade = teClamp((sy - 1715) / 195, 0, 1);
+        if (enterFade <= 0.04) continue;
+        const rowShift = (r & 1) ? colW * 0.5 : 0;
+        for (let c = c0; c <= c1; c++) {
+          const sx = c * colW + rowShift;
+          const h = teHash(c * 13.7 + r * 29.3);
+          if (h < 0.42) continue;
+          const cx = sx + colW * 0.5, cy = sy + rowH * 0.5;
+          if (walkableBoundarySdf(cx, cy, 16) > 0 || isInsideOuterWater(cx, cy)) continue;
+          const sw = 72 + (h - 0.42) * 34;
+          const sh = 42 + teHash(c * 7.1 - r * 19.1) * 16;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate((teHash(c * 5.3 + r * 11.7) - 0.5) * 0.08);
+          ctx.fillStyle = `rgba(38, 52, 60, ${(0.11 * enterFade).toFixed(3)})`;
+          ctx.strokeStyle = `rgba(22, 32, 40, ${(0.22 * enterFade).toFixed(3)})`;
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.moveTo(-sw * 0.48, -sh * 0.44);
+          ctx.lineTo(sw * 0.46, -sh * 0.50);
+          ctx.lineTo(sw * 0.50, sh * 0.44);
+          ctx.lineTo(-sw * 0.45, sh * 0.48);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = `rgba(176, 198, 210, ${(0.14 * enterFade).toFixed(3)})`;
+          ctx.beginPath(); ctx.moveTo(-sw * 0.36, -sh * 0.34); ctx.lineTo(sw * 0.32, -sh * 0.34); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 5. 全境古道网络与双道车辙（连通外域 11 区与 4 条走廊！）
+    for (const rd of OUTER_WORLD_ROADS) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of rd.pts) {
+        if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+      }
+      if (cRect.x2 < minX - 60 || cRect.x1 > maxX + 60 || cRect.y2 < minY - 60 || cRect.y1 > maxY + 60) continue;
+      const roadFill = rd.style === 'frost'
+        ? 'rgba(138, 158, 178, 0.16)'
+        : rd.style === 'canal'
+          ? 'rgba(42, 58, 68, 0.18)'
+          : rd.style === 'burnt'
+            ? 'rgba(64, 44, 34, 0.18)'
+            : 'rgba(116, 92, 66, 0.13)';
+      drawCalligraphicRibbon(ctx, rd.pts, { wStart: rd.halfW * 0.8, wMid: rd.halfW * 1.15, wEnd: rd.halfW * 0.8, fillStyle: roadFill, wobble: 0.24 });
+      if (rd.ruts) {
+        const rutColor = rd.style === 'burnt' ? 'rgba(44, 28, 22, 0.22)' : 'rgba(84, 64, 46, 0.18)';
+        for (const dy of [-9, 9]) {
+          drawCalligraphicRibbon(ctx, rd.pts.map((p) => ({ x: p.x, y: p.y + dy })), {
+            wStart: 1.0, wMid: 2.0, wEnd: 0.9, fillStyle: rutColor, wobble: 0.15,
+          });
+        }
+      }
+    }
+
+    // 6. 干涸古河床 (0,1) 蜿蜒主河槽 + 龟裂淤沙 + 岸坡干纹（补齐古河床地貌特征！）
+    if (cRect.x2 >= 360 && cRect.x1 <= 1700 && cRect.y2 >= 980 && cRect.y1 <= 1740) {
+      drawCalligraphicRibbon(ctx, SOUTH_RIVERBED_CHANNEL, {
+        wStart: 56, wMid: 78, wEnd: 54, fillStyle: 'rgba(104, 96, 78, 0.22)', wobble: 0.30,
+      });
+      drawCalligraphicRibbon(ctx, SOUTH_RIVERBED_CHANNEL, {
+        wStart: 32, wMid: 46, wEnd: 30, fillStyle: 'rgba(72, 64, 52, 0.16)', wobble: 0.26,
+      });
+      // 河床干裂纹与河卵石
+      ctx.strokeStyle = 'rgba(56, 48, 38, 0.24)';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < SOUTH_RIVERBED_CHANNEL.length - 1; i++) {
+        const a = SOUTH_RIVERBED_CHANNEL[i], b = SOUTH_RIVERBED_CHANNEL[i + 1];
+        for (let k = 0; k < 5; k++) {
+          const u = (k + 0.5) / 5;
+          const cx = teLerp(a.x, b.x, u) + (teHash(i * 11 + k * 7) - 0.5) * 44;
+          const cy = teLerp(a.y, b.y, u) + (teHash(i * 17 + k * 13) - 0.5) * 32;
+          ctx.beginPath();
+          ctx.moveTo(cx - 12, cy - 3); ctx.lineTo(cx, cy + 4); ctx.lineTo(cx + 14, cy - 2);
+          ctx.moveTo(cx, cy + 4); ctx.lineTo(cx + 3, cy + 12);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 7. 北荒残碑林 (0,-1) 石碑古坛青石铺地
+    if (cRect.x2 >= 500 && cRect.x1 <= 1040 && cRect.y2 >= -640 && cRect.y1 <= -320) {
+      const ng = ctx.createRadialGradient(770, -472, 24, 770, -472, 245);
+      ng.addColorStop(0, 'rgba(92, 82, 68, 0.18)');
+      ng.addColorStop(1, 'rgba(92, 82, 68, 0)');
+      ctx.fillStyle = ng;
+      ctx.beginPath(); ctx.ellipse(770, -472, 250, 130, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(66, 56, 44, 0.20)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(770, -472, 215, 108, 0, 0.2, 2.9); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(770, -472, 215, 108, 0, 3.3, 6.0); ctx.stroke();
+    }
+
+    // 8. 绝壁剑冢 (1,-2) 沈孤鸿霜雪演武石环 + 辐射剑痕
+    if (cRect.x2 >= 2200 && cRect.x1 <= 3000 && cRect.y2 >= -1460 && cRect.y1 <= -1000) {
+      const scx = 2600, scy = -1235;
+      const sg = ctx.createRadialGradient(scx, scy, 30, scx, scy, 315);
+      sg.addColorStop(0, 'rgba(130, 152, 174, 0.18)');
+      sg.addColorStop(1, 'rgba(130, 152, 174, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.ellipse(scx, scy, 320, 170, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(72, 90, 108, 0.30)';
+      ctx.lineWidth = 2.4;
+      for (const [a0, a1] of [[0.12, 1.38], [1.66, 2.96], [3.24, 4.54], [4.80, 6.10]]) {
+        ctx.beginPath(); ctx.ellipse(scx, scy, 288, 152, 0, a0, a1); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(84, 106, 126, 0.22)';
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2 + 0.35;
+        ctx.beginPath();
+        ctx.moveTo(scx + Math.cos(ang) * 90, scy + Math.sin(ang) * 48);
+        ctx.lineTo(scx + Math.cos(ang) * 230, scy + Math.sin(ang) * 122);
+        ctx.stroke();
+      }
+    }
+
+    // 9. 铁闸关 (3,0) 严拓焦土堡垒石坪 + 玄铁演武石环
+    if (cRect.x2 >= 5320 && cRect.x1 <= 6120 && cRect.y2 >= 310 && cRect.y1 <= 710) {
+      const ycx = 5720, ycy = 505;
+      const yg = ctx.createRadialGradient(ycx, ycy, 36, ycx, ycy, 300);
+      yg.addColorStop(0, 'rgba(64, 44, 34, 0.22)');
+      yg.addColorStop(1, 'rgba(64, 44, 34, 0)');
+      ctx.fillStyle = yg;
+      ctx.beginPath(); ctx.ellipse(ycx, ycy, 305, 160, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(46, 30, 22, 0.34)';
+      ctx.lineWidth = 2.6;
+      for (const [a0, a1] of [[0.18, 1.42], [1.68, 2.95], [3.25, 4.52], [4.78, 6.04]]) {
+        ctx.beginPath(); ctx.ellipse(ycx, ycy, 272, 142, 0, a0, a1); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(186, 118, 56, 0.20)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(ycx, ycy, 198, 102, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // 10. 凉州镇抚总坛 (4,0) 谢无咎终局仪仗大道 + 官阶石坪 + 血月玄墨大坛！
+    if (cRect.x2 >= 6340 && cRect.x1 <= 7660 && cRect.y2 >= 180 && cRect.y1 <= 840) {
+      // 东西中轴青黑官阶御道石板
+      for (let sx = 6420; sx <= 7480; sx += 92) {
+        if (sx + 92 < cRect.x1 || sx - 92 > cRect.x2) continue;
+        for (const sy of [442, 505, 568]) {
+          ctx.fillStyle = 'rgba(38, 30, 34, 0.22)';
+          ctx.strokeStyle = 'rgba(20, 16, 18, 0.32)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.roundRect(sx - 38, sy - 22, 76, 44, 2);
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = 'rgba(198, 164, 118, 0.14)';
+          ctx.beginPath(); ctx.moveTo(sx - 32, sy - 16); ctx.lineTo(sx + 30, sy - 16); ctx.stroke();
+        }
+      }
+      // 西侧三级登坛仪仗石阶 (x ≈ 6840..6895)
+      if (cRect.x2 >= 6820 && cRect.x1 <= 6920) {
+        for (let st = 0; st < 3; st++) {
+          const sx = 6842 + st * 18;
+          ctx.fillStyle = `rgba(48, 36, 38, ${(0.28 + st * 0.06).toFixed(2)})`;
+          ctx.strokeStyle = 'rgba(214, 168, 86, 0.30)';
+          ctx.lineWidth = 1.3;
+          ctx.fillRect(sx, 336, 14, 338);
+          ctx.strokeRect(sx, 336, 14, 338);
+        }
+      }
+      // 终局玄墨总坛双重大石环阵 (cx=7210, cy=505)
+      const zcx = 7210, zcy = 505;
+      const zg = ctx.createRadialGradient(zcx, zcy, 40, zcx, zcy, 335);
+      zg.addColorStop(0, 'rgba(84, 28, 26, 0.22)');
+      zg.addColorStop(0.65, 'rgba(34, 24, 28, 0.16)');
+      zg.addColorStop(1, 'rgba(34, 24, 28, 0)');
+      ctx.fillStyle = zg;
+      ctx.beginPath(); ctx.ellipse(zcx, zcy, 340, 180, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.strokeStyle = 'rgba(196, 146, 68, 0.36)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(zcx, zcy, 302, 158, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(166, 44, 36, 0.34)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(zcx, zcy, 224, 116, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(218, 174, 96, 0.26)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(zcx, zcy, 124, 64, 0, 0, Math.PI * 2); ctx.stroke();
+
+      // 八方玄墨坛柱基座石钉
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2;
+        const bx = zcx + Math.cos(ang) * 302;
+        const by = zcy + Math.sin(ang) * 158;
+        ctx.fillStyle = 'rgba(34, 24, 26, 0.52)';
+        ctx.strokeStyle = 'rgba(210, 162, 82, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(bx, by, 14, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+
+  /** 离屏烘焙单个 512×512 全境水墨地形块（带 8px 溢出出血边，彻底根除缩放时的 1px 白色接缝！） */
+  function bakeWorldChunk(cxIdx, cyIdx) {
+    const x0 = cxIdx * CHUNK_SIZE;
+    const y0 = cyIdx * CHUNK_SIZE;
+    const canvas = document.createElement('canvas');
+    canvas.width = CHUNK_SIZE + CHUNK_PAD * 2;
+    canvas.height = CHUNK_SIZE + CHUNK_PAD * 2;
+    const ctx = canvas.getContext('2d');
+    const cRect = {
+      x1: x0 - CHUNK_PAD,
+      y1: y0 - CHUNK_PAD,
+      x2: x0 + CHUNK_SIZE + CHUNK_PAD,
+      y2: y0 + CHUNK_SIZE + CHUNK_PAD,
+    };
+
+    ctx.save();
+    ctx.translate(-x0 + CHUNK_PAD, -y0 + CHUNK_PAD);
+
+    const overlapsAct1 = !(cRect.x2 < ACT1_TERRAIN_BOUNDS.x1 || cRect.x1 > ACT1_TERRAIN_BOUNDS.x2
+      || cRect.y2 < ACT1_TERRAIN_BOUNDS.y1 || cRect.y1 > ACT1_TERRAIN_BOUNDS.y2);
+    const fullyInsideAct1 = cRect.x1 >= ACT1_TERRAIN_BOUNDS.x1 && cRect.x2 <= ACT1_TERRAIN_BOUNDS.x2
+      && cRect.y1 >= ACT1_TERRAIN_BOUNDS.y1 && cRect.y2 <= ACT1_TERRAIN_BOUNDS.y2;
+
+    if (overlapsAct1) {
+      renderAct1ChunkContent(ctx, cRect);
+    }
+    if (!fullyInsideAct1) {
+      renderOuterWorldChunk(ctx, cRect);
+    }
 
     ctx.restore();
     return { x: x0, y: y0, canvas };
   }
 
-  /** 绘制第 1 幕视口内所有已烘焙的 512×512 离屏水墨地形块 */
+  /** 绘制全境 12 域视口内所有已烘焙的 512×512 离屏水墨地形块（源图裁剪出血边，零白线接缝！） */
   function drawAct1BakedTerrain(ctx, viewRect, silhouetteOnly = false) {
     if (silhouetteOnly) return;
-    const vx1 = viewRect ? Math.max(ACT1_TERRAIN_BOUNDS.x1, viewRect.x1 - 32) : ACT1_TERRAIN_BOUNDS.x1;
-    const vx2 = viewRect ? Math.min(ACT1_TERRAIN_BOUNDS.x2, viewRect.x2 + 32) : ACT1_TERRAIN_BOUNDS.x2;
-    const vy1 = viewRect ? Math.max(ACT1_TERRAIN_BOUNDS.y1, viewRect.y1 - 32) : ACT1_TERRAIN_BOUNDS.y1;
-    const vy2 = viewRect ? Math.min(ACT1_TERRAIN_BOUNDS.y2, viewRect.y2 + 32) : ACT1_TERRAIN_BOUNDS.y2;
+    const vx1 = viewRect ? Math.max(WORLD_TERRAIN_BOUNDS.x1, viewRect.x1 - 32) : WORLD_TERRAIN_BOUNDS.x1;
+    const vx2 = viewRect ? Math.min(WORLD_TERRAIN_BOUNDS.x2, viewRect.x2 + 32) : WORLD_TERRAIN_BOUNDS.x2;
+    const vy1 = viewRect ? Math.max(WORLD_TERRAIN_BOUNDS.y1, viewRect.y1 - 32) : WORLD_TERRAIN_BOUNDS.y1;
+    const vy2 = viewRect ? Math.min(WORLD_TERRAIN_BOUNDS.y2, viewRect.y2 + 32) : WORLD_TERRAIN_BOUNDS.y2;
     if (vx2 <= vx1 || vy2 <= vy1) return;
 
     const cStart = Math.floor(vx1 / CHUNK_SIZE);
@@ -949,110 +1416,123 @@ export function createAct1TerrainEngine() {
         const key = `${c},${r}`;
         let chunk = chunkCache.get(key);
         if (!chunk) {
-          chunk = bakeAct1Chunk(c, r);
+          chunk = bakeWorldChunk(c, r);
           chunkCache.set(key, chunk);
         }
-        ctx.drawImage(chunk.canvas, chunk.x, chunk.y);
+        ctx.drawImage(
+          chunk.canvas,
+          CHUNK_PAD - 0.5, CHUNK_PAD - 0.5, CHUNK_SIZE + 1, CHUNK_SIZE + 1,
+          chunk.x - 0.5, chunk.y - 0.5, CHUNK_SIZE + 1, CHUNK_SIZE + 1,
+        );
       }
     }
   }
 
-  /**
-   * 规则构造全境无缝 Marching Squares 外围水墨山崖层（彻底取代独立四向线段与拐角补丁！）
-   * - 任意凸角/凹角（如西口 (96, 136)、北碑口 (1564, 136)）均为单条连续圆润等高线，零错叠、零拼缝！
-   */
-  function drawSeamlessGlobalCliffs(ctx, outerMasses, viewRect, silhouetteOnly = false) {
+  /** 追踪全境不可通行外围山体连续掩码（Jordan evenodd：外框减可走峡谷+保留走廊间山岛，彻底消灭矩形山体拼接！） */
+  function traceMountainExteriorPath(ctx) {
+    ctx.beginPath();
+    ctx.rect(WORLD_CLIFF_BOX.x1 - 240, WORLD_CLIFF_BOX.y1 - 240, (WORLD_CLIFF_BOX.x2 - WORLD_CLIFF_BOX.x1) + 480, (WORLD_CLIFF_BOX.y2 - WORLD_CLIFF_BOX.y1) + 480);
+    for (const contour of globalCliffContours) {
+      if (!contour.closed || contour.pts.length < 3) continue;
+      const pts = contour.pts;
+      const n = pts.length;
+      ctx.moveTo((pts[n - 1].x + pts[0].x) * 0.5, (pts[n - 1].y + pts[0].y) * 0.5);
+      for (let i = 0; i < n; i++) {
+        const a = pts[i], b = pts[(i + 1) % n];
+        ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+      }
+      ctx.closePath();
+    }
+  }
+
+  /** 内部实际渲染全境无缝 Marching Squares 外围山崖到指定 ctx（平滑地貌混色 + 层叠水墨群山 + 无矩形接缝！） */
+  function renderGlobalCliffsInto(ctx, outerMasses, clipRect, silhouetteOnly = false) {
     const rectInView = (x1, y1, x2, y2, m = 220) =>
-      (!viewRect || (x2 >= viewRect.x1 - m && x1 <= viewRect.x2 + m && y2 >= viewRect.y1 - m && y1 <= viewRect.y2 + m));
+      (!clipRect || (x2 >= clipRect.x1 - m && x1 <= clipRect.x2 + m && y2 >= clipRect.y1 - m && y1 <= clipRect.y2 + m));
+    const bx1 = clipRect ? clipRect.x1 - 24 : WORLD_CLIFF_BOX.x1;
+    const by1 = clipRect ? clipRect.y1 - 24 : WORLD_CLIFF_BOX.y1;
+    const bx2 = clipRect ? clipRect.x2 + 24 : WORLD_CLIFF_BOX.x2;
+    const by2 = clipRect ? clipRect.y2 + 24 : WORLD_CLIFF_BOX.y2;
 
     ctx.save();
 
-    // 1. 外围不可通行山体远山叠嶂（透生宣温润底晕 + 固定格点连绵远山）
-    for (const m of outerMasses) {
-      if (!rectInView(m.x1, m.y1, m.x2, m.y2, 120)) continue;
-      const pal = getBiomeCliffPalette(m.style);
-      const cx1 = viewRect ? Math.max(m.x1, viewRect.x1 - 160) : m.x1;
-      const cy1 = viewRect ? Math.max(m.y1, viewRect.y1 - 160) : m.y1;
-      const cx2 = viewRect ? Math.min(m.x2, viewRect.x2 + 160) : m.x2;
-      const cy2 = viewRect ? Math.min(m.y2, viewRect.y2 + 160) : m.y2;
-      if (cx2 <= cx1 || cy2 <= cy1) continue;
+    // 1. 全境连续有机外围山体（按平滑 evenodd 峡谷掩码裁切，再以垂直+水平平滑渐变填充，彻底消灭矩形拼块与水平色带硬切！）
+    ctx.save();
+    traceMountainExteriorPath(ctx);
+    ctx.clip('evenodd');
 
-      ctx.fillStyle = silhouetteOnly ? INK.CHAR : pal.massBase;
-      ctx.fillRect(cx1 - 2, cy1 - 2, cx2 - cx1 + 4, cy2 - cy1 + 4);
+    if (silhouetteOnly) {
+      ctx.fillStyle = INK.CHAR;
+      ctx.fillRect(bx1, by1, bx2 - bx1, by2 - by1);
+    } else {
+      // 平滑逐段渐变铺底（将 512px 块切分为 4×4 柔和过渡带，确保跨雪崖/暗渠/焦土界线丝滑无接缝！）
+      const midX = (bx1 + bx2) * 0.5;
+      const topPal = sampleBlendedCliffPalette(midX, by1);
+      const midPal = sampleBlendedCliffPalette(midX, (by1 + by2) * 0.5);
+      const botPal = sampleBlendedCliffPalette(midX, by2);
+      const baseG = ctx.createLinearGradient(0, by1, 0, by2);
+      baseG.addColorStop(0, topPal.massBase);
+      baseG.addColorStop(0.5, midPal.massBase);
+      baseG.addColorStop(1, botPal.massBase);
+      ctx.fillStyle = baseG;
+      ctx.fillRect(bx1, by1, bx2 - bx1, by2 - by1);
 
-      if (!silhouetteOnly) {
-        ctx.save();
-        ctx.beginPath(); ctx.rect(cx1 - 2, cy1 - 2, cx2 - cx1 + 4, cy2 - cy1 + 4); ctx.clip();
-        const rowStep = 128, colStep = 112;
-        const rStart = Math.floor((cy1 - 90) / rowStep);
-        const rEnd = Math.ceil((cy2 + 120) / rowStep);
-        const cStart = Math.floor((cx1 - 120) / colStep);
-        const cEnd = Math.ceil((cx2 + 120) / colStep);
-        for (let r = rStart; r <= rEnd; r++) {
-          const baseY = r * rowStep;
-          const pts = [];
-          for (let c = cStart; c <= cEnd; c++) {
-            const px = c * colStep + (r & 1 ? 56 : 0);
-            const h1 = Math.sin(px * 0.0052 + r * 2.13) * 28;
-            const h2 = (teHash(c * 7.31 + r * 19.7) - 0.5) * 32;
-            pts.push({ x: px, y: baseY + h1 + h2 });
-          }
-          if (pts.length < 2) continue;
-          const ridgeAlpha = 0.26 + ((Math.abs(r) % 3) * 0.06);
-          const mg = ctx.createLinearGradient(0, baseY - 46, 0, baseY + rowStep * 0.92);
-          mg.addColorStop(0, `rgba(${pal.ridgeRgb}, ${ridgeAlpha.toFixed(2)})`);
-          mg.addColorStop(0.52, `rgba(${pal.ridgeRgb}, ${(ridgeAlpha * 0.34).toFixed(2)})`);
-          mg.addColorStop(1, `rgba(${pal.mistRgb}, 0.14)`);
-          ctx.fillStyle = mg;
-          traceContourPath(ctx, pts, false);
-          ctx.lineTo(pts[pts.length - 1].x, baseY + rowStep + 24);
-          ctx.lineTo(pts[0].x, baseY + rowStep + 24);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = `rgba(${pal.inkRgb}, 0.22)`;
-          ctx.lineWidth = 1.3;
-          traceContourPath(ctx, pts, false);
-          ctx.stroke();
+      // 东西向焦土平滑混色叠层（x: 3740..4120）
+      if (bx2 >= 3740 && bx1 <= 4200) {
+        const leftP = sampleBlendedCliffPalette(bx1, (by1 + by2) * 0.5);
+        const rightP = sampleBlendedCliffPalette(bx2, (by1 + by2) * 0.5);
+        if (leftP.massBase !== rightP.massBase) {
+          const hg = ctx.createLinearGradient(bx1, 0, bx2, 0);
+          hg.addColorStop(0, leftP.massBase);
+          hg.addColorStop(1, rightP.massBase);
+          ctx.fillStyle = hg;
+          ctx.fillRect(bx1, by1, bx2 - bx1, by2 - by1);
         }
-        ctx.restore();
+      }
+
+      // 层叠水墨远山叠嶂与山间云岚（完全自然起伏，无矩形裁切硬线！）
+      const rowStep = 118, colStep = 98;
+      const rStart = Math.floor((by1 - 96) / rowStep);
+      const rEnd = Math.ceil((by2 + 128) / rowStep);
+      const cStart = Math.floor((bx1 - 128) / colStep);
+      const cEnd = Math.ceil((bx2 + 128) / colStep);
+      for (let r = rStart; r <= rEnd; r++) {
+        const baseY = r * rowStep;
+        const pts = [];
+        for (let c = cStart; c <= cEnd; c++) {
+          const px = c * colStep + (r & 1 ? 49 : 0);
+          const h1 = Math.sin(px * 0.0056 + r * 2.13) * 32;
+          const h2 = (teHash(c * 7.31 + r * 19.7) - 0.5) * 38;
+          pts.push({ x: px, y: baseY + h1 + h2 });
+        }
+        if (pts.length < 2) continue;
+        const pal = sampleBlendedCliffPalette(midX, baseY);
+        const ridgeAlpha = 0.28 + ((Math.abs(r) % 3) * 0.07);
+        const mg = ctx.createLinearGradient(0, baseY - 52, 0, baseY + rowStep * 0.96);
+        mg.addColorStop(0, `rgba(${pal.ridgeRgb}, ${ridgeAlpha.toFixed(2)})`);
+        mg.addColorStop(0.55, `rgba(${pal.ridgeRgb}, ${(ridgeAlpha * 0.36).toFixed(2)})`);
+        mg.addColorStop(1, `rgba(${pal.mistRgb}, 0.16)`);
+        ctx.fillStyle = mg;
+        traceContourPath(ctx, pts, false);
+        ctx.lineTo(pts[pts.length - 1].x, baseY + rowStep + 28);
+        ctx.lineTo(pts[0].x, baseY + rowStep + 28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${pal.inkRgb}, 0.24)`;
+        ctx.lineWidth = 1.4;
+        traceContourPath(ctx, pts, false);
+        ctx.stroke();
       }
     }
+    ctx.restore();
 
-    // 2. Marching Squares 连续闭合山崖轮廓自动 3/4 挤出（每条段按局部法线平滑插值崖高，拐角浑然一体！）
+    // 2. Marching Squares 连续有机峡谷山崖自动 3/4 挤出（平滑混色 + 错落岩块皴纹，告别机械斑马条纹！）
     for (const contour of globalCliffContours) {
-      if (!rectInView(contour.minX, contour.minY, contour.maxX, contour.maxY, 220)) continue;
-      const pts = contour.pts;
+      if (!rectInView(contour.minX, contour.minY, contour.maxX, contour.maxY, 160)) continue;
+      const { pts, vNormals, ridgeTops, aoSkirt } = contour;
       const n = pts.length;
       if (n < 2) continue;
       const segN = contour.closed ? n : n - 1;
-
-      // 预计算每个顶点的外法线（指向可通行区域）与挤出顶脊点
-      const vNormals = new Array(n);
-      const ridgeTops = new Array(n);
-      const aoSkirt = new Array(n);
-      for (let i = 0; i < n; i++) {
-        const prev = pts[(i - 1 + n) % n];
-        const nxt = pts[(i + 1) % n];
-        const dx = (!contour.closed && i === 0) ? (nxt.x - pts[i].x)
-          : (!contour.closed && i === n - 1) ? (pts[i].x - prev.x)
-          : (nxt.x - prev.x);
-        const dy = (!contour.closed && i === 0) ? (nxt.y - pts[i].y)
-          : (!contour.closed && i === n - 1) ? (pts[i].y - prev.y)
-          : (nxt.y - prev.y);
-        const len = Math.hypot(dx, dy) || 1;
-        // 右侧外法线 (-dy/len, dx/len) 指向可通行区；-nx, -ny 指向山体内部！
-        const outNx = -dy / len;
-        const outNy = dx / len;
-        vNormals[i] = { nx: outNx, ny: outNy };
-
-        const wave = (teFbm2D(pts[i].x * 0.011, pts[i].y * 0.011) - 0.5) * 16;
-        // 3/4 连续山崖高度场：朝南立面 (outNy > 0) 向上立起 62px，东西侧崖向山内收进 46px + 向上微抬 18px，拐角无缝连续！
-        const upLift = teClamp(outNy * 56 + Math.abs(outNx) * 16, 4, 66) + wave * teClamp(outNy + 0.3, 0, 1);
-        const inPushX = -outNx * 44;
-        const inPushY = outNy < -0.2 ? (-outNy * 28) : (-upLift);
-        ridgeTops[i] = { x: pts[i].x + inPushX, y: pts[i].y + inPushY };
-        aoSkirt[i] = { x: pts[i].x + outNx * 34, y: pts[i].y + outNy * 32 };
-      }
 
       // 2a) 崖脚柔和落地墨影带
       if (!silhouetteOnly) {
@@ -1061,9 +1541,9 @@ export function createAct1TerrainEngine() {
           if (!rectInView(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y), 140)) continue;
           const sa = aoSkirt[i], sb = aoSkirt[(i + 1) % n];
           const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
-          const pal = getBiomeCliffPalette(biomeStyleAtWorld(mx, my));
+          const pal = sampleBlendedCliffPalette(mx, my);
           const shG = ctx.createLinearGradient(mx, my, (sa.x + sb.x) * 0.5, (sa.y + sb.y) * 0.5);
-          shG.addColorStop(0, `rgba(${pal.inkRgb}, 0.30)`);
+          shG.addColorStop(0, `rgba(${pal.inkRgb}, 0.28)`);
           shG.addColorStop(0.55, `rgba(${pal.wallMidRgb}, 0.10)`);
           shG.addColorStop(1, `rgba(${pal.wallMidRgb}, 0)`);
           ctx.fillStyle = shG;
@@ -1075,30 +1555,29 @@ export function createAct1TerrainEngine() {
         }
       }
 
-      // 2b) 连续 3/4 崖壁本体（逐段平滑着色，拐角无缝衔接，自动带斧劈皴与受光顶脊！）
+      // 2b) 连续 3/4 崖壁本体（逐段平滑地貌混色 + 错落水墨斧劈石块与崖脚滚石）
       for (let i = 0; i < segN; i++) {
         const a = pts[i], b = pts[(i + 1) % n];
         if (!rectInView(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y), 160)) continue;
         const ta = ridgeTops[i], tb = ridgeTops[(i + 1) % n];
         const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
         const tmx = (ta.x + tb.x) * 0.5, tmy = (ta.y + tb.y) * 0.5;
-        const pal = getBiomeCliffPalette(biomeStyleAtWorld(mx, my));
-        const hv = teHash(Math.round(mx * 0.25) * 1.37 + Math.round(my * 0.25) * 2.19);
+        const pal = sampleBlendedCliffPalette(mx, my);
+        const hv = teHash(Math.round(mx * 0.22) * 1.37 + Math.round(my * 0.22) * 2.19);
         const ny = (vNormals[i].ny + vNormals[(i + 1) % n].ny) * 0.5;
 
         const wg = ctx.createLinearGradient(tmx, tmy, mx, my);
         if (silhouetteOnly) {
           wg.addColorStop(0, INK.CHAR); wg.addColorStop(1, INK.CHAR);
         } else if (ny < -0.25) {
-          // 南侧外缘悬崖：从碰撞线向南羽化入山体
           wg.addColorStop(0, `rgba(${pal.ridgeRgb}, 0)`);
-          wg.addColorStop(0.55, `rgba(${pal.wallBotRgb}, 0.58)`);
+          wg.addColorStop(0.55, `rgba(${pal.wallBotRgb}, 0.56)`);
           wg.addColorStop(1, `rgba(${pal.wallMidRgb}, 0.88)`);
         } else {
-          wg.addColorStop(0, `rgba(${pal.ridgeRgb}, 0.08)`);
-          wg.addColorStop(0.24, `rgba(${pal.wallTopRgb}, 0.82)`);
-          wg.addColorStop(0.72, `rgba(${pal.wallMidRgb}, 0.92)`);
-          wg.addColorStop(1, `rgba(${pal.wallBotRgb}, 0.90)`);
+          wg.addColorStop(0, `rgba(${pal.ridgeRgb}, 0.14)`);
+          wg.addColorStop(0.26, `rgba(${pal.wallTopRgb}, 0.88)`);
+          wg.addColorStop(0.74, `rgba(${pal.wallMidRgb}, 0.94)`);
+          wg.addColorStop(1, `rgba(${pal.wallBotRgb}, 0.92)`);
         }
         ctx.fillStyle = wg;
         ctx.beginPath();
@@ -1110,41 +1589,99 @@ export function createAct1TerrainEngine() {
         ctx.fill();
 
         if (!silhouetteOnly) {
-          // 交替阴面水墨岩块 + 斧劈皴斜向岩纹
-          if (hv > 0.46) {
-            ctx.fillStyle = `rgba(${pal.inkRgb}, ${(0.08 + (hv - 0.46) * 0.26).toFixed(3)})`;
+          // 错落自然岩面明暗与疏密相间的斧劈皴（非机械等距横纹！）
+          if (hv > 0.52) {
+            ctx.fillStyle = `rgba(${pal.inkRgb}, ${(0.07 + (hv - 0.52) * 0.26).toFixed(3)})`;
             ctx.fill();
           }
-          ctx.strokeStyle = `rgba(${pal.inkRgb}, ${(0.18 + hv * 0.20).toFixed(2)})`;
-          ctx.lineWidth = 1.05 + hv * 0.7;
-          ctx.beginPath();
-          ctx.moveTo(ta.x + (tb.x - ta.x) * 0.35, ta.y + (tb.y - ta.y) * 0.35);
-          ctx.lineTo(a.x + (b.x - a.x) * 0.45, a.y + (b.y - a.y) * 0.45);
-          ctx.stroke();
+          if (hv > 0.34) {
+            ctx.strokeStyle = `rgba(${pal.inkRgb}, ${(0.16 + hv * 0.22).toFixed(2)})`;
+            ctx.lineWidth = 0.95 + hv * 0.85;
+            const u0 = 0.18 + hv * 0.45;
+            const u1 = teClamp(u0 + (hv - 0.5) * 0.35, 0.1, 0.9);
+            ctx.beginPath();
+            ctx.moveTo(ta.x + (tb.x - ta.x) * u0, ta.y + (tb.y - ta.y) * u0);
+            ctx.lineTo(a.x + (b.x - a.x) * u1, a.y + (b.y - a.y) * u1);
+            ctx.stroke();
+          }
 
           // 顶脊受光笔意 + 崖脚断续焦墨线
-          ctx.strokeStyle = `rgba(${pal.crestRgb}, 0.30)`;
+          ctx.strokeStyle = `rgba(${pal.crestRgb}, 0.32)`;
           ctx.lineWidth = 1.8;
           ctx.beginPath(); ctx.moveTo(ta.x, ta.y); ctx.lineTo(tb.x, tb.y); ctx.stroke();
 
-          ctx.strokeStyle = `rgba(${pal.inkRgb}, ${(0.46 + hv * 0.30).toFixed(2)})`;
-          ctx.lineWidth = 1.2 + hv * 1.1;
+          ctx.strokeStyle = `rgba(${pal.inkRgb}, ${(0.44 + hv * 0.28).toFixed(2)})`;
+          ctx.lineWidth = 1.15 + hv * 1.0;
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
 
-          // 崖脚散落碎石（沿外法线自然落于沙地）
-          if (hv > 0.62 && ny >= -0.15) {
+          // 崖脚散落天然滚石与坡脚灌木（打破边界生硬感！）
+          if (hv > 0.64 && ny >= -0.15) {
             const outN = vNormals[i];
-            const sx = mx + outN.nx * (9 + (hv - 0.62) * 32);
-            const sy = my + outN.ny * (9 + (hv - 0.62) * 28);
-            const sr = 3.0 + (hv - 0.6) * 10;
-            ctx.fillStyle = `rgba(${pal.screeRgb}, 0.50)`;
-            ctx.beginPath(); ctx.ellipse(sx, sy, sr, sr * 0.48, (hv - 0.5) * 0.8, 0, Math.PI * 2); ctx.fill();
+            const sx = mx + outN.nx * (10 + (hv - 0.64) * 34);
+            const sy = my + outN.ny * (10 + (hv - 0.64) * 30);
+            const sr = 3.4 + (hv - 0.62) * 12;
+            ctx.fillStyle = `rgba(${pal.screeRgb}, 0.52)`;
+            ctx.beginPath(); ctx.ellipse(sx, sy, sr, sr * 0.50, (hv - 0.5) * 0.8, 0, Math.PI * 2); ctx.fill();
           }
         }
       }
     }
 
     ctx.restore();
+  }
+
+  /** 离屏烘焙单个 512×512 外围山崖块（带 8px 出血边，彻底消除白线接缝并固化所有渐变！） */
+  function bakeCliffChunk(cxIdx, cyIdx, outerMasses) {
+    const x0 = cxIdx * CHUNK_SIZE;
+    const y0 = cyIdx * CHUNK_SIZE;
+    const canvas = document.createElement('canvas');
+    canvas.width = CHUNK_SIZE + CHUNK_PAD * 2;
+    canvas.height = CHUNK_SIZE + CHUNK_PAD * 2;
+    const ctx = canvas.getContext('2d');
+    const cRect = {
+      x1: x0 - CHUNK_PAD,
+      y1: y0 - CHUNK_PAD,
+      x2: x0 + CHUNK_SIZE + CHUNK_PAD,
+      y2: y0 + CHUNK_SIZE + CHUNK_PAD,
+    };
+    ctx.save();
+    ctx.translate(-x0 + CHUNK_PAD, -y0 + CHUNK_PAD);
+    renderGlobalCliffsInto(ctx, outerMasses, cRect, false);
+    ctx.restore();
+    return { x: x0, y: y0, canvas };
+  }
+
+  /**
+   * 全境无缝 Marching Squares 外围水墨山崖层（带 8px 出血边裁剪，每帧仅 drawImage，零白线接缝！）
+   */
+  function drawSeamlessGlobalCliffs(ctx, outerMasses, viewRect, silhouetteOnly = false) {
+    if (silhouetteOnly || !viewRect) {
+      renderGlobalCliffsInto(ctx, outerMasses, viewRect, silhouetteOnly);
+      return;
+    }
+    const vx1 = viewRect.x1 - 32;
+    const vx2 = viewRect.x2 + 32;
+    const vy1 = viewRect.y1 - 32;
+    const vy2 = viewRect.y2 + 32;
+    const cStart = Math.floor(vx1 / CHUNK_SIZE);
+    const cEnd = Math.floor((vx2 - 1) / CHUNK_SIZE);
+    const rStart = Math.floor(vy1 / CHUNK_SIZE);
+    const rEnd = Math.floor((vy2 - 1) / CHUNK_SIZE);
+    for (let r = rStart; r <= rEnd; r++) {
+      for (let c = cStart; c <= cEnd; c++) {
+        const key = `${c},${r}`;
+        let chunk = cliffChunkCache.get(key);
+        if (!chunk) {
+          chunk = bakeCliffChunk(c, r, outerMasses);
+          cliffChunkCache.set(key, chunk);
+        }
+        ctx.drawImage(
+          chunk.canvas,
+          CHUNK_PAD - 0.5, CHUNK_PAD - 0.5, CHUNK_SIZE + 1, CHUNK_SIZE + 1,
+          chunk.x - 0.5, chunk.y - 0.5, CHUNK_SIZE + 1, CHUNK_SIZE + 1,
+        );
+      }
+    }
   }
 
   /**
@@ -1280,7 +1817,8 @@ export function createAct1TerrainEngine() {
   }
 
   return {
-    bounds: ACT1_TERRAIN_BOUNDS,
+    bounds: WORLD_TERRAIN_BOUNDS,
+    act1Bounds: ACT1_TERRAIN_BOUNDS,
     riverContours,
     mesaContours,
     globalCliffContours,
@@ -1290,6 +1828,7 @@ export function createAct1TerrainEngine() {
     drawAct1BakedTerrain,
     drawSeamlessGlobalCliffs,
     enforceStagePropRules,
+    getCacheStats: () => ({ groundChunks: chunkCache.size, cliffChunks: cliffChunkCache.size }),
     isInsideAct1BakedBounds: (x, y) =>
       x >= ACT1_TERRAIN_BOUNDS.x1 && x <= ACT1_TERRAIN_BOUNDS.x2
       && y >= ACT1_TERRAIN_BOUNDS.y1 && y <= ACT1_TERRAIN_BOUNDS.y2,
