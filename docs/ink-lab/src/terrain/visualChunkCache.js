@@ -5,8 +5,8 @@
 // - 时辰切换（dusk/wind/night/dawn）零清缓存、零重烘。
 
 import { clamp } from '../core/math.js';
-import { BAKE_SCALE, CHUNK_PAD, CHUNK_PX, WORLD_H, WORLD_W } from './continentSpec.js';
-import { bakeVisualChunkData, computeHeightTileSpanForChunks, paintChunkInkDetails } from './chunkBaker.js';
+import { BAKE_SCALE, CHUNK_PAD, CHUNK_PX, CLIFF_H, WORLD_H, WORLD_W } from './continentSpec.js';
+import { bakeVisualChunkData, paintChunkInkDetails } from './chunkBaker.js';
 import { OVERVIEW_H, OVERVIEW_W } from './macroLut.js';
 
 const MAX_CX = Math.ceil(WORLD_W / CHUNK_PX);
@@ -170,8 +170,12 @@ export function createVisualChunkCache({
     const desiredCap = Math.max(64, minCapacity, visibleCount + 24);
     if (desiredCap > maxCapacity) maxCapacity = desiredCap;
 
-    // 同步保障 Layer 1 高度片容量覆盖本帧实际烘焙/绘制的分块范围（含出血边与崖壁抬升行）
-    heightCache.ensureMinCapacityForView(computeHeightTileSpanForChunks(cx0, cx1, cy0, cy1).count);
+    // 同步保障 Layer 1 高度片容量覆盖视口纵向抬升范围
+    const hTx0 = clamp(Math.floor(Math.max(0, minX) / 1024), 0, 31);
+    const hTx1 = clamp(Math.floor(Math.min(WORLD_W - 1, maxX) / 1024), 0, 31);
+    const hTy0 = clamp(Math.floor(Math.max(0, minY) / 1024), 0, 18);
+    const hTy1 = clamp(Math.floor(Math.min(WORLD_H - 1, maxY + 3.3 * CLIFF_H) / 1024), 0, 18);
+    heightCache.ensureMinCapacityForView((hTx1 - hTx0 + 1) * (hTy1 - hTy0 + 1));
 
     const missing = [];
     const padPx = CHUNK_PAD; // 8 (528×528 1:1 全清画布)
@@ -215,6 +219,8 @@ export function createVisualChunkCache({
       missing.sort((a, b) => a.d2 - b.d2);
       const tStart = performance.now();
       let bakedThisFrame = 0;
+      const fullSize = CHUNK_PX + CHUNK_PAD * 2;
+      const maxLiftPx = Math.ceil(3.3 * CLIFF_H) + 16;
 
       for (let i = 0; i < missing.length; i++) {
         if (bakedThisFrame >= maxBakesPerFrame) break;
@@ -223,10 +229,15 @@ export function createVisualChunkCache({
 
         // 先检查该视觉块依赖的 Layer 1 高度片是否已预热：若存在冷片，则先热 1 片再复查预算
         if (typeof heightCache.hasTile === 'function') {
-          const span = computeHeightTileSpanForChunks(m.cx, m.cx, m.cy, m.cy);
+          const sx0 = m.cx * CHUNK_PX - CHUNK_PAD;
+          const sy0 = m.cy * CHUNK_PX - CHUNK_PAD;
+          const tx0 = clamp(Math.floor(Math.max(0, sx0) / 1024), 0, 31);
+          const tx1 = clamp(Math.floor(Math.min(WORLD_W - 1, sx0 + fullSize) / 1024), 0, 31);
+          const ty0 = clamp(Math.floor(Math.max(0, sy0 - 16) / 1024), 0, 18);
+          const ty1 = clamp(Math.floor(Math.min(WORLD_H - 1, sy0 + fullSize + maxLiftPx) / 1024), 0, 18);
           let warmedColdTile = false;
-          for (let ty = span.tyMin; ty <= span.tyMax; ty++) {
-            for (let tx = span.txMin; tx <= span.txMax; tx++) {
+          for (let ty = ty0; ty <= ty1; ty++) {
+            for (let tx = tx0; tx <= tx1; tx++) {
               if (!heightCache.hasTile(tx, ty)) {
                 heightCache.getTile(tx, ty);
                 warmedColdTile = true;

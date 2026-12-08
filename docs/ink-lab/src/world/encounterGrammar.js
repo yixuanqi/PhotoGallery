@@ -10,7 +10,6 @@ export const ECOLOGY_ROUTINES = Object.freeze({
   sentry_watch: { label: '高台警戒', patrolSpeed: 42, pauseSec: 3.4, banterInterval: 8.5 },
   drunk_brawl: { label: '饮酒喧哗', patrolSpeed: 48, pauseSec: 2.8, banterInterval: 5.5 },
   escort_convoy: { label: '押运巡视', patrolSpeed: 78, pauseSec: 1.5, banterInterval: 7.0 },
-  pillaging_caravan: { label: '劫车分赃', patrolSpeed: 70, pauseSec: 2.0, banterInterval: 6.2 },
   foraging: { label: '拾柴汲水', patrolSpeed: 62, pauseSec: 2.5, banterInterval: 9.0 },
   shrine_guard: { label: '守祠戒备', patrolSpeed: 54, pauseSec: 3.0, banterInterval: 8.0 },
   guarding_grain: { label: '看守官粮', patrolSpeed: 60, pauseSec: 2.4, banterInterval: 7.2 },

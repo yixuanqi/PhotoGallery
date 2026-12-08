@@ -21,9 +21,15 @@ import { createCliffOcclusionCompositor } from '../terrain/cliffOcclusion.js';
 import { drawOverlookSkylineLayer, drawValleyMistLayer } from '../terrain/skylineLayer.js';
 import { drawTimeGradingOverlay } from '../render/timeGrading.js';
 import {
+  drawContinentBladeScarInk,
   drawContinentBridges,
+  drawContinentCampfireInk,
   drawContinentGatesInk,
+  drawContinentPortalInk,
   drawContinentPropInk,
+  drawContinentReedPatchInk,
+  drawContinentStorySpotInk,
+  drawContinentTravelerInk,
 } from '../render/continentPropsRenderer.js';
 import { resolveWorldRappelPosts } from '../physics/rappelSystem.js';
 import { createEntityStreamer } from './entityStreamer.js';
@@ -522,7 +528,7 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
       && sy >= viewRect.y1 - pad && sy <= viewRect.y2 + pad
     );
 
-    // A. 12 处独立营火
+    // A. 12 处独立营火（手绘围石、焦木柴堆与暖金火星）
     for (let i = 0; i < campfires.length; i++) {
       const c = campfires[i];
       const approxSy = c.y - c.terrainZ * CLIFF_H;
@@ -534,49 +540,15 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
         y: c.y,
         draw: (ctx) => {
           ctx.save();
+          if (isInkDomain) { ctx.shadowColor = '#f5f1e6'; ctx.shadowBlur = 3.5; }
           ctx.translate(c.x, sy);
-          // 篝火石圈与焦木
-          ctx.fillStyle = 'rgba(24, 18, 14, 0.32)';
-          ctx.beginPath(); ctx.ellipse(0, 4, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#3a3029';
-          for (let k = 0; k < 6; k++) {
-            const a = (k / 6) * Math.PI * 2;
-            ctx.beginPath();
-            ctx.ellipse(Math.cos(a) * 14, Math.sin(a) * 6, 5.5, 3.6, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.strokeStyle = '#2d2118'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(-12, 2); ctx.lineTo(10, -8); ctx.moveTo(12, 2); ctx.lineTo(-10, -8); ctx.stroke();
-          if (isLit && !silhouetteOnly) {
-            const flick = 0.88 + Math.sin(time * 9.2 + c.x) * 0.12;
-            const g = ctx.createRadialGradient(0, -10, 4, 0, -10, 62 * flick);
-            g.addColorStop(0, 'rgba(255, 178, 72, 0.45)');
-            g.addColorStop(1, 'rgba(255, 118, 32, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.arc(0, -10, 62 * flick, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#e86826';
-            ctx.beginPath();
-            ctx.moveTo(-9, -2);
-            ctx.quadraticCurveTo(-2, -32 * flick, 0, -34 * flick);
-            ctx.quadraticCurveTo(4, -26 * flick, 9, -2);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#ffe284';
-            ctx.beginPath();
-            ctx.moveTo(-4, -3);
-            ctx.quadraticCurveTo(0, -20 * flick, 4, -3);
-            ctx.closePath();
-            ctx.fill();
-          } else {
-            ctx.fillStyle = '#5c524a';
-            ctx.beginPath(); ctx.arc(0, -2, 6, 0, Math.PI * 2); ctx.fill();
-          }
+          drawContinentCampfireInk(ctx, c, { time, isLit, propSil, silhouetteOnly, isInkDomain });
           ctx.restore();
         },
       });
     }
 
-    // B. 芦苇潜行掩体
+    // B. 芦苇潜行掩体（柔羽湿地影 + 弯垂苇叶与蓬松芦花穗，零生硬棕色大椭圆）
     for (let i = 0; i < allReeds.length; i++) {
       const rd = allReeds[i];
       const approxSy = rd.y - rd.terrainZ * CLIFF_H;
@@ -588,124 +560,30 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
         draw: (ctx) => {
           ctx.save();
           ctx.translate(rd.x, sy);
-          const rx = rd.rx || 140;
-          const ry = rd.ry || 70;
-          ctx.fillStyle = silhouetteOnly ? 'rgba(26,24,22,0.35)' : 'rgba(98, 92, 62, 0.24)';
-          ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-          const count = 24;
-          for (let k = 0; k < count; k++) {
-            const ang = k * 2.399;
-            const rr = Math.sqrt((k + 0.5) / count);
-            const px = Math.cos(ang) * rx * 0.86 * rr;
-            const py = Math.sin(ang) * ry * 0.86 * rr;
-            const sway = Math.sin(time * 2.4 + k * 0.8 + rd.x * 0.01) * 7;
-            const h = 34 + (k % 4) * 9;
-            ctx.strokeStyle = silhouetteOnly ? '#181512' : (k % 2 ? '#595035' : '#706542');
-            ctx.lineWidth = 2.1;
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.quadraticCurveTo(px + sway * 0.5, py - h * 0.6, px + sway, py - h);
-            ctx.stroke();
-            if (!silhouetteOnly) {
-              ctx.fillStyle = '#c8ba94';
-              ctx.beginPath();
-              ctx.ellipse(px + sway, py - h - 3, 2.5, 5.5, sway * 0.04, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
+          drawContinentReedPatchInk(ctx, rd, { time, propSil, silhouetteOnly });
           ctx.restore();
         },
       });
     }
 
-    // C. 室内门户（破山古庙飞檐与阶石 / 枯河暗渠拱门）
+    // C. 室内洞窟门户（按古庙/古井/炭窟/冰窟/暗渠差异化 2D 手绘水墨精绘）
     for (let i = 0; i < allPortals.length; i++) {
       const p = allPortals[i];
       const approxSy = p.y - p.terrainZ * CLIFF_H;
       if (!inView(p.x, approxSy, 300)) continue;
       const z = refineZ(p);
       const sy = p.y - z * CLIFF_H;
-      const isTemple = p.caveId === 'cave_ruined_shrine';
       drawQueue.push({
         y: p.y,
         draw: (ctx) => {
           ctx.save();
+          if (isInkDomain) { ctx.shadowColor = '#f5f1e6'; ctx.shadowBlur = 3.5; }
           ctx.translate(p.x, sy);
-          ctx.fillStyle = 'rgba(22, 16, 12, 0.34)';
-          ctx.beginPath(); ctx.ellipse(12, 8, 92, 26, 0, 0, Math.PI * 2); ctx.fill();
-          if (isTemple) {
-            // 石阶基座
-            ctx.fillStyle = '#6c6052';
-            ctx.fillRect(-74, -8, 148, 16);
-            ctx.fillStyle = '#52473c';
-            ctx.fillRect(-62, -16, 124, 10);
-            // 古庙殿墙与朱漆大门
-            ctx.fillStyle = '#3b2e24';
-            ctx.fillRect(-66, -92, 132, 78);
-            ctx.fillStyle = '#271e17';
-            ctx.fillRect(14, -92, 52, 78);
-            ctx.fillStyle = '#62261e';
-            ctx.fillRect(-26, -62, 52, 52);
-            ctx.fillStyle = '#140f0c';
-            ctx.fillRect(-18, -56, 36, 46);
-            // 殿内微暖烛光
-            if (!silhouetteOnly) {
-              const g = ctx.createRadialGradient(0, -32, 4, 0, -32, 48);
-              g.addColorStop(0, 'rgba(255, 200, 104, 0.45)');
-              g.addColorStop(1, 'rgba(255, 160, 64, 0)');
-              ctx.fillStyle = g;
-              ctx.fillRect(-24, -60, 48, 50);
-            }
-            // 双重翘角飞檐黑瓦顶
-            ctx.fillStyle = '#211a15';
-            ctx.beginPath();
-            ctx.moveTo(-102, -88);
-            ctx.quadraticCurveTo(0, -138, 102, -88);
-            ctx.lineTo(80, -78);
-            ctx.lineTo(-80, -78);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#181310';
-            ctx.beginPath();
-            ctx.moveTo(-64, -112);
-            ctx.quadraticCurveTo(0, -146, 64, -112);
-            ctx.lineTo(48, -104);
-            ctx.lineTo(-48, -104);
-            ctx.closePath();
-            ctx.fill();
-            // 檐下摇曳风铃与暖灯
-            const sw = Math.sin(time * 2.8 + p.x) * 4;
-            ctx.strokeStyle = '#1c1510'; ctx.lineWidth = 1.6;
-            ctx.beginPath(); ctx.moveTo(-72, -82); ctx.lineTo(-72 + sw, -62); ctx.stroke();
-            if (!silhouetteOnly) {
-              ctx.fillStyle = '#e8983e';
-              ctx.beginPath(); ctx.ellipse(-72 + sw, -58, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
-            }
-          } else {
-            ctx.fillStyle = '#423b34';
-            ctx.beginPath();
-            ctx.arc(0, -34, 52, Math.PI, 0);
-            ctx.lineTo(52, 6);
-            ctx.lineTo(-52, 6);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#141110';
-            ctx.beginPath();
-            ctx.arc(0, -30, 34, Math.PI, 0);
-            ctx.lineTo(34, 6);
-            ctx.lineTo(-34, 6);
-            ctx.closePath();
-            ctx.fill();
-            ctx.strokeStyle = '#60564e'; ctx.lineWidth = 2.6;
-            for (let gx = -24; gx <= 24; gx += 12) {
-              ctx.beginPath(); ctx.moveTo(gx, -58); ctx.lineTo(gx, 6); ctx.stroke();
-            }
-          }
+          drawContinentPortalInk(ctx, p, { time, propSil, silhouetteOnly, isInkDomain });
           ctx.restore();
         },
       });
     }
-
     // D. 丰富水墨建筑与环境物件（牌坊、废茶棚、箭楼、断墙、关楼、兵架、战鼓、断车、古松、枯树、荒草、石灯、香炉、拒马、岩块、石柱、油酒坛）
     for (let i = 0; i < allProps.length; i++) {
       const p = allProps[i];
@@ -731,7 +609,7 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
       });
     }
 
-    // E. 悬赏榜 / 雕檐石碑 / 残锋试锋石 / 故人行客
+    // E. 悬赏榜 / 雕檐石碑 / 残锋试锋石 / 故人行客（统一水墨精绘）
     for (let i = 0; i < allStorySpots.length; i++) {
       const s = allStorySpots[i];
       const approxSy = s.y - s.terrainZ * CLIFF_H;
@@ -742,32 +620,9 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
         y: s.y,
         draw: (ctx) => {
           ctx.save();
+          if (isInkDomain) { ctx.shadowColor = '#f5f1e6'; ctx.shadowBlur = 3.5; }
           ctx.translate(s.x, sy);
-          ctx.fillStyle = 'rgba(20, 16, 12, 0.28)';
-          ctx.beginPath(); ctx.ellipse(6, 4, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
-          if (s.storyKind === 'bounty') {
-            ctx.fillStyle = '#3b2b1e';
-            ctx.fillRect(-20, -62, 5, 64);
-            ctx.fillRect(15, -62, 5, 64);
-            ctx.fillStyle = '#281d15';
-            ctx.beginPath(); ctx.moveTo(-28, -60); ctx.lineTo(0, -72); ctx.lineTo(28, -60); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#5a4330'; ctx.fillRect(-22, -58, 44, 30);
-            ctx.fillStyle = '#efe2c0'; ctx.fillRect(-16, -54, 32, 22);
-            ctx.fillStyle = '#b42b22'; ctx.fillRect(-7, -48, 14, 4);
-            ctx.fillStyle = '#362a20'; ctx.fillRect(-12, -41, 24, 2); ctx.fillRect(-10, -37, 20, 2);
-          } else {
-            // 雕檐古石碑（底座 + 碑身 + 碑帽 + 浅刻铭纹）
-            ctx.fillStyle = '#4e463e'; ctx.fillRect(-16, -6, 32, 9);
-            ctx.fillStyle = '#5a5248'; ctx.fillRect(-12, -52, 24, 48);
-            ctx.fillStyle = '#3d3630'; ctx.fillRect(2, -52, 10, 48);
-            ctx.fillStyle = '#3a332d';
-            ctx.beginPath(); ctx.moveTo(-17, -50); ctx.lineTo(0, -61); ctx.lineTo(17, -50); ctx.closePath(); ctx.fill();
-            if (!silhouetteOnly) {
-              ctx.fillStyle = 'rgba(220, 198, 158, 0.42)';
-              ctx.fillRect(-7, -44, 2, 28);
-              ctx.fillRect(-2, -42, 2, 24);
-            }
-          }
+          drawContinentStorySpotInk(ctx, s, { propSil, silhouetteOnly });
           ctx.restore();
         },
       });
@@ -779,22 +634,14 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
       if (!inView(s.x, approxSy, 220)) continue;
       const z = refineZ(s);
       const sy = s.y - z * CLIFF_H;
-      const learned = worldFacts ? worldFacts.has(s.id) : false;
+      const learned = worldFacts ? worldFacts.has(s.scarId || s.id) : false;
       drawQueue.push({
         y: s.y,
         draw: (ctx) => {
           ctx.save();
+          if (isInkDomain) { ctx.shadowColor = '#f5f1e6'; ctx.shadowBlur = 3.5; }
           ctx.translate(s.x, sy);
-          ctx.fillStyle = 'rgba(20, 16, 12, 0.30)';
-          ctx.beginPath(); ctx.ellipse(0, 4, 24, 9, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#383430';
-          ctx.beginPath(); ctx.moveTo(-16, 2); ctx.lineTo(-10, -58); ctx.lineTo(12, -64); ctx.lineTo(18, 2); ctx.closePath(); ctx.fill();
-          if (!learned && !silhouetteOnly) {
-            const pulse = 0.65 + Math.sin(time * 4.5 + i) * 0.35;
-            ctx.strokeStyle = `rgba(244, 204, 114, ${pulse.toFixed(3)})`;
-            ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(-6, -48); ctx.lineTo(8, -14); ctx.stroke();
-          }
+          drawContinentBladeScarInk(ctx, s, { time, idx: i, learned, propSil, silhouetteOnly });
           ctx.restore();
         },
       });
@@ -810,14 +657,9 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
         y: tr.y,
         draw: (ctx) => {
           ctx.save();
+          if (isInkDomain) { ctx.shadowColor = '#f5f1e6'; ctx.shadowBlur = 3.5; }
           ctx.translate(tr.x, sy);
-          ctx.fillStyle = 'rgba(18, 14, 10, 0.28)';
-          ctx.beginPath(); ctx.ellipse(0, 2, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#2d2a26';
-          ctx.fillRect(-8, -34, 16, 26);
-          ctx.beginPath(); ctx.arc(0, -40, 7, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#a48c68';
-          ctx.beginPath(); ctx.ellipse(0, -44, 15, 4, 0, 0, Math.PI * 2); ctx.fill();
+          drawContinentTravelerInk(ctx, tr, { time, propSil, silhouetteOnly });
           ctx.restore();
         },
       });

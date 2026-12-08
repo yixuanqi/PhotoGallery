@@ -418,18 +418,13 @@ export function evaluateHeightPoint(wx, wy, out, bucketOverride = null) {
   const ramps = bucket.ramps;
   for (let i = 0; i < ramps.length; i++) {
     const rp = ramps[i];
-    // 内联 distToSegment（算术顺序完全一致），彻底消除每格每斜坡一次的对象分配与 GC 压力
-    const rdx = rp.x2 - rp.x1;
-    const rdy = rp.y2 - rp.y1;
-    const rl2 = rdx * rdx + rdy * rdy || 1;
-    const segT = clamp(((wx - rp.x1) * rdx + (wy - rp.y1) * rdy) / rl2, 0, 1);
-    const segDist = Math.hypot(wx - (rp.x1 + rdx * segT), wy - (rp.y1 + rdy * segT));
-    if (segDist < rp.w + rp.feather) {
-      const m = smoothstep(rp.w + rp.feather, rp.w * 0.62, segDist);
-      const targetZ = lerp(rp.z1, rp.z2, smoothstep(0.03, 0.97, segT));
+    const seg = distToSegment(wx, wy, rp.x1, rp.y1, rp.x2, rp.y2);
+    if (seg.dist < rp.w + rp.feather) {
+      const m = smoothstep(rp.w + rp.feather, rp.w * 0.62, seg.dist);
+      const targetZ = lerp(rp.z1, rp.z2, smoothstep(0.03, 0.97, seg.t));
       h = lerp(h, targetZ, m);
-      const pathW = rp.w * (0.42 + 0.06 * Math.sin(segT * 5));
-      const track = smoothstep(pathW + 14, pathW * 0.55, segDist);
+      const pathW = rp.w * (0.42 + 0.06 * Math.sin(seg.t * 5));
+      const track = smoothstep(pathW + 14, pathW * 0.55, seg.dist);
       if (track * 0.95 > road) road = track * 0.95;
       if (rp.stone && track > 0.12) stone = 1;
     }

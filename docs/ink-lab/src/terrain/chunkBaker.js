@@ -10,10 +10,7 @@ import {
   CHUNK_PAD,
   CHUNK_PX,
   CLIFF_H,
-  GRID_MACRO,
   HEIGHT_TILE_PX,
-  MACRO_H,
-  MACRO_W,
   WORLD_H,
   WORLD_W,
 } from './continentSpec.js';
@@ -112,55 +109,6 @@ function fastNoise(x, y) {
   return top + (bot - top) * ty;
 }
 
-/**
- * 列主序专用噪声采样：列内 x 恒定，故 x 向四项（LUT 两列插值 top/bot）只与 y 单元有关。
- * 每个调用点缓存「当前 y 单元 -> top/bot」，y 单元不变时直接复用（低频噪声命中率 > 90%）。
- * 算术与 fastNoise 完全逐位一致（同一批 NOISE_LUT 取值、同一插值顺序）。
- * NX 布局：每调用点 6 个 double —— [y0Cache, top, bot, x0, x1, tx]
- */
-const NOISE_SITES = 18;
-const NOISE_STRIDE = 6;
-
-function bindNoiseColumnX(NX, k, x) {
-  const fx = Math.floor(x);
-  const x0 = fx & NOISE_LUT_MASK;
-  const b = k * NOISE_STRIDE;
-  NX[b] = -1;
-  NX[b + 3] = x0;
-  NX[b + 4] = (x0 + 1) & NOISE_LUT_MASK;
-  NX[b + 5] = x - fx;
-}
-
-function colNoise(NX, k, y) {
-  const b = k * NOISE_STRIDE;
-  const fy = Math.floor(y);
-  const y0 = fy & NOISE_LUT_MASK;
-  let top;
-  let bot;
-  if (y0 === NX[b]) {
-    top = NX[b + 1];
-    bot = NX[b + 2];
-  } else {
-    const y1 = (y0 + 1) & NOISE_LUT_MASK;
-    const r0 = y0 << 8;
-    const r1 = y1 << 8;
-    const x0 = NX[b + 3];
-    const x1 = NX[b + 4];
-    const tx = NX[b + 5];
-    const v00 = NOISE_LUT[r0 | x0];
-    const v10 = NOISE_LUT[r0 | x1];
-    const v01 = NOISE_LUT[r1 | x0];
-    const v11 = NOISE_LUT[r1 | x1];
-    top = v00 + (v10 - v00) * tx;
-    bot = v01 + (v11 - v01) * tx;
-    NX[b] = y0;
-    NX[b + 1] = top;
-    NX[b + 2] = bot;
-  }
-  const ty = y - fy;
-  return top + (bot - top) * ty;
-}
-
 /** 细锐山脊裂纹噪声（返回值 0..1，1 = 细裂纹中心，绝不产生规律黑点阵！） */
 function ridgeNoise(x, y) {
   const n = fastNoise(x, y);
@@ -195,11 +143,11 @@ function gradeInto(r, g, b, S, snowWeight, outRgb) {
   outRgb[2] = clamp(b, 14, 248);
 }
 
-function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, rim, foot, S, NX, outRgb) {
-  const grain = ((colNoise(NX, 0, wy * 0.58) - 0.5) * 5.2
-    + (colNoise(NX, 1, wy * 0.16) - 0.5) * 8.5) * S.grain;
-  const wash = ((colNoise(NX, 2, wy * 0.022 + 41) - 0.5) * 0.19
-    + (colNoise(NX, 3, wy * 0.078 + 73) - 0.5) * 0.11) * (0.40 + 0.60 * S.grain);
+function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, rim, foot, S, outRgb) {
+  const grain = ((fastNoise(wx * 0.58, wy * 0.58) - 0.5) * 5.2
+    + (fastNoise(wx * 0.16, wy * 0.16) - 0.5) * 8.5) * S.grain;
+  const wash = ((fastNoise(wx * 0.022 + 17, wy * 0.022 + 41) - 0.5) * 0.19
+    + (fastNoise(wx * 0.078 + 9, wy * 0.078 + 73) - 0.5) * 0.11) * (0.40 + 0.60 * S.grain);
 
   const hi = smoothstep(1.25, 2.02, z);
   const lo = smoothstep(0.85, 0.08, z);
@@ -214,7 +162,7 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
   if (bw.danxia > 0.004) {
     const k = bw.danxia * 0.76;
     // 丹霞台地暖砂岩与微赭土晕染（取代死板单调纯黄！）
-    const ochrePatch = smoothstep(0.32, 0.76, colNoise(NX, 4, wy * 0.044 + 11));
+    const ochrePatch = smoothstep(0.32, 0.76, fastNoise(wx * 0.036 + 5, wy * 0.044 + 11));
     const dr = lerp(224, 202, ochrePatch);
     const dg = lerp(190, 152, ochrePatch);
     const db = lerp(144, 112, ochrePatch);
@@ -224,7 +172,7 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
   }
   if (bw.river > 0.004) {
     const k = bw.river;
-    const silt = colNoise(NX, 5, wy * 0.052 + 19);
+    const silt = fastNoise(wx * 0.052 + 3, wy * 0.052 + 19);
     r += (lerp(154, 174, silt) - r) * (k * 0.78);
     g += (lerp(148, 166, silt) - g) * (k * 0.72);
     b += (lerp(132, 146, silt) - b) * (k * 0.65);
@@ -257,8 +205,8 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
 
   // 细腻风蚀砂岩水彩斑驳（取代低频闭合暗圈，保持平地干净透气且具手绘宣纸层次！）
   if (z > 0.35 && bw.snow < 0.55) {
-    const speckle = (colNoise(NX, 6, wy * 0.28 + 23) - 0.5) * 10
-      + (colNoise(NX, 7, wy * 0.16 + 5) - 0.5) * 7;
+    const speckle = (fastNoise(wx * 0.28 + 11, wy * 0.28 + 23) - 0.5) * 10
+      + (fastNoise(wx * 0.11 + 37, wy * 0.16 + 5) - 0.5) * 7;
     const sk = (1 - bw.snow) * (1 - road * 0.70);
     r += speckle * sk;
     g += speckle * 0.88 * sk;
@@ -267,10 +215,10 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
 
   // 古驿道与风蚀沙石路面（彻底废除砖墙砌缝感，改用自然夯土车辙 + 局部半埋沙中的散落踏石与柔和过渡！）
   if (road > 0.04 || stone > 0.06) {
-    const edgeNoise = (colNoise(NX, 8, wy * 0.055) - 0.5) * 0.28;
+    const edgeNoise = (fastNoise(wx * 0.055, wy * 0.055) - 0.5) * 0.28;
     const wear = smoothstep(0.08, 0.88, Math.max(road, stone * 0.90) + edgeNoise);
-    const rut = Math.sin(wy * 0.11 + colNoise(NX, 9, wy * 0.024) * 3.2) * 3.6;
-    const roadGrain = (colNoise(NX, 10, wy * 0.34) - 0.5) * 9.0;
+    const rut = Math.sin(wy * 0.11 + fastNoise(wx * 0.024, wy * 0.024) * 3.2) * 3.6;
+    const roadGrain = (fastNoise(wx * 0.34, wy * 0.34) - 0.5) * 9.0;
     // 夯土古道基色（与周围丹霞沙地和谐过渡，绝不突兀）
     let rr = 192 + rut + roadGrain;
     let rg = 158 + rut * 0.88 + roadGrain * 0.90;
@@ -278,9 +226,9 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
     // 石阶/桥头区域：仅叠加半埋沙土中的自然青灰磨圆踏石斑块（零砖墙直线缝！）
     if (stone > 0.12) {
       const stMask = smoothstep(0.16, 0.82, stone + edgeNoise * 0.7);
-      const slabN = colNoise(NX, 11, wy * 0.115 + 13);
+      const slabN = fastNoise(wx * 0.095 + 7, wy * 0.115 + 13);
       const slab = smoothstep(0.42, 0.68, slabN) * stMask;
-      const stVar = (colNoise(NX, 12, wy * 0.04) - 0.5) * 14;
+      const stVar = (fastNoise(wx * 0.04, wy * 0.04) - 0.5) * 14;
       rr = lerp(rr, 174 + stVar, slab * 0.62);
       rg = lerp(rg, 160 + stVar * 0.92, slab * 0.62);
       rb = lerp(rb, 138 + stVar * 0.85, slab * 0.62);
@@ -290,7 +238,7 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
     b = lerp(b, rb, wear * 0.72);
   } else if (bw.danxia > 0.25 && z > 0.65) {
     // 丹霞台地风蚀沙纹与细石肌理
-    const ripple = Math.sin(wx * 0.015 + wy * 0.040 + colNoise(NX, 13, wy * 0.018) * 4.4) * 5.2 * bw.danxia;
+    const ripple = Math.sin(wx * 0.015 + wy * 0.040 + fastNoise(wx * 0.018, wy * 0.018) * 4.4) * 5.2 * bw.danxia;
     r += ripple;
     g += ripple * 0.86;
     b += ripple * 0.68;
@@ -298,7 +246,7 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
 
   if (river > 0.05 && z < 0.25) {
     const wM = smoothstep(0.05, 0.55, river);
-    const wave = Math.sin(wx * 0.045 + wy * 0.03 + colNoise(NX, 14, wy * 0.03) * 2.4) * 7;
+    const wave = Math.sin(wx * 0.045 + wy * 0.03 + fastNoise(wx * 0.03, wy * 0.03) * 2.4) * 7;
     r = lerp(r, 78 + wave * 0.4, wM * 0.88);
     g = lerp(g, 108 + wave * 0.5, wM * 0.88);
     b = lerp(b, 112 + wave * 0.6, wM * 0.88);
@@ -320,7 +268,7 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
   // 低谷暖青烟岚（保留谷底岩石纹理与远景层次，绝不糊成一片死灰！）
   const valleyFog = smoothstep(0.92, -0.05, z) * S.fog * 0.66;
   if (valleyFog > 0.01) {
-    const valleyTex = (colNoise(NX, 15, wy * 0.055) - 0.5) * 18;
+    const valleyTex = (fastNoise(wx * 0.038, wy * 0.055) - 0.5) * 18;
     r = lerp(r, 148 + valleyTex, valleyFog);
     g = lerp(g, 152 + valleyTex * 0.9, valleyFog);
     b = lerp(b, 146 + valleyTex * 0.75, valleyFog);
@@ -328,7 +276,7 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
 
   if (foot > 0.02) {
     const talus = smoothstep(0.10, 0.75, foot);
-    const peb = colNoise(NX, 16, wy * 0.75);
+    const peb = fastNoise(wx * 0.75, wy * 0.75);
     const darkSlope = 1 - smoothstep(0.28, 1.0, foot) * 0.30;
     r = lerp(r, 138 + peb * 26, talus * 0.48) * darkSlope;
     g = lerp(g, 114 + peb * 20, talus * 0.48) * darkSlope;
@@ -338,7 +286,7 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
   if (rim > 0.02) {
     const lip = smoothstep(0.10, 0.56, rim) * (1 - road * 0.65);
     const ink = smoothstep(0.58, 0.95, rim) * (1 - road * 0.75);
-    const edgeTex = colNoise(NX, 17, wy * 0.62);
+    const edgeTex = fastNoise(wx * 0.62, wy * 0.62);
     r = lerp(r, 232 + edgeTex * 14, lip * S.lip);
     g = lerp(g, 206 + edgeTex * 12, lip * S.lip);
     b = lerp(b, 168 + edgeTex * 8, lip * S.lip);
@@ -486,34 +434,6 @@ function computeDomainColor(wx, wy, z, slope, road, stone, river, rim, isCliffSp
  * 烘焙单个 512 px（含 8 px 出血边）2.5D 列投影视觉分块数据 + 稀疏矢量描线锚点
  * @returns {{ cx, cy, bw, bh, scrX0, scrY0, rgba: Uint8ClampedArray, srcY: Uint16Array, bakeMs: number, inkFeatures: object }}
  */
-/**
- * 计算一组视觉分块在烘焙时必然触及的 Layer 1 高度片矩形（与 bakeVisualChunkData 的取片范围同源）。
- * Layer 1 容量预留与压测共用，避免按视口估算时漏算出血边与崖壁抬升行。
- */
-export function computeHeightTileSpanForChunks(cx0, cx1, cy0, cy1) {
-  const fullSize = CHUNK_PX + CHUNK_PAD * 2;
-  const maxLiftPx = Math.ceil(3.3 * CLIFF_H) + 16;
-  const scrX0 = cx0 * CHUNK_PX - CHUNK_PAD;
-  const scrY0 = cy0 * CHUNK_PX - CHUNK_PAD;
-  const scrX1 = cx1 * CHUNK_PX - CHUNK_PAD + fullSize;
-  const scrY1 = cy1 * CHUNK_PX - CHUNK_PAD + fullSize;
-  const wyStart = Math.max(0, Math.floor(scrY0 - 16));
-  const wyEnd = Math.min(WORLD_H - 1, Math.ceil(scrY1 + maxLiftPx));
-  const txMin = clamp(Math.floor(Math.max(0, scrX0) / HEIGHT_TILE_PX), 0, 31);
-  const txMax = clamp(Math.floor(Math.min(WORLD_W - 1, scrX1) / HEIGHT_TILE_PX), 0, 31);
-  const tyMin = clamp(Math.floor(wyStart / HEIGHT_TILE_PX), 0, 18);
-  const tyMax = clamp(Math.floor(wyEnd / HEIGHT_TILE_PX), 0, 18);
-  return {
-    txMin,
-    txMax,
-    tyMin,
-    tyMax,
-    wyStart,
-    wyEnd,
-    count: (txMax - txMin + 1) * (tyMax - tyMin + 1),
-  };
-}
-
 export function bakeVisualChunkData(cx, cy, {
   macroLut,
   heightCache,
@@ -531,29 +451,25 @@ export function bakeVisualChunkData(cx, cy, {
 
   const scrX0 = cx * CHUNK_PX - CHUNK_PAD;
   const scrY0 = cy * CHUNK_PX - CHUNK_PAD;
+  const maxLiftPx = Math.ceil(3.3 * CLIFF_H) + 16;
 
-  const { txMin, txMax, tyMin, tyMax, wyStart, wyEnd } = computeHeightTileSpanForChunks(cx, cx, cy, cy);
-  const nTx = txMax - txMin + 1;
-  const nTy = tyMax - tyMin + 1;
+  const wyStart = Math.max(0, Math.floor(scrY0 - 16));
+  const wyEnd = Math.min(WORLD_H - 1, Math.ceil(scrY0 + fullSize + maxLiftPx));
+
+  const txMin = clamp(Math.floor(Math.max(0, scrX0) / HEIGHT_TILE_PX), 0, 31);
+  const txMax = clamp(Math.floor(Math.min(WORLD_W - 1, scrX0 + fullSize) / HEIGHT_TILE_PX), 0, 31);
+  const tyMin = clamp(Math.floor(wyStart / HEIGHT_TILE_PX), 0, 18);
+  const tyMax = clamp(Math.floor(wyEnd / HEIGHT_TILE_PX), 0, 18);
 
   const tileGrid = [];
   let maxTileZ = 1.2;
   let minTileZ = 99;
-  const colMinZ = new Float64Array(nTx);
-  const colMaxZ = new Float64Array(nTx);
-  for (let ix = 0; ix < nTx; ix++) {
-    colMinZ[ix] = 99;
-    colMaxZ[ix] = 1.2;
-  }
   for (let ty = tyMin; ty <= tyMax; ty++) {
     const row = [];
     for (let tx = txMin; tx <= txMax; tx++) {
-      const ix = tx - txMin;
       const t = heightCache.getTile(tx, ty);
       if (t.maxZ > maxTileZ) maxTileZ = t.maxZ;
       if (Number.isFinite(t.minZ) && t.minZ < minTileZ) minTileZ = t.minZ;
-      if (t.maxZ > colMaxZ[ix]) colMaxZ[ix] = t.maxZ;
-      if (Number.isFinite(t.minZ) && t.minZ < colMinZ[ix]) colMinZ[ix] = t.minZ;
       row.push(t);
     }
     tileGrid.push(row);
@@ -564,68 +480,20 @@ export function bakeVisualChunkData(cx, cy, {
   const tightWyEnd = Math.min(wyEnd, Math.ceil(scrY0 + fullSize + Math.ceil(maxTileZ * CLIFF_H) + 14));
 
   const bwObj = { snow: 0, burnt: 0, citadel: 0, river: 0, danxia: 0 };
-  const colRgb = new Float64Array(3);
-  const faceRgb = new Float64Array(3);
-  const rowRgb = new Float64Array(3);
-  const prevRgb = new Float64Array(3);
+  const colRgb = [0, 0, 0];
+  const faceRgb = [0, 0, 0];
+  const rowRgb = [0, 0, 0];
+  const prevRgb = [0, 0, 0];
 
   // 记录稀疏 1:1 矢量勾边与皴擦特征点（仅在列扫描顺便收集，几乎零开销）
   const rimSpans = [];    // [localX1, localY1, z, nx, ny, strength]
   const cliffSpans = [];  // [localX1, topY1, botY1, topZ, botZ, nx, snow]
   const sideCliffs = [];  // [localX1, localY1, z, nx, slope, snow]
 
-  const NX = new Float64Array(NOISE_SITES * NOISE_STRIDE);
-  const shadowMacro = macroLut.shadowMacro;
-  const biomePacked = macroLut.biomePacked;
-  const macroRowSpan = MACRO_W * 5;
-  const macroMaxFx = MACRO_W - 1.001;
-  const macroMaxFy = MACRO_H - 1.001;
-  const lastSeqWy = tightWyStart + Math.floor((tightWyEnd - tightWyStart) / BAKE_SCALE) * BAKE_SCALE;
-
   for (let px = 0; px < bw; px++) {
     const wx = clamp(scrX0 + px * BAKE_SCALE, 0, WORLD_W - 1.001);
-    const txIdx = clamp(((wx / HEIGHT_TILE_PX) | 0) - txMin, 0, nTx - 1);
+    const txIdx = clamp(((wx / HEIGHT_TILE_PX) | 0) - txMin, 0, txMax - txMin);
     const localX1 = px * BAKE_SCALE;
-
-    // 按列收紧扫描行范围：上界以下必然 py < 0、下界以上必然 py >= bh，均命中早退分支。
-    // 序列奇偶与原全量扫描严格一致（步长 BAKE_SCALE），前缀只保留最后一次求值以复原状态。
-    const cMinZ = colMinZ[txIdx];
-    const cMaxZ = colMaxZ[txIdx];
-    const colTarget = cMinZ > 0.1 && cMinZ < 90
-      ? Math.max(wyStart, Math.floor(scrY0 + Math.floor(cMinZ * CLIFF_H) - 16))
-      : wyStart;
-    const wyFirst = colTarget >= tightWyStart
-      ? tightWyStart + Math.floor((colTarget - tightWyStart) / BAKE_SCALE) * BAKE_SCALE
-      : tightWyStart;
-    const colThr = scrY0 + fullSize + cMaxZ * CLIFF_H;
-    let wyLast = tightWyStart + Math.ceil((colThr - tightWyStart) / BAKE_SCALE) * BAKE_SCALE;
-    if (wyLast > lastSeqWy) wyLast = lastSeqWy;
-
-    // Layer 0 宏观 LUT 的列内不变量（x 向钳制 / 单元 / 插值权重）
-    const mfx = clamp(wx / GRID_MACRO, 0, macroMaxFx);
-    const mx0 = mfx | 0;
-    const mtx = mfx - mx0;
-    const mOmt = 1 - mtx;
-    // 噪声调用点的列内 x 不变量（列切换时重绑；y 单元缓存随之失效）
-    bindNoiseColumnX(NX, 0, wx * 0.58);
-    bindNoiseColumnX(NX, 1, wx * 0.16);
-    bindNoiseColumnX(NX, 2, wx * 0.022 + 17);
-    bindNoiseColumnX(NX, 3, wx * 0.078 + 9);
-    bindNoiseColumnX(NX, 4, wx * 0.036 + 5);
-    bindNoiseColumnX(NX, 5, wx * 0.052 + 3);
-    bindNoiseColumnX(NX, 6, wx * 0.28 + 11);
-    bindNoiseColumnX(NX, 7, wx * 0.11 + 37);
-    bindNoiseColumnX(NX, 8, wx * 0.055);
-    bindNoiseColumnX(NX, 9, wx * 0.024);
-    bindNoiseColumnX(NX, 10, wx * 0.34);
-    bindNoiseColumnX(NX, 11, wx * 0.095 + 7);
-    bindNoiseColumnX(NX, 12, wx * 0.04);
-    bindNoiseColumnX(NX, 13, wx * 0.018);
-    bindNoiseColumnX(NX, 14, wx * 0.03);
-    bindNoiseColumnX(NX, 15, wx * 0.038);
-    bindNoiseColumnX(NX, 16, wx * 0.75);
-    bindNoiseColumnX(NX, 17, wx * 0.62);
-
     let prevPy = null;
     let prevZ = 0;
     let hasPrev = false;
@@ -633,27 +501,11 @@ export function bakeVisualChunkData(cx, cy, {
     let lastRimPy = -999;
     let lastSidePy = -999;
 
-    // 高度片字段与列内不变量（按片缓存，仅跨片时刷新）
-    let curTile = null;
-    let curDim = 0;
-    let curGy0 = 0;
-    let curLx = 0;
-    let curTxFrac = 0;
-    let fZ = null;
-    let fNx = null;
-    let fNy = null;
-    let fRd = null;
-    let fSt = null;
-    let fRv = null;
-    let fRm = null;
-    let fFt = null;
-
-    let wy = wyFirst;
-    if (wyFirst > tightWyStart) {
-      // 被跳过的前缀行只写入 prevPy / prevZ / hasPrev，只需保留最后一次求值
-      wy = wyFirst - BAKE_SCALE;
-      const tile = tileGrid[clamp(((wy / HEIGHT_TILE_PX) | 0) - tyMin, 0, nTy - 1)][txIdx];
+    for (let wy = tightWyStart; wy <= tightWyEnd; wy += BAKE_SCALE) {
+      const tyIdx = clamp(((wy / HEIGHT_TILE_PX) | 0) - tyMin, 0, tyMax - tyMin);
+      const tile = tileGrid[tyIdx][txIdx];
       const dim = tile.dim;
+
       const fx = wx * 0.25 - tile.gx0;
       const fy = wy * 0.25 - tile.gy0;
       const lx = fx < 1 ? 1 : fx > dim - 3 ? dim - 3 : (fx | 0);
@@ -661,44 +513,11 @@ export function bakeVisualChunkData(cx, cy, {
       const txFrac = fx - lx;
       const tyFrac = fy - ly;
       const i00 = ly * dim + lx;
-      const zf = tile.fieldZ;
-      const z0 = zf[i00] + (zf[i00 + 1] - zf[i00]) * txFrac;
-      const z1 = zf[i00 + dim] + (zf[i00 + dim + 1] - zf[i00 + dim]) * txFrac;
-      const z = z0 + (z1 - z0) * tyFrac;
-      prevPy = Math.floor((wy - z * CLIFF_H - scrY0) * 0.5);
-      prevZ = z;
-      hasPrev = false;
-      wy = wyFirst;
-    }
-
-    for (; wy <= wyLast; wy += BAKE_SCALE) {
-      const tile = tileGrid[clamp(((wy / HEIGHT_TILE_PX) | 0) - tyMin, 0, nTy - 1)][txIdx];
-      if (tile !== curTile) {
-        curTile = tile;
-        curDim = tile.dim;
-        curGy0 = tile.gy0;
-        const fx = wx * 0.25 - tile.gx0;
-        curLx = fx < 1 ? 1 : fx > curDim - 3 ? curDim - 3 : (fx | 0);
-        curTxFrac = fx - curLx;
-        fZ = tile.fieldZ;
-        fNx = tile.fieldNx;
-        fNy = tile.fieldNy;
-        fRd = tile.fieldRoad;
-        fSt = tile.fieldStone;
-        fRv = tile.fieldRiver;
-        fRm = tile.fieldRim;
-        fFt = tile.fieldFoot;
-      }
-      const dim = curDim;
-      const txFrac = curTxFrac;
-      const fy = wy * 0.25 - curGy0;
-      const ly = fy < 1 ? 1 : fy > dim - 3 ? dim - 3 : (fy | 0);
-      const tyFrac = fy - ly;
-      const i00 = ly * dim + curLx;
       const i10 = i00 + 1;
       const i01 = i00 + dim;
       const i11 = i01 + 1;
 
+      const fZ = tile.fieldZ;
       const z0 = fZ[i00] + (fZ[i10] - fZ[i00]) * txFrac;
       const z1 = fZ[i01] + (fZ[i11] - fZ[i01]) * txFrac;
       const z = z0 + (z1 - z0) * tyFrac;
@@ -711,6 +530,8 @@ export function bakeVisualChunkData(cx, cy, {
         continue;
       }
 
+      const fNx = tile.fieldNx;
+      const fNy = tile.fieldNy;
       const nx0 = fNx[i00] + (fNx[i10] - fNx[i00]) * txFrac;
       const nx1 = fNx[i01] + (fNx[i11] - fNx[i01]) * txFrac;
       const nx = nx0 + (nx1 - nx0) * tyFrac;
@@ -720,49 +541,33 @@ export function bakeVisualChunkData(cx, cy, {
       const slope = Math.sqrt(nx * nx + ny * ny);
 
       // 全通道四点双线性采样（彻底消除道路、石板、崖缘与崖脚的 4px 锯齿块！）
-      const omt = 1 - tyFrac;
-      const road = (fRd[i00] + (fRd[i10] - fRd[i00]) * txFrac) * omt
+      const fRd = tile.fieldRoad;
+      const road = (fRd[i00] + (fRd[i10] - fRd[i00]) * txFrac) * (1 - tyFrac)
         + (fRd[i01] + (fRd[i11] - fRd[i01]) * txFrac) * tyFrac;
-      const stone = (fSt[i00] + (fSt[i10] - fSt[i00]) * txFrac) * omt
+      const fSt = tile.fieldStone;
+      const stone = (fSt[i00] + (fSt[i10] - fSt[i00]) * txFrac) * (1 - tyFrac)
         + (fSt[i01] + (fSt[i11] - fSt[i01]) * txFrac) * tyFrac;
-      const river = (fRv[i00] + (fRv[i10] - fRv[i00]) * txFrac) * omt
+      const fRv = tile.fieldRiver;
+      const river = (fRv[i00] + (fRv[i10] - fRv[i00]) * txFrac) * (1 - tyFrac)
         + (fRv[i01] + (fRv[i11] - fRv[i01]) * txFrac) * tyFrac;
-      const rim = (fRm[i00] + (fRm[i10] - fRm[i00]) * txFrac) * omt
+      const fRm = tile.fieldRim;
+      const rim = (fRm[i00] + (fRm[i10] - fRm[i00]) * txFrac) * (1 - tyFrac)
         + (fRm[i01] + (fRm[i11] - fRm[i01]) * txFrac) * tyFrac;
-      const foot = (fFt[i00] + (fFt[i10] - fFt[i00]) * txFrac) * omt
+      const fFt = tile.fieldFoot;
+      const foot = (fFt[i00] + (fFt[i10] - fFt[i00]) * txFrac) * (1 - tyFrac)
         + (fFt[i01] + (fFt[i11] - fFt[i01]) * txFrac) * tyFrac;
 
       // 逐行连续采样柔化长阴影（彻底消灭 8 px 横向百叶窗条纹！）
-      // 与 macroLut.sampleMacroShadow / sampleMacroBiome 算术完全一致，仅把列内不变的 x 向项提到循环外
-      const mfy = clamp(wy / GRID_MACRO, 0, macroMaxFy);
-      const my0 = mfy | 0;
-      const mty = mfy - my0;
-      const mi00 = my0 * MACRO_W + mx0;
-      const shA = shadowMacro[mi00] + (shadowMacro[mi00 + 1] - shadowMacro[mi00]) * mtx;
-      const shB = shadowMacro[mi00 + MACRO_W] + (shadowMacro[mi00 + MACRO_W + 1] - shadowMacro[mi00 + MACRO_W]) * mtx;
-      const shadow = shA + (shB - shA) * mty;
+      const shadow = macroLut.sampleMacroShadow(wx, wy);
       if ((biomeStep & 1) === 0) {
-        const mOmy = 1 - mty;
-        const w00 = mOmt * mOmy * (1 / 255);
-        const w10 = mtx * mOmy * (1 / 255);
-        const w01 = mOmt * mty * (1 / 255);
-        const w11 = mtx * mty * (1 / 255);
-        const o00 = mi00 * 5;
-        const o10 = o00 + 5;
-        const o01 = o00 + macroRowSpan;
-        const o11 = o01 + 5;
-        bwObj.snow = biomePacked[o00] * w00 + biomePacked[o10] * w10 + biomePacked[o01] * w01 + biomePacked[o11] * w11;
-        bwObj.burnt = biomePacked[o00 + 1] * w00 + biomePacked[o10 + 1] * w10 + biomePacked[o01 + 1] * w01 + biomePacked[o11 + 1] * w11;
-        bwObj.citadel = biomePacked[o00 + 2] * w00 + biomePacked[o10 + 2] * w10 + biomePacked[o01 + 2] * w01 + biomePacked[o11 + 2] * w11;
-        bwObj.river = biomePacked[o00 + 3] * w00 + biomePacked[o10 + 3] * w10 + biomePacked[o01 + 3] * w01 + biomePacked[o11 + 3] * w11;
-        bwObj.danxia = biomePacked[o00 + 4] * w00 + biomePacked[o10 + 4] * w10 + biomePacked[o01 + 4] * w01 + biomePacked[o11 + 4] * w11;
+        macroLut.sampleMacroBiome(wx, wy, bwObj);
       }
       biomeStep += 1;
 
       if (S.domain) {
         computeDomainColor(wx, wy, z, slope, road, stone, river, rim, false, colRgb);
       } else {
-        computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bwObj, rim, foot, S, NX, colRgb);
+        computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bwObj, rim, foot, S, colRgb);
         // 正向陡崖 + 东西向侧崖统一立面岩化（解决侧崖 2px 锯齿细缝！）
         const sideSlope = Math.abs(nx);
         const rock = Math.max(
@@ -908,86 +713,68 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // --- Pass 1: 东西向侧崖连贯水墨斧劈斜皴（彻底废除散乱贴片色块，改为顺崖壁走向的统一墨线与淡影！） ---
+  // --- Pass 1: 东西向侧崖内部顺向墨韵（绝不向平地外伸出毛刺！笔触严格收在岩壁切线方向内侧） ---
   const sideCliffs = inkFeatures ? inkFeatures.sideCliffs : [];
   for (let i = 0; i < sideCliffs.length; i += 6) {
     const lx = sideCliffs[i];
     const ly = sideCliffs[i + 1];
     const nx = sideCliffs[i + 3];
     const wx = scrX0 + lx;
-    const hVal = cellHash(Math.floor(wx / 12), Math.floor((scrY0 + ly) / 16), 71);
-    const dir = nx > 0 ? -1 : 1; // 指向低谷侧
-    const strokeLen = 7 + hVal * 9;
+    const hVal = cellHash(Math.floor(wx / 14), Math.floor((scrY0 + ly) / 22), 71);
+    if (hVal < 0.56) continue; // 稀疏落笔，避免密集排线发毛
+    const inDir = nx > 0 ? 1 : -1; // 朝高台岩壁内侧收拢，彻底消灭向外扎入沙地的“蜈蚣毛刺”！
+    const segH = 8 + hVal * 10;
 
-    // 紧贴崖壁的一笔柔和暗影，过渡自然不割裂
-    if (!isDomain) {
-      ctx.strokeStyle = nx < 0 ? 'rgba(110, 66, 40, 0.24)' : 'rgba(54, 32, 20, 0.30)';
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.moveTo(lx, ly - 5);
-      ctx.lineTo(lx + dir * strokeLen * 0.65, ly + 5);
-      ctx.stroke();
-    }
-    // 稀疏细锐的国画斧劈短皴线
-    if (hVal > 0.38) {
-      ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.62)' : 'rgba(46, 28, 18, 0.44)';
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      ctx.moveTo(lx, ly - 4);
-      ctx.lineTo(lx + dir * strokeLen, ly + 3 + hVal * 4);
-      ctx.stroke();
-    }
+    ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.52)' : 'rgba(44, 26, 16, 0.34)';
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.moveTo(lx + inDir * 1.5, ly - segH * 0.45);
+    ctx.lineTo(lx + inDir * (3.2 + hVal * 2.0), ly + segH * 0.55);
+    ctx.stroke();
   }
-  // --- Pass 2: 陡崖立面竖向斧劈皴与分层横檐线（1:1 矢量锐利质感！） ---
+
+  // --- Pass 2: 陡崖立面稀疏主断层裂隙与轻柔横岩檐（克制点睛，凸显逐行沉积岩层质感） ---
   const cliffSpans = inkFeatures ? inkFeatures.cliffSpans : [];
   for (let i = 0; i < cliffSpans.length; i += 7) {
     const lx = cliffSpans[i];
     const topY = cliffSpans[i + 1];
     const botY = cliffSpans[i + 2];
     const hSpan = botY - topY;
-    if (hSpan < 10) continue;
+    if (hSpan < 14) continue;
     const wx = scrX0 + lx;
-    const colKey = Math.floor(wx / 8);
-    const h1 = cellHash(colKey, Math.floor((scrY0 + topY) / 32), 101);
-    const h2 = cellHash(colKey, Math.floor((scrY0 + topY) / 32), 107);
+    const colKey = Math.floor(wx / 10);
+    const h1 = cellHash(colKey, Math.floor((scrY0 + topY) / 36), 101);
+    const h2 = cellHash(colKey, Math.floor((scrY0 + topY) / 36), 107);
 
-    // 1) 稀疏竖向折角裂隙（只在约 38% 采样列落笔，自然错落绝不均匀排排站！）
-    if (h1 > 0.62) {
-      const yA = topY + h2 * hSpan * 0.22;
-      const yB = Math.min(botY - 2, yA + hSpan * (0.45 + h1 * 0.42));
+    // 1) 稀疏竖向主断层裂隙（严格限制在 [topY+3, botY-3] 崖面内，绝不出界）
+    if (h1 > 0.72) {
+      const yA = topY + 3 + h2 * hSpan * 0.18;
+      const yB = Math.min(botY - 3, yA + hSpan * (0.42 + (h1 - 0.72) * 1.3));
       const midY = (yA + yB) * 0.5;
-      const jagX = (h2 - 0.5) * 7.5;
-      ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.65)' : 'rgba(42, 24, 15, 0.54)';
-      ctx.lineWidth = 1.0 + (h1 - 0.62) * 2.4;
+      const jagX = (h2 - 0.5) * 5.5;
+      ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.62)' : 'rgba(40, 22, 14, 0.46)';
+      ctx.lineWidth = 1.0 + (h1 - 0.72) * 2.6;
       ctx.beginPath();
       ctx.moveTo(lx, yA);
       ctx.lineTo(lx + jagX, midY);
-      ctx.lineTo(lx + jagX * 0.45, yB);
+      ctx.lineTo(lx + jagX * 0.4, yB);
       ctx.stroke();
     }
 
-    // 2) 横向沉积岩挑檐线与浅高光
-    if (h2 > 0.52 && hSpan >= 20) {
-      const ledgeY = topY + hSpan * (0.28 + h1 * 0.44);
-      const halfL = 5 + h2 * 7;
-      ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.45)' : 'rgba(54, 30, 18, 0.44)';
-      ctx.lineWidth = 1.15;
+    // 2) 稀疏微挑岩檐暗影
+    if (h2 > 0.74 && hSpan >= 28) {
+      const ledgeY = topY + hSpan * (0.30 + h1 * 0.38);
+      const halfL = 4 + h2 * 5;
+      ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.38)' : 'rgba(52, 28, 16, 0.34)';
+      ctx.lineWidth = 1.0;
       ctx.beginPath();
       ctx.moveTo(lx - halfL, ledgeY);
-      ctx.lineTo(lx + halfL, ledgeY + (h1 - 0.5) * 3.0);
+      ctx.lineTo(lx + halfL, ledgeY + (h1 - 0.5) * 2.0);
       ctx.stroke();
-      if (!isDomain) {
-        ctx.strokeStyle = 'rgba(244, 210, 158, 0.30)';
-        ctx.lineWidth = 1.0;
-        ctx.beginPath();
-        ctx.moveTo(lx - halfL * 0.8, ledgeY - 1.5);
-        ctx.lineTo(lx + halfL * 0.8, ledgeY - 1.5 + (h1 - 0.5) * 2.5);
-        ctx.stroke();
-      }
     }
   }
 
-  // --- Pass 3: 崖唇焦墨骨线 + 暖砂高光挑边（勾出清晰的 2D 手绘崖台轮廓！） ---
+  // --- Pass 3: 崖唇柔墨压边（平滑衔接、降低拉链锯齿感，凸显高台与崖壁的清晰分界） ---
   const rimSpans = inkFeatures ? inkFeatures.rimSpans : [];
   for (let i = 0; i < rimSpans.length; i += 6) {
     const lx = rimSpans[i];
@@ -995,32 +782,29 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
     const nx = rimSpans[i + 3];
     const ny = rimSpans[i + 4];
     const str = rimSpans[i + 5];
+    if (str < 0.70) continue;
     const nLen = Math.hypot(nx, ny) || 1;
-    // 沿崖缘切线方向落一段 7px 轻重变化的焦墨短笔触
     const tx = -ny / nLen;
     const ty = nx / nLen;
-    const wx = scrX0 + lx;
-    const hv = cellHash(Math.floor(wx / 6), Math.floor((scrY0 + ly) / 6), 211);
-    const seg = 4.2 + hv * 3.4;
+    const seg = 3.2;
 
-    if (!isDomain && str > 0.68) {
-      ctx.strokeStyle = `rgba(246, 218, 170, ${(0.34 * str).toFixed(3)})`;
-      ctx.lineWidth = 1.8;
+    if (!isDomain) {
+      ctx.strokeStyle = `rgba(246, 220, 174, ${(0.22 * str).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(lx - tx * seg, ly - ty * seg - 1.6);
-      ctx.lineTo(lx + tx * seg, ly + ty * seg - 1.6);
+      ctx.moveTo(lx - tx * seg, ly - ty * seg - 1.4);
+      ctx.lineTo(lx + tx * seg, ly + ty * seg - 1.4);
       ctx.stroke();
     }
     ctx.strokeStyle = isDomain
-      ? `rgba(17, 15, 13, ${(0.82 * str).toFixed(3)})`
-      : `rgba(48, 28, 18, ${(0.58 * str).toFixed(3)})`;
-    ctx.lineWidth = 1.15 + hv * 0.95;
+      ? `rgba(17, 15, 13, ${(0.76 * str).toFixed(3)})`
+      : `rgba(48, 28, 18, ${(0.34 * str).toFixed(3)})`;
+    ctx.lineWidth = isDomain ? 1.4 : 1.15;
     ctx.beginPath();
     ctx.moveTo(lx - tx * seg, ly - ty * seg);
     ctx.lineTo(lx + tx * seg, ly + ty * seg);
     ctx.stroke();
   }
-
   // --- Pass 4: 世界坐标确定性手绘地表微细节（石板裂纹、散落碎石、崖脚乱石与贴崖枯草，跨块 100% 无缝！） ---
   const CELL = 64;
   const gx0 = Math.floor((scrX0 - 32) / CELL);
