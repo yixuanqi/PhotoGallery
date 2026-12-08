@@ -60,6 +60,26 @@ export const EAST_ROAD_REGION_SPEC = Object.freeze({
       ],
       enemies: [],
     },
+    {
+      id: 'er_dry_well_east_landmark',
+      name: '南崖枯井暗道砖缝',
+      anchor: { x: 17600, y: 10850 },
+      beacons: [{ type: 'warm_brazier', dx: 0, dy: -18 }],
+      props: [
+        {
+          id: 'portal_dry_well_east_gate',
+          type: 'portal',
+          caveId: 'cave_dry_well_crypt',
+          portalId: 'east_tunnel_exit',
+          requiresFact: 'cave_wall_well_east_broken',
+          dx: 0,
+          dy: 0,
+          label: '钻入南崖枯井暗道（直返干涸古河床）',
+        },
+        { id: 'er_well_rock', type: 'rock', dx: -85, dy: -30, scale: 1.1 },
+      ],
+      enemies: [],
+    },
   ],
 
   // === 5 处四问精雕据点 ===

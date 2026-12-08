@@ -50,6 +50,16 @@ export function installVfxSystem(app) {
     titleTimer: 0,
     titleMain: '',
     titleSub: '',
+    inkDomain: {
+      active: false,
+      expanding: false,
+      dissolving: false,
+      progress: 0,
+      bossId: null,
+      label: '',
+      originX: 0,
+      originY: 0,
+    },
   };
 
   function showAreaTitle(main, sub = '', dur = 2.6) {
@@ -473,7 +483,19 @@ export function installVfxSystem(app) {
       if (ev.archetype === 'chiwei') {
         showAreaTitle('血 苇 遁 影', '灯灭刃至', 2.4);
       } else if (ev.archetype === 'shen') {
-        showAreaTitle('断 剑 延 墨', '寒锋贯崖', 2.4);
+        showAreaTitle('断 剑 白 雪', '玄墨领域 · 寒锋贯崖', 2.8);
+        fx.inkDomain.active = true;
+        fx.inkDomain.expanding = true;
+        fx.inkDomain.dissolving = false;
+        fx.inkDomain.progress = 0;
+        fx.inkDomain.bossId = 'boss_shen';
+        fx.inkDomain.label = '断剑白雪';
+        fx.inkDomain.originX = ev.x;
+        fx.inkDomain.originY = ev.y + 42;
+        if (app.continent && typeof app.continent.warmUpDomainStyleAround === 'function') {
+          const bZ = (ev.boss && ev.boss.terrainZ) || 2.5;
+          app.continent.warmUpDomainStyleAround(ev.x, ev.y + 108 - bZ * CLIFF_H, 2);
+        }
       } else if (ev.archetype === 'yantuo') {
         showAreaTitle('弃 盾 焚 营', '焦土狂锋', 2.4);
       } else if (ev.archetype === 'xiewujiu') {
@@ -490,12 +512,24 @@ export function installVfxSystem(app) {
       spawnShockwave(ev.x, ev.y + 24, { maxR: 185, color: '#ff3848', inkColor: '#1a0c18', heavy: true, duration: 0.52 });
       spawnShockwave(ev.x, ev.y + 68, { maxR: 210, color: '#a8b8ff', heavy: true, squashY: 0.36, duration: 0.56 });
       spawnInkFlicks(ev.x, ev.y + 20, -1, 36, '#ff4858', 1.48, 128);
+      fx.inkDomain.active = true;
+      fx.inkDomain.expanding = true;
+      fx.inkDomain.dissolving = false;
+      fx.inkDomain.progress = 0;
+      fx.inkDomain.bossId = 'boss_xiewujiu';
+      fx.inkDomain.label = '玄墨垂天';
+      fx.inkDomain.originX = ev.x;
+      fx.inkDomain.originY = ev.y + 42;
+      if (app.continent && typeof app.continent.warmUpDomainStyleAround === 'function') {
+        const bZ = (ev.boss && ev.boss.terrainZ) || 2.5;
+        app.continent.warmUpDomainStyleAround(ev.x, ev.y + 108 - bZ * CLIFF_H, 2);
+      }
       const playedP3 = app.startInkCutscene({
         x: ev.x, y: ev.y - 12, zoomBoost: 0.16, duration: 1.9,
-        title: '血 月 镇 狱', sub: '玄墨终局 · 血战既启',
+        title: '玄 墨 垂 天', sub: '血月领域 · 终局决死',
         factKey: 'cinematic_xiewujiu_p3',
       });
-      if (!playedP3) showAreaTitle('血 月 镇 狱', '终局血战', 2.8);
+      if (!playedP3) showAreaTitle('玄 墨 垂 天', '血月领域', 2.8);
     } else if (ev.type === 'bomb_fire') {
       app.audio.play('pebble_throw');
       spawnFireBomb(app.stage, ev);

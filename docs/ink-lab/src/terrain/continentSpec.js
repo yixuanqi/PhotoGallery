@@ -5,7 +5,7 @@ import { prepPolySegs, sampleCatmullRom } from '../core/math.js';
 
 export const WORLD_W = 32000;
 export const WORLD_H = 19000;
-export const CLIFF_H = 112;             // 1.0 海拔层 = 112 px 视觉抬升（1.33× 人物身长，2 层孤台悬崖 224 px 具巍峨压迫感）
+export const CLIFF_H = 152;             // 1.0 海拔层 = 152 px 视觉抬升（0.54 缩放人高约 60 px：1 层主崖 2.5× 人高，2 层孤台绝壁 5× 人高）
 export const GRID_MACRO = 32;           // Layer 0 宏观 LUT 粒度 (1000 × 594)
 export const MACRO_W = Math.ceil(WORLD_W / GRID_MACRO); // 1000
 export const MACRO_H = Math.ceil(WORLD_H / GRID_MACRO); // 594
@@ -17,7 +17,7 @@ export const CHUNK_PAD = 8;             // 零白线出血边 => 528 px
 export const BAKE_SCALE = 2;            // 264 × 264 离屏块
 
 export const MAX_WALKABLE_SLOPE = 0.028;
-export const MAX_NORTH_BACKFACE_NY = 0.0068; // 规则 R2a：北向迎坡 ∂z/∂y 上限（严格小于 1/CLIFF_H ≈ 0.00893，杜绝 2.5D 背坡折返穿模）
+export const MAX_NORTH_BACKFACE_NY = 0.0052; // 规则 R2a：北向迎坡 ∂z/∂y 上限（严格小于 1/152 ≈ 0.00658，杜绝 2.5D 背坡折返穿模）
 export const MAX_CLIFF_BURIAL_PX = 18;       // 规则 R2b：北崖视觉盲区最大埋没深度 <= 18 px（仅允许靴底略贴崖缘，绝不埋没半身变透明鬼影）
 export const MAX_SUBSTEP_DZ = 0.16;
 export const MAX_BRIDGE_SUBSTEP_DZ = 0.24;
@@ -72,6 +72,16 @@ export const MICRO_TERRACES = Object.freeze([
   { id: 'terrace_pl_courtyard_watch', cx: 11680, cy: 9240, rx: 220, ry: 115, z: 2.56, cosA: 0.99, sinA: 0.14, sq: 0.58 },
   // 2. 南河谷 · 残桥流民渡口北岸断石台（L0.05 -> L0.62，南缘俯瞰河滩搜捕队与老陈苇丛）
   { id: 'terrace_sr_bridge_bluff',    cx: 12310, cy: 13500, rx: 235, ry: 115, z: 0.62, cosA: 0.995, sinA: -0.10, sq: 0.55 },
+  // 3. 西风沙口 · 丹霞岩门防哨北瞭望台（L1.00 -> L1.56，南缘俯瞰岩门战鼓与巡卒）
+  { id: 'terrace_wp_mesa_gate',       cx: 6680,  cy: 9430,  rx: 220, ry: 110, z: 1.56, cosA: 0.99,  sinA: 0.12,  sq: 0.56 },
+  // 4. 西风沙口 · 赤峡风哨重寨北断台（L1.00 -> L1.56，南缘俯瞰赤峡重寨）
+  { id: 'terrace_wp_canyon_watch',    cx: 4440,  cy: 7830,  rx: 220, ry: 110, z: 1.56, cosA: 0.995, sinA: -0.10, sq: 0.56 },
+  // 5. 北域雪岭 · 残碑林校场北瞭望台（L1.00 -> L1.56，南缘俯瞰校场战鼓与负碑力士）
+  { id: 'terrace_ns_stele_watch',     cx: 9580,  cy: 5330,  rx: 220, ry: 110, z: 1.56, cosA: 0.99,  sinA: 0.12,  sq: 0.56 },
+  // 6. 北域雪岭 · 霜崖前哨营北冰台（L2.00 -> L2.56，南缘俯瞰霜崖营地）
+  { id: 'terrace_ns_frost_watch',     cx: 17680, cy: 3330,  rx: 220, ry: 110, z: 2.56, cosA: 0.995, sinA: -0.10, sq: 0.56 },
+  // 7. 东南过渡带 · 水门南翼守哨北断台（L1.00 -> L1.56，南缘俯瞰水门战鼓与钩客）
+  { id: 'terrace_se_watergate_watch', cx: 28130, cy: 13330, rx: 220, ry: 110, z: 1.56, cosA: 0.99,  sinA: 0.10,  sq: 0.56 },
 ]);
 
 /** 西风沙口 6 座独立丹霞岩柱（L2 天然掩体与地标，刻意避开炭窟外营火 4550,9550） */
@@ -189,6 +199,16 @@ export const CONTINENT_RAMPS = Object.freeze([
   { id: 'ramp_pl_courtyard_watch', x1: 11240, y1: 9260, z1: 2.02, x2: 11520, y2: 9240, z2: 2.56, w: 85, feather: 55, stone: true },
   // 14. Phase 4.5 南河谷残桥北岸断石台石阶（L0.06 -> L0.62，坡度 ~0.002，顺西坡潜行登台）
   { id: 'ramp_sr_bridge_bluff', x1: 11860, y1: 13530, z1: 0.06, x2: 12140, y2: 13500, z2: 0.62, w: 90, feather: 60, stone: true },
+  // 15. Phase 5 西风沙口丹霞岩门北台石阶（L1.00 -> L1.56）
+  { id: 'ramp_wp_mesa_gate', x1: 6240, y1: 9450, z1: 1.00, x2: 6510, y2: 9430, z2: 1.56, w: 85, feather: 55, stone: true },
+  // 16. Phase 5 西风沙口赤峡重寨北台石阶（L1.00 -> L1.56）
+  { id: 'ramp_wp_canyon_watch', x1: 4000, y1: 7850, z1: 1.00, x2: 4270, y2: 7830, z2: 1.56, w: 85, feather: 55, stone: true },
+  // 17. Phase 5 北域残碑林校场北台石阶（L1.00 -> L1.56）
+  { id: 'ramp_ns_stele_watch', x1: 9140, y1: 5350, z1: 1.00, x2: 9410, y2: 5330, z2: 1.56, w: 85, feather: 55, stone: true },
+  // 18. Phase 5 北域霜崖前哨营北台石阶（L2.00 -> L2.56）
+  { id: 'ramp_ns_frost_watch', x1: 17240, y1: 3350, z1: 2.00, x2: 17510, y2: 3330, z2: 2.56, w: 85, feather: 55, stone: true },
+  // 19. Phase 5 东南水门南翼守哨北台石阶（L1.00 -> L1.56）
+  { id: 'ramp_se_watergate_watch', x1: 27690, y1: 13350, z1: 1.00, x2: 27960, y2: 13330, z2: 1.56, w: 85, feather: 55, stone: true },
 ]);
 
 /** 桥梁定义（桥面覆盖下方峡谷/浅水，通行子步高差阈值 <= 0.24） */
@@ -317,6 +337,11 @@ export const INDOOR_PORTAL_SPECS = Object.freeze([
   { id: 'portal_canal_west', caveId: 'cave_canal_crypt', x: 18840, y: 15160, label: '枯河暗渠 · 无灯水闸西口' },
   { id: 'portal_canal_east', caveId: 'cave_canal_crypt', x: 25450, y: 14850, label: '东南水门暗道 · 检修东口', requiresFact: 'canal_maintenance_gate_open' },
   { id: 'portal_granary_entry', caveId: 'cave_burnt_granary', x: 20900, y: 9200, label: '焚粮地下官仓' },
+  { id: 'portal_west_charcoal_entry', caveId: 'cave_west_charcoal', x: 4150, y: 9320, label: '西崖避风炭窟' },
+  { id: 'portal_west_charcoal_north', caveId: 'cave_west_charcoal', x: 8200, y: 6000, label: '西崖暗道北口', requiresFact: 'cave_wall_west_north_broken' },
+  { id: 'portal_frost_healing_entry', caveId: 'cave_frost_healing', x: 16800, y: 2950, label: '霜崖养伤冰窟' },
+  { id: 'portal_dry_well_entry', caveId: 'cave_dry_well_crypt', x: 15850, y: 15350, label: '枯河埋骨古井' },
+  { id: 'portal_dry_well_east', caveId: 'cave_dry_well_crypt', x: 17600, y: 10850, label: '东关枯井暗道出口', requiresFact: 'cave_wall_well_east_broken' },
 ]);
 
 /** 极远地标天际线剪影定义（供孤台崖边俯瞰视差层） */

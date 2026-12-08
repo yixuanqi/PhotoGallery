@@ -151,7 +151,7 @@ export function stepRappelRide(actor, dt, { heightCache, facts = null }) {
 
   actor.x = lerp(r.from.x, r.to.x, ease);
   actor.y = lerp(r.from.y, r.to.y, ease);
-  // 人物肩手精确挂靠钢索贝塞尔曲线（0.62 缩放下肩手距脚底约 46 px），起落两端平滑衔接地表
+  // 人物肩手精确挂靠钢索贝塞尔曲线（0.54 缩放下肩手距脚底约 40 px），起落两端平滑衔接地表
   const groundSy = lerp(startSy, endSy, ease);
   const hangBlend = clamp(Math.sin(u * Math.PI) * 1.6, 0, 1);
   const targetFeetSy = lerp(groundSy, cableSy + 46, hangBlend);

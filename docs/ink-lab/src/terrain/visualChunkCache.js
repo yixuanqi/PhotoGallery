@@ -5,8 +5,8 @@
 // - 时辰切换（dusk/wind/night/dawn）零清缓存、零重烘。
 
 import { clamp } from '../core/math.js';
-import { BAKE_SCALE, CHUNK_PAD, CHUNK_PX, CLIFF_H, WORLD_H, WORLD_W } from './continentSpec.js';
-import { bakeVisualChunkData } from './chunkBaker.js';
+import { BAKE_SCALE, CHUNK_PAD, CHUNK_PX, WORLD_H, WORLD_W } from './continentSpec.js';
+import { bakeVisualChunkData, computeHeightTileSpanForChunks, paintChunkInkDetails } from './chunkBaker.js';
 import { OVERVIEW_H, OVERVIEW_W } from './macroLut.js';
 
 const MAX_CX = Math.ceil(WORLD_W / CHUNK_PX);
@@ -24,6 +24,9 @@ export function createVisualChunkCache({
   let activeStyleId = styleId;
   let activeContours = showContours;
   let frameTick = 0;
+  // 复用的 264×264 像素光栅暂存画布（零重复分配，用于平滑放大至 528×528 1:1 矢量精绘块）
+  let rasterScratch = null;
+  let rasterCtx = null;
 
   const telemetry = {
     bakes: 0,
@@ -62,15 +65,39 @@ export function createVisualChunkCache({
     });
     let canvas = null;
     if (typeof document !== 'undefined') {
-      canvas = document.createElement('canvas');
-      canvas.width = baked.bw;
-      canvas.height = baked.bh;
-      const ctx = canvas.getContext('2d');
+      const fullSize = CHUNK_PX + CHUNK_PAD * 2; // 528 (1:1 世界像素精度，告别 2× 模糊放大！)
+      if (!rasterScratch || rasterScratch.width !== baked.bw || rasterScratch.height !== baked.bh) {
+        rasterScratch = document.createElement('canvas');
+        rasterScratch.width = baked.bw;
+        rasterScratch.height = baked.bh;
+        rasterCtx = rasterScratch.getContext('2d');
+      }
       const img = new ImageData(baked.rgba, baked.bw, baked.bh);
-      ctx.putImageData(img, 0, 0);
+      rasterCtx.putImageData(img, 0, 0);
+
+      canvas = document.createElement('canvas');
+      canvas.width = fullSize;
+      canvas.height = fullSize;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(rasterScratch, 0, 0, baked.bw, baked.bh, 0, 0, fullSize, fullSize);
+      // 叠加 1:1 2D 矢量手绘水墨勾边、侧崖岩阶、斧劈裂隙与地表微细节（随块缓存，运行期 0 耗时！）
+      paintChunkInkDetails(ctx, baked, {
+        heightCache,
+        macroLut,
+        styleId: activeStyleId,
+      });
     }
     const entry = {
-      ...baked,
+      cx: baked.cx,
+      cy: baked.cy,
+      bw: baked.bw,
+      bh: baked.bh,
+      scrX0: baked.scrX0,
+      scrY0: baked.scrY0,
+      rgba: baked.rgba,
+      srcY: baked.srcY,
+      bakeMs: baked.bakeMs,
       canvas,
       lastUsedFrame: frameTick,
     };
@@ -143,27 +170,23 @@ export function createVisualChunkCache({
     const desiredCap = Math.max(64, minCapacity, visibleCount + 24);
     if (desiredCap > maxCapacity) maxCapacity = desiredCap;
 
-    // 同步保障 Layer 1 高度片容量覆盖视口纵向抬升范围
-    const hTx0 = clamp(Math.floor(Math.max(0, minX) / 1024), 0, 31);
-    const hTx1 = clamp(Math.floor(Math.min(WORLD_W - 1, maxX) / 1024), 0, 31);
-    const hTy0 = clamp(Math.floor(Math.max(0, minY) / 1024), 0, 18);
-    const hTy1 = clamp(Math.floor(Math.min(WORLD_H - 1, maxY + 3.3 * CLIFF_H) / 1024), 0, 18);
-    heightCache.ensureMinCapacityForView((hTx1 - hTx0 + 1) * (hTy1 - hTy0 + 1));
+    // 同步保障 Layer 1 高度片容量覆盖本帧实际烘焙/绘制的分块范围（含出血边与崖壁抬升行）
+    heightCache.ensureMinCapacityForView(computeHeightTileSpanForChunks(cx0, cx1, cy0, cy1).count);
 
     const missing = [];
-    const padPx = CHUNK_PAD / BAKE_SCALE; // 4
-    const drawW = CHUNK_PX / BAKE_SCALE;  // 256
+    const padPx = CHUNK_PAD; // 8 (528×528 1:1 全清画布)
+    const drawW = CHUNK_PX;  // 512
 
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
         const entry = getChunk(cx, cy);
         if (entry && entry.canvas) {
-          // 使用 1 格真实出血边（世界 2 px）做精确 2.0× 等比重叠绘制，彻底消除任意非整数缩放下的 1px 接缝发丝线！
+          // 1:1 全清绘制 + 2 px 真实出血边重叠，彻底消除缩放发丝缝与 2× 模糊！
           ctx.drawImage(
             entry.canvas,
-            padPx - 1, padPx - 1, drawW + 2, drawW + 2,
-            cx * CHUNK_PX - BAKE_SCALE, cy * CHUNK_PX - BAKE_SCALE,
-            CHUNK_PX + BAKE_SCALE * 2, CHUNK_PX + BAKE_SCALE * 2,
+            padPx - 2, padPx - 2, drawW + 4, drawW + 4,
+            cx * CHUNK_PX - 2, cy * CHUNK_PX - 2,
+            CHUNK_PX + 4, CHUNK_PX + 4,
           );
         } else {
           // 未就绪块先用 Layer 0 宏观画布绘制兜底，绝不闪黑/闪白
@@ -192,8 +215,6 @@ export function createVisualChunkCache({
       missing.sort((a, b) => a.d2 - b.d2);
       const tStart = performance.now();
       let bakedThisFrame = 0;
-      const fullSize = CHUNK_PX + CHUNK_PAD * 2;
-      const maxLiftPx = Math.ceil(3.3 * CLIFF_H) + 16;
 
       for (let i = 0; i < missing.length; i++) {
         if (bakedThisFrame >= maxBakesPerFrame) break;
@@ -202,15 +223,10 @@ export function createVisualChunkCache({
 
         // 先检查该视觉块依赖的 Layer 1 高度片是否已预热：若存在冷片，则先热 1 片再复查预算
         if (typeof heightCache.hasTile === 'function') {
-          const sx0 = m.cx * CHUNK_PX - CHUNK_PAD;
-          const sy0 = m.cy * CHUNK_PX - CHUNK_PAD;
-          const tx0 = clamp(Math.floor(Math.max(0, sx0) / 1024), 0, 31);
-          const tx1 = clamp(Math.floor(Math.min(WORLD_W - 1, sx0 + fullSize) / 1024), 0, 31);
-          const ty0 = clamp(Math.floor(Math.max(0, sy0 - 16) / 1024), 0, 18);
-          const ty1 = clamp(Math.floor(Math.min(WORLD_H - 1, sy0 + fullSize + maxLiftPx) / 1024), 0, 18);
+          const span = computeHeightTileSpanForChunks(m.cx, m.cx, m.cy, m.cy);
           let warmedColdTile = false;
-          for (let ty = ty0; ty <= ty1; ty++) {
-            for (let tx = tx0; tx <= tx1; tx++) {
+          for (let ty = span.tyMin; ty <= span.tyMax; ty++) {
+            for (let tx = span.txMin; tx <= span.txMax; tx++) {
               if (!heightCache.hasTile(tx, ty)) {
                 heightCache.getTile(tx, ty);
                 warmedColdTile = true;
@@ -230,9 +246,9 @@ export function createVisualChunkCache({
         if (entry && entry.canvas) {
           ctx.drawImage(
             entry.canvas,
-            padPx - 1, padPx - 1, drawW + 2, drawW + 2,
-            m.cx * CHUNK_PX - BAKE_SCALE, m.cy * CHUNK_PX - BAKE_SCALE,
-            CHUNK_PX + BAKE_SCALE * 2, CHUNK_PX + BAKE_SCALE * 2,
+            padPx - 2, padPx - 2, drawW + 4, drawW + 4,
+            m.cx * CHUNK_PX - 2, m.cy * CHUNK_PX - 2,
+            CHUNK_PX + 4, CHUNK_PX + 4,
           );
         }
       }

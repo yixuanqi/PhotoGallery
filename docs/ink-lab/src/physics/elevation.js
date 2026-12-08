@@ -1,5 +1,5 @@
 // Unified terrainZ (elevation layer units) vs airZ (vertical pixels above ground) contract.
-// Single source of truth: imports CLIFF_H (112 px) from continentSpec.js so all rigs,
+// Single source of truth: imports CLIFF_H (152 px) from continentSpec.js so all rigs,
 // shadows, telegraphs, props, and VFX align pixel-for-pixel with the 2.5D cliff walls.
 
 import { CLIFF_H } from '../terrain/continentSpec.js';

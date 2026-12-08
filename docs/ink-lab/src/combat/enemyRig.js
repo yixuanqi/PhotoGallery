@@ -4448,7 +4448,9 @@ function drawGroundedWeapon(ctx, enemy, silhouetteOnly) {
   }
 }
 
-export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhouetteOnly = false, timeId = 'dusk', shadowSense = false, scoutVision = false, actorScale = 0.62 } = {}) {
+export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhouetteOnly = false, renderMode = 'normal', timeId = 'dusk', shadowSense = false, scoutVision = false, actorScale = 0.62 } = {}) {
+  const isInkDomain = renderMode === 'ink_domain';
+  const bodySil = silhouetteOnly || isInkDomain;
   const j = enemy.joints;
   if (!j || !j.head) return;
 
@@ -4492,8 +4494,14 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   const isHeavy = armorType === 'heavy';
   const isCloth = armorType === 'cloth';
 
+  if (isInkDomain && !silhouetteOnly) {
+    // Style E 领域：敌将纯黑剪影 + 素白外轮廓描边（保留朱红「危」杀招、死印与重刀红芒！）
+    ctx.shadowColor = '#f5f1e6';
+    ctx.shadowBlur = 4.5;
+  }
+
   // 0. 冲刺/扑斩残影
-  if (!silhouetteOnly) {
+  if (!bodySil) {
     for (const af of enemy.afterimages) {
       const r = af.life / af.maxLife;
       ctx.save();
@@ -4765,7 +4773,7 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     ctx.strokeStyle = `rgba(228, 86, 46, ${(0.52 * dp).toFixed(3)})`;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.ellipse(enemy.x, enemy.y + 1, 24 * sc / 0.62, 10 * sc / 0.62, 0, 0, Math.PI * 2);
+    ctx.ellipse(enemy.x, enemy.y + 1, 24 * sc / 0.54, 10 * sc / 0.54, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -4819,7 +4827,11 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     ctx.restore();
   }
 
-  // 13. 架刀弧线 / 「危」 / 心口死印 / 起疑「？」 / 战前日常低语
+  // 13. 架刀弧线 / 「危」 / 心口死印 / 起疑「？」 / 战前日常低语（领域内清除白阴影，令唯一朱红杀招极端锐利！）
+  if (isInkDomain) {
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+  }
   if (!silhouetteOnly) {
     if (enemy.animState === 'guard') {
       const ga = typeof enemy.facing === 'number' ? enemy.facing : (f === 1 ? 0 : Math.PI);
@@ -4835,7 +4847,7 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     }
     if (mv && mv.unblockable && moveProg < mv.activeEnd) {
       const pulse = 0.85 + Math.sin(performance.now() * 0.035) * 0.20;
-      drawInkKanjiStamp(ctx, j.head.x, j.head.y - 44 * sc, '危', { color: '#ff4232', scale: pulse });
+      drawInkKanjiStamp(ctx, j.head.x, j.head.y - 44 * sc, '危', { color: isInkDomain ? '#c82b20' : '#ff4232', scale: isInkDomain ? pulse * 1.15 : pulse });
     } else if (enemy.animState === 'mercy_kneel') {
       ctx.save();
       ctx.font = 'bold 12.5px "Songti SC", serif';

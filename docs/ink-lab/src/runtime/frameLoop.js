@@ -4,8 +4,10 @@ import {
   drawCutFlashVfx,
   drawEarthCleftCracks,
   drawImpactPlumeWave,
+  drawInkDomainWaveRing,
   drawInkShockwaveRing,
   INK,
+  INK_DOMAIN,
 } from '../render/brushEngine.js';
 import { clamp, lerp } from '../core/math.js';
 import { CONTINUOUS_CLIFF_H, getActorTerrainZ, isSameTerrainLayer, syncActorHeightMirrors } from '../physics/elevation.js';
@@ -953,7 +955,7 @@ export function installFrameLoop(app) {
             startRappelRide(app.hero, rappelAct.post, rappelAct.kind === 'rappel_down');
           }
         } else if (bladeScarSpot) {
-          const scar = BLADE_SCARS[bladeScarSpot.id];
+          const scar = BLADE_SCARS[bladeScarSpot.scarId || bladeScarSpot.id];
           if (scar) {
             const newlyLearned = app.worldFacts.set(scar.id, true);
             if (newlyLearned && scar.id === 'trial_heavy_cleave') {
@@ -1341,7 +1343,40 @@ export function installFrameLoop(app) {
       }
       const prevBoss = app.boss;
       app.boss = app.getActiveNearbyBoss();
-      if (app.boss && app.boss !== prevBoss) app.bossHpLag = app.boss.hp;
+      if (app.boss && app.boss !== prevBoss) {
+        app.bossHpLag = app.boss.hp;
+        // 沈孤鸿 / 谢无咎入战前提前预烘 Style E 竞技场分块，确保领域展开当帧重烘 0 次！
+        if (app.continent && (app.boss.archetype === 'shen' || app.boss.archetype === 'xiewujiu') && !app.boss._domainPrebaked) {
+          app.boss._domainPrebaked = true;
+          app.continent.warmUpDomainStyleAround(app.boss.x, app.boss.y - (app.boss.terrainZ || 0) * CLIFF_H, 2);
+        }
+      }
+      // 步进 Style E 玄墨领域展开（0.65s 墨浪）与脱战/胜后 0.55s 退散
+      const dom = app.fx.inkDomain;
+      if (dom && dom.active) {
+        const keepAlive = Boolean(
+          !app.worldState.activeCave && app.hero.hp > 0 && app.boss
+          && app.boss.animState !== 'dead' && app.boss.animState !== 'mercy_kneel' && !app.boss.standDown
+          && ((app.boss.archetype === 'shen' && app.boss.phase2) || (app.boss.archetype === 'xiewujiu' && app.boss.phase3)),
+        );
+        if (keepAlive) {
+          dom.dissolving = false;
+          dom.originX = app.boss.x;
+          dom.originY = app.boss.y - (app.boss.terrainZ || 0) * CLIFF_H - 36;
+          if (dom.progress < 1) {
+            dom.progress = Math.min(1, dom.progress + dt / 0.65);
+            if (dom.progress >= 1) dom.expanding = false;
+          }
+        } else {
+          dom.expanding = false;
+          dom.dissolving = true;
+          dom.progress = Math.max(0, dom.progress - dt / 0.55);
+          if (dom.progress <= 0) {
+            dom.active = false;
+            dom.dissolving = false;
+          }
+        }
+      }
 
       const heroPhase = heroDeadNow || app.hero.animState === 'dash' || Boolean(app.hero.combat.activeMove && app.hero.combat.activeMove.isIaido);
       for (const en of app.enemies) {
@@ -1455,6 +1490,9 @@ export function installFrameLoop(app) {
     // === 渲染五层水墨长卷（零飘字纯沉浸视效） ===
     const t0 = performance.now();
     const silhouetteOnly = app.ui.renderStyle === 'silhouette' || (app.gameSettings.hitFlash && app.fx.impactFrame > 0.008);
+    const domState = app.fx.inkDomain;
+    const domainActiveVis = Boolean(!app.worldState.activeCave && domState && domState.active && domState.progress > 0.02);
+    const activeRenderMode = (domainActiveVis && domState.progress >= 0.42) ? 'ink_domain' : 'normal';
 
     let autoFit = 1.0;
     if (!app.worldState.activeCave && app.boss && app.boss.awake && app.boss.animState !== 'dead') {
@@ -1474,7 +1512,7 @@ export function installFrameLoop(app) {
     if (app.worldState.activeCave) {
       drawCaveBackdrop(app.ctx, app.worldState.activeCave, app.viewW, app.viewH, silhouetteOnly);
     } else {
-      app.ctx.fillStyle = silhouetteOnly ? '#f6f3ec' : '#201c18';
+      app.ctx.fillStyle = (silhouetteOnly || activeRenderMode === 'ink_domain') ? INK_DOMAIN.PAPER : '#201c18';
       app.ctx.fillRect(0, 0, app.viewW, app.viewH);
     }
     app.ctx.restore();
@@ -1500,10 +1538,11 @@ export function installFrameLoop(app) {
     const renderOpts = {
       showSkeleton: app.ui.renderStyle === 'skeleton',
       silhouetteOnly,
+      renderMode: activeRenderMode,
       timeId: app.stage.timeId,
       shadowSense: Boolean(app.hero && app.hero.skills && app.hero.skills.shadowSense),
       scoutVision: Boolean(app.hero && app.hero.crouching),
-      actorScale: app.worldState.activeCave ? 0.78 : 0.62,
+      actorScale: app.worldState.activeCave ? 0.78 : 0.54,
     };
 
     if (app.worldState.activeCave) {
@@ -1527,6 +1566,7 @@ export function installFrameLoop(app) {
           viewH: app.viewH,
           time: now * 0.001,
           factsProxy: factsProxyDraw,
+          renderMode: activeRenderMode,
         });
       }
       drawEnemyGroundTelegraphs(app.charCtx, app.enemies, silhouetteOnly, viewRect);
@@ -1553,32 +1593,45 @@ export function installFrameLoop(app) {
           litCampfires: app.worldState.litCampfires,
           worldFacts: app.worldFacts,
           silhouetteOnly,
+          renderMode: activeRenderMode,
         });
       }
-      const visibleActors = app.hero.rappelRide ? [] : [app.hero];
+      const occCache = app.continent
+        ? (activeRenderMode === 'ink_domain' ? app.continent.domainVisualCache : app.continent.visualCache)
+        : null;
+      const useCliffMask = Boolean(app.continent && !silhouetteOnly && occCache);
+      const drawWithOcc = (c, entity, drawFn) => {
+        if (!useCliffMask) {
+          drawFn(c);
+          return;
+        }
+        app.continent.cliffOcclusion.drawActorWithCliffOcclusion(c, entity, drawFn, {
+          heightCache: app.continent.heightCache,
+          visualCache: occCache,
+          factsProxy: factsProxyDraw,
+        });
+      };
+
       if (!app.hero.rappelRide) {
-        drawQueue.push({ y: app.hero.y, draw: (c) => drawSwordsmanInk(c, app.bank, app.hero, renderOpts) });
+        drawQueue.push({
+          y: app.hero.y,
+          draw: (c) => drawWithOcc(c, app.hero, (targetCtx) => drawSwordsmanInk(targetCtx, app.bank, app.hero, renderOpts)),
+        });
       }
       for (const en of app.enemies) {
         if (en.hiddenMigrated) continue;
         const enSy = en.y - (en.elevVisual || 0);
         if (en.x < viewRect.x1 - 240 || en.x > viewRect.x2 + 240 || enSy < viewRect.y1 - 240 || enSy > viewRect.y2 + 240) continue;
-        visibleActors.push(en);
-        drawQueue.push({ y: en.y, draw: (c) => drawGeneralInk(c, app.bank, en, renderOpts) });
+        drawQueue.push({
+          y: en.y,
+          draw: (c) => drawWithOcc(c, en, (targetCtx) => drawGeneralInk(targetCtx, app.bank, en, renderOpts)),
+        });
       }
       drawQueue.sort((a, b) => a.y - b.y);
       for (const item of drawQueue) item.draw(app.charCtx);
 
-      // 2.5 全包围盒像素级崖后遮挡合成（自动跳过桥面与滑索空中角色，严禁切碎桥板或腰斩滑索人物！）
+      // 2.6 绝壁降索铁桩与凌空钢索绘制在角色层之上，确保钢索完整跨越绝壁永不断裂！
       if (app.continent && !silhouetteOnly) {
-        for (let i = 0; i < visibleActors.length; i++) {
-          app.continent.cliffOcclusion.compositeEntityOcclusion(app.charCtx, visibleActors[i], {
-            heightCache: app.continent.heightCache,
-            visualCache: app.continent.visualCache,
-            factsProxy: factsProxyDraw,
-          });
-        }
-        // 2.6 绝壁降索铁桩与凌空钢索绘制在遮挡层之上，确保钢索完整跨越绝壁永不断裂！
         app.continent.drawRappelCablesAndPosts(app.charCtx, factsProxyDraw, viewRect);
         if (app.hero.rappelRide) {
           drawSwordsmanInk(app.charCtx, app.bank, app.hero, renderOpts);
@@ -1608,6 +1661,14 @@ export function installFrameLoop(app) {
         : null;
       drawStageDebris(app.charCtx, app.stage, silhouetteOnly, sampleElevPx);
       drawStageProjectiles(app.charCtx, app.stage, silhouetteOnly, sampleElevPx);
+      if (domainActiveVis && domState.progress < 0.99) {
+        const maxR = Math.hypot(app.viewW, app.viewH) / Math.max(0.4, effZoom) * 0.82;
+        const easeP = 1 - Math.pow(1 - domState.progress, 2.2);
+        drawInkDomainWaveRing(app.charCtx, domState.originX, domState.originY, maxR * easeP, 1 - domState.progress * 0.45, {
+          time: now * 0.001,
+          label: domState.label,
+        });
+      }
     }
 
     for (const pl of app.fx.plumes) {
@@ -1692,6 +1753,7 @@ export function installFrameLoop(app) {
         viewH: app.viewH,
         time: now * 0.001,
         timeId: app.stage ? app.stage.timeId : 'dusk',
+        renderMode: activeRenderMode,
       });
       // 崖边俯瞰极简诗意题款
       const ovNow = app.worldState.overlookState;

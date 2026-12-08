@@ -15,6 +15,51 @@ export const INK = {
   STEEL_EDGE:  '#faf5e8', // 刀锋冷白
 };
 
+/** Phase 5 Style E「玄墨领域」纯黑白线条 + 唯一朱红视觉规范常量 */
+export const INK_DOMAIN = Object.freeze({
+  PAPER:        '#f5f1e6', // 素白宣纸底
+  INK:          '#110f0d', // 极浓焦墨剪影与等高线
+  INK_SOFT:     '#3a3530', // 皴擦灰墨
+  STROKE_WHITE: '#f5f1e6', // 纯黑剪影外缘素白描边
+  CRIMSON:      '#c82b20', // 唯一朱红（杀招「危」/ 弹反 / 死印 / 火油）
+  CRIMSON_GLOW: 'rgba(200, 43, 32, 0.32)',
+});
+
+/** 绘制 Style E 0.65s 领域展开/收拢的奔涌墨浪前缘（纯程序笔触环，零额外离屏开销） */
+export function drawInkDomainWaveRing(ctx, ox, oy, radius, alpha = 1, { time = 0, label = '' } = {}) {
+  if (radius <= 2 || alpha <= 0.01) return;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  const segs = 44;
+  ctx.beginPath();
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const wob = 1 + Math.sin(a * 7 + time * 4.5) * 0.032 + Math.cos(a * 11 - time * 3.1) * 0.018;
+    const px = ox + Math.cos(a) * radius * wob;
+    const py = oy + Math.sin(a) * radius * wob;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = INK_DOMAIN.INK;
+  ctx.lineWidth = 14 * alpha + 3;
+  ctx.stroke();
+
+  ctx.strokeStyle = INK_DOMAIN.CRIMSON;
+  ctx.lineWidth = 2.6 * alpha + 0.8;
+  ctx.setLineDash([22, 16]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (label && alpha > 0.35) {
+    ctx.fillStyle = INK_DOMAIN.CRIMSON;
+    ctx.font = 'bold 13px "Songti SC", "STSong", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, ox, oy - Math.min(radius * 0.35, 96));
+  }
+  ctx.restore();
+}
+
 function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {

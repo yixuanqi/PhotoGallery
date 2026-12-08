@@ -87,6 +87,28 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
     }
   }
 
+  // 第 2.5 遍：对 32 px 宏观阴影做两遍可分离 3×3 高斯柔化（< 3 ms），彻底消除大尺度阴影锯齿与块状阶梯！
+  const shadowTmp = new Float32Array(total);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let my = 0; my < MACRO_H; my++) {
+      const rowOff = my * MACRO_W;
+      for (let mx = 0; mx < MACRO_W; mx++) {
+        const l = mx > 0 ? shadowMacro[rowOff + mx - 1] : shadowMacro[rowOff + mx];
+        const c = shadowMacro[rowOff + mx];
+        const r = mx + 1 < MACRO_W ? shadowMacro[rowOff + mx + 1] : c;
+        shadowTmp[rowOff + mx] = l * 0.25 + c * 0.50 + r * 0.25;
+      }
+    }
+    for (let my = 0; my < MACRO_H; my++) {
+      const rowOff = my * MACRO_W;
+      const upOff = my > 0 ? (my - 1) * MACRO_W : rowOff;
+      const dnOff = my + 1 < MACRO_H ? (my + 1) * MACRO_W : rowOff;
+      for (let mx = 0; mx < MACRO_W; mx++) {
+        shadowMacro[rowOff + mx] = shadowTmp[upOff + mx] * 0.25 + shadowTmp[rowOff + mx] * 0.50 + shadowTmp[dnOff + mx] * 0.25;
+      }
+    }
+  }
+
   const macroMs = performance.now() - t0;
 
   // 第 3 遍：预烘 1600×950 宏观舆图/流式兜底画布（目标 < 45 ms）

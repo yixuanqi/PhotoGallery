@@ -63,6 +63,29 @@ export const SOUTH_RIVER_REGION_SPEC = Object.freeze({
       ],
       enemies: [],
     },
+    {
+      id: 'sr_dry_well_landmark',
+      name: '红布枯井遗迹',
+      anchor: { x: 15850, y: 15350 },
+      beacons: [
+        { type: 'red_banner', dx: -55, dy: -45 },
+        { type: 'warm_brazier', dx: 55, dy: 25 },
+      ],
+      props: [
+        {
+          id: 'portal_dry_well_gate',
+          type: 'portal',
+          caveId: 'cave_dry_well_crypt',
+          portalId: 'well_shaft',
+          dx: 0,
+          dy: 0,
+          label: '攀绳下探「枯河埋骨井窟」（揭秘玄墨旧牌与古剑魄）',
+        },
+        { id: 'sr_well_rock', type: 'rock', dx: -95, dy: 35, scale: 1.15 },
+        { id: 'sr_well_reeds', type: 'reed_patch', dx: 115, dy: -45, rx: 115, ry: 52 },
+      ],
+      enemies: [],
+    },
   ],
 
   // === 6 处四问精雕据点 ===
@@ -97,7 +120,7 @@ export const SOUTH_RIVER_REGION_SPEC = Object.freeze({
         { id: 'sr_bb_reeds_s', type: 'reed_patch', dx: 110, dy: 190, rx: 175, ry: 76 },
         { id: 'sr_bb_oil', type: 'oil_jar', dx: 40, dy: -20 },
         { id: 'sr_bb_pillar', type: 'pillar', dx: -90, dy: -90 },
-        { id: 'sr_bb_laochen', type: 'traveler', travelerId: 'laochen', dx: -270, dy: 140, label: '与藏匿苇丛的老陈低声交谈' },
+        { id: 'sr_bb_laochen', type: 'traveler', travelerId: 'traveler_laochen', dx: -270, dy: 140, label: '与藏匿苇丛的老陈低声交谈' },
       ],
       enemies: [
         { id: 'sr_bb_guard_1', archetype: 'raider', name: '河床搜捕刀手', dx: -20, dy: -30, patrolOffsets: [[-20, -30], [120, 40]] },

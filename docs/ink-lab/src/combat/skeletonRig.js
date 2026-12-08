@@ -2513,7 +2513,9 @@ function drawHeroCollapseAndFallen(ctx, bank, rig, silhouetteOnly) {
   ctx.restore();
 }
 
-export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhouetteOnly = false, timeId = 'dusk', actorScale = 0.62 } = {}) {
+export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhouetteOnly = false, renderMode = 'normal', timeId = 'dusk', actorScale = 0.62 } = {}) {
+  const isInkDomain = renderMode === 'ink_domain';
+  const bodySil = silhouetteOnly || isInkDomain;
   const j = rig.joints;
   if (!j || !j.head) return;
   const elevLift = rig.z ?? rig.elevVisual ?? 0;
@@ -2740,27 +2742,27 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   };
   const drawCloakUnifiedSheet = (isBack = false) => {
     drawInkSilhouetteSheet(ctx, rig.cloakTop.nodes, rig.cloakBot.nodes, {
-      fillTop: isBack ? INK.DARK : INK.HEAVY,
-      fillBot: isBack ? INK.HEAVY : INK.LIGHT,
-      alpha: silhouetteOnly ? 1 : (isBack ? 0.97 : 0.94),
-      rimLight: isBack,
+      fillTop: bodySil ? '#110f0d' : (isBack ? INK.DARK : INK.HEAVY),
+      fillBot: bodySil ? '#110f0d' : (isBack ? INK.HEAVY : INK.LIGHT),
+      alpha: bodySil ? 1 : (isBack ? 0.97 : 0.94),
+      rimLight: isBack && !bodySil,
       folds: isBack
         ? [{ bias: 0.32, dark: false }, { bias: 0.64, dark: true }]
         : [{ bias: 0.48, dark: true }],
       hemNotch: true,
-      silhouetteOnly,
+      silhouetteOnly: bodySil,
     });
   };
   const drawCloakBackSheet = () => {
     drawInkSilhouetteSheet(ctx, rig.cloakTop.nodes, rig.cloakMid.nodes, {
-      fillTop: INK.HEAVY, fillBot: INK.LIGHT, alpha: silhouetteOnly ? 1 : 0.94,
-      rimLight: false, folds: [{ bias: 0.45, dark: true }], hemNotch: true, silhouetteOnly,
+      fillTop: bodySil ? '#110f0d' : INK.HEAVY, fillBot: bodySil ? '#110f0d' : INK.LIGHT, alpha: bodySil ? 1 : 0.94,
+      rimLight: false, folds: [{ bias: 0.45, dark: true }], hemNotch: true, silhouetteOnly: bodySil,
     });
   };
   const drawCloakFrontSheet = () => {
     drawInkSilhouetteSheet(ctx, rig.cloakMid.nodes, rig.cloakBot.nodes, {
-      fillTop: INK.DARK, fillBot: INK.HEAVY, alpha: silhouetteOnly ? 1 : 0.97,
-      rimLight: true, folds: [{ bias: 0.32, dark: false }, { bias: 0.66, dark: true }], hemNotch: true, silhouetteOnly,
+      fillTop: bodySil ? '#110f0d' : INK.DARK, fillBot: bodySil ? '#110f0d' : INK.HEAVY, alpha: bodySil ? 1 : 0.97,
+      rimLight: !bodySil, folds: [{ bias: 0.32, dark: false }, { bias: 0.66, dark: true }], hemNotch: true, silhouetteOnly: bodySil,
     });
   };
   const drawScarfRibbon = () => {
@@ -2795,9 +2797,14 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     ctx.stroke();
     ctx.restore();
   }
-  const concealAlpha = (!silhouetteOnly && concealed) ? 0.74 : 1.0;
+  const concealAlpha = (!bodySil && concealed) ? 0.74 : 1.0;
   ctx.save();
   ctx.globalAlpha *= blinkBodyAlpha * concealAlpha;
+  if (isInkDomain && !silhouetteOnly) {
+    // Style E 领域：纯黑剪影 + 素白外轮廓描边，贴身拼刀绝不糊成一团黑！
+    ctx.shadowColor = '#f5f1e6';
+    ctx.shadowBlur = 4.5;
+  }
 
   if (backBlend > 0.5) {
     // === 背面层级反转（朝上走）：刀与双臂压在身后，后背、后衣摆、大氅与俯视圆斗笠层层覆于最前！ ===
