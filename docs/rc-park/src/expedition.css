@@ -1,0 +1,163 @@
+.training-selector[hidden], #map-profile[hidden] { display: none; }
+
+#expedition-dialog {
+  width: min(1030px, calc(100vw - 32px));
+  max-height: calc(100dvh - 34px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--paper) url('../assets/ui/workshop-paper.webp') repeat;
+  border: 1px solid var(--ink-line);
+  border-radius: 10px 4px 13px 6px / 7px 13px 5px 9px;
+  box-shadow: 3px 4px 0 var(--paper-shadow), 4px 5px 0 var(--ink-line), 0 18px 48px #24241973;
+}
+#expedition-dialog::backdrop { background: #30352dc4; }
+#expedition-form { padding: clamp(14px, 2.5vw, 30px); }
+.expedition-heading, .expedition-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.expedition-heading { margin-bottom: 20px; }
+.expedition-heading h2 {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  color: var(--ink);
+  font: 700 clamp(24px, 4vw, 34px)/1.3 var(--hand-font);
+}
+.expedition-heading h2::after {
+  position: absolute;
+  z-index: -1;
+  right: -6%;
+  bottom: 1px;
+  left: -3%;
+  height: 9px;
+  border-radius: 75% 16% 54% 32%;
+  background: #be793858;
+  transform: rotate(-3deg);
+  content: '';
+}
+.expedition-board { display: grid; grid-template-columns: minmax(0, 2fr) minmax(210px, 1fr); gap: 20px; }
+.expedition-map { min-width: 0; }
+.expedition-map label, .garage-line label { color: var(--ink); font-weight: 700; }
+#expedition-dialog select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 8px;
+  background: var(--paper-light);
+  color: var(--ink);
+  border: 1px solid var(--ink-line);
+  border-radius: 4px 2px 5px 3px;
+  font: inherit;
+}
+#map-select { margin-top: 5px; }
+#map-description, .garage-line p { margin: 10px 0 0; color: var(--ink-muted); font-size: 13px; line-height: 1.5; }
+.map-preview-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 145px;
+  margin-top: 12px;
+  padding: 3px;
+  background: var(--paper-light);
+  border: 1px solid var(--ink-line);
+  border-radius: 2px 5px 3px 7px;
+  box-shadow: 2px 3px 0 var(--wash);
+}
+.map-preview-frame::before {
+  position: absolute;
+  z-index: 1;
+  top: -6px;
+  left: 16px;
+  width: 40px;
+  height: 12px;
+  border-block: 1px solid #80603d3d;
+  background: #ddbd7aca;
+  transform: rotate(-6deg);
+  clip-path: polygon(4% 0, 99% 1%, 96% 27%, 100% 55%, 96% 100%, 1% 99%, 4% 72%, 0 40%);
+  content: '';
+  pointer-events: none;
+}
+#map-preview { display: block; width: 100%; height: 100%; background: var(--leaf); cursor: grab; touch-action: none; }
+#map-preview.map-preview-dragging { cursor: grabbing; }
+#expedition-dialog :is(button, select, canvas, summary):focus-visible {
+  outline: 2px solid var(--ochre);
+  outline-offset: 2px;
+}
+#expedition-dialog button {
+  min-height: 31px;
+  padding: 5px 9px;
+  background: var(--paper-light);
+  color: var(--ink);
+  border: 1px solid var(--ink-line);
+  border-radius: 3px 6px 4px 7px;
+  font: 650 12px/1.2 var(--ui-font);
+}
+#expedition-dialog button:hover { background: var(--wash); }
+#expedition-dialog #map-preview-reset { position: absolute; right: 10px; bottom: 10px; min-height: 24px; font-size: 11px; }
+#map-preview-status {
+  position: absolute;
+  inset: auto 12px 12px;
+  margin: 0;
+  padding: 7px 10px;
+  background: var(--paper-light);
+  color: var(--ink);
+  font-size: 12px;
+  pointer-events: none;
+}
+#map-preview-help { margin: 8px 0 0; color: var(--ink-muted); font-size: 11px; text-align: right; }
+#map-profile { margin: 11px 0 0; }
+#map-profile summary { color: var(--ink); font-size: 12px; font-weight: 650; cursor: pointer; }
+#map-elevation { width: 100%; height: auto; margin-top: 6px; background: var(--leaf); border: 1px solid var(--ink-line); border-radius: 3px; }
+#map-profile-caption { margin: 6px 0 0; color: var(--ink-muted); font-size: 11px; }
+.expedition-setup {
+  min-width: 0;
+  padding-top: 3px;
+  border-top: 2px solid var(--ink-line);
+}
+.garage-line {
+  display: grid;
+  grid-template-columns: 43px minmax(0, 1fr);
+  gap: 5px 9px;
+  padding: 10px 0 13px;
+  border-bottom: 1px dashed var(--ink-line);
+  align-items: center;
+}
+.garage-line p { grid-column: 2; margin: 0; }
+.expedition-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin-top: 18px;
+  padding-block: 9px 2px;
+  border-top: 1px solid var(--ink-line);
+  background: var(--paper) url('../assets/ui/workshop-paper.webp') repeat;
+}
+#expedition-dialog #launch-map {
+  padding: 8px 17px;
+  background: var(--leaf);
+  color: var(--paper-light);
+  border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--paper-shadow);
+  font-weight: 700;
+}
+#expedition-dialog #launch-map:hover { background: var(--ink); }
+
+@media (max-height: 680px) and (min-width: 591px) {
+  #expedition-form { padding-block: 16px; }
+  .expedition-heading { margin-bottom: 13px; }
+  .map-preview-frame { max-height: 42dvh; }
+}
+@media (max-width: 590px) {
+  #expedition-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+  .expedition-board { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .expedition-heading { margin-bottom: 14px; }
+  .garage-line { padding: 7px 0 9px; }
+  .expedition-actions { margin-top: 12px; }
+  #installed-setup { display: none; }
+}

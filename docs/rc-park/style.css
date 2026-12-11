@@ -1,0 +1,120 @@
+:root {
+  color-scheme: light;
+  --paper: #f2e5c7;
+  --paper-light: #fcf2d9;
+  --paper-shadow: #d4bc8f;
+  --ink: #30392e;
+  --ink-muted: #5d614e;
+  --leaf: #485844;
+  --ochre: #a96031;
+  --wash: #dbc9a0;
+  --ink-line: #78684d;
+  --paper-grain: url('./assets/ui/workshop-paper.webp');
+  --hand-font: 'KaiTi', 'STKaiti', 'Kaiti SC', 'Songti SC', serif;
+  --ui-font: system-ui, 'Microsoft YaHei', sans-serif;
+  --ink-corners: 5px 10px 6px 8px / 8px 6px 8px 5px;
+  --paper-edge: 2px 3px 0 #463e2d36;
+  font-family: var(--ui-font);
+  background: #282f25;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { display: grid; place-items: center; }
+#stage { position: relative; overflow: hidden; width: min(100vw, 177.778vh); aspect-ratio: 16 / 9; background: #a8c3dc; isolation: isolate; }
+canvas { display: block; width: 100%; height: 100%; outline: none; }
+canvas[data-orbit] { cursor: grab; touch-action: none; }
+canvas.orbit-dragging { cursor: grabbing; }
+:where(button, select, a, input, summary):focus-visible { outline: 2px solid #315e78; outline-offset: 2px; }
+:where(button, select) { color-scheme: light; }
+.title, .route, .controls, #status { position: absolute; }
+.title, .training-panel, .route, .keys, #orbit-help, #status {
+  color: var(--ink);
+  background: var(--paper-grain) var(--paper);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--ink-corners);
+  box-shadow: var(--paper-edge);
+}
+.title { inset: 23px auto auto 26px; padding: 7px 16px 9px; transform: rotate(-1.1deg); pointer-events: none; }
+.title h1 { margin: 0 0 2px; font: 700 27px/1.05 var(--hand-font); letter-spacing: .06em; }
+.title span { color: var(--leaf); font-size: 11px; letter-spacing: .05em; }
+.training-panel { position: absolute; top: 105px; left: 26px; width: 258px; padding: 11px; font-size: 12px; }
+.training-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+.training-shortcuts button { flex: 1 0 auto; }
+#world-menu { background-color: #e9bc80; font-weight: 700; }
+#world-menu:hover { background-color: #f0cd95; }
+.training-selector { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; align-items: center; }
+.training-selector[hidden] { display: none; }
+.training-selector label { color: var(--ink); }
+.training-selector select { width: 100%; padding: 4px 6px; font: 600 12px var(--ui-font); color: var(--ink); background: var(--paper-light); border: 1px solid var(--ink-line); border-radius: 5px 8px 5px 7px; }
+.training-panel p { margin: 8px 0; line-height: 1.55; }
+#practice-instruction, #practice-result, #hill-progress { color: #684524; }
+#installed-setup { font-size: 11px; color: var(--ink-muted); }
+.training-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 0; padding: 7px 0; border-block: 1px dashed #8b7c5b; }
+.training-metrics dt { color: var(--ink-muted); font-size: 10px; }
+.training-metrics dd { margin: 2px 0 0; font: 700 15px/1.15 Georgia, var(--ui-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.training-footer { display: flex; gap: 8px; align-items: center; margin-top: 7px; }
+#practice-device, #practice-best { color: var(--leaf); font-size: 11px; }
+#practice-result { font-weight: 650; }
+.route { top: 23px; right: 26px; display: flex; align-items: center; gap: 12px; padding: 7px 11px; }
+.route ol { display: flex; align-items: center; margin: 0; padding: 0; gap: 12px; list-style: none; }
+.route ol[hidden] { display: none; }
+.route li { color: var(--ink-muted); font-size: 12px; white-space: nowrap; }
+.route li.current { color: #603715; font-weight: 750; background: #e5b47465; border-radius: 42% 15% 32% 21% / 21% 24% 18% 30%; }
+.route li.complete { color: #3f5c3c; }
+.route li.complete::before { content: '✓ '; }
+.route output { white-space: nowrap; min-width: 50px; text-align: right; font: 700 15px Georgia, var(--ui-font); font-variant-numeric: tabular-nums; }
+.route ol:not([hidden]) + output { border-left: 1px dashed #7d6d51; padding-left: 7px; }
+small { font-size: 10px; color: var(--ink-muted); }
+.controls { inset: auto 26px 18px; display: flex; justify-content: space-between; gap: 5px; pointer-events: none; }
+.keys, .actions { display: flex; gap: 7px; }
+.keys { align-items: center; padding: 6px 8px; }
+.keys span, button, #reverse-mode { white-space: nowrap; font: 600 12px var(--ui-font); }
+kbd { display: inline-block; min-width: 16px; padding: 0 3px; border: 1px solid #8c795a75; border-radius: 4px 5px 3px 5px; background: #cdb98860; text-align: center; font: 700 10px var(--ui-font); }
+.keys kbd + kbd { margin-left: 2px; }
+button, #reverse-mode { pointer-events: auto; color: var(--ink); border: 1px solid var(--ink-line); border-radius: var(--ink-corners); background: var(--paper-grain) var(--paper-light); padding: 6px 9px; cursor: pointer; }
+button:hover:not(:disabled), #reverse-mode:hover { background-color: #f6dca9; }
+#reverse-mode { display: flex; align-items: center; text-decoration: none; }
+button:disabled { cursor: default; opacity: .56; }
+button[aria-pressed="true"] { background-color: #e5b97e; color: #3e2f1c; border-color: #73502b; }
+button[aria-pressed="true"] kbd { background: #76502727; }
+#orbit-help { position: absolute; right: 26px; bottom: 57px; margin: 0; padding: 6px 8px; font-size: 12px; pointer-events: none; }
+#status { max-width: min(90%, 540px); left: 50%; top: 50%; margin: 0; transform: translate(-50%, -50%); padding: 12px 18px; text-align: center; }
+#status[hidden] { display: none; }
+@media (max-width: 950px) {
+  .title { top: 13px; left: 14px; padding: 5px 11px 6px; }
+  .title h1 { font-size: 22px; }
+  .training-panel { top: 76px; left: 14px; width: 226px; padding: 8px; }
+  .route { top: 13px; right: 14px; }
+  .controls { inset: auto 14px 10px; }
+  .keys, .actions { gap: 5px; }
+  .keys span, button, #reverse-mode { font-size: 11px; }
+  .keys, button, #reverse-mode { padding: 5px 6px; }
+  #orbit-help { bottom: 46px; right: 14px; }
+}
+@media (max-width: 650px) {
+  .title { top: 7px; left: 7px; }
+  .title h1 { font-size: 19px; }
+  .title span { font-size: 10px; }
+  .training-panel { top: 62px; left: 7px; width: min(213px, 55vw); padding: 6px; pointer-events: none; }
+  .training-panel :is(button, select, a, input) { pointer-events: auto; }
+  .training-shortcuts { gap: 3px; margin-bottom: 5px; }
+  .training-selector { gap: 4px; }
+  .training-selector label { font-size: 10px; }
+  .training-selector select { font-size: 11px; }
+  .training-panel .training-metrics, .training-panel #practice-best { display: none; }
+  .training-panel p { margin: 4px 0; font-size: 10px; }
+  .training-footer { margin-top: 4px; }
+  .route { top: 7px; right: 7px; padding: 4px 6px; gap: 5px; }
+  .route ol { gap: 4px; }
+  .route li { font-size: 10px; }
+  .route output { font-size: 12px; min-width: 35px; }
+  .controls { inset: auto 7px 6px; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+  .keys { max-width: 100%; margin-right: auto; flex-wrap: wrap; }
+  .keys span, button, #reverse-mode { font-size: 10px; }
+  button, #reverse-mode { padding: 3px 5px; }
+  #orbit-help { top: 37px; right: 7px; bottom: auto; font-size: 10px; }
+}
+@media (max-width: 405px) {
+  .route li:not(.current) { display: none; }
+}

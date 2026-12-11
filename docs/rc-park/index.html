@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#30392e">
+  <title>周末玩车 · 公园 RC 练习场</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./src/review.css">
+  <link rel="stylesheet" href="./src/expedition.css">
+  <link rel="stylesheet" href="./src/garage.css">
+</head>
+<body>
+  <main id="stage" aria-label="公园 RC 练习场">
+    <canvas id="park" aria-label="三维遥控车练习场" tabindex="0"></canvas>
+    <header class="title">
+      <h1>周末玩车</h1>
+      <span id="field-name">公园 RC 练习场</span>
+    </header>
+    <section id="training-panel" class="training-panel" aria-label="驾驶练习">
+      <div class="training-shortcuts">
+        <button id="world-menu" type="button" aria-keyshortcuts="M" disabled><kbd>M</kbd> 选择地图</button>
+        <button id="enter-garage" type="button" aria-keyshortcuts="G" disabled><kbd>G</kbd> 进入车库</button>
+      </div>
+      <div class="training-selector">
+        <label for="practice-mode">练习项目</label>
+        <select id="practice-mode" disabled>
+          <option value="route">穿门与停车</option>
+          <option value="brake">直线制动</option>
+          <option value="slalom">连续绕桩</option>
+          <option value="sandbox">自由场地</option>
+        </select>
+      </div>
+      <p id="practice-instruction"></p>
+      <p id="hill-progress" hidden></p>
+      <p id="installed-setup" hidden></p>
+      <dl class="training-metrics">
+        <div><dt>用时</dt><dd id="practice-time">0.0 <small>s</small></dd></div>
+        <div><dt>里程</dt><dd id="practice-distance">0.0 <small>m</small></dd></div>
+        <div><dt>碰撞</dt><dd id="practice-contacts">0</dd></div>
+      </dl>
+      <p id="practice-result" role="status" hidden></p>
+      <div class="training-footer">
+        <button id="review-run" type="button" disabled>轨迹复盘</button>
+        <span id="practice-device" hidden></span>
+      </div>
+      <p id="practice-best" hidden></p>
+    </section>
+    <aside class="route" aria-label="驾驶路线">
+      <ol id="route">
+        <li class="current" aria-current="step">穿过桩门</li>
+        <li>绕远桩掉头</li>
+        <li>迎面停入框</li>
+      </ol>
+      <output id="speed" aria-label="当前车速">0.0 <small>m/s</small></output>
+    </aside>
+    <p id="status" role="status">正在载入场地…</p>
+    <p id="orbit-help" hidden>拖动环绕 · 滚轮缩放 · Esc 返回</p>
+    <section id="garage-panel" aria-label="三维车库" hidden>
+      <header class="garage-heading">
+        <h1>调校车库</h1>
+        <p>RC 越野皮卡</p>
+      </header>
+      <aside class="garage-workbench" aria-label="车上配置">
+        <div class="garage-page">
+          <div class="garage-live">
+            <div class="garage-reading">
+              <span id="garage-height-label">车身参考点高度</span>
+              <output id="garage-body-height" aria-labelledby="garage-height-label">— mm</output>
+            </div>
+            <div class="garage-reading">
+              <span id="garage-mass-label">整车质量</span>
+              <output id="garage-mass" class="garage-mass" aria-labelledby="garage-mass-label"></output>
+            </div>
+          </div>
+          <div class="garage-settings">
+            <label for="garage-suspension">悬架</label><select id="garage-suspension"></select>
+            <label for="garage-battery">电池</label><select id="garage-battery"></select>
+            <label for="garage-skin">车壳</label><select id="garage-skin"></select>
+            <label for="garage-tires">轮胎</label><select id="garage-tires"></select>
+            <label for="garage-gearing">齿比</label><select id="garage-gearing"></select>
+          </div>
+          <p id="garage-tire-note" class="garage-tire-note" aria-live="polite"></p>
+          <div class="garage-actions">
+            <button id="garage-press" type="button">下压并释放</button>
+            <button id="garage-bay" type="button" aria-pressed="false">打开电池仓</button>
+          </div>
+          <p id="garage-action-note" aria-live="polite">可用同一机位比较悬架回弹。</p>
+        </div>
+        <div class="garage-navigation">
+          <button id="garage-factory" type="button">恢复原厂</button>
+          <button id="garage-maps" type="button">选择地图</button>
+          <button id="garage-exit" type="button">返回驾驶</button>
+        </div>
+      </aside>
+      <footer class="garage-view-tools" aria-label="车库观察机位">
+        <div>
+          <button type="button" data-garage-view="car" aria-pressed="true">整车</button>
+          <button type="button" data-garage-view="tires" aria-pressed="false">轮胎</button>
+          <button type="button" data-garage-view="suspension" aria-pressed="false">减震器</button>
+          <button type="button" data-garage-view="battery" aria-pressed="false">电池仓</button>
+        </div>
+        <p>方向键环绕 · + / − 缩放 · 也可拖动与滚轮</p>
+      </footer>
+    </section>
+    <footer class="controls" aria-label="键盘控制">
+      <div class="keys">
+        <span><kbd>W</kbd> 全油门</span><span><kbd>Shift</kbd> + <kbd>W</kbd> 半油门</span>
+        <span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>S</kbd> <span id="reverse-help">减速 / 倒车</span></span>
+        <span><kbd>空格</kbd> 刹车</span>
+      </div>
+      <div class="actions">
+        <button id="camera" type="button" aria-keyshortcuts="C" disabled><kbd>C</kbd> <span>机位 B</span></button>
+        <button id="orbit" type="button" aria-keyshortcuts="V" aria-pressed="false" disabled><kbd>V</kbd> 自由视角</button>
+        <button id="reset" type="button" disabled><kbd>R</kbd> 复位</button>
+        <a id="reverse-mode" href="?reverse=experiment">试用实验倒车</a>
+      </div>
+    </footer>
+    <noscript>此练习场需要浏览器启用 JavaScript。</noscript>
+  </main>
+  <dialog id="expedition-dialog" aria-labelledby="expedition-heading">
+    <form id="expedition-form">
+      <header class="expedition-heading">
+        <h2 id="expedition-heading">选择地图</h2>
+        <button type="button" id="close-expedition">返回驾驶</button>
+      </header>
+      <div class="expedition-board">
+        <section class="expedition-map" aria-labelledby="map-label">
+          <label id="map-label" for="map-select">出发地图</label>
+          <select id="map-select" name="map" autofocus></select>
+          <div class="map-preview-frame">
+            <canvas id="map-preview" tabindex="0" aria-label="地图 3D 预览" aria-describedby="map-preview-help"></canvas>
+            <button id="map-preview-reset" type="button">重置视角</button>
+            <p id="map-preview-status" role="status" hidden></p>
+          </div>
+          <p id="map-preview-help">拖动环绕 · 滚轮缩放 · 方向键 / + / −</p>
+          <p id="map-description"></p>
+          <details id="map-profile" hidden>
+            <summary>路线海拔</summary>
+            <canvas id="map-elevation" width="512" height="160" role="img" aria-label="沿路线各检查点的最低高度"></canvas>
+            <p id="map-profile-caption"></p>
+          </details>
+        </section>
+        <section class="expedition-setup" aria-label="车辆配置">
+          <div class="garage-line">
+            <label for="option-tires">轮胎</label><select id="option-tires" name="tires"></select>
+            <p id="effect-tires"></p>
+          </div>
+          <div class="garage-line">
+            <label for="option-gearing">齿比</label><select id="option-gearing" name="gearing"></select>
+            <p id="effect-gearing"></p>
+          </div>
+          <div class="garage-line">
+            <label for="option-suspension">悬架</label><select id="option-suspension" name="suspension"></select>
+            <p id="effect-suspension"></p>
+          </div>
+        </section>
+      </div>
+      <footer class="expedition-actions">
+        <button type="button" id="stock-setup">恢复原厂</button>
+        <button type="submit" id="launch-map">驶入地图</button>
+      </footer>
+    </form>
+  </dialog>
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('status').textContent = '请按 README.md 启动本地 HTTP 服务，再打开试玩页面。';
+    }
+  </script>
+  <script src="./vendor/playcanvas.min.js"></script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

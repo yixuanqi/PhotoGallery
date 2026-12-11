@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 35,
+  "catalogVersion": 36,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-11",
   "projects": [
     {
       "id": "galaxy",
@@ -1169,6 +1169,54 @@
         "radius": 1.85
       },
       "lastUpdated": "2026-12-08"
+    },
+    {
+      "id": "rc-park",
+      "name": "周末玩车 · RC 遥控车训练场",
+      "nameEn": "RC Park",
+      "kind": "interactive-web",
+      "category": "simulation",
+      "status": "testing",
+      "summary": "用键盘练习 RC 遥控车操控，在公园、黄沙山脊和溪谷泥径驾驶。可在 3D 车库换轮胎、悬架和电池，再开同一辆车上路。",
+      "tags": [
+        "RC 遥控车",
+        "键盘驾驶",
+        "3D 车库",
+        "沙地与泥地"
+      ],
+      "techStack": [
+        "PlayCanvas",
+        "Ammo.js",
+        "WebGL 2"
+      ],
+      "primaryUrl": "https://yixuanqi.github.io/PhotoGallery/rc-park/",
+      "primaryAction": "开始驾驶",
+      "repositoryUrl": "https://github.com/yixuanqi/PhotoGallery",
+      "sourcePath": "docs/rc-park/index.html",
+      "sortOrder": 23,
+      "galaxy": {
+        "icon": "🛻",
+        "category": "online",
+        "description": "从公园练习场出发，在 3D 车库换件，再驾驶 RC 皮卡挑战沙坡和泥径。",
+        "note": "电脑版键盘试玩。W 前进，Shift + W 半油门，A / D 转向，S 减速或倒车，空格制动。",
+        "linkText": "↗ 开始驾驶",
+        "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/rc-park",
+        "palette": [
+          "#596A49",
+          "#D6B179",
+          "#366E76"
+        ],
+        "atmo": "#BED1B4",
+        "ring": "#D8B47A",
+        "style": "earth",
+        "position": [
+          -24,
+          2.9,
+          -61
+        ],
+        "radius": 1.8
+      },
+      "lastUpdated": "2026-12-11"
     }
   ]
 }
