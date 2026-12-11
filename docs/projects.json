@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 36,
+  "catalogVersion": 37,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-11",
@@ -1215,6 +1215,54 @@
           -61
         ],
         "radius": 1.8
+      },
+      "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "luyu",
+      "name": "陆羽 · 智能茶伴",
+      "nameEn": "LUYU · Smart Tea Station",
+      "kind": "interactive-web",
+      "category": "simulation",
+      "status": "testing",
+      "summary": "一台面向桌面使用的智能泡茶机工程数字样机。可交互补水、投茶、放杯，观察自动冲泡、温度浓度调配、取杯及快拆清洗。",
+      "tags": [
+        "工程数字样机",
+        "智能泡茶",
+        "机械结构",
+        "自动控制"
+      ],
+      "techStack": [
+        "HTML5 Canvas",
+        "JavaScript",
+        "参数化 CAD"
+      ],
+      "primaryUrl": "https://yixuanqi.github.io/PhotoGallery/luyu/",
+      "primaryAction": "体验智能茶伴",
+      "repositoryUrl": "https://github.com/yixuanqi/PhotoGallery",
+      "sourcePath": "docs/luyu/index.html",
+      "sortOrder": 24,
+      "galaxy": {
+        "icon": "🍵",
+        "category": "online",
+        "description": "一台面向桌面使用的智能泡茶机工程数字样机。可交互补水、投茶、放杯，观察自动冲泡、温度浓度调配、取杯及快拆清洗。",
+        "note": "V0.7 制造导向版：600ml 水箱、自动定量送料、冲泡调配、3D 水路电控与湿区快拆。参数及传感器数据为仿真，尚未完成实体制造验证。",
+        "linkText": "↗ 体验智能茶伴",
+        "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/luyu/index.html",
+        "palette": [
+          "#466C55",
+          "#C6B477",
+          "#253E36"
+        ],
+        "atmo": "#B6D3A5",
+        "ring": "#DCC48A",
+        "style": "banded",
+        "position": [
+          18,
+          2.8,
+          59
+        ],
+        "radius": 1.85
       },
       "lastUpdated": "2026-12-11"
     }
