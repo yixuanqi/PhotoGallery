@@ -23,6 +23,10 @@
         <button id="world-menu" type="button" aria-keyshortcuts="M" disabled><kbd>M</kbd> 选择地图</button>
         <button id="enter-garage" type="button" aria-keyshortcuts="G" disabled><kbd>G</kbd> 进入车库</button>
       </div>
+      <div class="throttle-readout" aria-label="油门">
+        <span>档位 <output id="throttle-limit" aria-label="键盘油门档位">100%</output></span>
+        <output id="throttle-command" aria-label="实际油门指令" aria-live="off">中位 0%</output>
+      </div>
       <div class="training-selector">
         <label for="practice-mode">练习项目</label>
         <select id="practice-mode" disabled>
@@ -106,7 +110,7 @@
     </section>
     <footer class="controls" aria-label="键盘控制">
       <div class="keys">
-        <span><kbd>W</kbd> 全油门</span><span><kbd>Shift</kbd> + <kbd>W</kbd> 半油门</span>
+        <span><kbd>Q</kbd><kbd>E</kbd> 调档</span><span><kbd>W</kbd> 该档油门</span><span><kbd>Shift</kbd> + <kbd>W</kbd> 半档油门</span>
         <span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>S</kbd> <span id="reverse-help">减速 / 倒车</span></span>
         <span><kbd>空格</kbd> 刹车</span>
       </div>

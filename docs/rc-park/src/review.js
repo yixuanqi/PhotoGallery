@@ -4,7 +4,7 @@ const stride = physicsHz / sampleHz;
 const retainedTicks = 6 * 60 * physicsHz;
 const capacity = retainedTicks + 1;
 const labels = { route: '绕桩停车', brake: '直线刹停', slalom: '交替绕桩', sandbox: '地形试车',
-  'hill-sand': '沙地爬坡', 'hill-mud': '泥地爬坡' };
+  'hill-sand': '沙地爬坡', 'hill-mud': '泥地爬坡', crawl: '溪谷慢爬' };
 
 const finite = value => Number.isFinite(value) ? value : null;
 const channel = value => Number.isFinite(value) && Math.abs(value) <= 1 ? value : null;
@@ -49,7 +49,8 @@ export function createRunRecorder() {
       schemaVersion: 1, mode, physicsHz, sampleHz,
       truncated: samples[0].tick > firstTick,
       durationSeconds: (latest.tick - firstTick) / physicsHz,
-      peakSpeedMps, samples, ...(session && { map: session.map, setup: { ...session.setup } }),
+      peakSpeedMps, samples, ...(session && { map: session.map, setup: { ...session.setup },
+        ...(session.routeId && { routeId: session.routeId }) }),
     };
   }
 

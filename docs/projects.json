@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 41,
+  "catalogVersion": 42,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-11",
@@ -1198,7 +1198,7 @@
         "icon": "🛻",
         "category": "online",
         "description": "从公园练习场出发，在 3D 车库换件，再驾驶 RC 皮卡挑战沙坡和泥径。",
-        "note": "电脑版键盘试玩。W 前进，Shift + W 半油门，A / D 转向，S 减速或倒车，空格制动。",
+        "note": "电脑版键盘试玩。Q / E 逐级调油门，W 前进，Shift + W 半档油门，A / D 转向，S 减速或倒车，空格制动。溪谷泥径可切换慢爬挑战。",
         "linkText": "↗ 开始驾驶",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/rc-park",
         "palette": [

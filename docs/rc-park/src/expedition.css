@@ -56,6 +56,8 @@
   font: inherit;
 }
 #map-select { margin-top: 5px; }
+#mud-route { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 7px; }
+#mud-route[hidden] { display: none; }
 #map-description, .garage-line p { margin: 10px 0 0; color: var(--ink-muted); font-size: 13px; line-height: 1.5; }
 .map-preview-frame {
   position: relative;

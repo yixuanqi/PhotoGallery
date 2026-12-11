@@ -1,4 +1,4 @@
-const supportedModes = ['route', 'brake', 'slalom', 'hill'];
+const supportedModes = ['route', 'brake', 'slalom', 'hill', 'crawl'];
 
 function resultFrom(state) {
   if (!state || !Number.isFinite(state.elapsedSeconds) || state.elapsedSeconds <= 0 ||

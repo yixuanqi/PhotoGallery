@@ -38,6 +38,7 @@ const tuning = Object.freeze({
     reverseForce: 2.4,
     serviceBrake: 0.045
 });
+const coastBrake = 0.0012;
 
 const assetUrl = (file) => new URL(`../vendor/${file}`, import.meta.url).href;
 const pickupUrl = new URL('../assets/vehicles/quaternius-pickup-b.glb', import.meta.url).href;
@@ -100,7 +101,8 @@ function installArt(app, chassis, wheelEntities, model) {
 }
 
 export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }, {
-    model = 'quaternius', captureTelemetry = false, reverseMode = 'classic', surfaceAt, inputAdapter, curbs = []
+    model = 'quaternius', captureTelemetry = false, reverseMode = 'classic', surfaceAt, inputAdapter, curbs = [],
+    canUseKeyboardKey = () => true
 } = {}) {
     const legacy = model === 'kenney';
     const ammo = globalThis.Ammo;
@@ -260,17 +262,31 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
     }
 
     function keyboardInput() {
-        const key = (a, b) => keyboard.isPressed(a) || keyboard.isPressed(b);
-        const left = key(pc.KEY_A, pc.KEY_LEFT);
-        const right = key(pc.KEY_D, pc.KEY_RIGHT);
-        const accelerate = key(pc.KEY_W, pc.KEY_UP);
-        const reverse = key(pc.KEY_S, pc.KEY_DOWN);
+        const pressed = (key, code) => keyboard.isPressed(key) && canUseKeyboardKey(code);
+        const left = pressed(pc.KEY_A, 'KeyA') || pressed(pc.KEY_LEFT, 'ArrowLeft');
+        const right = pressed(pc.KEY_D, 'KeyD') || pressed(pc.KEY_RIGHT, 'ArrowRight');
+        const accelerate = pressed(pc.KEY_W, 'KeyW') || pressed(pc.KEY_UP, 'ArrowUp');
+        const reverse = pressed(pc.KEY_S, 'KeyS') || pressed(pc.KEY_DOWN, 'ArrowDown');
         const forwardThrottle = keyboard.isPressed(pc.KEY_SHIFT) ? 0.5 : 1;
         return {
             throttle: accelerate === reverse ? 0 : accelerate ? forwardThrottle : -1,
             steering: Number(left) - Number(right),
-            brake: keyboard.isPressed(pc.KEY_SPACE) || (accelerate && reverse)
+            brake: pressed(pc.KEY_SPACE, 'Space') || (accelerate && reverse)
         };
+    }
+
+    function writeDrive(force, brake) {
+        for (let index = 0; index < wheelEntities.length; index++) {
+            vehicle.applyEngineForce(index >= 2 ? force : 0, index);
+            vehicle.setBrake(brake, index);
+        }
+    }
+
+    function recenterInput() {
+        replayInput = null;
+        reverseInhibited = false;
+        control = null;
+        writeDrive(0, coastBrake);
     }
 
     function setReplayInput(input) {
@@ -309,7 +325,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
             if (!accelerate && !reverse && !handbrake) reverseInhibited = false;
         }
         let force = 0;
-        let brake = 0.0012;
+        let brake = coastBrake;
         let escState = 'neutral';
         if (handbrake || (reverse && (reverseInhibited || speed > 0.12)) || (accelerate && speed < -0.12)) {
             const brakeLevel = reverse && !handbrake ? -throttle : 1;
@@ -317,8 +333,11 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
             brake = (1 - brakeLevel) * brake + brakeLevel * tuning.serviceBrake;
             escState = reverseInhibited && !accelerate && !handbrake && speed <= 0.08 ? 'await-neutral' : 'braking';
         } else if (accelerate) {
-            force = throttle * (tuning.motorForce * gearing.forceScale) *
-                pc.math.clamp((tuning.forwardSpeed * gearing.speedScale - speed) * 1.9, 0, 1);
+            const noLoadSpeed = tuning.forwardSpeed * gearing.speedScale * throttle;
+            // Partial input lowers the zero-traction speed and caps available force.
+            // At full input this is the original force curve.
+            force = tuning.motorForce * gearing.forceScale *
+                pc.math.clamp((noLoadSpeed - speed) * 1.9, 0, throttle);
             escState = 'forward';
         } else if (reverse) {
             force = throttle * (tuning.reverseForce * gearing.forceScale) *
@@ -327,10 +346,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
         }
         control = { throttle, steering: steeringInput, requestedSteeringRad: target, brake: handbrake,
             brakeImpulse: brake, engineForceN: force, escState };
-        for (let index = 0; index < wheelEntities.length; index++) {
-            vehicle.applyEngineForce(index >= 2 ? force : 0, index);
-            vehicle.setBrake(brake, index);
-        }
+        writeDrive(force, brake);
     }
 
     function syncWheels(dt = 0) {
@@ -497,6 +513,6 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
         runningGear = createRunningGear(pc, app, chassis, wheelEntities, mounts);
         runningGear.update(steering);
     });
-    return { entity: chassis, ready, reset, getState, setReplayInput, setSetup, setGarageInspection, setBatteryBayOpen, projectDeckShadows, lowestTreadY,
+    return { entity: chassis, ready, reset, getState, setReplayInput, recenterInput, setSetup, setGarageInspection, setBatteryBayOpen, projectDeckShadows, lowestTreadY,
         getTelemetry: () => telemetry, destroy };
 }

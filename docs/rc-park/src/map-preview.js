@@ -8,6 +8,7 @@ const VIEW = {
   sand: { yaw: -2.66, pitch: 0.77, distance: 21, target: [0, 0.28, 0.72] },
   mud: { yaw: -2.76, pitch: 0.81, distance: 21, target: [0, 0.23, 0.72] }
 };
+const CRAWL_VIEW = { yaw: -2.70, pitch: 0.77, distance: 9.4, target: [0.30, 0.21, 1] };
 
 export function createMapPreview(pc, canvas, resetButton) {
   const app = new pc.Application(canvas, {
@@ -33,6 +34,7 @@ export function createMapPreview(pc, canvas, resetButton) {
 
   let park;
   let selected;
+  let route;
   let visible = false;
   let frame;
   let direction;
@@ -59,7 +61,7 @@ export function createMapPreview(pc, canvas, resetButton) {
   }
 
   function resetView() {
-    const view = VIEW[selected];
+    const view = route === 'crawl' ? CRAWL_VIEW : VIEW[selected];
     direction = view.yaw;
     pitch = view.pitch;
     distance = view.distance;
@@ -67,17 +69,19 @@ export function createMapPreview(pc, canvas, resetButton) {
     requestDraw();
   }
 
-  function show(id) {
+  function show(id, routeId = 'standard') {
     visible = true;
-    if (id === selected) {
+    if (id === selected && routeId === route) {
       requestDraw();
       return;
     }
     selected = id;
+    route = routeId;
     canvas.dataset.map = id;
+    canvas.dataset.route = route;
     delete canvas.dataset.ready;
     camera.camera.clearColor = new pc.Color(...(OFFROAD_MAPS[id]?.sky ?? [0.69, 0.77, 0.82]));
-    offroad.setActive(id === 'park' ? null : id);
+    offroad.setActive(id === 'park' ? null : id, route);
 
     if (id === 'park' && !park) {
       park = new pc.Entity('公园训练场场地', app);

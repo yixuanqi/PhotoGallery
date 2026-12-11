@@ -1,4 +1,5 @@
 import { appendTerrainAppearance, buildOffroadLandscape, landscapeFinish } from './offroad-landscape.js';
+import { appendCrawlTriangles, CRAWL_COURSE, crawlHeightAt } from './crawl-course.js';
 
 const bounds = Object.freeze({ minX: -8.3, maxX: 8.3, minZ: -6.25, maxZ: 7.75 });
 const spawn = Object.freeze({ x: -5.5, z: 1, yaw: 90 });
@@ -80,28 +81,34 @@ function paintedTexture(pc, app, name, width, height, paint) {
   return texture;
 }
 
-function buildGround(pc, app, parent, id, collisions) {
+function buildGround(pc, app, parent, id, groundHeight, crawl, collisions) {
   const positions = [];
   const indices = [];
   const uv = [];
   const colors = [];
   const nx = 74;
   const nz = 62;
-  for (let row = 0; row <= nz; row++) {
+  function addVertex(col, row) {
     const v = row / nz;
     const z = bounds.minZ + v * (bounds.maxZ - bounds.minZ);
+    const u = col / nx;
+    const x = bounds.minX + u * (bounds.maxX - bounds.minX);
+    const y = groundHeight(x, z);
+    const index = positions.length / 3;
+    positions.push(x, y, z);
+    appendTerrainAppearance(colors, uv, id, x, y, z);
+    return index;
+  }
+  for (let row = 0; row <= nz; row++) {
     for (let col = 0; col <= nx; col++) {
-      const u = col / nx;
-      const x = bounds.minX + u * (bounds.maxX - bounds.minX);
-      const y = heightAt(id, x, z);
-      positions.push(x, y, z);
-      appendTerrainAppearance(colors, uv, id, x, y, z);
-      if (row === nz || col === nx) continue;
+      addVertex(col, row);
+      if (crawl || row === nz || col === nx) continue;
       const a = row * (nx + 1) + col;
       const b = a + nx + 1;
       indices.push(a, b, b + 1, a, b + 1, a + 1);
     }
   }
+  if (crawl) appendCrawlTriangles(indices, nx, nz, bounds, addVertex);
   const normals = pc.calculateNormals(positions, indices);
   const finish = landscapeFinish(pc, app, id);
   const mesh = new pc.Mesh(app.graphicsDevice);
@@ -111,7 +118,7 @@ function buildGround(pc, app, parent, id, collisions) {
   mesh.setColors32(new Uint8Array(colors));
   mesh.setIndices(indices);
   mesh.update(pc.PRIMITIVE_TRIANGLES);
-  const ground = new pc.Entity(`${id} driveable terrain`, app);
+  const ground = new pc.Entity(`${id}${crawl ? ' crawl' : ''} driveable terrain`, app);
   ground.addComponent('render', { meshInstances: [new pc.MeshInstance(mesh, finish)], castShadows: false });
   parent.addChild(ground);
   if (collisions) {
@@ -119,6 +126,7 @@ function buildGround(pc, app, parent, id, collisions) {
     ground.addComponent('rigidbody', { type: pc.BODYTYPE_STATIC, friction: 0.86, restitution: 0.02 });
   }
   buildOffroadLandscape(pc, app, parent, id, bounds, { nx, nz, positions, normals }, finish);
+  return ground;
 }
 
 function primitive(pc, app, parent, name, shape, position, scale, finish) {
@@ -138,24 +146,68 @@ function addBoundary(pc, app, parent, name, position, size) {
   item.addComponent('rigidbody', { type: pc.BODYTYPE_STATIC, friction: 0.62, restitution: 0.02 });
 }
 
-function addCourseMarkers(pc, app, parent, map, collisions) {
+function addCrawlMarkings(pc, app, parent, groundHeight) {
+  const { corridor, stop } = CRAWL_COURSE;
+  const positions = [];
+  const indices = [];
+  function strip(points, width) {
+    for (let index = 1; index < points.length; index++) {
+      const [x0, z0] = points[index - 1];
+      const [x1, z1] = points[index];
+      const length = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.ceil(length / 0.035);
+      const sideX = (z0 - z1) * width / (2 * length);
+      const sideZ = (x1 - x0) * width / (2 * length);
+      for (let step = 0; step <= steps; step++) {
+        const t = step / steps;
+        const x = x0 + (x1 - x0) * t;
+        const z = z0 + (z1 - z0) * t;
+        const a = positions.length / 3;
+        for (const sign of [-1, 1]) {
+          const px = x + sideX * sign;
+          const pz = z + sideZ * sign;
+          positions.push(px, groundHeight(px, pz) + 0.005, pz);
+        }
+        if (step) indices.push(a - 2, a - 1, a + 1, a - 2, a + 1, a);
+      }
+    }
+  }
+  for (const edge of ['minZ', 'maxZ']) strip(corridor.slice(0, -1).map(gate => [gate.x, gate[edge]]), 0.026);
+  strip([[stop.minX, stop.minZ], [stop.maxX, stop.minZ], [stop.maxX, stop.maxZ],
+    [stop.minX, stop.maxZ], [stop.minX, stop.minZ]], 0.035);
+  const mesh = new pc.Mesh(app.graphicsDevice);
+  mesh.setPositions(positions);
+  mesh.setNormals(pc.calculateNormals(positions, indices));
+  mesh.setIndices(indices);
+  mesh.update(pc.PRIMITIVE_TRIANGLES);
+  const entity = new pc.Entity('Crawl route lane and parking markings', app);
+  const paint = material(pc, '#f1d9a0');
+  entity.addComponent('render', { meshInstances: [new pc.MeshInstance(mesh, paint)], castShadows: false });
+  parent.addChild(entity);
+}
+
+function addCourseMarkers(pc, app, parent, map, groundHeight, collisions) {
   const sand = map.id === 'sand';
+  const scale = map.crawl ? 0.55 : 1;
   const timber = material(pc, sand ? '#563b27' : '#523e2d');
   const cloth = material(pc, sand ? '#fdcb72' : '#c8d59f');
   const finish = material(pc, '#f0f0cf');
   const gates = [{ x: map.spawn.x + 0.4, minZ: 0.26, maxZ: 1.74, label: '出发' }, ...map.checkpoints];
   for (const [index, gate] of gates.entries()) {
-    const leftEdge = gate.minZ - 0.16;
-    const rightEdge = gate.maxZ + 0.16;
+    const leftEdge = gate.minZ - 0.16 * scale;
+    const rightEdge = gate.maxZ + 0.16 * scale;
     const goal = index === gates.length - 1;
     for (const edge of [leftEdge, rightEdge]) {
-      const y = heightAt(map.id, gate.x, edge);
-      primitive(pc, app, parent, 'Trail marker post', 'box', [gate.x, y + 0.23, edge], [0.065, 0.46, 0.065], timber);
-      primitive(pc, app, parent, 'Trail marker color', 'box', [gate.x, y + 0.35, edge], [0.084, 0.16, 0.087], goal ? finish : cloth);
+      const y = groundHeight(gate.x, edge);
+      primitive(pc, app, parent, 'Trail marker post', 'box', [gate.x, y + 0.23 * scale, edge],
+        [0.065 * scale, 0.46 * scale, 0.065 * scale], timber);
+      primitive(pc, app, parent, 'Trail marker color', 'box', [gate.x, y + 0.35 * scale, edge],
+        [0.084 * scale, 0.16 * scale, 0.087 * scale], goal ? finish : cloth);
     }
-    const signY = heightAt(map.id, gate.x, leftEdge) + 0.51;
-    const board = primitive(pc, app, parent, `Trail sign ${gate.label}`, 'box', [gate.x, signY, leftEdge - 0.02],
-      [0.57, 0.205, 0.035], timber);
+    const signEdge = map.crawl ? rightEdge : leftEdge;
+    const signY = groundHeight(gate.x, signEdge) + 0.51 * scale;
+    const board = primitive(pc, app, parent, `Trail sign ${gate.label}`, 'box', [gate.x, signY, signEdge - 0.020 * scale],
+      [0.57 * scale, 0.205 * scale, 0.035 * scale], timber);
     board.render.castShadows = false;
     const sign = material(pc, '#ffffff');
     sign.diffuseMap = paintedTexture(pc, app, `Gate label ${gate.label}`, 256, 96, ctx => {
@@ -168,8 +220,8 @@ function addCourseMarkers(pc, app, parent, map, collisions) {
       ctx.fillText(gate.label, 128, 52);
     });
     sign.update();
-    const plaque = primitive(pc, app, parent, 'Trail sign face', 'plane', [gate.x, signY, leftEdge - 0.039],
-      [0.53, 1, 0.185], sign);
+    const plaque = primitive(pc, app, parent, 'Trail sign face', 'plane', [gate.x, signY, signEdge - 0.039 * scale],
+      [0.53 * scale, 1, 0.185 * scale], sign);
     plaque.setEulerAngles(-90, 0, 0);
     plaque.rotateLocal(0, 180, 0);
   }
@@ -179,7 +231,7 @@ function addCourseMarkers(pc, app, parent, map, collisions) {
     const paint = material(pc, '#f1e3ac');
     const lineWidth = 0.048;
     function summitLine(x, z, width, depth) {
-      const y = heightAt(map.id, x, z);
+      const y = groundHeight(x, z);
       const line = primitive(pc, app, parent, 'Summit parking line', 'box', [x, y + 0.001, z],
         [width, 0.002, depth], paint);
       line.render.castShadows = false;
@@ -195,7 +247,7 @@ function addCourseMarkers(pc, app, parent, map, collisions) {
   }
   for (const z of [bounds.minZ + 0.13, bounds.maxZ - 0.13]) {
     for (let x = -7.8; x < 8; x += 0.75) {
-      const y = heightAt(map.id, x, z);
+      const y = groundHeight(x, z);
       primitive(pc, app, parent, 'Boundary stake', 'box', [x, y + 0.17, z], [0.052, 0.34, 0.058], timber);
       primitive(pc, app, parent, 'Boundary stake cap', 'box', [x, y + 0.31, z], [0.075, 0.087, 0.075], cloth);
     }
@@ -205,26 +257,36 @@ function addCourseMarkers(pc, app, parent, map, collisions) {
 export function createOffroadMaps(pc, app, parent, { collisions = true } = {}) {
   const groups = new Map();
   let active = null;
+  let activeMapId = null;
   return {
-    setActive(id) {
-      if (id === active) return;
+    setActive(id, routeId = 'standard') {
       if (id !== null && !Object.hasOwn(OFFROAD_MAPS, id)) throw new RangeError(`Unknown off-road map ${id}`);
-      if (active) groups.get(active).enabled = false;
-      if (id && !groups.has(id)) {
-        const group = new pc.Entity(`${OFFROAD_MAPS[id].title}场地`, app);
+      const crawl = id === 'mud' && routeId === 'crawl';
+      if (!crawl && routeId !== 'standard') throw new RangeError(`Unknown off-road route ${routeId} for ${id}`);
+      const key = crawl ? 'mud:crawl' : id;
+      if (key === active) return;
+      if (active) groups.get(active).group.enabled = false;
+      if (key && !groups.has(key)) {
+        const map = crawl ? { ...OFFROAD_MAPS[id], crawl: true, checkpoints: CRAWL_COURSE.gates, spawn: CRAWL_COURSE.spawn,
+          summitStop: null } : OFFROAD_MAPS[id];
+        const group = new pc.Entity(`${map.title}${crawl ? ` · ${CRAWL_COURSE.title}` : ''}场地`, app);
         group.enabled = false;
         parent.addChild(group);
-        buildGround(pc, app, group, id, collisions);
-        addCourseMarkers(pc, app, group, OFFROAD_MAPS[id], collisions);
-        groups.set(id, group);
+        const groundHeight = crawl ? (x, z) => crawlHeightAt(x, z, heightAt(id, x, z)) : (x, z) => heightAt(id, x, z);
+        const terrain = buildGround(pc, app, group, id, groundHeight, crawl, collisions);
+        addCourseMarkers(pc, app, group, map, groundHeight, collisions);
+        if (crawl) addCrawlMarkings(pc, app, group, groundHeight);
+        groups.set(key, { group, terrain });
       }
-      if (id) groups.get(id).enabled = true;
-      active = id;
+      if (key) groups.get(key).group.enabled = true;
+      active = key;
+      activeMapId = id;
     },
+    getActiveTerrain: () => groups.get(active)?.terrain ?? null,
     surfaceAt(x, z) {
       const outsideLane = Math.abs(z - spawn.z) > 0.83;
-      if (active === 'sand') return outsideLane ? sandShoulder : x < -3.4 ? sandApproach : sandRidge;
-      if (active === 'mud') return outsideLane || (x > -0.9 && x < 0.3 && Math.abs(z - spawn.z) > 0.42)
+      if (activeMapId === 'sand') return outsideLane ? sandShoulder : x < -3.4 ? sandApproach : sandRidge;
+      if (activeMapId === 'mud') return outsideLane || (x > -0.9 && x < 0.3 && Math.abs(z - spawn.z) > 0.42)
         ? mudShoulder : mudLane;
       return null;
     }

@@ -1,4 +1,5 @@
 import { createMapPreview } from './map-preview.js';
+import { CRAWL_COURSE } from './crawl-course.js';
 
 const dialog = document.querySelector('#expedition-dialog');
 const form = document.querySelector('#expedition-form');
@@ -46,6 +47,17 @@ function drawCheckpoints(checkpoints) {
 export function createExpeditionMenu({ maps, garage, defaults, onPause, onResume, onLaunch }) {
   let preview;
   optionsInto(mapSelect, Object.entries(maps).map(([id, map]) => [id, map.title]));
+  const routeField = document.createElement('div');
+  routeField.id = 'mud-route';
+  routeField.hidden = true;
+  const routeSelect = document.createElement('select');
+  routeSelect.id = 'mud-route-select';
+  const routeLabel = document.createElement('label');
+  routeLabel.htmlFor = routeSelect.id;
+  routeLabel.textContent = '泥径路线';
+  optionsInto(routeSelect, [['standard', '常规泥径'], ['crawl', CRAWL_COURSE.title]]);
+  routeField.append(routeLabel, routeSelect);
+  mapSelect.after(routeField);
   const fields = Object.entries(garage).map(([slot, options]) => {
     const select = document.querySelector(`#option-${slot}`);
     const effect = document.querySelector(`#effect-${slot}`);
@@ -56,11 +68,14 @@ export function createExpeditionMenu({ maps, garage, defaults, onPause, onResume
   });
 
   function updateMap() {
-    const { description: detail, checkpoints } = maps[mapSelect.value];
+    routeField.hidden = mapSelect.value !== 'mud';
+    const route = routeField.hidden ? 'standard' : routeSelect.value;
+    const { description: detail, checkpoints } = route === 'crawl'
+      ? { description: CRAWL_COURSE.description, checkpoints: CRAWL_COURSE.gates } : maps[mapSelect.value];
     description.textContent = detail;
     profile.hidden = !checkpoints;
     profile.open = false;
-    if (preview) preview.show(mapSelect.value);
+    if (preview) preview.show(mapSelect.value, route);
     if (!checkpoints) return;
     drawCheckpoints(checkpoints);
     caption.textContent = `检查点最低高度 · 最高 ${Math.max(...checkpoints.map(gate => gate.minY)).toFixed(2)} m`;
@@ -74,6 +89,7 @@ export function createExpeditionMenu({ maps, garage, defaults, onPause, onResume
   }
 
   mapSelect.addEventListener('change', updateMap);
+  routeSelect.addEventListener('change', updateMap);
   document.querySelector('#stock-setup').addEventListener('click', () => setSetup(defaults));
   document.querySelector('#close-expedition').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
@@ -83,15 +99,16 @@ export function createExpeditionMenu({ maps, garage, defaults, onPause, onResume
   form.addEventListener('submit', event => {
     event.preventDefault();
     const setup = Object.fromEntries(fields.map(({ slot, select }) => [slot, select.value]));
-    onLaunch(mapSelect.value, setup);
+    onLaunch(mapSelect.value, setup, mapSelect.value === 'mud' ? routeSelect.value : 'standard');
     dialog.close();
   });
 
   return {
-    open(map, setup, returnTo = '驾驶') {
+    open(map, setup, returnTo = '驾驶', routeId = 'standard') {
       if (dialog.open) return;
       document.querySelector('#close-expedition').textContent = `返回${returnTo}`;
       mapSelect.value = map;
+      routeSelect.value = routeId;
       setSetup(setup);
       dialog.showModal();
       onPause();

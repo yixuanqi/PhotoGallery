@@ -10,6 +10,8 @@ import { createReview } from './review.js';
 import { OFFROAD_MAPS, createOffroadMaps } from './offroad-maps.js';
 import { DEFAULT_SETUP, GARAGE_OPTIONS, normalizeSetup } from './garage-options.js';
 import { HILL_REASONS, createHillChallenge } from './hill-challenge.js';
+import { CRAWL_REASONS, createCrawlChallenge } from './crawl-challenge.js';
+import { CRAWL_COURSE } from './crawl-course.js';
 import { createExpeditionMenu } from './expedition-menu.js';
 import { createGarageScene } from './garage-scene.js';
 import { createGarageCinematic } from './garage-cinematic.js';
@@ -27,6 +29,8 @@ const resetButton = document.querySelector('#reset');
 const reverseLink = document.querySelector('#reverse-mode');
 const reverseHelp = document.querySelector('#reverse-help');
 const speedLabel = document.querySelector('#speed');
+const throttleLimitLabel = document.querySelector('#throttle-limit');
+const throttleCommandLabel = document.querySelector('#throttle-command');
 const steps = [...document.querySelectorAll('#route li')];
 const modeSelect = document.querySelector('#practice-mode');
 const instruction = document.querySelector('#practice-instruction');
@@ -53,6 +57,8 @@ const tireNote = document.querySelector('#garage-tire-note');
 const garageViews = [...document.querySelectorAll('[data-garage-view]')];
 const SPEED_UNIT = '<small>m/s</small>';
 const simulationTick = 1 / 60;
+const throttleStep = 10;
+const driveKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD']);
 const query = new URLSearchParams(location.search);
 const testEnabled = query.get('qa') === '1';
 const reverseMode = query.get('reverse') === 'experiment' ? 'experiment' : 'classic';
@@ -111,15 +117,22 @@ async function start() {
   const slalom = createSlalomMarkers(pc, app, courseParent);
   const brakeLane = createBrakeLane(pc, courseParent);
   const neutral = { throttle: 0, steering: 0, brake: false };
+  const activeDriveKeys = new Set();
+  let keyboardThrottleLimit = 100;
   let garageActive = false;
+  let reviewOpen = false;
+  let menuOpen = false;
   function readInput(keyboard) {
-    return garageActive || document.activeElement === modeSelect ? neutral : playerInput.read(keyboard);
+    if (garageActive || reviewOpen || menuOpen || document.activeElement instanceof HTMLSelectElement) return neutral;
+    if (keyboard.throttle <= 0 || keyboardThrottleLimit === 100) return playerInput.read(keyboard);
+    return playerInput.read({ ...keyboard, throttle: keyboard.throttle * keyboardThrottleLimit / 100 });
   }
   const vehicle = createVehicle(pc, app, COURSE.spawn, {
     model: testEnabled && query.get('art') === 'kenney' ? 'kenney' : 'quaternius',
     captureTelemetry: testEnabled,
     reverseMode,
     inputAdapter: readInput,
+    canUseKeyboardKey: code => activeDriveKeys.has(code),
     curbs,
     surfaceAt: (x, z) => garageActive ? null : offroad.surfaceAt(x, z) ?? terrain.gripAt(x, z)
   });
@@ -133,6 +146,9 @@ async function start() {
   const coneSet = new Set(Object.values(markers));
   let training = createTraining('route');
   let mapId = 'park';
+  let routeId = 'standard';
+  let stopCrawlObservation = null;
+  let lastTrainingStatus = training.getState().status;
   const slalomCones = new Set(slalom.markers);
   let storage;
   try { storage = window.localStorage; } catch { /* Browser storage is optional. */ }
@@ -143,14 +159,15 @@ async function start() {
   const progressStores = new Map();
   function progressForSelection() {
     const batteryKey = setup.battery && setup.battery !== 'stock' ? `:${setup.battery}` : '';
-    const profile = [mapId, setup.tires, setup.gearing, setup.suspension].join(':') + batteryKey;
+    const routeKey = routeId === 'crawl' ? ':crawl' : '';
+    const profile = [mapId, setup.tires, setup.gearing, setup.suspension].join(':') + batteryKey + routeKey;
     const key = profile === 'park:stock:stock:stock' ? 'rc-park-best-v1' : `rc-park-best-v2:${profile}`;
     if (!progressStores.has(key)) progressStores.set(key, createTrainingProgress(storage, key));
     return progressStores.get(key);
   }
   let progress = progressForSelection();
   vehicle.entity.collision.on('collisionstart', ({ other }) => {
-    if (garageActive || cinematic.active) return;
+    if (garageActive || cinematic.active || routeId === 'crawl') return;
     const courseCone = coneSet.has(other);
     if (courseCone) route.touch();
     if (training.getState().mode !== 'route' &&
@@ -163,15 +180,21 @@ async function start() {
   let displaySpeed = '';
   let fixedCamera = CAMERA_CONFIG.selected;
   let orbitActive = false;
-  let reviewOpen = false;
-  let menuOpen = false;
   let setupAtEntry;
+  function recenterInputs() {
+    activeDriveKeys.clear();
+    playerInput.recenter();
+    vehicle.recenterInput();
+    updateThrottleHud(null);
+  }
   function pauseScene() {
+    recenterInputs();
+    training.pause?.();
     frameRemainder = 0;
     app.autoRender = false;
   }
   function resumeScene() {
-    playerInput.recenter();
+    recenterInputs();
     app.autoRender = !testEnabled;
     app.renderNextFrame = true;
     canvas.focus({ preventScroll: true });
@@ -242,6 +265,12 @@ async function start() {
     progress = progressForSelection();
   }
 
+  function resetRunReview() {
+    const mode = training.getState().mode;
+    review.reset(mode === 'hill' ? `hill-${mapId}` : mode,
+      { map: mapId, setup, ...(routeId === 'crawl' && { routeId }) });
+  }
+
   function updateGarageHud(pose = vehicle.getState()) {
     const current = garage.getState();
     setText(garageBodyHeight, `${(current.referenceHeightM * 1000).toFixed(1)} mm`);
@@ -262,10 +291,11 @@ async function start() {
     const { heading, x, z } = vehicle.getState();
     const ground = mapId === 'park'
       ? terrain.findPavingAt(x, z) ?? courseParent.findByName('Hardstand')
-      : park.findByName(`${mapId} driveable terrain`);
+      : offroad.getActiveTerrain();
     cameras.setEnabled(false);
     setupAtEntry = setup;
-    playerInput.recenter();
+    recenterInputs();
+    training.pause?.();
     frameRemainder = 0;
     stageElement.dataset.scene = 'garage-transition';
     garagePanel.style.setProperty('--garage-opening', 0);
@@ -302,13 +332,13 @@ async function start() {
     canvas.focus({ preventScroll: true });
     cinematic.exit(() => {
       leaveGarage();
-      playerInput.recenter();
+      recenterInputs();
       cameras.follow(vehicle.getState());
       if (['tires', 'gearing', 'suspension', 'battery'].some(slot => setup[slot] !== setupAtEntry[slot])) {
         route.reset();
         training.reset();
-        const mode = training.getState().mode;
-        review.reset(mode === 'hill' ? `hill-${mapId}` : mode, { map: mapId, setup });
+        lastTrainingStatus = training.getState().status;
+        resetRunReview();
       }
       updateHud();
       updateTrainingHud();
@@ -322,13 +352,19 @@ async function start() {
   function updateTrainingHud() {
     const state = training.getState();
     const hill = state.mode === 'hill';
+    const crawl = state.mode === 'crawl';
     const objectives = TRAINING_MODES[state.mode]?.objectives;
     const best = progress.get(state.mode);
     const device = playerInput.getState();
     setText(practiceTime, `${state.elapsedSeconds.toFixed(1)} s`);
     setText(practiceDistance, `${state.distanceM.toFixed(1)} m`);
     setText(practiceContacts, String(state.contacts));
-    if (hill) {
+    if (crawl) {
+      const gate = CRAWL_COURSE.gates[state.step];
+      setText(instruction, gate ? `沿标线慢行 · ${gate.label}` : state.status === 'complete'
+        ? '已在停车袋内停稳' : '松油门，在停车袋内按空格停稳');
+      setText(hillProgress, `过门 ${state.reached}/${state.totalCheckpoints} · 停稳 ${(state.stoppedSubsteps / 120).toFixed(2)}/0.35 s`);
+    } else if (hill) {
       const upcoming = maps[mapId].checkpoints[state.step];
       setText(instruction, upcoming ? `沿标线驶向 ${state.step + 1} 号检查点 · ${upcoming.label}` :
         state.status === 'settling' ? '松开油门，在坡顶方框内按住空格停稳。' : '已通过最后一个检查点');
@@ -337,17 +373,18 @@ async function start() {
       setText(instruction, state.mode === 'sandbox' ? '从起点看，正前方是沙地，左侧是缓坡，右侧有错位起伏和湿滑路面。' :
         objectives[Math.min(state.step, objectives.length - 1)] ?? '');
     }
-    hillProgress.hidden = !hill;
+    hillProgress.hidden = !hill && !crawl;
     installedSetup.hidden = mapId === 'park' && Object.entries(setup).every(([slot, option]) => option === DEFAULT_SETUP[slot]);
     if (!installedSetup.hidden) setText(installedSetup, Object.entries(setup)
       .map(([slot, option]) => GARAGE_OPTIONS[slot][option].label).join(' · '));
     reviewButton.disabled = !review.hasRun();
     practiceDevice.hidden = !device.connected;
     setText(practiceDevice, device.ready ? '手柄就绪' : '手柄回中');
-    const enoughForFeedback = state.reason || state.status === 'complete' || state.status === 'failed';
+    const enoughForFeedback = state.reason || state.status === 'complete' || state.status === 'failed' || state.status === 'invalid';
     practiceResult.hidden = !enoughForFeedback;
     if (enoughForFeedback) {
-      const message = HILL_REASONS[state.reason] ?? TRAINING_REASONS[state.reason] ?? (state.status === 'failed' ? '本次练习未完成 · R 重试' :
+      const message = CRAWL_REASONS[state.reason] ?? HILL_REASONS[state.reason] ?? TRAINING_REASONS[state.reason] ??
+        (state.status === 'failed' || state.status === 'invalid' ? '本次练习未完成 · R 重试' :
         state.brake ? brakeLabel(state.brake) : '已完成 · R 再练一次');
       setText(practiceResult, message);
     }
@@ -360,6 +397,7 @@ async function start() {
   }
 
   function updateHud(pose = vehicle.getState()) {
+    updateThrottleHud(pose.control);
     const speed = Math.abs(pose.speed).toFixed(1);
     if (speed !== displaySpeed) {
       speedLabel.innerHTML = `${speed} ${SPEED_UNIT}`;
@@ -378,6 +416,14 @@ async function start() {
     steps[2].textContent = current === 3 ? '停车完成' : '迎面停入框';
   }
 
+  function updateThrottleHud(control) {
+    const throttle = control?.throttle ?? 0;
+    const magnitude = `${Number((Math.abs(throttle) * 100).toFixed(1))}%`;
+    const braking = control?.escState === 'braking' || control?.escState === 'await-neutral';
+    setText(throttleLimitLabel, `${keyboardThrottleLimit}%`);
+    setText(throttleCommandLabel, braking ? '制动' : `${throttle > 0 ? '前进' : throttle < 0 ? '倒车' : '中位'} ${magnitude}`);
+  }
+
   function getState() {
     const pose = vehicle.getState();
     // PlayCanvas advances its rigidbody system before the app update listeners set wheel commands.
@@ -390,7 +436,7 @@ async function start() {
         position: [shot.position.x, shot.position.y, shot.position.z], target: [shot.target.x, shot.target.y, shot.target.z],
         rotation: [shot.rotation.x, shot.rotation.y, shot.rotation.z, shot.rotation.w], fov: shot.fov, viewportWidth: shot.width };
     }
-    return { map: mapId, vehicle: pose, camera, route: route.getState(), tick, training: session,
+    return { map: mapId, routeId, keyboardThrottleLimit, vehicle: pose, camera, route: route.getState(), tick, training: session,
       garage: garage.getState(), transition: cinematic.getState(), best: progress.get(session.mode), device: playerInput.getState() };
   }
   function selectCamera(id) {
@@ -412,12 +458,13 @@ async function start() {
     selectCamera(orbitActive ? fixedCamera : 'orbit');
   }
   function reset() {
-    vehicle.reset(maps[mapId].spawn);
+    recenterInputs();
+    vehicle.reset(routeId === 'crawl' ? CRAWL_COURSE.spawn : maps[mapId].spawn);
     route.reset();
     training.reset();
-    const mode = training.getState().mode;
-    review.reset(mode === 'hill' ? `hill-${mapId}` : mode, { map: mapId, setup });
-    playerInput.recenter();
+    if (routeId === 'crawl' && !stopCrawlObservation) training.observeSubstep(null);
+    lastTrainingStatus = training.getState().status;
+    resetRunReview();
     const pose = vehicle.getState();
     cameras.follow(pose);
     updateHud(pose);
@@ -435,19 +482,24 @@ async function start() {
     reset();
   }
 
-  function launchMap(id, nextSetup) {
+  function launchMap(id, nextSetup, nextRouteId = 'standard') {
     if (cinematic.active || !Object.hasOwn(maps, id)) return;
     leaveGarage();
+    stopCrawlObservation?.();
+    stopCrawlObservation = null;
     mapId = id;
+    routeId = id === 'mud' && nextRouteId === 'crawl' ? 'crawl' : 'standard';
     applyGarageSetup({ ...setup, ...nextSetup });
     const parkActive = id === 'park';
     courseParent.enabled = sceneryParent.enabled = parkActive;
-    offroad.setActive(parkActive ? null : id);
+    offroad.setActive(parkActive ? null : id, routeId);
     vehicle.setSetup(setup);
     progress = progressForSelection();
     modeSelect.closest('.training-selector').hidden = !parkActive;
-    fieldName.textContent = parkActive ? '公园 RC 练习场' : maps[id].title;
-    cameras.configureField(maps[id].camera, maps[id].sky);
+    fieldName.textContent = parkActive ? '公园 RC 练习场' : routeId === 'crawl'
+      ? `${maps[id].title} · ${CRAWL_COURSE.title}` : maps[id].title;
+    const camera = routeId === 'crawl' ? CRAWL_COURSE.camera ?? maps[id].camera : maps[id].camera;
+    cameras.configureField(camera, maps[id].sky);
     selectCamera(CAMERA_CONFIG.selected);
     if (parkActive) {
       selectTraining(modeSelect.value);
@@ -457,7 +509,16 @@ async function start() {
     slalom.setActive(false);
     brakeLane.setActive(false);
     document.querySelector('#route').hidden = true;
-    training = createHillChallenge(id, maps[id].checkpoints, maps[id].summitStop);
+    if (routeId === 'crawl') {
+      training = createCrawlChallenge(id, CRAWL_COURSE, carSpec);
+      if (vehicle.getState().model === 'quaternius') {
+        stopCrawlObservation = observePhysicsSubsteps(app.systems.rigidbody, sample => {
+          if (!garageActive && !cinematic.active && !menuOpen && !reviewOpen) training.observeSubstep(sample);
+        });
+      }
+    } else {
+      training = createHillChallenge(id, maps[id].checkpoints, maps[id].summitStop);
+    }
     reset();
   }
 
@@ -470,23 +531,26 @@ async function start() {
       return;
     }
     cameras.follow(pose);
-    if (training.getState().mode === 'route') route.update(pose, dt);
-    const priorStatus = training.getState().status;
-    training.update(pose, dt, { route: route.getState() });
+    if (routeId !== 'crawl') {
+      if (training.getState().mode === 'route') route.update(pose, dt);
+      training.update(pose, dt, { route: route.getState() });
+    }
     const session = training.getState();
+    const priorStatus = lastTrainingStatus;
+    lastTrainingStatus = session.status;
     if (session.status === 'complete' && priorStatus !== 'complete') progress.save(session);
     review.record(tick, pose, session);
     updateHud(pose);
     if (tick % 6 === 0 || session.status !== priorStatus) updateTrainingHud();
   });
-  const handled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyV', 'KeyR', 'KeyM', 'KeyG']);
+  const handled = new Set([...driveKeys, 'KeyQ', 'KeyE', 'KeyC', 'KeyV', 'KeyR', 'KeyM', 'KeyG']);
   const garageKeys = {
     ArrowLeft: () => garage.move(-.11), ArrowRight: () => garage.move(.11),
     ArrowUp: () => garage.move(0, .08), ArrowDown: () => garage.move(0, -.08),
     Equal: () => garage.move(0, 0, -.16), NumpadAdd: () => garage.move(0, 0, -.16),
     Minus: () => garage.move(0, 0, .16), NumpadSubtract: () => garage.move(0, 0, .16),
     KeyP: () => garage.press(), KeyB: () => garage.setBayOpen(!garage.getState().bayOpen),
-    KeyM: () => menu.open(mapId, setup, '车库'), Escape: returnToField
+    KeyM: () => menu.open(mapId, setup, '车库', routeId), Escape: returnToField
   };
   window.addEventListener('keydown', event => {
     if (reviewOpen || menuOpen || cinematic.active || event.target instanceof HTMLSelectElement) return;
@@ -500,25 +564,36 @@ async function start() {
     if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     if (event.repeat) return;
+    if (driveKeys.has(event.code)) activeDriveKeys.add(event.code);
+    if (event.code === 'KeyQ' || event.code === 'KeyE') {
+      const delta = event.code === 'KeyQ' ? -throttleStep : throttleStep;
+      keyboardThrottleLimit = pc.math.clamp(keyboardThrottleLimit + delta, throttleStep, 100);
+      updateThrottleHud(vehicle.getState().control);
+    }
     if (event.code === 'KeyC') toggleCamera();
     if (event.code === 'KeyV' || event.code === 'Escape') toggleOrbit();
     if (event.code === 'KeyR') reset();
-    if (event.code === 'KeyM') menu.open(mapId, setup);
+    if (event.code === 'KeyM') menu.open(mapId, setup, undefined, routeId);
     if (event.code === 'KeyG') enterGarage();
+  });
+  window.addEventListener('keyup', event => activeDriveKeys.delete(event.code));
+  window.addEventListener('blur', recenterInputs);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) recenterInputs();
   });
   cameraButton.addEventListener('click', () => { toggleCamera(); canvas.focus(); });
   orbitButton.addEventListener('click', () => { toggleOrbit(); canvas.focus(); });
   resetButton.addEventListener('click', () => { reset(); canvas.focus(); });
   modeSelect.addEventListener('change', () => { selectTraining(modeSelect.value); canvas.focus(); });
-  modeSelect.addEventListener('focus', playerInput.recenter);
+  modeSelect.addEventListener('focus', recenterInputs);
   reviewButton.addEventListener('click', () => review.open());
-  worldButton.addEventListener('click', () => menu.open(mapId, setup));
+  worldButton.addEventListener('click', () => menu.open(mapId, setup, undefined, routeId));
   garageButton.addEventListener('click', enterGarage);
   garagePress.addEventListener('click', () => { garage.press(); updateGarageHud(); });
   garageBay.addEventListener('click', () => { garage.setBayOpen(!garage.getState().bayOpen); updateGarageHud(); });
   document.querySelector('#garage-factory').addEventListener('click', () => { applyGarageSetup(DEFAULT_SETUP); updateGarageHud(); });
   document.querySelector('#garage-exit').addEventListener('click', returnToField);
-  document.querySelector('#garage-maps').addEventListener('click', () => menu.open(mapId, setup, '车库'));
+  document.querySelector('#garage-maps').addEventListener('click', () => menu.open(mapId, setup, '车库', routeId));
   for (const button of garageViews) button.addEventListener('click', () => { garage.setFocus(button.dataset.garageView); updateGarageHud(); });
   if (reverseMode === 'experiment') {
     reverseHelp.textContent = '刹停，松开，再按倒车';

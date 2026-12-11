@@ -11,6 +11,8 @@ function chassisContacts(Ammo, dispatcher, body) {
         const manifold = dispatcher.getManifoldByIndexInternal(index);
         const isA = Ammo.getPointer(manifold.getBody0()) === pointer;
         if (!isA && Ammo.getPointer(manifold.getBody1()) !== pointer) continue;
+        const other = Ammo.castObject(isA ? manifold.getBody1() : manifold.getBody0(), Ammo.btRigidBody);
+        const otherName = other.entity?.name ?? null;
         for (let contactIndex = 0; contactIndex < manifold.getNumContacts(); contactIndex++) {
             const contact = manifold.getContactPoint(contactIndex);
             const normal = vector(contact.get_m_normalWorldOnB());
@@ -18,7 +20,7 @@ function chassisContacts(Ammo, dispatcher, body) {
             const distanceM = contact.getDistance();
             const impulseNs = contact.getAppliedImpulse();
             const actualContact = distanceM <= 0 || impulseNs > 1e-8;
-            result.push({ distanceM, impulseNs, normal, actualContact,
+            result.push({ otherName, distanceM, impulseNs, normal, actualContact,
                 positionOnVehicle: vector(isA ? contact.getPositionWorldOnA() : contact.getPositionWorldOnB()),
                 positionOnOther: vector(isA ? contact.getPositionWorldOnB() : contact.getPositionWorldOnA()) });
         }

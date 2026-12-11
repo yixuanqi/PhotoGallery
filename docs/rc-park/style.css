@@ -48,6 +48,8 @@ canvas.orbit-dragging { cursor: grabbing; }
 .training-selector label { color: var(--ink); }
 .training-selector select { width: 100%; padding: 4px 6px; font: 600 12px var(--ui-font); color: var(--ink); background: var(--paper-light); border: 1px solid var(--ink-line); border-radius: 5px 8px 5px 7px; }
 .training-panel p { margin: 8px 0; line-height: 1.55; }
+.throttle-readout { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px dashed var(--ink-line); padding: 0 0 5px; margin-bottom: 6px; color: var(--ink-muted); font-size: 11px; white-space: nowrap; }
+.throttle-readout output { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 #practice-instruction, #practice-result, #hill-progress { color: #684524; }
 #installed-setup { font-size: 11px; color: var(--ink-muted); }
 .training-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 0; padding: 7px 0; border-block: 1px dashed #8b7c5b; }
@@ -88,6 +90,7 @@ button[aria-pressed="true"] kbd { background: #76502727; }
   .route { top: 13px; right: 14px; }
   .controls { inset: auto 14px 10px; }
   .keys, .actions { gap: 5px; }
+  .keys { min-width: 0; flex-wrap: wrap; }
   .keys span, button, #reverse-mode { font-size: 11px; }
   .keys, button, #reverse-mode { padding: 5px 6px; }
   #orbit-help { bottom: 46px; right: 14px; }
