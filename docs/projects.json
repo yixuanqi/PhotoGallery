@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 39,
+  "catalogVersion": 40,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-11",
@@ -1225,7 +1225,7 @@
       "kind": "interactive-web",
       "category": "simulation",
       "status": "testing",
-      "summary": "桌面智能泡茶机数字样机：交互补水、投茶、放杯，观察固定水路、加热功率与传感器反馈、冷热水调配，并对比普通定时泡茶与闭环控制。",
+      "summary": "桌面智能泡茶机工程数字样机：全量清水注入、仓底加热、干茶自动送料与升降滤篮、浓度终点检测、无稀释风冷、适温出茶和快拆清洗。",
       "tags": [
         "工程数字样机",
         "智能泡茶",
@@ -1245,8 +1245,8 @@
       "galaxy": {
         "icon": "🍵",
         "category": "online",
-        "description": "桌面智能泡茶机数字样机：交互补水、投茶、放杯，观察固定水路、加热功率与传感器反馈、冷热水调配，并对比普通定时泡茶与闭环控制。",
-        "note": "V0.8.1：固定水路、连续加热、冷热水调配、杯口测距与称重双联锁演示。参数、传感器和控制结果均为仿真，未完成实体制造与口感验证。",
+        "description": "桌面智能泡茶机工程数字样机：全量清水注入、仓底加热、干茶自动送料与升降滤篮、浓度终点检测、无稀释风冷、适温出茶和快拆清洗。",
+        "note": "V0.9：直接冲泡为主方案，参考茉莉花茶冲泡地方标准，取消冷热双水路与浓泡兑水；旧版独立保留为实验对照。模型及口感尚未实物标定。",
         "linkText": "↗ 体验智能茶伴",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/luyu/index.html",
         "palette": [
