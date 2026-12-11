@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 38,
+  "catalogVersion": 39,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-11",
@@ -1246,7 +1246,7 @@
         "icon": "🍵",
         "category": "online",
         "description": "桌面智能泡茶机数字样机：交互补水、投茶、放杯，观察固定水路、加热功率与传感器反馈、冷热水调配，并对比普通定时泡茶与闭环控制。",
-        "note": "V0.8：管路常驻、600W加热流量模型、冷热水分次调配、环境扰动及固定时间对照。均为仿真，尚未完成实体制造或口感验证。",
+        "note": "V0.8.1：固定水路、连续加热、冷热水调配、杯口测距与称重双联锁演示。参数、传感器和控制结果均为仿真，未完成实体制造与口感验证。",
         "linkText": "↗ 体验智能茶伴",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/luyu/index.html",
         "palette": [
