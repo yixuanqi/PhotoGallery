@@ -222,9 +222,10 @@ export function drawCastInkShadow(ctx, x, y, {
   shape = 'pillar',
   stretch = 1.0,
 } = {}) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radiusX) || !Number.isFinite(radiusY) || radiusX <= 0.5 || radiusY <= 0.5 || !Number.isFinite(height) || !Number.isFinite(stretch)) return;
   const sv = getSunShadowVector(timeId);
   const a = sv.alpha * alphaScale;
-  if (a <= 0.005) return;
+  if (!Number.isFinite(a) || a <= 0.005) return;
 
   const sx = sv.dx * height * stretch;
   const sy = sv.dy * height * stretch;
@@ -266,7 +267,8 @@ export function drawCastInkShadow(ctx, x, y, {
       ctx.quadraticCurveTo((bx + ex) * 0.5 + u * 4, (by + ey) * 0.5 - 2, ex, ey);
       ctx.stroke();
     }
-    const cg = ctx.createRadialGradient(x, y, 2, x, y, radiusX * 0.92);
+    const outerR = Math.max(2.5, radiusX * 0.92);
+    const cg = ctx.createRadialGradient(x, y, Math.min(2, outerR * 0.3), x, y, outerR);
     cg.addColorStop(0, `rgba(${sv.rgb}, ${(a * 0.52).toFixed(3)})`);
     cg.addColorStop(0.55, `rgba(${sv.rgb}, ${(a * 0.18).toFixed(3)})`);
     cg.addColorStop(1, `rgba(${sv.rgb}, 0)`);
@@ -363,9 +365,10 @@ export function drawCastInkShadow(ctx, x, y, {
 
 /** 矮垣/长墙段统一斜向投射长影 */
 export function drawWallCastShadow(ctx, x1, x2, y, h, timeId = 'dusk', alphaScale = 1.0) {
+  if (!Number.isFinite(x1) || !Number.isFinite(x2) || !Number.isFinite(y) || !Number.isFinite(h)) return;
   const sv = getSunShadowVector(timeId);
   const a = sv.alpha * alphaScale;
-  if (a <= 0.005) return;
+  if (!Number.isFinite(a) || a <= 0.005) return;
   const sx = sv.dx * h * 0.92;
   const sy = sv.dy * h * 0.92;
   ctx.save();
@@ -806,7 +809,7 @@ export function drawCalligraphicSlashArc(ctx, {
  * 重劈 / 崩山斩 裂地墨痕（非对称顺势扇形龟裂 + 中心劈口墨槽，彻底告别蜘蛛脚与黄圈）
  */
 export function drawEarthCleftCracks(ctx, x, y, faceSign, scale, alpha, silhouetteOnly = false, angle = null) {
-  if (alpha <= 0.01) return;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(scale) || scale <= 0.05 || !Number.isFinite(alpha) || alpha <= 0.01) return;
   const f = faceSign || 1;
   const ang = typeof angle === 'number' ? angle : (f === 1 ? 0 : Math.PI);
   const cosA = Math.cos(ang);
@@ -884,6 +887,7 @@ export function drawEarthCleftCracks(ctx, x, y, faceSign, scale, alpha, silhouet
  * 崩山斩触地瞬间：冲天墨浪气波 + 极短斩裂寒芒（0.00..0.46s 自动消散）
  */
 export function drawImpactPlumeWave(ctx, x, y, faceSign, progress, heavy, silhouetteOnly = false, angle = null) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(progress)) return;
   const p = Math.max(0, Math.min(1, progress));
   if (p >= 1) return;
   const f = faceSign || 1;
@@ -1020,6 +1024,7 @@ export function drawGatherQiWisps(ctx, cx, cy, ratio, ready, t, silhouetteOnly =
 
 /** 刀锋弹反 / 格挡 金银火花放射（完美弹反呈灼金十字锋芒，普通格挡呈冷银短星） */
 export function drawClashSparksVfx(ctx, x, y, progress, { perfect = false, silhouetteOnly = false } = {}) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(progress)) return;
   const p = Math.max(0, Math.min(1, progress));
   if (p >= 1) return;
   const fade = Math.pow(1 - p, 1.4);
@@ -1189,6 +1194,7 @@ export function drawInkShockwaveRing(ctx, x, y, progress, {
   squashY = 1.0,
   silhouetteOnly = false,
 } = {}) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(progress) || !Number.isFinite(maxR) || maxR <= 1) return;
   const p = Math.max(0, Math.min(1, progress));
   if (p >= 1) return;
   const ease = 1 - Math.pow(1 - p, 3);
@@ -1225,6 +1231,7 @@ export function drawInkShockwaveRing(ctx, x, y, progress, {
 
 /** 架势崩碎「朱砂死印」（只狼式心口红印，纯视觉无任何文字，一眼知晓可处决！） */
 export function drawDeathblowSeal(ctx, x, y, t, silhouetteOnly = false) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(t)) return;
   const pulse = 0.86 + Math.sin(t * 14) * 0.16;
   const rot = t * 1.4;
   ctx.save();
@@ -1296,9 +1303,10 @@ export function drawGroundTelegraph(ctx, {
   const p = Math.max(0, Math.min(1, progress));
   if (p <= 0.02) return;
 
+  const isFrost = accent === 'frost' && !unblockable;
   const isRed = unblockable || accent === 'cinnabar';
-  const fillRgb = isRed ? '182, 38, 28' : '176, 126, 46';
-  const edgeRgb = isRed ? '198, 42, 30' : '194, 140, 52';
+  const fillRgb = isFrost ? '78, 142, 174' : (isRed ? '182, 38, 28' : '176, 126, 46');
+  const edgeRgb = isFrost ? '156, 224, 248' : (isRed ? '198, 42, 30' : '194, 140, 52');
   const baseA = (0.10 + p * 0.16) * (unblockable ? 1.18 : 0.92);
   const strokeA = (0.28 + p * 0.46) * (unblockable ? 1.15 : 0.90);
 
@@ -1306,7 +1314,124 @@ export function drawGroundTelegraph(ctx, {
   ctx.translate(x, y);
   ctx.scale(1.0, 0.78); // 3/4 俯视角地面透视压扁
 
-  if (kind === 'line') {
+  if (kind === 'ink_brush_line') {
+    // 狂草飞白墨道预警（两头尖锐毛笔收锋 + 两侧飞散细墨点，彻底告别圆角矩形框！）
+    ctx.rotate(angle);
+    const x0 = offsetFwd;
+    const hw = width * 0.44;
+    const curLen = len * (0.25 + 0.75 * p);
+    // 底层宣纸湿晕淡墨带
+    ctx.fillStyle = silhouetteOnly ? `rgba(24,20,16,${(baseA * 0.9).toFixed(3)})` : `rgba(24, 18, 16, ${(baseA * 0.72).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x0, 0);
+    ctx.quadraticCurveTo(x0 + len * 0.28, -hw * 0.85, x0 + len * 0.76, -hw * 0.42);
+    ctx.lineTo(x0 + len, 0);
+    ctx.lineTo(x0 + len * 0.76, hw * 0.42);
+    ctx.quadraticCurveTo(x0 + len * 0.28, hw * 0.85, x0, 0);
+    ctx.closePath();
+    ctx.fill();
+    // 推进中的朱砂飞白主笔锋
+    ctx.fillStyle = silhouetteOnly ? `rgba(20,16,12,${(baseA * 1.4).toFixed(3)})` : `rgba(${fillRgb}, ${(baseA * 1.55).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x0, 0);
+    ctx.quadraticCurveTo(x0 + curLen * 0.34, -hw * 0.56, x0 + curLen * 0.80, -hw * 0.22);
+    ctx.lineTo(x0 + curLen, 0);
+    ctx.lineTo(x0 + curLen * 0.80, hw * 0.22);
+    ctx.quadraticCurveTo(x0 + curLen * 0.34, hw * 0.56, x0, 0);
+    ctx.closePath();
+    ctx.fill();
+    // 三道细碎干笔飞白丝与墨星
+    ctx.strokeStyle = silhouetteOnly ? 'rgba(20,16,12,0.55)' : `rgba(${edgeRgb}, ${(strokeA * 0.92).toFixed(3)})`;
+    ctx.lineCap = 'round';
+    for (const off of [-0.42, 0, 0.42]) {
+      ctx.lineWidth = off === 0 ? (unblockable ? 2.2 : 1.7) : 1.05;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 6, hw * off * 0.6);
+      ctx.quadraticCurveTo(x0 + curLen * 0.55, hw * off * 0.95 + off * 4, x0 + curLen, hw * off * 0.12);
+      ctx.stroke();
+    }
+    if (!silhouetteOnly) {
+      ctx.fillStyle = `rgba(${edgeRgb}, ${(strokeA * 0.76).toFixed(3)})`;
+      for (let d = 0; d < 5; d++) {
+        const dt = 0.22 + d * 0.16;
+        const side = (d % 2 === 0 ? 1 : -1) * (hw * 0.52 + (d % 3) * 4);
+        ctx.beginPath();
+        ctx.arc(x0 + curLen * dt, side, 1.5 + (d % 2) * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (kind === 'ink_splash_fan') {
+    // 泼墨扇面预警（三道交错斜掠飞白笔痕 + 渐浓泼墨晕染，零机械几何圆环！）
+    const ox = Math.cos(angle) * offsetFwd;
+    const oy = Math.sin(angle) * offsetFwd;
+    ctx.translate(ox, oy);
+    const curR = radius * (0.34 + 0.66 * p);
+    const rays = 5;
+    for (let k = 0; k < rays; k++) {
+      const frac = rays > 1 ? (k / (rays - 1) - 0.5) * 2 : 0;
+      const a = angle + frac * halfAngle;
+      const rayLen = curR * (0.86 + (1 - Math.abs(frac)) * 0.22);
+      const nx = -Math.sin(a), ny = Math.cos(a);
+      const bw = (9 + (1 - Math.abs(frac)) * 8) * (0.65 + 0.35 * p);
+      // 焦墨底扫
+      ctx.fillStyle = silhouetteOnly
+        ? `rgba(22,18,14,${(baseA * 1.1).toFixed(3)})`
+        : (k % 2 === 0 ? `rgba(24, 16, 16, ${(baseA * 1.15).toFixed(3)})` : `rgba(${fillRgb}, ${(baseA * 1.25).toFixed(3)})`);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(Math.cos(a) * rayLen * 0.52 + nx * bw, Math.sin(a) * rayLen * 0.52 + ny * bw, Math.cos(a) * rayLen, Math.sin(a) * rayLen);
+      ctx.quadraticCurveTo(Math.cos(a) * rayLen * 0.52 - nx * bw * 0.72, Math.sin(a) * rayLen * 0.52 - ny * bw * 0.72, 0, 0);
+      ctx.closePath();
+      ctx.fill();
+      // 尖端朱砂飞白墨星
+      if (!silhouetteOnly) {
+        ctx.fillStyle = `rgba(${edgeRgb}, ${(strokeA * 0.85).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (rayLen + 8), Math.sin(a) * (rayLen + 8), 2.2 + p * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // 扇缘两道断续手绘挥毫弧（非闭合圆！）
+    ctx.strokeStyle = silhouetteOnly ? 'rgba(20,16,12,0.58)' : `rgba(${edgeRgb}, ${(strokeA * 0.92).toFixed(3)})`;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = unblockable ? 2.6 : 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, curR * 0.94, angle - halfAngle * 0.95, angle - halfAngle * 0.12);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, curR * 0.98, angle + halfAngle * 0.08, angle + halfAngle * 0.96);
+    ctx.stroke();
+  } else if (kind === 'ink_fissure_cross') {
+    // 严拓专属「焦土裂地」放射状焦墨熔岩地缝预警（6 道参差折线岩缝 + 沸腾赤橙火星，彻底零圆形！）
+    const curR = radius * (0.28 + 0.72 * p);
+    const rays = 6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let k = 0; k < rays; k++) {
+      const a = angle + (k / rays) * Math.PI * 2 + (k % 2 === 0 ? 0.14 : -0.12);
+      const rLen = curR * (0.82 + (k % 3) * 0.12);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const nx = -sa, ny = ca;
+      const mid1X = ca * rLen * 0.38 + nx * (k % 2 === 0 ? 11 : -11);
+      const mid1Y = sa * rLen * 0.38 + ny * (k % 2 === 0 ? 11 : -11);
+      const mid2X = ca * rLen * 0.72 + nx * (k % 2 === 0 ? -9 : 9);
+      const mid2Y = sa * rLen * 0.72 + ny * (k % 2 === 0 ? -9 : 9);
+      // 焦墨岩缝底槽
+      ctx.strokeStyle = silhouetteOnly ? `rgba(22,18,14,${(0.45 + p * 0.45).toFixed(3)})` : `rgba(28, 16, 12, ${(0.48 + p * 0.42).toFixed(3)})`;
+      ctx.lineWidth = 6.5 + p * 4.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(mid1X, mid1Y); ctx.lineTo(mid2X, mid2Y); ctx.lineTo(ca * rLen, sa * rLen);
+      ctx.stroke();
+      // 内芯炙热余烬红橙线
+      if (!silhouetteOnly) {
+        ctx.strokeStyle = p > 0.72 ? `rgba(255, 224, 142, ${(0.76 + p * 0.22).toFixed(3)})` : `rgba(232, 92, 34, ${(0.52 + p * 0.42).toFixed(3)})`;
+        ctx.lineWidth = 2.0 + p * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(mid1X, mid1Y); ctx.lineTo(mid2X, mid2Y); ctx.lineTo(ca * rLen * 0.96, sa * rLen * 0.96);
+        ctx.stroke();
+      }
+    }
+  } else if (kind === 'line') {
     ctx.rotate(angle);
     const x0 = offsetFwd;
     const hw = width * 0.5;
@@ -1388,6 +1513,8 @@ export function drawDelayedHazardStrike(ctx, hz, silhouetteOnly = false) {
   const r = hz.radius || 76;
   const style = hz.style || 'cleft';
   const colorRgb = style === 'frost_sword' ? '122, 182, 214'
+    : style === 'vine' ? '56, 208, 128'
+    : style === 'venom_lob' ? '164, 232, 74'
     : style === 'ember' ? '224, 96, 36'
     : style === 'reed_trap' ? '196, 46, 38'
     : '186, 42, 32';
@@ -1395,6 +1522,209 @@ export function drawDelayedHazardStrike(ctx, hz, silhouetteOnly = false) {
   ctx.save();
   ctx.translate(hz.x, hz.y);
   ctx.scale(1.0, 0.68);
+
+  // Phase E1-R2 柳青岚二境「青藤破土预兆」：零圆形！沿地面绽出放射状蠕动墨绿藤蔓裂纹 + 尖刺萌芽！
+  if (style === 'vine') {
+    const hot = u > 0.72;
+    const grow = 0.22 + 0.78 * Math.min(1, u * 1.18);
+    ctx.strokeStyle = silhouetteOnly
+      ? INK.CHAR
+      : (hot ? 'rgba(136, 255, 192, 0.92)' : `rgba(38, 148, 88, ${(0.48 + u * 0.44).toFixed(3)})`);
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 6; k++) {
+      const a = (hz.angle || 0) + (k / 6) * Math.PI * 2 + Math.sin(k * 2.1) * 0.25;
+      const len = r * grow * (0.72 + (k % 3) * 0.16);
+      const midA = a + Math.sin(u * 6 + k) * 0.22;
+      ctx.lineWidth = (hot ? 3.4 : 2.2) * (1 - (k % 2) * 0.2);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(Math.cos(midA) * len * 0.55, Math.sin(midA) * len * 0.55, Math.cos(a) * len, Math.sin(a) * len);
+      ctx.stroke();
+    }
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : `rgba(20, 68, 44, ${(0.42 + u * 0.36).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.32 * grow, r * 0.24 * grow, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (hot && !silhouetteOnly) {
+      ctx.fillStyle = 'rgba(168, 255, 206, 0.85)';
+      ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(0, -24 * u); ctx.lineTo(6, 4); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 泽沼巨蟾专属「抛物毒痰落点预兆」：淡酸绿涟漪靶环 + 从高空坠落的粘稠发光毒痰球！
+  if (style === 'venom_lob') {
+    const rCur = r * (0.28 + 0.72 * u);
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : `rgba(148, 224, 68, ${(0.14 + u * 0.24).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(0, 0, rCur, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : `rgba(182, 248, 96, ${(0.45 + u * 0.45).toFixed(3)})`;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    if (!silhouetteOnly) {
+      const dropY = -(1 - u * u) * 145;
+      ctx.fillStyle = '#c4f862';
+      ctx.strokeStyle = '#2a561c';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(0, dropY, 9.5, 11.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 赤苇专属「折苇十字墨痕」：彻底废弃地面圆圈，改以毛笔狂草「×」交叉长刀痕蓄势浸染！
+  if (style === 'reed_trap') {
+    const slashLen = (hz.slashLen || r * 2.05);
+    const baseAng = hz.angle || 0.42;
+    const arms = [baseAng + 0.62, baseAng - 0.62];
+    const grow = 0.28 + 0.72 * Math.min(1, u * 1.25);
+    const hot = u > 0.74;
+    for (let k = 0; k < arms.length; k++) {
+      const a = arms[k];
+      const half = slashLen * 0.5 * grow;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const nx = -sa, ny = ca;
+      const wMid = (7 + u * 8) * (hot ? 1.18 : 1.0);
+      // 焦墨宣纸浸染主笔划（两头锐尖收锋！）
+      ctx.fillStyle = silhouetteOnly
+        ? `rgba(22, 18, 14, ${(0.35 + u * 0.45).toFixed(3)})`
+        : `rgba(22, 14, 14, ${(0.36 + u * 0.46).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(-ca * half, -sa * half);
+      ctx.quadraticCurveTo(nx * wMid, ny * wMid, ca * half, sa * half);
+      ctx.quadraticCurveTo(-nx * wMid * 0.85, -ny * wMid * 0.85, -ca * half, -sa * half);
+      ctx.closePath();
+      ctx.fill();
+
+      // 朱砂刀锋中脊与飞白亮丝
+      ctx.strokeStyle = silhouetteOnly
+        ? INK.CHAR
+        : (hot ? `rgba(255, 224, 174, ${(0.72 + u * 0.26).toFixed(3)})` : `rgba(216, 48, 36, ${(0.52 + u * 0.44).toFixed(3)})`);
+      ctx.lineWidth = hot ? 3.0 : 1.9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-ca * half * 0.92, -sa * half * 0.92);
+      ctx.quadraticCurveTo(nx * 2.5, ny * 2.5, ca * half * 0.92, sa * half * 0.92);
+      ctx.stroke();
+
+      // 笔尖飞散墨点
+      if (!silhouetteOnly) {
+        ctx.fillStyle = `rgba(198, 42, 32, ${(0.45 + u * 0.45).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ca * (half + 8), sa * (half + 8), 2.2 + u * 1.6, 0, Math.PI * 2);
+        ctx.arc(-ca * (half + 7), -sa * (half + 7), 1.8 + u * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 沈孤鸿专属「断碑寒剑意」：彻底废弃地面圆圈，改作垂直落剑冰墨裂痕 + 高空悬坠寒剑虚影（零圆形！）
+  if (style === 'frost_sword') {
+    const crackLen = (hz.slashLen || r * 2.15) * (0.34 + 0.66 * Math.min(1, u * 1.2));
+    const half = crackLen * 0.5;
+    const ang = hz.angle || 0;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const nx = -sa, ny = ca;
+    const hot = u > 0.72;
+
+    ctx.fillStyle = silhouetteOnly
+      ? `rgba(22, 18, 14, ${(0.34 + u * 0.44).toFixed(3)})`
+      : `rgba(24, 46, 62, ${(0.34 + u * 0.44).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(-ca * half, -sa * half);
+    ctx.quadraticCurveTo(nx * (8 + u * 7), ny * (8 + u * 7), ca * half, sa * half);
+    ctx.quadraticCurveTo(-nx * (7 + u * 6), -ny * (7 + u * 6), -ca * half, -sa * half);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = silhouetteOnly
+      ? INK.CHAR
+      : (hot ? `rgba(232, 252, 255, ${(0.82 + u * 0.16).toFixed(3)})` : `rgba(146, 218, 244, ${(0.56 + u * 0.38).toFixed(3)})`);
+    ctx.lineWidth = hot ? 2.8 : 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-ca * half * 0.94, -sa * half * 0.94);
+    ctx.lineTo(ca * half * 0.94, sa * half * 0.94);
+    ctx.stroke();
+
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = `rgba(182, 236, 252, ${(0.38 + u * 0.46).toFixed(3)})`;
+      ctx.lineWidth = 1.25;
+      for (const frac of [-0.55, -0.18, 0.24, 0.58]) {
+        const bx = ca * half * frac;
+        const by = sa * half * frac;
+        const side = frac < 0 ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + (nx * side * 18 + ca * 10) * (0.4 + 0.6 * u), by + (ny * side * 18 + sa * 10) * (0.4 + 0.6 * u));
+        ctx.stroke();
+      }
+      ctx.scale(1.0, 1 / 0.68);
+      const dropY = -125 * Math.pow(1 - u, 1.8);
+      ctx.strokeStyle = hot ? 'rgba(244, 254, 255, 0.94)' : `rgba(156, 224, 248, ${(0.42 + u * 0.48).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(0, dropY - 56);
+      ctx.lineTo(0, dropY);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(24, 42, 54, ${(0.52 + u * 0.36).toFixed(3)})`;
+      ctx.lineWidth = 5.4;
+      ctx.beginPath();
+      ctx.moveTo(-10, dropY - 40);
+      ctx.lineTo(10, dropY - 40);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 严拓专属「焦土爆炎地缝」：彻底废除地面同心圆，改作焦墨熔岩星裂地缝 + 升腾火星（零圆形！）
+  if (style === 'ember') {
+    const grow = 0.30 + 0.70 * Math.min(1, u * 1.25);
+    const armR = r * 1.08 * grow;
+    const baseA = hz.angle || 0.28;
+    const hot = u > 0.74;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // 底层不规则焦黑炭晕（非正圆）
+    if (!silhouetteOnly) {
+      const cg = ctx.createRadialGradient(0, 0, 4, 0, 0, armR * 0.95);
+      cg.addColorStop(0, `rgba(228, 86, 28, ${(0.22 + u * 0.36).toFixed(3)})`);
+      cg.addColorStop(0.55, `rgba(38, 20, 14, ${(0.28 + u * 0.32).toFixed(3)})`);
+      cg.addColorStop(1, 'rgba(24, 14, 10, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(0, 0, armR * 0.95, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = baseA + (k / 5) * Math.PI * 2 + (k % 2 === 0 ? 0.16 : -0.14);
+      const len = armR * (0.76 + (k % 3) * 0.14);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const nx = -sa, ny = ca;
+      const mx = ca * len * 0.52 + nx * (k % 2 === 0 ? 10 : -9);
+      const my = sa * len * 0.52 + ny * (k % 2 === 0 ? 10 : -9);
+      ctx.strokeStyle = silhouetteOnly ? INK.CHAR : `rgba(26, 15, 11, ${(0.52 + u * 0.40).toFixed(3)})`;
+      ctx.lineWidth = 5.4 + u * 3.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(mx, my); ctx.lineTo(ca * len, sa * len);
+      ctx.stroke();
+      if (!silhouetteOnly) {
+        ctx.strokeStyle = hot ? 'rgba(255, 234, 166, 0.95)' : `rgba(238, 102, 34, ${(0.56 + u * 0.40).toFixed(3)})`;
+        ctx.lineWidth = hot ? 2.6 : 1.7;
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(mx, my); ctx.lineTo(ca * len * 0.94, sa * len * 0.94);
+        ctx.stroke();
+      }
+    }
+    if (!silhouetteOnly) {
+      // 裂缝中心翻涌炙热余烬核
+      ctx.fillStyle = hot ? '#fff0b8' : '#ff8c32';
+      ctx.beginPath(); ctx.arc(0, 0, 4.2 + u * 4.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
 
   // 1. 地面水墨预警底晕
   ctx.fillStyle = silhouetteOnly
@@ -1429,5 +1759,895 @@ export function drawDelayedHazardStrike(ctx, hz, silhouetteOnly = false) {
   ctx.moveTo(-cr, -cr * 0.65); ctx.lineTo(cr, cr * 0.65);
   ctx.moveTo(cr, -cr * 0.65);  ctx.lineTo(-cr, cr * 0.65);
   ctx.stroke();
+  ctx.restore();
+}
+
+
+/** 赤苇娘子专属水墨手法 1：地面「泼墨血苇」不规则泼墨水痕（多瓣墨团 + 放射状飞白墨锋 + 错落墨星，零圆形！） */
+export function drawInkSplashStain(ctx, sp, silhouetteOnly = false) {
+  const a = Math.max(0, Math.min(1, sp.life / Math.max(0.05, sp.maxLife)));
+  const fade = Math.min(1, a * 2.4);
+  const spread = 1 - Math.pow(Math.max(0, 1 - (1 - a) * 5.2), 2.6);
+  const s = (sp.scale || 1.0) * (0.45 + 0.55 * spread);
+  const seed = sp.seed || 1.7;
+
+  ctx.save();
+  ctx.translate(sp.x, sp.y);
+  ctx.rotate(sp.angle || 0);
+  ctx.scale(1.0, 0.74);
+
+  // 1) 不规则湿画法焦墨主泼团（8 瓣有机起伏，模拟重墨落宣纸浸开）
+  ctx.fillStyle = silhouetteOnly
+    ? `rgba(20, 16, 14, ${(fade * 0.78).toFixed(3)})`
+    : `rgba(20, 14, 15, ${(fade * 0.76).toFixed(3)})`;
+  ctx.beginPath();
+  const lobes = 14;
+  for (let i = 0; i <= lobes; i++) {
+    const t = (i / lobes) * Math.PI * 2;
+    const wob = 0.68 + 0.34 * Math.sin(t * 3 + seed) + 0.22 * Math.cos(t * 5 - seed * 1.7);
+    const rx = (34 + (i % 3 === 0 ? 12 : 0)) * s * wob;
+    const ry = (22 + (i % 2 === 0 ? 8 : 0)) * s * wob;
+    const px = Math.cos(t) * rx;
+    const py = Math.sin(t) * ry;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  if (!silhouetteOnly) {
+    // 2) 内层朱砂赤苇渗染晕（黑中透红，极具杀意美感）
+    const rg = ctx.createRadialGradient(4 * s, 0, 2, 0, 0, 36 * s);
+    rg.addColorStop(0, `rgba(198, 40, 32, ${(fade * 0.66).toFixed(3)})`);
+    rg.addColorStop(0.58, `rgba(128, 24, 22, ${(fade * 0.32).toFixed(3)})`);
+    rg.addColorStop(1, 'rgba(32, 16, 16, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.ellipse(2 * s, 0, 38 * s, 26 * s, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3) 放射状甩墨飞白笔锋与错落溅落墨星
+    for (let k = 0; k < 9; k++) {
+      const ka = (k / 9) * Math.PI * 2 + Math.sin(seed + k * 2.1) * 0.32;
+      const dist = (26 + ((k * 17) % 34)) * s;
+      const len = (14 + (k % 3) * 11) * s;
+      const isCrimson = k % 3 === 0;
+      ctx.strokeStyle = isCrimson
+        ? `rgba(208, 46, 36, ${(fade * 0.72).toFixed(3)})`
+        : `rgba(22, 16, 16, ${(fade * 0.68).toFixed(3)})`;
+      ctx.lineWidth = (2.6 - (k % 3) * 0.6) * fade;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ka) * dist * 0.55, Math.sin(ka) * dist * 0.55);
+      ctx.lineTo(Math.cos(ka) * (dist + len), Math.sin(ka) * (dist + len));
+      ctx.stroke();
+
+      ctx.fillStyle = isCrimson
+        ? `rgba(218, 52, 40, ${(fade * 0.82).toFixed(3)})`
+        : `rgba(24, 18, 16, ${(fade * 0.74).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(Math.cos(ka) * (dist + len + 6 * s), Math.sin(ka) * (dist + len + 6 * s), (1.8 + (k % 3) * 1.1) * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/** 赤苇娘子专属水墨手法 2：「踏水墨浪」多层焦墨朱砂挥毫弧波（非圆形弹道！） */
+export function drawInkReedWave(ctx, wv, silhouetteOnly = false) {
+  const a = Math.max(0, Math.min(1, wv.life / Math.max(0.05, wv.maxLife)));
+  const isHero = wv.team === 'hero';
+  ctx.save();
+  ctx.translate(wv.x, wv.y);
+  ctx.rotate(wv.angle || 0);
+
+  // 1) 外层泼墨拖尾晕染
+  if (!silhouetteOnly) {
+    const g = ctx.createRadialGradient(2, 0, 2, -6, 0, 42);
+    g.addColorStop(0, isHero ? `rgba(255, 232, 164, ${(a * 0.52).toFixed(3)})` : `rgba(218, 52, 42, ${(a * 0.44).toFixed(3)})`);
+    g.addColorStop(0.6, isHero ? `rgba(218, 164, 62, ${(a * 0.22).toFixed(3)})` : `rgba(24, 16, 18, ${(a * 0.34).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(20, 14, 14, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(-6, 0, 42, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 2) 主体焦墨飞白弯浪（两头极细收锋，中腹饱满泼墨）
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isHero ? '#e6b84c' : '#1b1314');
+  ctx.beginPath();
+  ctx.moveTo(22, 0);
+  ctx.quadraticCurveTo(10, -34, -14, -40);
+  ctx.quadraticCurveTo(6, -14, 11, 0);
+  ctx.quadraticCurveTo(6, 14, -14, 40);
+  ctx.quadraticCurveTo(10, 34, 22, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  if (!silhouetteOnly) {
+    // 3) 朱砂赤苇锋芒 + 尾随干笔飞白副弧 + 溅墨星点
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = isHero ? `rgba(255, 248, 212, ${(a * 0.94).toFixed(3)})` : `rgba(224, 52, 40, ${(a * 0.92).toFixed(3)})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(-2, 0, 24, -0.96, 0.96); ctx.stroke();
+
+    ctx.strokeStyle = isHero ? `rgba(244, 212, 116, ${(a * 0.56).toFixed(3)})` : `rgba(182, 232, 224, ${(a * 0.48).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(-12, 0, 30, -0.82, 0.82); ctx.stroke();
+
+    ctx.fillStyle = isHero ? '#fff3c4' : '#d8382c';
+    ctx.beginPath();
+    ctx.arc(-10, -24, 2.2, 0, Math.PI * 2);
+    ctx.arc(-18, 18, 1.9, 0, Math.PI * 2);
+    ctx.arc(-16, -6, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+
+/** 沈孤鸿全程黑白墨化世界层氛围：流动松烟云岚 + 远崖巨剑残影 + 飞白狂风雪带（彻底告别空荡白板！） */
+export function drawShenInkDomainWorldLayer(ctx, {
+  originX = 24150,
+  originY = 5450,
+  time = 0,
+  phase2 = false,
+  progress = 1,
+  viewRect = null,
+} = {}) {
+  const a = Math.max(0, Math.min(1, progress));
+  if (a <= 0.03) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+
+  // 1) 北崖远景隐约耸立的巨型残剑碑影（水墨淡灰剪影，营造「万剑归冢」史诗压迫感！）
+  const giantBlades = [
+    [-340, -250, 145, -0.18, 0.11],
+    [-190, -285, 180,  0.09, 0.14],
+    [  45, -295, 205, -0.06, 0.15],
+    [ 230, -268, 165,  0.16, 0.12],
+    [ 385, -230, 130, -0.22, 0.10],
+  ];
+  for (let i = 0; i < giantBlades.length; i++) {
+    const [dx, dy, h, rot, op] = giantBlades[i];
+    const gx = originX + dx;
+    const gy = originY + dy;
+    if (viewRect && (gx < viewRect.x1 - 240 || gx > viewRect.x2 + 240)) continue;
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(rot);
+    const bg = ctx.createLinearGradient(0, -h, 0, 24);
+    bg.addColorStop(0, `rgba(18, 16, 15, ${(op * (phase2 ? 1.55 : 1.0)).toFixed(3)})`);
+    bg.addColorStop(0.7, `rgba(24, 22, 20, ${(op * (phase2 ? 1.1 : 0.72)).toFixed(3)})`);
+    bg.addColorStop(1, 'rgba(24, 22, 20, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(-10, 20); ctx.lineTo(-7, -h * 0.72); ctx.lineTo(0, -h); ctx.lineTo(7, -h * 0.72); ctx.lineTo(10, 20);
+    ctx.closePath();
+    ctx.fill();
+    // 横剑格
+    ctx.fillRect(-26, -h * 0.68, 52, 7);
+    ctx.restore();
+  }
+
+  // 2) 横贯剑冢地面缓慢西流的淡墨松烟云岚（5 缕长幅水墨淡雾带）
+  for (let k = 0; k < 5; k++) {
+    const drift = ((time * (38 + k * 14) + k * 210) % 980) - 490;
+    const mx = originX - drift;
+    const my = originY - 140 + k * 76 + Math.sin(time * 0.9 + k * 1.7) * 14;
+    const rx = 210 + (k % 3) * 75;
+    const ry = 38 + (k % 2) * 16;
+    const mg = ctx.createRadialGradient(mx, my, 12, mx, my, rx);
+    const mOp = phase2 ? 0.14 : 0.095;
+    mg.addColorStop(0, `rgba(22, 20, 19, ${mOp.toFixed(3)})`);
+    mg.addColorStop(0.55, `rgba(36, 34, 32, ${(mOp * 0.45).toFixed(3)})`);
+    mg.addColorStop(1, 'rgba(36, 34, 32, 0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, rx, ry, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3) 随北域朔风西掠的狂草飞白风雪墨丝（动态呼应逆风/顺风风向！）
+  ctx.lineCap = 'round';
+  const streakCnt = phase2 ? 22 : 14;
+  for (let i = 0; i < streakCnt; i++) {
+    const ph = (time * (0.48 + (i % 4) * 0.12) + i * 0.21) % 1;
+    const sx = originX + 440 - ph * 880;
+    const sy = originY - 210 + ((i * 73) % 420) + ph * 68;
+    const len = 54 + (i % 4) * 28 + (phase2 ? 24 : 0);
+    const env = Math.sin(ph * Math.PI);
+    ctx.strokeStyle = i % 3 === 0
+      ? `rgba(17, 15, 13, ${(env * (phase2 ? 0.34 : 0.22)).toFixed(3)})`
+      : `rgba(74, 72, 70, ${(env * (phase2 ? 0.24 : 0.15)).toFixed(3)})`;
+    ctx.lineWidth = i % 3 === 0 ? 1.8 : 1.1;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(sx - len * 0.5, sy + 5 + Math.sin(time * 4 + i) * 3, sx - len, sy + 11);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 沈孤鸿全程黑白墨化屏幕层史诗构图：远山泼墨雪崖天际 + 宣纸焦墨暗角 + 斜飞墨雪与孤点朱砂！ */
+export function drawShenInkDomainScreenAtmosphere(ctx, viewW, viewH, {
+  time = 0,
+  phase2 = false,
+  progress = 1,
+  camX = 0,
+} = {}) {
+  const a = Math.max(0, Math.min(1, progress));
+  if (a <= 0.03) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+
+  // 1) 顶部远景水墨重峦雪崖剪影（双层视差淡墨山脊，瞬间拉出百丈绝壁史诗构图！）
+  const par1 = -((camX * 0.04) % 360);
+  ctx.fillStyle = phase2 ? 'rgba(17, 15, 13, 0.22)' : 'rgba(22, 20, 19, 0.15)';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  const steps = 10;
+  for (let i = 0; i <= steps; i++) {
+    const px = (i / steps) * viewW;
+    const ridgeH = 26 + Math.sin(i * 1.35 + par1 * 0.01) * 18 + Math.cos(i * 2.7) * 12 + (i === 0 || i === steps ? 38 : 0);
+    ctx.lineTo(px, ridgeH);
+  }
+  ctx.lineTo(viewW, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2) 四角宣纸焦墨泼染电影暗角（聚焦中央剑决，绝不糊屏！）
+  const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, viewW * 0.28, viewW * 0.5, viewH * 0.5, viewW * 0.72);
+  vig.addColorStop(0, 'rgba(17, 15, 13, 0)');
+  vig.addColorStop(0.72, `rgba(17, 15, 13, ${(phase2 ? 0.16 : 0.10).toFixed(3)})`);
+  vig.addColorStop(1, `rgba(17, 15, 13, ${(phase2 ? 0.44 : 0.30).toFixed(3)})`);
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, viewW, viewH);
+
+  // 3) 斜飞黑墨雪片 + 极克制的单点朱砂落瓣（黑白画卷中的点睛一抹红！）
+  const flakeCnt = phase2 ? 42 : 26;
+  for (let i = 0; i < flakeCnt; i++) {
+    const spdX = (180 + (i % 5) * 65) * (phase2 ? 1.38 : 1.0);
+    const spdY = (64 + (i % 4) * 28) * (phase2 ? 1.25 : 1.0);
+    const fx = viewW - (((time * spdX + i * 197.3) % (viewW + 120)) - 60);
+    const fy = ((time * spdY + i * 113.7) % (viewH + 80)) - 40;
+    const isCrimsonDot = (i % 13 === 0);
+    const isInkSlash = (i % 4 === 0);
+    if (isCrimsonDot) {
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(time * 2.4 + i);
+      ctx.fillStyle = phase2 ? 'rgba(198, 42, 32, 0.84)' : 'rgba(186, 40, 32, 0.68)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4.2, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (isInkSlash) {
+      const sl = 18 + (i % 3) * 14;
+      ctx.strokeStyle = phase2 ? 'rgba(17, 15, 13, 0.38)' : 'rgba(24, 22, 20, 0.24)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx - sl, fy + sl * 0.24);
+      ctx.stroke();
+    } else {
+      const fineLen = 8 + (i % 3) * 5;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(54, 62, 70, 0.24)' : 'rgba(255, 254, 250, 0.78)';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx - fineLen, fy + fineLen * 0.28);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+
+
+
+/**
+ * 焦土黑火油沟底槽（彻底废除椭圆！改作参差裂地壕沟 + 飞白焦墨裂纹 + 浮油/熔岩暗脉）
+ */
+export function drawInkOilTrenchChannel(ctx, w, h, {
+  time = 0,
+  seed = 1,
+  ignited = false,
+  isDomain = false,
+} = {}) {
+  const hw = w * 0.5;
+  const hh = Math.max(12, h * 0.5);
+  const hash = (k) => {
+    const s = Math.sin(k * 127.1 + seed * 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+
+  // 构建不规则折角裂地沟槽多边形（尖峭两端 + 参差土壁，绝无椭圆感！）
+  const traceJaggedChannel = (sx, sy, salt) => {
+    const topPts = [];
+    const botPts = [];
+    const segs = 10;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const x = -hw * sx + u * w * sx;
+      const endPinch = Math.sin(u * Math.PI);
+      const pinch = Math.pow(Math.max(0.06, endPinch), 0.52);
+      const jT = (hash(i * 3 + salt) - 0.5) * 0.42;
+      const jB = (hash(i * 3 + 17 + salt) - 0.5) * 0.42;
+      topPts.push([x, -hh * sy * pinch * (0.85 + jT)]);
+      botPts.push([x,  hh * sy * pinch * (0.85 + jB)]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(-hw * sx * 1.08, (hash(salt + 99) - 0.5) * 5);
+    for (let i = 0; i <= segs; i++) ctx.lineTo(topPts[i][0], topPts[i][1]);
+    ctx.lineTo(hw * sx * 1.08, (hash(salt + 101) - 0.5) * 5);
+    for (let i = segs; i >= 0; i--) ctx.lineTo(botPts[i][0], botPts[i][1]);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  // 1) 外缘焦黑翻土与炭灰泼墨晕染
+  if (!isDomain) {
+    ctx.fillStyle = ignited ? 'rgba(26, 15, 11, 0.62)' : 'rgba(52, 38, 26, 0.44)';
+    traceJaggedChannel(1.06, 1.38, 1);
+    ctx.fill();
+  }
+
+  // 2) 主体深挖黑油裂沟
+  const bedG = ctx.createLinearGradient(0, -hh, 0, hh);
+  if (isDomain) {
+    bedG.addColorStop(0, '#14110f');
+    bedG.addColorStop(1, '#14110f');
+  } else if (ignited) {
+    bedG.addColorStop(0, 'rgba(32, 14, 10, 0.94)');
+    bedG.addColorStop(0.5, 'rgba(138, 30, 14, 0.92)');
+    bedG.addColorStop(1, 'rgba(22, 12, 10, 0.96)');
+  } else {
+    bedG.addColorStop(0, 'rgba(18, 16, 17, 0.90)');
+    bedG.addColorStop(0.55, 'rgba(34, 32, 36, 0.86)');
+    bedG.addColorStop(1, 'rgba(14, 12, 13, 0.94)');
+  }
+  ctx.fillStyle = bedG;
+  traceJaggedChannel(0.98, 0.92, 5);
+  ctx.fill();
+
+  // 3) 沟畔向外放射的干笔焦墨地裂缝（彻底打破规则轮廓！）
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = isDomain ? 'rgba(18, 15, 13, 0.72)' : 'rgba(24, 16, 12, 0.62)';
+  ctx.lineWidth = 1.6;
+  for (let c = 0; c < 6; c++) {
+    const cx = (-0.75 + c * 0.30) * hw;
+    const side = c % 2 === 0 ? -1 : 1;
+    const y0 = side * hh * 0.62;
+    const len = 14 + hash(c * 11 + 3) * 20;
+    const slant = (hash(c * 13 + 7) - 0.5) * 24;
+    ctx.beginPath();
+    ctx.moveTo(cx, y0);
+    ctx.lineTo(cx + slant * 0.45, y0 + side * len * 0.52);
+    ctx.lineTo(cx + slant, y0 + side * len);
+    ctx.stroke();
+  }
+
+  if (ignited) {
+    // 沟底奔涌的赤金熔岩裂脉（随火势呼吸跳动）
+    const pulse = 0.78 + 0.22 * Math.sin(time * 10 + seed * 2.3);
+    ctx.strokeStyle = isDomain ? '#c82b20' : `rgba(255, 138, 42, ${(0.82 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    for (let s = 0; s <= 10; s++) {
+      const u = s / 10;
+      const x = -hw * 0.88 + u * w * 0.88;
+      const y = (hash(s * 7 + 41) - 0.5) * hh * 0.65 + Math.sin(time * 7 + s * 1.4) * 2.2;
+      if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    if (!isDomain) {
+      ctx.strokeStyle = `rgba(255, 236, 168, ${(0.76 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+  } else if (!isDomain) {
+    // 未燃黑油面的青灰浮光断笔
+    const shim = 0.45 + 0.35 * Math.sin(time * 2.4 + seed);
+    ctx.strokeStyle = `rgba(132, 156, 178, ${(0.36 * shim).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.62, -hh * 0.14);
+    ctx.quadraticCurveTo(-hw * 0.12, -hh * 0.32, hw * 0.36, -hh * 0.08);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(196, 156, 98, ${(0.24 * shim).toFixed(3)})`;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.30, hh * 0.16);
+    ctx.quadraticCurveTo(hw * 0.14, hh * 0.28, hw * 0.56, hh * 0.08);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * 焦土泼墨灼痕地坑（彻底取代圆/椭圆火区底晕：星裂焦炭墨迹 + 炙热熔岩缝！）
+ */
+export function drawScorchedInkCrater(ctx, x, y, rx, ry, {
+  time = 0,
+  seed = 1,
+  ignited = true,
+  alpha = 1,
+  isDomain = false,
+} = {}) {
+  const hash = (k) => {
+    const s = Math.sin(k * 91.7 + seed * 173.3) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha *= alpha;
+
+  // 1) 不规则星裂焦炭泼墨底床（尖锐撕裂边缘，彻底零椭圆！）
+  const pts = 14;
+  ctx.fillStyle = isDomain ? 'rgba(18, 15, 13, 0.78)' : 'rgba(24, 15, 12, 0.72)';
+  ctx.beginPath();
+  for (let i = 0; i < pts; i++) {
+    const a = (i / pts) * Math.PI * 2 + seed * 0.3;
+    const spike = (i % 2 === 0 ? 1.12 : 0.66) + (hash(i * 5 + 1) - 0.5) * 0.34;
+    const px = Math.cos(a) * rx * spike;
+    const py = Math.sin(a) * ry * spike;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // 2) 放射焦墨地裂 + 熔岩火脉
+  const rays = 6;
+  const pulse = 0.78 + 0.22 * Math.sin(time * 9.5 + seed * 1.9);
+  ctx.lineCap = 'round';
+  for (let k = 0; k < rays; k++) {
+    const a = seed * 0.7 + (k / rays) * Math.PI * 2 + (hash(k + 20) - 0.5) * 0.45;
+    const len = (0.72 + hash(k + 30) * 0.52);
+    const ex = Math.cos(a) * rx * len;
+    const ey = Math.sin(a) * ry * len;
+    const mx = ex * 0.5 + (hash(k + 40) - 0.5) * 14;
+    const my = ey * 0.5 + (hash(k + 50) - 0.5) * 9;
+    ctx.strokeStyle = isDomain ? '#14110f' : 'rgba(18, 11, 9, 0.82)';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(mx, my); ctx.lineTo(ex, ey); ctx.stroke();
+    if (ignited) {
+      ctx.strokeStyle = isDomain ? '#c82b20' : `rgba(255, 132, 38, ${(0.82 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(mx, my); ctx.lineTo(ex * 0.84, ey * 0.84); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * 写意水墨烟焰（彻底零三角形！由翻涌墨烟云团 + 朦胧朱砂炽金火雾 + 细柔狂草飞火丝 + 漫天炭屑火星构成）
+ * 用于火油沟火墙、黑火雷爆燃与油坛炸裂——告别锯齿三角栅栏，真正呈现浓烟滚滚、炙焰翻腾的国画攻城大火！
+ */
+export function drawInkWildfirePlume(ctx, x, y, {
+  width = 120,
+  height = 84,
+  time = 0,
+  seed = 1,
+  windLean = -24,
+  intensity = 1.0,
+  isDomain = false,
+  tongueCount = 6,
+} = {}) {
+  const a = Math.max(0, Math.min(1, intensity));
+  if (a <= 0.03) return;
+  const hash = (k) => {
+    const s = Math.sin(k * 73.1 + seed * 197.9) * 43758.5453;
+    return s - Math.floor(s);
+  };
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha *= a;
+
+  const hw = width * 0.5;
+  const gust = Math.sin(time * 4.2 + seed * 1.9) * 9;
+  const lean = windLean + gust;
+
+  // 1) 翻涌升腾的柔边焦墨浓烟云团（多团错落羽化烟雾顺风飘卷，彻底告别锐利尖角！）
+  const puffCnt = Math.max(4, Math.min(9, tongueCount));
+  for (let i = 0; i < puffCnt; i++) {
+    const ph = (time * (0.36 + (i % 4) * 0.09) + hash(i * 5 + 1)) % 1;
+    const env = Math.sin(ph * Math.PI);
+    const u = puffCnt === 1 ? 0 : (i / (puffCnt - 1) - 0.5) * 2;
+    const px = u * hw * 0.84 + lean * ph * 1.35 + Math.sin(time * 2.8 + i * 1.7) * 8;
+    const py = -8 - ph * height * (1.15 + (i % 3) * 0.22);
+    const pr = (18 + hash(i * 5 + 3) * 18) * (0.72 + ph * 0.85) * Math.min(1.25, width / 95);
+    const sg = ctx.createRadialGradient(px, py, pr * 0.12, px, py, pr);
+    if (isDomain) {
+      sg.addColorStop(0, `rgba(18, 15, 13, ${(env * 0.44).toFixed(3)})`);
+      sg.addColorStop(0.6, `rgba(28, 24, 22, ${(env * 0.22).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(28, 24, 22, 0)');
+    } else {
+      sg.addColorStop(0, `rgba(24, 15, 12, ${(env * 0.42).toFixed(3)})`);
+      sg.addColorStop(0.55, `rgba(48, 28, 18, ${(env * 0.24).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(36, 22, 16, 0)');
+    }
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.ellipse(px, py, pr * 1.12, pr * 0.82, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 2) 贴地翻腾的半透明泼墨火雾体积（深朱砂 -> 炽橘 -> 熔金柔羽交融，像真火热浪而非硬贴纸！）
+  const glowCnt = Math.max(3, Math.min(7, Math.round(tongueCount * 0.85)));
+  for (let i = 0; i < glowCnt; i++) {
+    const u = glowCnt === 1 ? 0 : (i / (glowCnt - 1) - 0.5) * 2;
+    const ph = time * (7.2 + (i % 3) * 1.8) + i * 2.1 + seed;
+    const breathe = 0.84 + 0.18 * Math.sin(ph);
+    const gx = u * hw * 0.82 + lean * 0.22 + Math.cos(ph * 0.6) * 5;
+    const gy = -14 - hash(i * 7 + 9) * height * 0.30;
+    const gr = (20 + hash(i * 7 + 10) * 16) * breathe * Math.min(1.25, width / 100);
+    const fg = ctx.createRadialGradient(gx, gy + gr * 0.2, 2, gx + lean * 0.14, gy - gr * 0.15, gr * 1.25);
+    if (isDomain) {
+      fg.addColorStop(0, 'rgba(218, 48, 32, 0.72)');
+      fg.addColorStop(0.55, 'rgba(156, 26, 20, 0.36)');
+      fg.addColorStop(1, 'rgba(156, 26, 20, 0)');
+    } else {
+      fg.addColorStop(0, 'rgba(255, 240, 178, 0.74)');
+      fg.addColorStop(0.32, 'rgba(248, 128, 34, 0.62)');
+      fg.addColorStop(0.68, 'rgba(196, 38, 16, 0.34)');
+      fg.addColorStop(1, 'rgba(148, 22, 12, 0)');
+    }
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.ellipse(gx, gy, gr * 1.18, gr * 0.92, -0.18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3) 几笔飘逸细长的狂草飞火笔触丝（柔弧曲线描边，零填充三角形！）
+  const wispCnt = Math.max(3, Math.min(6, Math.round(tongueCount * 0.65)));
+  ctx.lineCap = 'round';
+  for (let i = 0; i < wispCnt; i++) {
+    const sp = (time * (0.95 + (i % 3) * 0.25) + hash(i * 11 + 21)) % 1;
+    const env = Math.sin(sp * Math.PI);
+    const u = wispCnt === 1 ? 0 : (i / (wispCnt - 1) - 0.5) * 2;
+    const bx = u * hw * 0.78 + (hash(i * 11 + 22) - 0.5) * 14;
+    const by = -4 - sp * height * 0.35;
+    const wh = height * (0.42 + hash(i * 11 + 23) * 0.38);
+    const curl = Math.sin(time * 7.5 + i * 2.3 + seed) * 14;
+    const ex = bx + lean * (0.65 + sp * 0.45) + curl * 0.5;
+    const ey = by - wh;
+    const c1x = bx + curl * 0.8 + lean * 0.22;
+    const c1y = by - wh * 0.42;
+    const c2x = bx - curl * 0.45 + lean * 0.58;
+    const c2y = by - wh * 0.78;
+    ctx.strokeStyle = isDomain
+      ? `rgba(208, 42, 30, ${(env * 0.72).toFixed(3)})`
+      : (i % 2 === 0
+          ? `rgba(246, 112, 30, ${(env * 0.78).toFixed(3)})`
+          : `rgba(255, 218, 124, ${(env * 0.76).toFixed(3)})`);
+    ctx.lineWidth = (2.6 - sp * 1.4) * (i % 2 === 0 ? 1.25 : 0.9);
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+    ctx.stroke();
+  }
+
+  // 4) 密集斜掠升空的炽亮火星与微小焦炭灰屑
+  const sparkCnt = Math.min(14, Math.max(6, Math.round(width / 22)));
+  for (let s = 0; s < sparkCnt; s++) {
+    const sp = (time * (0.62 + (s % 4) * 0.18) + hash(s * 9 + 77)) % 1;
+    const env = Math.sin(sp * Math.PI);
+    const sx = (hash(s * 9 + 78) - 0.5) * width * 0.94 + lean * sp * 1.48;
+    const sy = -10 - sp * height * 1.42;
+    if (s % 4 === 0) {
+      ctx.fillStyle = `rgba(22, 14, 12, ${(env * 0.72).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 2.8, 1.3, -0.5 + sp * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const len = 5 + (s % 3) * 4.5;
+      ctx.strokeStyle = isDomain
+        ? `rgba(218, 46, 32, ${(env * 0.88).toFixed(3)})`
+        : `rgba(255, ${172 + (s % 3) * 32}, 86, ${(env * 0.94).toFixed(3)})`;
+      ctx.lineWidth = 1.45;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - lean * 0.14, sy + len);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * 严拓二境「弃盾焚营 · 末日焦土火海」（以严拓为圆心随身展开的纯水墨焦土熔岩火海！）
+ * - 彻底告别三块固定油沟条块、告别棕色蜘蛛腿细线、告别三角形栅栏！
+ * - 1) 24 节点有机泼墨焦黑炭土大地（边缘自然波浪羽化，绝非生硬几何圆）
+ * - 2) 由外至内层层递进的熔岩热海（暗焦红 -> 炽朱砂 -> 中心严拓脚下熔金炽白，直觉可读「越近越痛」）
+ * - 3) 三圈顺势旋卷的写意水墨火浪笔触（宽窄自然收锋的狂草红金流焰）+ 嵌于黑炭底内的短裂熔岩脉
+ * - 4) 血量 <= 30% 时火海内浮现双处炙红召唤熔岩裂口，供可爱小火骷髅爬出！
+ */
+export function drawYantuoScorchedEarthField(ctx, cx, cy, radius, {
+  time = 0,
+  progress = 1,
+  isBelow30 = false,
+  chilled = false,
+  isDomain = false,
+} = {}) {
+  const p = Math.max(0, Math.min(1, progress));
+  if (p <= 0.02 || radius <= 10) return;
+
+  const r = radius * (0.24 + 0.76 * (1 - Math.pow(1 - p, 2.2)));
+  const squashY = 0.66;
+  const pulse = 0.86 + 0.14 * Math.sin(time * 4.4);
+  const chillDim = chilled ? 0.52 : 1.0;
+
+  const traceOrganicSea = (rad, amp, freqA, freqB, phaseOff) => {
+    const segs = 32;
+    const pts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const wob = 1
+        + Math.sin(a * freqA + time * 1.1 + phaseOff) * amp
+        + Math.cos(a * freqB - time * 1.5 + phaseOff * 1.7) * (amp * 0.62);
+      pts.push([Math.cos(a) * rad * wob, Math.sin(a) * rad * wob]);
+    }
+    ctx.beginPath();
+    for (let i = 0; i < segs; i++) {
+      const p0 = pts[i];
+      const p1 = pts[(i + 1) % segs];
+      const mx = (p0[0] + p1[0]) * 0.5;
+      const my = (p0[1] + p1[1]) * 0.5;
+      if (i === 0) ctx.moveTo(mx, my);
+      else ctx.quadraticCurveTo(p0[0], p0[1], mx, my);
+    }
+    ctx.quadraticCurveTo(pts[0][0], pts[0][1], (pts[0][0] + pts[1][0]) * 0.5, (pts[0][1] + pts[1][1]) * 0.5);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalAlpha *= p;
+  ctx.scale(1.0, squashY);
+
+  // === 1. 最外层柔羽焦烟扩散晕（让整片大地像被烈火炙烤浸染，自然融入地面） ===
+  const outerHalo = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 1.18);
+  if (isDomain) {
+    outerHalo.addColorStop(0, 'rgba(18, 15, 13, 0.72)');
+    outerHalo.addColorStop(0.70, 'rgba(24, 18, 16, 0.34)');
+    outerHalo.addColorStop(1, 'rgba(24, 18, 16, 0)');
+  } else {
+    outerHalo.addColorStop(0, 'rgba(26, 12, 8, 0.80)');
+    outerHalo.addColorStop(0.58, 'rgba(48, 18, 10, 0.48)');
+    outerHalo.addColorStop(0.84, 'rgba(92, 28, 12, 0.22)');
+    outerHalo.addColorStop(1, 'rgba(42, 16, 10, 0)');
+  }
+  ctx.fillStyle = outerHalo;
+  traceOrganicSea(r * 1.14, 0.065, 5, 7, 0.2);
+  ctx.fill();
+
+  // === 2. 主体焦黑炭土与炙热熔岩海床（从外缘黑炭 -> 深朱砂 -> 中圈赤橘 -> 中心严拓脚下熔金！） ===
+  const seaGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, r * 0.98);
+  if (isDomain) {
+    seaGrad.addColorStop(0, 'rgba(208, 42, 28, 0.84)');
+    seaGrad.addColorStop(0.42, 'rgba(128, 22, 18, 0.76)');
+    seaGrad.addColorStop(0.78, 'rgba(26, 16, 14, 0.88)');
+    seaGrad.addColorStop(1, 'rgba(16, 12, 11, 0.12)');
+  } else {
+    seaGrad.addColorStop(0, `rgba(255, 226, 132, ${(0.72 * pulse * chillDim).toFixed(3)})`);
+    seaGrad.addColorStop(0.24, `rgba(244, 118, 28, ${(0.68 * pulse * chillDim).toFixed(3)})`);
+    seaGrad.addColorStop(0.52, `rgba(186, 36, 14, ${(0.64 * chillDim).toFixed(3)})`);
+    seaGrad.addColorStop(0.78, 'rgba(54, 15, 10, 0.78)');
+    seaGrad.addColorStop(1, 'rgba(20, 11, 9, 0.14)');
+  }
+  ctx.fillStyle = seaGrad;
+  traceOrganicSea(r * 0.96, 0.075, 6, 9, 1.4);
+  ctx.fill();
+
+  // === 3. 3 圈旋卷流动的写意「水墨火浪」（宽窄收锋的狂草弧带，营造整片火海奔腾翻涌的质感！） ===
+  const waveBands = [
+    { rad: r * 0.80, count: 6, wMax: 16, speed: 0.36, color: isDomain ? 'rgba(196, 38, 26, 0.56)' : `rgba(226, 58, 18, ${(0.58 * chillDim).toFixed(3)})` },
+    { rad: r * 0.54, count: 5, wMax: 14, speed: -0.52, color: isDomain ? 'rgba(218, 48, 32, 0.64)' : `rgba(248, 124, 30, ${(0.64 * pulse * chillDim).toFixed(3)})` },
+    { rad: r * 0.30, count: 4, wMax: 11, speed: 0.74, color: isDomain ? 'rgba(242, 72, 42, 0.70)' : `rgba(255, 214, 112, ${(0.68 * pulse * chillDim).toFixed(3)})` },
+  ];
+  for (let b = 0; b < waveBands.length; b++) {
+    const wb = waveBands[b];
+    for (let k = 0; k < wb.count; k++) {
+      const a0 = time * wb.speed + (k / wb.count) * Math.PI * 2 + b * 0.9;
+      const span = 0.78 + (k % 2) * 0.24;
+      const steps = 8;
+      const outerP = [];
+      const innerP = [];
+      for (let s = 0; s <= steps; s++) {
+        const u = s / steps;
+        const a = a0 + u * span;
+        const env = Math.sin(u * Math.PI);
+        const halfW = wb.wMax * 0.5 * env;
+        const rWave = wb.rad + Math.sin(u * Math.PI * 2 + time * 4 + k) * 7;
+        outerP.push([Math.cos(a) * (rWave + halfW), Math.sin(a) * (rWave + halfW)]);
+        innerP.push([Math.cos(a) * (rWave - halfW), Math.sin(a) * (rWave - halfW)]);
+      }
+      ctx.fillStyle = wb.color;
+      ctx.beginPath();
+      ctx.moveTo(outerP[0][0], outerP[0][1]);
+      for (let s = 1; s <= steps; s++) ctx.lineTo(outerP[s][0], outerP[s][1]);
+      for (let s = steps; s >= 0; s--) ctx.lineTo(innerP[s][0], innerP[s][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // === 4. 严格嵌入黑炭火海内部的短促熔岩裂脉（绝不伸出火海外变成棕色蜘蛛腿！） ===
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + 0.32;
+    const r0 = r * 0.16;
+    const r1 = r * (0.48 + (k % 3) * 0.08);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const nx = -sa, ny = ca;
+    const j1 = (k % 2 === 0 ? 9 : -9);
+    const mx = ca * (r0 + r1) * 0.5 + nx * j1;
+    const my = sa * (r0 + r1) * 0.5 + ny * j1;
+    ctx.strokeStyle = isDomain
+      ? 'rgba(218, 48, 32, 0.72)'
+      : `rgba(255, 198, 92, ${(0.62 * pulse * chillDim).toFixed(3)})`;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(ca * r0, sa * r0);
+    ctx.lineTo(mx, my);
+    ctx.lineTo(ca * r1, sa * r1);
+    ctx.stroke();
+  }
+
+  // === 5. 低于 30% 血量：火海内圈两侧泛起炙亮熔岩召唤裂口（可爱小火骷髅正由此爬出！） ===
+  if (isBelow30 && !isDomain) {
+    const rPulse = 0.70 + 0.30 * Math.sin(time * 7.8);
+    for (const side of [-1, 1]) {
+      const rx = side * r * 0.44;
+      const ry = side * r * 0.12;
+      const rg = ctx.createRadialGradient(rx, ry, 4, rx, ry, 46);
+      rg.addColorStop(0, `rgba(255, 244, 178, ${(0.72 * rPulse).toFixed(3)})`);
+      rg.addColorStop(0.45, `rgba(242, 76, 22, ${(0.48 * rPulse).toFixed(3)})`);
+      rg.addColorStop(1, 'rgba(160, 22, 10, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(rx, ry, 46, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * 严拓末日焦土火海 2.5D 深度前景层：环绕火海翻涌升腾的焦墨战烟与飞火长丝（零三角形、零遮挡拼刀！）
+ */
+export function drawYantuoScorchedEarthRim(ctx, cx, cy, radius, {
+  time = 0,
+  progress = 1,
+  isBelow30 = false,
+  chilled = false,
+  isDomain = false,
+} = {}) {
+  const p = Math.max(0, Math.min(1, progress));
+  if (p <= 0.05) return;
+  const r = radius * (0.24 + 0.76 * (1 - Math.pow(1 - p, 2.2)));
+  const squashY = 0.66;
+  const chillDim = chilled ? 0.52 : 1.0;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalAlpha *= p;
+  ctx.lineCap = 'round';
+
+  // 1) 14 团沿火海外缘与中圈缓缓升腾的柔羽焦墨烟火雾
+  const puffN = isBelow30 ? 16 : 12;
+  for (let i = 0; i < puffN; i++) {
+    const ph = (time * (0.36 + (i % 4) * 0.09) + i * 0.137) % 1;
+    const env = Math.sin(ph * Math.PI);
+    const ang = i * 2.39996 + time * 0.16;
+    const distF = 0.32 + ((i * 29) % 100) / 100 * 0.62;
+    const px = Math.cos(ang) * r * distF - ph * 22;
+    const py = Math.sin(ang) * r * distF * squashY - ph * (56 + (i % 3) * 18);
+    const pr = 18 + ph * 24;
+    const g = ctx.createRadialGradient(px, py, 2, px, py, pr);
+    if (i % 3 === 0) {
+      // 焦墨战烟团
+      g.addColorStop(0, `rgba(22, 13, 10, ${(env * 0.34).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(22, 13, 10, 0)');
+    } else if (isDomain) {
+      g.addColorStop(0, `rgba(208, 42, 30, ${(env * 0.32).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(208, 42, 30, 0)');
+    } else {
+      g.addColorStop(0, `rgba(255, 168, 56, ${(env * 0.36 * chillDim).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(222, 54, 18, ${(env * 0.22 * chillDim).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(180, 28, 12, 0)');
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(px, py, pr * 1.15, pr * 0.85, -0.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 2) 10 笔飘逸细长的狂草飞火丝 + 18 粒炽亮火星拖尾（绝无锯齿三角形！）
+  for (let i = 0; i < 10; i++) {
+    const ph = (time * (0.82 + (i % 3) * 0.22) + i * 0.19) % 1;
+    const env = Math.sin(ph * Math.PI);
+    const ang = i * 0.628 + time * 0.24;
+    const distF = 0.24 + (i % 4) * 0.19;
+    const bx = Math.cos(ang) * r * distF;
+    const by = Math.sin(ang) * r * distF * squashY - ph * 14;
+    const wh = 34 + (i % 3) * 18;
+    const curl = Math.sin(time * 6.5 + i * 2.1) * 14;
+    ctx.strokeStyle = isDomain
+      ? `rgba(218, 48, 32, ${(env * 0.72).toFixed(3)})`
+      : (i % 2 === 0
+          ? `rgba(252, 118, 28, ${(env * 0.78 * chillDim).toFixed(3)})`
+          : `rgba(255, 224, 126, ${(env * 0.76 * chillDim).toFixed(3)})`);
+    ctx.lineWidth = (2.4 - ph * 1.1);
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.bezierCurveTo(bx + curl * 0.7 - 6, by - wh * 0.4, bx - curl * 0.4 - 14, by - wh * 0.78, bx - 18 + curl * 0.3, by - wh);
+    ctx.stroke();
+  }
+
+  for (let s = 0; s < 18; s++) {
+    const sp = (time * (0.58 + (s % 4) * 0.16) + s * 0.113) % 1;
+    const env = Math.sin(sp * Math.PI);
+    const ang = s * 1.618 + time * 0.22;
+    const distF = 0.14 + ((s * 43) % 100) / 100 * 0.84;
+    const sx = Math.cos(ang) * r * distF - sp * 28;
+    const sy = Math.sin(ang) * r * distF * squashY - 8 - sp * 78;
+    const sl = 6 + (s % 3) * 4;
+    ctx.strokeStyle = isDomain
+      ? `rgba(220, 48, 32, ${(env * 0.86).toFixed(3)})`
+      : `rgba(255, ${168 + (s % 3) * 32}, 78, ${(env * 0.92 * chillDim).toFixed(3)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + sl * 0.45, sy + sl);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 严拓二境「弃盾焚营」焦土浓烟与飞火攻城氛围（边角浓烟翻卷 + 拉长飞火炭屑，战罢自动清零！） */
+export function drawYantuoSiegeEmberAtmosphere(ctx, viewW, viewH, { time = 0, intensity = 1 } = {}) {
+  const a = Math.max(0, Math.min(1, intensity));
+  if (a <= 0.03) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.52, viewW * 0.28, viewW * 0.5, viewH * 0.52, viewW * 0.72);
+  vig.addColorStop(0, 'rgba(42, 16, 8, 0)');
+  vig.addColorStop(0.70, 'rgba(58, 22, 10, 0.16)');
+  vig.addColorStop(1, 'rgba(22, 10, 8, 0.44)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, viewW, viewH);
+
+  // 底部与两侧飘散的 4 缕淡焦墨战烟
+  for (let k = 0; k < 4; k++) {
+    const sx = ((time * (36 + k * 12) + k * 340) % (viewW + 420)) - 210;
+    const sy = viewH - 36 - (k % 2) * 58 + Math.sin(time * 1.4 + k) * 14;
+    const sg = ctx.createRadialGradient(sx, sy, 14, sx, sy, 220);
+    sg.addColorStop(0, 'rgba(24, 14, 11, 0.22)');
+    sg.addColorStop(0.55, 'rgba(84, 28, 14, 0.10)');
+    sg.addColorStop(1, 'rgba(24, 14, 11, 0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.ellipse(sx, sy, 220, 68, -0.08, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 36 道拉长飞溅的赤金火星拖尾与黑灰炭片
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 36; i++) {
+    const ph = (time * (0.32 + (i % 5) * 0.09) + i * 0.13) % 1;
+    const x = viewW - (((i * 187.3 + time * (68 + (i % 4) * 28)) % (viewW + 100)) - 50);
+    const y = viewH + 24 - ph * (viewH + 72);
+    const env = Math.sin(ph * Math.PI);
+    if (i % 4 === 0) {
+      ctx.fillStyle = `rgba(24, 15, 12, ${(env * 0.66).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 4.2, 1.8, -0.5 + time * 1.4 + i, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const len = 10 + (i % 3) * 7;
+      ctx.strokeStyle = `rgba(255, ${132 + (i % 4) * 30}, 44, ${(env * 0.86).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len * 0.72, y + len);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }

@@ -26,6 +26,7 @@ export function installCombatResolver(app) {
     const hMove = app.hero.combat.activeMove;
     const hProg = hMove ? app.hero.combat.elapsed / hMove.duration : 0;
     const hActive = Boolean(hMove && !hMove.isHurt && !hMove.isDrink && hProg >= hMove.activeStart && hProg <= hMove.activeEnd);
+    if (!hActive && app.hero && app.hero.combat) app.hero.combat._waterSlashFired = false;
 
     const sameCombatPlane = (a, b) => isCombatHeightCompatible(a, b, { maxTerrainZDiff: 0.45, maxTotalPxDiff: 22 });
     const heroGuardPostureMult = () => {
@@ -68,6 +69,66 @@ export function installCombatResolver(app) {
         onEffect: app.handleEffect,
         onHazardHit: app.applyHazardHit,
       });
+      // 绿洲/竹海/苍翠雨林涉水斩浪交互：在水畔/水中挥刀激发碧墨水浪弧波并惊起游鱼跃水！
+      if (!app.worldState.activeCave && app.continent && !app.hero.combat._waterSlashFired) {
+        const heavySlash = Boolean(hMove.heavy || hMove.isIaido);
+        const hitSanc = app.continent.inkSanctuaries
+          && app.continent.inkSanctuaries.triggerWaterSlash(app.hero.x, app.hero.y, app.hero.facing || 0, heavySlash);
+        const hitRf = !hitSanc && app.continent.rainforestBiome
+          && app.continent.rainforestBiome.triggerWaterSlash(app.hero.x, app.hero.y, app.hero.facing || 0, heavySlash);
+        if (hitSanc || hitRf) {
+          app.hero.combat._waterSlashFired = true;
+          app.audio.play('oasis_spring', { pan: app.audioPanAt(app.hero.x) });
+        }
+      }
+      // 主角在竹海挥刀亦可劈断近身翠竹，卷起青绿竹叶！
+      if (!app.worldState.activeCave && app.continent && app.continent.inkSanctuaries && !app.hero.combat._bambooSlashFired) {
+        const bx = app.hero.x + Math.cos(app.hero.facing) * 62;
+        const by = app.hero.y + Math.sin(app.hero.facing) * 48;
+        const cutNow = app.continent.inkSanctuaries.sliceBambooNear?.(bx, by, hMove.heavy ? 88 : 66, app.hero.faceSign) || 0;
+        const rfCut = app.continent.rainforestBiome?.sliceFoliageNear?.(bx, by, hMove.heavy ? 92 : 70, app.hero.faceSign) || 0;
+        if (cutNow > 0 || rfCut > 0) {
+          app.hero.combat._bambooSlashFired = true;
+          app.audio.play(rfCut > 0 && cutNow === 0 ? 'reed_cut' : 'bamboo_slice', { pan: app.audioPanAt(bx) });
+        }
+      }
+      // 竹海逐影试炼 & 东崖拔刀试锋：斩碎传承刀影靶！
+      if (app.checkHeroHitTrialPhantom && app.checkHeroHitTrialPhantom(hMove)) {
+        app.hero.combat.hitTargets?.add?.('trial_phantom');
+      }
+      if (app.checkHeroHitIaidoTrial && app.checkHeroHitIaidoTrial(hMove)) {
+        app.hero.combat.hitTargets?.add?.('iaido_trial_target');
+      }
+      // 竹海琴魔 · 素商近身斩击裁决（瞬隐期间不可命中；未开战斩击直接惊醒论琴！）
+      const qSys = !app.worldState.activeCave && app.continent ? app.continent.qinDemonBoss : null;
+      const qBoss = qSys ? qSys.boss : null;
+      const hitSetQ = app.hero.combat.hitTargets;
+      if (qBoss && qBoss.animState !== 'defeated' && !qBoss.vanished && hitSetQ && !hitSetQ.has(qBoss)) {
+        const reachQ = hMove.reach || 124;
+        const fDirX = Math.cos(app.hero.facing);
+        const fDirY = Math.sin(app.hero.facing);
+        const relX = qBoss.x - app.hero.x;
+        const relY = (qBoss.y - app.hero.y) * 1.12;
+        const fwd = relX * fDirX + relY * fDirY;
+        const side = Math.abs(-relX * fDirY + relY * fDirX);
+        if (fwd >= -30 && fwd <= reachQ + 14 && side <= 70) {
+          hitSetQ.add(qBoss);
+          if (!qBoss.awake) {
+            app.startQinDemonDuel?.({ rematch: Boolean(qBoss.defeated) });
+          }
+          const blinkBoost = (app.hero.shadowBlinkEmpowerTimer || 0) > 0;
+          const baseDmg = Math.round((hMove.dmg || 16) * (app.hero.weaponDmgMult || 1.0) * (blinkBoost ? 1.45 : 1.0));
+          const basePos = Math.round((hMove.postureDmg || 16) * (app.hero.weaponPostureMult || 1.0) * (blinkBoost ? 1.50 : 1.0));
+          const aegisChip = (hMove.isIaido ? 38 : (hMove.heavy ? 28 : 15)) + (blinkBoost ? 18 : 0);
+          if (blinkBoost) app.hero.shadowBlinkEmpowerTimer = 0;
+          app.applyQinDemonHit?.(baseDmg, basePos, { aegisDmg: aegisChip, isExecution: Boolean(hMove.isExecution) });
+          app.audio.play(hMove.heavy ? 'hit_heavy' : 'hit_cut', { pan: app.audioPanAt(qBoss.x) });
+          app.spawnCutFlash(qBoss.x, qBoss.y - 42, app.hero.faceSign, { heavy: Boolean(hMove.heavy), color: '#7ee0cc', angle: app.hero.facing });
+          app.spawnInkFlicks(qBoss.x, qBoss.y - 42, app.hero.faceSign, hMove.heavy ? 14 : 8, '#7ee0cc', 1.0, 48, app.hero.facing);
+          app.fx.hitstop = Math.max(app.fx.hitstop, hMove.heavy ? 0.055 : 0.032);
+          app.fx.shake = Math.max(app.fx.shake, hMove.heavy ? 7 : 3.5);
+        }
+      }
     }
 
     for (const en of app.enemies) {
@@ -135,9 +196,24 @@ export function installCombatResolver(app) {
         if (inFront2D) {
           hitSet.add(en);
           en.awake = true;
-          applyHitToEnemy(en, app.hero, hMove, {
+          const blinkBoost = (app.hero.shadowBlinkEmpowerTimer || 0) > 0;
+          const effMove = blinkBoost
+            ? {
+                ...hMove,
+                dmg: Math.round((hMove.dmg || 16) * 1.45),
+                postureDmg: Math.round((hMove.postureDmg || 16) * 1.50),
+                guardBreak: true,
+              }
+            : hMove;
+          if (blinkBoost) {
+            app.hero.shadowBlinkEmpowerTimer = 0;
+            app.spawnCutFlash(en.x, en.y - 46, app.hero.faceSign, { heavy: true, color: '#88f4de', angle: app.hero.facing });
+            app.spawnShockwave(en.x, en.y - 42, { maxR: 86, color: '#84eed8', inkColor: '#1a2a26', heavy: false, duration: 0.30 });
+            app.audio.play('qin_reflect', { pan: app.audioPanAt(en.x) });
+          }
+          applyHitToEnemy(en, app.hero, effMove, {
             onEffect: app.handleEffect,
-            mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen',
+            mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'liuqinglan',
           });
         }
       }
@@ -186,16 +262,41 @@ export function installCombatResolver(app) {
             app.spawnClash(midX, midY, { duration: 0.38, perfect: true });
             app.spawnShockwave(midX, midY, { maxR: 112, color: '#ffe696', heavy: true, duration: 0.36 });
             app.spawnInkFlicks(midX, midY, app.hero.faceSign, 16, '#ffe696', 1.12, 48, app.hero.facing);
+            if (eMove.isVineWhip) {
+              en.posture = Math.min(en.maxPosture, (en.posture || 0) + 30);
+              en.stunTimer = Math.max(en.stunTimer || 0, 1.15);
+              app.spawnInkFlicks(midX, midY, app.hero.faceSign, 14, '#58df92', 1.15, 52, app.hero.facing);
+            } else if (eMove.isTongueLash && en.archetype === 'mire_toad') {
+              en.toadFlipTimer = 1.65;
+              en.posture = Math.min(en.maxPosture, (en.posture || 0) + 34);
+              en.stunTimer = Math.max(en.stunTimer || 0, 1.65);
+              app.spawnInkFlicks(en.x, en.y - 26, app.hero.faceSign, 16, '#d85862', 1.2, 54, app.hero.facing);
+            }
             onEnemyAttackParried(en, app.handleEffect);
-            // 惊雷镡：完美弹反引落苍紫惊雷劈击敌身并短暂麻痹！
+            // 惊雷镡：完美弹反引落苍紫惊雷劈击敌身并短暂麻痹（雷暴天威力 1.5× 并引动周围溅射电弧！）
             if (app.hero.inscriptions && app.hero.inscriptions.thunderGuard && en.animState !== 'dead' && !en.yielded) {
-              app.audio.play('thunder_strike', { pan: app.audioPanAt(en.x) });
-              app.spawnShockwave(en.x, en.y - 46, { maxR: 96, color: '#b4d0ff', heavy: true, duration: 0.32 });
-              en.stunTimer = Math.max(en.stunTimer || 0, 1.1);
-              applyHitToEnemy(en, app.hero, { dmg: 22, postureDmg: 24, guardBreak: true }, {
+              const wSt = app.continent && app.continent.weather ? app.continent.weather.getState() : null;
+              const stormBoost = Boolean(wSt && ((wSt.stormIntensity || 0) >= 0.35 || (wSt.rainIntensity || 0) >= 0.45));
+              app.audio.play(stormBoost ? 'thunder_crack' : 'thunder_strike', { pan: app.audioPanAt(en.x) });
+              app.spawnShockwave(en.x, en.y - 46, { maxR: stormBoost ? 142 : 96, color: '#b4d0ff', heavy: true, duration: 0.36 });
+              en.stunTimer = Math.max(en.stunTimer || 0, stormBoost ? 1.8 : 1.1);
+              applyHitToEnemy(en, app.hero, {
+                dmg: stormBoost ? 34 : 22,
+                postureDmg: stormBoost ? 38 : 24,
+                guardBreak: true,
+              }, {
                 onEffect: app.handleEffect,
-                mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen',
+                mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'liuqinglan',
               });
+              if (stormBoost && Array.isArray(app.enemies)) {
+                for (const other of app.enemies) {
+                  if (!other || other === en || other.hiddenMigrated || other.animState === 'dead' || other.standDown || other.yielded) continue;
+                  if (Math.hypot(other.x - en.x, other.y - en.y) <= 130) {
+                    other.stunTimer = Math.max(other.stunTimer || 0, 1.0);
+                    applyHitToEnemy(other, app.hero, { dmg: 16, postureDmg: 22, guardBreak: true }, { onEffect: app.handleEffect });
+                  }
+                }
+              }
             }
             continue;
           }
@@ -212,8 +313,12 @@ export function installCombatResolver(app) {
             continue;
           }
 
-          // 主角受击（闷钝受创音效 + 赤墨屏缘冲击 + 斩痕喷墨 + 延迟掉血条）
+          // 主角受击（闷钝受创音效 + 赤墨屏缘冲击 + 斩痕喷墨 + 延迟掉血条；青藤鞭命中附 2.2s 缠足减速！）
           en.combat.didHitHero = true;
+          if (eMove.inflictsVineSnare) {
+            app.hero.vineSnareTimer = Math.max(app.hero.vineSnareTimer || 0, 2.2);
+            app.spawnInkFlicks(app.hero.x, app.hero.y - 14, app.hero.faceSign, 12, '#4ad682', 1.05, 42, eAng);
+          }
           const dmg = eMove.dmg || 16;
           app.hero.hp = Math.max(0, app.hero.hp - dmg);
           app.hero.hitFlash = 0.24;
@@ -234,24 +339,27 @@ export function installCombatResolver(app) {
     if (app.stage.bombs && app.stage.bombs.length && app.hero.hp > 0 && (hActive || app.hero.combat.parryWindow > 0)) {
       for (const bm of app.stage.bombs) {
         if (bm.batted) continue;
-        if (Math.hypot(bm.x - app.hero.x, (bm.y - app.hero.y) * 1.25) > 96) continue;
+        if (Math.hypot(bm.x - app.hero.x, (bm.y - app.hero.y) * 1.25) > 116) continue;
         bm.batted = true;
         bm.team = 'hero';
         if (app.hero.skills && app.hero.skills.shatterGuard) {
           bm.dmgMult = 2.0;
           bm.blastRadius = 158;
         }
-        bm.fuse = Math.max(bm.fuse, 0.85);
-        bm.z = Math.max(bm.z, 26);
-        bm.vz = 155;
+        bm.fuse = Math.max(bm.fuse, 0.92);
+        bm.z = Math.max(bm.z, 28);
+        bm.vz = 165;
+        // 优先锁定严拓（尤其持盾态！）或最近敌兵，确保反抽黑火雷精准回轰玄铁巨盾！
         let targetEn = null;
-        let bestD = 540;
+        let bestScore = Infinity;
         for (const en of app.enemies) {
-          if (en.animState === 'dead') continue;
+          if (!en || en.animState === 'dead' || en.hiddenMigrated) continue;
           const d = Math.hypot(en.x - bm.x, en.y - bm.y);
-          if (d < bestD) { bestD = d; targetEn = en; }
+          if (d > 580) continue;
+          const score = (en.archetype === 'yantuo' && en.shieldIntact) ? (d * 0.45) : (en.isBoss ? d * 0.65 : d);
+          if (score < bestScore) { bestScore = score; targetEn = en; }
         }
-        const batSpd = 720;
+        const batSpd = 740;
         if (targetEn) {
           const dx = targetEn.x - bm.x, dy = targetEn.y - bm.y;
           const dd = Math.hypot(dx, dy) || 1;
@@ -261,7 +369,7 @@ export function installCombatResolver(app) {
           bm.vx = Math.cos(app.hero.facing) * batSpd;
           bm.vy = Math.sin(app.hero.facing) * batSpd * 0.85;
         }
-        app.audio.play('parry_perfect', { pan: app.audioPanAt(bm.x) });
+        app.audio.play('yantuo_bomb_bat', { pan: app.audioPanAt(bm.x) });
         app.fx.hitstop = (app.hero.skills && app.hero.skills.shatterGuard) ? 0.088 : 0.065;
         app.fx.shake = Math.max(app.fx.shake, (app.hero.skills && app.hero.skills.shatterGuard) ? 14 : 10);
         app.spawnClash(bm.x, bm.y - bm.z, { duration: 0.32, perfect: true });
@@ -328,13 +436,26 @@ export function installCombatResolver(app) {
                 en.frozenTimer = Math.max(en.frozenTimer || 0, 3.4);
                 en.vx = 0;
                 en.vy = 0;
+              } else if (sw.frost && en.archetype === 'yantuo' && en.phase2) {
+                en.scorchChillTimer = Math.max(en.scorchChillTimer || 0, 3.2);
               }
               applyHitToEnemy(en, app.hero, { dmg: sw.dmg, postureDmg: sw.postureDmg, heavy: true, guardBreak: true }, {
                 onEffect: app.handleEffect,
-                mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen',
+                mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'liuqinglan',
               });
               consumed = true;
               break;
+            }
+          }
+          if (!consumed && sw.frost && app.stage && Array.isArray(app.stage.props)) {
+            for (const pr of app.stage.props) {
+              if (!pr || pr.type !== 'frost_ice_wall' || pr.hp <= 0) continue;
+              if (Math.hypot(sw.x - pr.x, (sw.groundY - pr.y) * 1.15) <= 74) {
+                pr.hp = 0;
+                consumed = true;
+                app.handleEffect?.({ type: 'frost_ice_wall_shattered', prop: pr, x: pr.x, y: pr.y, faceSign: sw.vx >= 0 ? 1 : -1 });
+                break;
+              }
             }
           }
           if (consumed) app.stage.swordWaves.splice(i, 1);

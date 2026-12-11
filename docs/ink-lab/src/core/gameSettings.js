@@ -105,6 +105,7 @@ export function createGamepadBridge() {
       justDrink: false,
       justThrow: false,
       justCycleWeapon: false,
+      justLockToggle: false,
       justMap: false,
       justPause: false,
       navUp: false,
@@ -169,7 +170,7 @@ export function createGamepadBridge() {
     if (out.moveX === 0 && (cur.left || cur.right)) out.moveX = (cur.right ? 1 : 0) - (cur.left ? 1 : 0);
     if (out.moveY === 0 && (cur.up || cur.down)) out.moveY = (cur.down ? 1 : 0) - (cur.up ? 1 : 0);
 
-    out.wantRun = cur.lt || cur.l3;
+    out.wantRun = cur.lt;
     out.attackHeld = cur.x;
     out.drawHeld = cur.y;
     out.guardHeld = cur.rb || cur.rt;
@@ -183,6 +184,7 @@ export function createGamepadBridge() {
     out.justDrink = cur.up && !prev.up;
     out.justThrow = cur.down && !prev.down;
     out.justCycleWeapon = (cur.left && !prev.left) || (cur.right && !prev.right);
+    out.justLockToggle = cur.l3 && !prev.l3;
     out.justMap = cur.select && !prev.select;
     out.justPause = cur.start && !prev.start;
 

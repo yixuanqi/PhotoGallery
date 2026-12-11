@@ -3,27 +3,47 @@
 import { clamp } from '../core/math.js';
 import { CLIFF_H, SKYLINE_LANDMARKS } from './continentSpec.js';
 
-/** 绘制低谷限高流动云海（硬限高 z <= 1.25 且不透明度 <= 0.34，绝不遮挡高处建筑与烟柱） */
-export function drawValleyMistLayer(ctx, clouds, { time = 0, mistScale = 1.0, camX = 0, camY = 0, viewW = 1280, viewH = 720, zoom = 1.0 }) {
-  const halfW = (viewW * 0.5) / zoom + 360;
-  const halfH = (viewH * 0.5) / zoom + 260;
+let _valleyMistStamp = null;
+function getValleyMistStamp() {
+  if (_valleyMistStamp) return _valleyMistStamp;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const gctx = c.getContext('2d');
+  const g = gctx.createRadialGradient(64, 64, 5, 64, 64, 64);
+  g.addColorStop(0, 'rgba(222, 232, 238, 0.78)');
+  g.addColorStop(0.55, 'rgba(210, 224, 232, 0.34)');
+  g.addColorStop(1, 'rgba(210, 224, 232, 0)');
+  gctx.fillStyle = g;
+  gctx.fillRect(0, 0, 128, 128);
+  _valleyMistStamp = c;
+  return c;
+}
+
+/** 绘制低谷限高流动云海（硬限高 z <= 1.25 且不透明度 <= 0.34，预烘软雾贴图零每帧渐变分配！） */
+export function drawValleyMistLayer(ctx, clouds, { time = 0, mistScale = 1.0, camX = 0, camY = 0, viewW = 1280, viewH = 720, zoom = 1.0, heroZ = 1.0 }) {
+  const halfW = (viewW * 0.5) / zoom + 420;
+  const halfH = (viewH * 0.5) / zoom + 320;
 
   ctx.save();
   for (let i = 0; i < clouds.length; i++) {
     const m = clouds[i];
     const zClamped = Math.min(1.25, m.z);
-    const sy = m.y - zClamped * CLIFF_H;
-    if (Math.abs(m.x - camX) > halfW + m.rx || Math.abs(sy - camY) > halfH + m.ry) continue;
+    const baseSy = m.y - zClamped * CLIFF_H;
+    // 高度视差：当主角立于更高崖顶时，谷底云海以轻微滞后感相对移动，立刻产生三维深渊感！
+    const depthGap = clamp((heroZ || 0) - zClamped, 0, 2.0);
+    const px = m.x + (camX - m.x) * (depthGap * 0.075);
+    const py = baseSy + (camY - baseSy) * (depthGap * 0.075);
+    if (Math.abs(px - camX) > halfW + m.rx || Math.abs(py - camY) > halfH + m.ry) continue;
     const alpha = clamp(m.alpha * mistScale, 0.04, 0.34);
     const driftY = Math.sin(time * 0.35 + i) * 6;
-    const g = ctx.createRadialGradient(m.x, sy + driftY, m.rx * 0.12, m.x, sy + driftY, m.rx);
-    g.addColorStop(0, `rgba(222, 232, 238, ${alpha.toFixed(3)})`);
-    g.addColorStop(0.65, `rgba(210, 224, 232, ${(alpha * 0.55).toFixed(3)})`);
-    g.addColorStop(1, 'rgba(210, 224, 232, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(m.x, sy + driftY, m.rx, m.ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (!Number.isFinite(px) || !Number.isFinite(py) || m.rx <= 4) continue;
+    const stamp = getValleyMistStamp();
+    if (stamp) {
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(stamp, px - m.rx, py + driftY - m.ry, m.rx * 2, m.ry * 2);
+    }
   }
   ctx.restore();
 }
@@ -42,12 +62,15 @@ export function drawOverlookSkylineLayer(ctx, {
   viewW = 1280,
   viewH = 720,
   time = 0,
+  scenicPanorama = false,
+  visibility = 1.0,
 }) {
-  if (overlookStrength < 0.14) return;
-  // 面向正南/东南深谷俯瞰时，屏幕上方是主角身后的平地而非远方天际，避免剪影悬空浮在台地上
-  const skyFade = clamp((0.45 - overlookDirY) / 0.55, 0, 1);
+  if (overlookStrength < 0.14 || !Number.isFinite(viewW) || !Number.isFinite(viewH) || viewW < 64) return;
+  const visMul = clamp(visibility, 0.18, 1.0);
+  // 面向正南/东南深谷俯瞰时避免剪影悬空；静坐绝景台全景模式允许完整呈现远山画卷
+  const skyFade = scenicPanorama ? 1.0 : clamp((0.45 - overlookDirY) / 0.55, 0, 1);
   if (skyFade < 0.05) return;
-  const alpha = clamp((overlookStrength - 0.14) / 0.86, 0, 1) * 0.52 * skyFade;
+  const alpha = clamp((overlookStrength - 0.14) / 0.86, 0, 1) * (scenicPanorama ? 0.64 : 0.52) * skyFade * visMul;
 
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -60,6 +83,20 @@ export function drawOverlookSkylineLayer(ctx, {
   skyGrad.addColorStop(1, 'rgba(72, 62, 54, 0)');
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, viewW, horizonY + 64);
+
+  // 静坐入画时叠加一层极轻的远山连绵墨影（《旷野之息》式远景纵深感）
+  if (scenicPanorama) {
+    ctx.fillStyle = 'rgba(44, 38, 34, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY + 24);
+    for (let x = 0; x <= viewW + 80; x += 80) {
+      const ridge = Math.sin(x * 0.0055 + playerX * 0.0003) * 16 + Math.cos(x * 0.011 - playerY * 0.0002) * 9;
+      ctx.lineTo(x, horizonY - 4 - ridge);
+    }
+    ctx.lineTo(viewW, horizonY + 28);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   // 收集符合方位条件的远景地标并按横向位置排序、自动推开间距（>= 220 px 零重叠）
   const items = [];
@@ -123,6 +160,31 @@ export function drawOverlookSkylineLayer(ctx, {
       ctx.moveTo(-60, -24); ctx.lineTo(-44, -36); ctx.lineTo(-30, -26); ctx.closePath();
       ctx.moveTo(46, -30); ctx.lineTo(62, -42); ctx.lineTo(78, -29); ctx.closePath();
       ctx.fill();
+    } else if (lm.kind === 'sword_peak') {
+      ctx.fillStyle = 'rgba(46, 52, 58, 0.62)';
+      ctx.beginPath(); ctx.moveTo(-24, 4); ctx.lineTo(-4, -36); ctx.lineTo(14, -28); ctx.lineTo(26, 4); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(232, 242, 248, 0.65)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(0, -14); ctx.stroke();
+    } else if (lm.kind === 'danxia_pillars') {
+      ctx.fillStyle = 'rgba(112, 68, 44, 0.56)';
+      ctx.fillRect(-38, -28, 18, 32);
+      ctx.fillRect(-10, -38, 22, 42);
+      ctx.fillRect(22, -24, 16, 28);
+    } else if (lm.kind === 'mother_tree_skyline') {
+      // 苍翠雨林中心「擎天建木 · 盘根母榕」极远天际线巨木剪影
+      ctx.fillStyle = 'rgba(20, 56, 46, 0.68)';
+      ctx.beginPath();
+      ctx.moveTo(-24, 4); ctx.quadraticCurveTo(-12, -14, -10, -34);
+      ctx.lineTo(10, -34); ctx.quadraticCurveTo(12, -14, 24, 4);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(28, 86, 66, 0.62)';
+      ctx.beginPath();
+      ctx.ellipse(-28, -32, 26, 12, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(28, -30, 24, 11, 0.1, 0, Math.PI * 2);
+      ctx.ellipse(0, -40, 38, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(232, 214, 150, 0.45)';
+      ctx.beginPath(); ctx.ellipse(0, -44, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
     }
 
     ctx.font = '11px "Songti SC", "STSong", serif';

@@ -1,6 +1,7 @@
 // 余晖棚灯、败阵复活、首领战果与终局抉择流程（从 main.js 拆分）
 import { INK } from '../render/brushEngine.js';
-import { clamp } from '../core/math.js';
+import { clamp, lerp } from '../core/math.js';
+import { CLIFF_H } from '../terrain/continentSpec.js';
 import { initActorHeight, LEGACY_ELEV_UNIT_PX } from '../physics/elevation.js';
 import { beginAfterlightRest, setEnemyMurmur } from '../combat/enemyRig.js';
 import { triggerHeroDeath } from '../combat/skeletonRig.js';
@@ -128,6 +129,10 @@ export function installProgressionFlow(app) {
     app.hero.animState = 'idle';
     app.hero.deathT = 0;
     app.heroHpLag = app.hero.maxHp;
+    app.continent?.unregisterWeatherZone?.('boss_liuqinglan_rain');
+    if (app.continent && app.continent.qinDemonBoss && app.continent.qinDemonBoss.boss.awake) {
+      app.continent.qinDemonBoss.reset({ defeated: Boolean(app.worldFacts && app.worldFacts.has('boss_qinmo_defeated')) });
+    }
     if (app.boss && app.boss.animState !== 'dead' && !app.boss.yielded) {
       app.boss.hp = app.boss.maxHp;
       app.boss.posture = 0;
@@ -284,9 +289,10 @@ export function installProgressionFlow(app) {
     const descText = `${resolved.epilogueText}\n\n${sealSummary}`;
 
     app.showAreaTitle(
-      resolved.choice === 'expose' ? '昭 雪 天 下' : '立 斩 玄 墨',
-      resolved.subTitle,
-      4.6,
+      resolved.choice === 'expose' ? '昭 雪 天 下' : '玄 墨 既 破',
+      '',
+      2.4,
+      { seal: resolved.choice === 'expose' ? '明' : '斩' },
     );
     app.requestSaveAtRestPoint?.(app.worldState.lastRestPointId || 'camp_citadel_inner');
     openEndingModal({
@@ -422,26 +428,91 @@ export function installProgressionFlow(app) {
     if (app.worldState.bossStates) {
       app.worldState.bossStates.yantuo = allied ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
     }
-    if (allied) settleSparedBossRig('yantuo', bossRig);
+    const yanRig = bossRig || (app.enemies || []).find((e) => e && e.archetype === 'yantuo') || null;
+    if (yanRig) {
+      yanRig.shieldIntact = false;
+      yanRig.shieldHp = 0;
+      yanRig.scorchedAuraProgress = 0;
+    }
+    if (Array.isArray(app.enemies)) {
+      for (let fi = app.enemies.length - 1; fi >= 0; fi--) {
+        if (app.enemies[fi] && app.enemies[fi].isFlameMinion) {
+          app.enemies.splice(fi, 1);
+        }
+      }
+    }
+    if (allied) {
+      settleSparedBossRig('yantuo', yanRig);
+      if (yanRig) {
+        setEnemyMurmur(yanRig, '“铁闸已启……去替边关弟兄讨个公道吧。”', 4.8, { allowInCombat: true });
+      }
+    }
     app.syncHeroSkillsFromFacts();
     app.hero.gourds = Math.min(4, (app.hero.gourds || 0) + 1);
     app.audio.play('parry_perfect');
-    app.fx.healVignette = 0.48;
-    app.spawnHealWisps(app.hero.x, app.hero.y - 42, 18);
     if (allied) {
       standDownFaction('east', '严将军既已认清假粮真相……我等不再替谢无咎卖命！');
     }
     app.syncCitadelGarrison?.();
-    app.showSaveToast(
-      allied
-        ? '已悟「震甲焚雷」· 铁闸已开，严拓结盟并撤去总坛正门玄铁盾阵！（酒葫芦 +1，玄铁碎锋 +1）'
-        : '已悟「震甲焚雷」· 铁闸关已破，可登百级玄石阶强攻总坛正门！（酒葫芦 +1，玄铁碎锋 +1）',
-      4.2,
-    );
-    app.showAreaTitle('铁 闸 既 破', allied ? '严拓结盟 · 正门盾撤' : '斩破铁壁 · 直趋玄石阶', 3.8);
-    const scar = BLADE_SCARS.skill_shatter_guard;
-    if (scar) {
-      app.showLore({ kind: 'boss_yield', ref: null, x: app.hero.x, y: app.hero.y, title: scar.title, lines: scar.lines, freeWalk: true });
+    // 无字极简演出：推镜至东侧玄铁巨闸，亲眼目睹重闸缓缓对开，仅落 4 字朱印（零长条 Toast、零弹窗叠字！）
+    if (!app.worldState.activeCave && app.continent) {
+      app.worldState.ironGateAnimProgress = 0;
+      let chainFired = false;
+      let slamFired = false;
+      const gateX = 24440;
+      const gateY = 9600;
+      const gateZ = 1.50;
+      const played = app.startInkCutscene({
+        x: app.hero.x,
+        y: app.hero.y,
+        zoomBoost: -0.06,
+        panSpeed: 3.4,
+        returnToHero: true,
+        duration: 2.65,
+        title: '',
+        sub: '',
+        seal: '',
+        factKey: 'cinematic_iron_gate_open',
+        onTick: (t) => {
+          if (t >= 0.30) {
+            app.cutsceneDir.targetX = gateX;
+            app.cutsceneDir.targetY = gateY - gateZ * CLIFF_H;
+          }
+          if (t >= 0.88 && !chainFired) {
+            chainFired = true;
+            app.audio.play('rope_snap');
+            app.spawnClash(gateX, gateY, { duration: 0.34, perfect: true });
+          }
+          if (t >= 0.88 && t <= 1.68) {
+            const u = clamp((t - 0.88) / 0.80, 0, 1);
+            app.worldState.ironGateAnimProgress = u * u * (3 - 2 * u);
+          } else if (t > 1.68) {
+            app.worldState.ironGateAnimProgress = 1;
+            if (!slamFired) {
+              slamFired = true;
+              app.audio.play('ground_slam');
+              app.fx.shake = Math.max(app.fx.shake, 12);
+              app.spawnSlamDebris(gateX, gateY - 120, 1, true);
+              app.spawnSlamDebris(gateX, gateY + 120, 1, true);
+              app.spawnShockwave(gateX, gateY, { maxR: 155, color: INK.GOLD, heavy: true, duration: 0.50 });
+              app.cutsceneDir.title = '铁 闸 已 开';
+              app.cutsceneDir.seal = '启';
+            }
+          }
+        },
+        onDone: () => {
+          app.worldState.ironGateAnimProgress = 1;
+          app.persistWorldMemory?.();
+          app.showSaveToast('已悟「破甲震雷」· 反抽火雷伤害翻倍、爆裂范围大增，铁闸东道已直通凉州总坛！', 4.2);
+        },
+      });
+      if (!played) {
+        app.worldState.ironGateAnimProgress = 1;
+        app.showAreaTitle('铁 闸 已 开', '', 2.1, { seal: '启' });
+      }
+    } else {
+      app.worldState.ironGateAnimProgress = 1;
+      app.showAreaTitle('铁 闸 已 开', '', 2.1, { seal: '启' });
     }
   }
 
@@ -451,62 +522,233 @@ export function installProgressionFlow(app) {
     app.worldFacts.set('boss_shen_defeated', true);
     app.worldFacts.set('skill_gale_blade', true);
     const allied = Boolean(spared);
+    const shenRig = bossRig || (app.enemies || []).find((e) => e && e.archetype === 'shen') || null;
+    if (shenRig) {
+      shenRig.swordPlanted = true;
+    }
     if (app.worldState.bossStates) {
       app.worldState.bossStates.shen = allied ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
     }
+    app.continent?.unregisterWeatherZone?.('boss_shen_blizzard');
+    if (app.fx && app.fx.inkDomain && app.fx.inkDomain.active) {
+      app.fx.inkDomain.expanding = false;
+      app.fx.inkDomain.dissolving = true;
+    }
     if (allied) {
-      app.worldFacts.set('dropped_cliff_zipline', true);
-      settleSparedBossRig('shen', bossRig);
+      settleSparedBossRig('shen', shenRig);
       standDownFaction('cliff', '原来阁下正是沈剑师等候的故人……失礼了，请便！');
+      if (shenRig) {
+        setEnemyMurmur(shenRig, '“你这路刀势仍藏着沉沙旧风。断剑留此，去以霜风斩开东崖冰壁罢。”', 5.2, { allowInCombat: true });
+      }
     }
     app.syncHeroSkillsFromFacts();
     app.syncCitadelGarrison?.();
-    app.audio.play('parry_perfect');
-    app.fx.healVignette = 0.45;
-    app.spawnHealWisps(app.hero.x, app.hero.y - 42, 18);
-    app.showSaveToast(
-      allied
-        ? '已悟剑冢真意 · 「驭风断刃」（北崖长索已放，总坛弓手减半，断碑宗息戈）'
-        : '已悟剑冢真意 · 「驭风断刃」（北崖长索永封，可沿东北雪麓归返东线）',
-      3.8,
-    );
-    app.showAreaTitle('霜 崖 问 剑', allied ? '长索已放 · 弓手减半' : '断剑绝崖 · 雪麓归东', 3.8);
-    const scar = BLADE_SCARS.skill_gale_blade;
-    if (scar) {
-      app.showLore({ kind: 'boss_yield', ref: null, x: app.hero.x, y: app.hero.y, title: scar.title, lines: scar.lines, freeWalk: true });
+
+    const swordX = 24204;
+    const swordY = 5430;
+    const midX = app.hero ? lerp(app.hero.x, swordX, 0.55) : swordX;
+    const midY = app.hero ? lerp(app.hero.y, swordY, 0.55) : swordY;
+    let plantedSfx = false;
+    let sealed = false;
+
+    const played = app.startInkCutscene({
+      x: midX,
+      y: midY,
+      zoomBoost: 0.12,
+      panSpeed: 3.2,
+      returnToHero: true,
+      duration: 2.60,
+      title: '',
+      sub: '',
+      seal: '',
+      factKey: 'cinematic_shen_leave_blank',
+      onTick: (t) => {
+        if (t >= 0.45 && !plantedSfx) {
+          plantedSfx = true;
+          app.audio?.play?.('shen_sword_plant', { pan: app.audioPanAt(swordX) });
+          app.fx.shake = Math.max(app.fx.shake, 5.5);
+          app.spawnInkFlicks?.(swordX, swordY - 22, -1, 16, '#d8f2fc', 1.15, 58);
+        }
+        if (t >= 1.15 && !sealed) {
+          sealed = true;
+          app.cutsceneDir.title = '霜 崖 剑 歇';
+          app.cutsceneDir.seal = '定';
+          app.cutsceneDir.sub = '';
+        }
+      },
+      onDone: () => {
+        app.persistWorldMemory?.();
+        if (!app.worldFacts.has('shen_ice_wall_shattered')) {
+          app.showSaveToast('已悟「驭风断刃」· 长按 J 重劈或 K 拔刀斩可挥出霜风剑气，斩碎东崖玄冰壁！', 4.2);
+        }
+      },
+    });
+    if (!played) {
+      app.audio.play('shen_sword_plant');
+      app.showAreaTitle('霜 崖 剑 歇', '', 2.1, { seal: '定' });
     }
+    app.persistWorldMemory?.();
+  }
+
+  function onLiuqinglanDefeated({ spared = false, bossRig = null } = {}) {
+    if (app.worldFacts.has('boss_liuqinglan_defeated')) return;
+    app.worldFacts.set('boss_liuqinglan_defeated', true);
+    app.heroBuild?.addIronShards(1);
+    const allied = Boolean(spared);
+    const lqlRig = bossRig || (app.enemies || []).find((e) => e && e.archetype === 'liuqinglan') || null;
+    if (allied) {
+      app.worldFacts.set('liuqinglan_spared', true);
+      settleSparedBossRig('liuqinglan', lqlRig);
+      standDownFaction('rainforest', '柳堂主既已收扇……雨林各寨不再阻拦！');
+      if (lqlRig) {
+        setEnemyMurmur(lqlRig, '“好俊的横刀！此去碧渊瘴散，药宗各寨任君通行。”', 4.8, { allowInCombat: true });
+      }
+    }
+    app.continent?.unregisterWeatherZone?.('boss_liuqinglan_rain');
+    if (app.worldState.bossStates) {
+      app.worldState.bossStates.liuqinglan = allied ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
+    }
+    app.audio?.play?.('parry_perfect');
+    app.fx.flashPulse = Math.max(app.fx.flashPulse || 0, 0.24);
+    app.fx.shake = Math.max(app.fx.shake || 0, 8.0);
+    if (lqlRig) {
+      app.spawnShockwave?.(lqlRig.x, lqlRig.y - 46, { maxR: 168, color: '#78f2bc', heavy: true, duration: 0.56 });
+    }
+    app.showAreaTitle('瘴 消 碧 渊', '', 2.6, { seal: '岚' });
+    app.syncHeroSkillsFromFacts?.();
+    app.persistWorldMemory?.();
   }
 
   function onChiweiDefeated({ spared = false, bossRig = null } = {}) {
     if (app.worldFacts.has('boss_chiwei_defeated')) return;
     app.heroBuild?.addIronShards(1);
     app.worldFacts.set('boss_chiwei_defeated', true);
-    app.worldFacts.set('skill_shadow_sense', true);
     const allied = Boolean(spared);
+    const caveRt = app.worldState.activeCave;
+    const chiRig = bossRig || (caveRt && (caveRt.enemies || []).find((e) => e && e.archetype === 'chiwei')) || null;
+
     if (allied) {
       app.worldFacts.set('chiwei_spared', true);
-      settleSparedBossRig('chiwei', bossRig);
+      if (chiRig) {
+        chiRig.inShadowStealth = false;
+        chiRig.stealthAlpha = 1.0;
+      }
+      settleSparedBossRig('chiwei', chiRig);
       standDownFaction('canal', '赤苇娘子既已放行……暗渠流民谢过义士！');
+      if (chiRig) {
+        setEnemyMurmur(chiRig, '“暗渠无灯，活下来靠风声与水纹……这支竹哨，接着。”', 4.8, { allowInCombat: true });
+      }
+    } else if (chiRig) {
+      chiRig.inShadowStealth = false;
+      chiRig.stealthAlpha = 1.0;
     }
     if (app.worldState.bossStates) {
       app.worldState.bossStates.chiwei = allied ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
     }
-    app.syncHeroSkillsFromFacts();
     app.syncCitadelGarrison?.();
+
+    // 去模板化实景交接（零彩带流光、零发光假人！）：
+    // 赤苇将腰间实体「无灯竹哨」随手抛落暗渠湿石，玩家亲手走过去按 E 拾起吹响即刻听风照破暗渠！
+    if (caveRt && caveRt.id === 'cave_canal_crypt') {
+      const fromX = chiRig ? chiRig.x : 610;
+      const fromY = chiRig ? chiRig.y : 235;
+      const hx = app.hero ? app.hero.x : 440;
+      const hy = app.hero ? app.hero.y : 315;
+      const toX = clamp(lerp(fromX, hx, 0.42), caveRt.bounds.x1 + 90, caveRt.bounds.x2 - 140);
+      const toY = clamp(lerp(fromY, hy, 0.42) + 26, caveRt.bounds.y1 + 70, caveRt.bounds.y2 - 65);
+      if (chiRig) chiRig.whistleDropped = true;
+
+      const relic = {
+        fromX,
+        fromY,
+        toX,
+        toY,
+        x: fromX,
+        y: fromY,
+        z: 34,
+        rot: 0,
+        elapsed: 0,
+        flightDur: 0.72,
+        landed: false,
+        bouncePlayed: false,
+        collected: false,
+      };
+      caveRt.whistleRelic = relic;
+      const midX = lerp(fromX, toX, 0.55);
+      const midY = lerp(fromY, toY, 0.55);
+      let sealed = false;
+
+      const played = app.startInkCutscene({
+        x: midX,
+        y: midY,
+        zoomBoost: 0.12,
+        panSpeed: 3.6,
+        returnToHero: true,
+        duration: 2.15,
+        title: '',
+        sub: '',
+        seal: '',
+        factKey: 'cinematic_chiwei_whistle_handoff',
+        onTick: (t) => {
+          if (t >= 0.20) {
+            const fu = clamp((t - 0.20) / relic.flightDur, 0, 1);
+            relic.x = lerp(relic.fromX, relic.toX, fu);
+            relic.y = lerp(relic.fromY, relic.toY, fu);
+            // 真实抛物线 + 触地小弹跳，纯物理质感！
+            if (fu < 0.82) {
+              const p1 = fu / 0.82;
+              relic.z = Math.sin(p1 * Math.PI) * 52 + (1 - p1) * 28;
+            } else {
+              const p2 = (fu - 0.82) / 0.18;
+              relic.z = Math.sin(p2 * Math.PI) * 11;
+              if (!relic.bouncePlayed) {
+                relic.bouncePlayed = true;
+                app.audio?.play?.('pebble_land', { pan: app.audioPanAt(relic.toX) });
+                caveRt.ripples?.push({ x: relic.toX, y: relic.toY + 4, maxR: 46, life: 0.85, maxLife: 0.85, bright: true });
+              }
+            }
+            relic.rot = fu < 1 ? (fu * 7.8) : -0.32;
+            if (fu >= 1) {
+              relic.z = 0;
+              relic.landed = true;
+            }
+          }
+          if (t >= 1.02 && !sealed) {
+            sealed = true;
+            app.cutsceneDir.title = allied ? '赤 苇 息 影' : '暗 渠 断 影';
+            app.cutsceneDir.seal = allied ? '止' : '断';
+            app.cutsceneDir.sub = '';
+          }
+        },
+        onDone: () => {
+          relic.x = relic.toX;
+          relic.y = relic.toY;
+          relic.z = 0;
+          relic.rot = -0.32;
+          relic.landed = true;
+          app.syncHeroSkillsFromFacts();
+          app.persistWorldMemory?.();
+        },
+      });
+      if (!played) {
+        relic.x = relic.toX;
+        relic.y = relic.toY;
+        relic.z = 0;
+        relic.rot = -0.32;
+        relic.landed = true;
+        app.showAreaTitle(allied ? '赤 苇 息 影' : '暗 渠 断 影', '', 2.0, { seal: allied ? '止' : '断' });
+      }
+      app.syncHeroSkillsFromFacts();
+      app.persistWorldMemory?.();
+      return;
+    }
+
+    // 户外兜底（防软锁）
+    app.worldFacts.set('skill_shadow_sense', true);
+    app.syncHeroSkillsFromFacts();
     app.audio.play('parry_perfect');
     app.fx.healVignette = 0.45;
-    app.spawnHealWisps(app.hero.x, app.hero.y - 42, 18);
-    app.showSaveToast(
-      allied
-        ? '已悟暗渠真意 · 「听风潜影」（赤苇结盟，可启分洪总闸淹毁总坛火药库！）'
-        : '已悟暗渠真意 · 「听风潜影」（仅可启东侧检修闸通行，无法分洪总坛）',
-      3.6,
-    );
-    app.showAreaTitle('赤 苇 息 影', allied ? '结盟分洪可启' : '暗渠独行 · 检修闸通', 3.8);
-    const scar = BLADE_SCARS.skill_shadow_sense;
-    if (scar) {
-      app.showLore({ kind: 'boss_yield', ref: null, x: app.hero.x, y: app.hero.y, title: scar.title, lines: scar.lines, freeWalk: true });
-    }
+    app.showAreaTitle('赤 苇 息 影', '', 2.1, { seal: '止' });
   }
 
   function onBossDefeated({ spared = false } = {}) {
@@ -517,8 +759,9 @@ export function installProgressionFlow(app) {
     const firstPlateauBreakthrough = !app.worldFacts.has('has_iron_decree');
     app.worldFacts.set('has_iron_decree', true);
     app.worldFacts.set('boss_defeated', true);
-    app.worldFacts.set('ability_iaido', true);
     if (spared) app.worldFacts.set('boss_spared', true);
+    // 战罢立即消散裴骁二境局部赤沙风势，大世界回归零开销晴朗！
+    app.continent?.unregisterWeatherZone?.('boss_peixiao_sandstorm');
     if (app.worldState.bossStates) {
       app.worldState.bossStates.pei = spared ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
     }
@@ -548,31 +791,20 @@ export function installProgressionFlow(app) {
       app.bossHpLag = 0;
       app.audio.play('campfire_rest');
       app.fx.healVignette = 0.35;
-      app.showLore({
-        kind: 'boss_mercy',
-        ref: app.boss,
-        x: app.boss.x,
-        y: app.boss.y,
-        freeWalk: true,
-        title: '折印留锋 · 裴骁认刀',
-        lines: [
-          '你收刀归鞘，只取走裴骁腰间半枚百户残印。裴骁单膝拄刀，忽地盯住你刀柄暗纹：',
-          '“这路断浪横刀，是三年前沉沙谷押粮死士的绝学……你竟还活着！你怀里那纸悬名录，根本是镇抚司玄墨卫借你之手灭口的催命单！”',
-          '（赤沙断驿幸存旧部已散入四方荒野，往西风沙口、北碑林或南干河床游历，或可再逢故人。）',
-        ],
-      });
-      app.showAreaTitle('折 印 留 锋', '沉沙启幕', 4.2);
-    } else {
-      app.showAreaTitle('此 间 风 止', '悬墨已定', 4.2);
+      setEnemyMurmur(app.boss, '“这路断浪横刀……你竟还活着。”', 4.6, { allowInCombat: true });
     }
-    if (firstPlateauBreakthrough) {
-      app.startInkCutscene({
-        x: app.hero.x + 120, y: app.hero.y - 24, zoomBoost: 0.10, duration: 2.2,
-        title: '断 驿 既 破 · 四 海 初 开',
-        sub: '已得断驿铁令 · 东崖吊桥与三面绝壁降索已全部放通 · 获玄铁碎锋 ×2',
-        factKey: 'cinematic_great_plateau_open',
+
+    // === 两幕无缝电影演出：第一幕「拔刀传承」（朱砂鎏金刀意入鞘解锁 K 键拔刀斩）-> 第二幕「东崖吊桥砸落」-> 无弹窗「拔刀试锋」引导 ===
+    if (typeof app.startPeiIaidoInheritanceAndBridgeCutscene === 'function') {
+      app.startPeiIaidoInheritanceAndBridgeCutscene(app.boss, {
+        spared,
+        firstPlateauBreakthrough,
       });
-      app.showSaveToast('已得断驿铁令！东崖吊桥已落、三面降索已启，四方大世界正式敞开！', 4.6);
+    } else {
+      app.worldFacts.set('ability_iaido', true);
+      app.syncHeroSkillsFromFacts?.();
+      app.worldState.bridgeAnimProgress = 1;
+      app.showAreaTitle(spared ? '折 印 留 锋' : '断 驿 已 破', '', 2.1, { seal: '启' });
     }
   }
 
@@ -590,5 +822,6 @@ export function installProgressionFlow(app) {
   app.onYantuoDefeated = onYantuoDefeated;
   app.onShenDefeated = onShenDefeated;
   app.onChiweiDefeated = onChiweiDefeated;
+  app.onLiuqinglanDefeated = onLiuqinglanDefeated;
   app.onBossDefeated = onBossDefeated;
 }

@@ -7,6 +7,8 @@ import {
   normalizeBossStates,
 } from '../narrative/bossStateMachine.js';
 import { sanitizeEvidenceSources } from '../narrative/endingResolver.js';
+import { sanitizeDiscoveredCompendium } from './compendiumCatalog.js';
+import { sanitizeMapFogData } from '../world/mapFogSystem.js';
 
 export const SAVE_VERSION_V4 = 4;
 export const SAVE_KEY_V4 = 'ink_lab.world_memory.v4';
@@ -139,6 +141,26 @@ export const CAMPFIRE_DEFS = Object.freeze({
     spawnY: 9675,
     faceSign: 1,
   }),
+  camp_rainforest_pool: Object.freeze({
+    id: 'camp_rainforest_pool',
+    regionId: 'rainforest',
+    label: '瀑源水杉谷 · 根泉营火',
+    x: 34560,
+    y: 19860,
+    spawnX: 34520,
+    spawnY: 19885,
+    faceSign: 1,
+  }),
+  camp_rainforest_lagoon: Object.freeze({
+    id: 'camp_rainforest_lagoon',
+    regionId: 'rainforest',
+    label: '擎天母木心 · 建木根火',
+    x: 40600,
+    y: 23600,
+    spawnX: 40560,
+    spawnY: 23625,
+    faceSign: 1,
+  }),
 });
 
 export const CAMPFIRE_IDS = Object.freeze(Object.keys(CAMPFIRE_DEFS));
@@ -251,6 +273,8 @@ export function createSaveSnapshotV4({
   entityDiffs = {},
   hero = { hp: 100, maxHp: 100, gourds: 1 },
   heroBuild = null,
+  discoveredCompendium = [],
+  mapFog = null,
   timeId = 'dusk',
   endingChoice = null,
   savedAt = Date.now(),
@@ -285,6 +309,8 @@ export function createSaveSnapshotV4({
     entityDiffs: cleanDiffs,
     hero: { hp, maxHp, gourds },
     heroBuild: heroBuild && typeof heroBuild === 'object' ? JSON.parse(JSON.stringify(heroBuild)) : null,
+    discoveredCompendium: sanitizeDiscoveredCompendium(discoveredCompendium),
+    mapFog: sanitizeMapFogData(mapFog),
     timeId: safeTime,
     endingChoice: safeEnding,
   };

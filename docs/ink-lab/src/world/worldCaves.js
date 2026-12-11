@@ -1,3 +1,4 @@
+import { drawInkReedWave, drawInkSplashStain } from '../render/brushEngine.js';
 // 隐藏山洞 / 室内子空间（Pocket Sub-Zone）引擎（阶段 B 完整 5 处隐窟与破山神庙）
 // 设计理念：旷野之息式“视觉好奇心驱动（无任务清单、无主线箭头）”，支持：
 // - 地表立体建筑与视觉好奇心引子（崖缝炭烟、破山神庙飞檐风铃、枯井红布、冰瀑暖光、焦木地窖铁环、惊飞墨鸦）
@@ -291,11 +292,11 @@ export const CAVE_DEFS = {
         abilityKey: 'ability_dash',
         requiresDefeatedFact: 'trial_shrine_guard_defeated',
         blockedToast: '殿中试锋刀客尚在，先借石柱周旋破其架势！',
-        label: '参悟「踏影试锋碑」（领悟轻功见影）',
+        label: '参悟「踏影试锋碑」（领悟踏影垫步）',
         title: '古庙试炼 · 踏影试锋碑',
         lines: [
-          '青石古碑深镌一道折光掠影之势，与你方才闪转石柱间的步法隐隐相合。',
-          '【绝学初悟 · 轻功见影】：现已解锁 Space 键「轻功见影」瞬移闪避！擦身躲过敌锋瞬间可触发时空骤缓与反击窗。',
+          '青石古碑深镌一道蹬地疾转之势，与你方才闪转石柱间的步法隐隐相合。',
+          '【绝学初悟 · 踏影垫步】：现已解锁 Space 键「踏影垫步」疾步侧闪！擦身躲过敌锋瞬间可触发时空骤缓与反击窗。',
           '（碑座暗格震开，获 1 块「玄铁碎锋」与 1 缕古剑魄，可回篝火重锻横刀、凝炼气血！）',
         ],
         soulFactKey: 'soul_ruined_shrine',
@@ -310,7 +311,8 @@ export const CAVE_DEFS = {
     subTitle: '埋骨井窟 · 检修闸与分洪总闸',
     palette: 'crypt',
     space: 'canal',
-    darkness: 0.68,
+    darkness: 0.64,
+    waterChannel: { y1: 248, y2: 388 },
     bounds: { x1: 95, y1: 120, x2: 1120, y2: 520 },
     obstacles: [
       { id: 'obs_cc_p1', x1: 380, y1: 165, x2: 432, y2: 235, kind: 'pillar' },
@@ -326,8 +328,8 @@ export const CAVE_DEFS = {
         name: '暗渠影主 · 赤苇娘子',
         x: 610,
         y: 235,
-        hp: 210,
-        maxPosture: 125,
+        hp: 480,
+        maxPosture: 145,
       },
     ],
     portals: [
@@ -363,12 +365,16 @@ export const CAVE_DEFS = {
     ],
     surfaceEntrances: [],
     lights: [
-      { x: 175, y: 315, r: 190, color: 'rgba(190, 218, 224, 0.34)', flicker: 0.04 },
-      { x: 560, y: 245, r: 220, color: 'rgba(220, 96, 68, 0.34)', flicker: 0.12 },
-      { x: 960, y: 315, r: 210, color: 'rgba(148, 212, 224, 0.34)', flicker: 0.06 },
+      { x: 165, y: 315, r: 175, color: 'rgba(176, 212, 220, 0.28)', flicker: 0.04 },
+      { x: 975, y: 315, r: 185, color: 'rgba(148, 206, 218, 0.28)', flicker: 0.05 },
     ],
     breakables: [],
     props: [
+      // 4 座可交互「暗渠铁灯盆」：赤苇战中会割焰灭灯遁影，玩家可挥刀打火或按 E 重燃照破其隐身！
+      { id: 'cc_brazier_nw', type: 'canal_brazier', x: 315, y: 198, r: 74, lit: true, lightR: 228, label: '重燃「西北铁灯盆」' },
+      { id: 'cc_brazier_sw', type: 'canal_brazier', x: 315, y: 432, r: 74, lit: true, lightR: 228, label: '重燃「西南铁灯盆」' },
+      { id: 'cc_brazier_ne', type: 'canal_brazier', x: 635, y: 192, r: 74, lit: true, lightR: 228, label: '重燃「东北铁灯盆」' },
+      { id: 'cc_brazier_se', type: 'canal_brazier', x: 635, y: 434, r: 74, lit: true, lightR: 228, label: '重燃「东南铁灯盆」' },
       {
         id: 'cc_xuanmo_well',
         type: 'mural',
@@ -898,11 +904,18 @@ export function createActiveCaveRuntime(caveId, worldFacts = null) {
     broken: Boolean(worldFacts && worldFacts.has(b.factKey)),
     hitFlash: 0,
   }));
+  const props = (def.props || []).map((pr) => ({ ...pr }));
   return {
     id: def.id,
     def,
     bounds: { ...def.bounds },
+    props,
     breakables,
+    ripples: [],
+    sonarPulses: [],
+    inkSplashes: [],
+    inkWaves: [],
+    whistleRelic: null,
     palette: CAVE_PALETTES[def.palette] || CAVE_PALETTES.sand_cave,
     time: 0,
   };
@@ -1055,7 +1068,24 @@ export function getNearestCaveInteractable(caveRt, hero, worldFacts = null) {
     }
   }
 
-  for (const pr of caveRt.def.props || []) {
+  if (caveRt.whistleRelic && caveRt.whistleRelic.landed && !caveRt.whistleRelic.collected) {
+    const wr = caveRt.whistleRelic;
+    const dW = Math.hypot(hero.x - wr.x, (hero.y - wr.y) * 1.2);
+    if (dW <= 82) {
+      return { kind: 'whistle_relic', ref: wr, x: wr.x, y: wr.y, label: '拾取「无灯竹哨」' };
+    }
+  }
+
+  for (const pr of (caveRt.props || caveRt.def.props || [])) {
+    if (pr.type === 'canal_brazier') {
+      if (pr.lit) continue;
+      const dB = Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.2);
+      if (dB <= (pr.r || 74) && dB < bestD) {
+        bestD = dB;
+        best = { kind: 'canal_brazier', ref: pr, x: pr.x, y: pr.y, label: pr.label || '重燃铁灯盆' };
+      }
+      continue;
+    }
     if (pr.type !== 'mural' && pr.type !== 'sword_soul' && pr.type !== 'campfire' && pr.type !== 'shrine_guest' && pr.type !== 'trial_stele') continue;
     if (pr.type === 'sword_soul' && pr.factKey && worldFacts && worldFacts.has(pr.factKey)) continue;
     const d = Math.hypot(hero.x - pr.x, (hero.y - pr.y) * 1.2);
@@ -1122,16 +1152,34 @@ function updateAndDrawCrowFlock(ctx, ent, hero, timeSec, silhouetteOnly) {
       b.vy -= 14 * 0.016;
       b.life -= 0.016;
       const a = Math.max(0, Math.min(1, b.life / 1.4));
-      const flap = Math.sin(timeSec * 22 + b.phase) * 7;
+      const heading = Math.atan2(b.vy, b.vx);
+      const rawFlap = Math.sin(timeSec * 13.5 + b.phase);
+      const flap = rawFlap >= 0 ? Math.pow(rawFlap, 0.85) : -Math.pow(-rawFlap, 1.1) * 0.78;
+      const reach = 10.5 * (0.92 - Math.abs(flap) * 0.18);
+      const sweep = -4.5 - flap * 4.2;
+
       ctx.save();
-      ctx.globalAlpha = a * 0.85;
-      ctx.strokeStyle = '#181310';
-      ctx.lineWidth = 2.0;
+      ctx.translate(b.x, b.y);
+      ctx.rotate(heading);
+      ctx.globalAlpha = a * 0.88;
+      ctx.fillStyle = '#191410';
+      // 墨鸦躯干与扇尾
       ctx.beginPath();
-      ctx.moveTo(b.x - 8, b.y + flap);
-      ctx.quadraticCurveTo(b.x - 3, b.y - 4, b.x, b.y);
-      ctx.quadraticCurveTo(b.x + 3, b.y - 4, b.x + 8, b.y + flap);
-      ctx.stroke();
+      ctx.ellipse(0.6, 0, 4.4, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -1.0); ctx.lineTo(-6.4, -2.1); ctx.lineTo(-5.8, 0); ctx.lineTo(-6.4, 2.1); ctx.lineTo(-3.2, 1.0);
+      ctx.closePath();
+      ctx.fill();
+      // 两侧泼墨振翅双翼（沿飞行方向垂直展开并向后掠弧）
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(1.8, side * 0.9);
+        ctx.quadraticCurveTo(-0.4 - flap * 1.6, side * reach * 0.54, sweep, side * reach);
+        ctx.quadraticCurveTo(-2.4 - flap * 1.1, side * reach * 0.44, -2.2, side * 1.1);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
     } else if (!silhouetteOnly) {
       // 栖息待飞的水墨孤鸦剪影
@@ -1563,7 +1611,7 @@ function traceSmoothPoly(ctx, pts) {
   ctx.closePath();
 }
 
-export function drawCaveGroundAndProps(ctx, caveRt, hero, worldFacts, timeSec, silhouetteOnly = false) {
+export function drawCaveGroundAndProps(ctx, caveRt, hero, worldFacts, timeSec, silhouetteOnly = false, cutsceneActive = false) {
   const b = caveRt.bounds;
   const pal = caveRt.palette;
   const isArchHall = caveRt.def.palette === 'temple' || caveRt.def.palette === 'granary';
@@ -1621,6 +1669,38 @@ export function drawCaveGroundAndProps(ctx, caveRt, hero, worldFacts, timeSec, s
         ctx.fill();
         ctx.stroke();
       }
+    }
+
+    if (caveRt.def.waterChannel) {
+      const wc = caveRt.def.waterChannel;
+      const chH = wc.y2 - wc.y1;
+      const cg = ctx.createLinearGradient(0, wc.y1 - 14, 0, wc.y2 + 14);
+      cg.addColorStop(0, 'rgba(20, 42, 46, 0)');
+      cg.addColorStop(0.14, 'rgba(20, 48, 52, 0.58)');
+      cg.addColorStop(0.50, 'rgba(14, 38, 44, 0.78)');
+      cg.addColorStop(0.86, 'rgba(20, 48, 52, 0.58)');
+      cg.addColorStop(1, 'rgba(20, 42, 46, 0)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(b.x1 - 16, wc.y1 - 14, (b.x2 - b.x1) + 32, chH + 28);
+      ctx.strokeStyle = 'rgba(136, 194, 198, 0.14)';
+      ctx.lineWidth = 1.1;
+      ctx.lineCap = 'round';
+      for (let s = 0; s < 14; s++) {
+        const ph = (timeSec * 0.16 + s * 0.19) % 1;
+        const sx = b.x1 + ph * (b.x2 - b.x1);
+        const sy = wc.y1 + 16 + ((s * 37) % Math.max(20, chH - 32));
+        const len = 28 + (s % 4) * 14;
+        ctx.beginPath();
+        ctx.moveTo(sx - len * 0.5, sy);
+        ctx.quadraticCurveTo(sx, sy + Math.sin(timeSec * 1.8 + s) * 2.5, sx + len * 0.5, sy);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(64, 108, 92, 0.34)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, wc.y1); ctx.lineTo(b.x2, wc.y1);
+      ctx.moveTo(b.x1, wc.y2); ctx.lineTo(b.x2, wc.y2);
+      ctx.stroke();
     }
 
     // 3/4 北侧高耸石壁 / 殿墙立面 + 垂直水墨斧劈皴纹
@@ -1800,8 +1880,70 @@ export function drawCaveGroundAndProps(ctx, caveRt, hero, worldFacts, timeSec, s
     ctx.restore();
   }
 
-  // 5. 洞内手绘水墨叙事物件（试锋古碑、青石香炉、篝火、行客、山神残像、石龛木牌、碎甲残刃、药锅、真米仓）
-  for (const pr of caveRt.def.props || []) {
+  // 4.5 地面「泼墨血苇」水墨泼洒痕迹（随时间缓缓渗纸化开，零圆形！）
+  if (caveRt.inkSplashes && caveRt.inkSplashes.length > 0) {
+    for (let i = 0; i < caveRt.inkSplashes.length; i++) {
+      drawInkSplashStain(ctx, caveRt.inkSplashes[i], silhouetteOnly);
+    }
+  }
+
+  // 4.6 暗渠浅水断笔水墨波纹（柔美断弧而非机械正椭圆）
+  if (!silhouetteOnly && caveRt.ripples && caveRt.ripples.length > 0) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < caveRt.ripples.length; i++) {
+      const rp = caveRt.ripples[i];
+      const u = Math.max(0, Math.min(1, 1 - rp.life / rp.maxLife));
+      const a = (1 - u) * (rp.bright ? 0.78 : 0.56);
+      const rx = 10 + u * (rp.maxR || 54);
+      const col = rp.color || '182, 238, 232';
+      ctx.strokeStyle = `rgba(${col}, ${a.toFixed(3)})`;
+      ctx.lineWidth = rp.bright ? 2.1 : 1.4;
+      ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rx, rx * 0.42, 0, 0.18, Math.PI * 0.86); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rx * 0.94, rx * 0.39, 0, Math.PI * 1.15, Math.PI * 1.88); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  for (const pr of (caveRt.props || caveRt.def.props || [])) {
+    if (pr.type === 'canal_brazier') {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.fillStyle = silhouetteOnly ? '#1d1814' : '#2a2420';
+      ctx.strokeStyle = silhouetteOnly ? '#14100d' : (pr.lit ? '#9e7444' : '#58524c');
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(0, 4, 21, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = silhouetteOnly ? '#181410' : '#1c1816';
+      ctx.beginPath(); ctx.ellipse(0, -1, 16, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (!silhouetteOnly) {
+        if (pr.lit) {
+          const fl = 0.84 + Math.sin(timeSec * 10.2 + pr.x * 0.13) * 0.18;
+          const wg = ctx.createRadialGradient(0, -8, 2, 0, -8, 44);
+          wg.addColorStop(0, 'rgba(255, 198, 92, 0.46)');
+          wg.addColorStop(1, 'rgba(232, 98, 38, 0)');
+          ctx.fillStyle = wg;
+          ctx.beginPath(); ctx.arc(0, -8, 44, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#e86624';
+          ctx.beginPath();
+          ctx.moveTo(-11, -2); ctx.quadraticCurveTo(0, -32 * fl, 11, -2); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#ffe496';
+          ctx.beginPath();
+          ctx.moveTo(-5.5, -2); ctx.quadraticCurveTo(0, -19 * fl, 5.5, -2); ctx.closePath(); ctx.fill();
+        } else {
+          ctx.fillStyle = 'rgba(92, 86, 82, 0.55)';
+          ctx.beginPath(); ctx.ellipse(0, -1, 10, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+          const sm = (timeSec * 0.7 + pr.x * 0.01) % 1;
+          ctx.strokeStyle = `rgba(176, 186, 192, ${((1 - sm) * 0.42).toFixed(3)})`;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(0, -4);
+          ctx.quadraticCurveTo(Math.sin(timeSec * 2.4 + pr.x) * 7, -16 - sm * 14, Math.cos(timeSec * 1.9 + pr.y) * 9, -28 - sm * 20);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      continue;
+    }
     if (pr.type === 'sleeping_mat') {
       ctx.fillStyle = silhouetteOnly ? '#2d261e' : '#65513a';
       ctx.strokeStyle = silhouetteOnly ? '#2d261e' : '#8a7052';
@@ -1996,8 +2138,46 @@ export function drawCaveGroundAndProps(ctx, caveRt, hero, worldFacts, timeSec, s
     }
   }
 
-  // 6. 最近可交互点浮现极简 E 提示
-  if (hero && !silhouetteOnly) {
+  if (caveRt.whistleRelic && !caveRt.whistleRelic.collected) {
+    const wr = caveRt.whistleRelic;
+    const wy = wr.y - (wr.z || 0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 12, 12, 0.48)';
+    ctx.beginPath(); ctx.ellipse(wr.x, wr.y + 3, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    if (!silhouetteOnly && wr.landed) {
+      const pulse = 0.72 + 0.28 * Math.sin(timeSec * 4.2);
+      const wg = ctx.createRadialGradient(wr.x, wy, 2, wr.x, wy, 30);
+      wg.addColorStop(0, `rgba(196, 246, 232, ${(0.34 * pulse).toFixed(3)})`);
+      wg.addColorStop(0.6, `rgba(196, 56, 44, ${(0.16 * pulse).toFixed(3)})`);
+      wg.addColorStop(1, 'rgba(196, 56, 44, 0)');
+      ctx.fillStyle = wg;
+      ctx.beginPath(); ctx.arc(wr.x, wy, 30, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.translate(wr.x, wy);
+    ctx.rotate(wr.rot || -0.32);
+    ctx.fillStyle = silhouetteOnly ? '#1b140f' : '#6ca486';
+    ctx.strokeStyle = '#1b140f';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.roundRect(-12, -3.2, 24, 6.4, 2.5); ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.fillStyle = '#cbe8d4';
+      ctx.fillRect(-2, -3.0, 2.5, 6.0);
+      ctx.fillStyle = '#1b140f';
+      ctx.beginPath(); ctx.arc(5, 0, 1.5, 0, Math.PI * 2); ctx.fill();
+      const sw = Math.sin(timeSec * 4.5) * 3.2;
+      ctx.strokeStyle = '#c83024';
+      ctx.lineWidth = 2.1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.quadraticCurveTo(-19, 3 + sw, -25, 6 + sw * 1.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 6. 最近可交互点浮现极简 E 提示（过场动画期间自动隐去！）
+  if (hero && !silhouetteOnly && !cutsceneActive) {
     const near = getNearestCaveInteractable(caveRt, hero, worldFacts);
     if (near) {
       ctx.save();
@@ -2025,7 +2205,10 @@ let caveLightCtx = null;
 
 export function drawCaveLightingOverlay(ctx, caveRt, hero, worldFacts, camX, camY, effZoom, viewW, viewH, timeSec, silhouetteOnly = false) {
   if (silhouetteOnly || !caveRt) return;
-  const dark = caveRt.def.darkness ?? 0.60;
+  const braziers = (caveRt.props || []).filter((pr) => pr.type === 'canal_brazier');
+  const snuffedCount = braziers.filter((pr) => !pr.lit).length;
+  const baseDark = caveRt.def.darkness ?? 0.60;
+  const dark = Math.min(0.88, baseDark + snuffedCount * 0.055);
   if (dark <= 0.02) return;
 
   if (!caveLightCanvas) {
@@ -2053,9 +2236,11 @@ export function drawCaveLightingOverlay(ctx, caveRt, hero, worldFacts, camX, cam
   const scaleR = effZoom * (lw / viewW);
 
   lctx.globalCompositeOperation = 'destination-out';
-  if (hero) {
+  const hasShadowSense = Boolean(hero && hero.skills && hero.skills.shadowSense);
+  if (hero && Number.isFinite(hero.x) && Number.isFinite(hero.y) && Number.isFinite(scaleR) && scaleR > 0.01) {
     const hp = toLightPt(hero.x, hero.y - 32);
-    const hr = 148 * scaleR;
+    const hr = (hasShadowSense ? 295 : 148) * scaleR;
+    if (Number.isFinite(hp.x) && Number.isFinite(hp.y) && hr > 1) {
     const hg = lctx.createRadialGradient(hp.x, hp.y, hr * 0.14, hp.x, hp.y, hr);
     hg.addColorStop(0, 'rgba(0,0,0,0.92)');
     hg.addColorStop(0.65, 'rgba(0,0,0,0.48)');
@@ -2064,6 +2249,7 @@ export function drawCaveLightingOverlay(ctx, caveRt, hero, worldFacts, camX, cam
     lctx.beginPath();
     lctx.arc(hp.x, hp.y, hr, 0, Math.PI * 2);
     lctx.fill();
+    }
   }
 
   for (const lt of caveRt.def.lights || []) {
@@ -2071,6 +2257,7 @@ export function drawCaveLightingOverlay(ctx, caveRt, hero, worldFacts, camX, cam
     const fl = 1 + Math.sin(timeSec * 7.4 + lt.x * 0.05) * (lt.flicker || 0.06);
     const lp = toLightPt(lt.x, lt.y);
     const lr = (lt.r || 180) * fl * scaleR;
+    if (!Number.isFinite(lp.x) || !Number.isFinite(lp.y) || !Number.isFinite(lr) || lr <= 1) continue;
     const lg = lctx.createRadialGradient(lp.x, lp.y, lr * 0.12, lp.x, lp.y, lr);
     lg.addColorStop(0, 'rgba(0,0,0,0.98)');
     lg.addColorStop(0.62, 'rgba(0,0,0,0.52)');
@@ -2080,10 +2267,146 @@ export function drawCaveLightingOverlay(ctx, caveRt, hero, worldFacts, camX, cam
     lctx.arc(lp.x, lp.y, lr, 0, Math.PI * 2);
     lctx.fill();
   }
+  for (let i = 0; i < braziers.length; i++) {
+    const br = braziers[i];
+    if (!br.lit) continue;
+    const fl = 1 + Math.sin(timeSec * 8.4 + br.x * 0.07) * 0.08;
+    const bp = toLightPt(br.x, br.y - 12);
+    const brR = (br.lightR || 228) * fl * scaleR;
+    if (!Number.isFinite(bp.x) || !Number.isFinite(bp.y) || !Number.isFinite(brR) || brR <= 1) continue;
+    const bg = lctx.createRadialGradient(bp.x, bp.y, brR * 0.14, bp.x, bp.y, brR);
+    bg.addColorStop(0, 'rgba(0,0,0,0.99)');
+    bg.addColorStop(0.64, 'rgba(0,0,0,0.58)');
+    bg.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.fillStyle = bg;
+    lctx.beginPath();
+    lctx.arc(bp.x, bp.y, brR, 0, Math.PI * 2);
+    lctx.fill();
+  }
+  if (caveRt.whistleRelic && !caveRt.whistleRelic.collected) {
+    const wp = toLightPt(caveRt.whistleRelic.x, caveRt.whistleRelic.y);
+    const wrR = 86 * scaleR;
+    const wg = lctx.createRadialGradient(wp.x, wp.y, 4, wp.x, wp.y, wrR);
+    wg.addColorStop(0, 'rgba(0,0,0,0.88)');
+    wg.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.fillStyle = wg;
+    lctx.beginPath(); lctx.arc(wp.x, wp.y, wrR, 0, Math.PI * 2); lctx.fill();
+  }
   lctx.restore();
 
   ctx.save();
   ctx.drawImage(caveLightCanvas, 0, 0, viewW, viewH);
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < braziers.length; i++) {
+    const br = braziers[i];
+    if (!br.lit) continue;
+    const fl = 1 + Math.sin(timeSec * 8.4 + br.x * 0.07) * 0.08;
+    const sx = (br.x - camX) * effZoom + viewW * 0.5;
+    const sy = (br.y - 12 - camY) * effZoom + viewH * 0.5;
+    const sr = (br.lightR || 228) * 0.68 * fl * effZoom;
+    if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(sr) || sr <= 2.5) continue;
+    const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, sr);
+    g.addColorStop(0, 'rgba(255, 168, 72, 0.28)');
+    g.addColorStop(1, 'rgba(232, 92, 36, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // 穿透黑暗层的写意水墨断笔水纹（赤苇遁影时的听声线索，告别机械圆圈！）
+  if (caveRt.ripples && caveRt.ripples.length > 0) {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < caveRt.ripples.length; i++) {
+      const rp = caveRt.ripples[i];
+      if (!rp.bright) continue;
+      const u = Math.max(0, Math.min(1, 1 - rp.life / rp.maxLife));
+      const a = (1 - u) * 0.74;
+      const sx = (rp.x - camX) * effZoom + viewW * 0.5;
+      const sy = (rp.y - camY) * effZoom + viewH * 0.5;
+      const rx = (12 + u * (rp.maxR || 56)) * effZoom;
+      ctx.strokeStyle = `rgba(182, 246, 236, ${a.toFixed(3)})`;
+      ctx.lineWidth = 2.0 * (1 - u * 0.4);
+      ctx.beginPath(); ctx.ellipse(sx, sy, rx, rx * 0.42, 0, 0.16, Math.PI * 0.88); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(sx, sy, rx * 0.92, rx * 0.38, 0, Math.PI * 1.14, Math.PI * 1.86); ctx.stroke();
+      ctx.strokeStyle = `rgba(218, 62, 50, ${(a * 0.45).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(sx, sy, rx * 0.56, rx * 0.24, 0, 0.4, Math.PI * 1.35); ctx.stroke();
+    }
+  }
+  // 无灯竹哨水墨声韵扩散（多段断续飞白弧 + 柔雾光晕 + 随风飘散灵尘 + 四隅书法角印，彻底告别雷达大圆圈！）
+  if (caveRt.sonarPulses && caveRt.sonarPulses.length > 0) {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < caveRt.sonarPulses.length; i++) {
+      const sp = caveRt.sonarPulses[i];
+      const u = Math.max(0, Math.min(1, 1 - sp.life / sp.maxLife));
+      const curR = (26 + u * (sp.maxR || 680)) * effZoom;
+      const sx = (sp.x - camX) * effZoom + viewW * 0.5;
+      const sy = (sp.y - camY) * effZoom + viewH * 0.5;
+      const a = Math.sin(u * Math.PI) * 0.76;
+
+      for (let seg = 0; seg < 6; seg++) {
+        const baseA = seg * (Math.PI / 3) + u * 0.55 + i * 0.4;
+        const arcSpan = 0.42 + (seg % 2) * 0.22;
+        const rMul = 0.95 + (seg % 3) * 0.04;
+        ctx.strokeStyle = `rgba(116, 224, 206, ${(a * 0.32).toFixed(3)})`;
+        ctx.lineWidth = 9.5 - u * 5.0;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, curR * rMul, curR * 0.60 * rMul, 0, baseA, baseA + arcSpan);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(218, 254, 246, ${(a * 0.82).toFixed(3)})`;
+        ctx.lineWidth = 2.2 - u * 1.0;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, curR * rMul, curR * 0.60 * rMul, 0, baseA + 0.05, baseA + arcSpan - 0.04);
+        ctx.stroke();
+        const tx = sx + Math.cos(baseA + arcSpan) * curR * rMul;
+        const ty = sy + Math.sin(baseA + arcSpan) * curR * 0.60 * rMul;
+        ctx.fillStyle = `rgba(226, 255, 248, ${(a * 0.72).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(tx, ty, 2.0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      const worldR = 26 + u * (sp.maxR || 680);
+      for (const pr of (caveRt.props || [])) {
+        if (pr.type !== 'mural' && pr.type !== 'canal_brazier') continue;
+        const dp = Math.hypot(pr.x - sp.x, pr.y - sp.y);
+        if (Math.abs(dp - worldR) < 145) {
+          const pa = (1 - Math.abs(dp - worldR) / 145) * 0.88 * (1 - u * 0.42);
+          const px = (pr.x - camX) * effZoom + viewW * 0.5;
+          const py = (pr.y - camY) * effZoom + viewH * 0.5;
+          const hw = 26 * effZoom;
+          const hh = 15 * effZoom;
+          const cg = ctx.createRadialGradient(px, py, 2, px, py, hw * 1.35);
+          cg.addColorStop(0, `rgba(176, 250, 232, ${(pa * 0.36).toFixed(3)})`);
+          cg.addColorStop(1, 'rgba(116, 224, 206, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath(); ctx.arc(px, py, hw * 1.35, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = `rgba(216, 254, 244, ${pa.toFixed(3)})`;
+          ctx.lineWidth = 1.6;
+          for (const [sx1, sy1] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            ctx.beginPath();
+            ctx.moveTo(px + sx1 * hw, py + sy1 * (hh - 6 * effZoom));
+            ctx.lineTo(px + sx1 * hw, py + sy1 * hh);
+            ctx.lineTo(px + sx1 * (hw - 8 * effZoom), py + sy1 * hh);
+            ctx.stroke();
+          }
+        }
+      }
+      for (const en of (caveRt.enemies || [])) {
+        if (!en || en.animState === 'dead') continue;
+        const de = Math.hypot(en.x - sp.x, en.y - sp.y);
+        if (Math.abs(de - worldR) < 145) {
+          const ea = (1 - Math.abs(de - worldR) / 145) * 0.92;
+          const ex = (en.x - camX) * effZoom + viewW * 0.5;
+          const ey = (en.y - 26 - camY) * effZoom + viewH * 0.5;
+          const eg = ctx.createRadialGradient(ex, ey, 2, ex, ey, 36 * effZoom);
+          eg.addColorStop(0, `rgba(255, 118, 86, ${(ea * 0.42).toFixed(3)})`);
+          eg.addColorStop(1, 'rgba(218, 48, 36, 0)');
+          ctx.fillStyle = eg;
+          ctx.beginPath(); ctx.arc(ex, ey, 36 * effZoom, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
   ctx.globalCompositeOperation = 'lighter';
   for (const lt of caveRt.def.lights || []) {
     if (lt.requiresFact && (!worldFacts || !worldFacts.has(lt.requiresFact))) continue;
@@ -2091,6 +2414,7 @@ export function drawCaveLightingOverlay(ctx, caveRt, hero, worldFacts, camX, cam
     const sx = (lt.x - camX) * effZoom + viewW * 0.5;
     const sy = (lt.y - camY) * effZoom + viewH * 0.5;
     const sr = (lt.r || 180) * 0.72 * fl * effZoom;
+    if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(sr) || sr <= 2.5) continue;
     const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, sr);
     g.addColorStop(0, lt.color || 'rgba(255, 178, 86, 0.25)');
     g.addColorStop(1, 'rgba(255, 178, 86, 0)');
@@ -2100,4 +2424,12 @@ export function drawCaveLightingOverlay(ctx, caveRt, hero, worldFacts, camX, cam
     ctx.fill();
   }
   ctx.restore();
+}
+
+/** 绘制暗渠内翻涌的「踏水墨浪」水墨弧波 */
+export function drawCaveInkWaves(ctx, caveRt, silhouetteOnly = false) {
+  if (!caveRt || !caveRt.inkWaves || !caveRt.inkWaves.length) return;
+  for (let i = 0; i < caveRt.inkWaves.length; i++) {
+    drawInkReedWave(ctx, caveRt.inkWaves[i], silhouetteOnly);
+  }
 }

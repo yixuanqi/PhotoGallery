@@ -1,6 +1,8 @@
 // 《赤沙悬墨》主装配入口（模块化瘦身版：仅负责核心上下文创建、子系统挂载与启动）
 import { createBrushBank } from './render/brushEngine.js';
 import { createGamepadBridge, loadGameSettings, saveGameSettings } from './core/gameSettings.js';
+import { createCrashLogger } from './core/crashLogger.js';
+import { installTestBridge } from './core/testBridge.js';
 import { createDuelAudio } from './audio/duelAudio.js';
 import { createWorldFacts } from './narrative/worldFacts.js';
 import { createHeroBuildState } from './combat/heroBuild.js';
@@ -16,11 +18,15 @@ import { installStoryDirector } from './narrative/storyDirector.js';
 import { installVfxSystem } from './render/vfxSystem.js';
 import { installProgressionFlow } from './runtime/progressionFlow.js';
 import { installHudAndModals } from './render/hudAndModals.js';
+import { createCompendiumController } from './render/compendiumOverlay.js';
+import { createMapFogState } from './world/mapFogSystem.js';
 import { installCombatResolver } from './runtime/combatResolver.js';
 import { installSessionController } from './runtime/sessionController.js';
+import { installAbilityInheritance } from './runtime/abilityInheritance.js';
 import { installFrameLoop } from './runtime/frameLoop.js';
 
 function boot() {
+  const crashLogger = createCrashLogger();
   const canvas = document.getElementById('stage-canvas');
   const ctx = canvas.getContext('2d');
   const bank = createBrushBank();
@@ -34,8 +40,10 @@ function boot() {
   const ctrlDashEl = document.getElementById('ctrl-dash');
   const ctrlAttackEl = document.getElementById('ctrl-attack');
   const ctrlIaidoEl = document.getElementById('ctrl-iaido');
+  const ctrlBlinkEl = document.getElementById('ctrl-blink');
 
   const app = {
+    crashLogger,
     canvas,
     ctx,
     bank,
@@ -64,6 +72,8 @@ function boot() {
     hero: null,
     enemies: [],
     boss: null,
+    lockedTarget: null,
+    scenicRest: { active: false, vista: null, blend: 0, elapsed: 0 },
     raiderSoldier: null,
     spearSoldier: null,
     archerSoldier: null,
@@ -77,11 +87,13 @@ function boot() {
     globalStoryFlags: null,
     worldFacts: createWorldFacts(),
     heroBuild: createHeroBuildState(),
+    mapFog: createMapFogState(),
 
     worldState: {
       currentRegion: 'plateau',
       visitedRegions: new Set(['plateau']),
       litCampfires: new Set([DEFAULT_CAMPFIRE_ID]),
+      discoveredCompendium: new Set(['foe_hero']),
       bossStates: createInitialBossStates(),
       overlookState: null,
       regionCache: {},
@@ -96,18 +108,22 @@ function boot() {
       deathModalTimer: 0,
       endingModalTimer: 0,
       pendingEnding: null,
+      bridgeAnimProgress: 1,
+      ironGateAnimProgress: 1,
     },
     continent: createContinentWorld({ styleId: 'C' }),
     enemiesById: new Map(),
 
     saveToastTimer: 0,
     modalState: null,
+    compendium: createCompendiumController(),
     sessionDetachedFromSave: false,
     regionBannerCd: 0,
 
     held: { up: false, down: false, left: false, right: false, shift: false, crouch: false, draw: false, attack: false, guard: false },
     gpCrouchToggled: false,
     pendingDash: false,
+    pendingShadowBlink: false,
     pendingJump: false,
     pendingAttackPressed: false,
     pendingAttackReleased: false,
@@ -117,6 +133,8 @@ function boot() {
     pendingThrow: false,
     pendingCycleWeapon: false,
     pendingSelectWeaponId: null,
+    pendingLockToggle: false,
+    pendingLockCycle: false,
     pebbleCd: 0,
     prevInCover: false,
     ambienceTimer: 0,
@@ -126,6 +144,7 @@ function boot() {
     ctrlDashEl,
     ctrlAttackEl,
     ctrlIaidoEl,
+    ctrlBlinkEl,
   };
 
   app.applyGameSettingsToEngine = () => {
@@ -160,6 +179,7 @@ function boot() {
         : '<kbd>J</kbd> 连斩';
     }
     if (app.ctrlIaidoEl) app.ctrlIaidoEl.style.display = app.hero.abilities.iaido ? '' : 'none';
+    if (app.ctrlBlinkEl) app.ctrlBlinkEl.style.display = app.hero.abilities.shadowBlink ? '' : 'none';
   };
 
   app.isGreatPlateauUnlocked = () => (
@@ -174,7 +194,8 @@ function boot() {
       const plateauDone = app.isGreatPlateauUnlocked();
       app.hero.abilities.dash = app.worldFacts.has('ability_dash') || plateauDone;
       app.hero.abilities.heavyCharge = app.worldFacts.has('trial_heavy_cleave') || plateauDone;
-      app.hero.abilities.iaido = app.worldFacts.has('ability_iaido') || plateauDone;
+      app.hero.abilities.iaido = app.worldFacts.has('ability_iaido') || (plateauDone && !app.cutsceneDir?.active);
+      app.hero.abilities.shadowBlink = app.worldFacts.has('ability_shadow_blink') || app.worldFacts.has('boss_qinmo_defeated');
     }
     app.hero.skills.echoIaido = app.worldFacts.has('scar_echo_iaido');
     app.hero.skills.doubleBlink = app.worldFacts.has('scar_double_blink');
@@ -193,7 +214,14 @@ function boot() {
       if (app.worldFacts.has('boss_yantuo_defeated')) app.heroBuild.unlockInscription('tassel_ember');
       if (app.worldFacts.has('boss_chiwei_defeated')) app.heroBuild.unlockInscription('clasp_mist');
       if (app.worldFacts.has('scar_echo_iaido') || app.worldFacts.has('unlock_clasp_iaido')) app.heroBuild.unlockInscription('clasp_iaido');
-      app.heroBuild.applyStatsToHero(app.hero);
+      if (app.continent && Array.isArray(app.continent.strongholds) && typeof app.heroBuild.syncLiberationMilestones === 'function') {
+        const clearedCnt = app.continent.strongholds.filter(
+          (s) => s.aftermath?.clearFact && app.worldFacts.has(s.aftermath.clearFact),
+        ).length;
+        app.heroBuild.syncLiberationMilestones(clearedCnt, app.hero);
+      } else {
+        app.heroBuild.applyStatsToHero(app.hero);
+      }
     }
     app.syncControlsBar();
   };
@@ -228,9 +256,11 @@ function boot() {
   installVfxSystem(app);
   installProgressionFlow(app);
   installHudAndModals(app);
+  installAbilityInheritance(app);
   installCombatResolver(app);
   installSessionController(app);
   installFrameLoop(app);
+  installTestBridge(app);
 
   // 初始化 32,000 × 19,000 丹霞孤台世界并展开商业水墨标题封面（v4 存档自动迁移归档 v3 旧卷）
   const bootMem = loadOrMigrateSaveV4();
@@ -244,6 +274,28 @@ function boot() {
     app.showSaveToast('存记版本不受支持，可启新程', 3.2);
   } else if (bootMem.status === 'unavailable') {
     app.showSaveToast('浏览器未开放本地存记，本局照常游玩', 3.0);
+  }
+
+  crashLogger.setTelemetryProvider(() => ({
+    region: app.worldState ? app.worldState.currentRegion : 'unknown',
+    inCave: Boolean(app.worldState && app.worldState.activeCave),
+    heroPos: app.hero ? [Math.round(app.hero.x), Math.round(app.hero.y), Number((app.hero.terrainZ || 0).toFixed(2))] : null,
+    fps: Math.round(app.fpsSmooth || 0),
+    activeEnemies: app.enemies ? app.enemies.length : 0,
+    mem: app.continent && app.continent.getMemoryStats ? app.continent.getMemoryStats() : null,
+  }));
+  crashLogger.installGlobalHandlers(() => {
+    if (app.continent && app.continent.disposeResources) {
+      app.continent.disposeResources();
+    }
+  }, {
+    shouldConfirmClose: () => Boolean(app.ui && !app.ui.onTitleScreen && !app.autotestMode),
+  });
+  crashLogger.recordHeartbeat();
+  if (crashLogger.getSummary().detectedPreviousHardCrash) {
+    setTimeout(() => {
+      app.showSaveToast?.('检测到上次游玩异常闪退 · 按 Esc 暂停可一键导出诊断日志', 4.8);
+    }, 900);
   }
 
   app.startLoop();

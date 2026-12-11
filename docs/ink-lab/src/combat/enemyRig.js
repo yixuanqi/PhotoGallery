@@ -170,6 +170,120 @@ const ARCHETYPE_PROFILES = {
     guardChance: 0.12,
     armorType: 'cloth',
   },
+  dart_stalker: {
+    scale: 0.82,
+    shoulderScale: 0.84,
+    hipScale: 0.86,
+    bladeLen: 68,
+    hiltLen: 14,
+    gripMode: 'one_handed',
+    weaponType: 'blowpipe',
+    gaitKeys: RAIDER_GAIT,
+    gaitRate: 11.2,
+    patrolSpeed: 68,
+    maxSpeed: 218,
+    preferredDist: 335,
+    retreatDist: 165,
+    hurtMove: 'ds_hurt',
+    counterMove: 'ds_bamboo_jab',
+    guardChance: 0.03,
+    armorType: 'cloth',
+  },
+  vine_hunter: {
+    scale: 1.02,
+    shoulderScale: 0.90,
+    hipScale: 0.88,
+    bladeLen: 56,
+    hiltLen: 16,
+    gripMode: 'one_handed',
+    weaponType: 'twin_vine_blades',
+    gaitKeys: RAIDER_GAIT,
+    gaitRate: 12.0,
+    patrolSpeed: 84,
+    maxSpeed: 268,
+    preferredDist: 148,
+    retreatDist: 86,
+    hurtMove: 'vg_hurt',
+    counterMove: 'vh_curved_combo',
+    guardChance: 0.12,
+    armorType: 'cloth',
+  },
+  moss_brute: {
+    scale: 1.38,
+    shoulderScale: 1.52,
+    hipScale: 1.34,
+    bladeLen: 92,
+    hiltLen: 26,
+    gripMode: 'two_handed',
+    weaponType: 'moss_axe',
+    gaitKeys: GENERAL_GAIT,
+    gaitRate: 5.4,
+    patrolSpeed: 50,
+    maxSpeed: 162,
+    preferredDist: 156,
+    retreatDist: 96,
+    hurtMove: 'mb_hurt',
+    counterMove: 'mb_moss_sweep',
+    guardChance: 0.08,
+    armorType: 'heavy',
+  },
+  mire_toad: {
+    scale: 1.44,
+    shoulderScale: 1.40,
+    hipScale: 1.40,
+    bladeLen: 46,
+    hiltLen: 10,
+    gripMode: 'one_handed',
+    weaponType: 'none',
+    gaitKeys: RAIDER_GAIT,
+    gaitRate: 6.8,
+    patrolSpeed: 54,
+    maxSpeed: 192,
+    preferredDist: 185,
+    retreatDist: 92,
+    hurtMove: 'mt_hurt',
+    counterMove: 'mt_tongue_lash',
+    guardChance: 0.0,
+    armorType: 'cloth',
+  },
+  vineguard: {
+    scale: 1.00,
+    shoulderScale: 0.96,
+    hipScale: 0.92,
+    bladeLen: 56,
+    hiltLen: 16,
+    gripMode: 'one_handed',
+    weaponType: 'vine_blade',
+    gaitKeys: RAIDER_GAIT,
+    gaitRate: 10.6,
+    patrolSpeed: 76,
+    maxSpeed: 232,
+    preferredDist: 146,
+    retreatDist: 88,
+    hurtMove: 'vg_hurt',
+    counterMove: 'vg_curved_slash',
+    guardChance: 0.10,
+    armorType: 'cloth',
+  },
+  liuqinglan: {
+    scale: 1.05,
+    shoulderScale: 0.88,
+    hipScale: 0.88,
+    bladeLen: 54,
+    hiltLen: 16,
+    gripMode: 'one_handed',
+    weaponType: 'jade_fan',
+    gaitKeys: RAIDER_GAIT,
+    gaitRate: 11.4,
+    patrolSpeed: 82,
+    maxSpeed: 278,
+    preferredDist: 158,
+    retreatDist: 96,
+    hurtMove: 'lql_hurt',
+    counterMove: 'lql_fan_flurry',
+    guardChance: 0.14,
+    armorType: 'cloth',
+  },
   monolith: {
     scale: 1.18,
     shoulderScale: 1.24,
@@ -190,10 +304,10 @@ const ARCHETYPE_PROFILES = {
     armorType: 'heavy',
   },
   shen: {
-    scale: 1.04,
-    shoulderScale: 0.94,
-    hipScale: 0.92,
-    bladeLen: 74,
+    scale: 1.12,
+    shoulderScale: 1.00,
+    hipScale: 0.96,
+    bladeLen: 80,
     hiltLen: 22,
     gripMode: 'one_handed',
     weaponType: 'broken_sword',
@@ -419,10 +533,12 @@ function makeEnemyChain(x, y, count, segLen) {
 
 function stepEnemyChain(chain, pinX, pinY, groundY, windX, windY, dt, { gravity = 520, damping = 0.91, stiffness = 5, phaseShift = 0 } = {}) {
   const { nodes, segLen } = chain;
-  const dtSq = dt * dt;
+  const effDt = Math.min(0.033, Math.max(0, dt || 0));
+  const dtSq = effDt * effDt;
   const nowSec = performance.now() * 0.001;
-  // 传送/跨区唤醒防衣摆拉丝保护：若挂点瞬移 > 160 px，立即重置整条布链至新坐标
-  if (Math.hypot(pinX - nodes[0].x, pinY - nodes[0].y) > 160) {
+  // 传送/瞬步/跨区唤醒防拉丝硬保护：挂点瞬移 > 95 px 或任一节点越界/NaN，立即重置整条布链！
+  const pinJump = !Number.isFinite(nodes[0].x) || !Number.isFinite(nodes[0].y) || Math.hypot(pinX - nodes[0].x, pinY - nodes[0].y) > 95;
+  if (pinJump) {
     for (let i = 0; i < nodes.length; i++) {
       const nx = pinX - i * segLen * 0.22;
       const ny = Math.min(groundY - 3, pinY + i * segLen * 0.88);
@@ -438,10 +554,17 @@ function stepEnemyChain(chain, pinX, pinY, groundY, windX, windY, dt, { gravity 
   nodes[0].ox = pinX;
   nodes[0].oy = pinY;
 
+  const maxStepVel = segLen * 1.35;
   for (let i = 1; i < nodes.length; i++) {
     const p = nodes[i];
-    const vx = (p.x - p.ox) * damping;
-    const vy = (p.y - p.oy) * damping;
+    let vx = (p.x - p.ox) * damping;
+    let vy = (p.y - p.oy) * damping;
+    const vLen = Math.hypot(vx, vy);
+    if (vLen > maxStepVel) {
+      const s = maxStepVel / vLen;
+      vx *= s;
+      vy *= s;
+    }
     p.ox = p.x;
     p.oy = p.y;
     const flutter = Math.sin(nowSec * 6.2 + i * 1.1 + phaseShift) * (30 + i * 14);
@@ -470,6 +593,26 @@ function stepEnemyChain(chain, pinX, pinY, groundY, windX, windY, dt, { gravity 
       }
       if (b.y > groundY - 3) b.y = groundY - 3;
     }
+  }
+
+  // 终极防拉丝 FK 正向逐节硬锁：无论何种瞬步/卡顿，任何单节绝不超出 1.04 * segLen，绝不穿破地面！
+  nodes[0].x = pinX;
+  nodes[0].y = pinY;
+  const maxSeg = segLen * 1.04;
+  for (let i = 1; i < nodes.length; i++) {
+    const a = nodes[i - 1];
+    const b = nodes[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d = Math.hypot(dx, dy);
+    if (!Number.isFinite(d) || d > maxSeg) {
+      const ang = Number.isFinite(d) && d > 0.001 ? Math.atan2(dy, dx) : Math.PI * 0.5;
+      b.x = a.x + Math.cos(ang) * segLen;
+      b.y = a.y + Math.sin(ang) * segLen;
+      b.ox = b.x;
+      b.oy = b.y;
+    }
+    if (b.y > groundY - 3) b.y = groundY - 3;
   }
 }
 
@@ -539,24 +682,41 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
     scale: sc,
     bladeLen: prof.bladeLen,
     hiltLen: prof.hiltLen,
-    isBoss: archetype === 'general' || archetype === 'chiwei' || archetype === 'shen' || archetype === 'yantuo' || archetype === 'xiewujiu',
+    isBoss: archetype === 'general' || archetype === 'chiwei' || archetype === 'shen' || archetype === 'yantuo' || archetype === 'xiewujiu' || archetype === 'liuqinglan',
     lanternIntact: archetype === 'hookman',
     lanternHits: 0,
     blindTimer: 0,
     steleIntact: archetype === 'monolith',
     steleHp: archetype === 'monolith' ? 2 : 0,
+    sporeSacIntact: archetype === 'moss_brute',
+    sporeSacHp: archetype === 'moss_brute' ? 2 : 0,
     shieldIntact: archetype === 'shieldman' || archetype === 'yantuo',
-    shieldHp: archetype === 'yantuo' ? 3 : archetype === 'shieldman' ? 2 : 0,
+    shieldHp: archetype === 'yantuo' ? 4 : archetype === 'shieldman' ? 2 : 0,
     berserkMode: false,
     inShadowStealth: false,
     shadowTimer: 0,
     stealthAlpha: 1.0,
     snuffCd: 3.6,
     waterRippleCd: 0,
-    hp: archetype === 'xiewujiu' ? 340 : archetype === 'general' ? 240 : archetype === 'yantuo' ? 280 : archetype === 'shen' ? 250 : archetype === 'chiwei' ? 225 : archetype === 'monolith' ? 148 : archetype === 'shieldman' ? 132 : archetype === 'spearman' ? 115 : archetype === 'hookman' ? 108 : archetype === 'bomber' ? 82 : archetype === 'archer' ? 74 : 88,
-    maxHp: archetype === 'xiewujiu' ? 340 : archetype === 'general' ? 240 : archetype === 'yantuo' ? 280 : archetype === 'shen' ? 250 : archetype === 'chiwei' ? 225 : archetype === 'monolith' ? 148 : archetype === 'shieldman' ? 132 : archetype === 'spearman' ? 115 : archetype === 'hookman' ? 108 : archetype === 'bomber' ? 82 : archetype === 'archer' ? 74 : 88,
+    _leashRetreatCd: 0,
+    _squadCallCd: 0,
+    hp: archetype === 'xiewujiu' ? 920 : archetype === 'yantuo' ? 720 : archetype === 'shen' ? 680 : archetype === 'liuqinglan' ? 620 : archetype === 'general' ? 560 : archetype === 'chiwei' ? 480 : archetype === 'moss_brute' ? 156 : archetype === 'monolith' ? 148 : archetype === 'shieldman' ? 132 : archetype === 'mire_toad' ? 124 : archetype === 'vine_hunter' ? 116 : archetype === 'spearman' ? 115 : archetype === 'vineguard' ? 112 : archetype === 'hookman' ? 108 : archetype === 'bomber' ? 82 : archetype === 'dart_stalker' ? 76 : archetype === 'archer' ? 74 : 88,
+    maxHp: archetype === 'xiewujiu' ? 920 : archetype === 'yantuo' ? 720 : archetype === 'shen' ? 680 : archetype === 'liuqinglan' ? 620 : archetype === 'general' ? 560 : archetype === 'chiwei' ? 480 : archetype === 'moss_brute' ? 156 : archetype === 'monolith' ? 148 : archetype === 'shieldman' ? 132 : archetype === 'mire_toad' ? 124 : archetype === 'vine_hunter' ? 116 : archetype === 'spearman' ? 115 : archetype === 'vineguard' ? 112 : archetype === 'hookman' ? 108 : archetype === 'bomber' ? 82 : archetype === 'dart_stalker' ? 76 : archetype === 'archer' ? 74 : 88,
+    flameBladeTimer: 0,
+    phaseInvulnTimer: 0,
+    staggerHitCount: 0,
+    scorchedAuraProgress: 0,
+    scorchTickTimer: 0,
+    scorchRegenFxTimer: 0,
+    scorchChillTimer: 0,
+    flameSummonCd: 0,
+    flameMinionWaveCount: 0,
+    isFlameMinion: false,
+    summonerId: null,
+    iaidoTraces: [],
+    reedPetals: [],
     posture: 0,
-    maxPosture: archetype === 'xiewujiu' ? 132 : archetype === 'general' ? 100 : archetype === 'yantuo' ? 120 : archetype === 'shen' ? 108 : archetype === 'chiwei' ? 96 : archetype === 'monolith' ? 84 : archetype === 'shieldman' ? 78 : archetype === 'spearman' ? 72 : archetype === 'hookman' ? 64 : archetype === 'bomber' ? 50 : archetype === 'archer' ? 46 : 56,
+    maxPosture: archetype === 'xiewujiu' ? 220 : archetype === 'yantuo' ? 195 : archetype === 'shen' ? 185 : archetype === 'liuqinglan' ? 170 : archetype === 'general' ? 160 : archetype === 'chiwei' ? 145 : archetype === 'moss_brute' ? 90 : archetype === 'monolith' ? 84 : archetype === 'shieldman' ? 78 : archetype === 'mire_toad' ? 74 : archetype === 'spearman' ? 72 : archetype === 'vine_hunter' ? 70 : archetype === 'vineguard' ? 68 : archetype === 'hookman' ? 64 : archetype === 'bomber' ? 50 : archetype === 'dart_stalker' ? 46 : archetype === 'archer' ? 46 : 56,
     postureRegenDelay: 0,
     animState: 'stalk',   // stalk | guard | attack | hurt | staggered | dead
     animTime: Math.random() * 6.0,
@@ -635,6 +795,10 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
     plume:   makeEnemyChain(x, y - 132 * sc, archetype === 'general' ? 6 : 5, (archetype === 'general' ? 10.2 : 9.0) * sc),
     tassetL: makeEnemyChain(x, y - 68 * sc,  4, 10.5 * sc),
     tassetR: makeEnemyChain(x, y - 68 * sc,  4, 10.5 * sc),
+    veilRibbonL: archetype === 'chiwei' ? makeEnemyChain(x - 14 * sc, y - 114 * sc, 9, 9.6 * sc) : null,
+    veilRibbonR: archetype === 'chiwei' ? makeEnemyChain(x + 14 * sc, y - 114 * sc, 9, 9.6 * sc) : null,
+    shenHairSway: 0,
+    shenBeardSway: 0,
     weaponTassel: archetype === 'spearman' ? makeEnemyChain(x - 40, y - 80, 5, 8.2) : null,
   };
 }
@@ -689,9 +853,70 @@ export function createBomberRig(x, y, opts = {}) {
   return buildEnemyBase('bomber', x, y, { name: '火雷掷手', ...opts });
 }
 
-/** 11. 铁闸关 Boss · 镇关铁壁严拓（一阶段铁盾防线+连雷阵；碎盾或半血后弃盾燃火裂地狂战！） */
+/** 11. 铁闸关 Boss · 镇关铁壁严拓（一阶段铁盾防线+连雷阵；二阶段弃盾焚营 · 末日焦土火海 + <30% 血量召唤焦焰火卒！） */
 export function createYantuoRig(x, y, opts = {}) {
   return buildEnemyBase('yantuo', x, y, { name: '镇关铁壁 · 严拓', ...opts });
+}
+
+export function createVineguardRig(x, y, opts = {}) {
+  return buildEnemyBase('vineguard', x, y, { name: '苍藤毒卫', ...opts });
+}
+
+export function createDartStalkerRig(x, y, opts = {}) {
+  return buildEnemyBase('dart_stalker', x, y, { name: '潜蕨吹箭手', ...opts });
+}
+
+export function createVineHunterRig(x, y, opts = {}) {
+  return buildEnemyBase('vine_hunter', x, y, { name: '苍藤猎手', ...opts });
+}
+
+export function createMossBruteRig(x, y, opts = {}) {
+  return buildEnemyBase('moss_brute', x, y, { name: '菌甲重卫', ...opts });
+}
+
+export function createMireToadRig(x, y, opts = {}) {
+  return buildEnemyBase('mire_toad', x, y, { name: '泽沼巨蟾', ...opts });
+}
+
+export function createLiuqinglanRig(x, y, opts = {}) {
+  return buildEnemyBase('liuqinglan', x, y, { name: '碧渊瘴主 · 柳青岚', ...opts });
+}
+
+/** 11.5 严拓二境火海召唤物 · 赤焰火尸（<30% 血量自焦土火海站起：全身燃烧赤红、踉踉跄跄僵尸步逼近主角并蓄爆自爆！） */
+export function createFlameMinionRig(x, y, opts = {}) {
+  const rig = buildEnemyBase('raider', x, y, {
+    name: '赤焰火尸',
+    startCombat: true,
+    ...opts,
+  });
+  rig.isFlameMinion = true;
+  rig.isFlameSkull = true;
+  rig.summonerId = opts.summonerId || 'boss_yantuo';
+  rig.faction = opts.faction || 'east';
+  rig.hp = 44;
+  rig.maxHp = 44;
+  rig.maxPosture = 36;
+  rig.scale = 0.86;
+  rig.awake = true;
+  rig.alertState = 'combat';
+  rig.flameBladeTimer = 99;
+  rig.skullState = 'scurry'; // scurry | fusing | punted | exploded
+  rig.skullFuseTimer = 0;
+  rig.skullFuseMax = 0.78;
+  rig.skullScurryPhase = Math.random() * Math.PI * 2;
+  rig.skullPuntVx = 0;
+  rig.skullPuntVy = 0;
+  rig.skullPuntTimer = 0;
+  // 站立式微驼工笔火尸 joints（与真实躯干/头盔高度对齐）
+  rig.joints = {
+    ground: { x, y },
+    head: { x, y: y - 78 },
+    chest: { x, y: y - 56 },
+    pelvis: { x, y: y - 38 },
+    footNear: { x: x - 10, y },
+    footFar: { x: x + 10, y },
+  };
+  return rig;
 }
 
 /** 12. 凉州总坛终局 Boss · 玄墨大都督谢无咎（三阶段玄墨长刀+黑火雷阵+血月惊雷！） */
@@ -966,14 +1191,34 @@ export function applyReflectedArrowHit(enemy, { dmg = 48, postureDmg = 68, knock
   return { outcome: 'hit', dmg: finalDmg };
 }
 
+function getBossPhaseFloor(enemy) {
+  if (!enemy || !enemy.isBoss) return 0;
+  if (enemy.archetype === 'xiewujiu') {
+    if (!enemy.phase2) return Math.round(enemy.maxHp * 0.68);
+    if (!enemy.phase3) return Math.round(enemy.maxHp * 0.36);
+    return 0;
+  }
+  if (!enemy.phase2 && (enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen' || enemy.archetype === 'yantuo' || enemy.archetype === 'liuqinglan')) {
+    return Math.round(enemy.maxHp * 0.55);
+  }
+  return 0;
+}
+
 function checkBossPhase2(enemy, onEffect) {
-  const triggerYantuoP2 = enemy.archetype === 'yantuo' && (!enemy.shieldIntact || enemy.hp <= enemy.maxHp * 0.58);
-  const triggerXieP2 = enemy.archetype === 'xiewujiu' && enemy.hp <= enemy.maxHp * 0.66;
-  const triggerStdP2 = (enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen') && enemy.hp <= enemy.maxHp * 0.55;
+  const triggerYantuoP2 = enemy.archetype === 'yantuo' && (!enemy.shieldIntact || enemy.hp <= enemy.maxHp * 0.56);
+  const triggerXieP2 = enemy.archetype === 'xiewujiu' && enemy.hp <= enemy.maxHp * 0.68;
+  const triggerStdP2 = (enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen' || enemy.archetype === 'liuqinglan') && enemy.hp <= enemy.maxHp * 0.55;
   if (!enemy.phase2 && enemy.hp > 0 && (triggerStdP2 || triggerYantuoP2 || triggerXieP2)) {
     enemy.phase2 = true;
-    enemy.ai.attackCd = Math.min(enemy.ai.attackCd, 0.32);
-    if (enemy.archetype === 'chiwei') enemy.snuffCd = Math.min(enemy.snuffCd || 1, 0.6);
+    enemy.staggerTimer = 0;
+    enemy.staggerHitCount = 0;
+    enemy.phaseInvulnTimer = 0.85;
+    enemy.ai.hitStreak = 0;
+    enemy.ai.attackCd = Math.min(enemy.ai.attackCd, 0.24);
+    if (enemy.archetype === 'chiwei') enemy.snuffCd = Math.min(enemy.snuffCd || 1, 0.45);
+    if (enemy.archetype === 'general') {
+      enemy.flameBladeTimer = Math.max(enemy.flameBladeTimer || 0, 14.0);
+    }
     if (enemy.archetype === 'shen') enemy.bladeLen = 104;
     if (enemy.archetype === 'xiewujiu') enemy.bladeLen = 114;
     if (enemy.archetype === 'yantuo') {
@@ -981,15 +1226,19 @@ function checkBossPhase2(enemy, onEffect) {
       enemy.shieldHp = 0;
       enemy.bladeLen = 110;
     }
-    enemy.posture = Math.min(enemy.posture, Math.round(enemy.maxPosture * 0.45));
+    enemy.posture = Math.min(enemy.posture, Math.round(enemy.maxPosture * 0.25));
     startEnemyMove(enemy, 'boss_phase_roar', { onEffect: null });
     onEffect?.({ type: 'boss_phase2', x: enemy.x, y: enemy.y - 108, name: enemy.name, archetype: enemy.archetype, boss: enemy });
     return;
   }
-  if (enemy.archetype === 'xiewujiu' && enemy.phase2 && !enemy.phase3 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.34) {
+  if (enemy.archetype === 'xiewujiu' && enemy.phase2 && !enemy.phase3 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.36) {
     enemy.phase3 = true;
+    enemy.staggerTimer = 0;
+    enemy.staggerHitCount = 0;
+    enemy.phaseInvulnTimer = 0.85;
+    enemy.ai.hitStreak = 0;
     enemy.bladeLen = 122;
-    enemy.posture = Math.min(enemy.posture, Math.round(enemy.maxPosture * 0.40));
+    enemy.posture = Math.min(enemy.posture, Math.round(enemy.maxPosture * 0.22));
     startEnemyMove(enemy, 'boss_phase_roar', { onEffect: null });
     onEffect?.({ type: 'boss_phase3', x: enemy.x, y: enemy.y - 108, name: enemy.name, archetype: enemy.archetype, boss: enemy });
   }
@@ -1003,10 +1252,19 @@ export function startEnemyMove(enemy, moveId, { onEffect = null } = {}) {
   c.elapsed = 0;
   c.lungeTriggered = false;
   c.activeTriggered = false;
+  c.sheathSoundPlayed = false;
+  c.iaidoFlashTriggered = false;
+  c.inkSplashTriggered = false;
+  c.inkWaveTriggered = false;
+  c.blinkFlankTriggered = false;
   c.impactTriggered = false;
   c.glintTriggered = false;
   c.drawSoundPlayed = false;
   c.arrowFired = false;
+  c.burstFireIdx = 0;
+  c.smokeBurstFired = false;
+  c.venomLobFired = false;
+  c.windBladesFired = false;
   c.hookFired = false;
   c.waveFired = false;
   c.bombFired = false;
@@ -1036,6 +1294,41 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
   if (enemy.animState === 'dead' || enemy.yielded || (enemy.isBoss && enemy.standDown)) return { outcome: 'none' };
   // 单膝待决保护期内免疫连招误杀，确保玩家能看清并从容选择 E 结盟或 J 斩杀
   if (enemy.animState === 'mercy_kneel' && (enemy.mercyLockTimer || 0) > 0) return { outcome: 'none' };
+  // 焦焰小骷髅专属受击：脆血 1-2 刀可斩灭不伤身；重劈/拔刀打中蓄爆小骷髅直接抽飞回轰严拓！
+  if (enemy.isFlameSkull) {
+    const isPunt = Boolean(move.heavy || move.isIaido || move.guardBreak) && enemy.skullState === 'fusing';
+    if (isPunt) {
+      enemy.skullState = 'punted';
+      enemy.skullPuntTimer = 0.55;
+      enemy.hitFlash = 0.20;
+      const eAng = typeof hero.facing === 'number' ? hero.facing : (hero.faceSign === 1 ? 0 : Math.PI);
+      enemy.skullPuntVx = Math.cos(eAng) * 560;
+      enemy.skullPuntVy = Math.sin(eAng) * 420;
+      onEffect?.({ type: 'yantuo_bomb_bat', x: enemy.x, y: enemy.y - 22 });
+      return { outcome: 'hit', dmg: 12 };
+    }
+    const skDmg = Math.max(22, move.dmg || 22);
+    enemy.hp = Math.max(0, enemy.hp - skDmg);
+    enemy.hitFlash = 0.18;
+    const toHX = hero.x - enemy.x, toHY = hero.y - enemy.y, toHD = Math.hypot(toHX, toHY) || 1;
+    enemy.vx = -(toHX / toHD) * 185;
+    enemy.vy = -(toHY / toHD) * 125;
+    if (enemy.hp <= 0) {
+      enemy.skullState = 'exploded';
+      triggerDeath(enemy, { knockX: -(toHX / toHD) * 190, dmg: skDmg, isExec: false, onEffect });
+      return { outcome: 'killed', dmg: skDmg };
+    }
+    onEffect?.({ type: 'enemy_hit_light', material: 'stone', x: enemy.x, y: enemy.y - 24, faceSign: hero.faceSign, dmg: skDmg, hitstop: 0.04, shake: 5 });
+    return { outcome: 'hit', dmg: skDmg };
+  }
+
+  // Boss 转阶段霸体震场保护（防止转场动画期间被一顿乱砍跳过二境！）
+  if (enemy.isBoss && (enemy.phaseInvulnTimer || 0) > 0 && !move.isExecution) {
+    enemy.hitFlash = 0.06;
+    onEffect?.({ type: 'enemy_guard', material: enemy.profile.armorType || 'heavy', x: enemy.x, y: enemy.y - 72, faceSign: -enemy.faceSign, hitstop: 0.03, shake: 4 });
+    return { outcome: 'phase_guarded', dmg: 0 };
+  }
+
   const wasUnaware = enemy.alertState !== 'combat';
   if (wasUnaware) {
     enemy.alertState = 'combat';
@@ -1064,6 +1357,25 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
     && (!enemy.combat.activeMove || enemy.ai.guardTimer > 0)
     && enemy.ai.mode !== 'passive'
   );
+
+  // Phase E1-R2 菌甲重卫专属机制：正面厚木甲削弱轻斩，重劈/居合/绕背斩破其背负活体孢囊将当场引爆翠绿瘴雾反伤四周！
+  if (enemy.archetype === 'moss_brute' && enemy.sporeSacIntact && !move.isExecution && !move.isStealthKill) {
+    const canRupture = Boolean(!heroInFront || move.heavy || move.guardBreak || move.isIaido || hasEmberStrike);
+    if (!canRupture) {
+      enemy.posture = Math.min(enemy.maxPosture, enemy.posture + 8);
+      enemy.hp = Math.max(1, enemy.hp - Math.max(3, Math.round((move.dmg || 14) * 0.35)));
+      enemy.hitFlash = 0.09;
+      onEffect?.({ type: 'enemy_guard', material: 'stone', x: (hero.x + enemy.x) * 0.5, y: (hero.y + enemy.y) * 0.5 - 66, faceSign: -f, angle: Math.atan2(-toHY, -toHX), hitstop: 0.045, shake: 6 });
+      return { outcome: 'bark_glanced' };
+    }
+    enemy.sporeSacHp = Math.max(0, (enemy.sporeSacHp || 2) - (move.heavy || !heroInFront ? 2 : 1));
+    if (enemy.sporeSacHp <= 0) {
+      enemy.sporeSacIntact = false;
+      enemy.posture = Math.min(enemy.maxPosture, enemy.posture + 42);
+      enemy.stunTimer = Math.max(enemy.stunTimer || 0, 1.35);
+      onEffect?.({ type: 'moss_sac_rupture', x: enemy.x, y: enemy.y, r: 165, owner: enemy });
+    }
+  }
 
   // 负碑力士专属机制：持碑态正面轻斩直接弹刀无伤；需绕背、或用重劈/崩山/居合/燃锋震裂石碑（碎碑后转入狂暴徒手！）
   if (enemy.archetype === 'monolith' && enemy.steleIntact && heroInFront && !move.isExecution && !move.isStealthKill) {
@@ -1098,9 +1410,19 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
       enemy.hitFlash = 0.08;
       const midX = (hero.x + enemy.x) * 0.5;
       const midY = (hero.y + enemy.y) * 0.5 - 70;
-      onEffect?.({ type: 'enemy_guard', material: 'heavy', x: midX, y: midY, faceSign: -f, angle: Math.atan2(-toHY, -toHX), hitstop: 0.055, shake: 8 });
-      if (hero && hero.vx != null) hero.vx = (toHX / toHD) * 145;
+      onEffect?.({
+        type: enemy.archetype === 'yantuo' ? 'yantuo_shield_clang' : 'enemy_guard',
+        material: 'heavy', x: midX, y: midY, faceSign: -f, angle: Math.atan2(-toHY, -toHX), hitstop: 0.055, shake: 8,
+      });
+      if (enemy.archetype === 'yantuo' && !enemy.murmur) {
+        setEnemyMurmur(enemy, '“轻锋岂能撼动玄铁重壁！”', 1.8, { allowInCombat: true });
+      }
+      if (hero && hero.vx != null) hero.vx = (toHX / toHD) * 155;
       return { outcome: 'shield_deflected' };
+    }
+    if (enemy.archetype === 'yantuo' && enemy.combat.activeMove && enemy.combat.activeMove.isBastionBrace) {
+      enemy.combat.activeMove = null;
+      enemy.posture = Math.min(enemy.maxPosture, enemy.posture + 34);
     }
     const shieldDmg = move.isPlunge ? 2 : ((hero && hero.skills && (hero.skills.ironBreaker || hero.skills.shatterGuard) && move.heavy) ? 2 : 1);
     enemy.shieldHp = Math.max(0, (enemy.shieldHp || 2) - shieldDmg);
@@ -1111,6 +1433,60 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
       checkBossPhase2(enemy, onEffect);
     } else {
       onEffect?.({ type: 'pillar_crack', x: enemy.x + f * 20, y: enemy.y - 60, faceSign: hero.faceSign });
+    }
+  }
+
+  // 断碑剑宗 · 沈孤鸿专属博弈：「听风横剑」见切反斩 + 严惩无脑连砍 J 贪刀！
+  // - 若沈孤鸿正处「听风横剑」架势，或玩家正面连续轻砍贪到第 3 刀 -> 沈孤鸿当场架剑弹飞并瞬出「见切断风反斩」！
+  // - 解法：1) 重劈/拔刀斩正面破架势（直接打崩 +48 架势！）；2) 逐影瞬移/闪避绕背斩击；3) 精准弹反他的反斩！
+  if (enemy.archetype === 'shen' && !wasUnaware && !move.isExecution && !move.isStealthKill && enemy.animState !== 'staggered' && enemy.animState !== 'mercy_kneel' && enemy.ai.mode !== 'passive') {
+    const inCounterStance = Boolean(enemy.combat.activeMove && enemy.combat.activeMove.isCounterStance);
+    const isBreakMove = Boolean(move.heavy || move.guardBreak || move.isIaido || hasEmberStrike);
+    if (inCounterStance) {
+      if (!heroInFront || isBreakMove) {
+        // 玩家识破架势（绕背或重劈/拔刀斩强破！）-> 当场震碎横剑架势，巨额破势奖励！
+        enemy.combat.activeMove = null;
+        enemy.activeArc = null;
+        enemy.posture = Math.min(enemy.maxPosture, enemy.posture + 48);
+        enemy.shenHitChain = 0;
+        setEnemyMurmur(enemy, !heroInFront ? '“好身法……！”' : '“重锋破架，痛快！”', 2.0, { allowInCombat: true });
+        onEffect?.({ type: 'parry_perfect', x: enemy.x, y: enemy.y - 68 });
+      } else {
+        // 正面轻砍撞上听风横剑 -> 宗师见切弹刀零伤 + 瞬间滑步反斩！
+        enemy.shenHitChain = 0;
+        enemy.facing = Math.atan2(toHY, toHX);
+        enemy.depthFacing = Math.sin(enemy.facing);
+        enemy.faceSign = hero.x >= enemy.x ? 1 : -1;
+        if (hero && hero.vx != null) {
+          hero.vx = (toHX / toHD) * 185;
+          hero.vy = (toHY / toHD) * 125;
+        }
+        const midX = (hero.x + enemy.x) * 0.5;
+        const midY = (hero.y + enemy.y) * 0.5 - 66;
+        onEffect?.({ type: 'enemy_guard', material: 'heavy', x: midX, y: midY, faceSign: -f, angle: Math.atan2(-toHY, -toHX), hitstop: 0.075, shake: 10 });
+        setEnemyMurmur(enemy, '“急躁了。”', 1.8, { allowInCombat: true });
+        startEnemyMove(enemy, 'shen_riposte_flash', { onEffect });
+        return { outcome: 'counter_triggered' };
+      }
+    } else if (heroInFront && !isBreakMove) {
+      enemy.shenHitChain = (enemy.shenHitChain || 0) + 1;
+      if (enemy.shenHitChain >= 2) {
+        enemy.shenHitChain = 0;
+        enemy.facing = Math.atan2(toHY, toHX);
+        enemy.depthFacing = Math.sin(enemy.facing);
+        enemy.faceSign = hero.x >= enemy.x ? 1 : -1;
+        if (hero && hero.vx != null) {
+          hero.vx = (toHX / toHD) * 170;
+          hero.vy = (toHY / toHD) * 110;
+        }
+        const midX = (hero.x + enemy.x) * 0.5;
+        const midY = (hero.y + enemy.y) * 0.5 - 66;
+        onEffect?.({ type: 'enemy_guard', material: 'heavy', x: midX, y: midY, faceSign: -f, angle: Math.atan2(-toHY, -toHX), hitstop: 0.065, shake: 9 });
+        startEnemyMove(enemy, Math.random() < 0.55 ? 'shen_riposte_flash' : 'shen_blink_sheath', { onEffect });
+        return { outcome: 'counter_triggered' };
+      }
+    } else {
+      enemy.shenHitChain = 0;
     }
   }
 
@@ -1164,11 +1540,19 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
   const weaponDmgMul = (hero && hero.weaponDmgMult) || 1.0;
   const weaponPosMul = (hero && hero.weaponPostureMult) || 1.0;
   if (isStealth) {
-    dmg = enemy.isBoss ? (move.bossDmg || 82) : Math.max(enemy.hp, move.dmg || 96);
-    pDmg = enemy.isBoss ? (move.postureDmg || 68) : enemy.maxPosture;
+    dmg = enemy.isBoss ? Math.min(move.bossDmg || 88, Math.round(enemy.maxHp * 0.16)) : Math.max(enemy.hp, move.dmg || 96);
+    pDmg = enemy.isBoss ? Math.round(enemy.maxPosture * 0.42) : enemy.maxPosture;
+  } else if (isExec) {
+    // 对 Boss 处决：扎实 16% 最大气血爆发（不低于 72），既保留只狼忍杀爽感又杜绝 1 处决半血融化！
+    dmg = enemy.isBoss ? Math.max(move.dmg || 72, Math.round(enemy.maxHp * 0.16)) : (move.dmg || 72);
+    pDmg = 0;
   } else {
-    dmg = isExec ? move.dmg : Math.round((enemy.animState === 'staggered' ? (move.dmg || 16) * 1.45 : (move.dmg || 16)) * weaponDmgMul * ambushMult * (hasEmberStrike ? 1.18 : 1.0) * iaidoClaspMul);
-    pDmg = isExec ? 0 : Math.round((move.postureDmg || 16) * weaponPosMul * ambushMult * whetstoneMul * ironBreakMul * bastionMul * iaidoClaspMul);
+    const stagMul = enemy.animState === 'staggered' ? (enemy.isBoss ? 1.24 : 1.45) : 1.0;
+    const rawDmg = Math.round((move.dmg || 16) * stagMul * weaponDmgMul * ambushMult * (hasEmberStrike ? 1.18 : 1.0) * iaidoClaspMul);
+    // Boss 单刀护栏：非处决单次伤害封顶 11% maxHp（叠满增伤仍能稳出满额重伤与巨额破势，但不再 4 刀融化！）
+    dmg = enemy.isBoss ? Math.min(rawDmg, Math.max(38, Math.round(enemy.maxHp * 0.11))) : rawDmg;
+    const rawPos = Math.round((move.postureDmg || 16) * weaponPosMul * ambushMult * whetstoneMul * ironBreakMul * bastionMul * iaidoClaspMul);
+    pDmg = enemy.isBoss ? Math.min(rawPos, Math.round(enemy.maxPosture * 0.34)) : rawPos;
   }
   if (hero && hero.inscriptions && hero.inscriptions.fireBlade && !isExec) {
     enemy.burnTimer = Math.max(enemy.burnTimer || 0, 2.8);
@@ -1184,6 +1568,16 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
     dmg = Math.round(dmg * 1.25);
     pDmg += 36;
     onEffect?.({ type: 'ice_shatter', x: enemy.x, y: enemy.y - 24, faceSign: hero.faceSign });
+  } else if (hero && (hero.frostBladeTimer || 0) > 0 && enemy.archetype === 'yantuo' && enemy.phase2 && !isExec) {
+    // 冰火化学反制：以霜风寒刃斩中二境严拓，可短暂压制其焦土火海威能与回血 3 秒！
+    enemy.scorchChillTimer = Math.max(enemy.scorchChillTimer || 0, 3.0);
+    pDmg += 14;
+    onEffect?.({ type: 'ice_freeze', x: enemy.x, y: enemy.y - 24 });
+  } else if (hero && (hero.frostBladeTimer || 0) > 0 && (enemy.wetTimer || 0) > 0 && !isExec) {
+    // 阶段三雨雪化学：浑身淋湿的敌兵遭寒霜刃斩中，直接触发冰霜凝足！
+    enemy.frozenTimer = Math.max(enemy.frozenTimer || 0, enemy.isBoss ? 1.5 : 2.6);
+    pDmg += 16;
+    onEffect?.({ type: 'ice_freeze', x: enemy.x, y: enemy.y - 20 });
   }
 
   // 提灯钩客专属破招：重击/居合或连击两次可当场斩碎其副手提灯，瞬间失去照明并陷入失明破势！
@@ -1227,7 +1621,14 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
     return { outcome: 'mercy_kneel', dmg };
   }
 
-  enemy.hp = Math.max(0, enemy.hp - dmg);
+  const phaseFloor = getBossPhaseFloor(enemy);
+  const nextHp = Math.max(0, enemy.hp - dmg);
+  // 阶段锁血保护：跨入二境/三境当刀精确锁在阶段线，确保每场 Boss 战完整演完二/三阶段核心机制！
+  enemy.hp = (phaseFloor > 0 && enemy.hp > phaseFloor && nextHp < phaseFloor) ? phaseFloor : nextHp;
+  if (enemy.isBoss && enemy.animState === 'staggered' && !isExec) {
+    enemy.staggerHitCount = (enemy.staggerHitCount || 0) + 1;
+    enemy.staggerTimer = Math.max(0.18, (enemy.staggerTimer || 0) - 0.65);
+  }
   enemy.hitFlash = isExec ? 0.28 : 0.16;
   enemy.postureRegenDelay = 3.0;
   const hitAng = typeof hero.facing === 'number' ? hero.facing : (hero.faceSign === 1 ? 0 : Math.PI);
@@ -1271,10 +1672,14 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
     return { outcome: 'staggered', dmg };
   }
 
-  // 反贪刀动态博弈：连吃多刀轻斩不再当木桩，精英会侧闪反刺，Boss 会以见切弹反/霸体快慢刀打断玩家无脑连按！
-  enemy.ai.hitStreak = (enemy.ai.hitStreak || 0) + 1;
-  enemy.ai.hitStreakTimer = 1.85;
-  const activeHasHyperArmor = Boolean(enemy.combat.activeMove && enemy.combat.activeMove.hyperArmor);
+  // 反贪刀动态博弈：连吃多刀轻/重斩不再当木桩！Boss 连吃重劈/拔刀同样触发霸体见切、瞬步脱身或震地反制！
+  const streakInc = (enemy.isBoss && (move.heavy || move.guardBreak || move.isIaido)) ? 1.5 : 1;
+  enemy.ai.hitStreak = (enemy.ai.hitStreak || 0) + streakInc;
+  enemy.ai.hitStreakTimer = 2.15;
+  const activeMoveNow = enemy.combat.activeMove;
+  // Boss 韧性核心：Boss 一旦起手挥招，绝不被普通重劈/拔刀打断出招（只能靠弹反、破势、撞柱、破灯拆招！）
+  const bossAttackPoise = Boolean(enemy.isBoss && activeMoveNow && !activeMoveNow.isHurt && !activeMoveNow.isTaunt);
+  const activeHasHyperArmor = Boolean((activeMoveNow && activeMoveNow.hyperArmor) || bossAttackPoise);
   const canRetaliateNow = (
     !wasUnaware && !isStealth && !isExec
     && enemy.animState !== 'staggered' && enemy.animState !== 'mercy_kneel'
@@ -1285,29 +1690,30 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
   let didRetaliate = false;
   if (canRetaliateNow) {
     const archH = enemy.archetype;
-    const thresh = (archH === 'shen' || archH === 'chiwei') ? 2 : 3;
-    if (enemy.ai.hitStreak >= thresh && !move.guardBreak) {
+    const thresh = (archH === 'shen' || archH === 'chiwei') ? 2 : (enemy.isBoss ? 2.5 : 3);
+    const allowBreakRetaliate = enemy.isBoss || !move.guardBreak;
+    if (enemy.ai.hitStreak >= thresh && allowBreakRetaliate) {
       enemy.ai.hitStreak = 0;
-      enemy.ai.counterCd = enemy.isBoss ? 2.6 : 3.4;
+      enemy.ai.counterCd = enemy.isBoss ? (enemy.phase2 ? 1.25 : 1.70) : 3.2;
       enemy.facing = Math.atan2(toHY, toHX);
       enemy.depthFacing = Math.sin(enemy.facing);
       enemy.faceSign = hero.x >= enemy.x ? 1 : -1;
       if (archH === 'shen') {
         didRetaliate = true;
         onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 72, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, Math.random() < 0.55 ? 'shen_riposte_flash' : 'shen_wind_triad', { onEffect });
+        startEnemyMove(enemy, (move.heavy || move.isIaido) ? 'shen_blink_sheath' : (Math.random() < 0.55 ? 'shen_riposte_flash' : 'shen_counter_stance'), { onEffect });
       } else if (archH === 'xiewujiu') {
         didRetaliate = true;
         onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 76, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, Math.random() < 0.55 ? 'shen_riposte_flash' : 'modao_delay_feint', { onEffect });
+        startEnemyMove(enemy, enemy.phase3 ? 'xiewujiu_xuanmo_cross' : (Math.random() < 0.55 ? 'shen_riposte_flash' : 'xiewujiu_blood_eclipse'), { onEffect });
       } else if (archH === 'general') {
         didRetaliate = true;
         onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 76, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, Math.random() < 0.62 ? 'modao_delay_feint' : 'modao_pommel_bash', { onEffect });
+        startEnemyMove(enemy, enemy.phase2 ? 'modao_iaido_chain_1' : (Math.random() < 0.55 ? 'modao_pommel_bash' : 'modao_iaido_flash'), { onEffect });
       } else if (archH === 'chiwei') {
         didRetaliate = true;
         onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 68, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, 'chiwei_phantom_cross', { onEffect });
+        startEnemyMove(enemy, Math.random() < 0.55 ? 'chiwei_phantom_cross' : 'chiwei_backflip', { onEffect });
       } else if (archH === 'yantuo') {
         didRetaliate = true;
         onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 78, faceSign: enemy.faceSign });
@@ -1323,7 +1729,11 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
     }
   }
 
-  const interruptible = !didRetaliate && !activeHasHyperArmor && (!enemy.combat.activeMove || move.guardBreak || move.heavy || wasUnaware);
+  const interruptible = !didRetaliate && !activeHasHyperArmor && (
+    enemy.isBoss
+      ? (!activeMoveNow && (move.heavy || move.guardBreak || wasUnaware))
+      : (!activeMoveNow || move.guardBreak || move.heavy || wasUnaware)
+  );
   if (interruptible && enemy.animState !== 'staggered') {
     const hurtId = (enemy.archetype === 'general' && !move.heavy && !move.guardBreak)
       ? 'modao_flinch'
@@ -1344,7 +1754,8 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
 
 export function triggerEnemyStagger(enemy, onEffect = null) {
   enemy.animState = 'staggered';
-  enemy.staggerTimer = 3.0;
+  enemy.staggerTimer = enemy.isBoss ? 2.35 : 3.0;
+  enemy.staggerHitCount = 0;
   enemy.posture = enemy.maxPosture;
   enemy.combat.activeMove = null;
   enemy.activeArc = null;
@@ -1359,19 +1770,27 @@ export function triggerEnemyStagger(enemy, onEffect = null) {
 }
 
 export function onEnemyAttackParried(enemy, onEffect = null) {
-  enemy.combat.parriedByHero = true;
+  const curMv = enemy.combat.activeMove;
+  const isBossMidCombo = Boolean(enemy.isBoss && curMv && curMv.chainTo);
   enemy.combat.didHitHero = true;
-  enemy.posture = Math.min(enemy.maxPosture, enemy.posture + (enemy.archetype === 'general' ? 36 : 42));
+  // 只狼式连弹节奏：若 Boss 处于多段连招中段，弹反巨额加架势但 Boss 不傻停而是顺势变招追击，逼出「叮-叮-叮-破势」！
+  enemy.combat.parriedByHero = !isBossMidCombo;
+  const parryPosGain = enemy.isBoss
+    ? (isBossMidCombo ? 30 : 38)
+    : (enemy.archetype === 'general' ? 36 : 42);
+  enemy.posture = Math.min(enemy.maxPosture, enemy.posture + parryPosGain);
   enemy.postureRegenDelay = 3.2;
-  enemy.vx = -enemy.faceSign * 220;
-  enemy.hitFlash = 0.16;
+  enemy.vx = -enemy.faceSign * (isBossMidCombo ? 110 : 220);
+  enemy.hitFlash = 0.14;
 
   if (enemy.posture >= enemy.maxPosture) {
     triggerEnemyStagger(enemy, onEffect);
     return { brokePosture: true };
   }
-  startEnemyMove(enemy, enemy.profile.hurtMove, { onEffect: null });
-  return { brokePosture: false };
+  if (!isBossMidCombo) {
+    startEnemyMove(enemy, enemy.profile.hurtMove, { onEffect: null });
+  }
+  return { brokePosture: false, continuedCombo: isBossMidCombo };
 }
 
 /** 步进敌兵战前日常行为机（磨刀、拄枪打盹、踱步巡岗、隔空搭话、饮酒望风） */
@@ -1398,8 +1817,58 @@ function stepEnemyRoutineAI(enemy, dt, bounds, onEffect) {
   const spanX = onPlateauPost ? 28 : 118;
   const spanY = onPlateauPost ? 22 : 66;
 
+  // Phase E1-R4.3c 雨林四兵种专属生态潜伏日常机（彻底告别沙漠匪营空地漫步/原地磨刀模板！）
+  if (arch === 'moss_brute') {
+    rt.act = 'dormant_statue';
+    rt.timer = 4.0;
+    enemy.vx *= Math.pow(0.05, dt);
+    enemy.vy *= Math.pow(0.05, dt);
+    enemy.faceSign = enemy.homeX >= 35450 ? -1 : 1;
+    return;
+  }
+  if (arch === 'dart_stalker') {
+    rt.act = 'ambush_fern';
+    if (rt.timer <= 0) {
+      rt.timer = 2.6 + Math.random() * 2.2;
+      enemy.faceSign = Math.random() < 0.65 ? -1 : 1;
+    }
+    enemy.vx *= Math.pow(0.05, dt);
+    enemy.vy *= Math.pow(0.05, dt);
+    return;
+  }
+  if (arch === 'mire_toad') {
+    rt.act = 'submerged_lurk';
+    if (rt.timer <= 0) {
+      rt.timer = 3.2 + Math.random() * 2.4;
+      enemy.faceSign = Math.random() < 0.60 ? -1 : 1;
+    }
+    enemy.vx *= Math.pow(0.05, dt);
+    enemy.vy *= Math.pow(0.05, dt);
+    return;
+  }
+  if (arch === 'vine_hunter') {
+    if (rt.timer <= 0) {
+      const r = Math.random();
+      if (rt.act === 'ambush_crouch' && r < 0.34) {
+        rt.act = 'patrol';
+        rt.targetX = clamp(enemy.homeX + (Math.random() - 0.5) * 76, bounds.x1 + 30, bounds.x2 - 30);
+        rt.targetY = clamp(enemy.homeY + (Math.random() - 0.5) * 44, bounds.y1 + 30, bounds.y2 - 30);
+        rt.timer = 2.2 + Math.random() * 1.4;
+      } else {
+        rt.act = 'ambush_crouch';
+        rt.timer = 3.2 + Math.random() * 2.0;
+        enemy.faceSign = Math.random() < 0.55 ? 1 : -1;
+      }
+    }
+    if (rt.act === 'ambush_crouch') {
+      enemy.vx *= Math.pow(0.05, dt);
+      enemy.vy *= Math.pow(0.05, dt);
+      return;
+    }
+  }
+
   if (rt.timer <= 0) {
-    if (arch === 'raider') {
+    if (arch === 'raider' || arch === 'vineguard' || arch === 'liuqinglan') {
       const r = Math.random();
       if (rt.act === 'sharpen') rt.act = r < 0.78 ? 'patrol' : 'stretch_watch';
       else if (rt.act === 'patrol') rt.act = r < 0.45 ? 'sharpen' : 'stretch_watch';
@@ -1428,7 +1897,7 @@ function stepEnemyRoutineAI(enemy, dt, bounds, onEffect) {
         enemy.faceSign = -1;
         rt.timer = 2.6 + Math.random() * 1.6;
       }
-    } else if (arch === 'archer' || arch === 'bomber') {
+    } else if (arch === 'archer' || arch === 'bomber' || arch === 'dart_stalker') {
       const r = Math.random();
       if (rt.act === 'fletch_arrows') rt.act = r < 0.65 ? 'patrol' : 'watch_post';
       else if (rt.act === 'watch_post') rt.act = r < 0.60 ? 'patrol' : 'fletch_arrows';
@@ -1520,7 +1989,7 @@ function stepEnemyRoutineAI(enemy, dt, bounds, onEffect) {
             maxLife: 0.36,
           });
         }
-        onEffect?.({ type: 'sharpen_tick', x: enemy.x, y: enemy.y });
+        // 保留磨刀火星视觉演出，静默自动磨刀高频“嗞”声，避免探索期规律性杂音
       }
     } else if (rt.act === 'drink_flask') {
       enemy.holdingFlask = true;
@@ -1654,6 +2123,77 @@ function computeIdleOrStalkTargetPose(enemy, ph, gaitU, moveBlend, moveDirSign, 
   // ==================== A. 战前生活日常姿态（有呼吸、有故事、自然垂臂） ====================
   if (isRoutine) {
     const isMovingRoutine = moveBlend > 0.05;
+
+    // Phase E1-R4.3c 雨林三人形兵种专属战前生态姿态（贴地藏蕨 / 石像沉眠 / 伏木低掠，彻底去站桩模板！）
+    if (arch === 'dart_stalker') {
+      const scan = Math.sin(rt.subT * 1.1) * 0.08;
+      return {
+        lean: 0.34 + Math.sin(ph * 0.5) * 0.02,
+        crouch: 14.5 + Math.sin(ph * 0.8) * 0.6,
+        twist: -0.22 + scan,
+        jumpY: 0,
+        strideNear: -13,
+        strideFar: 16,
+        liftNear: 0,
+        liftFar: 0,
+        bootPitchNear: 0,
+        bootPitchFar: 0,
+        handNear: { x: 24, y: -2 + Math.sin(ph) * 0.5 },
+        handFar:  { x: 14, y:  2 + Math.sin(ph) * 0.5 },
+        bladeAngle: 0.04 + scan * 0.4,
+        twoHanded: false,
+        gripSpread: 0,
+      };
+    }
+    if (arch === 'moss_brute') {
+      // 沉蹲休眠石像姿态：重心沉底、双巨臂垂撑地面、石根重斧横卧身前，如覆苔古雕！
+      return {
+        lean: 0.36 + Math.sin(ph * 0.45) * 0.015,
+        crouch: 16.0 + Math.sin(ph * 0.5) * 0.8,
+        twist: -0.06,
+        jumpY: 0,
+        strideNear: -18,
+        strideFar: 20,
+        liftNear: 0,
+        liftFar: 0,
+        bootPitchNear: 0,
+        bootPitchFar: 0,
+        handNear: { x: 18, y: 26 + Math.sin(ph * 0.5) * 0.6 },
+        handFar:  { x: 10, y: 28 + Math.sin(ph * 0.5) * 0.6 },
+        bladeAngle: 0.92,
+        twoHanded: true,
+        gripSpread: 18,
+      };
+    }
+    if (arch === 'vine_hunter') {
+      if (isMovingRoutine) {
+        return {
+          lean: 0.24, crouch: 10.5 - bounce * 0.6, twist: -strideBias * 0.24,
+          jumpY: 0, strideNear, strideFar, liftNear, liftFar, bootPitchNear, bootPitchFar,
+          handNear: { x: -12 - strideBias * 5, y: 24 },
+          handFar:  { x:  14 + strideBias * 10, y: 20 },
+          bladeAngle: 1.55 + strideBias * 0.12, twoHanded: false, gripSpread: 0,
+        };
+      }
+      // 伏木低掠警戒姿态：大步幅低重心外展双膝、反手双弯镰蓄势待发！
+      return {
+        lean: 0.26 + Math.sin(ph * 0.65) * 0.02,
+        crouch: 12.5 + Math.sin(ph * 0.7) * 0.5,
+        twist: -0.18 + Math.sin(rt.subT * 0.9) * 0.12,
+        jumpY: 0,
+        strideNear: -18,
+        strideFar: 21,
+        liftNear: 0,
+        liftFar: 0,
+        bootPitchNear: 0,
+        bootPitchFar: 0,
+        handNear: { x: -13, y: 21 + Math.sin(ph) * 0.6 },
+        handFar:  { x:  18, y: 16 + Math.sin(ph) * 0.6 },
+        bladeAngle: 1.38 + Math.sin(ph) * 0.04,
+        twoHanded: false,
+        gripSpread: 0,
+      };
+    }
     if (arch === 'raider') {
       if (isMovingRoutine) {
         return {
@@ -1796,6 +2336,25 @@ function computeIdleOrStalkTargetPose(enemy, ph, gaitU, moveBlend, moveDirSign, 
         handNear: { x: -10 - (isMovingRoutine ? strideBias * 6 : 0), y: 36.5 + lanternBob * 0.4 },
         handFar:  { x: 20 + (isMovingRoutine ? strideBias * 4 : 0), y: 12.0 + lanternBob },
         bladeAngle: 1.72, twoHanded: false, gripSpread: 0,
+      };
+    }
+
+    if (arch === 'liuqinglan') {
+      const breath = Math.sin(ph * 0.95) * 1.1;
+      return {
+        lean: isMovingRoutine ? 0.14 : 0.06,
+        crouch: isMovingRoutine ? 6.5 - bounce : 4.5 + breath * 0.4,
+        twist: isMovingRoutine ? -strideBias * 0.18 : -0.14,
+        jumpY: 0,
+        strideNear: isMovingRoutine ? strideNear : -11.5,
+        strideFar: isMovingRoutine ? strideFar : 13.5,
+        liftNear: isMovingRoutine ? liftNear : 0,
+        liftFar: isMovingRoutine ? liftFar : 0,
+        bootPitchNear: isMovingRoutine ? bootPitchNear : 0,
+        bootPitchFar: isMovingRoutine ? bootPitchFar : 0,
+        handNear: { x: 18 - (isMovingRoutine ? strideBias * 5 : 0), y: 15.0 + breath },
+        handFar:  { x: -12 + (isMovingRoutine ? strideBias * 4 : 0), y: 18.0 - breath * 0.5 },
+        bladeAngle: 0.42, twoHanded: false, gripSpread: 0,
       };
     }
 
@@ -2026,6 +2585,19 @@ function computeIdleOrStalkTargetPose(enemy, ph, gaitU, moveBlend, moveDirSign, 
     };
   }
 
+  if (arch === 'liuqinglan') {
+    const sway = Math.sin(ph * 1.35) * 1.5;
+    return {
+      lean: 0.14 + moveBlend * 0.10,
+      crouch: 9 + moveBlend * 2.2 - bounce,
+      twist: -0.20 - strideBias * 0.22,
+      jumpY: 0, strideNear, strideFar, liftNear, liftFar, bootPitchNear, bootPitchFar,
+      handNear: { x: 24 - strideBias * 5, y: 14 + sway },
+      handFar:  { x: -14 + strideBias * 7, y: 18 - sway * 0.6 },
+      bladeAngle: 0.36 + strideBias * 0.12, twoHanded: false, gripSpread: 0,
+    };
+  }
+
   if (arch === 'chiwei') {
     const sway = Math.sin(ph * 1.5) * 1.8;
     return {
@@ -2054,16 +2626,18 @@ function computeIdleOrStalkTargetPose(enemy, ph, gaitU, moveBlend, moveDirSign, 
   }
 
   if (arch === 'shen') {
-    // 沈孤鸿实战架势：冷冽中段斜剑，霜气凝锋、步态轻灵
-    const sway = Math.sin(ph * 1.1) * 1.4;
+    // 沈孤鸿实战宗师架势：阔步弓马沉腰，右手斜展断剑，左手胸前捏剑指御风！
+    const sway = Math.sin(ph * 1.05) * 1.3;
+    const combatStrideNear = moveBlend > 0.12 ? strideNear : -20;
+    const combatStrideFar  = moveBlend > 0.12 ? strideFar  : 22;
     return {
-      lean: 0.10 + moveBlend * 0.08,
-      crouch: 8 + moveBlend * 2.2 - bounce,
-      twist: -0.26 - strideBias * 0.18,
-      jumpY: 0, strideNear, strideFar, liftNear, liftFar, bootPitchNear, bootPitchFar,
-      handNear: { x: 20 - strideBias * 4, y: 20 + sway },
-      handFar:  { x: -12 + strideBias * 6, y: 24 - sway * 0.5 },
-      bladeAngle: -0.42 + Math.sin(ph) * 0.03, twoHanded: false, gripSpread: 0,
+      lean: 0.08 + moveBlend * 0.07,
+      crouch: 9 + moveBlend * 1.8 - bounce * 0.7,
+      twist: -0.22 - strideBias * 0.16,
+      jumpY: 0, strideNear: combatStrideNear, strideFar: combatStrideFar, liftNear, liftFar, bootPitchNear, bootPitchFar,
+      handNear: { x: 26 - strideBias * 4, y: 12 + sway },
+      handFar:  { x: -14 + strideBias * 5, y: 10 - sway * 0.5 },
+      bladeAngle: 0.34 + Math.sin(ph * 0.9) * 0.025, twoHanded: false, gripSpread: 0,
     };
   }
 
@@ -2135,6 +2709,7 @@ export function updateGeneralRig(enemy, hero, dt, {
   stage = null,
   allies = null,
   isPrimaryMelee = true,
+  weatherState = null,
   onEffect = null,
 } = {}) {
   const c = enemy.combat;
@@ -2149,6 +2724,102 @@ export function updateGeneralRig(enemy, hero, dt, {
   );
 
   enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+  // === 赤焰火尸专属更新（直立踉踉跄跄僵尸步逼近主角，速度不快，贴身鼓胀蓄爆自爆！） ===
+  if (enemy.isFlameSkull) {
+    if (enemy.animState === 'dead') {
+      enemy.deathT = Math.min(1, (enemy.deathT || 0) + dt * 2.8);
+      return;
+    }
+    enemy.animTime = (enemy.animTime || 0) + dt;
+    enemy.skullScurryPhase = (enemy.skullScurryPhase || 0) + dt * (enemy.skullState === 'fusing' ? 14 : 7.6);
+    const skullHeroDead = !hero || hero.hp <= 0 || hero.animState === 'dead';
+    const dxH = hero.x - enemy.x;
+    const dyH = hero.y - enemy.y;
+    const dH = Math.hypot(dxH, dyH) || 0.001;
+    const angH = Math.atan2(dyH, dxH);
+
+    if (enemy.skullState === 'punted') {
+      enemy.skullPuntTimer -= dt;
+      enemy.x = clamp(enemy.x + enemy.skullPuntVx * dt, bounds.x1 + 16, bounds.x2 - 16);
+      enemy.y = clamp(enemy.y + enemy.skullPuntVy * dt, bounds.y1 + 16, bounds.y2 - 16);
+      enemy.faceSign = enemy.skullPuntVx >= 0 ? 1 : -1;
+      const ytTgt = Array.isArray(allies) ? allies.find((a) => a && a.archetype === 'yantuo' && a.animState !== 'dead') : null;
+      const hitYt = ytTgt && Math.hypot(ytTgt.x - enemy.x, (ytTgt.y - enemy.y) * 1.2) <= 68;
+      if (hitYt || enemy.skullPuntTimer <= 0) {
+        enemy.skullState = 'exploded';
+        enemy.hp = 0;
+        enemy.animState = 'dead';
+        enemy.deathT = 1;
+        onEffect?.({ type: 'flame_skull_explode', x: enemy.x, y: enemy.y, punted: true, owner: enemy, radius: 108, dmg: 36 });
+      }
+    } else if (enemy.skullState === 'fusing') {
+      // 贴近主角高举双臂燃焰鼓胀 0.78s 蓄爆，脚步极缓给足玩家闪避或抽飞反应窗口
+      enemy.facing = angH;
+      enemy.faceSign = dxH >= 0 ? 1 : -1;
+      enemy.skullFuseTimer = Math.max(0, (enemy.skullFuseTimer || 0) - dt);
+      const creepSpd = 28;
+      enemy.vx = (dxH / dH) * creepSpd;
+      enemy.vy = (dyH / dH) * creepSpd * 0.78;
+      enemy.x = clamp(enemy.x + enemy.vx * dt, bounds.x1 + 16, bounds.x2 - 16);
+      enemy.y = clamp(enemy.y + enemy.vy * dt, bounds.y1 + 16, bounds.y2 - 16);
+      if (enemy.skullFuseTimer <= 0) {
+        enemy.skullState = 'exploded';
+        enemy.hp = 0;
+        enemy.animState = 'dead';
+        enemy.deathT = 1;
+        onEffect?.({ type: 'flame_skull_explode', x: enemy.x, y: enemy.y, punted: false, owner: enemy, radius: 96, dmg: 16 });
+      }
+    } else {
+      // 僵尸式踉踉跄跄慢冲（约 105 px/s，带一拐一拐的摇晃顿挫步频！）
+      enemy.facing = angH;
+      enemy.faceSign = dxH >= 0 ? 1 : -1;
+      const shambleCadence = 0.66 + 0.52 * Math.abs(Math.sin(enemy.skullScurryPhase * 0.55));
+      const baseSpd = 108 * shambleCadence;
+      const swayAng = Math.sin(enemy.skullScurryPhase * 0.55) * 0.22;
+      const moveA = angH + swayAng;
+      enemy.vx = lerp(enemy.vx || 0, Math.cos(moveA) * baseSpd, Math.min(1, dt * 7.5));
+      enemy.vy = lerp(enemy.vy || 0, Math.sin(moveA) * baseSpd * 0.80, Math.min(1, dt * 7.5));
+      enemy.x = clamp(enemy.x + enemy.vx * dt, bounds.x1 + 16, bounds.x2 - 16);
+      enemy.y = clamp(enemy.y + enemy.vy * dt, bounds.y1 + 16, bounds.y2 - 16);
+      if (dH <= 84 && !skullHeroDead) {
+        enemy.skullState = 'fusing';
+        enemy.skullFuseTimer = enemy.skullFuseMax || 0.78;
+        onEffect?.({ type: 'flame_skull_fuse', x: enemy.x, y: enemy.y - 34 });
+      }
+    }
+    const scJ = enemy.scale || 0.86;
+    enemy.joints = {
+      ground: { x: enemy.x, y: enemy.y },
+      head: { x: enemy.x + enemy.faceSign * 10 * scJ, y: enemy.y - 84 * scJ },
+      chest: { x: enemy.x + enemy.faceSign * 5 * scJ, y: enemy.y - 62 * scJ },
+      pelvis: { x: enemy.x, y: enemy.y - 42 * scJ },
+      footNear: { x: enemy.x - 10 * scJ, y: enemy.y },
+      footFar: { x: enemy.x + 10 * scJ, y: enemy.y },
+    };
+    return;
+  }
+
+  if ((enemy.phaseInvulnTimer || 0) > 0) enemy.phaseInvulnTimer = Math.max(0, enemy.phaseInvulnTimer - dt);
+  if ((enemy.scorchChillTimer || 0) > 0) enemy.scorchChillTimer = Math.max(0, enemy.scorchChillTimer - dt);
+  if ((enemy.flameBladeTimer || 0) > 0) enemy.flameBladeTimer = Math.max(0, enemy.flameBladeTimer - dt);
+  if (enemy.iaidoTraces && enemy.iaidoTraces.length > 0) {
+    for (let i = enemy.iaidoTraces.length - 1; i >= 0; i--) {
+      enemy.iaidoTraces[i].life -= dt;
+      if (enemy.iaidoTraces[i].life <= 0) enemy.iaidoTraces.splice(i, 1);
+    }
+  }
+  if (enemy.reedPetals && enemy.reedPetals.length > 0) {
+    for (let i = enemy.reedPetals.length - 1; i >= 0; i--) {
+      const rp = enemy.reedPetals[i];
+      rp.life -= dt;
+      rp.x += rp.vx * dt;
+      rp.y += rp.vy * dt;
+      rp.vx *= Math.pow(0.25, dt);
+      rp.vy = rp.vy * Math.pow(0.45, dt) + 12 * dt;
+      rp.rot += rp.vrot * dt;
+      if (rp.life <= 0) enemy.reedPetals.splice(i, 1);
+    }
+  }
   if (c.impactBlastTimer > 0) c.impactBlastTimer = Math.max(0, c.impactBlastTimer - dt);
   if (ai.backstepCd > 0) ai.backstepCd = Math.max(0, ai.backstepCd - dt);
   if (ai.counterCd > 0) ai.counterCd = Math.max(0, ai.counterCd - dt);
@@ -2184,13 +2855,24 @@ export function updateGeneralRig(enemy, hero, dt, {
   enemy.oiledTimer = Math.max(0, (enemy.oiledTimer || 0) - dt);
   enemy.frozenTimer = Math.max(0, (enemy.frozenTimer || 0) - dt);
   enemy.stunTimer = Math.max(0, (enemy.stunTimer || 0) - dt);
+  enemy.quicksandSlowTimer = Math.max(0, (enemy.quicksandSlowTimer || 0) - dt);
+  enemy.onIceTimer = Math.max(0, (enemy.onIceTimer || 0) - dt);
+  enemy.lightningWarnTimer = Math.max(0, (enemy.lightningWarnTimer || 0) - dt);
+  enemy.lightningRodTimer = Math.max(0, (enemy.lightningRodTimer || 0) - dt);
+  enemy.wetTimer = weatherState && (weatherState.rainIntensity || 0) >= 0.35
+    ? Math.max(enemy.wetTimer || 0, 2.5)
+    : Math.max(0, (enemy.wetTimer || 0) - dt);
   enemy.drumBuffTimer = Math.max(0, (enemy.drumBuffTimer || 0) - dt);
+  enemy._squadCallCd = Math.max(0, (enemy._squadCallCd || 0) - dt);
   if (enemy.drumBuffTimer > 0 && ai.attackCd > 0) {
     ai.attackCd = Math.max(0, ai.attackCd - dt * 0.28);
   }
   if ((enemy.mercyLockTimer || 0) > 0) enemy.mercyLockTimer = Math.max(0, enemy.mercyLockTimer - dt);
   if (enemy.burnTimer > 0 && enemy.frozenTimer > 0) {
     enemy.frozenTimer = 0;
+  }
+  if (enemy.archetype === 'yantuo' && enemy.phase2 && (enemy.scorchedAuraProgress || 0) > 0.25) {
+    enemy.burnTimer = 0;
   }
   if (enemy.burnTimer > 0 && enemy.animState !== 'dead' && enemy.animState !== 'mercy_kneel' && !enemy.yielded && !(enemy.isBoss && enemy.standDown)) {
     enemy.burnTimer = Math.max(0, enemy.burnTimer - dt);
@@ -2210,11 +2892,12 @@ export function updateGeneralRig(enemy, hero, dt, {
     }
   }
   const drumSpeedBoost = (enemy.drumBuffTimer || 0) > 0 ? 1.14 : 1.0;
+  const sandScale = (enemy.quicksandSlowTimer || 0) > 0 ? (enemy.isBoss ? 0.78 : 0.58) : 1.0;
   const oilSpeedScale = (enemy.stunTimer || 0) > 0
     ? 0.0
     : (enemy.frozenTimer || 0) > 0
       ? (enemy.isBoss ? 0.12 : 0.0)
-      : (enemy.oiledTimer > 0 ? 0.62 : drumSpeedBoost);
+      : ((enemy.oiledTimer > 0 ? 0.62 : drumSpeedBoost) * sandScale);
 
   const dx = hero.x - enemy.x;
   const dy = hero.y - enemy.y;
@@ -2279,6 +2962,31 @@ export function updateGeneralRig(enemy, hero, dt, {
       }
     }
 
+    // 南河暗渠阴翳区 + 阶段三山雾/风沙视野衰减 + 雨声掩蔽脚步！
+    const hasActiveLantern = enemy.archetype === 'hookman' && enemy.lanternIntact;
+    if (hero.inDarkZone && !hasActiveLantern && !heroSprinting && !heroNoisy) {
+      suspectDist *= 0.72;
+      instantDist *= 0.70;
+      fillRate *= 0.74;
+    }
+    if (weatherState) {
+      const fogVis = Math.max(weatherState.fogDensity || 0, (weatherState.sandIntensity || 0) * 0.85);
+      if (fogVis > 0.25 && !hasActiveLantern && heroInSight) {
+        const visScale = clamp(1 - fogVis * 0.42, 0.56, 1.0);
+        suspectDist *= visScale;
+        instantDist *= visScale;
+        fillRate *= (0.72 + visScale * 0.28);
+      }
+      const rainMask = weatherState.rainIntensity || 0;
+      if (rainMask >= 0.32 && (!heroInSight || sightBlocked)) {
+        // 骤雨雷声掩蔽足音：敌兵背后与隔墙听觉大幅削弱，极利于雨夜摸背暗袭！
+        const hearScale = clamp(1 - rainMask * 0.44, 0.54, 1.0);
+        suspectDist *= hearScale;
+        instantDist *= hearScale;
+        fillRate *= 0.68;
+      }
+    }
+
     // 半高残墙（直立露头时）：减缓警觉速度并小幅收束发现距；下蹲时已被 sightBlocked 完全阻断
     if (halfCover && !sightBlocked && heroInSight) {
       suspectDist *= 0.74;
@@ -2317,12 +3025,13 @@ export function updateGeneralRig(enemy, hero, dt, {
     const bossWarnTrigger = bossInArenaBand && enemy.aggroX > 0 && !heroConcealed && hero.x >= enemy.aggroX;
     const noisyRange = sightBlocked ? 155 : 235;
 
-    if (enemy._leashRetreatCd > 0) {
-      enemy._leashRetreatCd = Math.max(0, enemy._leashRetreatCd - dt);
-    }
-    if (enemy._leashRetreatCd <= 0 && (dist < instantDist || (heroNoisy && dist < noisyRange) || bossCrossTrigger)) {
+    const leashCd = (enemy._leashRetreatCd || 0) > 0
+      ? Math.max(0, enemy._leashRetreatCd - dt)
+      : 0;
+    enemy._leashRetreatCd = leashCd;
+    if (leashCd <= 0 && (dist < instantDist || (heroNoisy && dist < noisyRange) || bossCrossTrigger)) {
       alertEnemyToCombat(enemy, hero, { onEffect, playAwaken: true });
-    } else if (enemy._leashRetreatCd <= 0 && (dist < suspectDist || bossWarnTrigger)) {
+    } else if (leashCd <= 0 && (dist < suspectDist || bossWarnTrigger)) {
       if (enemy.alertState === 'routine') {
         triggerEnemySuspicion(enemy, hero.x, { onEffect, sourceY: hero.y });
       } else {
@@ -2396,6 +3105,103 @@ export function updateGeneralRig(enemy, hero, dt, {
       c.drawSoundPlayed = true;
       onEffect?.({ type: 'bow_draw', x: enemy.x, y: enemy.y - 72 });
     }
+    if (move.blinkFlankAt && !c.blinkFlankTriggered && p >= move.blinkFlankAt) {
+      c.blinkFlankTriggered = true;
+      pushEnemyAfterimage(enemy);
+      const heroF = Number.isFinite(hero.facing) ? hero.facing : 0;
+      const sideSign = Math.random() < 0.5 ? 1 : -1;
+      const flankAng = heroF + sideSign * (Math.PI * 0.62);
+      const tx = clamp(hero.x + Math.cos(flankAng) * 210, bounds.x1 + 35, bounds.x2 - 35);
+      const ty = clamp(hero.y + Math.sin(flankAng) * 155, bounds.y1 + 35, bounds.y2 - 35);
+      onEffect?.({ type: 'shen_blink_step', x1: enemy.x, y1: enemy.y - 42, x2: tx, y2: ty - 42 });
+      enemy.x = tx;
+      enemy.y = ty;
+      enemy.facing = Math.atan2(hero.y - ty, hero.x - tx);
+      enemy.depthFacing = Math.sin(enemy.facing);
+      enemy.faceSign = Math.cos(enemy.facing) >= 0 ? 1 : -1;
+      pushEnemyAfterimage(enemy);
+    }
+    if (move.sheathSoundAt && !c.sheathSoundPlayed && p >= move.sheathSoundAt) {
+      c.sheathSoundPlayed = true;
+      enemy.facing = wantAngle;
+      enemy.depthFacing = Math.sin(wantAngle);
+      enemy.faceSign = wantFace;
+      onEffect?.({ type: 'pei_iaido_sheath', x: enemy.x, y: enemy.y - 68, faceSign: enemy.faceSign, angle: wantAngle });
+    }
+    if (move.iaidoFlashAt && !c.iaidoFlashTriggered && p >= move.iaidoFlashAt) {
+      c.iaidoFlashTriggered = true;
+      const eAng = typeof enemy.facing === 'number' ? enemy.facing : (enemy.faceSign === 1 ? 0 : Math.PI);
+      const sx = enemy.x;
+      const sy = enemy.y - 54;
+      const ex = sx + Math.cos(eAng) * 265;
+      const ey = sy + Math.sin(eAng) * 212;
+      if (enemy.iaidoTraces) {
+        enemy.iaidoTraces.push({ x1: sx, y1: sy, x2: ex, y2: ey, fiery: Boolean(enemy.phase2 || (enemy.flameBladeTimer || 0) > 0), life: 0.44, maxLife: 0.44 });
+        if (enemy.iaidoTraces.length > 4) enemy.iaidoTraces.shift();
+      }
+      onEffect?.({ type: 'pei_iaido_flash', x: sx, y: sy, x2: ex, y2: ey, faceSign: enemy.faceSign, angle: eAng, fiery: Boolean(enemy.phase2 || (enemy.flameBladeTimer || 0) > 0) });
+    }
+    if (arch === 'yantuo' && move.id === 'yantuo_shield_charge' && stage && Array.isArray(stage.props) && p >= lStart && p <= lEnd) {
+      for (let pi = 0; pi < stage.props.length; pi++) {
+        const pr = stage.props[pi];
+        if (!pr || pr.type !== 'pillar' || pr.collapsed || (pr.hp != null && pr.hp <= 0)) continue;
+        if (Math.hypot(pr.x - enemy.x, (pr.y - enemy.y) * 1.15) < 62) {
+          pr.collapsed = true;
+          pr.hp = 0;
+          pr.collapseT = 0.001;
+          pr.fallDir = enemy.faceSign || 1;
+          c.activeMove = null;
+          enemy.activeArc = null;
+          enemy.vx = -Math.cos(enemy.facing || 0) * 160;
+          enemy.vy = -Math.sin(enemy.facing || 0) * 115;
+          onEffect?.({ type: 'pillar_collapse', x: pr.x, y: pr.y, faceSign: enemy.faceSign });
+          if (enemy.shieldIntact) {
+            enemy.shieldHp = Math.max(0, (enemy.shieldHp || 4) - 2);
+            if (enemy.shieldHp <= 0) {
+              enemy.shieldIntact = false;
+              onEffect?.({ type: 'shield_shatter', x: enemy.x + enemy.faceSign * 18, y: enemy.y - 66, faceSign: enemy.faceSign });
+              checkBossPhase2(enemy, onEffect);
+            } else {
+              onEffect?.({ type: 'yantuo_shield_clang', x: enemy.x, y: enemy.y - 64 });
+            }
+          }
+          enemy.posture = Math.min(enemy.maxPosture, enemy.posture + 48);
+          enemy.animState = 'staggered';
+          enemy.staggerTimer = 2.2;
+          setEnemyMurmur(enemy, '“唔……这根石柱竟挡我盾路！”', 2.4, { allowInCombat: true });
+          break;
+        }
+      }
+    }
+    if (arch === 'general' && stage && Array.isArray(stage.props) && p >= lStart && p <= lEnd) {
+      for (let pi = 0; pi < stage.props.length; pi++) {
+        const pr = stage.props[pi];
+        if (!pr) continue;
+        if (pr.type === 'brazier_stand' && (enemy.flameBladeTimer || 0) < 4.0) {
+          if (Math.hypot(pr.x - enemy.x, pr.y - enemy.y) < 115) {
+            enemy.flameBladeTimer = 8.0;
+            onEffect?.({ type: 'fire_ignite', x: pr.x, y: pr.y - 36 });
+          }
+        } else if (pr.type === 'pillar' && !pr.collapsed && (move.isPeiIaido || move.id === 'modao_rush')) {
+          if (Math.hypot(pr.x - enemy.x, (pr.y - enemy.y) * 1.15) < 58) {
+            pr.collapsed = true;
+            pr.hp = 0;
+            pr.collapseT = 0.001;
+            pr.fallDir = enemy.faceSign || 1;
+            c.activeMove = null;
+            enemy.activeArc = null;
+            enemy.animState = 'staggered';
+            enemy.staggerTimer = 2.2;
+            enemy.posture = Math.min(enemy.maxPosture, enemy.posture + 36);
+            enemy.vx = -Math.cos(enemy.facing || 0) * 140;
+            enemy.vy = -Math.sin(enemy.facing || 0) * 110;
+            onEffect?.({ type: 'pillar_collapse', x: pr.x, y: pr.y, faceSign: enemy.faceSign });
+            setEnemyMurmur(enemy, '“唔……好借力！”', 2.4, { allowInCombat: true });
+            break;
+          }
+        }
+      }
+    }
 
     if (move.isRanged && p < (move.fireAt || 0.7)) {
       enemy.facing = lerpAngleE(enemy.facing ?? wantAngle, wantAngle, Math.min(1, dt * 12));
@@ -2453,11 +3259,72 @@ export function updateGeneralRig(enemy, hero, dt, {
             radius: hs.radius, delay: hs.delay + k * 0.14, dmg: hs.dmg, postureDmg: hs.postureDmg, style: hs.style, angle: a,
           });
         }
+      } else if (hs.mode === 'ember_line') {
+        // 焚沟裂岳斩：沿正前方滚出 3 道递进式焦土熔岩地缝（遇油沟即连环引燃！）
+        const cnt = hs.count || 3;
+        const stepD = hs.stepDist || 105;
+        for (let k = 0; k < cnt; k++) {
+          const distK = 95 + k * stepD;
+          onEffect?.({
+            type: 'spawn_hazard_strike',
+            x: enemy.x + Math.cos(eAng) * distK,
+            y: enemy.y + Math.sin(eAng) * distK * 0.78,
+            radius: hs.radius || 74,
+            delay: (hs.delay || 0.72) + k * 0.16,
+            dmg: hs.dmg || 20,
+            postureDmg: hs.postureDmg || 28,
+            style: hs.style || 'ember',
+            angle: eAng,
+          });
+        }
+      } else if (hs.mode === 'sword_curtain') {
+        // 万剑归冢 · 四道交错斜向寒剑幕（零圆形！沿交错角逐次落剑封锁退路！）
+        const cnt = hs.count || 4;
+        const baseA = eAng;
+        const offsets = [
+          [-78, -42, baseA + 0.58],
+          [ 72, -36, baseA - 0.58],
+          [-64,  48, baseA - 0.42],
+          [ 68,  44, baseA + 0.42],
+        ];
+        for (let k = 0; k < Math.min(cnt, offsets.length); k++) {
+          const [ox, oy, ang] = offsets[k];
+          onEffect?.({
+            type: 'spawn_hazard_strike',
+            x: hero.x + ox,
+            y: hero.y + oy,
+            radius: hs.radius,
+            slashLen: hs.slashLen || 205,
+            delay: hs.delay + k * 0.16,
+            dmg: hs.dmg,
+            postureDmg: hs.postureDmg,
+            style: hs.style,
+            angle: ang,
+          });
+        }
+      } else if (hs.mode === 'vine_trail') {
+        const cnt = hs.count || 3;
+        const stepD = hs.stepDist || 108;
+        const toAng = Math.atan2(hero.y - enemy.y, hero.x - enemy.x);
+        for (let k = 0; k < cnt; k++) {
+          const distK = 95 + k * stepD;
+          onEffect?.({
+            type: 'spawn_hazard_strike',
+            x: enemy.x + Math.cos(toAng) * distK,
+            y: enemy.y + Math.sin(toAng) * distK * 0.78,
+            radius: hs.radius || 74,
+            delay: (hs.delay || 0.58) + k * 0.17,
+            dmg: hs.dmg || 18,
+            postureDmg: hs.postureDmg || 24,
+            style: 'vine',
+            angle: toAng,
+          });
+        }
       } else if (hs.mode === 'hero_spot') {
         onEffect?.({
           type: 'spawn_hazard_strike',
           x: hero.x, y: hero.y,
-          radius: hs.radius, delay: hs.delay, dmg: hs.dmg, postureDmg: hs.postureDmg, style: hs.style, angle: eAng,
+          radius: hs.radius, slashLen: hs.slashLen || null, delay: hs.delay, dmg: hs.dmg, postureDmg: hs.postureDmg, style: hs.style, angle: eAng,
         });
       } else {
         const cnt = hs.count || 2;
@@ -2473,9 +3340,65 @@ export function updateGeneralRig(enemy, hero, dt, {
       }
     }
 
-    if (move.fireAt && !c.arrowFired && p >= move.fireAt && enemy.joints.weapon) {
+    if (move.windBladesAt && !c.windBladesFired && p >= move.windBladesAt) {
+      c.windBladesFired = true;
+      onEffect?.({
+        type: 'lql_wind_blades',
+        enemy,
+        x: enemy.x + enemy.faceSign * 18,
+        y: enemy.y,
+        faceSign: enemy.faceSign,
+        angle: Math.atan2(hero.y - enemy.y, hero.x - enemy.x),
+      });
+    }
+
+    if (Array.isArray(move.fireTimes) && (c.burstFireIdx || 0) < move.fireTimes.length) {
+      const nextT = move.fireTimes[c.burstFireIdx || 0];
+      if (p >= nextT) {
+        const idx = c.burstFireIdx || 0;
+        c.burstFireIdx = idx + 1;
+        const spreadOff = (idx - 1) * 20;
+        const toAng = Math.atan2(hero.y - enemy.y, hero.x - enemy.x);
+        const perpX = -Math.sin(toAng) * spreadOff;
+        const perpY =  Math.cos(toAng) * spreadOff * 0.72;
+        onEffect?.({
+          type: 'arrow_fire',
+          enemy,
+          x: enemy.x + enemy.faceSign * 26,
+          y: enemy.y - 36,
+          targetX: hero.x + perpX,
+          targetY: hero.y - 42 + perpY,
+          speed: move.arrowSpeed || 690,
+          dmg: move.arrowDmg || 7,
+          postureDmg: move.arrowPostureDmg || 10,
+          fiery: false,
+          venomDart: Boolean(move.venomDart),
+        });
+      }
+    }
+
+    if (move.smokeBurstAt && !c.smokeBurstFired && p >= move.smokeBurstAt) {
+      c.smokeBurstFired = true;
+      onEffect?.({ type: 'fern_smoke_burst', x: enemy.x, y: enemy.y, faceSign: enemy.faceSign });
+    }
+
+    if (move.venomLobAt && !c.venomLobFired && p >= move.venomLobAt) {
+      c.venomLobFired = true;
+      onEffect?.({
+        type: 'toad_venom_lob',
+        enemy,
+        x: enemy.x + enemy.faceSign * 26,
+        y: enemy.y - 24,
+        targetX: hero.x,
+        targetY: hero.y,
+        radius: 76,
+        dmg: move.arrowDmg || 14,
+        postureDmg: move.arrowPostureDmg || 18,
+      });
+    }
+
+    if (move.fireAt && !c.arrowFired && p >= move.fireAt && (enemy.joints.weapon || arch === 'mire_toad')) {
       c.arrowFired = true;
-      const wp = enemy.joints.weapon;
       onEffect?.({
         type: 'arrow_fire',
         enemy,
@@ -2487,6 +3410,7 @@ export function updateGeneralRig(enemy, hero, dt, {
         dmg: move.arrowDmg || 14,
         postureDmg: move.arrowPostureDmg || 16,
         fiery: Boolean(move.fiery),
+        venomDart: Boolean(move.venomDart),
       });
     }
 
@@ -2521,24 +3445,74 @@ export function updateGeneralRig(enemy, hero, dt, {
       }
     }
 
+    if (move.inkSplashAt && !c.inkSplashTriggered && p >= move.inkSplashAt) {
+      c.inkSplashTriggered = true;
+      const eAng = typeof enemy.facing === 'number' ? enemy.facing : (enemy.faceSign === 1 ? 0 : Math.PI);
+      onEffect?.({
+        type: 'chiwei_ink_splash',
+        enemy,
+        x: enemy.x,
+        y: enemy.y,
+        angle: eAng,
+        count: enemy.phase2 ? 5 : 4,
+        phase2: Boolean(enemy.phase2),
+      });
+      if (enemy.reedPetals) {
+        for (let k = 0; k < 10; k++) {
+          const a = eAng + (Math.random() - 0.5) * 1.9;
+          const sp = 75 + Math.random() * 145;
+          enemy.reedPetals.push({
+            x: enemy.x, y: enemy.y - 42,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.68 - 26,
+            rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 9,
+            size: 5 + Math.random() * 4.5, crimson: k % 2 === 0,
+            life: 0.95 + Math.random() * 0.55, maxLife: 1.5,
+          });
+        }
+        if (enemy.reedPetals.length > 36) enemy.reedPetals.splice(0, enemy.reedPetals.length - 36);
+      }
+    }
+    if (move.inkWaveAt && !c.inkWaveTriggered && p >= move.inkWaveAt) {
+      c.inkWaveTriggered = true;
+      const eAng = typeof enemy.facing === 'number' ? enemy.facing : (enemy.faceSign === 1 ? 0 : Math.PI);
+      onEffect?.({
+        type: 'chiwei_ink_wave',
+        owner: enemy,
+        x: enemy.x + Math.cos(eAng) * 32,
+        y: enemy.y - 24 + Math.sin(eAng) * 20,
+        groundY: enemy.y,
+        angle: eAng,
+        speed: enemy.phase2 ? 490 : 420,
+        dmg: enemy.phase2 ? 20 : 16,
+        postureDmg: 24,
+        spread: Boolean(enemy.phase2),
+      });
+    }
     if (move.waveAt && !c.waveFired && p >= move.waveAt) {
       c.waveFired = true;
-      const galeBoost = Boolean(stage && stage.galeState && stage.galeState.active && stage.galeState.phase === 'surge');
+      const galeSurge = Boolean(stage && stage.galeState && stage.galeState.active && stage.galeState.phase === 'surge');
       const eAng = typeof enemy.facing === 'number' ? enemy.facing : (enemy.faceSign === 1 ? 0 : Math.PI);
-      const angles = move.waveSpread ? [eAng - 0.24, eAng + 0.24] : [eAng];
+      const windDot = Math.cos(eAng) * -1;
+      const downwindBoost = Boolean(galeSurge && windDot > 0.22);
+      const upwindPenalty = Boolean(galeSurge && windDot < -0.22);
+      const angles = move.waveSpread
+        ? (upwindPenalty ? [eAng] : [eAng - 0.22, eAng + 0.22])
+        : (downwindBoost ? [eAng - 0.14, eAng + 0.14] : [eAng]);
+      const spd = downwindBoost ? 735 : (upwindPenalty ? 445 : 565);
       for (const a of angles) {
         onEffect?.({
           type: 'sword_wave_fire',
           owner: enemy,
           team: 'enemy',
+          frost: arch === 'shen',
           x: enemy.x + Math.cos(a) * 44,
           y: enemy.y - 54 + Math.sin(a) * 20,
           groundY: enemy.y,
           angle: a,
-          speed: galeBoost ? 740 : 560,
-          dmg: galeBoost ? 20 : 15,
-          postureDmg: galeBoost ? 26 : 18,
-          heavy: Boolean(galeBoost || enemy.phase2),
+          speed: spd,
+          dmg: downwindBoost ? 21 : (upwindPenalty ? 13 : 16),
+          postureDmg: downwindBoost ? 26 : 18,
+          heavy: Boolean(downwindBoost || enemy.phase2),
         });
       }
     }
@@ -2566,15 +3540,19 @@ export function updateGeneralRig(enemy, hero, dt, {
       c.activeMove = null;
       enemy.activeArc = null;
       enemy.animState = 'stalk';
-      const p2Scale = enemy.phase2 ? 0.76 : 1.0;
+      const p2Scale = enemy.phase3 ? 0.60 : (enemy.phase2 ? 0.72 : 1.0);
       ai.attackCd = arch === 'archer'
         ? (ai.mode === 'parry_drill' ? 0.72 : (1.15 + Math.random() * 0.55))
         : ai.mode === 'parry_drill'
           ? 0.62
-          : (0.38 + Math.random() * 0.34) * p2Scale;
+          : enemy.isBoss
+            ? (0.26 + Math.random() * 0.22) * p2Scale
+            : (0.38 + Math.random() * 0.34) * p2Scale;
       ai.intent = arch === 'spearman' ? (dist < 130 ? 'retreat' : 'circle')
-        : (Math.random() < 0.48 ? 'circle' : 'retreat');
-      ai.intentTimer = 0.46 + Math.random() * 0.42;
+        : enemy.isBoss
+          ? (Math.random() < 0.70 ? 'circle' : 'retreat')
+          : (Math.random() < 0.48 ? 'circle' : 'retreat');
+      ai.intentTimer = enemy.isBoss ? (0.32 + Math.random() * 0.28) : (0.46 + Math.random() * 0.42);
       ai.strafeDir = Math.random() < 0.5 ? 1 : -1;
     }
 
@@ -2728,20 +3706,34 @@ export function updateGeneralRig(enemy, hero, dt, {
       if (enemy.inShadowStealth) {
         enemy.shadowTimer = Math.max(0, enemy.shadowTimer - dt);
         const inBrightLight = Boolean(stage && stage.props && stage.props.some((pr) =>
-          pr.type === 'canal_brazier' && pr.lit && Math.hypot(enemy.x - pr.x, (enemy.y - pr.y) * 1.2) < 135,
+          pr.type === 'canal_brazier' && pr.lit && Math.hypot(enemy.x - pr.x, (enemy.y - pr.y) * 1.2) < 155,
         ));
         if (inBrightLight) {
           enemy.inShadowStealth = false;
           enemy.shadowTimer = 0;
-          enemy.hitFlash = 0.20;
+          enemy.hitFlash = 0.24;
+          enemy.posture = Math.min(enemy.maxPosture, enemy.posture + 32);
+          enemy.animState = 'staggered';
+          enemy.staggerTimer = Math.max(enemy.staggerTimer || 0, 1.25);
+          enemy.combat.activeMove = null;
+          enemy.activeArc = null;
+          setEnemyMurmur(enemy, '“灯火……！”', 1.8, { allowInCombat: true });
           onEffect?.({ type: 'chiwei_revealed', x: enemy.x, y: enemy.y - 64 });
         } else if (enemy.waterRippleCd <= 0) {
-          enemy.waterRippleCd = 0.34;
-          onEffect?.({ type: 'water_ripple', x: enemy.x, y: enemy.y, subtle: true });
+          enemy.waterRippleCd = 0.26;
+          onEffect?.({ type: 'water_ripple', x: enemy.x, y: enemy.y, subtle: false, bright: true });
         }
       }
       const targetStealthA = enemy.inShadowStealth ? 0.11 : 1.0;
       enemy.stealthAlpha = lerp(enemy.stealthAlpha ?? 1.0, targetStealthA, Math.min(1, dt * 8));
+    } else if (arch === 'dart_stalker') {
+      const hiddenInFern = Boolean(
+        !c.activeMove && stage && Array.isArray(stage.props)
+        && stage.props.some((pr) => pr && pr.type === 'fern_cluster' && Math.hypot(pr.x - enemy.x, (pr.y - enemy.y) * 1.4) <= 95 * (pr.scale || 1)),
+      );
+      enemy.inFernCover = hiddenInFern;
+      const targetA = hiddenInFern ? 0.42 : 1.0;
+      enemy.stealthAlpha = lerp(enemy.stealthAlpha ?? 1.0, targetA, Math.min(1, dt * 6));
     } else {
       enemy.stealthAlpha = 1.0;
     }
@@ -2773,6 +3765,12 @@ export function updateGeneralRig(enemy, hero, dt, {
         if (ai.mode === 'parry_drill') {
           const drillMap = {
             general: ['modao_sweep', 'modao_combo_1', 'modao_pommel_bash', 'modao_unblockable'],
+            vineguard: ['vg_curved_slash', 'vg_vine_lunge'],
+            dart_stalker: ['ds_dart_shot', 'ds_bamboo_jab'],
+            vine_hunter: ['vh_curved_combo', 'vh_vine_whip', 'vh_water_lunge', 'vh_sidestep_cut'],
+            moss_brute: ['mb_root_slam', 'mb_moss_sweep'],
+            mire_toad: ['mt_tongue_lash', 'mt_leap_crush'],
+            liuqinglan: ['lql_fan_flurry', 'lql_jade_sweep', 'lql_wind_blades', 'lql_miasma_vortex'],
             raider: ['raider_slash', 'raider_backhand', 'raider_leap'],
             spearman: ['spear_poke_1', 'spear_sweep', 'spear_charge_unblockable'],
             archer: ['archer_aim_shot', 'archer_fire_shot'],
@@ -2834,31 +3832,35 @@ export function updateGeneralRig(enemy, hero, dt, {
             startEnemyMove(enemy, (enemy.shieldIntact && Math.random() < 0.48) ? 'shield_bash' : 'shield_thrust', { onEffect });
           }
         } else if (arch === 'bomber') {
-          const fireSuppressed = Boolean(enemy.fireMunitionsSuppressed || (stage && stage.powderFlooded && enemy.faction === 'citadel'));
+          const rainDampened = Boolean(weatherState && (weatherState.rainIntensity || 0) >= 0.45);
+          const fireSuppressed = Boolean(rainDampened || enemy.fireMunitionsSuppressed || (stage && stage.powderFlooded && enemy.faction === 'citadel'));
           if (dist < 138 && ai.backstepCd <= 0) {
             ai.backstepCd = 2.6;
             startEnemyMove(enemy, 'bomber_retreat', { onEffect });
           } else if (fireSuppressed) {
+            if (rainDampened && enemy._squadCallCd <= 0) {
+              enemy._squadCallCd = 8.5;
+              setEnemyMurmur(enemy, '雨太大，火雷引信受潮了！', 2.4);
+            }
             if (dist < 120) startEnemyMove(enemy, 'archer_close_sweep', { onEffect });
           } else if (dist >= 125 && dist <= 490) {
             startEnemyMove(enemy, 'bomber_lob', { onEffect });
           }
         } else if (arch === 'yantuo') {
+          const r = Math.random();
           if (!enemy.phase2 && enemy.shieldIntact) {
-            if (dist > 220 && dist <= 460 && Math.random() < 0.62) {
-              startEnemyMove(enemy, 'yantuo_bomb_barrage', { onEffect });
-            } else if (dist > 155 && dist <= 310) {
-              startEnemyMove(enemy, 'yantuo_shield_charge', { onEffect });
-            } else if (dist <= 165) {
-              const r = Math.random();
-              startEnemyMove(enemy, r < 0.48 ? 'yantuo_heavy_chop' : r < 0.80 ? 'yantuo_shield_charge' : 'yantuo_bomb_barrage', { onEffect });
+            if (dist > 225 && dist <= 470) {
+              startEnemyMove(enemy, r < 0.54 ? 'yantuo_bastion_brace' : (r < 0.84 ? 'yantuo_bomb_barrage' : 'yantuo_shield_charge'), { onEffect });
+            } else if (dist > 155 && dist <= 225) {
+              startEnemyMove(enemy, r < 0.48 ? 'yantuo_shield_charge' : (r < 0.78 ? 'yantuo_bastion_brace' : 'yantuo_bomb_barrage'), { onEffect });
+            } else if (dist <= 155) {
+              startEnemyMove(enemy, r < 0.34 ? 'yantuo_heavy_chop' : r < 0.62 ? 'yantuo_shield_charge' : r < 0.84 ? 'yantuo_bastion_brace' : 'yantuo_bomb_barrage', { onEffect });
             }
           } else {
-            if (dist > 225 && dist <= 440) {
-              startEnemyMove(enemy, Math.random() < 0.52 ? 'yantuo_bomb_barrage' : 'yantuo_inferno_whirl', { onEffect });
-            } else if (dist <= 225) {
-              const r = Math.random();
-              startEnemyMove(enemy, r < 0.34 ? 'yantuo_quake_ring' : r < 0.62 ? 'yantuo_inferno_whirl' : r < 0.88 ? 'yantuo_flame_cleave' : 'yantuo_heavy_chop', { onEffect });
+            if (dist > 215 && dist <= 460) {
+              startEnemyMove(enemy, r < 0.48 ? 'yantuo_trench_slam' : (r < 0.78 ? 'yantuo_bomb_barrage' : 'yantuo_inferno_whirl'), { onEffect });
+            } else if (dist <= 215) {
+              startEnemyMove(enemy, r < 0.32 ? 'yantuo_trench_slam' : r < 0.58 ? 'yantuo_quake_ring' : r < 0.82 ? 'yantuo_inferno_whirl' : 'yantuo_flame_cleave', { onEffect });
             }
           }
         } else if (arch === 'monolith') {
@@ -2873,16 +3875,26 @@ export function updateGeneralRig(enemy, hero, dt, {
           }
         } else if (arch === 'shen') {
           const galeSurge = Boolean(stage && stage.galeState && stage.galeState.active && stage.galeState.phase === 'surge');
-          if (galeSurge && dist >= 160 && dist <= 460) {
-            startEnemyMove(enemy, Math.random() < 0.55 ? 'shen_wind_triad' : 'shen_gale_draw', { onEffect });
-          } else if (dist > 180 && dist < 360) {
-            startEnemyMove(enemy, Math.random() < 0.46 ? 'shen_wind_triad' : Math.random() < 0.65 ? 'shen_gale_draw' : 'shen_riposte_flash', { onEffect });
-          } else if (dist <= 180) {
-            const r = Math.random();
-            const pick = (enemy.phase2 && r < 0.30)
-              ? 'shen_wind_triad'
-              : r < 0.42 ? 'shen_swift_1' : r < 0.66 ? 'shen_gale_draw' : r < 0.84 ? 'shen_riposte_flash' : 'shen_sky_cleave';
-            startEnemyMove(enemy, pick, { onEffect });
+          const r = Math.random();
+          if (dist > 255 && dist <= 480) {
+            // 中远距：瞬步侧翼横江一闪 / 万剑归冢剑幕 / 顺风三叠剑气
+            const pickFar = r < 0.36 ? 'shen_blink_sheath' : r < 0.68 ? 'shen_sword_rain' : (galeSurge ? 'shen_wind_triad' : 'shen_gale_draw');
+            startEnemyMove(enemy, pickFar, { onEffect });
+          } else if (dist > 155 && dist <= 255) {
+            // 中距立回：瞬步居合 / 霜风三叠剑 / 二境绝崖连斩 / 拔剑气
+            const pickMid = (enemy.phase2 && r < 0.32)
+              ? 'shen_domain_flurry_1'
+              : r < 0.54 ? 'shen_blink_sheath' : r < 0.78 ? 'shen_wind_triad' : 'shen_sword_rain';
+            startEnemyMove(enemy, pickMid, { onEffect });
+          } else if (dist <= 155) {
+            // 近身剑斗：主动摆「听风横剑」防反架势 + 快快慢三连变拍 + 二境绝崖四连 + 断崖墨锋裂！
+            let pickClose;
+            if (r < 0.24) pickClose = 'shen_counter_stance';
+            else if (enemy.phase2 && r < 0.54) pickClose = 'shen_domain_flurry_1';
+            else if (r < 0.76) pickClose = 'shen_swift_1';
+            else if (r < 0.90) pickClose = 'shen_blink_sheath';
+            else pickClose = 'shen_sky_cleave';
+            startEnemyMove(enemy, pickClose, { onEffect });
           }
         } else if (arch === 'hookman') {
           if (enemy.blindTimer > 0 || !enemy.lanternIntact) {
@@ -2904,23 +3916,25 @@ export function updateGeneralRig(enemy, hero, dt, {
             }
           } else {
             const litBrazier = stage && stage.props
-              ? stage.props.find((pr) => pr.type === 'canal_brazier' && pr.lit && Math.hypot(pr.x - enemy.x, pr.y - enemy.y) < 380)
+              ? stage.props.find((pr) => pr.type === 'canal_brazier' && pr.lit && Math.hypot(pr.x - enemy.x, pr.y - enemy.y) < 460)
               : null;
             if (enemy.snuffCd <= 0 && litBrazier) {
               litBrazier.lit = false;
-              enemy.snuffCd = enemy.phase2 ? 6.5 : 9.2;
+              enemy.snuffCd = enemy.phase2 ? 5.8 : 8.2;
               enemy.inShadowStealth = true;
-              enemy.shadowTimer = enemy.phase2 ? 2.1 : 2.7;
+              enemy.shadowTimer = enemy.phase2 ? 2.2 : 2.8;
               enemy.facing = Math.atan2(litBrazier.y - enemy.y, litBrazier.x - enemy.x);
               onEffect?.({ type: 'brazier_snuff', x: litBrazier.x, y: litBrazier.y - 24 });
               startEnemyMove(enemy, 'chiwei_snuff_dash', { onEffect });
-            } else if (dist > 168 && dist < 330) {
-              startEnemyMove(enemy, 'chiwei_ambush_lunge', { onEffect });
-            } else if (dist <= 168) {
+            } else if (dist > 175 && dist < 365) {
+              const rMid = Math.random();
+              const pickMid = rMid < 0.44 ? 'chiwei_ink_wave' : (rMid < 0.78 ? 'chiwei_ambush_lunge' : 'chiwei_phantom_cross');
+              startEnemyMove(enemy, pickMid, { onEffect });
+            } else if (dist <= 175) {
               const r = Math.random();
-              const pick = (enemy.phase2 && r < 0.32)
+              const pick = r < (enemy.phase2 ? 0.30 : 0.22)
                 ? 'chiwei_phantom_cross'
-                : r < 0.50 ? 'chiwei_twin_flurry' : r < 0.76 ? 'chiwei_ambush_lunge' : 'chiwei_crimson_arc';
+                : r < 0.52 ? 'chiwei_crimson_arc' : r < 0.76 ? 'chiwei_twin_flurry' : 'chiwei_ink_wave';
               startEnemyMove(enemy, pick, { onEffect });
             }
           }
@@ -2931,9 +3945,58 @@ export function updateGeneralRig(enemy, hero, dt, {
           } else if (dist < 108) {
             startEnemyMove(enemy, 'archer_close_sweep', { onEffect });
           } else if (dist >= 135 && dist <= 560) {
-            const fireSuppressed = Boolean(enemy.fireMunitionsSuppressed || (stage && stage.powderFlooded && enemy.faction === 'citadel'));
+            const rainDampened = Boolean(weatherState && (weatherState.rainIntensity || 0) >= 0.42);
+            const fireSuppressed = Boolean(rainDampened || enemy.fireMunitionsSuppressed || (stage && stage.powderFlooded && enemy.faction === 'citadel'));
             const shot = (!fireSuppressed && Math.random() < 0.34) ? 'archer_fire_shot' : 'archer_aim_shot';
             startEnemyMove(enemy, shot, { onEffect });
+          }
+        } else if (arch === 'dart_stalker') {
+          if (dist < 135 && ai.backstepCd <= 0) {
+            ai.backstepCd = 2.5;
+            startEnemyMove(enemy, 'ds_fern_retreat', { onEffect });
+          } else if (dist < 105) {
+            startEnemyMove(enemy, 'ds_bamboo_jab', { onEffect });
+          } else if (dist >= 120 && dist <= 520) {
+            startEnemyMove(enemy, 'ds_dart_shot', { onEffect });
+          }
+        } else if (arch === 'vine_hunter' || arch === 'vineguard') {
+          if (dist > 152 && dist < 238 && Math.random() < 0.54) {
+            startEnemyMove(enemy, 'vh_vine_whip', { onEffect });
+          } else if (dist > 152 && dist < 335) {
+            startEnemyMove(enemy, 'vh_water_lunge', { onEffect });
+          } else if (dist <= 152) {
+            const rV = Math.random();
+            startEnemyMove(enemy, rV < 0.48 ? 'vh_curved_combo' : rV < 0.78 ? 'vh_sidestep_cut' : 'vh_vine_whip', { onEffect });
+          }
+        } else if (arch === 'moss_brute') {
+          if (dist > 165 && dist < 340) {
+            startEnemyMove(enemy, 'mb_charge_crush', { onEffect });
+          } else if (dist <= 165) {
+            const rM = Math.random();
+            startEnemyMove(enemy, rM < 0.48 ? 'mb_root_slam' : rM < 0.82 ? 'mb_moss_sweep' : 'mb_charge_crush', { onEffect });
+          }
+        } else if (arch === 'mire_toad') {
+          if (dist > 220 && dist <= 460) {
+            startEnemyMove(enemy, 'mt_venom_spit', { onEffect });
+          } else if (dist > 135 && dist <= 290) {
+            startEnemyMove(enemy, Math.random() < 0.58 ? 'mt_leap_crush' : 'mt_tongue_lash', { onEffect });
+          } else if (dist <= 135) {
+            startEnemyMove(enemy, Math.random() < 0.64 ? 'mt_tongue_lash' : 'mt_leap_crush', { onEffect });
+          }
+        } else if (arch === 'liuqinglan') {
+          if (dist > 180 && dist < 440) {
+            const rFar = Math.random();
+            if (enemy.phase2 && rFar < 0.42) startEnemyMove(enemy, 'lql_vine_eruption', { onEffect });
+            else if (rFar < 0.72) startEnemyMove(enemy, 'lql_wind_blades', { onEffect });
+            else startEnemyMove(enemy, 'lql_venom_dive', { onEffect });
+          } else if (dist <= 180) {
+            const rL = Math.random();
+            const pickL = (enemy.phase2 && rL < 0.28)
+              ? 'lql_miasma_vortex'
+              : (enemy.phase2 && rL < 0.48)
+                ? 'lql_vine_eruption'
+                : rL < 0.70 ? 'lql_fan_flurry' : rL < 0.86 ? 'lql_jade_sweep' : 'lql_wind_blades';
+            startEnemyMove(enemy, pickL, { onEffect });
           }
         } else if (arch === 'raider') {
           if (dist > 148 && dist < 305) {
@@ -2952,21 +4015,25 @@ export function updateGeneralRig(enemy, hero, dt, {
             startEnemyMove(enemy, r < 0.56 ? 'spear_poke_1' : r < 0.80 ? 'spear_sweep' : 'spear_charge_unblockable', { onEffect });
           }
         } else {
-          if (hero.combat.charging && dist < 290 && dist > 110) {
-            startEnemyMove(enemy, 'modao_rush', { onEffect });
-          } else if (dist > 220 && dist < 370 && Math.random() < 0.68) {
-            startEnemyMove(enemy, 'modao_rush', { onEffect });
-          } else if (dist <= 108 && Math.random() < 0.55) {
+          if (hero.combat.charging && dist < 310 && dist > 110) {
+            startEnemyMove(enemy, enemy.phase2 ? 'modao_iaido_chain_1' : 'modao_iaido_flash', { onEffect });
+          } else if (dist > 205 && dist < 380 && Math.random() < 0.74) {
+            const rFar = Math.random();
+            startEnemyMove(enemy, enemy.phase2
+              ? (rFar < 0.62 ? 'modao_iaido_chain_1' : 'modao_rush')
+              : (rFar < 0.58 ? 'modao_iaido_flash' : 'modao_rush'), { onEffect });
+          } else if (dist <= 108 && Math.random() < 0.50) {
             startEnemyMove(enemy, 'modao_pommel_bash', { onEffect });
-          } else if (dist <= 195) {
+          } else if (dist <= 205) {
             const roll = Math.random();
             let pick;
-            if (enemy.phase2 && roll < 0.30) pick = 'modao_triple_1';
-            else if (roll < 0.48) pick = 'modao_delay_feint';
-            else if (enemy.phase2 && roll < 0.64) pick = 'modao_whirl_cleave';
-            else if (roll < 0.78) pick = 'modao_combo_1';
-            else if (roll < 0.92) pick = 'modao_unblockable';
-            else pick = 'modao_sweep';
+            if (enemy.phase2 && roll < 0.30) pick = 'modao_iaido_chain_1';
+            else if (!enemy.phase2 && roll < 0.28) pick = 'modao_iaido_flash';
+            else if (enemy.phase2 && roll < 0.50) pick = 'modao_triple_1';
+            else if (roll < 0.66) pick = 'modao_delay_feint';
+            else if (enemy.phase2 && roll < 0.78) pick = 'modao_whirl_cleave';
+            else if (roll < 0.88) pick = 'modao_combo_1';
+            else pick = 'modao_unblockable';
             startEnemyMove(enemy, pick, { onEffect });
           }
         }
@@ -2991,17 +4058,45 @@ export function updateGeneralRig(enemy, hero, dt, {
           && getActorTerrainZ(enemy) >= 0.85 && getActorTerrainZ(hero) < 0.5
           && dist < 560,
         );
-        // 2) 盾卫/负碑力士主动护卫后排远程（卡在主角与弓手/火雷手连线之间挡刀！）
+        // 2) P1 盾弓协同：盾卫/负碑力士主动前插结盾护卫后排弓手与火雷手，到位后自动举盾封线！
         let escortTarget = null;
         if ((arch === 'shieldman' || arch === 'monolith') && (enemy.shieldIntact || enemy.steleIntact) && Array.isArray(allies)) {
+          let bestAlDist = 420;
           for (const al of allies) {
             if (!al || al === enemy || al.animState === 'dead') continue;
             if (al.archetype !== 'archer' && al.archetype !== 'bomber') continue;
-            if (Math.hypot(al.x - enemy.x, al.y - enemy.y) < 380 && Math.hypot(hero.x - al.x, hero.y - al.y) < 420) {
+            const dAl = Math.hypot(al.x - enemy.x, al.y - enemy.y);
+            const dHeroAl = Math.hypot(hero.x - al.x, hero.y - al.y);
+            if (dAl < bestAlDist && dHeroAl < 490) {
+              bestAlDist = dAl;
               const ahx = hero.x - al.x, ahy = hero.y - al.y;
               const ahd = Math.hypot(ahx, ahy) || 1;
-              escortTarget = { x: al.x + (ahx / ahd) * Math.min(110, ahd * 0.45), y: al.y + (ahy / ahd) * Math.min(92, ahd * 0.45) };
-              break;
+              escortTarget = {
+                ally: al,
+                x: al.x + (ahx / ahd) * Math.min(115, ahd * 0.46),
+                y: al.y + (ahy / ahd) * Math.min(96, ahd * 0.46),
+              };
+            }
+          }
+        }
+        // 2.5) P1 双向协同：弓手/火雷手主动绕至完好盾卫身后借盾掩护 + 侧移露角开火！
+        let shieldCoverPos = null;
+        if (!holdHighGround && (arch === 'archer' || arch === 'bomber') && dist < 310 && Array.isArray(allies)) {
+          let bestShieldDist = 360;
+          for (const al of allies) {
+            if (!al || al === enemy || al.animState === 'dead' || al.alertState !== 'combat') continue;
+            if ((al.archetype !== 'shieldman' && al.archetype !== 'monolith') || (!al.shieldIntact && !al.steleIntact)) continue;
+            const dSh = Math.hypot(al.x - enemy.x, al.y - enemy.y);
+            if (dSh < bestShieldDist) {
+              bestShieldDist = dSh;
+              const shx = al.x - hero.x, shy = al.y - hero.y;
+              const shd = Math.hypot(shx, shy) || 1;
+              const px = -shy / shd, py = shx / shd;
+              const peekSide = (ai.flankSign || 1) * 38;
+              shieldCoverPos = {
+                x: al.x + (shx / shd) * 104 + px * peekSide,
+                y: al.y + (shy / shd) * 84 + py * peekSide,
+              };
             }
           }
         }
@@ -3024,10 +4119,33 @@ export function updateGeneralRig(enemy, hero, dt, {
         } else if (escortTarget) {
           const ex = escortTarget.x - enemy.x, ey = escortTarget.y - enemy.y;
           const ed = Math.hypot(ex, ey) || 1;
-          if (ed > 22) {
-            const spd = prof.maxSpeed * 0.92;
+          if (ed > 24) {
+            const spd = prof.maxSpeed * 0.98;
             targetVx = (ex / ed) * spd;
             targetVy = (ey / ed) * spd * 0.82;
+          } else if (dist > 115 && dist < 260 && arch === 'shieldman' && enemy.shieldIntact) {
+            // 盾卫卡位到位后自动举盾封线护弓，逼迫玩家破盾、绕侧或以暗器破阵！
+            enemy.animState = 'guard';
+            ai.guardTimer = Math.max(ai.guardTimer, 0.42);
+            if (enemy._squadCallCd <= 0) {
+              enemy._squadCallCd = 9.5;
+              enemy.murmur = { text: '结盾护弓！莫放近身！', life: 2.1, maxLife: 2.1, allowInCombat: true };
+            }
+          }
+        } else if (shieldCoverPos) {
+          const cx = shieldCoverPos.x - enemy.x, cy = shieldCoverPos.y - enemy.y;
+          const cd = Math.hypot(cx, cy) || 1;
+          if (cd > 26) {
+            const spd = prof.maxSpeed * 0.88;
+            targetVx = (cx / cd) * spd;
+            targetVy = (cy / cd) * spd * 0.82;
+            if (enemy._squadCallCd <= 0) {
+              enemy._squadCallCd = 10.5;
+              enemy.murmur = {
+                text: arch === 'bomber' ? '盾卫顶住！吃我火雷！' : '盾阵护前，放箭压制！',
+                life: 2.1, maxLife: 2.1, allowInCombat: true,
+              };
+            }
           }
         } else if (arch === 'chiwei' && enemy.inShadowStealth) {
           const radial = dist > 185 ? 110 : dist < 130 ? -90 : 0;
@@ -3201,21 +4319,42 @@ export function updateGeneralRig(enemy, hero, dt, {
   const eVertBlend  = Math.max(eBackBlend, eFrontBlend);
   const eSideScale  = 1 - eVertBlend * 0.80;
 
-  const pelvisX = gx + f * (ps.lean * 11 * sc) * eSideScale;
-  const pelvisY = gy - 66 * sc + ps.crouch * sc - jumpOff;
-  const lean = ps.lean * f * eSideScale;
+  // Phase E1-R4.3c 底层骨骼比例重塑：彻底废除雨林兵种共用 65px 细长武士腿！
+  if (enemy.toadFlipTimer > 0) enemy.toadFlipTimer = Math.max(0, enemy.toadFlipTimer - dt);
+  const isDormantBrute = arch === 'moss_brute' && enemy.alertState === 'routine';
+  const isSquatStalker = arch === 'dart_stalker';
+  const isHunter       = arch === 'vine_hunter';
 
-  const waistX = pelvisX + Math.sin(lean * 0.85) * 16 * sc;
-  const waistY = pelvisY - Math.cos(lean * 0.85) * 16 * sc;
-  const chestX = pelvisX + Math.sin(lean) * 39 * sc;
-  const chestY = pelvisY - Math.cos(lean) * 39 * sc;
-  const neckX  = chestX + Math.sin(lean * 0.65) * 9.0 * sc;
-  const neckY  = chestY - Math.cos(lean * 0.65) * 9.0 * sc;
-  const headX  = neckX + f * (2.6 * sc) * (1 - eVertBlend);
-  const headY  = neckY - 10.8 * sc + eBackBlend * 1.6 * sc;
+  const basePelvisH = arch === 'moss_brute' ? 43 : (isSquatStalker ? 38 : (isHunter ? 53 : 65));
+  const thighLen    = arch === 'moss_brute' ? 23 : (isSquatStalker ? 22 : (isHunter ? 28.5 : 32.5));
+  const shinLen     = arch === 'moss_brute' ? 22 : (isSquatStalker ? 21 : (isHunter ? 27.5 : 31.5));
+  const armBoneLen  = arch === 'moss_brute' ? 30.5 : (isSquatStalker ? 22.5 : 24.5);
+
+  const archCrouchBias = isSquatStalker ? 10 : (isDormantBrute ? 10 : (isHunter ? 4 : 0));
+  const archLeanBias   = isSquatStalker ? 0.16 : (arch === 'moss_brute' ? 0.20 : (isHunter ? 0.10 : 0));
+  const rawCrouch = ps.crouch + archCrouchBias;
+  // 潜蕨吹箭手与沉眠菌甲重卫绕开武士直立折半，真正实现贴地深蹲与沉蹲石像剪影！
+  const effCrouch = (isSquatStalker || isDormantBrute)
+    ? clamp(rawCrouch * 0.72, -4, basePelvisH - 22)
+    : (rawCrouch > 10 ? (10 + (rawCrouch - 10) * 0.46) : rawCrouch);
+  const stanceWiden = Math.max(0, effCrouch - 4) * (isHunter ? 0.62 : 0.45);
+  const effLean = ps.lean + archLeanBias;
+  const pelvisX = gx + f * (effLean * 9.5 * sc) * eSideScale;
+  const pelvisY = gy - Math.max(22, basePelvisH - effCrouch) * sc - jumpOff;
+  const lean = effLean * f * eSideScale;
+
+  const torsoLen = arch === 'moss_brute' ? 40 : (isSquatStalker ? 30 : (isHunter ? 37 : 39));
+  const waistX = pelvisX + Math.sin(lean * 0.85) * (torsoLen * 0.42) * sc;
+  const waistY = pelvisY - Math.cos(lean * 0.85) * (torsoLen * 0.42) * sc;
+  const chestX = pelvisX + Math.sin(lean) * torsoLen * sc;
+  const chestY = pelvisY - Math.cos(lean) * torsoLen * sc;
+  const neckX  = chestX + Math.sin(lean * 0.65) * (arch === 'moss_brute' ? 4.0 : 8.5) * sc;
+  const neckY  = chestY - Math.cos(lean * 0.65) * (arch === 'moss_brute' ? 4.0 : 8.5) * sc;
+  const headX  = neckX + f * ((arch === 'moss_brute' ? 7.2 : isSquatStalker ? 5.8 : 2.6) * sc) * (1 - eVertBlend);
+  const headY  = neckY - (arch === 'moss_brute' ? 4.0 : isSquatStalker ? 8.5 : 10.5) * sc + eBackBlend * 1.6 * sc;
 
   const shW = 13.5 * sc * prof.shoulderScale * lerp(1.0, 1.18, eVertBlend);
-  const hipW = 7.4 * sc * prof.hipScale * lerp(1.0, 1.12, eVertBlend);
+  const hipW = (arch === 'moss_brute' ? 10.8 : 7.4) * sc * prof.hipScale * lerp(1.0, 1.12, eVertBlend);
   const twistOff = ps.twist * 11.5 * sc * eSideScale;
 
   const hipNear = { x: pelvisX - f * hipW, y: pelvisY + 2.0 * sc * (1 - eVertBlend) };
@@ -3226,13 +4365,42 @@ export function updateGeneralRig(enemy, hero, dt, {
   const eVDir = eBackBlend >= eFrontBlend ? -1 : 1;
   const egNear = sampleGaitFoot(prof.gaitKeys, enemy.gaitPhase);
   const egFar  = sampleGaitFoot(prof.gaitKeys, enemy.gaitPhase + 0.5);
-  const footNearX = lerp(gx + f * ps.strideNear * sc, gx - f * 7.2 * sc, eVertBlend);
+  const nearDir = ps.strideNear >= 0 ? 1 : -1;
+  const farDir  = ps.strideFar  >= 0 ? 1 : -1;
+  const footSpreadMul = arch === 'moss_brute' ? 1.18 : (isSquatStalker ? 0.78 : (isHunter ? 1.15 : 1.0));
+  const footNearX = lerp(gx + f * (ps.strideNear * footSpreadMul + nearDir * stanceWiden) * sc, gx - f * (arch === 'moss_brute' ? 13.5 : 7.2) * sc, eVertBlend);
   const footNearY = lerp(gy + 2.6 - ps.liftNear * sc - jumpOff, gy + (eVDir * egNear.x * 0.46 - egNear.lift * 0.72) * enemy.moveBlend * sc - jumpOff, eVertBlend);
-  const footFarX  = lerp(gx + f * ps.strideFar * sc,  gx + f * 7.2 * sc, eVertBlend);
+  const footFarX  = lerp(gx + f * (ps.strideFar  * footSpreadMul + farDir  * stanceWiden) * sc, gx + f * (arch === 'moss_brute' ? 13.5 : 7.2) * sc, eVertBlend);
   const footFarY  = lerp(gy - 2.6 - ps.liftFar * sc - jumpOff,  gy + (eVDir * egFar.x  * 0.46 - egFar.lift  * 0.72) * enemy.moveBlend * sc - jumpOff, eVertBlend);
 
-  const legNearRaw = solve2BoneIK(hipNear.x, hipNear.y, footNearX, footNearY, 33.5 * sc, 33.5 * sc, -f);
-  const legFarRaw  = solve2BoneIK(hipFar.x,  hipFar.y,  footFarX,  footFarY,  33.5 * sc, 33.5 * sc, -f);
+  const stabilizeEnemyLeg = (hip, fx, fy, raw) => {
+    // 潜蕨吹箭手与菌甲重卫保留真实深蹲/墩柱膝角，绝不被武士直立稳定器硬拉成细长直线！
+    if (isSquatStalker || arch === 'moss_brute') {
+      return { jx: raw.jx, jy: raw.jy, ex: raw.ex, ey: raw.ey };
+    }
+    const dx = fx - hip.x;
+    const isRearBrace = dx * f < -3 * sc;
+    const midX = lerp(hip.x, fx, 0.50);
+    const midY = lerp(hip.y, fy, 0.49);
+    let jx = raw.jx;
+    let jy = raw.jy;
+    if (isRearBrace) {
+      jx = lerp(jx, midX + f * 3.0 * sc, 0.64);
+      jy = lerp(jy, midY, 0.48);
+    } else {
+      const maxKneeFwd = fx + f * 6.0 * sc;
+      if ((jx - maxKneeFwd) * f > 0) {
+        jx = lerp(jx, maxKneeFwd, 0.68);
+      }
+      const maxFromMid = 10.5 * sc;
+      if (Math.abs(jx - midX) > maxFromMid) {
+        jx = midX + Math.sign(jx - midX) * lerp(maxFromMid, Math.abs(jx - midX), 0.35);
+      }
+    }
+    return { jx, jy, ex: raw.ex, ey: raw.ey };
+  };
+  const legNearRaw = stabilizeEnemyLeg(hipNear, footNearX, footNearY, solve2BoneIK(hipNear.x, hipNear.y, footNearX, footNearY, thighLen * sc, shinLen * sc, -f));
+  const legFarRaw  = stabilizeEnemyLeg(hipFar,  footFarX,  footFarY,  solve2BoneIK(hipFar.x,  hipFar.y,  footFarX,  footFarY,  thighLen * sc, shinLen * sc, -f));
   const legNear = {
     jx: lerp(legNearRaw.jx, lerp(hipNear.x, footNearX, 0.5) - f * 1.6 * sc, eVertBlend * 0.85),
     jy: lerp(legNearRaw.jy, lerp(hipNear.y, footNearY, 0.5), eVertBlend * 0.85),
@@ -3246,7 +4414,7 @@ export function updateGeneralRig(enemy, hero, dt, {
 
   const bladeAng = mirrorAngleE(ps.bladeAngle, f);
   const handNearT = { x: chestX + f * ps.handNearX * sc, y: chestY + ps.handNearY * sc };
-  const armNear = solve2BoneIK(shNear.x, shNear.y, handNearT.x, handNearT.y, 24.5 * sc, 24.5 * sc, f);
+  const armNear = solve2BoneIK(shNear.x, shNear.y, handNearT.x, handNearT.y, armBoneLen * sc, armBoneLen * sc, f);
 
   let armFarTarget;
   if (ps.twoHanded && prof.gripMode !== 'one_handed' && prof.gripMode !== 'bow') {
@@ -3255,7 +4423,7 @@ export function updateGeneralRig(enemy, hero, dt, {
   } else {
     armFarTarget = { x: chestX + f * ps.handFarX * sc, y: chestY + ps.handFarY * sc };
   }
-  const armFar = solve2BoneIK(shFar.x, shFar.y, armFarTarget.x, armFarTarget.y, 24.5 * sc, 24.5 * sc, f);
+  const armFar = solve2BoneIK(shFar.x, shFar.y, armFarTarget.x, armFarTarget.y, armBoneLen * sc, armBoneLen * sc, f);
 
   const weapon = {
     angle: bladeAng,
@@ -3402,6 +4570,35 @@ export function updateGeneralRig(enemy, hero, dt, {
   if (enemy.weaponTassel) {
     stepEnemyChain(enemy.weaponTassel, weapon.tasselAnchor.x, weapon.tasselAnchor.y, gy, windX * 1.35, windY - 30, dt, { gravity: 380, phaseShift: 2.1 });
   }
+  if (arch === 'shen') {
+    const gStr = (stage && stage.galeState && stage.galeState.active) ? (stage.galeState.strength || 0) : 0;
+    // 局部有界风摆角（彻底替代 Verlet 绳链，永远杜绝拉丝与穿地！）
+    const rawHairTarget = clamp((-enemy.vx * 0.024) - f * (10 + gStr * 12) - gStr * 6, -24, 24);
+    const rawBeardTarget = clamp((-enemy.vx * 0.012) - f * (3 + gStr * 5), -9, 9);
+    enemy.shenHairSway = lerp(enemy.shenHairSway || 0, rawHairTarget, Math.min(1, dt * 8));
+    enemy.shenBeardSway = lerp(enemy.shenBeardSway || 0, rawBeardTarget, Math.min(1, dt * 9));
+  }
+  if (arch === 'chiwei' && enemy.veilRibbonL && enemy.veilRibbonR) {
+    const rWindX = windX * 1.38 - f * (enemy.phase2 ? 185 : 120);
+    const rWindY = windY - 58;
+    stepEnemyChain(enemy.veilRibbonL, headX - f * 12 * sc, headY - 3 * sc, gy, rWindX, rWindY, dt, { gravity: 175, phaseShift: 0.7 });
+    stepEnemyChain(enemy.veilRibbonR, headX + f * 8 * sc,  headY - 2 * sc, gy, rWindX * 0.92, rWindY + 18, dt, { gravity: 195, phaseShift: 2.2 });
+    if ((actualSpeed > 155 || (c.activeMove && (c.activeMove.isEvade || c.activeMove.heavy))) && Math.random() < dt * 16) {
+      enemy.reedPetals.push({
+        x: enemy.x + (Math.random() - 0.5) * 18,
+        y: enemy.y - 34 + (Math.random() - 0.5) * 20,
+        vx: -enemy.vx * 0.22 + (Math.random() - 0.5) * 36,
+        vy: -14 - Math.random() * 24,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 7.5,
+        size: 4.2 + Math.random() * 3.8,
+        crimson: Math.random() < 0.55,
+        life: 0.85 + Math.random() * 0.45,
+        maxLife: 1.3,
+      });
+      if (enemy.reedPetals.length > 36) enemy.reedPetals.shift();
+    }
+  }
 
   for (let i = enemy.afterimages.length - 1; i >= 0; i--) {
     enemy.afterimages[i].life -= dt;
@@ -3425,24 +4622,114 @@ function pushEnemyAfterimage(enemy) {
 // 分兵种差异化水墨绘制组件（含完整颈领衔接，零断头穿帮！）
 // =========================================================================
 
-function drawEnemyLeg(ctx, hip, knee, foot, f, sc, { fillLeg, fillGreave, bootPitch = 0, armorType, silhouetteOnly }) {
+function drawEnemyLeg(ctx, hip, knee, foot, f, sc, { fillLeg, fillGreave, bootPitch = 0, armorType, silhouetteOnly, inkOutlined = true, arch = '' } = {}) {
   const isHeavy = armorType === 'heavy';
   const isCloth = armorType === 'cloth';
-  drawCalligraphicRibbon(ctx, [hip, knee], {
-    widthFn: (u) => ((isHeavy ? 18.0 : isCloth ? 14.0 : 15.8) + Math.sin(u * Math.PI) * (isHeavy ? 4.4 : 2.8) - u * 3.6) * sc,
-    fillStyle: fillLeg, wobble: 0.28, dryStreaks: silhouetteOnly ? 0 : 1,
-  });
+  const isMossBrute = arch === 'moss_brute';
+  const isVineHunter = arch === 'vine_hunter' || arch === 'vineguard';
+  const isDartStalker = arch === 'dart_stalker';
+
+  // Phase E1-R4.3c 雨林三兵种专属腿型剪影（粗短树根柱腿 / 紧身缠藤猎腿 / 蜷缩潜蕨腿，彻底打破统一军裤黑靴！）
+  if (isMossBrute) {
+    const thighW = 26.5 * sc;
+    const kneeW  = 22.0 * sc;
+    const ankleW = 18.5 * sc;
+    const segPts = [hip, knee, foot];
+    const widths = [thighW * 0.5, kneeW * 0.5, ankleW * 0.5];
+    const leftP = [], rightP = [];
+    for (let i = 0; i < 3; i++) {
+      const p0 = segPts[Math.max(0, i - 1)];
+      const p1 = segPts[Math.min(2, i + 1)];
+      const dx = p1.x - p0.x, dy = p1.y - p0.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const nx = -dy / d, ny = dx / d;
+      leftP.push({ x: segPts[i].x + nx * widths[i], y: segPts[i].y + ny * widths[i] });
+      rightP.push({ x: segPts[i].x - nx * widths[i], y: segPts[i].y - ny * widths[i] });
+    }
+    ctx.save();
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#382e24';
+    ctx.beginPath();
+    ctx.moveTo(leftP[0].x, leftP[0].y);
+    ctx.lineTo(leftP[1].x, leftP[1].y);
+    ctx.lineTo(leftP[2].x, leftP[2].y);
+    ctx.lineTo(rightP[2].x, rightP[2].y);
+    ctx.lineTo(rightP[1].x, rightP[1].y);
+    ctx.lineTo(rightP[0].x, rightP[0].y);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#14100c';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // 树皮纵裂纹与膝部覆苔
+      ctx.strokeStyle = 'rgba(134, 112, 86, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(hip.x, hip.y); ctx.lineTo(knee.x, knee.y); ctx.lineTo(foot.x, foot.y);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(66, 148, 86, 0.72)';
+      ctx.beginPath(); ctx.ellipse(knee.x + f * 3 * sc, knee.y, 7.5 * sc, 4.5 * sc, 0.2, 0, Math.PI * 2); ctx.fill();
+    }
+    // 宽厚扎地盘根赤足（告别尖头军靴！）
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#2a221a';
+    ctx.beginPath();
+    ctx.ellipse(foot.x + f * 3 * sc, foot.y + 1.5 * sc, 14.5 * sc, 5.2 * sc, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#120e0a';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 连续一体武裤 / 丛林绑藤腿（胯 -> 膝 -> 脚踝）
+  const thighW = (isDartStalker ? 14.0 : isVineHunter ? 15.2 : isHeavy ? 18.0 : isCloth ? 16.5 : 15.8) * sc;
+  const kneeW  = (isDartStalker ? 10.2 : isVineHunter ? 10.6 : isHeavy ? 12.8 : isCloth ? 12.0 : 11.4) * sc;
+  const ankleW = (isDartStalker ? 5.8  : isVineHunter ? 6.2  : isHeavy ? 8.2  : 7.2) * sc;
+  const segPts = [hip, knee, foot];
+  const widths = [thighW * 0.5, kneeW * 0.5, ankleW * 0.5];
+  const leftP = [], rightP = [];
+  for (let i = 0; i < 3; i++) {
+    const p0 = segPts[Math.max(0, i - 1)];
+    const p1 = segPts[Math.min(2, i + 1)];
+    const dx = p1.x - p0.x, dy = p1.y - p0.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const nx = -dy / d, ny = dx / d;
+    leftP.push({ x: segPts[i].x + nx * widths[i], y: segPts[i].y + ny * widths[i] });
+    rightP.push({ x: segPts[i].x - nx * widths[i], y: segPts[i].y - ny * widths[i] });
+  }
   ctx.save();
+  // 大腿裤管
   ctx.fillStyle = fillLeg;
   ctx.beginPath();
-  ctx.arc(knee.x, knee.y, (isHeavy ? 6.2 : 5.0) * sc, 0, Math.PI * 2);
+  ctx.moveTo(leftP[0].x, leftP[0].y);
+  ctx.quadraticCurveTo(leftP[1].x + f * 1.5 * sc, leftP[1].y, leftP[1].x, leftP[1].y);
+  ctx.lineTo(rightP[1].x, rightP[1].y);
+  ctx.quadraticCurveTo(rightP[1].x - f * 1.2 * sc, rightP[1].y, rightP[0].x, rightP[0].y);
+  ctx.closePath();
   ctx.fill();
+  if (inkOutlined && !silhouetteOnly) {
+    ctx.strokeStyle = '#181c20';
+    ctx.lineWidth = 1.45;
+    ctx.stroke();
+  }
+  // 小腿裹腿/胫甲（无缝衔接膝部折褶）
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : fillGreave;
+  ctx.beginPath();
+  ctx.moveTo(leftP[1].x, leftP[1].y);
+  ctx.lineTo(leftP[2].x, leftP[2].y);
+  ctx.lineTo(rightP[2].x, rightP[2].y);
+  ctx.lineTo(rightP[1].x, rightP[1].y);
+  ctx.closePath();
+  ctx.fill();
+  if (inkOutlined && !silhouetteOnly) {
+    ctx.strokeStyle = '#181c20';
+    ctx.lineWidth = 1.35;
+    ctx.stroke();
+  }
   ctx.restore();
-
-  drawCalligraphicRibbon(ctx, [knee, foot], {
-    widthFn: (u) => ((isHeavy ? 12.6 : 10.2) - u * 4.0 + Math.sin(u * Math.PI) * 1.4) * sc,
-    fillStyle: silhouetteOnly ? INK.CHAR : fillGreave, wobble: 0.16,
-  });
   if (!silhouetteOnly && isHeavy) {
     ctx.save();
     ctx.strokeStyle = 'rgba(200, 155, 68, 0.48)';
@@ -3452,62 +4739,276 @@ function drawEnemyLeg(ctx, hip, knee, foot, f, sc, { fillLeg, fillGreave, bootPi
     ctx.stroke();
     ctx.restore();
   }
+  if (!silhouetteOnly && isVineHunter) {
+    // 苍藤猎手小腿交叉绑藤条纹
+    ctx.save();
+    ctx.strokeStyle = '#48ae68';
+    ctx.lineWidth = 1.6 * sc;
+    ctx.beginPath();
+    ctx.moveTo(lerp(leftP[1].x, leftP[2].x, 0.25), lerp(leftP[1].y, leftP[2].y, 0.25));
+    ctx.lineTo(lerp(rightP[1].x, rightP[2].x, 0.55), lerp(rightP[1].y, rightP[2].y, 0.55));
+    ctx.moveTo(lerp(rightP[1].x, rightP[2].x, 0.30), lerp(rightP[1].y, rightP[2].y, 0.30));
+    ctx.lineTo(lerp(leftP[1].x, leftP[2].x, 0.72), lerp(leftP[1].y, leftP[2].y, 0.72));
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.save();
   ctx.translate(foot.x, foot.y);
   ctx.rotate(f * bootPitch);
-  ctx.fillStyle = INK.CHAR;
-  ctx.beginPath();
-  ctx.moveTo(-f * 5.8 * sc, -3.5 * sc);
-  ctx.lineTo(f * 4.5 * sc,  -4.0 * sc);
-  ctx.quadraticCurveTo(f * 13.5 * sc, -1.4 * sc, f * 15.8 * sc, -1.5 * sc);
-  ctx.quadraticCurveTo(f * 13.8 * sc,  3.2 * sc, f * 4.5 * sc,   3.2 * sc);
-  ctx.lineTo(-f * 5.8 * sc,  2.8 * sc);
-  ctx.closePath();
-  ctx.fill();
+  if (isVineHunter || isDartStalker) {
+    // 轻巧丛林草履/裹布赤足（彻底告别笨重黑铁军靴！）
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isVineHunter ? '#524436' : '#263428');
+    ctx.beginPath();
+    ctx.ellipse(f * 2.5 * sc, 0.8 * sc, 7.6 * sc, 2.8 * sc, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = INK.CHAR;
+    ctx.beginPath();
+    ctx.moveTo(-f * 5.2 * sc, -3.0 * sc);
+    ctx.lineTo(f * 3.4 * sc,  -3.2 * sc);
+    ctx.quadraticCurveTo(f * 9.8 * sc, -1.2 * sc, f * 13.0 * sc, 1.2 * sc);
+    ctx.quadraticCurveTo(f * 13.6 * sc, 3.2 * sc, f * 10.6 * sc, 3.2 * sc);
+    ctx.lineTo(-f * 4.6 * sc, 3.0 * sc);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.restore();
 }
 
-function drawEnemyArm(ctx, shoulder, elbow, hand, f, sc, { fillArm, armorType, silhouetteOnly }) {
-  const isHeavy = armorType === 'heavy';
-  const isCloth = armorType === 'cloth';
-  drawCalligraphicRibbon(ctx, [shoulder, elbow], {
-    widthFn: (u) => ((isHeavy ? 14.8 : isCloth ? 11.2 : 12.6) + Math.sin(u * Math.PI) * 3.0) * sc,
-    fillStyle: fillArm, wobble: 0.24,
-  });
+
+/** 沈孤鸿专属「宽袍大袖」水墨手臂（大袖自然垂摆 + 玄墨袖口滚边 + 右握断剑 / 左捏剑指！） */
+function drawElderWideSleeveArm(ctx, shoulder, elbow, hand, f, sc, { isNear = true, isPhase2 = false, silhouetteOnly = false } = {}) {
+  const dx = elbow.x - shoulder.x;
+  const dy = elbow.y - shoulder.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const nx = -dy / d, ny = dx / d;
+  // 宽大垂坠袖腹（袖底受重力下垂，呈现地道国画武侠剑宗轮廓！）
+  const topW = 8.2 * sc;
+  const cuffW = 13.5 * sc;
+  const bellyX = lerp(shoulder.x, elbow.x, 0.52) - f * 3.0 * sc;
+  const bellyY = lerp(shoulder.y, elbow.y, 0.52) + 12.5 * sc;
+  const cuffTop = { x: elbow.x + (hand.x - elbow.x) * 0.56 + nx * cuffW * 0.45, y: elbow.y + (hand.y - elbow.y) * 0.56 + ny * cuffW * 0.45 };
+  const cuffBot = { x: elbow.x + (hand.x - elbow.x) * 0.56 - nx * cuffW * 0.55, y: elbow.y + (hand.y - elbow.y) * 0.56 - ny * cuffW * 0.55 + 6.5 * sc };
+
   ctx.save();
-  ctx.fillStyle = fillArm;
+  // 1) 宽袖本体（雪白素绢 -> 浅青墨影 + 焦墨工笔描线）
+  if (silhouetteOnly) {
+    ctx.fillStyle = INK.CHAR;
+  } else {
+    const sg = ctx.createLinearGradient(shoulder.x, shoulder.y - 6 * sc, bellyX, bellyY + 8 * sc);
+    sg.addColorStop(0, isNear ? '#f2f4f2' : '#d8e0e4');
+    sg.addColorStop(0.62, isNear ? '#d6dfe4' : '#aebcc4');
+    sg.addColorStop(1, isNear ? '#8a9aa4' : '#6c7c86');
+    ctx.fillStyle = sg;
+  }
   ctx.beginPath();
-  ctx.arc(elbow.x, elbow.y, (isHeavy ? 5.6 : 4.4) * sc, 0, Math.PI * 2);
+  ctx.moveTo(shoulder.x + nx * topW, shoulder.y + ny * topW);
+  ctx.quadraticCurveTo(elbow.x + nx * (topW * 0.85), elbow.y + ny * (topW * 0.85), cuffTop.x, cuffTop.y);
+  ctx.lineTo(cuffBot.x, cuffBot.y);
+  ctx.quadraticCurveTo(bellyX, bellyY, shoulder.x - nx * topW, shoulder.y - ny * topW);
+  ctx.closePath();
   ctx.fill();
+
+  if (!silhouetteOnly) {
+    // 焦墨国画衣纹外廓 + 内部一笔折袖阴影
+    ctx.strokeStyle = '#1b2024';
+    ctx.lineWidth = 1.65;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // 袖口玄墨滚边
+    ctx.strokeStyle = isPhase2 ? '#20323e' : '#263038';
+    ctx.lineWidth = 3.2 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cuffTop.x, cuffTop.y);
+    ctx.lineTo(cuffBot.x, cuffBot.y);
+    ctx.stroke();
+
+    // 淡墨折袖褶皱线
+    ctx.strokeStyle = 'rgba(34, 46, 56, 0.42)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(shoulder.x, shoulder.y + 2 * sc);
+    ctx.quadraticCurveTo(bellyX * 0.5 + elbow.x * 0.5, bellyY - 3 * sc, (cuffTop.x + cuffBot.x) * 0.5, (cuffTop.y + cuffBot.y) * 0.5);
+    ctx.stroke();
+  }
+
+  // 2) 露出的束腕小臂与苍劲手掌（远手为并指剑诀！）
+  ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#262e34';
+  ctx.lineWidth = 4.6 * sc;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo((cuffTop.x + cuffBot.x) * 0.5, (cuffTop.y + cuffBot.y) * 0.5);
+  ctx.lineTo(hand.x, hand.y);
+  ctx.stroke();
+
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#e6d8c4';
+  ctx.strokeStyle = '#1b2024';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.ellipse(hand.x + f * 1.2 * sc, hand.y, 4.2 * sc, 3.3 * sc, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (!isNear && !silhouetteOnly) {
+    // 远手二指并伸「剑指」
+    ctx.strokeStyle = '#e6d8c4';
+    ctx.lineWidth = 2.0 * sc;
+    ctx.beginPath();
+    ctx.moveTo(hand.x + f * 2 * sc, hand.y - 1 * sc);
+    ctx.lineTo(hand.x + f * 8.5 * sc, hand.y - 3.2 * sc);
+    ctx.stroke();
+  }
   ctx.restore();
+}
 
-  drawCalligraphicRibbon(ctx, [elbow, hand], {
-    widthFn: (u) => ((isHeavy ? 11.2 : 8.8) - u * 3.0) * sc,
-    fillStyle: INK.CHAR, wobble: 0.14,
-  });
+function drawEnemyArm(ctx, shoulder, elbow, hand, f, sc, {
+  fillArm, armorType, silhouetteOnly, arch = 'raider', isNear = true, phase2 = false, phase3 = false,
+} = {}) {
+  // 全兵种 & Boss 统一工笔一体衣袖/甲臂（零手肘圆球！严格 lerp() 插值防世界坐标偏移！）
+  const isHeavy = armorType === 'heavy' || arch === 'yantuo';
+  const isCloth = armorType === 'cloth';
+  const isChiwei = arch === 'chiwei';
+  const isXie = arch === 'xiewujiu';
+  const isLiu = arch === 'liuqinglan';
+  const isWide = isChiwei || isXie || isLiu;
 
-  if (isHeavy) {
+  const dx = elbow.x - shoulder.x;
+  const dy = elbow.y - shoulder.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const nx = -dy / d, ny = dx / d;
+
+  const topW  = (isHeavy ? 8.6 : isWide ? 7.8 : isCloth ? 6.6 : 7.4) * sc;
+  const cuffW = (isXie ? 13.2 : (isChiwei || isLiu) ? 11.8 : isHeavy ? 8.2 : 7.8) * sc;
+  const dropY = (isXie ? 11.5 : (isChiwei || isLiu) ? 10.2 : isHeavy ? 4.2 : 5.6) * sc;
+  const bellyX = lerp(shoulder.x, elbow.x, 0.52) - f * (isWide ? 2.8 : 1.6) * sc;
+  const bellyY = lerp(shoulder.y, elbow.y, 0.52) + dropY;
+  const cuffFrac = isWide ? 0.50 : 0.28;
+  const cuffX = lerp(elbow.x, hand.x, cuffFrac);
+  const cuffY = lerp(elbow.y, hand.y, cuffFrac);
+  const cuffTop = { x: cuffX + nx * cuffW * 0.46, y: cuffY + ny * cuffW * 0.46 };
+  const cuffBot = { x: cuffX - nx * cuffW * 0.54, y: cuffY - ny * cuffW * 0.54 + (isWide ? 5.2 : 2.2) * sc };
+
+  ctx.save();
+  if (silhouetteOnly) {
+    ctx.fillStyle = INK.CHAR;
+  } else if (isLiu) {
+    const lg = ctx.createLinearGradient(shoulder.x, shoulder.y, bellyX, bellyY + 8 * sc);
+    lg.addColorStop(0, isNear ? '#162d27' : '#203d35');
+    lg.addColorStop(0.60, phase2 ? '#1e785a' : '#265c4a');
+    lg.addColorStop(1, phase2 ? '#5ae2a8' : '#4a9878');
+    ctx.fillStyle = lg;
+  } else if (arch === 'vineguard' || arch === 'vine_hunter' || arch === 'dart_stalker') {
+    ctx.fillStyle = isNear ? '#244434' : '#2e5540';
+  } else if (arch === 'moss_brute') {
+    ctx.fillStyle = isNear ? '#344032' : '#263026';
+  } else if (isChiwei) {
+    const cg = ctx.createLinearGradient(shoulder.x, shoulder.y, bellyX, bellyY + 6 * sc);
+    cg.addColorStop(0, isNear ? '#261c1f' : '#352529');
+    cg.addColorStop(0.65, phase2 ? '#9a221c' : '#6c1e1b');
+    cg.addColorStop(1, phase2 ? '#d63628' : '#8f2420');
+    ctx.fillStyle = cg;
+  } else if (isXie) {
+    const xg = ctx.createLinearGradient(shoulder.x, shoulder.y, bellyX, bellyY + 8 * sc);
+    xg.addColorStop(0, '#1c1522');
+    xg.addColorStop(0.62, phase3 ? '#581624' : '#2d1f38');
+    xg.addColorStop(1, phase3 ? '#9a2232' : '#422c4e');
+    ctx.fillStyle = xg;
+  } else if (isHeavy) {
+    const hg = ctx.createLinearGradient(shoulder.x, shoulder.y, cuffX, cuffY);
+    hg.addColorStop(0, arch === 'yantuo' ? '#36322f' : '#322620');
+    hg.addColorStop(1, '#1c1714');
+    ctx.fillStyle = hg;
+  } else {
+    ctx.fillStyle = fillArm || '#2f2720';
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(shoulder.x + nx * topW, shoulder.y + ny * topW);
+  ctx.quadraticCurveTo(elbow.x + nx * (topW * 0.84), elbow.y + ny * (topW * 0.84), cuffTop.x, cuffTop.y);
+  ctx.lineTo(cuffBot.x, cuffBot.y);
+  ctx.quadraticCurveTo(bellyX, bellyY, shoulder.x - nx * topW, shoulder.y - ny * topW);
+  ctx.closePath();
+  ctx.fill();
+
+  if (!silhouetteOnly) {
+    ctx.strokeStyle = '#141210';
+    ctx.lineWidth = isWide ? 1.55 : 1.35;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    if (isChiwei || isXie) {
+      ctx.strokeStyle = isChiwei
+        ? 'rgba(242, 224, 212, 0.65)'
+        : (phase3 ? 'rgba(255, 198, 108, 0.85)' : 'rgba(214, 174, 92, 0.72)');
+      ctx.lineWidth = 2.4 * sc;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cuffTop.x, cuffTop.y);
+      ctx.lineTo(cuffBot.x, cuffBot.y);
+      ctx.stroke();
+    } else if (isHeavy) {
+      ctx.strokeStyle = arch === 'yantuo'
+        ? (phase2 ? 'rgba(244, 118, 52, 0.65)' : 'rgba(182, 174, 162, 0.45)')
+        : 'rgba(214, 168, 78, 0.52)';
+      ctx.lineWidth = 1.6 * sc;
+      ctx.beginPath();
+      ctx.moveTo(cuffTop.x, cuffTop.y);
+      ctx.lineTo(cuffBot.x, cuffBot.y);
+      ctx.stroke();
+    }
+  }
+
+  const fx = hand.x - cuffX, fy = hand.y - cuffY;
+  const fd = Math.hypot(fx, fy) || 1;
+  const fnx = -fy / fd, fny = fx / fd;
+  const bw0 = (isHeavy ? 5.4 : isWide ? 3.8 : 4.4) * sc;
+  const bw1 = (isHeavy ? 3.8 : 2.9) * sc;
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isHeavy ? '#221c18' : '#1b1816');
+  ctx.beginPath();
+  ctx.moveTo(cuffX + fnx * bw0, cuffY + fny * bw0);
+  ctx.lineTo(hand.x + fnx * bw1, hand.y + fny * bw1);
+  ctx.lineTo(hand.x - fnx * bw1, hand.y - fny * bw1);
+  ctx.lineTo(cuffX - fnx * bw0, cuffY - fny * bw0);
+  ctx.closePath();
+  ctx.fill();
+  if (!silhouetteOnly) {
+    ctx.strokeStyle = '#12100e';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  if (isHeavy || isXie) {
     ctx.save();
     ctx.translate(shoulder.x, shoulder.y);
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#241e1a';
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isXie ? '#251a2e' : arch === 'yantuo' ? '#2c2926' : '#261e1a');
+    ctx.strokeStyle = '#14110f';
+    ctx.lineWidth = 1.45;
     ctx.beginPath();
-    ctx.ellipse(0, -1 * sc, 13.5 * sc, 8.8 * sc, -f * 0.25, 0, Math.PI * 2);
+    ctx.ellipse(0, -1 * sc, (isHeavy ? 12.2 : 10.6) * sc, (isHeavy ? 7.8 : 6.4) * sc, -f * 0.22, 0, Math.PI * 2);
     ctx.fill();
     if (!silhouetteOnly) {
-      ctx.strokeStyle = 'rgba(200, 155, 68, 0.56)';
-      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.strokeStyle = isXie
+        ? (phase3 ? '#ff6454' : '#d8ad56')
+        : arch === 'yantuo'
+          ? (phase2 ? '#f47a38' : '#a8a298')
+          : (phase2 ? '#f08c3c' : '#d6a64c');
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(0, -1 * sc, 11 * sc, Math.PI * 0.95, Math.PI * 1.95);
+      ctx.arc(0, -1 * sc, (isHeavy ? 9.8 : 8.4) * sc, Math.PI * 0.95, Math.PI * 1.95);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  ctx.save();
-  ctx.fillStyle = INK.CHAR;
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isChiwei || isXie ? '#e2d2be' : '#241e19');
+  ctx.strokeStyle = '#141210';
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
-  ctx.ellipse(hand.x + f * 1.4, hand.y + 0.5, (isHeavy ? 5.0 : 4.2) * sc, (isHeavy ? 4.0 : 3.4) * sc, 0, 0, Math.PI * 2);
+  ctx.ellipse(hand.x + f * 1.4, hand.y + 0.4, (isHeavy ? 4.6 : 3.9) * sc, (isHeavy ? 3.8 : 3.2) * sc, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (!silhouetteOnly) ctx.stroke();
   ctx.restore();
 }
 
@@ -3591,43 +5092,91 @@ function drawLongSpear(ctx, w, enemy, { silhouetteOnly, unblockable = false } = 
   }
 }
 
-function drawMoDao(ctx, w, f, { silhouetteOnly, unblockable = false, bladeLen = MODAO_BLADE_LEN, hiltLen = MODAO_HILT_LEN } = {}) {
+function drawMoDao(ctx, w, f, { silhouetteOnly, unblockable = false, isPeiXiao = false, flaming = false, bladeLen = MODAO_BLADE_LEN, hiltLen = MODAO_HILT_LEN } = {}) {
   ctx.save();
   ctx.translate(w.gripPos.x, w.gripPos.y);
   ctx.rotate(w.angle);
+  const nowS = typeof performance !== 'undefined' ? performance.now() * 0.008 : 0;
 
   ctx.fillStyle = INK.CHAR;
   ctx.beginPath();
-  ctx.roundRect(-hiltLen, -3.0, hiltLen + 4, 6.0, 2);
+  ctx.roundRect(-hiltLen, -3.2, hiltLen + 4, 6.4, 2);
   ctx.fill();
+  if (isPeiXiao && !silhouetteOnly) {
+    ctx.strokeStyle = 'rgba(218, 170, 74, 0.65)';
+    ctx.lineWidth = 1.1;
+    for (let xw = -hiltLen + 7; xw < -2; xw += 7) {
+      ctx.beginPath(); ctx.moveTo(xw, -3.0); ctx.lineTo(xw + 3, 3.0); ctx.stroke();
+    }
+    ctx.fillStyle = INK.GOLD;
+    ctx.beginPath(); ctx.arc(-hiltLen - 2, 0, 3.4, 0, Math.PI * 2); ctx.fill();
+    const sway1 = Math.sin(nowS * 1.4) * 5.5;
+    const sway2 = Math.cos(nowS * 1.7 + 1.2) * 4.5;
+    ctx.strokeStyle = flaming ? '#ff5834' : '#b8281c';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-hiltLen - 4, 0);
+    ctx.quadraticCurveTo(-hiltLen - 15, 4 + sway1, -hiltLen - 26, 8 + sway1 * 1.4);
+    ctx.stroke();
+    ctx.strokeStyle = '#e6b85c';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-hiltLen - 4, 0);
+    ctx.quadraticCurveTo(-hiltLen - 12, -3 + sway2, -hiltLen - 20, -2 + sway2 * 1.3);
+    ctx.stroke();
+  }
 
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable ? '#e03e2d' : INK.GOLD);
-  ctx.fillRect(2, -9.5, 4.5, 19.0);
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable || flaming ? '#e84828' : INK.GOLD);
+  ctx.fillRect(1.5, isPeiXiao ? -11.5 : -9.5, isPeiXiao ? 5.6 : 4.5, isPeiXiao ? 23.0 : 19.0);
+  if (isPeiXiao && !silhouetteOnly) {
+    ctx.fillStyle = '#2a1d16';
+    ctx.fillRect(2.6, -6.5, 3.4, 13.0);
+  }
 
-  const curve = f * -3.0;
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable ? '#ffd6cc' : '#dcd3c2');
+  const curve = f * (isPeiXiao ? -3.6 : -3.0);
+  const hotGlow = unblockable || flaming;
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (hotGlow ? '#ffe0c8' : (isPeiXiao ? '#e6dfd0' : '#dcd3c2'));
   ctx.beginPath();
-  ctx.moveTo(6, -3.8);
-  ctx.quadraticCurveTo(bladeLen * 0.58, -5.2 + curve, bladeLen, -1.5 + curve * 0.7);
-  ctx.lineTo(bladeLen - 13, 3.8 + curve * 0.7);
-  ctx.quadraticCurveTo(bladeLen * 0.52, 3.4 + curve, 6, 3.2);
+  ctx.moveTo(6, isPeiXiao ? -4.8 : -3.8);
+  ctx.quadraticCurveTo(bladeLen * 0.56, (isPeiXiao ? -6.6 : -5.2) + curve, bladeLen, -1.5 + curve * 0.7);
+  ctx.lineTo(bladeLen - 14, (isPeiXiao ? 4.8 : 3.8) + curve * 0.7);
+  ctx.quadraticCurveTo(bladeLen * 0.52, (isPeiXiao ? 4.2 : 3.4) + curve, 6, isPeiXiao ? 3.8 : 3.2);
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = unblockable && !silhouetteOnly ? '#b8251a' : INK.CHAR;
-  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = hotGlow && !silhouetteOnly ? '#c42c1a' : INK.CHAR;
+  ctx.lineWidth = isPeiXiao ? 2.8 : 2.4;
   ctx.beginPath();
-  ctx.moveTo(6, -3.8);
-  ctx.quadraticCurveTo(bladeLen * 0.58, -5.2 + curve, bladeLen, -1.5 + curve * 0.7);
+  ctx.moveTo(6, isPeiXiao ? -4.8 : -3.8);
+  ctx.quadraticCurveTo(bladeLen * 0.56, (isPeiXiao ? -6.6 : -5.2) + curve, bladeLen, -1.5 + curve * 0.7);
   ctx.stroke();
 
   if (!silhouetteOnly) {
-    ctx.strokeStyle = unblockable ? '#ff5540' : 'rgba(200, 155, 68, 0.62)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = hotGlow ? '#ff6234' : (isPeiXiao ? 'rgba(186, 46, 32, 0.72)' : 'rgba(200, 155, 68, 0.62)');
+    ctx.lineWidth = isPeiXiao ? 1.8 : 1.4;
     ctx.beginPath();
-    ctx.moveTo(14, -0.8);
-    ctx.quadraticCurveTo(bladeLen * 0.52, -1.4 + curve, bladeLen - 18, 0.2 + curve * 0.7);
+    ctx.moveTo(12, -1.0);
+    ctx.quadraticCurveTo(bladeLen * 0.52, -1.8 + curve, bladeLen - 16, 0.3 + curve * 0.7);
     ctx.stroke();
+
+    if (flaming) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 118, 42, 0.68)';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(14, -2);
+      ctx.quadraticCurveTo(bladeLen * 0.55, -7 + curve + Math.sin(nowS * 2.2) * 3, bladeLen - 4, -2 + curve * 0.7);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 236, 154, 0.85)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(18, -1.5);
+      ctx.quadraticCurveTo(bladeLen * 0.55, -5.5 + curve + Math.cos(nowS * 2.6) * 2.5, bladeLen - 6, -1.5 + curve * 0.7);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   ctx.restore();
 }
@@ -3751,27 +5300,45 @@ function drawChainHookWeapon(ctx, w, f, sc, { silhouetteOnly } = {}) {
   ctx.restore();
 }
 
-function drawTwinDaggers(ctx, j, f, sc, { silhouetteOnly, unblockable = false } = {}) {
-  const drawSingle = (pos, ang) => {
+function drawTwinDaggers(ctx, j, f, sc, { silhouetteOnly, unblockable = false, phase2 = false } = {}) {
+  const nowS = typeof performance !== 'undefined' ? performance.now() * 0.01 : 0;
+  const drawSingle = (pos, ang, isOffhand) => {
     ctx.save();
     ctx.translate(pos.x, pos.y);
     ctx.rotate(ang);
     ctx.fillStyle = INK.CHAR;
-    ctx.fillRect(-10 * sc, -2 * sc, 12 * sc, 4 * sc);
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable ? '#ff7c5c' : '#e6edf2');
+    ctx.beginPath(); ctx.roundRect(-12 * sc, -2.2 * sc, 14 * sc, 4.4 * sc, 1.5); ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#c83428';
+      ctx.lineWidth = 1.6 * sc;
+      ctx.beginPath();
+      ctx.moveTo(-12 * sc, 0);
+      ctx.quadraticCurveTo(-19 * sc, Math.sin(nowS + (isOffhand ? 1.8 : 0)) * 5 * sc, -24 * sc, Math.cos(nowS) * 4 * sc);
+      ctx.stroke();
+      ctx.fillStyle = '#c83428';
+      ctx.fillRect(1 * sc, -5.2 * sc, 2.8 * sc, 10.4 * sc);
+    }
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable || phase2 ? '#ffe0d4' : '#e4eef0');
     ctx.beginPath();
-    ctx.moveTo(2 * sc, -2.4 * sc);
-    ctx.quadraticCurveTo(26 * sc, -4 * sc, 46 * sc, 0);
-    ctx.quadraticCurveTo(24 * sc, 3.2 * sc, 2 * sc, 2.4 * sc);
+    ctx.moveTo(3 * sc, -2.8 * sc);
+    ctx.quadraticCurveTo(28 * sc, -6.2 * sc, 52 * sc, -1.2 * sc);
+    ctx.lineTo(44 * sc, 3.6 * sc);
+    ctx.lineTo(38 * sc, 1.4 * sc);
+    ctx.quadraticCurveTo(20 * sc, 3.8 * sc, 3 * sc, 2.4 * sc);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = INK.CHAR;
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = (unblockable || phase2) && !silhouetteOnly ? '#c82b20' : INK.CHAR;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
+    if (!silhouetteOnly && (phase2 || unblockable)) {
+      ctx.strokeStyle = 'rgba(232, 54, 42, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(8 * sc, -1.2 * sc); ctx.quadraticCurveTo(28 * sc, -4.2 * sc, 48 * sc, -1.0 * sc); ctx.stroke();
+    }
     ctx.restore();
   };
-  drawSingle(j.weapon.gripPos, j.weapon.angle);
-  drawSingle(j.handFar, j.weapon.angle + f * 0.42 + Math.PI * 0.85);
+  drawSingle(j.weapon.gripPos, j.weapon.angle, false);
+  drawSingle(j.handFar, j.weapon.angle + f * 0.42 + Math.PI * 0.85, true);
 }
 
 function drawSteleShieldWeapon(ctx, w, enemy, f, sc, { silhouetteOnly } = {}) {
@@ -3837,18 +5404,37 @@ function drawBrokenInkSword(ctx, w, enemy, f, sc, { silhouetteOnly, unblockable 
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
+  if (!silhouetteOnly) {
+    const tS = typeof performance !== 'undefined' ? performance.now() * 0.008 : 0;
+    ctx.strokeStyle = enemy.phase2 ? '#b6ecff' : '#d6dfe6';
+    ctx.lineWidth = 1.6 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-18 * sc, 0);
+    ctx.quadraticCurveTo(-26 * sc, Math.sin(tS) * 5 * sc, -33 * sc, Math.cos(tS * 1.2) * 4 * sc);
+    ctx.stroke();
+  }
   if (enemy.phase2 && !silhouetteOnly) {
-    const extGrad = ctx.createLinearGradient(44 * sc, 0, 108 * sc, 0);
-    extGrad.addColorStop(0, 'rgba(30, 38, 48, 0.92)');
-    extGrad.addColorStop(0.65, unblockable ? 'rgba(218, 62, 46, 0.85)' : 'rgba(196, 224, 240, 0.88)');
+    const tI = typeof performance !== 'undefined' ? performance.now() * 0.014 : 0;
+    const wob = Math.sin(tI) * 2.2 * sc;
+    const extGrad = ctx.createLinearGradient(40 * sc, 0, 118 * sc, 0);
+    extGrad.addColorStop(0, 'rgba(22, 30, 38, 0.95)');
+    extGrad.addColorStop(0.55, unblockable ? 'rgba(218, 52, 40, 0.90)' : 'rgba(66, 134, 166, 0.88)');
+    extGrad.addColorStop(0.88, unblockable ? 'rgba(255, 206, 146, 0.72)' : 'rgba(212, 246, 255, 0.78)');
     extGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = extGrad;
     ctx.beginPath();
-    ctx.moveTo(42 * sc, -3.8 * sc);
-    ctx.quadraticCurveTo(78 * sc, -5.0 * sc, 108 * sc, 0);
-    ctx.quadraticCurveTo(78 * sc, 5.0 * sc, 42 * sc, 3.8 * sc);
+    ctx.moveTo(40 * sc, -4.4 * sc);
+    ctx.quadraticCurveTo(76 * sc, -6.2 * sc + wob, 118 * sc, wob * 0.4);
+    ctx.quadraticCurveTo(76 * sc, 6.2 * sc - wob, 40 * sc, 4.4 * sc);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = unblockable ? 'rgba(255, 232, 186, 0.92)' : 'rgba(226, 250, 255, 0.88)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(44 * sc, 0);
+    ctx.quadraticCurveTo(80 * sc, wob * 0.6, 112 * sc, wob * 0.25);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -3879,12 +5465,33 @@ function drawIronTowerShield(ctx, pos, enemy, f, sc, { silhouetteOnly } = {}) {
   ctx.fill();
   ctx.stroke();
   if (!silhouetteOnly) {
-    ctx.strokeStyle = enemy.shieldHp <= 1 ? 'rgba(255, 198, 86, 0.88)' : 'rgba(218, 178, 102, 0.42)';
-    ctx.lineWidth = enemy.shieldHp <= 1 ? 2.2 : 1.3;
+    const isBracing = Boolean(enemy.combat && enemy.combat.activeMove && enemy.combat.activeMove.isBastionBrace);
+    const dmgStage = enemy.archetype === 'yantuo' ? Math.max(0, 4 - (enemy.shieldHp || 0)) : Math.max(0, 2 - (enemy.shieldHp || 0));
+    ctx.strokeStyle = enemy.shieldHp <= 1 ? 'rgba(255, 132, 48, 0.95)' : (isBracing ? 'rgba(255, 222, 128, 0.86)' : 'rgba(218, 178, 102, 0.48)');
+    ctx.lineWidth = enemy.shieldHp <= 1 ? 2.4 : (isBracing ? 2.0 : 1.4);
     ctx.beginPath();
     ctx.moveTo(0, -h * 0.36); ctx.lineTo(0, h * 0.36);
     ctx.moveTo(-w * 0.45, 0); ctx.lineTo(w * 0.45, 0);
     ctx.stroke();
+    // 盾甲受损裂纹（反抽火雷轰裂后盾面绽放焦橙热纹，直觉反馈破盾进度！）
+    if (dmgStage >= 1) {
+      ctx.strokeStyle = dmgStage >= 3 ? 'rgba(255, 152, 54, 0.94)' : 'rgba(232, 108, 42, 0.72)';
+      ctx.lineWidth = dmgStage >= 3 ? 2.1 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.42, -h * 0.24); ctx.lineTo(0, -h * 0.05); ctx.lineTo(w * 0.36, -h * 0.16);
+      if (dmgStage >= 2) {
+        ctx.moveTo(0, -h * 0.05); ctx.lineTo(-w * 0.28, h * 0.24); ctx.lineTo(w * 0.22, h * 0.34);
+      }
+      ctx.stroke();
+    }
+    if (isBracing) {
+      // 铁壁固守竖向盾气铁芒（非圆形！）
+      ctx.strokeStyle = 'rgba(255, 224, 138, 0.72)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(w * 1.05, -h * 0.56); ctx.lineTo(w * 1.05, h * 0.52);
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -3912,6 +5519,56 @@ function drawBombSatchelWeapon(ctx, j, f, sc, { silhouetteOnly } = {}) {
   ctx.restore();
 }
 
+/** 绘制赤苇娘子专属 9 节物理朱砂水墨红绸飘带（宽窄收锋 + 焦墨朱红渐变 + 飞白丝纹） */
+function drawChiweiVeilRibbon(ctx, chain, isPhase2, silhouetteOnly) {
+  if (!chain || !chain.nodes || chain.nodes.length < 3) return;
+  const nodes = chain.nodes;
+  const leftPts = [];
+  const rightPts = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const prev = nodes[Math.max(0, i - 1)];
+    const next = nodes[Math.min(nodes.length - 1, i + 1)];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const u = i / (nodes.length - 1);
+    const halfW = (2.4 + Math.sin(u * Math.PI * 0.90) * 5.2) * (1 - u * 0.42);
+    leftPts.push([nodes[i].x + nx * halfW, nodes[i].y + ny * halfW]);
+    rightPts.push([nodes[i].x - nx * halfW, nodes[i].y - ny * halfW]);
+  }
+  const head = nodes[0];
+  const tail = nodes[nodes.length - 1];
+  ctx.save();
+  if (silhouetteOnly) {
+    ctx.fillStyle = INK.CHAR;
+  } else {
+    const g = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+    g.addColorStop(0, isPhase2 ? 'rgba(224, 42, 32, 0.92)' : 'rgba(186, 38, 30, 0.88)');
+    g.addColorStop(0.55, isPhase2 ? 'rgba(164, 24, 22, 0.80)' : 'rgba(128, 24, 24, 0.72)');
+    g.addColorStop(0.88, 'rgba(36, 18, 18, 0.48)');
+    g.addColorStop(1, 'rgba(24, 14, 14, 0.05)');
+    ctx.fillStyle = g;
+  }
+  ctx.beginPath();
+  ctx.moveTo(leftPts[0][0], leftPts[0][1]);
+  for (let i = 1; i < leftPts.length; i++) ctx.lineTo(leftPts[i][0], leftPts[i][1]);
+  for (let i = rightPts.length - 1; i >= 0; i--) ctx.lineTo(rightPts[i][0], rightPts[i][1]);
+  ctx.closePath();
+  ctx.fill();
+  if (!silhouetteOnly) {
+    ctx.strokeStyle = isPhase2 ? 'rgba(255, 198, 146, 0.56)' : 'rgba(244, 182, 162, 0.42)';
+    ctx.lineWidth = 0.95;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(leftPts[0][0], leftPts[0][1]);
+    for (let i = 1; i < leftPts.length - 1; i++) ctx.lineTo(leftPts[i][0], leftPts[i][1]);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly) {
   const f = enemy.faceSign;
   const sc = enemy.scale;
@@ -3919,18 +5576,90 @@ function drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly) {
   const backBlend = j.backBlend || 0;
   const vBlend = j.verticalBlend || 0;
 
-  // 飘带/战缨
-  drawCalligraphicRibbon(ctx, enemy.plume.nodes, {
-    wStart: (arch === 'general' ? 7.5 : 4.8) * sc,
-    wMid:   (arch === 'general' ? 9.2 : 5.4) * sc,
-    wEnd: 0.9,
-    fillStyle: silhouetteOnly ? INK.CHAR : (arch === 'general' ? '#9c231b' : arch === 'spearman' ? '#7a251d' : '#6e5236'),
-    wobble: 0.35, dryStreaks: silhouetteOnly ? 0 : 1,
-  });
+  // 飘带/战缨（赤苇娘子改用双股 9 节水墨红绸飘带，更飘逸写意！）
+  if (arch === 'chiwei') {
+    drawChiweiVeilRibbon(ctx, enemy.veilRibbonL, Boolean(enemy.phase2), silhouetteOnly);
+    drawChiweiVeilRibbon(ctx, enemy.veilRibbonR, Boolean(enemy.phase2), silhouetteOnly);
+  } else if (arch === 'shen') {
+    // 沈孤鸿垂发老者：头部锚定双层披肩水墨长银发（严格有界 <= 42*sc，零拉丝、柔顺垂落肩背！）
+    const tH = performance.now() * 0.0042;
+    const hSway = clamp((enemy.shenHairSway || (-f * 12)) + Math.sin(tH * 1.3) * 3.8, -26, 26);
+    const dirBack = hSway === 0 ? -f : Math.sign(hSway);
+    const reachX = clamp(hSway * 1.15 - f * 12, -36, 36) * sc;
+    const hx = j.head.x;
+    const hy = j.head.y;
+    ctx.save();
+    // 下层银灰厚发缕（披肩垂落至背脊中部）
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#b4c2ca';
+    ctx.strokeStyle = '#1b2024';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(hx - f * 4 * sc, hy - 3 * sc);
+    ctx.quadraticCurveTo(hx + reachX * 0.55 - f * 8 * sc, hy + 12 * sc, hx + reachX * 0.92 - f * 5 * sc, hy + 30 * sc);
+    ctx.quadraticCurveTo(hx + reachX * 0.45 - f * 11 * sc, hy + 24 * sc, hx - f * 9 * sc, hy + 7 * sc);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) ctx.stroke();
+
+    // 上层雪白长发飘丝（随崖风轻扬，优雅收锋）
+    const tipX = hx + reachX * 1.08 - f * 7 * sc;
+    const tipY = hy + (19 + Math.cos(tH * 1.5) * 2.5) * sc;
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#f2f6f8';
+    ctx.beginPath();
+    ctx.moveTo(hx - f * 2 * sc, hy - 6 * sc);
+    ctx.quadraticCurveTo(hx + reachX * 0.58 - f * 5 * sc, hy - 2 * sc, tipX, tipY);
+    ctx.quadraticCurveTo(hx + reachX * 0.52 - f * 9 * sc, hy + 14 * sc, hx - f * 8 * sc, hy + 5 * sc);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = 'rgba(26, 32, 38, 0.72)';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      // 内部 2 笔细发丝墨线
+      ctx.strokeStyle = 'rgba(42, 54, 64, 0.42)';
+      ctx.lineWidth = 0.95;
+      ctx.beginPath();
+      ctx.moveTo(hx - f * 4 * sc, hy - 2 * sc);
+      ctx.quadraticCurveTo(hx + reachX * 0.5 - f * 6 * sc, hy + 5 * sc, tipX - dirBack * 4 * sc, tipY - 2 * sc);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    drawCalligraphicRibbon(ctx, enemy.plume.nodes, {
+      wStart: (arch === 'general' ? 7.5 : 4.8) * sc,
+      wMid:   (arch === 'general' ? 9.2 : 5.4) * sc,
+      wEnd: 0.9,
+      fillStyle: silhouetteOnly ? INK.CHAR : (arch === 'general' ? '#9c231b' : arch === 'spearman' ? '#7a251d' : '#6e5236'),
+      wobble: 0.35, dryStreaks: silhouetteOnly ? 0 : 1,
+    });
+  }
 
   ctx.save();
   ctx.translate(j.head.x, j.head.y);
   ctx.rotate(f * (0.07 + enemy.leanAngle * 0.35 + (enemy.headNod || 0)) * (1 - vBlend * 0.85));
+
+  if (enemy.isFlameMinion) {
+    // 焦焰火卒：焦炭黑铁面首 + 熔岩炽目 + 柔羽火晕（一眼区别于普通兵卒，零三角形！）
+    const tF = performance.now() * 0.01;
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#1c1210';
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#ff7a28';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(0, 1.2 * sc, 8.2 * sc, 8.8 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      const hg = ctx.createRadialGradient(0, -6 * sc, 2, 0, -9 * sc, 16 * sc);
+      hg.addColorStop(0, 'rgba(255, 232, 146, 0.92)');
+      hg.addColorStop(0.5, 'rgba(242, 92, 24, 0.72)');
+      hg.addColorStop(1, 'rgba(180, 28, 12, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(0, -8 * sc + Math.sin(tF) * 1.5, 15 * sc, 0, Math.PI * 2); ctx.fill();
+      if (backBlend <= 0.45) {
+        ctx.fillStyle = '#fff0a6';
+        ctx.beginPath(); ctx.ellipse(f * 3.8 * sc, 0.5 * sc, 2.4 * sc, 1.2 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+    return;
+  }
 
   if (arch === 'shieldman') {
     ctx.fillStyle = INK.CHAR;
@@ -3954,6 +5683,40 @@ function drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly) {
       ctx.beginPath(); ctx.ellipse(0, -5 * sc, 10.5 * sc, 6.2 * sc, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#c83a24';
       ctx.fillRect(-9 * sc, -3 * sc, 18 * sc, 2.8 * sc);
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (arch === 'xiewujiu') {
+    // 玄墨大都督 · 谢无咎专属紫金束发高冠 + 血玉金箍！
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#e6d8c6';
+    ctx.strokeStyle = '#141016';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(0, 1.8 * sc, 8.6 * sc, 9.4 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK.CHAR;
+    ctx.beginPath(); ctx.arc(0, -2.0 * sc, 9.0 * sc, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (enemy.phase3 ? '#4c1420' : '#24192d');
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : (enemy.phase3 ? '#ff624c' : '#d8ad52');
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-10.5 * sc, -6 * sc);
+    ctx.lineTo(-7.2 * sc, -23 * sc);
+    ctx.lineTo(0, -28 * sc);
+    ctx.lineTo(7.2 * sc, -23 * sc);
+    ctx.lineTo(10.5 * sc, -6 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = enemy.phase3 ? '#ff5846' : '#e4b85c';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(-9.5 * sc, -6.5 * sc); ctx.lineTo(9.5 * sc, -6.5 * sc); ctx.stroke();
+      ctx.fillStyle = enemy.phase3 ? '#ff3c46' : '#c83428';
+      ctx.beginPath(); ctx.arc(0, -14 * sc, 2.8 * sc, 0, Math.PI * 2); ctx.fill();
+      if (backBlend <= 0.45) {
+        ctx.fillStyle = enemy.phase3 ? '#ff5442' : '#d8b468';
+        ctx.beginPath(); ctx.ellipse(f * 3.8 * sc, 0.8 * sc, 2.2 * sc, 1.0 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      }
     }
     ctx.restore();
     return;
@@ -3990,44 +5753,304 @@ function drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly) {
   }
 
   if (arch === 'shen') {
-    ctx.fillStyle = INK.CHAR;
-    ctx.beginPath(); ctx.ellipse(0, 1.5 * sc, 8.6 * sc, 9.2 * sc, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#dfe4e8';
+    // 垂发白须剑宗老者头面：清癯面容 + 焦墨线描 + 霜白鬓发与道髻 + 垂胸飘动长白须！
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#efe5d6';
+    ctx.strokeStyle = '#1b2024';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(0, 1.4 * sc, 8.8 * sc, 9.6 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 披拂额际与两鬓的雪白长发顶冠 + 高束白发道髻
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#f2f6f8';
     ctx.beginPath();
-    ctx.ellipse(0, -6.5 * sc, 9.8 * sc, 5.8 * sc, 0, 0, Math.PI * 2);
+    ctx.moveTo(-9.2 * sc, 1.5 * sc);
+    ctx.quadraticCurveTo(-10.5 * sc, -9.5 * sc, 0, -11.2 * sc);
+    ctx.quadraticCurveTo(10.2 * sc, -9.5 * sc, 8.8 * sc, 0.5 * sc);
+    ctx.quadraticCurveTo(2 * sc, -4.5 * sc, -9.2 * sc, 1.5 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // 头顶白发道髻 + 乌木发环 + 青玉长簪
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#eef3f6';
+    ctx.beginPath(); ctx.ellipse(-f * 1.0 * sc, -13.2 * sc, 5.4 * sc, 4.6 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.fillStyle = '#242c32';
+      ctx.fillRect(-4.6 * sc - f * 1.0 * sc, -10.8 * sc, 9.2 * sc, 2.8 * sc);
+      ctx.strokeStyle = '#242c32';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.moveTo(-12.5 * sc, -13.2 * sc); ctx.lineTo(11.5 * sc, -13.8 * sc); ctx.stroke();
+
+      if (backBlend <= 0.45) {
+        // 银白长寿眉 + 凌厉冷目 + 颌下短髭
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(f * 1.2 * sc, -1.6 * sc); ctx.lineTo(f * 7.8 * sc, -2.4 * sc); ctx.stroke();
+        ctx.strokeStyle = '#1b2024';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(f * 2.2 * sc, 0.2 * sc); ctx.lineTo(f * 6.8 * sc, 0.4 * sc); ctx.stroke();
+        // 两侧垂颊霜鬓
+        ctx.strokeStyle = '#e8eff2';
+        ctx.lineWidth = 2.6 * sc;
+        ctx.beginPath(); ctx.moveTo(-f * 5.8 * sc, -1 * sc); ctx.lineTo(-f * 7.2 * sc, 9 * sc); ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // 垂胸长白须（头部锚定贝塞尔水墨须缕，硬锁长度 <= 22*sc，永不拉丝穿地！）
+    if (backBlend <= 0.48) {
+      const tB = performance.now() * 0.0046;
+      const bSw = clamp((enemy.shenBeardSway || 0) + Math.sin(tB * 1.4) * 2.0, -10, 10) * sc;
+      const bx0 = j.head.x + f * 3.5 * sc;
+      const by0 = j.head.y + 5.8 * sc;
+      const bTipX = bx0 + bSw + f * 1.2 * sc;
+      const bTipY = by0 + 19.5 * sc;
+      ctx.save();
+      ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#f4f7f9';
+      ctx.strokeStyle = '#1b2024';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(bx0 - f * 3.2 * sc, by0 - 0.5 * sc);
+      ctx.quadraticCurveTo(bx0 + f * 3.6 * sc, by0 + 1.5 * sc, bx0 + f * 3.4 * sc, by0 + 4.5 * sc);
+      ctx.quadraticCurveTo(bx0 + bSw * 0.55 + f * 3.2 * sc, by0 + 12 * sc, bTipX, bTipY);
+      ctx.quadraticCurveTo(bx0 + bSw * 0.45 - f * 3.2 * sc, by0 + 12.5 * sc, bx0 - f * 3.2 * sc, by0 - 0.5 * sc);
+      ctx.closePath();
+      ctx.fill();
+      if (!silhouetteOnly) {
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(42, 54, 64, 0.44)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(bx0 + f * 0.5 * sc, by0 + 2 * sc);
+        ctx.quadraticCurveTo(bx0 + bSw * 0.5, by0 + 10.5 * sc, bTipX - f * 0.4 * sc, bTipY - 2 * sc);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (arch === 'chiwei') {
+    const tW = typeof performance !== 'undefined' ? performance.now() * 0.0045 : 0;
+    const swayL = Math.sin(tW * 1.4) * 3.8 * sc;
+    const swayR = Math.cos(tW * 1.6 + 0.8) * 3.4 * sc;
+    // 柔润侧颜与墨发轮廓
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#e6d8c4';
+    ctx.beginPath(); ctx.ellipse(0, 1.2 * sc, 6.4 * sc, 7.2 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = INK.CHAR;
+    ctx.beginPath(); ctx.arc(0, -1.5 * sc, 6.8 * sc, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+
+    // 多层水墨朱砂薄纱垂帘（左右轻分褶皱 + 宣纸晕染透明下摆，彻底告别硬边红梯形！）
+    if (!silhouetteOnly) {
+      for (const [side, sw, al] of [[-1, swayL, 0.72], [1, swayR, 0.64]]) {
+        const vg = ctx.createLinearGradient(0, -2 * sc, 0, 26 * sc);
+        vg.addColorStop(0, enemy.phase2 ? `rgba(218, 38, 30, ${al})` : `rgba(176, 36, 30, ${al})`);
+        vg.addColorStop(0.58, `rgba(124, 22, 22, ${(al * 0.56).toFixed(2)})`);
+        vg.addColorStop(1, 'rgba(64, 14, 16, 0)');
+        ctx.fillStyle = vg;
+        ctx.beginPath();
+        ctx.moveTo(side * 2 * sc, 1 * sc);
+        ctx.quadraticCurveTo(side * 16 * sc, 2 * sc, side * 27 * sc, -3 * sc);
+        ctx.quadraticCurveTo(side * 26 * sc + sw, 12 * sc, side * 20 * sc + sw * 1.2, 24 * sc);
+        ctx.quadraticCurveTo(side * 9 * sc + sw * 0.5, 27 * sc, side * 1 * sc + sw * 0.25, 21 * sc);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 纱后冷冽眸光（迎战/二境透出幽微红玉亮芒）
+      if (backBlend <= 0.45 && (enemy.phase2 || enemy.alertState === 'combat')) {
+        ctx.fillStyle = enemy.phase2 ? 'rgba(255, 124, 88, 0.94)' : 'rgba(232, 250, 242, 0.84)';
+        ctx.beginPath(); ctx.ellipse(f * 3.6 * sc, 2.0 * sc, 2.4 * sc, 1.0 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 宽檐玄竹笠（优雅微翘笠檐 + 细腻放射竹篾纹理 + 焦墨红结顶）
+    const hatG = ctx.createLinearGradient(-28 * sc, -18 * sc, 28 * sc, 0);
+    if (silhouetteOnly) {
+      hatG.addColorStop(0, INK.CHAR); hatG.addColorStop(1, INK.CHAR);
+    } else {
+      hatG.addColorStop(0, '#3a2c24');
+      hatG.addColorStop(0.45, '#221916');
+      hatG.addColorStop(1, '#140f0d');
+    }
+    ctx.fillStyle = hatG;
+    ctx.beginPath();
+    ctx.moveTo(-31 * sc, -3 * sc);
+    ctx.quadraticCurveTo(-15 * sc, -11 * sc, 0, -21 * sc);
+    ctx.quadraticCurveTo(15 * sc, -11 * sc, 31 * sc, -3 * sc);
+    ctx.quadraticCurveTo(0, (backBlend > 0.45 ? 10 : 4.2) * sc, -31 * sc, -3 * sc);
+    ctx.closePath();
     ctx.fill();
     if (!silhouetteOnly) {
-      ctx.fillStyle = '#383028';
-      ctx.fillRect(-4.5 * sc, -14 * sc, 9 * sc, 6.5 * sc);
-      ctx.strokeStyle = '#c8b48a';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-9 * sc, -11 * sc); ctx.lineTo(9 * sc, -11 * sc); ctx.stroke();
+      // 细腻竹篾弧线与暖金笠缘高光
+      ctx.strokeStyle = 'rgba(218, 186, 134, 0.36)';
+      ctx.lineWidth = 1.05;
+      for (const rx of [-18, -9, 9, 18]) {
+        ctx.beginPath();
+        ctx.moveTo(0, -20 * sc);
+        ctx.quadraticCurveTo(rx * 0.55 * sc, -10 * sc, rx * sc, -2 * sc);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = enemy.phase2 ? 'rgba(232, 68, 48, 0.78)' : 'rgba(186, 46, 36, 0.65)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-29 * sc, -3 * sc);
+      ctx.quadraticCurveTo(0, 3.6 * sc, 29 * sc, -3 * sc);
+      ctx.stroke();
+      // 笠顶朱砂苇结
+      ctx.fillStyle = enemy.phase2 ? '#ff5840' : '#c83428';
+      ctx.beginPath(); ctx.arc(0, -21 * sc, 3.2 * sc, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
     return;
   }
 
-  if (arch === 'chiwei') {
+  if (arch === 'liuqinglan') {
+    const tL = typeof performance !== 'undefined' ? performance.now() * 0.0046 : 0;
+    const swL = Math.sin(tL * 1.5) * 3.4 * sc;
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#eadcc8';
+    ctx.beginPath(); ctx.ellipse(0, 1.2 * sc, 6.4 * sc, 7.2 * sc, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = INK.CHAR;
-    ctx.beginPath(); ctx.ellipse(0, 1.5 * sc, 8.2 * sc, 8.8 * sc, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#2b1b18';
-    ctx.strokeStyle = INK.CHAR;
+    ctx.beginPath(); ctx.arc(0, -1.8 * sc, 6.9 * sc, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-f * 2 * sc, -10.5 * sc, 5.2 * sc, 4.4 * sc, -f * 0.15, 0, Math.PI * 2); ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = enemy.phase2 ? '#8cf8cc' : '#4ec496';
+      ctx.lineWidth = 2.1 * sc;
+      ctx.beginPath(); ctx.moveTo(-12 * sc, -14 * sc); ctx.lineTo(12 * sc, -8.5 * sc); ctx.stroke();
+      ctx.fillStyle = enemy.phase2 ? '#a8ffdc' : '#6ae0b2';
+      ctx.beginPath(); ctx.arc(12 * sc, -8.5 * sc, 2.8 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = enemy.phase2 ? 'rgba(118, 244, 188, 0.78)' : 'rgba(72, 168, 128, 0.72)';
+      ctx.lineWidth = 2.0 * sc;
+      ctx.beginPath();
+      ctx.moveTo(-f * 5 * sc, -9 * sc);
+      ctx.quadraticCurveTo(-f * 14 * sc + swL, 2 * sc, -f * 18 * sc + swL * 1.3, 18 * sc);
+      ctx.stroke();
+      if (backBlend <= 0.45 && (enemy.phase2 || enemy.alertState === 'combat')) {
+        ctx.fillStyle = enemy.phase2 ? 'rgba(128, 255, 198, 0.96)' : 'rgba(180, 246, 224, 0.85)';
+        ctx.beginPath(); ctx.ellipse(f * 3.5 * sc, 2.0 * sc, 2.2 * sc, 1.0 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  // ① 潜蕨吹箭手（零斗笠！）：鸟喙木雕毒面 + 苔蕨叶兜帽 + 幽绿微光双瞳！
+  if (arch === 'dart_stalker') {
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#1e3828';
+    ctx.strokeStyle = '#0e1d14';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(-f * 2 * sc, 0, 8.8 * sc, 8.2 * sc, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      for (const [ang, len, col] of [[-0.45, 16, '#2a6842'], [-0.15, 18, '#3d8e58'], [0.22, 14, '#245838']]) {
+        ctx.save();
+        ctx.translate(-f * 6 * sc, -2 * sc);
+        ctx.rotate(f * ang);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-f * len * 0.5, -5.5 * sc, -f * len * sc, 1 * sc);
+        ctx.quadraticCurveTo(-f * len * 0.5, 4.5 * sc, 0, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#6b533e';
+    ctx.strokeStyle = '#18120c';
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(f * 1 * sc, -7.2 * sc);
+    ctx.quadraticCurveTo(f * 10 * sc, -5.5 * sc, f * 17.5 * sc, 0.5 * sc);
+    ctx.quadraticCurveTo(f * 9 * sc, 5.2 * sc, f * 1 * sc, 6.2 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.fillStyle = '#78f8be';
+      ctx.beginPath(); ctx.arc(f * 7.2 * sc, -1.6 * sc, 2.2 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(130, 224, 152, 0.65)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(f * 2 * sc, -3.5 * sc); ctx.lineTo(f * 12 * sc, -0.5 * sc); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // ③ 菌甲重卫（零斗笠！）：埋于双巨肩之间的粗犷枯木鬼盔 + 分叉枯枝鹿角 + 苔顶 + 翡翠光瞳！
+  if (arch === 'moss_brute') {
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#6a523c';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3.2 * sc;
+    ctx.beginPath();
+    ctx.moveTo(-6 * sc, -9 * sc); ctx.quadraticCurveTo(-15 * sc, -21 * sc, -19 * sc, -30 * sc);
+    ctx.moveTo(-13 * sc, -19 * sc); ctx.lineTo(-22 * sc, -22 * sc);
+    ctx.moveTo( 6 * sc, -9 * sc); ctx.quadraticCurveTo( 15 * sc, -21 * sc,  19 * sc, -30 * sc);
+    ctx.moveTo( 13 * sc, -19 * sc); ctx.lineTo( 22 * sc, -22 * sc);
+    ctx.stroke();
+
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#44382c';
+    ctx.strokeStyle = '#14100c';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(0, -4 * sc, 26 * sc, (backBlend > 0.45 ? 14 : 8.5) * sc, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-11 * sc, 6 * sc);
+    ctx.lineTo(-12.5 * sc, -9 * sc);
+    ctx.quadraticCurveTo(0, -16 * sc, 12.5 * sc, -9 * sc);
+    ctx.lineTo(11 * sc, 6 * sc);
+    ctx.quadraticCurveTo(0, 9.5 * sc, -11 * sc, 6 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.fillStyle = '#489e64';
+      ctx.beginPath(); ctx.ellipse(0, -11 * sc, 11 * sc, 4.6 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#92fae0';
+      ctx.beginPath(); ctx.ellipse(f * 4.2 * sc, -1.5 * sc, 2.6 * sc, 1.7 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-f * 2.2 * sc, -1.5 * sc, 1.8 * sc, 1.4 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // ② 苍藤猎手（零斗笠！）：南疆双角赤青木雕傩面 + 狂野飞扬黑马尾 + 金瞳！
+  if (arch === 'vineguard' || arch === 'vine_hunter') {
+    const tHair = typeof performance !== 'undefined' ? performance.now() * 0.006 : 0;
+    const hairWave = Math.sin(tHair + (enemy.x || 0) * 0.02) * 3.5 * sc;
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#181d1a';
+    ctx.lineWidth = 4.2 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-f * 4 * sc, -7 * sc);
+    ctx.quadraticCurveTo(-f * 16 * sc, -13 * sc + hairWave * 0.4, -f * 25 * sc, -4 * sc + hairWave);
     ctx.stroke();
     if (!silhouetteOnly) {
-      ctx.fillStyle = 'rgba(186, 44, 34, 0.72)';
+      ctx.strokeStyle = '#c4362a';
+      ctx.lineWidth = 2.2 * sc;
       ctx.beginPath();
-      ctx.moveTo(-22 * sc, -2 * sc);
-      ctx.quadraticCurveTo(0, 12 * sc, 22 * sc, -2 * sc);
-      ctx.lineTo(18 * sc, 11 * sc);
-      ctx.quadraticCurveTo(0, 18 * sc, -18 * sc, 11 * sc);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#c83428';
-      ctx.beginPath(); ctx.arc(0, -10 * sc, 3.2 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.moveTo(-f * 5 * sc, -7 * sc);
+      ctx.quadraticCurveTo(-f * 13 * sc, -5 * sc - hairWave * 0.3, -f * 21 * sc, 2 * sc - hairWave * 0.5);
+      ctx.stroke();
+    }
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#1e2c24';
+    ctx.beginPath(); ctx.ellipse(0, 0, 7.6 * sc, 8.2 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#d8ccb0';
+    ctx.lineWidth = 2.4 * sc;
+    ctx.beginPath();
+    ctx.moveTo(-f * 1 * sc, -8 * sc); ctx.quadraticCurveTo(-f * 5 * sc, -16 * sc, -f * 9 * sc, -20 * sc);
+    ctx.moveTo( f * 5 * sc, -8 * sc); ctx.quadraticCurveTo( f * 9 * sc, -16 * sc,  f * 12 * sc, -21 * sc);
+    ctx.stroke();
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#a43628';
+    ctx.strokeStyle = '#18100e';
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(-f * 3 * sc, -9 * sc);
+    ctx.lineTo( f * 8.5 * sc, -8.5 * sc);
+    ctx.lineTo( f * 9.5 * sc,  5.5 * sc);
+    ctx.quadraticCurveTo(f * 3 * sc, 9.5 * sc, -f * 3 * sc, 5.5 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#62d49a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-f * 1 * sc, -5 * sc); ctx.lineTo(f * 7.5 * sc, -6.5 * sc); ctx.stroke();
+      ctx.fillStyle = '#ffe478';
+      ctx.beginPath(); ctx.arc(f * 5.2 * sc, -1.5 * sc, 1.9 * sc, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
     return;
@@ -4168,15 +6191,31 @@ function drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly) {
   ctx.fill();
 
   if (!silhouetteOnly) {
+    if (arch === 'general') {
+      ctx.strokeStyle = enemy.phase2 ? '#ff9c4a' : '#dfb054';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-14.5 * sc, -3.5 * sc);
+      ctx.quadraticCurveTo(0, -8.5 * sc, 15.5 * sc, -3.5 * sc);
+      ctx.stroke();
+      ctx.fillStyle = enemy.phase2 ? '#c43622' : '#c89b44';
+      ctx.beginPath();
+      ctx.moveTo(-12 * sc, -10 * sc); ctx.lineTo(-22 * sc, -21 * sc); ctx.lineTo(-9 * sc, -16 * sc); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(12 * sc, -10 * sc); ctx.lineTo(22 * sc, -21 * sc); ctx.lineTo(9 * sc, -16 * sc); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = INK.GOLD;
+      ctx.beginPath();
+      ctx.moveTo(-2.4 * sc, -24 * sc); ctx.lineTo(0, -34 * sc); ctx.lineTo(2.4 * sc, -24 * sc); ctx.closePath(); ctx.fill();
+    }
     ctx.strokeStyle = 'rgba(232, 224, 210, 0.45)';
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(-13 * sc, -2.5 * sc); ctx.quadraticCurveTo(-10 * sc, -15 * sc, -1, -24 * sc); ctx.stroke();
     ctx.fillStyle = INK.GOLD;
     ctx.beginPath(); ctx.arc(0, backBlend > 0.45 ? -14.5 * sc : -24.5 * sc, 3.2 * sc, 0, Math.PI * 2); ctx.fill();
     if (backBlend <= 0.45) {
-      ctx.strokeStyle = enemy.phase2 ? 'rgba(255, 108, 64, 0.90)' : 'rgba(232, 184, 82, 0.72)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(f * 3 * sc, -1 * sc); ctx.lineTo(f * 8 * sc, 3 * sc); ctx.stroke();
+      ctx.strokeStyle = enemy.phase2 ? 'rgba(255, 92, 48, 0.96)' : 'rgba(236, 188, 86, 0.84)';
+      ctx.lineWidth = arch === 'general' ? 1.8 : 1.4;
+      ctx.beginPath(); ctx.moveTo(f * 3 * sc, -1 * sc); ctx.lineTo(f * 8.5 * sc, 2.5 * sc); ctx.stroke();
     }
   }
   ctx.restore();
@@ -4247,17 +6286,19 @@ function drawEnemyCollapseAndFallen(ctx, bank, enemy, silhouetteOnly) {
 
   // 1. 水墨晕沙血墨渍（随倒地缓缓洇开，朱砂混焦墨，克制苍凉）
   if (!silhouetteOnly) {
-    const stainR = (16 + ease * 26) * sc;
-    const stX = gx + f * 6 * sc;
+    const stainR = Math.max(4, (16 + ease * 26) * (sc || 1));
+    const stX = gx + f * 6 * (sc || 1);
     const stY = gy + 2;
-    const sg = ctx.createRadialGradient(stX, stY, 3, stX, stY, stainR);
-    sg.addColorStop(0, `rgba(68, 18, 14, ${(0.44 * ease).toFixed(3)})`);
-    sg.addColorStop(0.55, `rgba(38, 16, 12, ${(0.24 * ease).toFixed(3)})`);
-    sg.addColorStop(1, 'rgba(38, 16, 12, 0)');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.ellipse(stX, stY, stainR * 1.25, stainR * 0.48, f * 0.08, 0, Math.PI * 2);
-    ctx.fill();
+    if (Number.isFinite(stX) && Number.isFinite(stY) && Number.isFinite(stainR)) {
+      const sg = ctx.createRadialGradient(stX, stY, 3, stX, stY, stainR);
+      sg.addColorStop(0, `rgba(68, 18, 14, ${(0.44 * ease).toFixed(3)})`);
+      sg.addColorStop(0.55, `rgba(38, 16, 12, ${(0.24 * ease).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(38, 16, 12, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(stX, stY, stainR * 1.25, stainR * 0.48, f * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // 几滴飞溅墨点
     ctx.fillStyle = `rgba(54, 16, 13, ${(0.38 * ease).toFixed(3)})`;
     for (let k = 0; k < 4; k++) {
@@ -4448,7 +6489,683 @@ function drawGroundedWeapon(ctx, enemy, silhouetteOnly) {
   }
 }
 
-export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhouetteOnly = false, renderMode = 'normal', timeId = 'dusk', shadowSense = false, scoutVision = false, actorScale = 0.62 } = {}) {
+
+/**
+ * 赤焰火尸 · 精细工笔水墨绘制（彻底告别简笔画火柴人与胶囊人！）
+ * - 造型：被严拓末日火海焚魂复生的残甲焦红边军火尸（零白骨、零趴地，小一号微驼直立身形）
+ * - 美术层次：深焦血墨外廓 + 裂纹焦红战甲/残袍 + 炙红熔金甲缝与灼边破袖 + 歪斜裂铁盔与燃烧散缨 + 工笔一体武裤软靴 + 伸展焦红鬼爪
+ * - 动作：一拐一拐踉踉跄跄僵尸拖步、肩背摇晃前探；蓄爆时仰头举爪、甲缝迸发白金炽光！
+ */
+function drawFlameSkullInk(ctx, enemy, { silhouetteOnly = false, actorScale = 0.62, timeId = 'dusk' } = {}) {
+  const elevLift = enemy.elevVisual || 0;
+  const f = enemy.faceSign || 1;
+  const sc = (enemy.scale || 0.86);
+  const ph = enemy.skullScurryPhase || 0;
+  const isFusing = enemy.skullState === 'fusing';
+  const isPunted = enemy.skullState === 'punted';
+  const fuseU = isFusing ? clamp(1 - (enemy.skullFuseTimer || 0) / Math.max(0.1, enemy.skullFuseMax || 0.78), 0, 1) : 0;
+  const puff = isFusing ? (1.0 + fuseU * 0.16 + Math.sin(performance.now() * 0.065) * 0.03) : 1.0;
+  const jitX = isFusing ? Math.sin(performance.now() * 0.12) * (1.5 + fuseU * 2.4) : 0;
+  const nowS = performance.now() * 0.0068;
+  const seed = (enemy.homeX || 17) * 0.031 + (enemy.homeY || 11) * 0.017;
+
+  // 踉踉跄跄不对称僵尸拖步（左脚拖沓、右脚踉跄抬踏，上半身前倾摇晃）
+  const strideSin = Math.sin(ph);
+  const strideCos = Math.cos(ph);
+  const limpDrop = Math.max(0, strideSin) * 3.8 + (1 - Math.abs(strideCos)) * 1.4;
+  const hunchLean = isFusing
+    ? (-0.12 - fuseU * 0.10 + Math.sin(nowS * 5.2) * 0.05)
+    : (0.28 + Math.sin(ph * 0.5) * 0.10);
+
+  ctx.save();
+  if (Math.abs(elevLift) > 0.1) ctx.translate(0, -elevLift);
+  if (actorScale !== 1) {
+    ctx.translate(enemy.x, enemy.y);
+    ctx.scale(actorScale, actorScale);
+    ctx.translate(-enemy.x, -enemy.y);
+  }
+
+  // 1) 蓄爆地面断笔水墨预警弧（非实心圆，清晰提示即将自爆！）
+  if (isFusing && !silhouetteOnly) {
+    const blastR = 92 / Math.max(0.35, actorScale);
+    const curR = blastR * (0.42 + 0.58 * fuseU);
+    ctx.save();
+    ctx.translate(enemy.x, enemy.y);
+    ctx.scale(1.0, 0.62);
+    const bg = ctx.createRadialGradient(0, 0, 6, 0, 0, curR);
+    bg.addColorStop(0, `rgba(255, 224, 128, ${(0.22 + fuseU * 0.34).toFixed(3)})`);
+    bg.addColorStop(0.58, `rgba(232, 56, 18, ${(0.18 + fuseU * 0.28).toFixed(3)})`);
+    bg.addColorStop(1, 'rgba(160, 22, 12, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(0, 0, curR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = fuseU > 0.65 ? '#fff2b6' : `rgba(244, 96, 28, ${(0.58 + fuseU * 0.40).toFixed(3)})`;
+    ctx.lineWidth = fuseU > 0.65 ? 3.2 : 2.2;
+    ctx.lineCap = 'round';
+    for (let s = 0; s < 4; s++) {
+      const a0 = nowS * 0.7 + s * (Math.PI * 0.5);
+      ctx.beginPath(); ctx.arc(0, 0, blastR * 0.88, a0, a0 + 0.92); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 2) 3/4 俯视落地焦影（锚定人物，在明亮火海上提供扎实基底对比）
+  if (!silhouetteOnly) {
+    drawCastInkShadow(ctx, enemy.x, enemy.y + 1, {
+      height: 76 * sc,
+      radiusX: 22 * sc * puff,
+      radiusY: 8.2 * sc * puff,
+      timeId,
+      shape: 'human',
+      alphaScale: 0.92,
+    });
+  }
+
+  ctx.translate(enemy.x + jitX, enemy.y);
+  if (isPunted) {
+    ctx.translate(0, -44 * sc);
+    ctx.rotate(nowS * 2.8 * f);
+    ctx.translate(0, 44 * sc);
+  }
+  ctx.scale(f * sc * puff, sc * puff);
+
+  // 统一「深焦血墨 + 炙红熔岩 + 灼金火边」工笔色板（确保在橙红火海上轮廓锐利、通体燃烧赤红！）
+  const inkLine   = '#1e0605';
+  const emberEdge = isFusing ? '#ffe68c' : '#ff5e1c';
+  const emberCore = isFusing ? '#fff7cf' : '#ffaa38';
+  const hitGlow   = enemy.hitFlash > 0 && !silhouetteOnly;
+
+  // 关键骨骼点（局部坐标，面向 +X，脚底 y=0）
+  const pelvis = { x: -1, y: -46 + limpDrop };
+  const waist  = { x: pelvis.x + Math.sin(hunchLean * 0.8) * 14, y: pelvis.y - Math.cos(hunchLean * 0.8) * 14 };
+  const chest  = { x: pelvis.x + Math.sin(hunchLean) * 32,       y: pelvis.y - Math.cos(hunchLean) * 32 };
+  const neck   = { x: chest.x  + Math.sin(hunchLean * 1.15) * 7, y: chest.y  - Math.cos(hunchLean * 1.15) * 7 };
+  const head   = { x: neck.x   + 3.5 + (isFusing ? -2 : 2.5),    y: neck.y   - 9.5 };
+  const shFar  = { x: chest.x + 8.5,  y: chest.y - 2.0 };
+  const shNear = { x: chest.x - 8.5,  y: chest.y + 2.5 };
+  const hipFar = { x: pelvis.x + 5.5, y: pelvis.y - 1.0 };
+  const hipNear= { x: pelvis.x - 5.5, y: pelvis.y + 2.0 };
+
+  // === 底层：贴合身形的柔和赤红热浪微光与几粒缓升火星（彻底告别尖锐刺猬毛刺！） ===
+  if (!silhouetteOnly) {
+    const auraG = ctx.createRadialGradient(chest.x, chest.y + 4, 6, chest.x - 2, chest.y + 2, 42);
+    auraG.addColorStop(0, isFusing ? 'rgba(255, 224, 128, 0.42)' : 'rgba(224, 48, 18, 0.28)');
+    auraG.addColorStop(0.55, 'rgba(132, 18, 10, 0.16)');
+    auraG.addColorStop(1, 'rgba(42, 8, 6, 0)');
+    ctx.fillStyle = auraG;
+    ctx.beginPath(); ctx.ellipse(chest.x - 1, chest.y + 4, 30, 42, -0.06, 0, Math.PI * 2); ctx.fill();
+
+    // 5 粒细腻缓升的赤金微火星（零尖刺！）
+    for (let k = 0; k < 5; k++) {
+      const sp = (nowS * 0.34 + k * 0.21 + seed * 0.13) % 1;
+      const env = Math.sin(sp * Math.PI);
+      const ex = chest.x - 12 + (k * 6.5) + Math.sin(nowS * 2 + k * 2) * 4;
+      const ey = pelvis.y + 4 - sp * 56;
+      ctx.fillStyle = k % 2 === 0
+        ? `rgba(255, 228, 128, ${(env * 0.86).toFixed(3)})`
+        : `rgba(248, 108, 30, ${(env * 0.82).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(ex, ey, 1.5 + (k % 2) * 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // === 工具 1：工笔一体焦红武裤与残破绑腿软靴（远/近双腿，彻底告别火柴棍！） ===
+  const drawBurningLeg = (hip, footX, footY, isNearLeg) => {
+    const legIK = solve2BoneIK(hip.x, hip.y, footX, footY, 24.5, 23.5, -1);
+    const knee = { x: lerp(legIK.jx, (hip.x + footX) * 0.5 + 4.5, 0.32), y: legIK.jy };
+    const foot = { x: legIK.ex, y: legIK.ey };
+    const pts = [hip, knee, foot];
+    const hws = [7.2, 5.2, 3.2];
+    const lp = [], rp = [];
+    for (let i = 0; i < 3; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[Math.min(2, i + 1)];
+      const dx = p1.x - p0.x, dy = p1.y - p0.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const nx = -dy / d, ny = dx / d;
+      lp.push({ x: pts[i].x + nx * hws[i], y: pts[i].y + ny * hws[i] });
+      rp.push({ x: pts[i].x - nx * hws[i], y: pts[i].y - ny * hws[i] });
+    }
+    ctx.save();
+    // 焦红燃烧大腿裤管
+    const lg = ctx.createLinearGradient(hip.x, hip.y, foot.x, foot.y);
+    if (silhouetteOnly) { lg.addColorStop(0, INK.CHAR); lg.addColorStop(1, INK.CHAR); }
+    else if (hitGlow) { lg.addColorStop(0, '#ffe6b0'); lg.addColorStop(1, '#c83418'); }
+    else if (isNearLeg) {
+      lg.addColorStop(0, isFusing ? '#e64216' : '#8c160e');
+      lg.addColorStop(0.55, isFusing ? '#ff6e20' : '#b82012');
+      lg.addColorStop(1, '#3d0c09');
+    } else {
+      lg.addColorStop(0, isFusing ? '#b82c10' : '#580e0a');
+      lg.addColorStop(0.60, isFusing ? '#d84618' : '#7a140e');
+      lg.addColorStop(1, '#2a0806');
+    }
+    ctx.fillStyle = lg;
+    ctx.strokeStyle = inkLine;
+    ctx.lineWidth = 1.45;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(lp[0].x, lp[0].y);
+    ctx.quadraticCurveTo(lerp(lp[0].x, lp[1].x, 0.52) + 1.5, lerp(lp[0].y, lp[1].y, 0.52), lp[1].x, lp[1].y);
+    ctx.lineTo(lp[2].x, lp[2].y);
+    ctx.lineTo(rp[2].x, rp[2].y);
+    ctx.lineTo(rp[1].x, rp[1].y);
+    ctx.quadraticCurveTo(lerp(rp[1].x, rp[0].x, 0.48) - 1.2, lerp(rp[1].y, rp[0].y, 0.48), rp[0].x, rp[0].y);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.stroke();
+      // 膝甲灼裂火缝 + 绑腿灼红纹
+      ctx.strokeStyle = emberEdge;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(lerp(hip.x, knee.x, 0.45), lerp(hip.y, knee.y, 0.45));
+      ctx.lineTo(knee.x + 1.5, knee.y);
+      ctx.lineTo(lerp(knee.x, foot.x, 0.52), lerp(knee.y, foot.y, 0.52));
+      ctx.stroke();
+    }
+    // 焦黑铁靴（平底稳踏）
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#240907';
+    ctx.strokeStyle = inkLine;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(foot.x - 4.2, foot.y - 2.6);
+    ctx.lineTo(foot.x + 2.8, foot.y - 2.8);
+    ctx.quadraticCurveTo(foot.x + 9.2, foot.y - 0.8, foot.x + 10.8, foot.y + 1.6);
+    ctx.quadraticCurveTo(foot.x + 11.2, foot.y + 3.0, foot.x + 8.6, foot.y + 3.0);
+    ctx.lineTo(foot.x - 4.0, foot.y + 2.8);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) ctx.stroke();
+    ctx.restore();
+  };
+
+  // === 工具 2：工笔焦红破袖 + 焦铁护腕 + 伸展焦红鬼爪（彻底告别圆头线条臂！） ===
+  const drawBurningZombieArm = (shoulder, handTarget, isNearArm) => {
+    const armIK = solve2BoneIK(shoulder.x, shoulder.y, handTarget.x, handTarget.y, 18.5, 17.5, 1);
+    const elbow = { x: armIK.jx, y: armIK.jy };
+    const hand  = { x: armIK.ex, y: armIK.ey };
+    const dx = elbow.x - shoulder.x, dy = elbow.y - shoulder.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const nx = -dy / d, ny = dx / d;
+    const cuffX = lerp(elbow.x, hand.x, 0.36);
+    const cuffY = lerp(elbow.y, hand.y, 0.36);
+    const topW = 6.4, cuffW = 8.8;
+    const bellyX = lerp(shoulder.x, elbow.x, 0.54) - 1.5;
+    const bellyY = lerp(shoulder.y, elbow.y, 0.54) + 6.8;
+    const cuffTop = { x: cuffX + nx * cuffW * 0.45, y: cuffY + ny * cuffW * 0.45 };
+    const cuffBot = { x: cuffX - nx * cuffW * 0.55, y: cuffY - ny * cuffW * 0.55 + 3.5 };
+
+    ctx.save();
+    // 1) 残破垂坠焦红战袖（袖底锯齿烧焦破口 + 灼亮火边！）
+    const sg = ctx.createLinearGradient(shoulder.x, shoulder.y - 4, bellyX, bellyY + 6);
+    if (silhouetteOnly) { sg.addColorStop(0, INK.CHAR); sg.addColorStop(1, INK.CHAR); }
+    else if (hitGlow) { sg.addColorStop(0, '#ffe8b4'); sg.addColorStop(1, '#d23618'); }
+    else if (isNearArm) {
+      sg.addColorStop(0, isFusing ? '#f2581c' : '#a81c10');
+      sg.addColorStop(0.58, isFusing ? '#ff7c24' : '#d62814');
+      sg.addColorStop(1, '#4a0d09');
+    } else {
+      sg.addColorStop(0, isFusing ? '#c63612' : '#6c120b');
+      sg.addColorStop(0.62, isFusing ? '#e6521a' : '#8f190f');
+      sg.addColorStop(1, '#320806');
+    }
+    ctx.fillStyle = sg;
+    ctx.strokeStyle = inkLine;
+    ctx.lineWidth = 1.4;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(shoulder.x + nx * topW, shoulder.y + ny * topW);
+    ctx.quadraticCurveTo(elbow.x + nx * (topW * 0.86), elbow.y + ny * (topW * 0.86), cuffTop.x, cuffTop.y);
+    ctx.lineTo(cuffBot.x, cuffBot.y);
+    ctx.quadraticCurveTo(bellyX, bellyY, shoulder.x - nx * topW, shoulder.y - ny * topW);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.stroke();
+      // 烧焦炽红袖口滚边
+      ctx.strokeStyle = emberEdge;
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cuffTop.x, cuffTop.y); ctx.lineTo(cuffBot.x, cuffBot.y); ctx.stroke();
+    }
+
+    // 2) 焦红束腕前臂（锥形一体过渡至手爪）
+    const fx = hand.x - cuffX, fy = hand.y - cuffY;
+    const fd = Math.hypot(fx, fy) || 1;
+    const fnx = -fy / fd, fny = fx / fd;
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isNearArm ? '#7c140d' : '#4e0d09');
+    ctx.strokeStyle = inkLine;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(cuffX + fnx * 4.0, cuffY + fny * 4.0);
+    ctx.lineTo(hand.x + fnx * 2.6, hand.y + fny * 2.6);
+    ctx.lineTo(hand.x - fnx * 2.6, hand.y - fny * 2.6);
+    ctx.lineTo(cuffX - fnx * 4.0, cuffY - fny * 4.0);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) ctx.stroke();
+
+    // 3) 伸展抓握的燃烧赤红鬼爪（手掌 + 3 根曲指！）
+    const hAng = Math.atan2(fy, fx);
+    ctx.save();
+    ctx.translate(hand.x, hand.y);
+    ctx.rotate(hAng);
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isFusing ? '#ff9834' : '#d62e16');
+    ctx.strokeStyle = inkLine;
+    ctx.lineWidth = 1.15;
+    ctx.beginPath(); ctx.ellipse(1.5, 0, 3.8, 3.0, 0, 0, Math.PI * 2); ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.stroke();
+      ctx.strokeStyle = isFusing ? '#fff0a6' : '#ff7224';
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(3.5, -2.0); ctx.lineTo(8.5, -3.2);
+      ctx.moveTo(4.0,  0.0); ctx.lineTo(9.4,  0.2);
+      ctx.moveTo(3.2,  2.0); ctx.lineTo(7.8,  3.6);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+  };
+
+  // === 3) 破烂燃烧后披残巾（随僵尸踉跄步态向后飞扬！） ===
+  const flapSw = Math.sin(nowS * 2.2 + seed) * 6.5;
+  ctx.save();
+  const cloakG = ctx.createLinearGradient(chest.x, chest.y, pelvis.x - 28, pelvis.y + 30);
+  if (silhouetteOnly) { cloakG.addColorStop(0, INK.CHAR); cloakG.addColorStop(1, INK.CHAR); }
+  else {
+    cloakG.addColorStop(0, '#4a0d09');
+    cloakG.addColorStop(0.55, isFusing ? '#e64818' : '#9c180f');
+    cloakG.addColorStop(1, isFusing ? '#ffd268' : '#e84418');
+  }
+  ctx.fillStyle = cloakG;
+  ctx.strokeStyle = inkLine;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(shNear.x - 2, shNear.y - 2);
+  ctx.quadraticCurveTo(pelvis.x - 18 + flapSw * 0.4, pelvis.y + 6, pelvis.x - 30 + flapSw, pelvis.y + 28);
+  ctx.lineTo(pelvis.x - 21 + flapSw * 0.8, pelvis.y + 20);
+  ctx.lineTo(pelvis.x - 16 + flapSw * 0.7, pelvis.y + 32);
+  ctx.lineTo(pelvis.x - 6, pelvis.y + 18);
+  ctx.closePath();
+  ctx.fill();
+  if (!silhouetteOnly) {
+    ctx.stroke();
+    ctx.strokeStyle = emberEdge;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(pelvis.x - 30 + flapSw, pelvis.y + 28);
+    ctx.lineTo(pelvis.x - 21 + flapSw * 0.8, pelvis.y + 20);
+    ctx.lineTo(pelvis.x - 16 + flapSw * 0.7, pelvis.y + 32);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // === 4) 远侧腿 & 远侧平伸僵尸臂 ===
+  const farFootX  = -2 - strideSin * 14.5;
+  const farFootY  = -Math.max(0, -strideSin) * 7.5;
+  const nearFootX =  3 + strideSin * 15.5;
+  const nearFootY = -Math.max(0,  strideSin) * 5.5;
+  drawBurningLeg(hipFar, farFootX, farFootY, false);
+
+  const armJiggle = Math.sin(ph * 1.1) * 4.5;
+  const farHandT = isFusing
+    ? { x: chest.x + 28, y: chest.y - 12 + armJiggle * 0.35 }
+    : { x: chest.x + 31, y: chest.y - 5  - armJiggle * 0.5 };
+  drawBurningZombieArm(shFar, farHandT, false);
+
+  // === 5) 焦红裂甲微驼躯干 + 残破燃烧战裙下摆 + 炙亮熔岩胸甲裂隙 ===
+  const shL = { x: shFar.x + 4.5,  y: shFar.y - 2.5 };
+  const shR = { x: shNear.x - 4.5, y: shNear.y - 1.5 };
+  const wL  = { x: waist.x + 9.2,  y: waist.y + 1.0 };
+  const wR  = { x: waist.x - 9.2,  y: waist.y + 1.5 };
+  const hL  = { x: pelvis.x + 11.0, y: pelvis.y + 6.0 };
+  const hR  = { x: pelvis.x - 11.5, y: pelvis.y + 6.0 };
+
+  ctx.save();
+  // 5a) 裂甲焦红战躯
+  const torsoG = ctx.createLinearGradient(0, shL.y, 0, hL.y);
+  if (silhouetteOnly) { torsoG.addColorStop(0, INK.CHAR); torsoG.addColorStop(1, INK.CHAR); }
+  else if (hitGlow) { torsoG.addColorStop(0, '#fff0be'); torsoG.addColorStop(1, '#c82c14'); }
+  else {
+    torsoG.addColorStop(0, isFusing ? '#ff6e20' : '#a81c10');
+    torsoG.addColorStop(0.45, isFusing ? '#e03614' : '#7a130c');
+    torsoG.addColorStop(1, '#2b0806');
+  }
+  ctx.fillStyle = torsoG;
+  ctx.strokeStyle = inkLine;
+  ctx.lineWidth = 1.65;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(shL.x, shL.y);
+  ctx.quadraticCurveTo(wL.x, wL.y, hL.x, hL.y);
+  ctx.lineTo(hR.x, hR.y);
+  ctx.quadraticCurveTo(wR.x, wR.y, shR.x, shR.y);
+  ctx.closePath();
+  ctx.fill();
+  if (!silhouetteOnly) {
+    ctx.stroke();
+    // 焦黑残破胸甲片 + 从甲缝迸射的熔岩赤金火脉！
+    ctx.fillStyle = isFusing ? '#4a140d' : '#2c0a08';
+    ctx.strokeStyle = emberEdge;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(shL.x - 2, shL.y + 3);
+    ctx.lineTo(shR.x + 3, shR.y + 3);
+    ctx.lineTo(wR.x + 2, wR.y);
+    ctx.lineTo(wL.x - 2, wL.y);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // 胸口裂开的「炽金燃魂火缝」（取代圆点，极富工笔质感！）
+    ctx.strokeStyle = emberCore;
+    ctx.lineWidth = isFusing ? 2.6 : 1.9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(chest.x - 4, chest.y - 2);
+    ctx.lineTo(chest.x + 3, chest.y + 6);
+    ctx.lineTo(waist.x - 2, waist.y - 1);
+    ctx.moveTo(chest.x + 3, chest.y + 6);
+    ctx.lineTo(chest.x + 7, chest.y + 11);
+    ctx.stroke();
+
+    // 焦红残破束腰带
+    ctx.fillStyle = '#380b08';
+    ctx.strokeStyle = emberEdge;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath(); ctx.roundRect(waist.x - 10, waist.y - 2.5, 20, 5.2, 1.5); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+
+  // 5b) 近侧腿（画在战躯之后、前残裙之前，保证自然遮挡）
+  drawBurningLeg(hipNear, nearFootX, nearFootY, true);
+
+  // 5c) 垂落大腿前侧的焦红残破战裙下摆（锯齿灼边）
+  ctx.save();
+  const skirtG = ctx.createLinearGradient(0, pelvis.y, 0, pelvis.y + 24);
+  if (silhouetteOnly) { skirtG.addColorStop(0, INK.CHAR); skirtG.addColorStop(1, INK.CHAR); }
+  else {
+    skirtG.addColorStop(0, '#5a0f0a');
+    skirtG.addColorStop(0.65, isFusing ? '#e64618' : '#b82012');
+    skirtG.addColorStop(1, isFusing ? '#ffd872' : '#ff5e1c');
+  }
+  ctx.fillStyle = skirtG;
+  ctx.strokeStyle = inkLine;
+  ctx.lineWidth = 1.35;
+  ctx.beginPath();
+  ctx.moveTo(hR.x + 1, hR.y - 2);
+  ctx.lineTo(hL.x - 1, hL.y - 2);
+  ctx.lineTo(hL.x + 4, hL.y + 18);
+  ctx.lineTo(pelvis.x + 2, hL.y + 11);
+  ctx.lineTo(pelvis.x - 4, hL.y + 20);
+  ctx.lineTo(hR.x - 3, hR.y + 14);
+  ctx.closePath();
+  ctx.fill();
+  if (!silhouetteOnly) ctx.stroke();
+  ctx.restore();
+
+  // === 6) 颈柱 + 微低歪斜的燃烧赤红头颅 + 裂纹焦铁残盔 + 燃烧赤红战缨（彻底零白骨！） ===
+  ctx.save();
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#520e0a';
+  ctx.beginPath();
+  ctx.moveTo(head.x - 4.5, head.y + 2);
+  ctx.lineTo(head.x + 4.5, head.y + 2);
+  ctx.lineTo(chest.x + 8.5, chest.y + 3);
+  ctx.lineTo(chest.x - 8.5, chest.y + 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(head.x, head.y);
+  ctx.rotate(isFusing ? -0.20 : (0.22 + Math.sin(ph) * 0.09));
+
+  // 焦红阴影武者侧颜（非胶囊、非白骨，被战盔压低阴影且隐隐透出火红！）
+  const faceG = ctx.createRadialGradient(2, 0, 1.5, 0, 1, 10.5);
+  if (silhouetteOnly) { faceG.addColorStop(0, INK.CHAR); faceG.addColorStop(1, INK.CHAR); }
+  else {
+    faceG.addColorStop(0, isFusing ? '#ff9428' : '#b82214');
+    faceG.addColorStop(0.65, isFusing ? '#c62812' : '#5e100b');
+    faceG.addColorStop(1, '#260705');
+  }
+  ctx.fillStyle = faceG;
+  ctx.strokeStyle = inkLine;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(0, 1.4, 8.2, 8.8, 0.08, 0, Math.PI * 2);
+  ctx.fill();
+  if (!silhouetteOnly) ctx.stroke();
+
+  // 歪斜龟裂的「边军焦铁残盔」（压低眉檐、盔身焦黑裂出赤红火缝！）
+  ctx.save();
+  ctx.rotate(-0.14);
+  const helmG = ctx.createLinearGradient(0, -16, 0, 2);
+  if (silhouetteOnly) { helmG.addColorStop(0, INK.CHAR); helmG.addColorStop(1, INK.CHAR); }
+  else {
+    helmG.addColorStop(0, isFusing ? '#8c2212' : '#4a120d');
+    helmG.addColorStop(0.55, '#2b0907');
+    helmG.addColorStop(1, '#180504');
+  }
+  ctx.fillStyle = helmG;
+  ctx.strokeStyle = inkLine;
+  ctx.lineWidth = 1.65;
+  ctx.beginPath();
+  ctx.moveTo(-12.5, -1.0);
+  ctx.quadraticCurveTo(-11.0, -14.0, 0, -16.5);
+  ctx.quadraticCurveTo(11.5, -13.5, 13.0, -0.5);
+  ctx.quadraticCurveTo(0, 2.5, -12.5, -1.0);
+  ctx.closePath();
+  ctx.fill();
+  if (!silhouetteOnly) {
+    ctx.stroke();
+    // 铁盔焦红灼亮沿边 + 盔顶裂开火缝
+    ctx.strokeStyle = emberEdge;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-11.5, -1.0); ctx.quadraticCurveTo(0, 1.8, 12.0, -0.5);
+    ctx.moveTo(-1.0, -15.5); ctx.lineTo(2.0, -8.5); ctx.lineTo(-1.5, -3.5);
+    ctx.stroke();
+    // 盔后自然低垂的短焦红护颈布（顺肩下垂，绝不朝天竖成尖角！）
+    const plSw = Math.sin(nowS * 2.2 + seed) * 2.4;
+    ctx.fillStyle = isFusing ? '#b82812' : '#580e0a';
+    ctx.strokeStyle = inkLine;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-9.5, -1.0);
+    ctx.quadraticCurveTo(-13.5, 6.0, -12.5 + plSw, 13.5);
+    ctx.lineTo(-6.5 + plSw * 0.5, 10.5);
+    ctx.lineTo(-5.0, 0.5);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+
+  // 盔檐下凌厉炽亮的一对金白火目
+  if (!silhouetteOnly) {
+    ctx.fillStyle = isFusing ? '#ffffff' : '#ffea94';
+    ctx.beginPath();
+    ctx.ellipse(4.4, 1.6, 2.6, 1.25, -0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff6a1c';
+    ctx.beginPath();
+    ctx.arc(4.8, 1.6, 3.6, 0, Math.PI * 2);
+    ctx.globalAlpha *= 0.35;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+
+  // === 7) 近侧平伸焦红僵尸臂（最前景，明确抓向主角！） ===
+  const nearHandT = isFusing
+    ? { x: chest.x + 24, y: chest.y - 2 - armJiggle * 0.35 }
+    : { x: chest.x + 28, y: chest.y + 4  + armJiggle * 0.5 };
+  drawBurningZombieArm(shNear, nearHandT, true);
+
+  // 8) 铸铁火肩甲（扣在近侧肩头，让整体剪影与严拓/守军完全同源！）
+  ctx.save();
+  ctx.translate(shNear.x, shNear.y);
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#380b08';
+  ctx.strokeStyle = silhouetteOnly ? INK.CHAR : emberEdge;
+  ctx.lineWidth = 1.45;
+  ctx.beginPath();
+  ctx.ellipse(0, -1, 8.8, 5.6, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  if (!silhouetteOnly) ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+
+/** Phase E1-R2 非人形雨林猛兽「泽沼巨蟾」专属工笔水墨绘制器 */
+function drawMireToadInk(ctx, enemy, { silhouetteOnly = false, actorScale = 0.62 } = {}) {
+  const f = enemy.faceSign || 1;
+  const sc = (enemy.scale || 1.44) * actorScale;
+  const gx = enemy.x;
+  const gy = enemy.y;
+  const elevLift = enemy.elevVisual || 0;
+  const t = performance.now() * 0.005;
+  const move = enemy.combat && enemy.combat.activeMove;
+  const p = move ? clamp((enemy.combat.elapsed || 0) / Math.max(0.05, move.duration), 0, 1) : 0;
+  const isFlipped = Boolean((enemy.toadFlipTimer || 0) > 0 && enemy.animState !== 'dead');
+  const leapLift = (move && move.id === 'mt_leap_crush' && p > 0.22 && p < 0.68)
+    ? Math.sin(((p - 0.22) / 0.46) * Math.PI) * 86 * sc
+    : Math.abs(Math.sin((enemy.gaitPhase || 0) * Math.PI * 2)) * (enemy.moveBlend || 0) * 16 * sc;
+  const throatPulse = 1 + 0.18 * Math.sin(t * (move ? 3.8 : 1.6));
+  const dead = enemy.animState === 'dead';
+
+  ctx.save();
+  if (Math.abs(elevLift) > 0.1) ctx.translate(0, -elevLift);
+  ctx.translate(gx, gy);
+
+  if (!silhouetteOnly) {
+    const shScale = clamp(1 - leapLift / (140 * sc), 0.55, 1.0);
+    ctx.fillStyle = 'rgba(10, 26, 18, 0.38)';
+    ctx.beginPath(); ctx.ellipse(0, 5 * sc, 48 * sc * shScale, 16 * sc * shScale, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (!silhouetteOnly && move && move.id === 'mt_leap_crush' && p < 0.68) {
+    ctx.strokeStyle = `rgba(234, 72, 48, ${(0.45 + 0.35 * Math.sin(t * 10)).toFixed(3)})`;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.ellipse(0, 4 * sc, 54 * sc, 20 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.translate(0, -leapLift);
+  if (isFlipped || dead) {
+    ctx.translate(0, -18 * sc);
+    ctx.scale(f * sc, -sc * 0.88);
+  } else {
+    ctx.scale(f * sc, sc);
+  }
+
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#1c4630';
+  ctx.strokeStyle = '#0d1c14';
+  ctx.lineWidth = 1.65;
+  ctx.beginPath(); ctx.ellipse(-28, -14, 21, 14, -0.32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-44, 2); ctx.lineTo(-18, 2); ctx.lineTo(-22, -6); ctx.lineTo(-48, -3);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  const bg = ctx.createRadialGradient(-8, -34, 6, 0, -20, 48);
+  if (silhouetteOnly) {
+    bg.addColorStop(0, INK.CHAR); bg.addColorStop(1, INK.CHAR);
+  } else if (enemy.hitFlash > 0) {
+    bg.addColorStop(0, '#ecfff4'); bg.addColorStop(1, '#68cc94');
+  } else if (isFlipped) {
+    bg.addColorStop(0, '#e8e0c2'); bg.addColorStop(0.65, '#c2b896'); bg.addColorStop(1, '#6e765c');
+  } else {
+    bg.addColorStop(0, '#4c865e');
+    bg.addColorStop(0.48, '#28583f');
+    bg.addColorStop(0.84, '#183a2a');
+    bg.addColorStop(1, '#0f241a');
+  }
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.ellipse(0, -22, 42, 25, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  if (!silhouetteOnly && !isFlipped) {
+    for (const [wx, wy, wr] of [[-20, -34, 5.2], [-6, -40, 6.2], [9, -35, 4.8], [-24, -22, 4.6], [-8, -26, 5.4], [6, -24, 4.0]]) {
+      ctx.fillStyle = 'rgba(16, 40, 26, 0.72)';
+      ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(116, 184, 126, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
+  }
+
+  if (!silhouetteOnly) {
+    const sacCol = (move && move.id === 'mt_venom_spit') ? '#c2f658' : '#dfd274';
+    ctx.fillStyle = sacCol;
+    ctx.strokeStyle = 'rgba(28, 46, 22, 0.68)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath(); ctx.ellipse(27, -11, 17 * throatPulse, 12 * throatPulse, 0.16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 252, 212, 0.42)';
+    ctx.beginPath(); ctx.ellipse(31, -14, 7 * throatPulse, 4.5 * throatPulse, 0.1, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#24583c';
+  ctx.strokeStyle = '#0d1c14';
+  ctx.lineWidth = 1.45;
+  ctx.beginPath();
+  ctx.moveTo(18, -14); ctx.quadraticCurveTo(34, -6, 32, 4); ctx.lineTo(18, 4);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#1e4a32';
+  ctx.beginPath(); ctx.arc(21, -38, 9.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (!silhouetteOnly) {
+    ctx.fillStyle = (move && move.unblockable) ? '#ff5232' : '#f7d246';
+    ctx.beginPath(); ctx.arc(24, -39, 5.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#121612';
+    ctx.beginPath(); ctx.ellipse(25.6, -39, 1.7, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (move && move.id === 'mt_tongue_lash' && p >= 0.22 && p <= 0.54 && !silhouetteOnly) {
+    const ext = Math.sin(((p - 0.22) / 0.32) * Math.PI);
+    ctx.strokeStyle = '#c83e4c';
+    ctx.lineWidth = 6.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(32, -20);
+    ctx.quadraticCurveTo(32 + 74 * ext, -30, 32 + 148 * ext, -15);
+    ctx.stroke();
+    ctx.strokeStyle = '#f8a4ac';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 泽沼巨蟾在溪湾浅滩潜伏待机时：水面翡翠半透水幕与扩散细涟漪漫过下腹，破水伏击感拉满！
+  if (!silhouetteOnly && !dead && leapLift < 4 && (enemy.alertState === 'routine' || enemy.inWater)) {
+    ctx.save();
+    if (Math.abs(elevLift) > 0.1) ctx.translate(0, -elevLift);
+    const wg = ctx.createLinearGradient(gx, gy - 14 * sc, gx, gy + 12 * sc);
+    wg.addColorStop(0, 'rgba(42, 134, 128, 0.16)');
+    wg.addColorStop(0.55, 'rgba(24, 102, 104, 0.58)');
+    wg.addColorStop(1, 'rgba(24, 102, 104, 0)');
+    ctx.fillStyle = wg;
+    ctx.beginPath(); ctx.ellipse(gx, gy - 2 * sc, 48 * sc, 16 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    for (let k = 0; k < 2; k++) {
+      const ph = (t * 0.28 + k * 0.5) % 1;
+      ctx.strokeStyle = `rgba(222, 252, 246, ${((1 - ph) * 0.50).toFixed(3)})`;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.ellipse(gx, gy - 1 * sc, (34 + ph * 26) * sc, (12 + ph * 9) * sc, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhouetteOnly = false, renderMode = 'normal', timeId = 'dusk', shadowSense = false, scoutVision = false, isLockedTarget = false, suppressMurmur = false, actorScale = 0.62 } = {}) {
+  if (enemy.isFlameSkull) {
+    if (enemy.animState !== 'dead') {
+      drawFlameSkullInk(ctx, enemy, { silhouetteOnly, actorScale, timeId });
+    }
+    return;
+  }
+  if (enemy.archetype === 'mire_toad') {
+    drawMireToadInk(ctx, enemy, { silhouetteOnly, actorScale });
+    return;
+  }
   const isInkDomain = renderMode === 'ink_domain';
   const bodySil = silhouetteOnly || isInkDomain;
   const j = enemy.joints;
@@ -4457,7 +7174,7 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   const elevLift = enemy.elevVisual || 0;
   if (enemy.animState === 'dead') {
     ctx.save();
-    if (elevLift > 0.1) ctx.translate(0, -elevLift);
+    if (Math.abs(elevLift) > 0.1) ctx.translate(0, -elevLift);
     if (actorScale !== 1) {
       ctx.translate(enemy.x, enemy.y);
       ctx.scale(actorScale, actorScale);
@@ -4472,7 +7189,7 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   }
 
   ctx.save();
-  if (elevLift > 0.1) ctx.translate(0, -elevLift);
+  if (Math.abs(elevLift) > 0.1) ctx.translate(0, -elevLift);
   if (actorScale !== 1) {
     ctx.translate(enemy.x, enemy.y);
     ctx.scale(actorScale, actorScale);
@@ -4494,11 +7211,7 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   const isHeavy = armorType === 'heavy';
   const isCloth = armorType === 'cloth';
 
-  if (isInkDomain && !silhouetteOnly) {
-    // Style E 领域：敌将纯黑剪影 + 素白外轮廓描边（保留朱红「危」杀招、死印与重刀红芒！）
-    ctx.shadowColor = '#f5f1e6';
-    ctx.shadowBlur = 4.5;
-  }
+  // 玄墨剑境保持各人物工笔线描锐利度（不再叠加模糊白边光晕！）
 
   // 0. 冲刺/扑斩残影
   if (!bodySil) {
@@ -4549,6 +7262,14 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
       fillTop: arch === 'xiewujiu' ? '#1c1522' : '#471814', fillBot: '#191114',
       alpha: silhouetteOnly ? 1 : 0.92, rimLight: false, folds: [{ bias: 0.45, dark: true }], hemNotch: true, silhouetteOnly,
     });
+  } else if (arch === 'shen') {
+    // 沈孤鸿已自带双摆宽袍大袖，此处不再叠画旧版 Verlet 披风片（彻底消除多余背片与拉丝隐患！）
+  } else if (arch === 'chiwei') {
+    drawInkSilhouetteSheet(ctx, enemy.capeTop.nodes, enemy.capeMid.nodes, {
+      fillTop: enemy.phase2 ? '#3e1818' : '#211c1e',
+      fillBot: enemy.phase2 ? '#8f221b' : '#581c1a',
+      alpha: silhouetteOnly ? 1 : 0.92, rimLight: false, hemNotch: true, silhouetteOnly,
+    });
   } else if (arch === 'raider') {
     drawInkSilhouetteSheet(ctx, enemy.capeTop.nodes, enemy.capeMid.nodes, {
       fillTop: '#4a3b2c', fillBot: '#2c2219',
@@ -4556,19 +7277,51 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     });
   }
 
-  // 3. 远侧腿
+  // 2.5 沈孤鸿脚下旋风雪弧（将老者稳健弓步与雪地自然融为一体，告别贴纸悬浮感！）
+  if (arch === 'shen' && !silhouetteOnly && enemy.awake) {
+    const tSw = performance.now() * 0.0028;
+    const midX = (j.footNear.x + j.footFar.x) * 0.5;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = enemy.phase2 ? 'rgba(42, 66, 82, 0.34)' : 'rgba(136, 178, 198, 0.32)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(midX, enemy.y + 1, 46 * sc, 15 * sc, 0, tSw, tSw + Math.PI * 1.15); ctx.stroke();
+    ctx.strokeStyle = 'rgba(240, 248, 252, 0.65)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(midX, enemy.y - 1, 38 * sc, 12 * sc, 0, tSw + 2.4, tSw + 2.4 + Math.PI * 0.95); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. 远侧腿（长袍角色沈孤鸿/赤苇/谢无咎双腿均先于袍摆绘制，由宽袍衣裾自然垂覆于大腿与膝部之上！）
+  const isRobedMaster = (arch === 'shen' || arch === 'chiwei' || arch === 'xiewujiu' || arch === 'liuqinglan');
   drawEnemyLeg(ctx, j.hipFar, j.kneeFar, j.footFar, f, sc, {
-    fillLeg: silhouetteOnly ? INK.CHAR : INK.LIGHT,
-    fillGreave: INK.HEAVY,
+    fillLeg: silhouetteOnly ? INK.CHAR : (arch === 'shen' ? '#46525c' : arch === 'vine_hunter' ? '#233b2e' : arch === 'dart_stalker' ? '#1e3024' : INK.LIGHT),
+    fillGreave: arch === 'shen' ? '#242c32' : arch === 'vine_hunter' ? '#2c4234' : INK.HEAVY,
     bootPitch: j.bootPitchFar || 0,
     armorType, silhouetteOnly,
+    inkOutlined: arch === 'shen',
+    arch,
   });
+  if (isRobedMaster) {
+    drawEnemyLeg(ctx, j.hipNear, j.kneeNear, j.footNear, f, sc, {
+      fillLeg: silhouetteOnly ? INK.CHAR : (arch === 'shen' ? '#2c363e' : '#261e20'),
+      fillGreave: arch === 'shen' ? '#1a2026' : INK.CHAR,
+      bootPitch: j.bootPitchNear || 0,
+      armorType, silhouetteOnly,
+      inkOutlined: arch === 'shen',
+    });
+  }
 
-  // 4. 远侧臂（裴骁饮酒日常态手里托一只黑漆酒囊！）
-  drawEnemyArm(ctx, j.shFar, j.elbowFar, j.handFar, f, sc, {
-    fillArm: silhouetteOnly ? INK.CHAR : (isCloth ? '#4a3f34' : INK.HEAVY),
-    armorType, silhouetteOnly,
-  });
+  // 4. 远侧臂（沈孤鸿用宽袍大袖 + 剑指；其余沿用兵种手臂）
+  if (arch === 'shen') {
+    drawElderWideSleeveArm(ctx, j.shFar, j.elbowFar, j.handFar, f, sc, { isNear: false, isPhase2: Boolean(enemy.phase2), silhouetteOnly });
+  } else {
+    drawEnemyArm(ctx, j.shFar, j.elbowFar, j.handFar, f, sc, {
+      fillArm: silhouetteOnly ? INK.CHAR : (isCloth ? '#4a3f34' : INK.HEAVY),
+      armorType, silhouetteOnly, arch, isNear: false,
+      phase2: Boolean(enemy.phase2), phase3: Boolean(enemy.phase3),
+    });
+  }
   if (enemy.holdingFlask && !silhouetteOnly) {
     ctx.save();
     ctx.fillStyle = '#784a2a';
@@ -4581,28 +7334,355 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     ctx.restore();
   }
 
-  // 5. 躯干 + 补全颈部与衣领衔接（彻底修复图2里头身分离的白缝！）
-  const torsoW = isHeavy ? 1.0 : isCloth ? 0.78 : 0.90;
-  const shL = { x: j.shFar.x + f * 5 * sc * torsoW, y: j.shFar.y - 3 * sc };
-  const shR = { x: j.shNear.x - f * 5.5 * sc * torsoW, y: j.shNear.y - 2 * sc };
-  const wL  = { x: j.waist.x + f * 10.5 * sc * torsoW, y: j.waist.y };
-  const wR  = { x: j.waist.x - f * 11 * sc * torsoW, y: j.waist.y + 1 };
-  const hL  = { x: j.pelvis.x + f * 12 * sc * torsoW, y: j.pelvis.y + 6 * sc };
-  const hR  = { x: j.pelvis.x - f * 12.5 * sc * torsoW, y: j.pelvis.y + 6 * sc };
-  const torsoFillTop = enemy.hitFlash > 0 && !silhouetteOnly
-    ? '#6d5440'
-    : isHeavy ? '#1b1613' : isCloth ? '#352b22' : '#26211c';
-  drawInkSilhouetteSheet(ctx, [shL, wL, hL], [shR, wR, hR], {
-    fillTop: torsoFillTop,
-    fillBot: INK.CHAR,
-    rimLight: true,
-    folds: [{ bias: 0.35, dark: false }, { bias: 0.70, dark: true }],
-    silhouetteOnly,
-  });
+  if (arch === 'dart_stalker') {
+    const tDs = typeof performance !== 'undefined' ? performance.now() * 0.004 : 0;
+    const sw = Math.sin(tDs + (enemy.x || 0) * 0.02) * 2.5 * sc;
+    ctx.save();
+    const fronds = [
+      { ox: -14, oy: -4,  rx: 22, ry: 8.5, ang: -0.42, col: '#1f4e32' },
+      { ox: -18, oy:  8,  rx: 24, ry: 9.0, ang: -0.68, col: '#2a6b42' },
+      { ox: -11, oy: -12, rx: 19, ry: 7.5, ang: -0.18, col: '#3b8c56' },
+      { ox: -15, oy: 19,  rx: 20, ry: 7.5, ang: -0.88, col: '#1c442c' },
+    ];
+    for (let fi = 0; fi < fronds.length; fi++) {
+      const fr = fronds[fi];
+      ctx.save();
+      ctx.translate(j.chest.x + f * fr.ox * sc + sw * 0.4, j.chest.y + fr.oy * sc);
+      ctx.rotate(f * fr.ang);
+      ctx.fillStyle = silhouetteOnly ? INK.CHAR : fr.col;
+      ctx.strokeStyle = '#102418';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath(); ctx.ellipse(0, 0, fr.rx * sc, fr.ry * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 
-  // 扎实颈柱与围领衔接（连接 head -> neck -> chest）
+  if ((arch === 'vine_hunter' || arch === 'vineguard') && !silhouetteOnly) {
+    const tVh = typeof performance !== 'undefined' ? performance.now() * 0.006 : 0;
+    const wv = Math.sin(tVh + (enemy.x || 0) * 0.02) * 5.0 * sc;
+    ctx.save();
+    ctx.strokeStyle = '#b83428';
+    ctx.lineWidth = 3.8 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(j.waist.x - f * 6 * sc, j.waist.y);
+    ctx.quadraticCurveTo(j.waist.x - f * 24 * sc, j.waist.y + 4 * sc + wv * 0.4, j.waist.x - f * 42 * sc, j.waist.y + 14 * sc + wv);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (arch === 'moss_brute' && enemy.sporeSacIntact) {
+    const sx = j.chest.x - f * 20 * sc;
+    const sy = j.chest.y - 6 * sc;
+    const pulse = 1 + 0.09 * Math.sin(performance.now() * 0.0065);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(pulse, 2 - pulse);
+    if (!silhouetteOnly) {
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 34 * sc);
+      glow.addColorStop(0, 'rgba(116, 255, 184, 0.56)');
+      glow.addColorStop(0.55, 'rgba(54, 186, 122, 0.24)');
+      glow.addColorStop(1, 'rgba(54, 186, 122, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(0, 0, 34 * sc, 0, Math.PI * 2); ctx.fill();
+    }
+    const lobes = [
+      [-f * 5 * sc,  7 * sc, 13.5 * sc, 13.0 * sc, '#32a066'],
+      [ f * 2 * sc, -9 * sc, 12.0 * sc, 11.5 * sc, '#64e6a2'],
+      [-f * 1 * sc,  0,      15.5 * sc, 16.5 * sc, '#4ad088'],
+    ];
+    for (const [lx, ly, rx, ry, col] of lobes) {
+      ctx.fillStyle = silhouetteOnly ? INK.CHAR : col;
+      ctx.strokeStyle = '#12281c';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(lx, ly, rx, ry, -f * 0.20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    if (!silhouetteOnly) {
+      ctx.fillStyle = '#e4fff0';
+      ctx.beginPath(); ctx.arc(-f * 3 * sc, -6 * sc, 3.6 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc( f * 4 * sc,  4 * sc, 2.8 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-f * 7 * sc,  7 * sc, 2.2 * sc, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (arch === 'liuqinglan' && !silhouetteOnly && enemy.awake) {
+    const tM = performance.now() * 0.0032;
+    const midX = (j.footNear.x + j.footFar.x) * 0.5;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = enemy.phase2 ? 'rgba(62, 224, 152, 0.48)' : 'rgba(54, 156, 118, 0.30)';
+    ctx.lineWidth = enemy.phase2 ? 2.8 : 1.8;
+    ctx.beginPath(); ctx.ellipse(midX, enemy.y + 1, 44 * sc, 14 * sc, 0, tM, tM + Math.PI * 1.25); ctx.stroke();
+    if (enemy.phase2) {
+      ctx.strokeStyle = 'rgba(182, 255, 222, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(midX, enemy.y - 1, 34 * sc, 11 * sc, 0, tM + 2.2, tM + 3.4); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  const torsoW = (arch === 'chiwei' || arch === 'liuqinglan') ? 0.68 : (isHeavy ? 1.0 : isCloth ? 0.78 : 0.90);
+  if (arch === 'liuqinglan') {
+    const shL = { x: j.shFar.x + f * 3.8 * sc, y: j.shFar.y - 2 * sc };
+    const shR = { x: j.shNear.x - f * 3.8 * sc, y: j.shNear.y - 2 * sc };
+    const wL  = { x: j.waist.x + f * 7.2 * sc, y: j.waist.y };
+    const wR  = { x: j.waist.x - f * 7.2 * sc, y: j.waist.y };
+    const skL = { x: j.pelvis.x + f * 17.5 * sc, y: j.pelvis.y + 30 * sc };
+    const skR = { x: j.pelvis.x - f * 18.5 * sc, y: j.pelvis.y + 28 * sc };
+    const lDress = ctx.createLinearGradient(0, shL.y, 0, skL.y);
+    if (silhouetteOnly) {
+      lDress.addColorStop(0, INK.CHAR); lDress.addColorStop(1, INK.CHAR);
+    } else if (enemy.hitFlash > 0) {
+      lDress.addColorStop(0, '#e2fff2'); lDress.addColorStop(1, '#58b890');
+    } else {
+      lDress.addColorStop(0, '#162d26');
+      lDress.addColorStop(0.50, '#1f4d3e');
+      lDress.addColorStop(0.84, enemy.phase2 ? '#2c9a6e' : '#31765c');
+      lDress.addColorStop(1, enemy.phase2 ? '#78f2bc' : '#18362c');
+    }
+    ctx.save();
+    ctx.fillStyle = lDress;
+    ctx.beginPath();
+    ctx.moveTo(shL.x, shL.y);
+    ctx.quadraticCurveTo(wL.x, wL.y, skL.x, skL.y);
+    ctx.quadraticCurveTo(j.pelvis.x, j.pelvis.y + 35 * sc, skR.x, skR.y);
+    ctx.quadraticCurveTo(wR.x, wR.y, shR.x, shR.y);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#0e1e18';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = enemy.phase2 ? 'rgba(182, 255, 220, 0.78)' : 'rgba(218, 206, 152, 0.65)';
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.moveTo(j.neck.x - 4 * sc, j.neck.y + 1 * sc); ctx.lineTo(j.waist.x + 2 * sc, j.waist.y - 2 * sc);
+      ctx.moveTo(j.neck.x + 4 * sc, j.neck.y + 1 * sc); ctx.lineTo(j.waist.x - 1 * sc, j.waist.y - 5 * sc);
+      ctx.stroke();
+      ctx.fillStyle = enemy.phase2 ? '#6af0b6' : '#c9b468';
+      ctx.beginPath(); ctx.roundRect(j.waist.x - 8 * sc, j.waist.y - 3 * sc, 16 * sc, 5.2 * sc, 2); ctx.fill();
+    }
+    ctx.restore();
+  } else if (arch === 'chiwei') {
+    const shL = { x: j.shFar.x + f * 3.5 * sc, y: j.shFar.y - 2 * sc };
+    const shR = { x: j.shNear.x - f * 3.5 * sc, y: j.shNear.y - 2 * sc };
+    const wL  = { x: j.waist.x + f * 6.5 * sc, y: j.waist.y };
+    const wR  = { x: j.waist.x - f * 6.5 * sc, y: j.waist.y };
+    const skL = { x: j.pelvis.x + f * 15.5 * sc, y: j.pelvis.y + 28 * sc };
+    const skR = { x: j.pelvis.x - f * 16.5 * sc, y: j.pelvis.y + 26 * sc };
+    const dressG = ctx.createLinearGradient(0, shL.y, 0, skL.y);
+    if (silhouetteOnly) {
+      dressG.addColorStop(0, INK.CHAR); dressG.addColorStop(1, INK.CHAR);
+    } else if (enemy.hitFlash > 0) {
+      dressG.addColorStop(0, '#ffe6d4'); dressG.addColorStop(1, '#d87058');
+    } else {
+      dressG.addColorStop(0, '#221c1e');
+      dressG.addColorStop(0.52, '#2d1a1c');
+      dressG.addColorStop(0.82, enemy.phase2 ? '#9c221b' : '#6e1d1a');
+      dressG.addColorStop(1, enemy.phase2 ? '#d63628' : '#3a1414');
+    }
+    ctx.save();
+    ctx.fillStyle = dressG;
+    ctx.beginPath();
+    ctx.moveTo(shL.x, shL.y);
+    ctx.quadraticCurveTo(wL.x, wL.y, skL.x, skL.y);
+    ctx.quadraticCurveTo(j.pelvis.x, j.pelvis.y + 33 * sc, skR.x, skR.y);
+    ctx.quadraticCurveTo(wR.x, wR.y, shR.x, shR.y);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#141012';
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      // 交领右衽素银衣缘 + 束腰朱砂丝带与垂坠红穗
+      ctx.strokeStyle = 'rgba(232, 224, 212, 0.56)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(j.neck.x - 4 * sc, j.neck.y + 1 * sc); ctx.lineTo(j.waist.x + 2 * sc, j.waist.y - 2 * sc);
+      ctx.moveTo(j.neck.x + 4 * sc, j.neck.y + 1 * sc); ctx.lineTo(j.waist.x - 1 * sc, j.waist.y - 5 * sc);
+      ctx.stroke();
+      ctx.fillStyle = enemy.phase2 ? '#d83628' : '#a82820';
+      ctx.beginPath();
+      ctx.roundRect(j.waist.x - 7.5 * sc, j.waist.y - 3 * sc, 15 * sc, 5.2 * sc, 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (arch === 'shen') {
+    // 沈孤鸿「垂发老者剑宗」完整工笔水墨宽袍：交领右衽素白道袍 + 开衩垂膝飘逸前/侧袍摆 + 深青墨结带！
+    const tFl = typeof performance !== 'undefined' ? performance.now() * 0.005 : 0;
+    const hemWind = clamp(-f * (9 + Math.sin(tFl * 1.4) * 4.5) * sc - enemy.vx * 0.025, -20 * sc, 20 * sc);
+    const shL = { x: j.shFar.x + f * 5.2 * sc, y: j.shFar.y - 2 * sc };
+    const shR = { x: j.shNear.x - f * 5.2 * sc, y: j.shNear.y - 2 * sc };
+    const wL  = { x: j.waist.x + f * 9.5 * sc, y: j.waist.y + 2 * sc };
+    const wR  = { x: j.waist.x - f * 9.5 * sc, y: j.waist.y + 2 * sc };
+
+    ctx.save();
+    // 1) 开衩后侧飘摆（随步法与崖风扬起，自然垂覆于大腿外侧，与弓步腿型融为一体！）
+    const tailTipX = j.pelvis.x - f * 26 * sc + hemWind * 1.25;
+    const tailTipY = Math.min(enemy.y - 4 * sc, j.pelvis.y + 42 * sc);
+    const frontTipX = lerp(j.kneeFar.x, j.pelvis.x + f * 14 * sc, 0.35);
+    const frontTipY = Math.min(enemy.y - 6 * sc, j.kneeFar.y + 16 * sc);
+
+    const makeRobeGrad = (yTop, yBot) => {
+      const g = ctx.createLinearGradient(0, yTop, 0, yBot);
+      if (silhouetteOnly) { g.addColorStop(0, INK.CHAR); g.addColorStop(1, INK.CHAR); }
+      else if (enemy.hitFlash > 0) { g.addColorStop(0, '#fff9ec'); g.addColorStop(1, '#d2e6f0'); }
+      else {
+        g.addColorStop(0, '#f4f6f4');
+        g.addColorStop(0.55, '#dce3e6');
+        g.addColorStop(1, '#9aa8b2');
+      }
+      return g;
+    };
+
+    // 前襟垂摆（盖住前腿大腿上部，至膝部优雅斜收开衩）
+    ctx.fillStyle = makeRobeGrad(j.waist.y, frontTipY);
+    ctx.strokeStyle = '#1b2024';
+    ctx.lineWidth = 1.65;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(wR.x, wR.y);
+    ctx.lineTo(wL.x, wL.y);
+    ctx.quadraticCurveTo(frontTipX + f * 5 * sc, lerp(wL.y, frontTipY, 0.55), frontTipX, frontTipY);
+    ctx.quadraticCurveTo(j.pelvis.x + f * 3 * sc, frontTipY - 4 * sc, j.pelvis.x - f * 6 * sc, j.pelvis.y + 28 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // 后摆扬风长襟（迎风向后大幅舒展，拉出国画剑仙大动态！）
+    ctx.fillStyle = makeRobeGrad(j.waist.y, tailTipY);
+    ctx.beginPath();
+    ctx.moveTo(wR.x, wR.y);
+    ctx.lineTo(j.pelvis.x + f * 2 * sc, j.pelvis.y + 6 * sc);
+    ctx.quadraticCurveTo(j.pelvis.x - f * 12 * sc + hemWind * 0.5, j.pelvis.y + 28 * sc, tailTipX, tailTipY);
+    ctx.quadraticCurveTo(j.pelvis.x - f * 22 * sc + hemWind * 0.3, j.pelvis.y + 22 * sc, wR.x - f * 4 * sc, wR.y + 6 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // 2) 上身素白交领道袍主躯干
+    ctx.fillStyle = makeRobeGrad(shL.y, j.waist.y + 6 * sc);
+    ctx.beginPath();
+    ctx.moveTo(shL.x, shL.y);
+    ctx.lineTo(wL.x, wL.y);
+    ctx.lineTo(wR.x, wR.y);
+    ctx.lineTo(shR.x, shR.y);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    if (!silhouetteOnly) {
+      // 深墨交领右衽滚边 + 胸襟衣纹
+      ctx.strokeStyle = '#1b2228';
+      ctx.lineWidth = 2.4 * sc;
+      ctx.beginPath();
+      ctx.moveTo(j.neck.x - 5.5 * sc, j.neck.y); ctx.lineTo(j.waist.x + f * 3.5 * sc, j.waist.y);
+      ctx.moveTo(j.neck.x + 5.5 * sc, j.neck.y); ctx.lineTo(j.waist.x - f * 2.5 * sc, j.waist.y - 3 * sc);
+      ctx.stroke();
+
+      // 深青墨束腰宽带 + 双股垂坠腰带结
+      ctx.fillStyle = '#25333d';
+      ctx.strokeStyle = '#141a1e';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(j.waist.x - 10.5 * sc, j.waist.y - 2.5 * sc, 21 * sc, 6.2 * sc, 2.5);
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#25333d';
+      ctx.lineWidth = 2.6 * sc;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(j.waist.x + f * 2 * sc, j.waist.y + 3 * sc);
+      ctx.quadraticCurveTo(j.waist.x + f * 4 * sc + hemWind * 0.2, j.waist.y + 18 * sc, j.waist.x + f * 1 * sc + hemWind * 0.45, j.waist.y + 31 * sc);
+      ctx.moveTo(j.waist.x - f * 2 * sc, j.waist.y + 3 * sc);
+      ctx.quadraticCurveTo(j.waist.x - f * 5 * sc + hemWind * 0.25, j.waist.y + 16 * sc, j.waist.x - f * 9 * sc + hemWind * 0.55, j.waist.y + 27 * sc);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (arch === 'xiewujiu') {
+    // 玄墨大都督 · 谢无咎专属「玄墨紫金飞鱼袍 + 双开衩曳地锦摆 + 紫金玉带」
+    const tX = typeof performance !== 'undefined' ? performance.now() * 0.0048 : 0;
+    const xWind = clamp(-f * (9 + Math.sin(tX * 1.4) * 4.2) * sc - enemy.vx * 0.02, -18 * sc, 18 * sc);
+    const shL = { x: j.shFar.x + f * 5.4 * sc, y: j.shFar.y - 2 * sc };
+    const shR = { x: j.shNear.x - f * 5.4 * sc, y: j.shNear.y - 2 * sc };
+    const wL  = { x: j.waist.x + f * 10.2 * sc, y: j.waist.y + 2 * sc };
+    const wR  = { x: j.waist.x - f * 10.2 * sc, y: j.waist.y + 2 * sc };
+    const frontTipX = lerp(j.kneeFar.x, j.pelvis.x + f * 15 * sc, 0.35);
+    const frontTipY = Math.min(enemy.y - 5 * sc, j.kneeFar.y + 18 * sc);
+    const tailTipX  = j.pelvis.x - f * 26 * sc + xWind * 1.15;
+    const tailTipY  = Math.min(enemy.y - 4 * sc, j.pelvis.y + 44 * sc);
+
+    const makeXieGrad = (yTop, yBot) => {
+      const g = ctx.createLinearGradient(0, yTop, 0, yBot);
+      if (silhouetteOnly) { g.addColorStop(0, INK.CHAR); g.addColorStop(1, INK.CHAR); }
+      else if (enemy.hitFlash > 0) { g.addColorStop(0, '#a84a54'); g.addColorStop(1, '#4a1c24'); }
+      else {
+        g.addColorStop(0, enemy.phase3 ? '#3a121e' : '#201828');
+        g.addColorStop(0.62, enemy.phase3 ? '#681a28' : '#2d2038');
+        g.addColorStop(1, '#141018');
+      }
+      return g;
+    };
+    ctx.save();
+    ctx.strokeStyle = '#120e14';
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = makeXieGrad(j.waist.y, frontTipY);
+    ctx.beginPath();
+    ctx.moveTo(wR.x, wR.y);
+    ctx.lineTo(wL.x, wL.y);
+    ctx.quadraticCurveTo(frontTipX + f * 4 * sc, lerp(wL.y, frontTipY, 0.55), frontTipX, frontTipY);
+    ctx.quadraticCurveTo(j.pelvis.x + f * 3 * sc, frontTipY - 4 * sc, j.pelvis.x - f * 6 * sc, j.pelvis.y + 28 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = makeXieGrad(j.waist.y, tailTipY);
+    ctx.beginPath();
+    ctx.moveTo(wR.x, wR.y);
+    ctx.lineTo(j.pelvis.x + f * 2 * sc, j.pelvis.y + 6 * sc);
+    ctx.quadraticCurveTo(j.pelvis.x - f * 12 * sc + xWind * 0.5, j.pelvis.y + 28 * sc, tailTipX, tailTipY);
+    ctx.quadraticCurveTo(j.pelvis.x - f * 22 * sc + xWind * 0.3, j.pelvis.y + 22 * sc, wR.x - f * 4 * sc, wR.y + 6 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = makeXieGrad(shL.y, j.waist.y + 6 * sc);
+    ctx.beginPath();
+    ctx.moveTo(shL.x, shL.y); ctx.lineTo(wL.x, wL.y); ctx.lineTo(wR.x, wR.y); ctx.lineTo(shR.x, shR.y);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      const goldTrim = enemy.phase3 ? '#ff7258' : '#d8ad52';
+      ctx.strokeStyle = goldTrim;
+      ctx.lineWidth = 2.0 * sc;
+      ctx.beginPath();
+      ctx.moveTo(j.neck.x - 5.5 * sc, j.neck.y); ctx.lineTo(j.waist.x + f * 3.5 * sc, j.waist.y);
+      ctx.moveTo(j.neck.x + 5.5 * sc, j.neck.y); ctx.lineTo(j.waist.x - f * 2.5 * sc, j.waist.y - 3 * sc);
+      ctx.stroke();
+      ctx.fillStyle = goldTrim;
+      ctx.beginPath(); ctx.roundRect(j.waist.x - 11 * sc, j.waist.y - 2.6 * sc, 22 * sc, 6.0 * sc, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = enemy.phase3 ? '#ff3c46' : '#a8262e';
+      ctx.beginPath(); ctx.arc(j.chest.x + f * 2 * sc, j.chest.y + 4 * sc, 4.4 * sc, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  } else {
+    const shL = { x: j.shFar.x + f * 5 * sc * torsoW, y: j.shFar.y - 3 * sc };
+    const shR = { x: j.shNear.x - f * 5.5 * sc * torsoW, y: j.shNear.y - 2 * sc };
+    const wL  = { x: j.waist.x + f * 10.5 * sc * torsoW, y: j.waist.y };
+    const wR  = { x: j.waist.x - f * 11 * sc * torsoW, y: j.waist.y + 1 };
+    const hL  = { x: j.pelvis.x + f * 12 * sc * torsoW, y: j.pelvis.y + 6 * sc };
+    const hR  = { x: j.pelvis.x - f * 12.5 * sc * torsoW, y: j.pelvis.y + 6 * sc };
+    const torsoFillTop = enemy.hitFlash > 0 && !silhouetteOnly
+      ? '#6d5440'
+      : isHeavy ? '#1b1613' : isCloth ? '#352b22' : '#26211c';
+    drawInkSilhouetteSheet(ctx, [shL, wL, hL], [shR, wR, hR], {
+      fillTop: torsoFillTop,
+      fillBot: INK.CHAR,
+      rimLight: true,
+      folds: [{ bias: 0.35, dark: false }, { bias: 0.70, dark: true }],
+      silhouetteOnly,
+    });
+  }
+
+  // 扎实颈柱与围领衔接（沈孤鸿改用温润肤颈+白领，告别突兀黑脖子！）
   ctx.save();
-  ctx.fillStyle = INK.CHAR;
+  ctx.fillStyle = (arch === 'shen' && !silhouetteOnly) ? '#dfd2be' : INK.CHAR;
   ctx.beginPath();
   ctx.moveTo(j.head.x - 5.2 * sc, j.head.y + 2 * sc);
   ctx.lineTo(j.head.x + 5.2 * sc, j.head.y + 2 * sc);
@@ -4612,8 +7692,93 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   ctx.fill();
   ctx.restore();
 
-  // 6. 护胯甲裙（仅裴骁重甲）
-  if (isHeavy) {
+  if (arch === 'moss_brute' && !silhouetteOnly) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(138, 114, 86, 0.52)';
+    ctx.lineWidth = 1.8 * sc;
+    ctx.beginPath();
+    ctx.moveTo(j.chest.x - 12 * sc, j.chest.y + 4 * sc); ctx.lineTo(j.chest.x + 12 * sc, j.chest.y + 6 * sc);
+    ctx.moveTo(j.waist.x - 11 * sc, j.waist.y - 2 * sc); ctx.lineTo(j.waist.x + 11 * sc, j.waist.y);
+    ctx.stroke();
+    for (const [sh, isFrontSh] of [[j.shFar, false], [j.shNear, true]]) {
+      ctx.fillStyle = isFrontSh ? '#448c58' : '#326842';
+      ctx.strokeStyle = '#142a1c';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(sh.x, sh.y - 2 * sc, 15.5 * sc, 9.2 * sc, isFrontSh ? -f * 0.22 : f * 0.22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#7cd892';
+      ctx.beginPath(); ctx.ellipse(sh.x - f * 2 * sc, sh.y - 4.5 * sc, 9.0 * sc, 3.6 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  } else if ((arch === 'vine_hunter' || arch === 'vineguard') && !silhouetteOnly) {
+    ctx.save();
+    ctx.strokeStyle = '#4cb86e';
+    ctx.lineWidth = 2.4 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(j.shFar.x, j.shFar.y + 2 * sc); ctx.lineTo(j.waist.x - f * 6 * sc, j.waist.y);
+    ctx.moveTo(j.shNear.x, j.shNear.y + 2 * sc); ctx.lineTo(j.waist.x + f * 6 * sc, j.waist.y);
+    ctx.stroke();
+    ctx.fillStyle = '#a82c22';
+    ctx.beginPath(); ctx.roundRect(j.waist.x - 9 * sc, j.waist.y - 2.5 * sc, 18 * sc, 5.2 * sc, 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 5.5 裴骁专属「赤金明光胸甲 + 虎面护心镜 + 铸铜吞兽肩甲」
+  if (arch === 'general' && !silhouetteOnly) {
+    ctx.save();
+    const mx = j.chest.x + f * 2.5 * sc;
+    const my = j.chest.y + 4 * sc;
+    ctx.fillStyle = enemy.phase2 ? '#e67832' : '#c89b44';
+    ctx.strokeStyle = '#1a120d';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(mx, my, 6.8 * sc, 6.2 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = enemy.phase2 ? '#ffdf92' : '#3a2418';
+    ctx.beginPath(); ctx.arc(mx, my, 2.6 * sc, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = enemy.phase2 ? 'rgba(232, 68, 42, 0.85)' : 'rgba(168, 40, 28, 0.78)';
+    ctx.lineWidth = 2.0 * sc;
+    ctx.beginPath();
+    ctx.moveTo(j.shFar.x, j.shFar.y); ctx.lineTo(j.waist.x + f * 6 * sc, j.waist.y);
+    ctx.moveTo(j.shNear.x, j.shNear.y); ctx.lineTo(j.waist.x - f * 6 * sc, j.waist.y);
+    ctx.stroke();
+    for (const sh of [j.shFar, j.shNear]) {
+      ctx.fillStyle = '#2a201b';
+      ctx.strokeStyle = enemy.phase2 ? '#f08c3c' : '#d6a64c';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(sh.x, sh.y + 1 * sc, 9.2 * sc, 6.2 * sc, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 5.6 严拓专属「镇关玄铁重铠 + 焦土灼纹胸甲」（二境弃盾焚营时甲缝迸发赤橙余烬光！）
+  if (arch === 'yantuo' && !silhouetteOnly) {
+    ctx.save();
+    const cx = j.chest.x + f * 2.0 * sc;
+    const cy = j.chest.y + 5 * sc;
+    ctx.fillStyle = enemy.phase2 ? '#3e231a' : '#2d2a27';
+    ctx.strokeStyle = enemy.phase2 ? '#f47a38' : '#8c867e';
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    ctx.moveTo(j.shFar.x + f * 3 * sc, j.shFar.y + 2 * sc);
+    ctx.lineTo(j.shNear.x - f * 3 * sc, j.shNear.y + 2 * sc);
+    ctx.lineTo(j.waist.x - f * 9 * sc, j.waist.y + 2 * sc);
+    ctx.lineTo(j.waist.x + f * 9 * sc, j.waist.y + 2 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = enemy.phase2 ? 'rgba(255, 132, 54, 0.85)' : 'rgba(176, 168, 156, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8 * sc, cy - 2 * sc); ctx.lineTo(cx + 8 * sc, cy - 2 * sc);
+    ctx.moveTo(cx - 7 * sc, cy + 5 * sc); ctx.lineTo(cx + 7 * sc, cy + 5 * sc);
+    ctx.stroke();
+    ctx.fillStyle = enemy.phase2 ? '#ff8438' : '#b2a898';
+    ctx.beginPath(); ctx.arc(cx, cy + 1 * sc, 3.2 * sc, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 6. 护胯甲裙（裴骁与严拓重甲；菌甲重卫改穿粗犷苔皮短裙，不穿金属甲片！）
+  if ((isHeavy && arch !== 'moss_brute') || arch === 'yantuo') {
     for (const [chain, isFront] of [[enemy.tassetL.nodes, false], [enemy.tassetR.nodes, true]]) {
       const l = chain.map((p, idx) => ({ x: p.x - (5 + idx * 1.1) * sc, y: p.y }));
       const r = chain.map((p, idx) => ({ x: p.x + (5 + idx * 1.1) * sc, y: p.y }));
@@ -4624,16 +7789,19 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     }
   }
 
-  // 7. 近侧腿
-  drawEnemyLeg(ctx, j.hipNear, j.kneeNear, j.footNear, f, sc, {
-    fillLeg: silhouetteOnly ? INK.CHAR : (isCloth ? '#2e251d' : INK.DARK),
-    fillGreave: INK.CHAR,
-    bootPitch: j.bootPitchNear || 0,
-    armorType, silhouetteOnly,
-  });
+  // 7. 近侧腿（长袍角色已在步骤 3 压于衣摆之下，此处仅非长袍兵种绘制！）
+  if (!isRobedMaster) {
+    drawEnemyLeg(ctx, j.hipNear, j.kneeNear, j.footNear, f, sc, {
+      fillLeg: silhouetteOnly ? INK.CHAR : (arch === 'vine_hunter' ? '#1e3528' : arch === 'dart_stalker' ? '#1a2a20' : isCloth ? '#2e251d' : INK.DARK),
+      fillGreave: arch === 'vine_hunter' ? '#283d30' : INK.CHAR,
+      bootPitch: j.bootPitchNear || 0,
+      armorType, silhouetteOnly,
+      arch,
+    });
+  }
 
-  // 8. 腰带
-  if (!silhouetteOnly) {
+  // 8. 腰带（沈孤鸿、赤苇与雨林兵种均已拥有专属服饰束带，不再叠画沙漠棕/金腰带！）
+  if (!silhouetteOnly && !isRobedMaster && arch !== 'moss_brute' && arch !== 'vine_hunter' && arch !== 'dart_stalker') {
     const beltColor = isHeavy ? INK.GOLD : arch === 'spearman' ? '#9c2a20' : '#73573b';
     drawCalligraphicRibbon(ctx, [
       { x: j.pelvis.x - f * 12 * sc * torsoW, y: j.pelvis.y - 2 },
@@ -4645,11 +7813,23 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   // 9. 战披风近侧幅（朝上背影时披风/箭囊压于最前，强化俯视纵深）
   if (arch === 'general' || arch === 'xiewujiu') {
     drawInkSilhouetteSheet(ctx, enemy.capeMid.nodes, enemy.capeBot.nodes, {
-      fillTop: arch === 'xiewujiu' ? (enemy.phase3 ? '#6c1828' : '#2c1e34') : (enemy.phase2 ? '#781d16' : '#5e1a15'),
+      fillTop: arch === 'xiewujiu' ? (enemy.phase3 ? '#6c1828' : '#2c1e34') : (enemy.phase2 ? '#982218' : '#6c1c16'),
       fillBot: '#181014',
       alpha: silhouetteOnly ? 1 : 0.96, rimLight: true,
       folds: [{ bias: 0.34, dark: false }, { bias: 0.68, dark: true }], hemNotch: true, silhouetteOnly,
     });
+    if (arch === 'general' && !silhouetteOnly && enemy.capeBot && enemy.capeBot.nodes.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = enemy.phase2 ? 'rgba(255, 198, 92, 0.78)' : 'rgba(218, 170, 74, 0.62)';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(enemy.capeBot.nodes[0].x, enemy.capeBot.nodes[0].y);
+      for (let ci = 1; ci < enemy.capeBot.nodes.length; ci++) {
+        ctx.lineTo(enemy.capeBot.nodes[ci].x, enemy.capeBot.nodes[ci].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
   } else if (arch === 'raider' && (j.backBlend || 0) > 0.5) {
     drawInkSilhouetteSheet(ctx, enemy.capeTop.nodes, enemy.capeMid.nodes, {
       fillTop: '#4a3b2c', fillBot: '#2c2219',
@@ -4665,6 +7845,23 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     drawGroundedWeapon(ctx, enemy, silhouetteOnly);
   } else if (enemy.profile.weaponType === 'saber') {
     drawCurvedSaber(ctx, j.weapon, f, { bladeLen: enemy.bladeLen, hiltLen: enemy.hiltLen, silhouetteOnly });
+    if (enemy.isFlameMinion && !silhouetteOnly) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 148, 42, 0.84)';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(j.weapon.gripPos.x, j.weapon.gripPos.y);
+      ctx.lineTo(j.weapon.bladeTip.x, j.weapon.bladeTip.y);
+      ctx.stroke();
+      const mg = ctx.createRadialGradient(j.chest.x, j.chest.y + 4, 2, j.chest.x, j.chest.y + 4, 24 * sc);
+      mg.addColorStop(0, 'rgba(255, 182, 72, 0.54)');
+      mg.addColorStop(0.55, 'rgba(226, 62, 18, 0.28)');
+      mg.addColorStop(1, 'rgba(180, 24, 12, 0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.arc(j.chest.x, j.chest.y + 4, 24 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
   } else if (enemy.profile.weaponType === 'spear') {
     drawLongSpear(ctx, j.weapon, enemy, { silhouetteOnly, unblockable: isUnblockNow });
   } else if (enemy.profile.weaponType === 'bow') {
@@ -4689,22 +7886,227 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
       ctx.beginPath(); ctx.arc(lx, ly - 1, 2.8, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
+  } else if (enemy.profile.weaponType === 'jade_fan') {
+    ctx.save();
+    ctx.translate(j.weapon.x, j.weapon.y);
+    ctx.rotate(j.weapon.angle);
+    const fanR = 32 * sc;
+    const spread = enemy.combat && enemy.combat.activeMove ? 1.15 : 0.82;
+    const fg = ctx.createRadialGradient(4 * sc, 0, 4 * sc, 4 * sc, 0, fanR);
+    if (silhouetteOnly) {
+      fg.addColorStop(0, INK.CHAR); fg.addColorStop(1, INK.CHAR);
+    } else {
+      fg.addColorStop(0, '#1a382e');
+      fg.addColorStop(0.55, enemy.phase2 ? '#34b882' : '#2e7d60');
+      fg.addColorStop(0.90, enemy.phase2 ? '#aefce0' : '#b8e8d2');
+      fg.addColorStop(1, '#dceee6');
+    }
+    ctx.fillStyle = fg;
+    ctx.strokeStyle = '#12221c';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, fanR, -spread, spread);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = 'rgba(20, 44, 34, 0.72)';
+      ctx.lineWidth = 1.05;
+      for (let rib = -3; rib <= 3; rib++) {
+        const ra = (rib / 3) * spread * 0.92;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ra) * fanR, Math.sin(ra) * fanR); ctx.stroke();
+      }
+      if (enemy.phase2 || isUnblockNow) {
+        ctx.strokeStyle = 'rgba(130, 255, 206, 0.88)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(0, 0, fanR + 1.5, -spread, spread); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  } else if (enemy.profile.weaponType === 'blowpipe') {
+    ctx.save();
+    ctx.translate(j.weapon.x, j.weapon.y);
+    ctx.rotate(j.weapon.angle);
+    const bl = (enemy.bladeLen || 68) * sc;
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#16301e';
+    ctx.lineWidth = 6.2 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(bl, 0); ctx.stroke();
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#4ea05e';
+    ctx.lineWidth = 4.0 * sc;
+    ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(bl, 0); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#18301e';
+      ctx.lineWidth = 1.3;
+      for (const frac of [0.15, 0.42, 0.68, 0.90]) {
+        ctx.beginPath(); ctx.moveTo(bl * frac, -2.8 * sc); ctx.lineTo(bl * frac, 2.8 * sc); ctx.stroke();
+      }
+      ctx.strokeStyle = '#d84232';
+      ctx.lineWidth = 2.4 * sc;
+      ctx.beginPath(); ctx.moveTo(bl - 4 * sc, 1 * sc); ctx.lineTo(bl + 3 * sc, 11 * sc); ctx.stroke();
+    }
+    ctx.restore();
+  } else if (enemy.profile.weaponType === 'moss_axe') {
+    ctx.save();
+    ctx.translate(j.weapon.x, j.weapon.y);
+    ctx.rotate(j.weapon.angle);
+    const bl = (enemy.bladeLen || 92) * sc;
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#3f3022';
+    ctx.lineWidth = 6.6 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-24 * sc, 0); ctx.lineTo(bl * 0.88, 0); ctx.stroke();
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#52625b';
+    ctx.strokeStyle = '#141a18';
+    ctx.lineWidth = 1.85;
+    ctx.beginPath();
+    ctx.moveTo(bl * 0.46, -7 * sc); ctx.lineTo(bl * 0.90, -28 * sc);
+    ctx.quadraticCurveTo(bl * 1.08, 0, bl * 0.88, 26 * sc);
+    ctx.lineTo(bl * 0.46, 8 * sc);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    if (!silhouetteOnly) {
+      ctx.fillStyle = 'rgba(72, 168, 98, 0.82)';
+      ctx.beginPath(); ctx.ellipse(bl * 0.60, -8 * sc, 11 * sc, 5 * sc, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(208, 224, 214, 0.68)';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.moveTo(bl * 0.90, -24 * sc); ctx.quadraticCurveTo(bl * 1.04, 0, bl * 0.88, 22 * sc); ctx.stroke();
+    }
+    ctx.restore();
+  } else if (enemy.profile.weaponType === 'vine_blade' || enemy.profile.weaponType === 'twin_vine_blades') {
+    const drawCrescentSickle = (px, py, ang, len, flipCurve) => {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang);
+      ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#2a3d2d';
+      ctx.lineWidth = 3.8 * sc;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(6 * sc, 0); ctx.stroke();
+      ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#d0e4d8';
+      ctx.strokeStyle = '#14221a';
+      ctx.lineWidth = 1.45;
+      ctx.beginPath();
+      ctx.moveTo(5 * sc, -2.8 * sc * flipCurve);
+      ctx.quadraticCurveTo(len * 0.65, -18 * sc * flipCurve, len * 0.92, 6 * sc * flipCurve);
+      ctx.quadraticCurveTo(len * 0.56, -7 * sc * flipCurve, 5 * sc, 3.0 * sc * flipCurve);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      if (!silhouetteOnly) {
+        ctx.strokeStyle = 'rgba(76, 220, 138, 0.82)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(9 * sc, -3 * sc * flipCurve); ctx.quadraticCurveTo(len * 0.62, -14 * sc * flipCurve, len * 0.86, 4 * sc * flipCurve); ctx.stroke();
+      }
+      ctx.restore();
+    };
+    const bl = (enemy.bladeLen || 56) * sc;
+    drawCrescentSickle(j.weapon.x, j.weapon.y, j.weapon.angle, bl, 1);
+    if (enemy.profile.weaponType === 'twin_vine_blades' && j.handFar) {
+      drawCrescentSickle(j.handFar.x, j.handFar.y, j.weapon.angle + f * 2.25, bl * 0.86, -1);
+    }
+    if (mv && mv.id === 'vh_vine_whip' && moveProg >= 0.24 && moveProg <= 0.62 && !silhouetteOnly) {
+      const ext = Math.sin(((moveProg - 0.24) / 0.38) * Math.PI);
+      const whipLen = 175 * sc * ext;
+      const eA = typeof enemy.facing === 'number' ? enemy.facing : (f === 1 ? 0 : Math.PI);
+      const ex = j.weapon.x + Math.cos(eA) * whipLen;
+      const ey = j.weapon.y + Math.sin(eA) * whipLen * 0.78;
+      const mx = (j.weapon.x + ex) * 0.5 - Math.sin(eA) * 26 * sc * ext;
+      const my = (j.weapon.y + ey) * 0.5 + Math.cos(eA) * 18 * sc * ext;
+      ctx.save();
+      ctx.strokeStyle = '#38b868';
+      ctx.lineWidth = 3.8 * sc;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(j.weapon.x, j.weapon.y); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke();
+      ctx.strokeStyle = '#8ef8b2';
+      ctx.lineWidth = 1.4 * sc;
+      ctx.stroke();
+      ctx.restore();
+    }
   } else if (enemy.profile.weaponType === 'twin_daggers') {
-    drawTwinDaggers(ctx, j, f, sc, { silhouetteOnly, unblockable: isUnblockNow });
+    if (arch === 'chiwei' && !silhouetteOnly && !enemy.whistleDropped) {
+      ctx.save();
+      ctx.translate(j.pelvis.x - f * 9 * sc, j.pelvis.y + 2 * sc);
+      ctx.rotate(-f * 0.45);
+      ctx.fillStyle = '#6ca486';
+      ctx.strokeStyle = INK.CHAR;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(-2.4 * sc, -1 * sc, 4.8 * sc, 13 * sc, 1.8); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#c83024';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(0, 12 * sc); ctx.lineTo(-f * 4 * sc, 19 * sc); ctx.stroke();
+      ctx.restore();
+    }
+    drawTwinDaggers(ctx, j, f, sc, { silhouetteOnly, unblockable: isUnblockNow, phase2: Boolean(enemy.phase2) });
   } else if (enemy.profile.weaponType === 'stele_shield') {
     drawSteleShieldWeapon(ctx, j.weapon, enemy, f, sc, { silhouetteOnly });
   } else if (enemy.profile.weaponType === 'broken_sword') {
-    drawBrokenInkSword(ctx, j.weapon, enemy, f, sc, { silhouetteOnly, unblockable: isUnblockNow });
+    if (!enemy.swordPlanted) {
+      drawBrokenInkSword(ctx, j.weapon, enemy, f, sc, { silhouetteOnly, unblockable: isUnblockNow });
+    }
   } else if (enemy.profile.weaponType === 'tower_shield') {
     drawCurvedSaber(ctx, j.weapon, f, { bladeLen: enemy.bladeLen, hiltLen: enemy.hiltLen, silhouetteOnly });
     drawIronTowerShield(ctx, j.handFar, enemy, f, sc, { silhouetteOnly });
   } else if (enemy.profile.weaponType === 'bomb_satchel') {
     drawBombSatchelWeapon(ctx, j, f, sc, { silhouetteOnly });
   } else if (enemy.profile.weaponType === 'yantuo_bastion') {
-    drawMoDao(ctx, j.weapon, f, { silhouetteOnly, unblockable: isUnblockNow || enemy.phase2, bladeLen: enemy.bladeLen, hiltLen: enemy.hiltLen });
+    drawMoDao(ctx, j.weapon, f, {
+      silhouetteOnly,
+      unblockable: isUnblockNow || enemy.phase2,
+      flaming: Boolean(enemy.phase2),
+      bladeLen: enemy.bladeLen,
+      hiltLen: enemy.hiltLen,
+    });
     drawIronTowerShield(ctx, j.handFar, enemy, f, sc * 1.18, { silhouetteOnly });
   } else {
-    drawMoDao(ctx, j.weapon, f, { silhouetteOnly, unblockable: isUnblockNow, bladeLen: enemy.bladeLen, hiltLen: enemy.hiltLen });
+    drawMoDao(ctx, j.weapon, f, {
+      silhouetteOnly,
+      unblockable: isUnblockNow,
+      isPeiXiao: arch === 'general',
+      flaming: arch === 'general' && ((enemy.flameBladeTimer || 0) > 0 || enemy.phase2),
+      bladeLen: enemy.bladeLen,
+      hiltLen: enemy.hiltLen,
+    });
+  }
+  if (!silhouetteOnly && enemy.iaidoTraces && enemy.iaidoTraces.length > 0) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let ti = 0; ti < enemy.iaidoTraces.length; ti++) {
+      const tr = enemy.iaidoTraces[ti];
+      const a = clamp(tr.life / tr.maxLife, 0, 1);
+      ctx.strokeStyle = tr.fiery ? `rgba(224, 54, 28, ${(a * 0.72).toFixed(3)})` : `rgba(188, 42, 30, ${(a * 0.64).toFixed(3)})`;
+      ctx.lineWidth = 12 * a + 2;
+      ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 242, 198, ${(a * 0.94).toFixed(3)})`;
+      ctx.lineWidth = 3.2 * a + 0.6;
+      ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 10.4 沈孤鸿「听风横剑」见切架势视觉提示：横贯断剑的凛冽飞白寒芒与逆风十字星闪（零圆形！）
+  if (arch === 'shen' && mv && mv.isCounterStance && !silhouetteOnly && j.weapon) {
+    const tC = performance.now() * 0.012;
+    const pulse = 0.76 + 0.24 * Math.sin(tC * 2.2);
+    const gx = j.weapon.gripPos.x;
+    const gy = j.weapon.gripPos.y;
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(j.weapon.angle);
+    // 剑脊飞白寒光刃脉
+    ctx.strokeStyle = `rgba(220, 250, 255, ${(0.88 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-8 * sc, 0);
+    ctx.lineTo((enemy.phase2 ? 96 : 58) * sc, 0);
+    ctx.stroke();
+    // 剑柄十字见切寒星（直观警示：此时正面轻砍必被见切反斩！）
+    const sr = 18 * sc * pulse;
+    ctx.strokeStyle = isInkDomain ? '#c82b20' : '#d8f8ff';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-sr, 0); ctx.lineTo(sr, 0);
+    ctx.moveTo(0, -sr * 0.85); ctx.lineTo(0, sr * 0.85);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // 10.5 阿七磨刀微小金星
@@ -4720,11 +8122,16 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     ctx.restore();
   }
 
-  // 11. 近侧臂
-  drawEnemyArm(ctx, j.shNear, j.elbowNear, j.handNear, f, sc, {
-    fillArm: silhouetteOnly ? INK.CHAR : (isCloth ? '#2e251d' : INK.DARK),
-    armorType, silhouetteOnly,
-  });
+  // 11. 近侧臂（沈孤鸿用宽袍大袖执剑！）
+  if (arch === 'shen') {
+    drawElderWideSleeveArm(ctx, j.shNear, j.elbowNear, j.handNear, f, sc, { isNear: true, isPhase2: Boolean(enemy.phase2), silhouetteOnly });
+  } else {
+    drawEnemyArm(ctx, j.shNear, j.elbowNear, j.handNear, f, sc, {
+      fillArm: silhouetteOnly ? INK.CHAR : (isCloth ? '#2e251d' : INK.DARK),
+      armorType, silhouetteOnly, arch, isNear: true,
+      phase2: Boolean(enemy.phase2), phase3: Boolean(enemy.phase3),
+    });
+  }
 
   // 12. 冠帽与头巾
   drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly);
@@ -4738,16 +8145,25 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
       ctx.restore();
     }
     if (enemy.burnTimer > 0) {
-      const bt = performance.now() * 0.012;
-      for (let k = -1; k <= 1; k++) {
-        const fx = j.chest.x + k * 12 + Math.sin(bt + k * 2) * 4;
-        const fy = j.chest.y + 8;
-        drawCalligraphicRibbon(ctx, [
-          { x: fx, y: fy + 16 },
-          { x: fx + Math.sin(bt * 1.3 + k) * 6, y: fy - 6 },
-          { x: fx + Math.cos(bt + k) * 4, y: fy - 26 - (k === 0 ? 10 : 0) },
-        ], { wStart: 7, wMid: 5, wEnd: 0.5, fillStyle: k === 0 ? '#f08a24' : '#c83222', alpha: 0.85, wobble: 0.3 });
+      const bt = performance.now() * 0.0055;
+      ctx.save();
+      const bg = ctx.createRadialGradient(j.chest.x, j.chest.y + 4, 3, j.chest.x, j.chest.y + 4, 24 * sc);
+      bg.addColorStop(0, 'rgba(255, 198, 92, 0.38)');
+      bg.addColorStop(0.55, 'rgba(226, 68, 22, 0.24)');
+      bg.addColorStop(1, 'rgba(180, 28, 14, 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.arc(j.chest.x, j.chest.y + 4, 24 * sc, 0, Math.PI * 2); ctx.fill();
+      for (let k = 0; k < 5; k++) {
+        const sp = (bt + k * 0.21) % 1;
+        const env = Math.sin(sp * Math.PI);
+        const fx = j.chest.x + (k - 2) * 7 * sc + Math.sin(bt * 5 + k * 2) * 4;
+        const fy = j.pelvis.y - sp * 46 * sc;
+        ctx.fillStyle = k % 2 === 0
+          ? `rgba(255, 228, 134, ${(env * 0.88).toFixed(3)})`
+          : `rgba(244, 102, 28, ${(env * 0.84).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(fx, fy, 1.8 * sc, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.restore();
     }
     if (!enemy.isBoss && (enemy.hp < enemy.maxHp || enemy.posture > 0 || enemy.alertState === 'combat')) {
       const bx = j.head.x - 26;
@@ -4827,10 +8243,66 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     ctx.restore();
   }
 
-  // 13. 架刀弧线 / 「危」 / 心口死印 / 起疑「？」 / 战前日常低语（领域内清除白阴影，令唯一朱红杀招极端锐利！）
+  // 12.9 阶段三雷暴引雷静电弧（金属重盾/负碑敌兵或被玄铁飞镖扎中引雷时，身周跳动苍紫电弧预警！）
+  if (!silhouetteOnly && enemy.animState !== 'dead' && ((enemy.lightningWarnTimer || 0) > 0 || (enemy.lightningRodTimer || 0) > 0)) {
+    const lt2 = performance.now() * 0.018;
+    const intense = (enemy.lightningWarnTimer || 0) > 0;
+    ctx.save();
+    ctx.strokeStyle = intense ? 'rgba(218, 236, 255, 0.92)' : 'rgba(164, 206, 255, 0.72)';
+    ctx.lineWidth = intense ? 1.9 : 1.3;
+    const arcCount = intense ? 3 : 2;
+    for (let k = 0; k < arcCount; k++) {
+      const a = lt2 * 0.4 + k * 2.1;
+      const rx = 20 * sc;
+      const sx1 = j.chest.x + Math.cos(a) * rx;
+      const sy1 = j.chest.y + Math.sin(a) * 14 * sc;
+      const mx = j.chest.x + Math.cos(a + 0.9) * (rx * 0.5);
+      const my = j.chest.y - 12 * sc + Math.sin(lt2 + k) * 8;
+      const sx2 = j.head.x + Math.sin(a * 1.3) * 12 * sc;
+      const sy2 = j.head.y - 8 * sc;
+      ctx.beginPath();
+      ctx.moveTo(sx1, sy1); ctx.lineTo(mx, my); ctx.lineTo(sx2, sy2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 13. 架刀弧线 / 锁定准印 / 「危」 / 心口死印 / 起疑「？」 / 战前日常低语（领域内清除白阴影，令唯一朱红杀招极端锐利！）
   if (isInkDomain) {
     ctx.shadowBlur = 0;
     ctx.shadowColor = 'transparent';
+  }
+  if (!silhouetteOnly && isLockedTarget && enemy.animState !== 'dead') {
+    const lt = performance.now() * 0.001;
+    const pulse = 1 + Math.sin(lt * 6.2) * 0.08;
+    const lockCol = isInkDomain ? '#c82b20' : '#e6b85c';
+    const lockAccent = '#d8382a';
+    ctx.save();
+    ctx.strokeStyle = isInkDomain ? 'rgba(200, 43, 32, 0.55)' : 'rgba(234, 186, 86, 0.52)';
+    ctx.lineWidth = 2.0;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.ellipse(enemy.x, enemy.y + 2, 32 * sc / 0.54, 12 * sc / 0.54, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(j.chest.x, j.chest.y);
+    ctx.rotate(lt * 0.9);
+    const rr = 14 * pulse;
+    ctx.strokeStyle = lockCol;
+    ctx.lineWidth = 2.0;
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      ctx.beginPath();
+      ctx.moveTo(ca * (rr - 4), sa * (rr - 4));
+      ctx.lineTo(ca * (rr + 3), sa * (rr + 3));
+      ctx.stroke();
+    }
+    ctx.fillStyle = lockAccent;
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
   if (!silhouetteOnly) {
     if (enemy.animState === 'guard') {
@@ -4931,8 +8403,29 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
 
     if (enemy.murmur && (enemy.alertState !== 'combat' || enemy.murmur.allowInCombat)) {
       const topY = enemy.alertState === 'suspicious' ? j.head.y - 58 * sc : j.head.y - 32 * sc;
-      drawAmbientMurmur(ctx, j.head.x, topY, enemy.murmur);
+      if (!suppressMurmur) drawAmbientMurmur(ctx, j.head.x, topY, enemy.murmur);
     }
+  }
+
+  // 13.5 赤苇娘子身周飘散的水墨苇叶与朱砂苇穗
+  if (!silhouetteOnly && enemy.reedPetals && enemy.reedPetals.length > 0) {
+    ctx.save();
+    for (let i = 0; i < enemy.reedPetals.length; i++) {
+      const rp = enemy.reedPetals[i];
+      const a = clamp(rp.life / Math.min(0.45, rp.maxLife), 0, 1) * 0.88;
+      ctx.save();
+      ctx.translate(rp.x, rp.y);
+      ctx.rotate(rp.rot);
+      ctx.fillStyle = rp.crimson ? `rgba(208, 46, 36, ${a.toFixed(3)})` : `rgba(26, 20, 20, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(-rp.size, 0);
+      ctx.quadraticCurveTo(0, -rp.size * 0.36, rp.size, 0);
+      ctx.quadraticCurveTo(0, rp.size * 0.36, -rp.size, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   // 14. 狂草兵刃刀光

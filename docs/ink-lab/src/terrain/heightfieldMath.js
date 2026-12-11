@@ -7,6 +7,7 @@ import { clamp, distToSegment, fbm, lerp, noise2, smin, smoothstep } from '../co
 import {
   CONTINENT_BRIDGES,
   CONTINENT_RAMPS,
+  createBiomeWeightObj,
   HEIGHT_TILE_PX,
   MICRO_TERRACES,
   PLATEAU_SPEC,
@@ -142,8 +143,9 @@ export function sampleBiomeWeights(wx, wy, z, out = null) {
   const dPlat = Math.hypot((wx - PLATEAU_SPEC.cx) / 2850, (wy - PLATEAU_SPEC.cy) / 1850);
   snow *= smoothstep(0.92, 1.32, dPlat);
 
-  const dBurnt = Math.hypot((x - 20200) / 2600, (y - 9500) / 1850);
-  const burnt = smoothstep(1.18, 0.25, dBurnt) * smoothstep(0.45, 0.95, z);
+  // 覆盖完整东关焦土古道（东桥赤崖断龙骨 16480 -> 焚粮荒营 20200 -> 铁闸关 23980），同时严密保护丹霞孤台不受染色！
+  const dBurnt = Math.hypot((x - 20250) / 4550, (y - 9550) / 2150);
+  const burnt = smoothstep(1.18, 0.26, dBurnt) * smoothstep(0.45, 0.95, z) * smoothstep(0.95, 1.32, dPlat);
 
   const dCitadel = Math.hypot((wx - 28400) / 2450, (wy - 9650) / 2550);
   const citadel = smoothstep(1.08, 0.45, dCitadel);
@@ -157,12 +159,46 @@ export function sampleBiomeWeights(wx, wy, z, out = null) {
     1,
   );
 
-  const res = out || { snow: 0, burnt: 0, citadel: 0, river: 0, danxia: 0 };
+  // Phase D-Polish: 大尺度地质扭曲生物群系边界（彻底消除十字直线色块！同时严密保护旧大陆 x<30200&&y<17200 零染色）
+  const extWarpX = (noise2(wx * 0.00016 + 7.3, wy * 0.00016 - 4.1) - 0.5) * 3200
+    + Math.sin(wy * 0.00038 + 0.6) * 950;
+  const extWarpY = (noise2(wx * 0.00016 - 3.9, wy * 0.00016 + 8.7) - 0.5) * 2800
+    + Math.sin(wx * 0.00026 - 0.5) * 1150;
+  const outsideOld = clamp(Math.max(smoothstep(30200, 31600, wx), smoothstep(17200, 18400, wy)), 0, 1);
+  const ex = wx + extWarpX * outsideOld;
+  const ey = wy + extWarpY * outsideOld;
+
+  const inNewEast = smoothstep(30600, 33400, ex) * smoothstep(30200, 31200, wx);
+  const inNewSouth = smoothstep(17600, 19600, ey) * smoothstep(17200, 18100, wy);
+
+  // 6) 苍翠雨林（东南下沉盆地：仅在旧东南谷西侧守住 y>=17900，巨瀑以东任由 ey 地质波浪自由蜿蜒！）
+  const eastOfOld = smoothstep(32600, 34400, wx);
+  const rfSouthGuard = Math.max(smoothstep(17900, 18550, wy), eastOfOld);
+  const wfProximity = smoothstep(950, 220, Math.hypot(wx - 33600, wy - 18750));
+  const rainforest = clamp(
+    smoothstep(30200, 33600, ex) * smoothstep(17600, 19400, ey) * rfSouthGuard
+    + wfProximity * smoothstep(18380, 18620, wy),
+    0,
+    1,
+  );
+  // 7) 苍茫大草原（西南广袤牧野，与泽林古道自然交融）
+  const grassland = smoothstep(33600, 28600, ex) * inNewSouth * (1 - rainforest * 0.72);
+  // 8) 紫电雷台（极东雷暴焦岩台地，沿东北-东南斜山自然收束）
+  const thunder = inNewEast * smoothstep(19400, 16800, ey) * (1 - rainforest * 0.85);
+
+  // 新外域自动淡出北雪与旧河灰染色，保持各域水墨辨识度
+  snow *= smoothstep(34000, 30600, x);
+  const riverEff = river * (1 - rainforest * 0.72) * (1 - grassland * 0.65);
+
+  const res = out || createBiomeWeightObj();
   res.snow = clamp(snow, 0, 1);
   res.burnt = clamp(burnt, 0, 1);
   res.citadel = clamp(citadel, 0, 1);
-  res.river = clamp(river, 0, 1);
-  res.danxia = danxia;
+  res.river = clamp(riverEff, 0, 1);
+  res.danxia = danxia * (1 - inNewEast * 0.9) * (1 - inNewSouth * 0.9);
+  res.rainforest = clamp(rainforest, 0, 1);
+  res.grassland = clamp(grassland, 0, 1);
+  res.thunder = clamp(thunder, 0, 1);
   return res;
 }
 
@@ -264,8 +300,8 @@ export function evaluateHeightPoint(wx, wy, out, bucketOverride = null) {
   }
 
   // C. 北域雪岭抬升（蜿蜒锯齿雪崖，消除直尺水平/垂直分割线）
+  const northY = wy + w1y * 0.95 + cragY * 0.90 + micro;
   if (wy < 8400) {
-    const northY = wy + w1y * 0.95 + cragY * 0.90 + micro;
     const shelfX = smoothstep(13100, 13650, wx + w1x * 0.85 + cragX * 0.85) * smoothstep(25450, 24950, wx + cragX * 0.65);
     const northShelf = smoothstep(5020, 4800, northY) * shelfX;
     if (northShelf > 0) {
@@ -284,7 +320,7 @@ export function evaluateHeightPoint(wx, wy, out, bucketOverride = null) {
     if (barrierMask > 0) {
       rawH = Math.max(rawH, lerp(rawH, 3.12 + detail * 0.45, barrierMask));
     }
-    // 极北 L3 雪峰山脉（大跨度起伏峰峦）
+    // 极北 L3 雪峰山脉（大跨度起伏峰峦，平滑延展全大陆北缘）
     const northPeaks = smoothstep(1940, 1620, northY - Math.sin(wx * 0.00042) * 260);
     if (northPeaks > 0) {
       rawH = Math.max(rawH, lerp(rawH, 3.12 + detail * 0.5, northPeaks));
@@ -354,10 +390,12 @@ export function evaluateHeightPoint(wx, wy, out, bucketOverride = null) {
 
   // F. 干涸古河床与东南水门暗道（下切至 L0.0，自然蜿蜒曲岸，彻底消除直尺方框河床！）
   let waterDepth = 0;
+  let riverValleyCut = 0;
   if (bucket.riverSegs.length > 0) {
     const rv = distToBucketSegs(wx + w1x * 0.22 + cragX * 0.35, wy + w1y * 0.22 + cragY * 0.35, bucket.riverSegs, RIVER_PAD);
     const valleyFactor = smoothstep(rv.width * 1.75, rv.width * 1.26, rv.dist);
     const riverCut = valleyFactor * (1 - platMask);
+    riverValleyCut = riverCut;
     if (riverCut > 0.001) {
       rawH = lerp(rawH, 0.05 + detail * 0.12, riverCut);
     }
@@ -374,6 +412,157 @@ export function evaluateHeightPoint(wx, wy, out, bucketOverride = null) {
       * (1 - platMask);
     if (southFloor > 0) {
       rawH = lerp(rawH, Math.min(rawH, 0.05 + detail * 0.10), southFloor);
+    }
+  }
+
+  // F2. Phase D-Polish 3 倍大陆山水级有机地质构造（彻底消灭十字直线与空平板！旧大陆 X<30200 && Y<17200 零位移！）
+  // F2-a) 东境「断雷山脉」（蜿蜒锯齿峰链，仅在 Y≈6200 劈出断雷深渊供铁索桥跨越，南端敞开主河奔向百丈巨瀑）
+  if (wx > 29900 && wx < 34200 && wy > 1400 && wy < 17200) {
+    const bridgeNear = smoothstep(1250, 420, Math.abs(wy - 6200));
+    const ridgeCurve = (1 - bridgeNear) * (Math.sin(wy * 0.00042) * 520 + Math.cos(wy * 0.00095) * 240) + cragX * 0.72;
+    const dEastDiv = Math.abs(wx - (31350 + ridgeCurve));
+    const eastRidge = smoothstep(820, 340, dEastDiv) * smoothstep(16800, 15500, wy);
+    const bridgeGap = smoothstep(660, 260, Math.abs(wy - 6200));
+    const ridgeFinal = eastRidge * (1 - bridgeGap);
+    if (ridgeFinal > 0.01) {
+      rawH = Math.max(rawH, lerp(rawH, 3.08 + detail * 0.45, ridgeFinal));
+    }
+    if (bridgeGap > 0.01) {
+      const chasmSpan = smoothstep(580, 220, Math.abs(wx - 31200)) * bridgeGap;
+      if (chasmSpan > 0.01) {
+        rawH = lerp(rawH, 0.24, chasmSpan * 0.92);
+      }
+    }
+  }
+
+  // F2-b) 极东「断雷峡谷」(L1.00) 与「紫电雷台」(多级锯齿雷山：L2.0 外台 + L2.52 雷坛孤峰 + L3.08 环北/东雷峰 + 深切焦岩裂谷！)
+  if (wx > 33800 && wy < 19400) {
+    const tCurveX = Math.sin(wy * 0.00038 + 0.5) * 1150 + w1x * 0.85 + cragX * 0.88;
+    const tCurveY = Math.sin(wx * 0.00032 - 0.8) * 1180 + w1y * 0.85 + cragY * 0.88;
+    const thunderEdgeX = smoothstep(35800, 37200, wx + tCurveX);
+    const thunderEdgeY = smoothstep(18450, 16900, wy + tCurveY);
+    const thunderMask = thunderEdgeX * thunderEdgeY;
+    if (thunderMask > 0.01) {
+      rawH = Math.max(rawH, lerp(rawH, 2.02 + detail * 0.28, thunderMask));
+    }
+    // 紫电雷台核心「天雷玄坛」高台 L2.52 (47600, 8200) — 多叶锯齿火山方台
+    const dStormAltar = angularDist(wx - 47600 + cragX * 0.72, wy - 8200 + cragY * 0.72, 2650, 2150, 0.94, -0.34, 0.52);
+    const stormAltarM = smoothstep(1.05, 0.90, dStormAltar) * thunderMask;
+    if (stormAltarM > 0.01) {
+      rawH = Math.max(rawH, lerp(rawH, 2.52 + detail * 0.22, stormAltarM));
+    }
+    // 4 座雷台锯齿玄岩峰脊（打破平板，构筑险峻雷山剪影，刻意绕开断雷引电烽 41200,9600！）
+    const thunderPeaks = [
+      [39400, 4600, 2250, 1380, 0.95, 0.31, 3.06],
+      [44600, 14200, 2650, 1450, 0.96, -0.28, 3.04],
+      [51200, 13400, 2100, 1850, 0.92, 0.39, 3.08],
+      [43200, 4200, 1850, 1180, 0.98, -0.20, 2.56],
+    ];
+    for (let k = 0; k < thunderPeaks.length; k++) {
+      const tp = thunderPeaks[k];
+      const dp = angularDist(wx - tp[0] + cragX * 0.85, wy - tp[1] + cragY * 0.85, tp[2], tp[3], tp[4], tp[5], 0.48);
+      if (dp < 1.08) {
+        rawH = Math.max(rawH, lerp(rawH, tp[6] + detail * 0.36, smoothstep(1.05, 0.86, dp)));
+      }
+    }
+    // 雷台西南焦岩深谷（下切至 L1.0 形成双层玄崖落差，位于 38800, 12800）
+    const dThVal = angularDist(wx - 38800 + w1x * 0.6, wy - 12800 + w1y * 0.6, 2100, 1450, 0.92, 0.38, 0.42);
+    if (dThVal < 1.06) {
+      rawH = lerp(rawH, 1.04 + detail * 0.16, smoothstep(1.04, 0.82, dThVal) * 0.92);
+    }
+  }
+
+  // F2-c) 苍茫大草原（西南广袤牧野：L0.06 起伏绿原 + L1.02 环缘风蚀草原台地 + 月弦牧湖 + 蜿蜒野河！）
+  if (wy > 17150 && wx < 33200) {
+    const southDivWave = Math.sin(wx * 0.00024 + 0.4) * 580 + Math.cos(wx * 0.00058) * 260 + cragY * 0.72;
+    const southRidge = smoothstep(540, 190, Math.abs(wy - (17920 + southDivWave)))
+      * smoothstep(4650, 5600, wx)
+      * smoothstep(29800, 28200, wx);
+    if (southRidge > 0.01) {
+      rawH = Math.max(rawH, lerp(rawH, 1.04 + detail * 0.24, southRidge));
+    }
+    const steppeEastBound = 31400 + Math.sin(wy * 0.00032 + 1.1) * 1450 + w1x * 0.8;
+    const steppeFloor = smoothstep(18080, 18720, wy + southDivWave * 0.55)
+      * smoothstep(steppeEastBound + 750, steppeEastBound - 650, wx);
+    if (steppeFloor > 0.01) {
+      rawH = lerp(rawH, 0.06 + detail * 0.14, steppeFloor);
+    }
+
+    // 苍茫草原 5 座错落牧野风蚀台地与缓山丘（L1.02–L2.04，刻意避开牧野望风烽 15800,24600 与主驿道！）
+    const steppeBluffs = [
+      [6200,  28600, 2850, 1850, 0.96, -0.28, 1.06],
+      [12600, 30400, 3100, 1650, 0.98, 0.18,  2.02],
+      [22400, 29800, 2750, 1750, 0.94, -0.34, 1.08],
+      [19600, 20600, 2450, 1380, 0.95, 0.31,  1.06],
+      [8800,  19800, 1950, 1080, 0.97, -0.24, 1.04],
+    ];
+    for (let k = 0; k < steppeBluffs.length; k++) {
+      const sb = steppeBluffs[k];
+      const db = angularDist(wx - sb[0] + cragX * 0.80, wy - sb[1] + cragY * 0.80, sb[2], sb[3], sb[4], sb[5], 0.44);
+      if (db < 1.08) {
+        rawH = Math.max(rawH, lerp(rawH, sb[6] + detail * 0.26, smoothstep(1.05, 0.85, db)));
+      }
+    }
+    // 草原明珠「月弦牧湖」(13800, 26200) — 下凹浅水碧湖
+    const dSteppeLake = Math.hypot((wx - 13800 + cragX * 0.45) / 1450, (wy - 26200 + cragY * 0.45) / 860);
+    if (dSteppeLake < 1.12) {
+      const lkM = smoothstep(1.10, 0.58, dSteppeLake);
+      rawH = lerp(rawH, -0.02, lkM);
+      if (lkM > waterDepth) waterDepth = lkM;
+    }
+  }
+
+  // F2-d) 东南「百丈落日巨瀑」悬崖断层 & 「苍翠雨林」喀斯特秘境盆地 (L-1.00 潭谷 + 桂林式黛青石峰 L0.04/L1.04 + 翡翠碧湖！)
+  if (wx > 29600 && wy > 16800) {
+    // 瀑口上游东南河坪 (X: 30200..34600, Y: 16900..18360) 平稳保持 L0.02 河岸
+    const lipShelf = smoothstep(30000, 31400, wx) * smoothstep(35100, 34250, wx)
+      * smoothstep(16800, 17450, wy) * smoothstep(18450, 18260, wy);
+    if (lipShelf > 0.01) {
+      rawH = lerp(rawH, 0.04 + detail * 0.08, lipShelf);
+    }
+
+    // 苍翠雨林大盆地：瀑口段 (33600, 18440) 保持真陡峭百丈悬崖，两侧向东延展为大振幅曲折山崖！
+    const nearWaterfallX = smoothstep(680, 240, Math.abs(wx - 33600));
+    const rfRimY = 18440 + (1 - nearWaterfallX) * (
+      Math.sin((wx - 33600) * 0.00028) * 1120
+      + Math.cos((wx - 33600) * 0.00062) * 420
+      + w1y * 0.72 + cragY * 0.78
+    );
+    const rfSouth = smoothstep(rfRimY - 82, rfRimY + 82, wy);
+    const rfWestCurve = 31300 + Math.sin(wy * 0.00032 + 1.1) * 1450 + w1x * 0.80;
+    const rfEast = smoothstep(rfWestCurve - 680, rfWestCurve + 680, wx);
+    const rainforestBasin = rfSouth * rfEast;
+    if (rainforestBasin > 0.005) {
+      rawH = lerp(rawH, -1.00 + detail * 0.14, rainforestBasin);
+    }
+
+    // Phase E1-R1 苍翠雨林 5 座桂林喀斯特孤峰翠台（避开 5 条河系、古榕天坑与上林高台！）
+    const karstPeaks = [
+      [39800, 19900, 1450, 1050, 0.94, 0.34,  0.08],
+      [43600, 21200, 1950, 1380, 0.96, -0.28, 1.04],
+      [39100, 28600, 2100, 1450, 0.92, 0.38,  0.08],
+      [48200, 26600, 1950, 1450, 0.95, -0.31, 1.06],
+      [51600, 25000, 1650, 1180, 0.93, -0.36, 1.04],
+    ];
+    for (let k = 0; k < karstPeaks.length; k++) {
+      const kp = karstPeaks[k];
+      const dk = angularDist(wx - kp[0] + cragX * 0.85, wy - kp[1] + cragY * 0.85, kp[2], kp[3], kp[4], kp[5], 0.42);
+      if (dk < 1.08) {
+        rawH = Math.max(rawH, lerp(rawH, kp[6] + detail * 0.24, smoothstep(1.05, 0.84, dk)));
+      }
+    }
+
+    // 百丈落日巨瀑瀑底「苍翠碧潭」(33600, 18820) + 中心「翡翠幽湖」(42600, 26400)
+    const dPlungePool = Math.hypot((wx - 33600) / 480, (wy - 18840) / 310);
+    if (dPlungePool < 1.15 && wy > 18480) {
+      const ppM = smoothstep(1.12, 0.48, dPlungePool);
+      if (ppM > waterDepth) waterDepth = ppM;
+    }
+    const dJadeLagoon = Math.hypot((wx - 42600 + cragX * 0.5) / 1720, (wy - 26400 + cragY * 0.5) / 1180);
+    if (dJadeLagoon < 1.12) {
+      const jlM = smoothstep(1.10, 0.52, dJadeLagoon);
+      rawH = lerp(rawH, -1.02, jlM);
+      if (jlM > waterDepth) waterDepth = jlM;
     }
   }
 
@@ -394,9 +583,124 @@ export function evaluateHeightPoint(wx, wy, out, bucketOverride = null) {
   // 离散阶梯等高线化
   let h = terraceHeight(rawH, 8.4);
 
-  // 负海拔规则：浅水溪床微下凹 z ∈ [-0.18, 0.00)
+  // Phase E1-R1 苍翠雨林三阶跌水立体地貌（在整数阶梯后精雕 -0.58 上林高台 / -1.00 中层泽域 / -1.40 深渊古榕天坑！）
+  if (wx > 30800 && wy > 18200 && h < -0.50) {
+    // 第一阶：上林瀑源/东溪/西南高林台地（z = -0.58，与中层形成 0.42 层真实青苔矮崖落差）
+    const upperTerraces = [
+      [48600, 23200, 3850, 2950, 0.96, -0.26],
+      [37400, 20600, 2450, 1450, 0.94,  0.32],
+      [35200, 29400, 3250, 2450, 0.97,  0.22],
+    ];
+    for (let k = 0; k < upperTerraces.length; k++) {
+      const ut = upperTerraces[k];
+      const du = angularDist(wx - ut[0] + cragX * 0.65, wy - ut[1] + cragY * 0.65, ut[2], ut[3], ut[4], ut[5], 0.44);
+      if (du < 1.06) {
+        h = lerp(h, -0.58, smoothstep(1.04, 0.91, du));
+      }
+    }
+    // 第三阶：深渊古榕天坑 (43800, 29400) 与东林幽谷（下沉至 z = -1.40！）
+    const sinkholes = [
+      [43800, 29400, 2450, 1950, 0.96, -0.26],
+      [49800, 29800, 2850, 2150, 0.94,  0.30],
+    ];
+    for (let k = 0; k < sinkholes.length; k++) {
+      const sk = sinkholes[k];
+      const ds = angularDist(wx - sk[0] + cragX * 0.55, wy - sk[1] + cragY * 0.55, sk[2], sk[3], sk[4], sk[5], 0.36);
+      if (ds < 1.06) {
+        h = lerp(h, -1.40, smoothstep(1.04, 0.90, ds));
+      }
+    }
+  }
+
+  // 负海拔规则：旧大陆浅水溪床下凹至 -0.18；雨林三阶河槽按所在阶梯分别下凹至 -0.78 / -1.18 / -1.62！
   if (waterDepth > 0.02 && h < 0.35) {
-    h = Math.max(-0.18, h - waterDepth * 0.16);
+    const bedFloor = h < -1.20 ? -1.62 : (h < -0.78 ? -1.18 : (h < -0.35 ? -0.78 : -0.18));
+    h = Math.max(bedFloor, h - waterDepth * 0.16);
+  }
+
+  // G1a. 西风沙口连绵风蚀沙丘波浪（仅柔化开阔 L1.0 沙漠平地，最大坡度 <= 0.0095、ny <= 0.0036，全向畅通无阻！）
+  if (wx > 1900 && wx < 8400 && wy > 6900 && wy < 12300) {
+    const flatL1 = smoothstep(0.18, 0.03, Math.abs(h - 1.0));
+    const westBox = smoothstep(1900, 2600, wx) * smoothstep(8400, 7600, wx)
+      * smoothstep(6900, 7500, wy) * smoothstep(12300, 11700, wy);
+    const duneMask = flatL1 * westBox;
+    if (duneMask > 0.005) {
+      const phase = wx * 0.0044 + wy * 0.0021 + Math.sin(wy * 0.0014 + wx * 0.0006) * 1.15;
+      const duneShape = Math.sin(phase) + 0.18 * Math.sin(phase * 2.0 - 0.45);
+      h += duneShape * 0.19 * duneMask;
+    }
+  }
+
+  // G1a1. Phase D 苍茫大草原超缓起伏草浪（仅作用于 Y > 19200 && X < 26200 的草原平地，最大坡度 <= 0.004）
+  if (wx > 2200 && wx < 26400 && wy > 19000 && wy < 32800) {
+    const flatSteppe = smoothstep(0.22, 0.05, Math.abs(h - 0.06));
+    const stBox = smoothstep(2200, 3200, wx) * smoothstep(26400, 25200, wx)
+      * smoothstep(19000, 20000, wy) * smoothstep(32800, 31600, wy);
+    const stMask = flatSteppe * stBox;
+    if (stMask > 0.005) {
+      const wave = Math.sin(wx * 0.0011 + wy * 0.0007) * 0.10 + Math.cos(wx * 0.0005 - wy * 0.0012) * 0.06;
+      h += wave * stMask;
+    }
+  }
+
+  // G1a2. 西南大漠巨型「月牙绿洲」下凹盆地 (6800, 15550, 跨度 4200×3000 px)：
+  // 外围沙丘脊环绕（北高 L0.96、南缓 L0.54），内降为 1840×820 碧泉大湖（浅滩可涉 z=-0.14 / 东西深潭 z=-0.34 / 湖心莲洲 z=+0.08）！
+  if (wx > 3100 && wx < 10500 && wy > 12800 && wy < 18250) {
+    const odx = (wx - 6800) / 2120;
+    const ody = (wy - 15550) / 1520;
+    const ou2 = odx * odx + ody * ody;
+    if (ou2 < 3.2) {
+      const oAng = Math.atan2(ody, odx);
+      const oWob = Math.sin(oAng * 3.0 + 0.6) * 0.042 + Math.cos(oAng * 5.0 - 0.8) * 0.018;
+      const ou = Math.sqrt(ou2) + oWob;
+      const northBias = clamp(0.76 - ody * 0.24, 0.50, 0.98);
+      const outerRise = smoothstep(1.68, 1.04, ou);
+      const innerDesc = smoothstep(0.42, 0.98, ou);
+      const rimH = outerRise * innerDesc * northBias;
+      const duneRip = Math.sin(wx * 0.0038 + wy * 0.0019) * 0.038 * outerRise * innerDesc;
+      // 绿洲外围北沙脊遇古河道自然收口，绝不掩埋或截断古河水流！
+      const zOasis = (rimH + duneRip) * (1 - smoothstep(0.12, 0.68, riverValleyCut));
+
+      const lx = (wx - 6800) / 920;
+      const lBend = (1 - clamp(lx * lx, 0, 1)) * 138;
+      const ly = (wy - (15575 + lBend)) / 410;
+      const lu = Math.hypot(lx, ly);
+      const oWater = smoothstep(1.06, 0.72, lu);
+      const oDeep = smoothstep(0.76, 0.34, lu);
+
+      const isletU = Math.hypot((wx - 6820) / 215, (wy - 15725) / 118);
+      const isletMask = smoothstep(1.22, 0.38, isletU);
+
+      // 保障北岸木栈桥与南岸水中汀步石通道始终为浅水可涉，直达湖心莲洲！
+      const pierBand = smoothstep(82, 32, Math.abs(wx - 6800)) * smoothstep(15050, 15200, wy) * smoothstep(15700, 15580, wy);
+      const stepBand = smoothstep(86, 34, Math.abs(wx - 6820)) * smoothstep(15760, 15850, wy) * smoothstep(16240, 16120, wy);
+      const walkwayMask = clamp(Math.max(pierBand, stepBand), 0, 1);
+
+      const effOasisWater = oWater * (1 - isletMask);
+      const effDeep = oDeep * (1 - isletMask) * (1 - walkwayMask);
+
+      if (zOasis > h && h < 1.25) {
+        h = zOasis;
+      }
+      if (effOasisWater > 0.01) {
+        const bedZ = lerp(-0.14, -0.34, effDeep);
+        h = lerp(h, bedZ, effOasisWater);
+        if (effOasisWater > waterDepth) waterDepth = effOasisWater;
+      }
+      if (isletMask > 0.01) {
+        h = Math.max(h, lerp(h, 0.08, isletMask));
+      }
+    }
+  }
+
+  // G1b. 北域雪岭双层错台雪崖（L1.0 -> 宽厚 L1.50 雪檐错台 -> L2.00 主雪岭，打破单面平顶蛋糕层！）
+  if (wy > 4350 && wy < 5750 && wx > 15450 && wx < 23650) {
+    const ledgeX = smoothstep(15450, 16150, wx) * smoothstep(23650, 22950, wx);
+    const ledgeY = smoothstep(5340, 5210, northY);
+    const ledgeMask = ledgeX * ledgeY;
+    if (ledgeMask > 0.005 && h < 1.52) {
+      h = Math.max(h, lerp(h, 1.50, ledgeMask));
+    }
   }
 
   // G2. Phase 4.5 据点微地形高台（平顶陡缘，位于阶梯化之后、斜坡石阶之前，保证顶面平整且立面峻峭可触发天降暗杀）

@@ -8,6 +8,7 @@ import { SOUTH_RIVER_REGION_SPEC } from './southRiver.js';
 import { EAST_ROAD_REGION_SPEC } from './eastRoad.js';
 import { CITADEL_REGION_SPEC } from './citadel.js';
 import { TRANSITIONS_REGION_SPEC } from './transitions.js';
+import { RAINFOREST_REGION_SPEC } from './rainforest.js';
 
 export const ALL_REGION_SPECS = Object.freeze([
   PLATEAU_REGION_SPEC,
@@ -17,6 +18,7 @@ export const ALL_REGION_SPECS = Object.freeze([
   EAST_ROAD_REGION_SPEC,
   CITADEL_REGION_SPEC,
   TRANSITIONS_REGION_SPEC,
+  RAINFOREST_REGION_SPEC,
 ]);
 
 export const REGION_SPEC_BY_ID = Object.freeze({
@@ -27,6 +29,7 @@ export const REGION_SPEC_BY_ID = Object.freeze({
   east_road: EAST_ROAD_REGION_SPEC,
   citadel: CITADEL_REGION_SPEC,
   transitions: TRANSITIONS_REGION_SPEC,
+  rainforest: RAINFOREST_REGION_SPEC,
 });
 
 export function computeGlobalRegionSummary() {

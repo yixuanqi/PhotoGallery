@@ -63,6 +63,12 @@ export const PLATEAU_REGION_SPEC = Object.freeze({
         { id: 'pl_g_05', type: 'grass_tuft', dx: 175, dy: -135 },
         { id: 'pl_g_06', type: 'grass_tuft', dx: 320, dy: 165 },
         { id: 'pl_g_07', type: 'grass_tuft', dx: 485, dy: 40 },
+        // 丹霞孤台西口与废茶棚红柳灌丛聚落（呼应绿洲竹海植物层次，零碰撞阻挡）
+        { id: 'pl_west_shrub_1', type: 'desert_shrub', dx: -610, dy: -165, scale: 0.95 },
+        { id: 'pl_west_shrub_2', type: 'desert_shrub', dx: -445, dy: 165, scale: 0.88 },
+        { id: 'pl_west_shrub_3', type: 'desert_shrub', dx: 95, dy: -135, scale: 0.90 },
+        { id: 'pl_west_shrub_4', type: 'desert_shrub', dx: 395, dy: -65, scale: 0.96 },
+        { id: 'pl_west_shrub_5', type: 'desert_shrub', dx: 465, dy: 115, scale: 0.86 },
       ],
       enemies: [],
     },
@@ -302,6 +308,9 @@ export const PLATEAU_REGION_SPEC = Object.freeze({
         },
         { id: 'pl_boss_g1', type: 'grass_tuft', dx: -345, dy: -80 },
         { id: 'pl_boss_g2', type: 'grass_tuft', dx: 315, dy: 205 },
+        { id: 'pl_boss_shrub_n', type: 'desert_shrub', dx: 535, dy: -215, scale: 0.96 },
+        { id: 'pl_boss_shrub_s', type: 'desert_shrub', dx: 545, dy: 220, scale: 0.94 },
+        { id: 'pl_boss_rock_n', type: 'rock', dx: 330, dy: -215, scale: 1.05 },
       ],
       enemies: [
         {

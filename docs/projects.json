@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 40,
+  "catalogVersion": 41,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-11",
@@ -1150,7 +1150,7 @@
         "icon": "✦",
         "category": "online",
         "description": "在赤砂与水墨交织的荒野里游历、探路和交锋，循着传闻与遗迹发现悬墨世界的故事。",
-        "note": "当前体验为模块化重构后的版本。",
+        "note": "当前试玩版本为 v40e。",
         "linkText": "↗ 进入赤沙悬墨",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/ink-lab",
         "palette": [
@@ -1168,7 +1168,7 @@
         ],
         "radius": 1.85
       },
-      "lastUpdated": "2026-12-08"
+      "lastUpdated": "2026-12-11"
     },
     {
       "id": "rc-park",

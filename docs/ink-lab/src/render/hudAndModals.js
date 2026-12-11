@@ -3,8 +3,11 @@ import { INK } from './brushEngine.js';
 import { clamp } from '../core/math.js';
 import { getInkPortraitSvg } from './inkPortraits.js';
 import { cycleTimeOfDay, getTimePreset } from '../world/worldStage.js';
+import { WEATHER_IDS, WEATHER_SPECS } from '../world/weatherSystem.js';
 import {
   CAMPFIRE_RECIPES,
+  HERO_ATTIRE_IDS,
+  HERO_ATTIRES,
   HERO_INSCRIPTIONS,
   WEAPON_TIERS,
 } from '../combat/heroBuild.js';
@@ -156,10 +159,10 @@ export function installHudAndModals(app) {
     openMemoryModal({
       title: '键位与手柄一览',
       desc: [
-        '【键盘】WASD 游历 · Shift 疾跑 · Space 轻功见影',
+        '【键盘】WASD 游历 · Shift 疾跑 · Z 潜行(一键切换) · Space 轻功见影',
         'J 轻斩 / 长按崩山 · K 蓄居合 · L / F 架刀弹反',
-        'E 交互/暗袭/处决 · Q 饮酒 · C 抛石 · Tab 舆图 · Esc 暂停',
-        '【手柄】左摇杆/十字键 移动 · LT/L3 疾跑 · B/LB 见影',
+        'V/中键 锁定(X 切目标) · E 交互/暗袭 · Q 饮酒 · C/G 暗器 · N 清风引路 · Tab 舆图 · Esc 暂停',
+        '【手柄】左摇杆/十字键 移动 · LT 疾跑 · L3 锁定 · R3 下蹲 · B/LB 见影',
         'X 轻重斩 · Y 居合 · RB/RT 架刀弹反 · A 交互',
         '十字键上 饮酒 · 十字键下 抛石 · Select 舆图 · Start 暂停',
       ].join('\n'),
@@ -244,6 +247,10 @@ export function installHudAndModals(app) {
           action: () => openControlsRefModal(() => openSettingsModal(returnFn, 6)),
         },
         {
+          label: '运行日志与崩溃诊断（一键导出）',
+          action: () => openDiagnosticsModal(() => openSettingsModal(returnFn, 7)),
+        },
+        {
           label: '返回',
           action: () => returnFn(),
         },
@@ -252,9 +259,114 @@ export function installHudAndModals(app) {
     });
   }
 
+  function openDiagnosticsModal(returnFn) {
+    const logger = app.crashLogger;
+    const sum = logger ? logger.getSummary() : null;
+    const mem = sum && sum.liveTelemetry && sum.liveTelemetry.mem;
+    const heapTxt = sum && sum.liveHeap ? `JS 堆 ${sum.liveHeap.usedMB}/${sum.liveHeap.limitMB} MB` : 'JS 堆：浏览器未开放';
+    const gpuTxt = mem
+      ? `地形缓存 ${mem.visual.chunks}/${mem.visual.capacity} 块（GPU 约 ${mem.totalGpuCanvasMB} MB，已回收 ${mem.visual.releasedSurfaces} 次） · 高度片 ${mem.heightTiles}/${mem.heightCap}`
+      : '地形缓存：待初始化';
+    const errTxt = sum
+      ? `已存日志 ${sum.totalEntries} 条（异常 ${sum.errorCount} / 告警 ${sum.warnCount}）${sum.detectedPreviousHardCrash ? ' · 检测到上次异常闪退！' : ''}`
+      : '日志系统未挂载';
+    openMemoryModal({
+      title: '运行日志与崩溃诊断',
+      desc: `${errTxt}\n${gpuTxt}\n${heapTxt}`,
+      selectedIdx: 0,
+      options: [
+        {
+          label: '一键导出诊断日志（.log 文件）',
+          action: () => {
+            if (!logger) return;
+            const res = logger.exportLogs();
+            if (res.ok) {
+              app.showSaveToast(`已导出日志：${res.filename}`, 3.2);
+            } else {
+              app.showSaveToast('导出失败，可尝试“复制到剪贴板”或在控制台查看 window.__inkCrashLog', 3.4);
+            }
+          },
+        },
+        {
+          label: '复制日志到剪贴板',
+          action: () => {
+            if (!logger) return;
+            logger.copyLogsToClipboard().then((r) => {
+              app.showSaveToast(r.ok ? `已复制 ${r.chars} 字符诊断日志到剪贴板` : '当前环境不支持直接写入剪贴板，请使用一键导出', 2.8);
+            });
+          },
+        },
+        {
+          label: '手动释放地形显存缓存',
+          action: () => {
+            if (app.continent && app.continent.visualCache) {
+              app.continent.visualCache.clear(true);
+              app.continent.domainVisualCache?.clear(true);
+              app.continent.heightCache?.clear();
+              logger?.logInfo('MANUAL_GC', '用户手动清理了地形与高度缓存');
+              app.showSaveToast('已显式归零释放地形 Canvas 显存与高度片', 2.6);
+              openDiagnosticsModal(returnFn);
+            }
+          },
+        },
+        {
+          label: '清空历史日志',
+          action: () => {
+            logger?.clearLogs();
+            app.showSaveToast('历史诊断日志已清空', 2.2);
+            openDiagnosticsModal(returnFn);
+          },
+        },
+        {
+          label: '返回',
+          action: () => returnFn(),
+        },
+      ],
+      onCancel: () => returnFn(),
+    });
+  }
+
+  function openCrashDiagnosticModal(err) {
+    const msg = err && err.message ? err.message : String(err || '未知运行异常');
+    openMemoryModal({
+      title: '运行异常已拦截',
+      desc: `主循环发生连续异常，已安全暂停防止页面卡死：\n${msg.slice(0, 180)}\n请点击下方按钮一键导出日志以便精准排查。`,
+      selectedIdx: 0,
+      options: [
+        {
+          label: '一键导出崩溃日志（.log）',
+          action: () => {
+            const res = app.crashLogger?.exportLogs();
+            app.showSaveToast(res && res.ok ? `已导出崩溃日志：${res.filename}` : '导出失败，请按 F12 查看 window.__inkCrashLog', 3.4);
+          },
+        },
+        {
+          label: '释放显存并尝试恢复运行',
+          action: () => {
+            app.continent?.visualCache?.clear(true);
+            closeMemoryModal();
+            app.startLoop?.();
+          },
+        },
+        {
+          label: '刷新重载页面',
+          action: () => {
+            if (typeof window !== 'undefined' && window.location) window.location.reload();
+          },
+        },
+      ],
+      onCancel: () => {},
+    });
+  }
+
   function openPauseMenu() {
     if (app.ui.onTitleScreen || app.modalState) return;
     app.worldState.mapOpen = false;
+    if (app.compendium) app.compendium.open = false;
+    const sum = app.crashLogger ? app.crashLogger.getSummary() : null;
+    const logBadge = sum && (sum.errorCount > 0 || sum.detectedPreviousHardCrash)
+      ? `（异常 ${sum.errorCount}${sum.detectedPreviousHardCrash ? '+闪退' : ''}）`
+      : '';
     openMemoryModal({
       title: '游历暂歇',
       desc: app.worldState.activeCave
@@ -263,7 +375,19 @@ export function installHudAndModals(app) {
       selectedIdx: 0,
       options: [
         { label: '继续游历', action: () => closeMemoryModal() },
+        {
+          label: '万物墨录（草木 · 生灵 · 群雄）',
+          action: () => {
+            closeMemoryModal();
+            if (app.compendium) {
+              app.compendium.open = true;
+              app.clearAllHeld?.();
+              app.audio?.play?.('relic_read');
+            }
+          },
+        },
         { label: '系统设置', action: () => openSettingsModal(() => openPauseMenu()) },
+        { label: `运行日志与崩溃诊断${logBadge}`, action: () => openDiagnosticsModal(() => openPauseMenu()) },
         {
           label: '返回标题封面',
           action: () => {
@@ -280,6 +404,7 @@ export function installHudAndModals(app) {
     closeMemoryModal();
     app.hideLore();
     app.worldState.mapOpen = false;
+    if (app.compendium) app.compendium.open = false;
     app.worldState.activeCave = null;
     app.ui.onTitleScreen = true;
     titleState.visible = true;
@@ -477,7 +602,7 @@ export function installHudAndModals(app) {
         app.enterRegion(rp.id, { arriveX: rp.spawnX, arriveY: rp.spawnY, arriveFacing: 0 });
         app.audio.play('campfire_rest');
         app.fx.flashPulse = 0.24;
-        app.spawnHealWisps(app.hero.x, app.hero.y - (app.hero.elevVisual || 0) - 34, 16);
+        app.spawnHealWisps(app.hero.x, app.hero.y - 34, 16);
         showSaveToast(`缩地驿行 · 已抵「${rp.label}」`, 2.6);
       },
     }));
@@ -592,11 +717,84 @@ export function installHudAndModals(app) {
     });
   }
 
+  function openWeatherWaitModal(restId) {
+    const wCtrl = app.continent && app.continent.weather;
+    const wSt = wCtrl ? wCtrl.getState() : null;
+    const curWName = wSt ? wSt.label : '晴岚';
+    const curTName = getTimePreset(app.stage).label;
+    const opts = WEATHER_IDS.map((wid) => {
+      const sp = WEATHER_SPECS[wid];
+      const activeTag = wSt && wSt.targetId === wid ? '（当前）' : '';
+      return {
+        label: `静候「${sp.name}」${activeTag} — ${sp.desc.slice(0, 14)}`,
+        action: () => {
+          if (wCtrl) wCtrl.setWeather(wid, { instant: false, transitionSec: 2.2, holdSec: 120 });
+          app.syncWeatherChips?.();
+          app.audio.play('campfire_rest');
+          app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.14);
+          closeMemoryModal();
+          app.showSaveToast(`围火候时 · 天象渐转「${sp.name}」`, 2.8);
+        },
+      };
+    });
+    opts.push({
+      label: `流转天色时辰（当前：${curTName} → 下一时辰）`,
+      action: () => {
+        cycleTimeOfDay(app.stage);
+        app.syncTimeChips();
+        app.audio.play('campfire_rest');
+        openWeatherWaitModal(restId);
+      },
+    });
+    opts.push({ label: '返回营火', action: () => openCampfireModal(restId) });
+    openMemoryModal({
+      title: '观天待时 · 围火候象',
+      desc: `当前天象：${curWName}  |  当前时辰：${curTName}\n闭目拨炭待天时流转，可择晴岚观景，亦可候风雨入阵。`,
+      selectedIdx: 0,
+      options: opts,
+      onCancel: () => openCampfireModal(restId),
+    });
+  }
+
+  function openAttireModal(restId) {
+    const unlockedIds = app.heroBuild.getUnlockedAttireIds();
+    const curSpec = app.heroBuild.getEquippedAttireSpec();
+    const descLines = unlockedIds.map((id) => {
+      const sp = HERO_ATTIRES[id];
+      const mark = id === curSpec.id ? '◆ ' : '◇ ';
+      return `${mark}${sp.name}（${sp.region}）：${sp.shortDesc}`;
+    });
+    const opts = unlockedIds.map((id) => {
+      const sp = HERO_ATTIRES[id];
+      const isCur = id === curSpec.id;
+      return {
+        label: isCur ? `【已着】${sp.name}` : `换着「${sp.name}」`,
+        action: () => {
+          app.heroBuild.equipAttire(id);
+          app.heroBuild.applyStatsToHero(app.hero);
+          app.audio.play('stamp_mark');
+          app.persistWorldMemory?.();
+          openAttireModal(restId);
+        },
+      };
+    });
+    opts.push({ label: '返回营火', action: () => openCampfireModal(restId) });
+    openMemoryModal({
+      title: '营火更衣 · 地域宝衣',
+      desc: descLines.join('\n'),
+      selectedIdx: Math.max(0, unlockedIds.indexOf(curSpec.id)),
+      options: opts,
+      onCancel: () => openCampfireModal(restId),
+    });
+  }
+
   function openCampfireModal(restId) {
     const rp = CAMPFIRE_DEFS[restId] || REST_POINTS[restId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
     const bSt = app.heroBuild.state;
     const curW = app.heroBuild.getWeaponTierInfo();
     const nxtW = app.heroBuild.getNextWeaponTierInfo();
+    const curAttire = app.heroBuild.getEquippedAttireSpec();
+    const unlockedAttireCnt = app.heroBuild.getUnlockedAttireIds().length;
     const eqSummary = `${HERO_INSCRIPTIONS[bSt.equipped.guard]?.name || '无'} · ${HERO_INSCRIPTIONS[bSt.equipped.tassel]?.name || '无'} · ${HERO_INSCRIPTIONS[bSt.equipped.clasp]?.name || '无'}`;
     const collectedSouls = getSwordSoulCount(app.worldFacts);
     const availSouls = app.heroBuild.getAvailableSwordSouls(collectedSouls);
@@ -618,6 +816,10 @@ export function installHudAndModals(app) {
         action: () => openSwordSoulRefineModal(restId),
       },
       {
+        label: `更衣 · 地域宝衣（当前：${curAttire.name} · 已藏 ${unlockedAttireCnt} 件）`,
+        action: () => openAttireModal(restId),
+      },
+      {
         label: '整备三才刀装（切换 镡 / 穗 / 扣）',
         action: () => openInscriptionModal(restId),
       },
@@ -632,8 +834,25 @@ export function installHudAndModals(app) {
         action: () => openFastTravelModal(restId),
       });
     }
+    if (!app.worldState.activeCave) {
+      opts.push({
+        label: '营火小憩观景（入画静坐）',
+        action: () => {
+          closeMemoryModal();
+          app.startScenicRest?.({
+            id: `camp_view_${restId}`,
+            name: `${rp.label} · 围火小憩`,
+            x: app.hero.x,
+            y: app.hero.y,
+            lookDirX: Math.cos(app.hero.facing || 0),
+            lookDirY: Math.sin(app.hero.facing || 0),
+            verse: ['孤烟入暮色，暂歇听长风。', '山川皆在眼，明日再行舟。'],
+          });
+        },
+      });
+    }
     opts.push({
-      label: '流转天色时辰（暮沙 / 朔风 / 血月）',
+      label: `流转天色时辰（当前：${getTimePreset(app.stage).label} · 暮沙 / 朔风 / 血月）`,
       action: () => {
         cycleTimeOfDay(app.stage);
         app.syncTimeChips();
@@ -643,7 +862,7 @@ export function installHudAndModals(app) {
     });
     openMemoryModal({
       title: app.worldState.activeCave ? `避风篝火 · ${app.worldState.activeCave.def.name}` : `营火歇脚 · ${rp.label}`,
-      desc: `气血与酒葫芦已复满并存记。\n当前佩刀：${curW.name}  |  气血上限：${app.hero.maxHp}  |  刀装：${eqSummary}`,
+      desc: `气血与酒葫芦已复满并存记。\n当前着装：${curAttire.name}  |  佩刀：${curW.name}  |  气血上限：${app.hero.maxHp}  |  刀装：${eqSummary}`,
       selectedIdx: 0,
       options: opts,
       onCancel: () => closeMemoryModal(),
@@ -664,6 +883,8 @@ export function installHudAndModals(app) {
   app.openControlsRefModal = openControlsRefModal;
   app.openSettingsModal = openSettingsModal;
   app.openPauseMenu = openPauseMenu;
+  app.openDiagnosticsModal = openDiagnosticsModal;
+  app.openCrashDiagnosticModal = openCrashDiagnosticModal;
   app.openTitleScreen = openTitleScreen;
   app.openConfirmNewGameModal = openConfirmNewGameModal;
   app.openEntryChoiceModal = openEntryChoiceModal;

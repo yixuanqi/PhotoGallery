@@ -28,6 +28,12 @@ import {
   createShieldmanRig,
   createSpearmanRig,
   createXiewujiuRig,
+  createDartStalkerRig,
+  createLiuqinglanRig,
+  createMireToadRig,
+  createMossBruteRig,
+  createVineHunterRig,
+  createVineguardRig,
   createYantuoRig,
   updateGeneralRig,
 } from '../combat/enemyRig.js';
@@ -52,6 +58,8 @@ import {
   SEAMLESS_OUTER_ENEMIES,
 } from '../world/worldRegions.js';
 import { screenPointToWorldOnMap } from '../render/worldMapOverlay.js';
+import { sanitizeDiscoveredCompendium } from '../core/compendiumCatalog.js';
+import { handleCompendiumClick, handleCompendiumKeydown } from '../render/compendiumOverlay.js';
 import { createActiveCaveRuntime, getCavePortal } from '../world/worldCaves.js';
 import {
   clearWorldMemory,
@@ -92,6 +100,14 @@ export function installSessionController(app) {
       initActorHeight(gRig, 0, 0, CONTINUOUS_CLIFF_H);
       caveRt.enemies.push(gRig);
     }
+    // 若已击败/折服赤苇但尚未拾取「无灯竹哨」，进渠时直接将实体竹哨静置于湿石地面等待拾取
+    if (caveId === 'cave_canal_crypt' && app.worldFacts.has('boss_chiwei_defeated') && !app.worldFacts.has('skill_shadow_sense')) {
+      caveRt.whistleRelic = {
+        fromX: 540, fromY: 280, toX: 540, toY: 280,
+        x: 540, y: 280, z: 0, rot: -0.32,
+        elapsed: 1, flightDur: 0.72, landed: true, bouncePlayed: true, collected: false,
+      };
+    }
     const portal = getCavePortal(caveId, portalId);
     app.worldState.activeCave = caveRt;
     app.hero.x = portal ? portal.spawnX : (caveRt.bounds.x1 + caveRt.bounds.x2) * 0.5;
@@ -102,6 +118,7 @@ export function installSessionController(app) {
     app.hero.vx = 0; app.hero.vy = 0; app.hero.dashTimer = 0;
     app.hero.crouching = false; app.hero.isStealthSlide = false; app.gpCrouchToggled = false;
     app.hero.plungeLeap = null;
+    app.lockedTarget = null;
     initActorHeight(app.hero, 0, 0, CONTINUOUS_CLIFF_H);
     app.hero.combat.activeMove = null; app.hero.activeArc = null; app.hero.animState = 'idle';
     app.hideLore();
@@ -180,7 +197,11 @@ export function installSessionController(app) {
     app.camX = app.hero.x;
     app.camY = app.hero.y - (app.hero.terrainZ || 0) * CLIFF_H;
     if (app.continent && app.continent.visualCache) {
-      app.continent.visualCache.warmUpAround(app.camX, app.camY, 0);
+      if (typeof app.continent.visualCache.warmUpViewport === 'function') {
+        app.continent.visualCache.warmUpViewport(app.camX, app.camY, app.viewW || 1920, app.viewH || 1080, app.ui?.zoom || 0.95, 0);
+      } else {
+        app.continent.visualCache.warmUpAround(app.camX, app.camY, 2);
+      }
     }
   }
 
@@ -219,6 +240,7 @@ export function installSessionController(app) {
       st.bounds = CONTINENT_BOUNDS;
       st.props = app.continent.props;
       st.reeds = app.continent.reeds;
+      st.oilTrenches = app.continent.oilTrenches || [];
       st.relics = [];
     }
 
@@ -246,6 +268,12 @@ export function installSessionController(app) {
       else if (spec.archetype === 'chiwei') en = createChiweiRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'shen') en = createShenRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'yantuo') en = createYantuoRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'dart_stalker') en = createDartStalkerRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'vine_hunter') en = createVineHunterRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'moss_brute') en = createMossBruteRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'mire_toad') en = createMireToadRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'vineguard') en = createVineguardRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'liuqinglan') en = createLiuqinglanRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'xiewujiu') en = createXiewujiuRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'general') en = createGeneralRig(spec.x, spec.y, { aggroX: spec.aggroX || (spec.x - 450), name: spec.name, story: customStory });
       else en = createRaiderRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
@@ -286,6 +314,10 @@ export function installSessionController(app) {
 
   /** 动态查找当前正与主角交战或身处身旁区域的活跃 Boss（无缝支持裴骁 / 赤苇 / 沈孤鸿 / 严拓） */
   function getActiveNearbyBoss() {
+    const qBoss = app.continent && app.continent.qinDemonBoss ? app.continent.qinDemonBoss.boss : null;
+    if (qBoss && qBoss.awake && qBoss.animState !== 'defeated' && Math.hypot(qBoss.x - app.hero.x, qBoss.y - app.hero.y) < 980) {
+      return qBoss;
+    }
     let best = null;
     let bestD = 980;
     for (const en of app.enemies) {
@@ -319,12 +351,21 @@ export function installSessionController(app) {
     app.hero.vx = 0; app.hero.vy = 0; app.hero.dashTimer = 0;
     app.hero.crouching = false; app.hero.isStealthSlide = false; app.gpCrouchToggled = false;
     app.hero.ziplineRide = null; app.hero.rappelRide = null; app.hero.plungeLeap = null;
+    app.lockedTarget = null;
+    if (app.scenicRest) { app.scenicRest.active = false; app.scenicRest.vista = null; app.scenicRest.blend = 0; }
+    if (app.hero) app.hero.scenicResting = false;
+    if (app.continent && app.continent.citadelAllies) app.continent.citadelAllies.reset();
+    if (app.continent && app.continent.qinDemonBoss) {
+      app.continent.qinDemonBoss.reset({ defeated: Boolean(app.worldFacts && app.worldFacts.has('boss_qinmo_defeated')) });
+    }
+    if (app.continent && app.continent.weather) { app.continent.weather.unregisterWeatherZone?.('boss_peixiao_sandstorm'); app.continent.weather.unregisterWeatherZone?.('boss_shen_blizzard'); app.continent.weather.reset(); syncWeatherChips(); }
     app.hero.combat.activeMove = null; app.hero.activeArc = null; app.hero.animState = 'idle';
     const basin = resolveBasinAtPoint(tx, ty);
     app.worldState.currentRegion = basin.id;
     app.worldState.visitedRegions.add(basin.id);
     app.hideLore();
     clearTransientVfx();
+    app.resetInheritanceVisuals?.();
     app.audio.setSpace(basin.id === 'north_snow' ? 'frost_cliff' : basin.id === 'south_river' ? 'south_riverbed' : 'post_main');
     syncCitadelGarrison();
     snapCameraToHero();
@@ -423,7 +464,11 @@ export function installSessionController(app) {
     app.camX = app.hero.x;
     app.camY = app.hero.y - startZ * CLIFF_H;
     if (app.continent && app.continent.visualCache) {
-      app.continent.visualCache.warmUpAround(app.camX, app.camY, 0);
+      if (typeof app.continent.visualCache.warmUpViewport === 'function') {
+        app.continent.visualCache.warmUpViewport(app.camX, app.camY, app.viewW || 1920, app.viewH || 1080, app.ui?.zoom || 0.95, 0);
+      } else {
+        app.continent.visualCache.warmUpAround(app.camX, app.camY, 2);
+      }
     }
     app.worldState.activeCave = null;
     app.cutsceneDir.active = false;
@@ -432,7 +477,9 @@ export function installSessionController(app) {
     app.fx.hitstop = 0; app.fx.shadowSlow = 0; app.fx.shake = 0; app.fx.impactFrame = 0;
     app.fx.hurtVignette = 0; app.fx.healVignette = 0; app.fx.titleTimer = 0;
     clearTransientVfx();
+    app.resetInheritanceVisuals?.();
     app.hero.gourds = 1;
+    app.mapFog?.reset({ startX: app.hero.x, startY: app.hero.y });
     app.syncHeroSkillsFromFacts();
     syncCitadelGarrison();
     app.audio.setSpace('post_main');
@@ -484,6 +531,7 @@ export function installSessionController(app) {
     app.worldState.litCampfires = new Set(Array.isArray(saved.litCampfires) && saved.litCampfires.length ? saved.litCampfires : [DEFAULT_CAMPFIRE_ID]);
     app.worldState.litCampfires.add(campDef.id);
     if (saved.bossStates) app.worldState.bossStates = { ...saved.bossStates };
+    app.worldState.discoveredCompendium = new Set(sanitizeDiscoveredCompendium(saved.discoveredCompendium));
 
     // 永远回到已验证的安全营火坐标（贴合连续高度场），绝不恢复到战斗或悬崖中
     const zSpawn = app.continent ? app.continent.heightCache.sampleZ(campDef.spawnX, campDef.spawnY) : 2.0;
@@ -508,6 +556,17 @@ export function installSessionController(app) {
       app.worldFacts.set('east_iron_gate_open', true);
     }
     app.heroBuild.hydrate(saved.heroBuild || null);
+    app.mapFog?.hydrate(saved.mapFog || null, {
+      fallbackX: app.hero.x,
+      fallbackY: app.hero.y,
+      litCampfires: app.worldState.litCampfires,
+      campfireDefs: CAMPFIRE_DEFS,
+    });
+    if (app.mapFog) {
+      for (const bid of app.mapFog.getLitBeaconIds()) {
+        app.worldFacts.set(`watch_${bid}_lit`, true);
+      }
+    }
     app.heroBuild.applyStatsToHero(app.hero);
 
     app.hero.hp = clamp(saved.hero?.hp ?? app.hero.maxHp, 1, app.hero.maxHp);
@@ -606,6 +665,8 @@ export function installSessionController(app) {
       entityDiffs: collectEntityDiffs(),
       hero: { hp: app.hero.hp, maxHp: app.hero.maxHp, gourds: app.hero.gourds || 0 },
       heroBuild: app.heroBuild ? app.heroBuild.serialize() : null,
+      discoveredCompendium: app.worldState.discoveredCompendium ? Array.from(app.worldState.discoveredCompendium) : ['foe_hero'],
+      mapFog: app.mapFog ? app.mapFog.serialize() : null,
       timeId: app.stage ? app.stage.timeId : 'dusk',
     });
     commitSaveSnapshot(snapshot, campId);
@@ -639,25 +700,14 @@ export function installSessionController(app) {
     if (document.hidden) clearAllHeld();
   });
 
-  const CTRL_PREVENT_CODES = new Set([
-    'ControlLeft', 'ControlRight',
-    'KeyW', 'KeyA', 'KeyS', 'KeyD',
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-    'Space', 'KeyJ', 'KeyK', 'KeyL', 'KeyF', 'KeyE', 'KeyQ', 'KeyC', 'KeyG', 'KeyR', 'KeyM', 'Digit1', 'Digit2', 'Digit3',
-  ]);
+  // 下蹲潜行已改绑至 Z 键一键切换，彻底规避 Windows 浏览器 Ctrl+W 误关标签页冲突
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey) {
       clearAllHeld();
       return;
     }
-    if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
-      e.preventDefault();
-      app.audio.unlock();
-      app.held.crouch = true;
+    if (e.ctrlKey) {
       return;
-    }
-    if (e.ctrlKey && CTRL_PREVENT_CODES.has(e.code)) {
-      e.preventDefault();
     }
     app.audio.unlock();
     if (e.code === 'F9') {
@@ -742,9 +792,24 @@ export function installSessionController(app) {
       }
       return;
     }
+    if (app.compendium && app.compendium.open) {
+      handleCompendiumKeydown(e, app.compendium, { audio: app.audio });
+      return;
+    }
+    if (e.code === 'KeyB' && !e.repeat && !app.worldState.transition) {
+      e.preventDefault();
+      app.worldState.mapOpen = false;
+      if (app.compendium) {
+        app.compendium.open = true;
+        clearAllHeld();
+        app.audio.play('relic_read');
+      }
+      return;
+    }
     if (e.code === 'Tab') {
       e.preventDefault();
       if (!e.repeat && !app.worldState.transition) {
+        if (app.compendium) app.compendium.open = false;
         app.worldState.mapOpen = !app.worldState.mapOpen;
         if (app.worldState.mapOpen) clearAllHeld();
       }
@@ -783,14 +848,28 @@ export function installSessionController(app) {
     if (e.code === 'KeyS' || e.code === 'ArrowDown') app.held.down = true;
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') app.held.left = true;
     if (e.code === 'KeyD' || e.code === 'ArrowRight') app.held.right = true;
-    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') app.held.shift = true;
+    if (e.code === 'KeyZ' && !e.repeat) {
+      app.held.crouch = !app.held.crouch;
+    }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      app.held.shift = true;
+      app.held.crouch = false;
+    }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) app.pendingDash = true; }
     // 收拢冗余操作：暂停跳跃与战斗飞爪，聚焦纯地面高精度五键武侠立回
     if (e.code === 'KeyJ') {
       if (!e.repeat) app.pendingAttackPressed = true;
       app.held.attack = true;
+      app.held.crouch = false;
     }
-    if (e.code === 'KeyK') app.held.draw = true;
+    if (e.code === 'KeyI' && !e.repeat) {
+      app.pendingShadowBlink = true;
+      app.held.crouch = false;
+    }
+    if (e.code === 'KeyK') {
+      app.held.draw = true;
+      app.held.crouch = false;
+    }
     if (e.code === 'KeyF' || e.code === 'KeyL') {
       if (!e.repeat) app.pendingGuardPressed = true;
       app.held.guard = true;
@@ -799,6 +878,8 @@ export function installSessionController(app) {
     if (e.code === 'KeyQ' && !e.repeat) app.pendingDrink = true;
     if (e.code === 'KeyC' && !e.repeat) app.pendingThrow = true;
     if (e.code === 'KeyG' && !e.repeat) app.pendingCycleWeapon = true;
+    if (e.code === 'KeyV' && !e.repeat) app.pendingLockToggle = true;
+    if (e.code === 'KeyX' && !e.repeat) app.pendingLockCycle = true;
     if (e.code === 'Digit1' && !e.repeat) app.pendingSelectWeaponId = 'pebble';
     if (e.code === 'Digit2' && !e.repeat) app.pendingSelectWeaponId = 'dart';
     if (e.code === 'Digit3' && !e.repeat) app.pendingSelectWeaponId = 'smoke';
@@ -806,9 +887,19 @@ export function installSessionController(app) {
       if (app.ui.duelResult === 'lose') app.respawnAtLastCampfire();
       else retryCurrentRun();
     }
+    if (e.code === 'KeyN' && !e.repeat) {
+      app.triggerGuidingWind?.();
+    }
     if (e.code === 'KeyM' && !e.repeat) {
       app.audio.setMuted(!app.audio.isMuted());
       updateMuteBtn();
+    }
+    if (e.code === 'KeyH' && !e.repeat) {
+      const bar = document.getElementById('controls-bar');
+      if (bar) {
+        const hidden = bar.classList.toggle('user-hidden');
+        app.showSaveToast(hidden ? '已隐藏底部键位栏（按 H 随时恢复）' : '已恢复底部键位栏', 1.8);
+      }
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -817,7 +908,6 @@ export function installSessionController(app) {
     if (e.code === 'KeyA' || e.code === 'ArrowLeft') app.held.left = false;
     if (e.code === 'KeyD' || e.code === 'ArrowRight') app.held.right = false;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') app.held.shift = false;
-    if (e.code === 'ControlLeft' || e.code === 'ControlRight') app.held.crouch = false;
     if (e.code === 'KeyJ') {
       if (app.held.attack) app.pendingAttackReleased = true;
       app.held.attack = false;
@@ -826,20 +916,64 @@ export function installSessionController(app) {
     if (e.code === 'KeyF' || e.code === 'KeyL') app.held.guard = false;
   });
 
-  // 纯键盘战斗控制；展开舆图时支持点击右上翻页或点击宣纸落印/消印
+  // 右键绑定「逐影瞬移」（禁止画布弹出浏览器右键菜单）；中键锁定；舆图模式支持落印与驿行
+  app.canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
   app.canvas.addEventListener('pointerdown', (e) => {
     app.audio.unlock();
+    if (e.button === 1 && !app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen) {
+      e.preventDefault();
+      app.pendingLockToggle = true;
+      return;
+    }
+    if (e.button === 2 && !app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen && !app.cutsceneDir?.active) {
+      e.preventDefault();
+      app.pendingShadowBlink = true;
+      return;
+    }
     if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
       document.activeElement.blur();
+    }
+    if (app.compendium && app.compendium.open) {
+      const rect = app.canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      handleCompendiumClick(mx, my, app.compendium, { audio: app.audio });
+      return;
     }
     if (app.worldState.mapOpen) {
       const rect = app.canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
-      const hit = screenPointToWorldOnMap(mx, my, app.viewW, app.viewH);
-      if (hit && hit.hitTabToggle) {
+      const hit = screenPointToWorldOnMap(mx, my, app.viewW, app.viewH, {
+        litCampfires: app.worldState.litCampfires,
+      });
+      if (hit && hit.hitOpenCompendium) {
+        app.worldState.mapOpen = false;
+        if (app.compendium) {
+          app.compendium.open = true;
+          clearAllHeld();
+          app.audio.play('relic_read');
+        }
+      } else if (hit && hit.hitTabToggle) {
         app.worldState.mapPage = app.worldState.mapPage === 'map' ? 'rumors' : 'map';
         app.audio.play('relic_read');
+      } else if (hit && hit.hitCampfireId && app.worldState.mapPage === 'map') {
+        const inCombatNow = app.enemies.some((en) => en && !en.hiddenMigrated && en.animState !== 'dead' && en.alertState === 'combat' && Math.hypot(en.x - app.hero.x, en.y - app.hero.y) < 580);
+        if (inCombatNow) {
+          app.audio.play('guard_block');
+          app.showSaveToast('近身战事未歇，暂无法缩地驿行', 2.2);
+        } else {
+          const targetCamp = CAMPFIRE_DEFS[hit.hitCampfireId];
+          if (targetCamp) {
+            app.worldState.mapOpen = false;
+            app.worldState.lastRestPointId = targetCamp.id;
+            enterRegion(targetCamp.id, { arriveX: targetCamp.spawnX, arriveY: targetCamp.spawnY, arriveFacing: 0 });
+            app.audio.play('campfire_rest');
+            app.showSaveToast(`缩地驿行 · 已抵「${targetCamp.label}」`, 2.6);
+          }
+        }
       } else if (hit && app.worldState.mapPage === 'map' && app.heroBuild) {
         app.heroBuild.toggleMapStampAt(hit.wx, hit.wy, app.worldState.activeStampType);
         app.audio.play('stamp_mark');
@@ -864,11 +998,18 @@ export function installSessionController(app) {
       b.classList.toggle('active', b.dataset.tod === app.stage.timeId);
     });
   }
+  function syncWeatherChips() {
+    const curW = app.continent && app.continent.weather ? app.continent.weather.getState().targetId : 'clear';
+    document.querySelectorAll('[data-weather]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.weather === curW);
+    });
+  }
   bindGroup('tod', (v) => {
     app.stage.timeId = v;
     app.audio.play('campfire_rest');
     app.fx.flashPulse = 0.16;
   });
+  // 全局动态天象已退役，改为由局部 Boss 战区按需挂载天气区域（此处不再绑定全局手动天象按钮）
   bindGroup('aimode', (v) => {
     app.ui.aiMode = v;
     for (const en of app.enemies) { en.ai.mode = v; en.ai.attackCd = 0.5; }
@@ -882,7 +1023,7 @@ export function installSessionController(app) {
     app.ui.zoom = clamp(Number(v) || 0.90, 0.72, 1.18);
   });
   app.canvas.addEventListener('wheel', (e) => {
-    if (app.modalState || app.worldState.mapOpen) return;
+    if (app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open)) return;
     e.preventDefault();
     const step = e.deltaY > 0 ? -0.05 : 0.05;
     app.ui.zoom = clamp(Math.round((app.ui.zoom + step) * 100) / 100, 0.72, 1.16);
@@ -916,8 +1057,17 @@ export function installSessionController(app) {
       app.audio.unlock();
       app.worldState.mapOpen = false;
       const rid = btn.dataset.regionWarp;
-      const spot = REGION_WARP_SPOTS[rid] || { x: 318, y: 506 };
-      enterRegion(rid, { arriveX: spot.x, arriveY: spot.y, arriveFacing: 0 });
+      if (rid === 'oasis') {
+        // 落位于十倍月牙绿洲北侧沙丘高坡，顺坡缓步而下即可一览整个下凹碧泉绿洲！
+        enterRegion('south_river', { arriveX: 6800, arriveY: 14560, arriveFacing: Math.PI * 0.5 });
+      } else if (rid === 'bamboo') {
+        enterRegion('south_river', { arriveX: 21400, arriveY: 13240, arriveFacing: -Math.PI * 0.5 });
+      } else if (rid === 'qinmo') {
+        enterRegion('south_river', { arriveX: 21580, arriveY: 13030, arriveFacing: 0 });
+      } else {
+        const spot = REGION_WARP_SPOTS[rid] || { x: 318, y: 506 };
+        enterRegion(rid, { arriveX: spot.x, arriveY: spot.y, arriveFacing: 0 });
+      }
     });
   });
 
@@ -1029,7 +1179,17 @@ export function installSessionController(app) {
     }
     const hx = app.hero.x;
     const hy = app.hero.y;
-    const biome = app.stage.activeBiome || (app.stage.regionDef && app.stage.regionDef.terrain) || 'post_main';
+    let biome = app.stage.activeBiome || (app.stage.regionDef && app.stage.regionDef.terrain) || 'post_main';
+    if (app.continent && app.worldState && app.worldState.currentRegion) {
+      const regId = app.worldState.currentRegion;
+      biome = (regId === 'north_snow' || regId === 'ne_transition')
+        ? 'frost_cliff'
+        : regId === 'citadel'
+          ? 'citadel'
+          : (regId === 'south_river' || regId === 'sw_transition')
+            ? 'south_riverbed'
+            : 'post_main';
+    }
 
     // 1) 水流近度：涉水为 1.0；临近浅水渠或蓄水深渊按 380px 平滑衰减；地下暗渠保有极淡潮湿水声底噪
     let nearWater = app.hero.inWater ? 1.0 : ((biome === 'canal_tunnels' || biome === 'canal_sanctum') ? 0.22 : 0);
@@ -1061,18 +1221,36 @@ export function installSessionController(app) {
         if (d < 320) nearFire = Math.max(nearFire, (1 - d / 320) * (pr.type === 'campfire' ? 0.92 : 0.72));
       }
     }
+    if (app.continent && app.continent.campfires) {
+      const litSet = app.worldState && app.worldState.litCampfires;
+      for (const cf of app.continent.campfires) {
+        if (litSet && !litSet.has(cf.id)) continue;
+        const d = Math.hypot(hx - cf.x, hy - cf.y);
+        if (d < 300) nearFire = Math.max(nearFire, (1 - d / 300) * 0.90);
+      }
+    }
+    if (app.continent && app.continent.inkSanctuaries) {
+      const sAmb = app.continent.inkSanctuaries.sampleSanctuaryAmbience(hx, hy);
+      if (sAmb.nearWater > nearWater) nearWater = sAmb.nearWater;
+    }
     return { nearWater: clamp(nearWater, 0, 1), nearFire: clamp(nearFire, 0, 1), biome };
   }
 
   function syncSpatialAudio(force = false) {
     if (!app.stage || !app.hero) return;
     const { nearWater, nearFire, biome } = sampleAmbienceLevels();
-    const isPausedAudio = Boolean(app.ui.paused || app.modalState || app.worldState.mapOpen || document.hidden);
+    const isPausedAudio = Boolean(app.ui.paused || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden);
     if (force) app.audio.setSpace(biome);
+    const wSt = app.continent && app.continent.weather ? app.continent.weather.getState() : null;
     app.audio.updateAmbience({
       windGust: app.stage.windGust || 1.0,
       nearWater,
       nearFire,
+      rainIntensity: wSt ? wSt.rainIntensity : 0,
+      stormIntensity: wSt ? wSt.stormIntensity : 0,
+      fogDensity: wSt ? wSt.fogDensity : 0,
+      sandIntensity: wSt ? wSt.sandIntensity : 0,
+      blizzardIntensity: wSt ? wSt.snowIntensity : 0,
       biome,
       paused: isPausedAudio,
     });
@@ -1117,6 +1295,7 @@ export function installSessionController(app) {
   app.retryCurrentRun = retryCurrentRun;
   app.clearAllHeld = clearAllHeld;
   app.syncTimeChips = syncTimeChips;
+  app.syncWeatherChips = syncWeatherChips;
   app.updateMuteBtn = updateMuteBtn;
   app.startHeroZipline = startHeroZipline;
   app.sampleAmbienceLevels = sampleAmbienceLevels;

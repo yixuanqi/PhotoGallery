@@ -141,6 +141,7 @@ export function createInitialBossStates() {
     shen: BOSS_STATES.UNDEFEATED,
     yantuo: BOSS_STATES.UNDEFEATED,
     xiewujiu: BOSS_STATES.UNDEFEATED,
+    liuqinglan: BOSS_STATES.UNDEFEATED,
   };
 }
 

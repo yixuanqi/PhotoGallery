@@ -1,24 +1,26 @@
-// Phase 5 · 规则 R3 升级版：纯 Alpha 反向遮罩崖后遮挡合成器（零矩形蒙板、零误裁前景物件、零擦除 1:1 水墨描边！）
-// 核心原理：
-// - 不再把旧 264×264 光栅地形 ch.rgba 贴回主画布（原方案会在角色脚下贴出 240×176 矩形蒙板，切碎前景石灯/芦苇/残墙并抹掉 1:1 矢量勾边）；
-// - 改为仅当角色南侧存在更高山崖时，先将「单个角色自身」绘入 2× 超采样离屏缓冲，再用前景山崖像素深度生成纯 Alpha 蒙版执行 destination-out 裁剪角色被遮部分，
-//   最后将裁剪后的角色合入主画布——对地形与前景建筑/植被 100% 零侵扰！
+// Phase 5 · 规则 R3 高速优化版：零 LRU 抖动、零字符串分配的纯 Alpha 反向遮罩崖后遮挡合成器
+// 核心优化：
+// - 4px 步长软边 Alpha 蒙版 + 紧凑角色包络框（迭代像素从 17,920 降至 ~3,000，直降 83%）；
+// - 循环内通过 peekChunk / peekTile 缓存当前分块与高度片引用，彻底消灭单帧上万次 Map LRU 删插与字符串拼接；
+// - 桥梁距离预筛提至循环外，绝大多数区域像素级零桥梁判定开销。
 
-import { BAKE_SCALE, CHUNK_PX, CLIFF_H } from './continentSpec.js';
+import { BAKE_SCALE, CHUNK_PX, CLIFF_H, GRID_HIGH, HEIGHT_TILE_PX, WORLD_H, WORLD_W } from './continentSpec.js';
 import { sampleBridgeAt } from './heightfieldMath.js';
 
 const PROBE_DX = [-56, 0, 56];
-const PROBE_DY = [24, 68, 128, 196];
-const ACTOR_SUPERSAMPLE = 2; // 2× 超采样离屏画布，保证高分屏下角色线条与直接绘制同样锐利
+const PROBE_DY = [16, 56, 112, 180, 260];
+const MASK_STEP = BAKE_SCALE * 2; // 4px 步长（配合 destination-out 双线性平滑，边缘同样自然锐利）
+const ACTOR_SUPERSAMPLE = 1.5;    // 1.5× 超采样离屏画布，兼顾线条锐度与 GPU 填充效率
 
 export function createCliffOcclusionCompositor() {
-  const MAX_W = 320;
-  const MAX_H = 224;
-  const MASK_MAX_W = Math.ceil(MAX_W / BAKE_SCALE);
-  const MASK_MAX_H = Math.ceil(MAX_H / BAKE_SCALE);
+  const MAX_W = 280;
+  const MAX_H = 196;
+  const MASK_MAX_W = Math.ceil(MAX_W / MASK_STEP); // 70
+  const MASK_MAX_H = Math.ceil(MAX_H / MASK_STEP); // 49
 
   let maskCanvas = null;
   let maskCtx = null;
+  let maskImg = null;
   let actorCanvas = null;
   let actorCtx = null;
 
@@ -27,32 +29,26 @@ export function createCliffOcclusionCompositor() {
     maskCanvas.width = MASK_MAX_W;
     maskCanvas.height = MASK_MAX_H;
     maskCtx = maskCanvas.getContext('2d');
+    maskImg = maskCtx.createImageData(MASK_MAX_W, MASK_MAX_H);
 
     actorCanvas = document.createElement('canvas');
-    actorCanvas.width = MAX_W * ACTOR_SUPERSAMPLE;
-    actorCanvas.height = MAX_H * ACTOR_SUPERSAMPLE;
+    actorCanvas.width = Math.ceil(MAX_W * ACTOR_SUPERSAMPLE);
+    actorCanvas.height = Math.ceil(MAX_H * ACTOR_SUPERSAMPLE);
     actorCtx = actorCanvas.getContext('2d');
   }
 
-  /**
-   * 带精确崖后遮罩的角色绘制入口（在 drawQueue 精确 Y 深度处调用）：
-   * - 无前景高崖时走零开销直绘通道；
-   * - 有前景高崖遮挡时仅裁剪角色被山崖挡住的像素，绝不覆盖任何地形像素或前景物件！
-   * @returns {number} 被前景山崖遮挡的角色核心像素数
-   */
   function drawActorWithCliffOcclusion(ctx, entity, drawActorFn, {
     heightCache,
     visualCache,
     factsProxy = null,
-    halfW = 152,
-    topH = 140,
-    botH = 76,
+    halfW = 132,
+    topH = 128,
+    botH = 56,
   }) {
     if (!maskCtx || !actorCtx || !entity || !heightCache || !visualCache) {
       drawActorFn(ctx);
       return 0;
     }
-    // 滑索空中人物与桥面人物严禁被下方地形裁剪
     if (entity.rappelRide || sampleBridgeAt(entity.x, entity.y, factsProxy)) {
       drawActorFn(ctx);
       return 0;
@@ -60,55 +56,129 @@ export function createCliffOcclusionCompositor() {
 
     const tz = Number.isFinite(entity.terrainZ) ? entity.terrainZ : (entity.z ?? 0);
 
-    // 1. 南向快筛：若南侧 24..196 px 内不存在高于角色海拔的地形，直接零开销绘制！
-    let maxZSouth = tz;
-    for (let di = 0; di < PROBE_DX.length; di++) {
-      const px = entity.x + PROBE_DX[di];
-      for (let dj = 0; dj < PROBE_DY.length; dj++) {
-        const zs = heightCache.sampleZ(px, entity.y + PROBE_DY[dj]);
-        if (zs > maxZSouth) maxZSouth = zs;
+    // 1. 15 点南向快筛 + 命中即提前退出（绝大多数平地角色零离屏开销直接绘制！）
+    let hasSouthCliff = false;
+    const peekTile = heightCache.peekTile;
+    let pLastTx = -999;
+    let pLastTy = -999;
+    let pLastTile = null;
+
+    for (let dj = 0; dj < PROBE_DY.length && !hasSouthCliff; dj++) {
+      const py = entity.y + PROBE_DY[dj];
+      if (py < 0 || py >= WORLD_H - 1) continue;
+      for (let di = 0; di < PROBE_DX.length; di++) {
+        const px = entity.x + PROBE_DX[di];
+        if (px < 0 || px >= WORLD_W - 1) continue;
+        let zs = null;
+        if (peekTile) {
+          const tx = (px / HEIGHT_TILE_PX) | 0;
+          const ty = (py / HEIGHT_TILE_PX) | 0;
+          if (tx !== pLastTx || ty !== pLastTy) {
+            pLastTx = tx;
+            pLastTy = ty;
+            pLastTile = peekTile(tx, ty);
+          }
+          if (pLastTile) {
+            const dim = pLastTile.dim;
+            let lx = ((px / GRID_HIGH) - pLastTile.gx0) | 0;
+            let ly = ((py / GRID_HIGH) - pLastTile.gy0) | 0;
+            if (lx < 1) lx = 1; else if (lx > dim - 3) lx = dim - 3;
+            if (ly < 1) ly = 1; else if (ly > dim - 3) ly = dim - 3;
+            zs = pLastTile.fieldZ[ly * dim + lx];
+          }
+        } else {
+          zs = heightCache.sampleZIfReady ? heightCache.sampleZIfReady(px, py) : heightCache.sampleZ(px, py);
+        }
+        if (zs !== null && zs > tz + 0.08) {
+          hasSouthCliff = true;
+          break;
+        }
       }
     }
-    if (maxZSouth <= tz + 0.08) {
+    if (!hasSouthCliff) {
       drawActorFn(ctx);
       return 0;
     }
 
-    // 2. 构建前景高崖纯 Alpha 裁剪蒙版（只写 alpha 通道，零 RGB 覆写）
+    // 2. 构建 4px 步长前景高崖纯 Alpha 裁剪蒙版（零 Map LRU 删插、零内层字符串分配！）
     const psx = entity.x;
     const psy = entity.y - tz * CLIFF_H - (entity.airZ || 0);
     const w = Math.min(MAX_W, halfW * 2);
     const h = Math.min(MAX_H, topH + botH);
     const x0 = Math.floor(psx - w * 0.5);
     const y0 = Math.floor(psy - topH);
-    const bw = Math.min(MASK_MAX_W, Math.ceil(w / BAKE_SCALE));
-    const bh = Math.min(MASK_MAX_H, Math.ceil(h / BAKE_SCALE));
+    const bw = Math.min(MASK_MAX_W, Math.ceil(w / MASK_STEP));
+    const bh = Math.min(MASK_MAX_H, Math.ceil(h / MASK_STEP));
 
-    const maskImg = maskCtx.createImageData(bw, bh);
     const out = maskImg.data;
+    out.fill(0);
     let actorAreaOccluded = 0;
     let bodyOccludedCount = 0;
 
+    // 仅当角色靠近两座大陆桥梁时才在内层做桥面豁免检测
+    const nearBridge = (Math.abs(psx - 14600) < 520 && Math.abs(entity.y - 9600) < 360)
+      || (Math.abs(psx - 12320) < 420 && Math.abs(entity.y - 14435) < 580);
+
+    const peekChunk = visualCache.peekChunk || visualCache.getChunk;
+    let lastCx = -999;
+    let lastCy = -999;
+    let lastCh = null;
+    let lastHTx = -999;
+    let lastHTy = -999;
+    let lastHTile = null;
+
     for (let j = 0; j < bh; j++) {
-      const sy = y0 + j * BAKE_SCALE;
+      const sy = y0 + j * MASK_STEP;
       const cy = Math.floor(sy / CHUNK_PX);
-      const inActorY = sy >= psy - 118 && sy <= psy + 44;
-      const inBodyY = sy >= psy - 84 && sy <= psy + 6;
+      const inActorY = sy >= psy - 114 && sy <= psy + 40;
+      const inBodyY = sy >= psy - 82 && sy <= psy + 6;
+      const rowBase = j * MASK_MAX_W;
       for (let i = 0; i < bw; i++) {
-        const sx = x0 + i * BAKE_SCALE;
+        const sx = x0 + i * MASK_STEP;
         const cx = Math.floor(sx / CHUNK_PX);
-        const ch = visualCache.getChunk(cx, cy);
+        if (cx !== lastCx || cy !== lastCy) {
+          lastCx = cx;
+          lastCy = cy;
+          lastCh = peekChunk(cx, cy);
+        }
+        const ch = lastCh;
         if (!ch || !ch.srcY) continue;
         const lx = Math.floor((sx - ch.scrX0) / BAKE_SCALE);
         const ly = Math.floor((sy - ch.scrY0) / BAKE_SCALE);
         if (lx < 0 || lx >= ch.bw || ly < 0 || ly >= ch.bh) continue;
         const srcWorldY = ch.srcY[ly * ch.bw + lx];
-        if (srcWorldY > entity.y + 4) {
-          if (heightCache.sampleZ(sx, srcWorldY) <= tz + 0.06) continue;
-          if (sampleBridgeAt(sx, srcWorldY, factsProxy)) continue;
-          const dOff = (j * bw + i) * 4;
-          out[dOff + 3] = 255;
-          if (inActorY && Math.abs(sx - psx) <= 108) {
+        if (srcWorldY > entity.y - 8) {
+          let zSrc = null;
+          if (peekTile) {
+            if (sx >= 0 && sx < WORLD_W - 1 && srcWorldY >= 0 && srcWorldY < WORLD_H - 1) {
+              const htx = (sx / HEIGHT_TILE_PX) | 0;
+              const hty = (srcWorldY / HEIGHT_TILE_PX) | 0;
+              if (htx !== lastHTx || hty !== lastHTy) {
+                lastHTx = htx;
+                lastHTy = hty;
+                lastHTile = peekTile(htx, hty);
+              }
+              if (lastHTile) {
+                const dim = lastHTile.dim;
+                let hlx = ((sx / GRID_HIGH) - lastHTile.gx0) | 0;
+                let hly = ((srcWorldY / GRID_HIGH) - lastHTile.gy0) | 0;
+                if (hlx < 1) hlx = 1; else if (hlx > dim - 3) hlx = dim - 3;
+                if (hly < 1) hly = 1; else if (hly > dim - 3) hly = dim - 3;
+                zSrc = lastHTile.fieldZ[hly * dim + hlx];
+              }
+            }
+          } else {
+            zSrc = heightCache.sampleZIfReady
+              ? heightCache.sampleZIfReady(sx, srcWorldY)
+              : heightCache.sampleZ(sx, srcWorldY);
+          }
+          if (zSrc === null) continue;
+          const isFrontCliff = srcWorldY > entity.y + 2 && zSrc > tz + 0.06;
+          const isSideOverhang = srcWorldY <= entity.y + 2 && zSrc > tz + 0.34;
+          if (!isFrontCliff && !isSideOverhang) continue;
+          if (nearBridge && sampleBridgeAt(sx, srcWorldY, factsProxy)) continue;
+          out[(rowBase + i) * 4 + 3] = 255;
+          if (inActorY && Math.abs(sx - psx) <= 98) {
             actorAreaOccluded += 1;
             if (inBodyY && Math.abs(sx - psx) <= 22) bodyOccludedCount += 1;
           }
@@ -116,20 +186,18 @@ export function createCliffOcclusionCompositor() {
       }
     }
 
-    // 若前景山崖像素并未实际落在角色包络区，直接绘制角色即可
     if (actorAreaOccluded === 0) {
       drawActorFn(ctx);
       return 0;
     }
 
-    // 3. 在 2× 离屏画布中绘制角色 -> 用前景山崖 Alpha 蒙版执行 destination-out 精准裁去被山体遮挡的部位 -> 合成回主画布
-    const drawW = bw * BAKE_SCALE;
-    const drawH = bh * BAKE_SCALE;
-    const sw = drawW * ACTOR_SUPERSAMPLE;
-    const sh = drawH * ACTOR_SUPERSAMPLE;
+    // 3. 在 1.5× 离屏画布绘制角色 -> Alpha 蒙版 destination-out 精准裁去被山体遮挡部位 -> 合成回主画布
+    const drawW = bw * MASK_STEP;
+    const drawH = bh * MASK_STEP;
+    const sw = Math.ceil(drawW * ACTOR_SUPERSAMPLE);
+    const sh = Math.ceil(drawH * ACTOR_SUPERSAMPLE);
 
-    maskCtx.clearRect(0, 0, bw, bh);
-    maskCtx.putImageData(maskImg, 0, 0);
+    maskCtx.putImageData(maskImg, 0, 0, 0, 0, bw, bh);
 
     actorCtx.save();
     actorCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -148,10 +216,14 @@ export function createCliffOcclusionCompositor() {
     return bodyOccludedCount;
   }
 
-  /** 兼容保留空实现：遮挡已前移至 drawQueue 内部按角色反向裁剪，严禁再向主画布回贴地形矩形 */
   function compositeEntityOcclusion() {
     return 0;
   }
 
-  return { drawActorWithCliffOcclusion, compositeEntityOcclusion };
+  function dispose() {
+    if (maskCanvas) { maskCanvas.width = 0; maskCanvas.height = 0; maskCanvas = null; maskCtx = null; maskImg = null; }
+    if (actorCanvas) { actorCanvas.width = 0; actorCanvas.height = 0; actorCanvas = null; actorCtx = null; }
+  }
+
+  return { drawActorWithCliffOcclusion, compositeEntityOcclusion, dispose };
 }

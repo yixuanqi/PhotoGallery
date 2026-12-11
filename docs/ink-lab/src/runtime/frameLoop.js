@@ -5,13 +5,19 @@ import {
   drawEarthCleftCracks,
   drawImpactPlumeWave,
   drawInkDomainWaveRing,
+  drawShenInkDomainScreenAtmosphere,
+  drawShenInkDomainWorldLayer,
+  drawYantuoScorchedEarthField,
+  drawYantuoScorchedEarthRim,
+  drawYantuoSiegeEmberAtmosphere,
   drawInkShockwaveRing,
   INK,
   INK_DOMAIN,
 } from '../render/brushEngine.js';
 import { clamp, lerp } from '../core/math.js';
-import { CONTINUOUS_CLIFF_H, getActorTerrainZ, isSameTerrainLayer, syncActorHeightMirrors } from '../physics/elevation.js';
-import { moveActorOnHeightfield, sampleCliffOverlookState } from '../physics/heightMovement.js';
+import { CONTINUOUS_CLIFF_H, getActorTerrainZ, initActorHeight, isSameTerrainLayer, syncActorHeightMirrors } from '../physics/elevation.js';
+import { canStepToPoint, moveActorOnHeightfield, sampleCliffOverlookState } from '../physics/heightMovement.js';
+import { moveEnemySmartOnContinent } from '../physics/enemyNavigation.js';
 import { findNearestRappelAction, startRappelRide, stepRappelRide } from '../physics/rappelSystem.js';
 import { CLIFF_H, resolveBasinAtPoint } from '../terrain/continentSpec.js';
 import { buildFactsProxy } from '../world/continentWorld.js';
@@ -19,6 +25,7 @@ import { CAMPFIRE_DEFS, lightCampfire } from '../core/saveMemory.js';
 import {
   alertEnemyToCombat,
   applyHitToEnemy,
+  createFlameMinionRig,
   drawEnemyGroundTelegraphs,
   drawGeneralInk,
   onEnemyAttackParried,
@@ -27,6 +34,7 @@ import {
   updateGeneralRig,
 } from '../combat/enemyRig.js';
 import { drawSwordsmanInk, startCombatAction, updateSwordsmanRig } from '../combat/skeletonRig.js';
+import { getHeroAttireSpec } from '../combat/heroBuild.js';
 import {
   drawStageHazardStrikes,
   getNearestBeacon,
@@ -50,6 +58,7 @@ import {
   isNearTeaShed,
   isSightBlockedByWalls,
   createHeroThrowablesState,
+  getHeroThrowableMax,
   HIDDEN_WEAPON_ORDER,
   HIDDEN_WEAPONS,
   isLineBlockedBySmoke,
@@ -76,11 +85,18 @@ import {
 import { BLADE_SCARS, resolveTravelerDialogue } from '../narrative/worldFacts.js';
 import { DEFAULT_REGION_ID, getRegionDef, resolveRegionAtPoint } from '../world/worldRegions.js';
 import { drawInkWorldMapOverlay } from '../render/worldMapOverlay.js';
+import { drawCompendiumOverlay } from '../render/compendiumOverlay.js';
+import {
+  resolveCompendiumIdForEnemy,
+  resolveCompendiumIdForProp,
+  resolveCompendiumIdForWildlife,
+} from '../core/compendiumCatalog.js';
 import {
   clampActorToCave,
   collectSurfaceCaveDrawables,
   drawCaveBackdrop,
   drawCaveGroundAndProps,
+  drawCaveInkWaves,
   drawCaveLightingOverlay,
   getNearestCaveInteractable,
   getNearestSurfaceCaveEntrance,
@@ -121,14 +137,215 @@ export function installFrameLoop(app) {
       th.activeId = nextId;
       const spec = HIDDEN_WEAPONS[nextId];
       app.audio.play('relic_read');
-      const cntTxt = spec.maxAmmo === Infinity ? '无限' : `${th[nextId] || 0}/${spec.maxAmmo}`;
+      const maxCap = getHeroThrowableMax(app.hero, nextId);
+      const cntTxt = maxCap === Infinity ? '无限' : `${th[nextId] || 0}/${maxCap}`;
       app.showSaveToast(`切换暗器 · ${spec.name}（${cntTxt}）`, 1.8);
     }
   }
 
+  function isLockCandidateValid(en, maxRange = 640) {
+    if (!en || en.hiddenMigrated || en.animState === 'dead' || en.standDown || en.yielded || en.animState === 'mercy_kneel') return false;
+    const dz = Math.abs((en.terrainZ || 0) - (app.hero.terrainZ || 0));
+    if (dz > 1.15) return false;
+    const d = Math.hypot(en.x - app.hero.x, (en.y - app.hero.y) * 1.15);
+    return d <= maxRange;
+  }
+
+  function findLockCandidates(enemyList, maxRange = 560) {
+    const out = [];
+    const fx = Math.cos(app.hero.facing || 0);
+    const fy = Math.sin(app.hero.facing || 0);
+    for (let i = 0; i < enemyList.length; i++) {
+      const en = enemyList[i];
+      if (!isLockCandidateValid(en, maxRange)) continue;
+      const dx = en.x - app.hero.x;
+      const dy = en.y - app.hero.y;
+      const dist = Math.hypot(dx, dy * 1.15);
+      const dot = (dx * fx + dy * fy) / Math.max(1, Math.hypot(dx, dy));
+      const score = (en.isBoss ? 220 : 0) + (en.alertState === 'combat' ? 120 : 0) + dot * 110 - dist * 0.45;
+      out.push({ en, score, ang: Math.atan2(dy, dx) });
+    }
+    return out;
+  }
+
+  function processLockOnInputs(enemyList) {
+    if (app.lockedTarget && !isLockCandidateValid(app.lockedTarget, 680)) {
+      const prev = app.lockedTarget;
+      app.lockedTarget = null;
+      if (prev && prev.animState === 'dead') {
+        const nextCands = findLockCandidates(enemyList, 420).filter((c) => c.en.alertState === 'combat' || c.en.isBoss);
+        if (nextCands.length) {
+          nextCands.sort((a, b) => b.score - a.score);
+          app.lockedTarget = nextCands[0].en;
+        }
+      }
+    }
+    if (app.pendingLockToggle) {
+      app.pendingLockToggle = false;
+      if (app.lockedTarget) {
+        app.lockedTarget = null;
+      } else {
+        const cands = findLockCandidates(enemyList, 560);
+        if (cands.length) {
+          cands.sort((a, b) => b.score - a.score);
+          app.lockedTarget = cands[0].en;
+          app.audio.play('relic_read');
+        }
+      }
+    } else if (app.pendingLockCycle && app.lockedTarget) {
+      app.pendingLockCycle = false;
+      const cands = findLockCandidates(enemyList, 560);
+      if (cands.length > 1) {
+        cands.sort((a, b) => a.ang - b.ang);
+        const curIdx = cands.findIndex((c) => c.en === app.lockedTarget);
+        app.lockedTarget = cands[(curIdx + 1) % cands.length].en;
+        app.audio.play('relic_read');
+      }
+    }
+    app.pendingLockCycle = false;
+  }
+
+  function startScenicRest(vista) {
+    if (!vista || !app.scenicRest || app.worldState.activeCave) return;
+    app.scenicRest.active = true;
+    app.scenicRest.vista = vista;
+    app.scenicRest.elapsed = 0;
+    app.lockedTarget = null;
+    app.held.crouch = true;
+    if (app.hero) {
+      app.hero.scenicResting = true;
+      app.hero.vx = 0;
+      app.hero.vy = 0;
+      const ang = Math.atan2(vista.lookDirY || 0, vista.lookDirX || 1);
+      app.hero.facing = ang;
+      app.hero.depthFacing = Math.sin(ang);
+      if (Math.abs(Math.cos(ang)) > 0.14) app.hero.faceSign = Math.cos(ang) >= 0 ? 1 : -1;
+    }
+    if (vista.factKey && app.worldFacts) {
+      const firstDiscover = app.worldFacts.set(vista.factKey, true);
+      vista.discovered = true;
+      if (firstDiscover) {
+        if (app.heroBuild && app.heroBuild.state && app.heroBuild.state.seenVistaBeacons) {
+          app.heroBuild.state.seenVistaBeacons.add(vista.id);
+        }
+        app.audio.play('campfire_rest');
+        const tot = app.continent && app.continent.scenicVistas ? app.continent.scenicVistas.countDiscovered(app.worldFacts) : 1;
+        app.showSaveToast(`江湖绝景 · 「${vista.name}」(${tot}/8)`, 3.2);
+        app.persistWorldMemory?.();
+      } else {
+        app.audio.play('relic_read');
+      }
+    } else {
+      app.audio.play('campfire_rest');
+    }
+  }
+  function stopScenicRest() {
+    if (!app.scenicRest || !app.scenicRest.active) return;
+    app.scenicRest.active = false;
+    app.held.crouch = false;
+    if (app.hero) app.hero.scenicResting = false;
+  }
+  app.startScenicRest = startScenicRest;
+  app.stopScenicRest = stopScenicRest;
+  app.triggerGuidingWind = () => {
+    if (!app.continent || !app.continent.wayfinder || app.worldState.activeCave || app.ui.onTitleScreen || app.modalState) return;
+    const info = app.continent.wayfinder.triggerGuideWind(app.hero, {
+      campfires: app.continent.campfires,
+      litCampfires: app.worldState.litCampfires,
+      strongholds: app.continent.strongholds,
+      vistas: app.continent.scenicVistas ? app.continent.scenicVistas.vistas : [],
+      wonders: app.continent.geologicalWonders ? app.continent.geologicalWonders.wonders : [],
+      sanctuaries: app.continent.inkSanctuaries ? app.continent.inkSanctuaries.sanctuaries : [],
+      worldFacts: app.worldFacts,
+    }, { manual: true });
+    if (info) {
+      app.audio.play('reed_rustle');
+      app.showSaveToast(`清风引路 · ${info.dirLabel}「${info.label}」(约 ${info.steps} 步)`, 2.8);
+    }
+  };
+
+  function onQinDemonAegisBreak(qBoss) {
+    app.audio.play('qin_aegis_shatter', { pan: app.audioPanAt(qBoss.x) });
+    app.fx.hitstop = Math.max(app.fx.hitstop, 0.11);
+    app.fx.shake = Math.max(app.fx.shake, 14);
+    app.fx.impactFrame = 0.045;
+    app.spawnShockwave(qBoss.x, qBoss.y - 36, { maxR: 155, color: '#8ae4ce', inkColor: INK.CHAR, heavy: true, duration: 0.45 });
+    app.spawnInkFlicks(qBoss.x, qBoss.y - 36, 1, 22, '#8ae4ce', 1.3, 85);
+    app.showSaveToast('护体琴罡碎裂！近身连斩或按 E 发动「断弦破音」', 2.6);
+  }
+  function onQinDemonPhase2(qBoss) {
+    app.audio.play('qin_guangling_sweep', { pan: app.audioPanAt(qBoss.x) });
+    app.fx.shake = Math.max(app.fx.shake, 12);
+    app.spawnShockwave(qBoss.x, qBoss.y - 42, { maxR: 168, color: '#78d8c4', inkColor: INK.CHAR, heavy: true, duration: 0.48 });
+    app.showAreaTitle('广 陵 绝 响', '二境 · 御琴凌空', 2.3, { seal: '散' });
+  }
+  function onQinDemonDefeated(qBoss) {
+    app.audio.play('guqin_chord', { pan: app.audioPanAt(qBoss.x) });
+    app.fx.hitstop = 0.14;
+    app.fx.shake = 14;
+    app.fx.impactFrame = 0.055;
+    app.spawnShockwave(qBoss.x, qBoss.y - 34, { maxR: 185, color: '#f2cc7c', inkColor: INK.CHAR, heavy: true, duration: 0.55 });
+    app.spawnHealWisps(app.hero.x, app.hero.y - 28, 18);
+    if (app.lockedTarget === qBoss) app.lockedTarget = null;
+    app.worldFacts.set('boss_qinmo_defeated', true);
+    const firstClaim = app.worldFacts.set('reward_claimed_boss_qinmo', true);
+    if (firstClaim) {
+      app.heroBuild?.addIronShards(2);
+      app.hero.maxHp = (app.hero.maxHp || 120) + 20;
+      app.hero.hp = app.hero.maxHp;
+      app.hero.maxStamina = (app.hero.maxStamina || 100) + 20;
+      app.hero.stamina = app.hero.maxStamina;
+      app.hero.gourds = Math.max(app.hero.gourds || 0, app.hero.maxGourds || 3);
+      if (typeof app.startQinmoInheritanceRitual === 'function') {
+        app.startQinmoInheritanceRitual(qBoss);
+      } else {
+        app.worldFacts.set('ability_shadow_blink', true);
+        app.syncHeroSkillsFromFacts?.();
+        app.showAreaTitle('逐 影 传 承', '', 2.2, { seal: '影' });
+      }
+    } else {
+      app.hero.hp = app.hero.maxHp;
+      app.showAreaTitle('弦 歌 既 歇', '', 1.9, { seal: '雅' });
+    }
+    app.persistWorldMemory?.();
+  }
+  app.startQinDemonDuel = ({ rematch = false } = {}) => {
+    const qSys = app.continent && app.continent.qinDemonBoss;
+    if (!qSys || app.worldState.activeCave) return;
+    stopScenicRest();
+    qSys.startDuel({
+      hero: app.hero,
+      rematch,
+      onAwaken: (qBoss) => {
+        app.boss = qBoss;
+        app.bossHpLag = qBoss.hp;
+        app.audio.play('qin_ambush_gliss', { pan: app.audioPanAt(qBoss.x) });
+        app.spawnShockwave(qBoss.x, qBoss.y - 34, { maxR: 150, color: '#78d8c4', inkColor: INK.CHAR, heavy: true, duration: 0.45 });
+        app.showAreaTitle('琴 魔 · 素 商', '十面埋伏 · 听竹辨影', 2.6, { seal: '琴' });
+      },
+    });
+  };
+  app.applyQinDemonHit = (dmg, posDmg, opts = {}) => {
+    const qSys = app.continent && app.continent.qinDemonBoss;
+    if (!qSys) return null;
+    return qSys.applyDamageToBoss(dmg, posDmg, {
+      ...opts,
+      onAegisBreak: onQinDemonAegisBreak,
+      onPhase2: onQinDemonPhase2,
+      onDefeated: onQinDemonDefeated,
+    });
+  };
+
   function tryHeroThrowHiddenWeapon() {
     if (!app.pendingThrow || app.pebbleCd > 0 || app.hero.hp <= 0 || app.hero.combat.activeMove || app.ui.duelResult === 'lose') return;
-    const res = throwHiddenWeapon(app.stage, app.hero, { onEffect: app.handleEffect });
+    let aimAngle = null;
+    if (app.lockedTarget && isLockCandidateValid(app.lockedTarget, 620)) {
+      aimAngle = Math.atan2(app.lockedTarget.y - app.hero.y, app.lockedTarget.x - app.hero.x);
+      app.hero.facing = aimAngle;
+      app.hero.depthFacing = Math.sin(aimAngle);
+      if (Math.abs(Math.cos(aimAngle)) > 0.14) app.hero.faceSign = Math.cos(aimAngle) >= 0 ? 1 : -1;
+    }
+    const res = throwHiddenWeapon(app.stage, app.hero, { aimAngle, onEffect: app.handleEffect });
     if (res.ok) {
       app.pebbleCd = res.cd || 0.55;
     } else if (res.reason === 'empty') {
@@ -158,6 +375,12 @@ export function installFrameLoop(app) {
       en.activeArc = null;
       en.animState = 'stalk';
       en.stunTimer = Math.max(en.stunTimer || 0, 0.72);
+    }
+    if (app.continent && app.continent.weather && !app.worldState.activeCave) {
+      const wNow = app.continent.weather.getState();
+      if ((wNow.stormIntensity || 0) >= 0.30) {
+        app.continent.weather.addLightningRod(en.x, en.y, en);
+      }
     }
     en.hitFlash = 0.16;
     en.hp = Math.max(0, en.hp - dmg);
@@ -230,7 +453,20 @@ export function installFrameLoop(app) {
   app.onAssassinationShockwave = (cx, cy, excludeEnemy) => shockDazeNearbyEnemies(cx, cy, excludeEnemy);
 
   function handlePebbleBonkEnemy(en, pb) {
-    if (!en || en.animState === 'dead' || en.alertState === 'combat') return;
+    if (!en || en.animState === 'dead') return;
+    if (en.archetype === 'chiwei' && en.inShadowStealth) {
+      en.inShadowStealth = false;
+      en.shadowTimer = 0;
+      en.hitFlash = 0.24;
+      en.posture = Math.min(en.maxPosture, en.posture + 24);
+      en.animState = 'staggered';
+      en.staggerTimer = Math.max(en.staggerTimer || 0, 1.0);
+      en.combat.activeMove = null;
+      en.activeArc = null;
+      app.handleEffect?.({ type: 'chiwei_revealed', x: en.x, y: en.y - 54 });
+      return;
+    }
+    if (en.alertState === 'combat') return;
     triggerEnemySuspicion(en, pb.x, {
       onEffect: app.handleEffect,
       sourceY: pb.y,
@@ -239,6 +475,7 @@ export function installFrameLoop(app) {
     });
   }
   const zoneTagEl = document.getElementById('zone-tag');
+  const weatherSealEl = document.getElementById('weather-seal');
   const bossHudEl = document.getElementById('boss-hud');
   const bossNameEl = document.getElementById('boss-name-label');
   const eHpFill = document.getElementById('enemy-hp-fill');
@@ -248,7 +485,40 @@ export function installFrameLoop(app) {
   const fpsEl = document.getElementById('fps-tag');
 
 
+  let consecutiveFrameErrors = 0;
+  let heartbeatAccum = 0;
+
+  let lastRafNow = 0;
+
   function frame(now) {
+    try {
+      const rafDeltaMs = lastRafNow > 0 ? Math.max(0, now - lastRafNow) : 16.666;
+      lastRafNow = now;
+      const fStart = performance.now();
+      frameCore(now, fStart, rafDeltaMs);
+      app.testBridge?.onAfterFrame?.(performance.now() - fStart, app._perfFrame);
+      consecutiveFrameErrors = 0;
+      heartbeatAccum += 0.0167;
+      if (heartbeatAccum >= 12.0) {
+        heartbeatAccum = 0;
+        app.crashLogger?.recordHeartbeat();
+      }
+    } catch (err) {
+      consecutiveFrameErrors += 1;
+      app.crashLogger?.logError('FRAME_LOOP_ERROR', err, { consecutiveFrameErrors });
+      if (consecutiveFrameErrors >= 6) {
+        app.crashLogger?.recordHeartbeat();
+        if (typeof app.openCrashDiagnosticModal === 'function') {
+          app.openCrashDiagnosticModal(err);
+        }
+        return;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function frameCore(now, fStartOuter = null, rafDeltaMs = 16.666) {
+    const tFrameStart = fStartOuter != null ? fStartOuter : performance.now();
     const rawDt = Math.min(0.05, Math.max(0.001, (now - app.lastNow) / 1000));
     app.lastNow = now;
     app.fpsSmooth += ((1 / rawDt) - app.fpsSmooth) * 0.1;
@@ -310,6 +580,7 @@ export function installFrameLoop(app) {
           if (gp.justDrink) app.pendingDrink = true;
           if (gp.justThrow) app.pendingThrow = true;
           if (gp.justCycleWeapon) app.pendingCycleWeapon = true;
+          if (gp.justLockToggle) app.pendingLockToggle = true;
         }
       }
     }
@@ -342,29 +613,64 @@ export function installFrameLoop(app) {
       if (app.saveToastTimer === 0) app.saveToastEl?.classList.remove('visible');
     }
     if (app.fx.titleTimer > 0) app.fx.titleTimer = Math.max(0, app.fx.titleTimer - rawDt);
+    const activeCaveBoss = app.worldState.activeCave
+      ? (app.worldState.activeCave.enemies || []).find((e) => e && e.isBoss && e.awake && e.animState !== 'dead' && !e.yielded && !e.standDown)
+      : null;
+    const musicBoss = activeCaveBoss || (!app.worldState.activeCave ? app.boss : null);
     const activeBossMusic = Boolean(
-      !app.ui.onTitleScreen && !app.worldState.activeCave
-      && app.boss && app.boss.awake && app.boss.animState !== 'dead' && !app.boss.yielded && !app.boss.standDown
+      !app.ui.onTitleScreen
+      && musicBoss && musicBoss.awake && musicBoss.animState !== 'dead' && !musicBoss.yielded && !musicBoss.standDown
       && app.ui.duelResult !== 'lose' && app.hero && app.hero.hp > 0,
     );
     const inAnyCombat = Boolean(!app.worldState.activeCave && app.enemies && app.enemies.some((e) => !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat'));
+    const curRegId = app.worldState && app.worldState.currentRegion;
     const exploreBiome = app.worldState.activeCave
       ? (app.worldState.activeCave.def.space || 'cave')
-      : (app.stage && (app.stage.activeBiome || (app.stage.regionDef && app.stage.regionDef.terrain))) || 'post_main';
+      : app.continent && curRegId
+        ? ((curRegId === 'north_snow' || curRegId === 'ne_transition')
+            ? 'frost_cliff'
+            : curRegId === 'citadel'
+              ? 'citadel'
+              : (curRegId === 'south_river' || curRegId === 'sw_transition')
+                ? 'south_riverbed'
+                : 'post_main')
+        : (app.stage && (app.stage.activeBiome || (app.stage.regionDef && app.stage.regionDef.terrain))) || 'post_main';
     app.audio.updateBossMusic(rawDt, {
       active: activeBossMusic,
-      phase: app.boss ? (app.boss.phase3 ? 3 : app.boss.phase2 ? 2 : 1) : 1,
-      paused: Boolean(app.ui.paused || app.ui.onTitleScreen || app.modalState || app.worldState.mapOpen || document.hidden),
+      phase: musicBoss ? (musicBoss.phase3 ? 3 : musicBoss.phase2 ? 2 : 1) : 1,
+      style: musicBoss && musicBoss.isQinDemon
+        ? 'qin_demon'
+        : musicBoss && musicBoss.archetype === 'chiwei'
+          ? 'chiwei'
+          : musicBoss && musicBoss.archetype === 'shen'
+            ? 'shen'
+            : musicBoss && musicBoss.archetype === 'yantuo'
+              ? 'yantuo'
+              : (musicBoss && musicBoss.archetype === 'general' ? 'pei_xiao' : 'drum'),
+      paused: Boolean(app.ui.paused || app.ui.onTitleScreen || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden),
     });
     app.audio.updateExplorationMusic(rawDt, {
       biome: exploreBiome,
       inCombat: inAnyCombat || activeBossMusic,
-      paused: Boolean(app.ui.paused || app.ui.onTitleScreen || app.modalState || app.worldState.mapOpen || document.hidden),
+      paused: Boolean(app.ui.paused || app.ui.onTitleScreen || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden),
     });
     if (app.cutsceneDir.active) {
       app.cutsceneDir.timer += rawDt;
-      app.camX = lerp(app.camX, app.cutsceneDir.targetX, Math.min(1, rawDt * 4.2));
-      app.camY = lerp(app.camY, app.cutsceneDir.targetY, Math.min(1, rawDt * 4.2));
+      if (typeof app.cutsceneDir.onTick === 'function') {
+        app.cutsceneDir.onTick(app.cutsceneDir.timer, app.cutsceneDir.duration, rawDt);
+      }
+      const rem = app.cutsceneDir.duration - app.cutsceneDir.timer;
+      let camGoalX = app.cutsceneDir.targetX;
+      let camGoalY = app.cutsceneDir.targetY;
+      let spd = app.cutsceneDir.panSpeed || 4.2;
+      if (app.cutsceneDir.returnToHero && rem <= 0.58 && app.hero) {
+        const heroSy = app.hero.y - (app.hero.terrainZ || 0) * CLIFF_H;
+        camGoalX = app.hero.x + Math.cos(app.hero.facing || 0) * 36;
+        camGoalY = heroSy - 18 + Math.sin(app.hero.facing || 0) * 24;
+        spd = 5.4;
+      }
+      app.camX = lerp(app.camX, camGoalX, Math.min(1, rawDt * spd));
+      app.camY = lerp(app.camY, camGoalY, Math.min(1, rawDt * spd));
       if (app.cutsceneDir.timer >= app.cutsceneDir.duration) {
         app.skipInkCutscene();
       }
@@ -416,7 +722,7 @@ export function installFrameLoop(app) {
     }
 
     const slowMult = app.fx.shadowSlow > 0 ? 0.34 : 1.0;
-    const dt = (app.ui.paused || app.ui.onTitleScreen || app.cutsceneDir.active || Boolean(app.modalState) || app.worldState.mapOpen || Boolean(app.worldState.transition) || app.fx.hitstop > 0)
+    const dt = (app.ui.paused || app.ui.onTitleScreen || app.cutsceneDir.active || Boolean(app.modalState) || app.worldState.mapOpen || (app.compendium && app.compendium.open) || Boolean(app.worldState.transition) || app.fx.hitstop > 0)
       ? 0 : rawDt * app.ui.timeScale * slowMult;
 
     if (typeof document.hasFocus === 'function' && !document.hasFocus()) app.clearAllHeld();
@@ -428,29 +734,84 @@ export function installFrameLoop(app) {
       app.syncSpatialAudio(false);
     }
 
-    if (dt > 0) {
-      for (let i = app.fx.cracks.length - 1; i >= 0; i--) { app.fx.cracks[i].life -= dt; if (app.fx.cracks[i].life <= 0) app.fx.cracks.splice(i, 1); }
-      for (let i = app.fx.plumes.length - 1; i >= 0; i--) { app.fx.plumes[i].elapsed += dt; if (app.fx.plumes[i].elapsed >= app.fx.plumes[i].duration) app.fx.plumes.splice(i, 1); }
-      for (let i = app.fx.clashes.length - 1; i >= 0; i--) { app.fx.clashes[i].elapsed += dt; if (app.fx.clashes[i].elapsed >= app.fx.clashes[i].duration) app.fx.clashes.splice(i, 1); }
-      for (let i = app.fx.cutFlashes.length - 1; i >= 0; i--) { app.fx.cutFlashes[i].elapsed += dt; if (app.fx.cutFlashes[i].elapsed >= app.fx.cutFlashes[i].duration) app.fx.cutFlashes.splice(i, 1); }
-      for (let i = app.fx.shockwaves.length - 1; i >= 0; i--) { app.fx.shockwaves[i].elapsed += dt; if (app.fx.shockwaves[i].elapsed >= app.fx.shockwaves[i].duration) app.fx.shockwaves.splice(i, 1); }
+    // 推进能力传承流光、逐影瞬移残痕与竹海试炼状态（过场期间仍按 rawDt 60FPS 流畅演进！）
+    app.updateAbilityInheritance?.(rawDt, dt);
+    if (app.worldState.activeCave) {
+      const cStep = dt > 0 ? dt : (app.cutsceneDir?.active && !app.ui.paused ? rawDt : 0);
+      if (cStep > 0) {
+        const cr = app.worldState.activeCave;
+        for (let i = (cr.ripples || []).length - 1; i >= 0; i--) {
+          cr.ripples[i].life -= cStep;
+          if (cr.ripples[i].life <= 0) cr.ripples.splice(i, 1);
+        }
+        for (let i = (cr.sonarPulses || []).length - 1; i >= 0; i--) {
+          cr.sonarPulses[i].life -= cStep;
+          if (cr.sonarPulses[i].life <= 0) cr.sonarPulses.splice(i, 1);
+        }
+        for (let i = (cr.inkSplashes || []).length - 1; i >= 0; i--) {
+          cr.inkSplashes[i].life -= cStep;
+          if (cr.inkSplashes[i].life <= 0) cr.inkSplashes.splice(i, 1);
+        }
+      }
+    }
+
+    // 镜头演出期间仍推进瞬态水墨粒子与尘烟（让吊桥砸落尘雾、铁链火花流畅播放！）
+    const vfxDt = dt > 0 ? dt : (app.cutsceneDir.active && !app.ui.paused ? rawDt : 0);
+    if (vfxDt > 0) {
+      for (let i = app.fx.cracks.length - 1; i >= 0; i--) { app.fx.cracks[i].life -= vfxDt; if (app.fx.cracks[i].life <= 0) app.fx.cracks.splice(i, 1); }
+      for (let i = app.fx.plumes.length - 1; i >= 0; i--) { app.fx.plumes[i].elapsed += vfxDt; if (app.fx.plumes[i].elapsed >= app.fx.plumes[i].duration) app.fx.plumes.splice(i, 1); }
+      for (let i = app.fx.clashes.length - 1; i >= 0; i--) { app.fx.clashes[i].elapsed += vfxDt; if (app.fx.clashes[i].elapsed >= app.fx.clashes[i].duration) app.fx.clashes.splice(i, 1); }
+      for (let i = app.fx.cutFlashes.length - 1; i >= 0; i--) { app.fx.cutFlashes[i].elapsed += vfxDt; if (app.fx.cutFlashes[i].elapsed >= app.fx.cutFlashes[i].duration) app.fx.cutFlashes.splice(i, 1); }
+      for (let i = app.fx.shockwaves.length - 1; i >= 0; i--) { app.fx.shockwaves[i].elapsed += vfxDt; if (app.fx.shockwaves[i].elapsed >= app.fx.shockwaves[i].duration) app.fx.shockwaves.splice(i, 1); }
       for (let i = app.fx.healWisps.length - 1; i >= 0; i--) {
-        const hw = app.fx.healWisps[i]; hw.life -= dt; hw.x += hw.vx * dt; hw.y += hw.vy * dt;
-        if (hw.life <= 0) app.fx.healWisps.splice(i, 1);
+        const hw = app.fx.healWisps[i];
+        hw.life -= vfxDt;
+        hw.x += (hw.vx || 0) * vfxDt;
+        hw.y += (hw.vy || 0) * vfxDt;
+        if (hw.life <= 0 || !Number.isFinite(hw.x) || !Number.isFinite(hw.y) || !Number.isFinite(hw.r)) {
+          app.fx.healWisps.splice(i, 1);
+        }
       }
       for (let i = app.fx.inkFlicks.length - 1; i >= 0; i--) {
-        const pt = app.fx.inkFlicks[i]; pt.life -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 580 * dt; pt.vx *= Math.pow(0.22, dt);
-        if (pt.life <= 0) app.fx.inkFlicks.splice(i, 1);
+        const pt = app.fx.inkFlicks[i];
+        pt.life -= vfxDt;
+        pt.x += (pt.vx || 0) * vfxDt;
+        pt.y += (pt.vy || 0) * vfxDt;
+        pt.vy = (pt.vy || 0) + 580 * vfxDt;
+        pt.vx = (pt.vx || 0) * Math.pow(0.22, vfxDt);
+        if (pt.life <= 0 || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) {
+          app.fx.inkFlicks.splice(i, 1);
+        }
       }
       for (let i = app.fx.shards.length - 1; i >= 0; i--) {
-        const sh = app.fx.shards[i]; sh.life -= dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.vy += 980 * dt; sh.rot += sh.vrot * dt;
-        if (sh.y > sh.groundY) { sh.y = sh.groundY; sh.vy *= -0.32; sh.vx *= 0.62; sh.vrot *= 0.5; }
-        if (sh.life <= 0) app.fx.shards.splice(i, 1);
+        const sh = app.fx.shards[i];
+        sh.life -= vfxDt;
+        sh.x += (sh.vx || 0) * vfxDt;
+        sh.y += (sh.vy || 0) * vfxDt;
+        sh.vy = (sh.vy || 0) + 980 * vfxDt;
+        sh.rot = (sh.rot || 0) + (sh.vrot || 0) * vfxDt;
+        if (Number.isFinite(sh.groundY) && sh.y > sh.groundY) { sh.y = sh.groundY; sh.vy *= -0.32; sh.vx *= 0.62; sh.vrot *= 0.5; }
+        if (sh.life <= 0 || !Number.isFinite(sh.x) || !Number.isFinite(sh.y)) {
+          app.fx.shards.splice(i, 1);
+        }
       }
       for (let i = app.fx.dustPuffs.length - 1; i >= 0; i--) {
-        const pf = app.fx.dustPuffs[i]; pf.life -= dt; pf.x += pf.vx * dt; pf.y += pf.vy * dt; pf.vx *= Math.pow(0.18, dt); pf.vy *= Math.pow(0.30, dt); pf.r += pf.grow * dt;
-        if (pf.life <= 0) app.fx.dustPuffs.splice(i, 1);
+        const pf = app.fx.dustPuffs[i];
+        pf.life -= vfxDt;
+        pf.vx = (pf.vx || 0);
+        pf.vy = (pf.vy || 0);
+        pf.x += pf.vx * vfxDt;
+        pf.y += pf.vy * vfxDt;
+        pf.vx *= Math.pow(0.18, vfxDt);
+        pf.vy *= Math.pow(0.30, vfxDt);
+        pf.r = (pf.r || 0) + (pf.grow || 0) * vfxDt;
+        if (pf.life <= 0 || !Number.isFinite(pf.x) || !Number.isFinite(pf.y) || !Number.isFinite(pf.r) || pf.r <= 0.5) {
+          app.fx.dustPuffs.splice(i, 1);
+        }
       }
+    }
+
+    if (dt > 0) {
 
       // === 隐藏山洞 / 试炼古殿独立更新分支（支持殿内守卫实战、石柱掩体引撞与试锋碑绝学解锁！） ===
       if (app.worldState.activeCave) {
@@ -473,6 +834,10 @@ export function installFrameLoop(app) {
           startCombatAction(app.hero, 'drink_gourd', { onEffect: app.handleEffect });
         }
         const caveMercyTarget = caveEnemies.find((en) => en.animState === 'mercy_kneel' && Math.hypot(en.x - app.hero.x, (en.y - app.hero.y) * 1.4) <= 185);
+        if (app.pendingShadowBlink) {
+          app.pendingShadowBlink = false;
+          app.tryHeroShadowBlink?.(moveXIn, moveYIn);
+        }
         const caveStaggered = !caveMercyTarget ? caveEnemies.find((en) => en.animState === 'staggered' && Math.hypot(en.x - app.hero.x, (en.y - app.hero.y) * 1.35) <= 165) : null;
         if (caveMercyTarget && app.pendingInteract && !app.hero.combat.activeMove && app.ui.duelResult !== 'lose') {
           app.pendingInteract = false;
@@ -502,6 +867,43 @@ export function installFrameLoop(app) {
           if (nearCave) {
             if (nearCave.kind === 'portal') {
               app.requestExitCave(nearCave.ref);
+            } else if (nearCave.kind === 'whistle_relic') {
+              const wr = nearCave.ref;
+              wr.collected = true;
+              app.worldFacts.set('skill_shadow_sense', true);
+              app.syncHeroSkillsFromFacts?.();
+              app.persistWorldMemory?.();
+              app.audio.play('whistle_pulse');
+              app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.24);
+              app.fx.healVignette = Math.max(app.fx.healVignette, 0.40);
+              caveRt.sonarPulses = caveRt.sonarPulses || [];
+              caveRt.sonarPulses.push(
+                { x: app.hero.x, y: app.hero.y - 24, maxR: 720, life: 1.55, maxLife: 1.55 },
+                { x: app.hero.x, y: app.hero.y - 24, maxR: 540, life: 1.15, maxLife: 1.15 },
+              );
+              app.spawnShockwave(app.hero.x, app.hero.y - 32, { maxR: 135, color: '#94f2de', inkColor: INK.CHAR, heavy: true, duration: 0.42 });
+              app.showAreaTitle('听 风 潜 影', '', 2.3, { seal: '听' });
+            } else if (nearCave.kind === 'canal_brazier') {
+              const br = nearCave.ref;
+              br.lit = true;
+              app.audio.play('brazier_relight', { pan: app.audioPanAt(br.x) });
+              app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.20);
+              app.fx.shake = Math.max(app.fx.shake, 5.5);
+              app.spawnShockwave(br.x, br.y - 16, { maxR: 145, color: '#ffae48', inkColor: INK.CHAR, heavy: false, duration: 0.36 });
+              app.spawnInkFlicks(br.x, br.y - 18, 1, 14, '#ffbe55', 1.05, 58);
+              for (const cen of caveEnemies) {
+                if (cen && cen.archetype === 'chiwei' && cen.inShadowStealth && Math.hypot(cen.x - br.x, cen.y - br.y) <= 175) {
+                  cen.inShadowStealth = false;
+                  cen.shadowTimer = 0;
+                  cen.hitFlash = 0.24;
+                  cen.posture = Math.min(cen.maxPosture, cen.posture + 32);
+                  cen.animState = 'staggered';
+                  cen.staggerTimer = Math.max(cen.staggerTimer || 0, 1.35);
+                  cen.combat.activeMove = null;
+                  cen.activeArc = null;
+                  app.handleEffect?.({ type: 'chiwei_revealed', x: cen.x, y: cen.y - 58 });
+                }
+              }
             } else if (nearCave.kind === 'trial_stele') {
               if (nearCave.ref.requiresDefeatedFact && !app.worldFacts.has(nearCave.ref.requiresDefeatedFact)) {
                 app.showSaveToast(nearCave.ref.blockedToast || '先击败殿中试炼守卫！', 2.8);
@@ -604,6 +1006,7 @@ export function installFrameLoop(app) {
         const moveYIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.down ? 1 : 0) - (app.held.up ? 1 : 0)) + (gp.connected ? gp.moveY : 0), -1, 1);
         const cb = caveRt.bounds;
         if (app.heroBuild) app.heroBuild.tickBuffs(dt, app.hero);
+        processLockOnInputs(caveEnemies);
         updateSwordsmanRig(app.hero, dt, {
           moveX: moveXIn,
           moveY: moveYIn,
@@ -621,9 +1024,27 @@ export function installFrameLoop(app) {
           bounds: cb,
           terrainPhysics: null,
           combatTargets: caveEnemies,
+          lockedTarget: app.lockedTarget,
           onEffect: app.handleEffect,
         });
         clampActorToCave(caveRt, app.hero, app.worldFacts);
+        // 暗渠浅水道主角涉水轻波 + 持有「无灯竹哨」时下蹲 (Z) 定期散发听风声纳脉冲！
+        if (caveRt.def.waterChannel) {
+          const wc = caveRt.def.waterChannel;
+          const inCh = app.hero.y >= wc.y1 && app.hero.y <= wc.y2;
+          app.hero.inWater = inCh;
+          app._caveHeroRippleCd = Math.max(0, (app._caveHeroRippleCd || 0) - dt);
+          if (inCh && Math.hypot(app.hero.vx || 0, app.hero.vy || 0) > 25 && app._caveHeroRippleCd <= 0) {
+            app._caveHeroRippleCd = app.hero.crouching ? 0.45 : 0.24;
+            caveRt.ripples?.push({ x: app.hero.x, y: app.hero.y + 2, maxR: app.hero.crouching ? 28 : 42, life: 0.72, maxLife: 0.72, bright: false });
+          }
+        }
+        app._whistleSonarCd = Math.max(0, (app._whistleSonarCd || 0) - dt);
+        if (app.hero.crouching && app.hero.skills && app.hero.skills.shadowSense && app._whistleSonarCd <= 0) {
+          app._whistleSonarCd = 4.6;
+          caveRt.sonarPulses?.push({ x: app.hero.x, y: app.hero.y - 24, maxR: 560, life: 1.35, maxLife: 1.35 });
+          app.audio.play('whistle_pulse');
+        }
         app.hero.inStealthCover = isPointInSmokeCloud(app.stage, app.hero.x, app.hero.y);
         app.hero.inCoverShadow = isActorInCaveCoverShadow(caveRt, app.hero.x, app.hero.y, app.worldFacts);
         updateHiddenWeaponProjectiles(app.stage, caveEnemies, dt, {
@@ -655,7 +1076,7 @@ export function installFrameLoop(app) {
             bounds: cb,
             allowAttack: !heroDeadInCave,
             sightBlocked: caveSightBlocked,
-            stage: null,
+            stage: caveRt,
             allies: caveEnemies,
             isPrimaryMelee: true,
             onEffect: heroDeadInCave ? null : app.handleEffect,
@@ -679,6 +1100,12 @@ export function installFrameLoop(app) {
             app.fx.shake = Math.max(app.fx.shake, 10);
             app.spawnShockwave(en.x, en.y - 48, { maxR: 92, color: '#ff5242', heavy: true, duration: 0.34 });
           }
+          if (en.isBoss && en.awake && en.alertState === 'combat' && en.animState !== 'dead' && app.fx.titleTimer > 0 && !app.cutsceneDir?.active) {
+            if (!en._clearedEntryTitle) {
+              en._clearedEntryTitle = true;
+              app.fx.titleTimer = 0;
+            }
+          }
           if (!prevDead && en.animState === 'dead' && en.caveGuardianFactKey) {
             app.worldFacts.set(en.caveGuardianFactKey, true);
             if (!en.isBoss) {
@@ -687,6 +1114,92 @@ export function installFrameLoop(app) {
                 ? '私仓监库已伏诛！快步查封铁匣「东仓朱印粮账」'
                 : '试锋刀客已退！快步上前参悟「踏影试锋碑」';
               app.showSaveToast(msg, 3.4);
+            }
+          }
+        }
+        if (app.stage && app.stage.hazardStrikes && app.stage.hazardStrikes.length) {
+          for (let hi = app.stage.hazardStrikes.length - 1; hi >= 0; hi--) {
+            const hz = app.stage.hazardStrikes[hi];
+            hz.timer -= dt;
+            if (hz.timer <= 0) {
+              app.stage.hazardStrikes.splice(hi, 1);
+              app.handleEffect?.({
+                type: 'hazard_strike_detonate',
+                x: hz.x, y: hz.y,
+                radius: hz.radius,
+                slashLen: hz.slashLen || null,
+                dmg: hz.dmg,
+                postureDmg: hz.postureDmg,
+                style: hz.style,
+                angle: hz.angle,
+              });
+            }
+          }
+        }
+        if (caveRt.inkWaves && caveRt.inkWaves.length) {
+          for (let wi = caveRt.inkWaves.length - 1; wi >= 0; wi--) {
+            const wv = caveRt.inkWaves[wi];
+            wv.life -= dt;
+            wv.x += wv.vx * dt;
+            wv.y += wv.vy * dt;
+            if (wv.life <= 0 || wv.x < cb.x1 - 40 || wv.x > cb.x2 + 40 || wv.y < cb.y1 - 40 || wv.y > cb.y2 + 40) {
+              caveRt.inkWaves.splice(wi, 1);
+              continue;
+            }
+            if (wv.team === 'enemy' && app.hero.hp > 0) {
+              const dH = Math.hypot(wv.x - app.hero.x, (wv.y - (app.hero.y - 26)) * 1.15);
+              if (dH <= 46) {
+                if (app.hero.combat && app.hero.combat.parryWindow > 0) {
+                  wv.team = 'hero';
+                  const tgt = wv.owner && wv.owner.animState !== 'dead' ? wv.owner : null;
+                  const ang = tgt ? Math.atan2(tgt.y - 24 - wv.y, tgt.x - wv.x) : (wv.angle + Math.PI);
+                  wv.vx = Math.cos(ang) * 620;
+                  wv.vy = Math.sin(ang) * 620;
+                  wv.angle = ang;
+                  wv.life = 1.2;
+                  app.hero.combat.parryWindow = 0;
+                  app.hero.combat.riposteWindow = 0.92;
+                  app.audio.play('parry_perfect', { pan: app.audioPanAt(wv.x) });
+                  app.fx.hitstop = Math.max(app.fx.hitstop, 0.08);
+                  app.fx.shake = Math.max(app.fx.shake, 10);
+                  app.spawnClash(wv.x, wv.y, { duration: 0.34, perfect: true });
+                  continue;
+                }
+                if (app.hero.iframes > 0) {
+                  if (!app.hero.evadeRewarded && app.hero.animState === 'dash') {
+                    app.hero.evadeRewarded = true;
+                    app.hero.combat.riposteWindow = 0.92;
+                    app.fx.shadowSlow = 0.26;
+                    app.audio.play('evade_shadow');
+                  }
+                  continue;
+                }
+                if (app.hero.animState === 'guard') {
+                  app.hero.posture = Math.min(app.hero.maxPosture, app.hero.posture + 16);
+                  app.audio.play('guard_block', { pan: app.audioPanAt(wv.x) });
+                  caveRt.inkWaves.splice(wi, 1);
+                  continue;
+                }
+                app.hero.hp = Math.max(0, app.hero.hp - (wv.dmg || 16));
+                app.hero.hitFlash = 0.22;
+                app.hero.iframes = 0.38;
+                app.fx.hurtVignette = Math.max(app.fx.hurtVignette, 0.55);
+                caveRt.inkWaves.splice(wi, 1);
+                if (app.hero.hp <= 0) app.onHeroDefeated(wv.vx >= 0 ? 1 : -1);
+                else startCombatAction(app.hero, 'hurt_recoil', { onEffect: app.handleEffect });
+              }
+            } else if (wv.team === 'hero') {
+              for (const cen of caveEnemies) {
+                if (!cen || cen.animState === 'dead') continue;
+                if (Math.hypot(wv.x - cen.x, (wv.y - (cen.y - 26)) * 1.15) <= 48) {
+                  applyHitToEnemy(cen, app.hero, { dmg: 24, postureDmg: 38, heavy: true, guardBreak: true }, {
+                    onEffect: app.handleEffect,
+                    mercyEligible: cen.archetype === 'chiwei',
+                  });
+                  caveRt.inkWaves.splice(wi, 1);
+                  break;
+                }
+              }
             }
           }
         }
@@ -705,7 +1218,7 @@ export function installFrameLoop(app) {
             en.awake = true;
             applyHitToEnemy(en, app.hero, hMove, {
               onEffect: app.handleEffect,
-              mercyEligible: en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'yantuo',
+              mercyEligible: en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'yantuo' || en.archetype === 'liuqinglan',
             });
             if (en.animState === 'dead' && en.caveGuardianFactKey) {
               app.worldFacts.set(en.caveGuardianFactKey, true);
@@ -720,7 +1233,7 @@ export function installFrameLoop(app) {
           }
           if (eActive && !en.combat.didHitHero && app.hero.hp > 0 && dist2D <= (eMove.reach || 118)) {
             en.combat.didHitHero = true;
-            if (app.hero.combat.parryWindow > 0) {
+            if (app.hero.combat.parryWindow > 0 && !eMove.unblockable) {
               app.hero.combat.parryWindow = 0;
               app.hero.combat.riposteWindow = 0.95;
               app.audio.play('parry_perfect');
@@ -734,7 +1247,7 @@ export function installFrameLoop(app) {
                 app.fx.shadowSlow = 0.28;
                 app.audio.play('evade_shadow');
               }
-            } else if (app.hero.animState === 'guard') {
+            } else if (app.hero.animState === 'guard' && !eMove.unblockable) {
               app.hero.posture = Math.min(app.hero.maxPosture, app.hero.posture + 18);
               app.audio.play('guard_block');
               app.fx.shake = 6;
@@ -744,6 +1257,37 @@ export function installFrameLoop(app) {
               app.hero.iframes = 0.38;
               if (app.hero.hp <= 0) app.onHeroDefeated(en.faceSign || 1);
               else startCombatAction(app.hero, 'hurt_recoil', { onEffect: app.handleEffect });
+            }
+          }
+        }
+        // 刀锋打火重燃熄灭的暗渠铁灯盆（无需停战按 E，挥刀擦过即可燃火破隐！）
+        if (hActive && app.hero.combat.hitTargets && !app.hero.combat.hitTargets.has('cave_brazier_spark')) {
+          const spX = app.hero.x + Math.cos(app.hero.facing) * 64;
+          const spY = app.hero.y + Math.sin(app.hero.facing) * 52;
+          for (const pr of (caveRt.props || [])) {
+            if (pr.type !== 'canal_brazier' || pr.lit) continue;
+            if (Math.hypot(pr.x - spX, pr.y - spY) <= 78) {
+              app.hero.combat.hitTargets.add('cave_brazier_spark');
+              pr.lit = true;
+              app.audio.play('brazier_relight', { pan: app.audioPanAt(pr.x) });
+              app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.18);
+              app.fx.shake = Math.max(app.fx.shake, 5.5);
+              app.spawnShockwave(pr.x, pr.y - 16, { maxR: 145, color: '#ffae48', inkColor: INK.CHAR, heavy: false, duration: 0.36 });
+              app.spawnInkFlicks(pr.x, pr.y - 18, app.hero.faceSign, 14, '#ffbe55', 1.05, 58);
+              for (const cen of caveEnemies) {
+                if (cen && cen.archetype === 'chiwei' && cen.inShadowStealth && Math.hypot(cen.x - pr.x, cen.y - pr.y) <= 175) {
+                  cen.inShadowStealth = false;
+                  cen.shadowTimer = 0;
+                  cen.hitFlash = 0.24;
+                  cen.posture = Math.min(cen.maxPosture, cen.posture + 32);
+                  cen.animState = 'staggered';
+                  cen.staggerTimer = Math.max(cen.staggerTimer || 0, 1.35);
+                  cen.combat.activeMove = null;
+                  cen.activeArc = null;
+                  app.handleEffect?.({ type: 'chiwei_revealed', x: cen.x, y: cen.y - 58 });
+                }
+              }
+              break;
             }
           }
         }
@@ -861,24 +1405,39 @@ export function installFrameLoop(app) {
         if (mercyTarget.archetype === 'yantuo') app.onYantuoDefeated({ spared: true, bossRig: mercyTarget });
         else if (mercyTarget.archetype === 'shen') app.onShenDefeated({ spared: true, bossRig: mercyTarget });
         else if (mercyTarget.archetype === 'chiwei') app.onChiweiDefeated({ spared: true, bossRig: mercyTarget });
+        else if (mercyTarget.archetype === 'liuqinglan') app.onLiuqinglanDefeated({ spared: true, bossRig: mercyTarget });
         else app.onBossDefeated({ spared: true });
       } else if (mercyTarget && !app.hero.combat.activeMove && app.pendingAttackPressed && app.ui.duelResult !== 'lose') {
         app.pendingAttackPressed = false;
         if ((mercyTarget.mercyLockTimer || 0) <= 0) {
           const cb0 = app.curBounds();
           const dirToE = mercyTarget.x >= app.hero.x ? 1 : -1;
-          app.hero.faceSign = dirToE;
-          app.hero.x = clamp(mercyTarget.x - dirToE * 74, cb0.x1, cb0.x2);
-          app.hero.y = mercyTarget.y;
+          const candX = clamp(mercyTarget.x - dirToE * 74, cb0.x1, cb0.x2);
+          const candY = mercyTarget.y;
+          const altX = clamp(mercyTarget.x + dirToE * 74, cb0.x1, cb0.x2);
+          if (!heightCache || canStepToPoint(app.hero.terrainZ || 0, candX, candY, { heightCache, facts: factsProxy }).ok) {
+            app.hero.x = candX; app.hero.y = candY; app.hero.faceSign = dirToE;
+          } else if (canStepToPoint(app.hero.terrainZ || 0, altX, candY, { heightCache, facts: factsProxy }).ok) {
+            app.hero.x = altX; app.hero.y = candY; app.hero.faceSign = -dirToE;
+          } else {
+            app.hero.faceSign = dirToE;
+          }
           startCombatAction(app.hero, 'execute_finisher', { onEffect: app.handleEffect });
         }
       } else if (staggeredTarget && !app.hero.combat.activeMove && app.pendingInteract && app.ui.duelResult !== 'lose') {
         app.pendingInteract = false;
         const cb0 = app.curBounds();
         const dirToE = staggeredTarget.x >= app.hero.x ? 1 : -1;
-        app.hero.faceSign = dirToE;
-        app.hero.x = clamp(staggeredTarget.x - dirToE * 74, cb0.x1, cb0.x2);
-        app.hero.y = staggeredTarget.y;
+        const candX = clamp(staggeredTarget.x - dirToE * 74, cb0.x1, cb0.x2);
+        const candY = staggeredTarget.y;
+        const altX = clamp(staggeredTarget.x + dirToE * 74, cb0.x1, cb0.x2);
+        if (!heightCache || canStepToPoint(app.hero.terrainZ || 0, candX, candY, { heightCache, facts: factsProxy }).ok) {
+          app.hero.x = candX; app.hero.y = candY; app.hero.faceSign = dirToE;
+        } else if (canStepToPoint(app.hero.terrainZ || 0, altX, candY, { heightCache, facts: factsProxy }).ok) {
+          app.hero.x = altX; app.hero.y = candY; app.hero.faceSign = -dirToE;
+        } else {
+          app.hero.faceSign = dirToE;
+        }
         startCombatAction(app.hero, 'execute_finisher', { onEffect: app.handleEffect });
       } else if (plungeTarget && canPromptFinisher && app.pendingInteract) {
         app.pendingInteract = false;
@@ -896,6 +1455,8 @@ export function installFrameLoop(app) {
           landZ = heightCache.sampleWalkableZ(landX, landY, factsProxy);
         }
         app.hero.crouching = false;
+        app.held.crouch = false;
+        app.gpCrouchToggled = false;
         app.hero.isStealthSlide = false;
         app.hero.faceSign = dirToE;
         app.hero.facing = Math.atan2(landY - app.hero.y, landX - app.hero.x);
@@ -920,10 +1481,19 @@ export function installFrameLoop(app) {
         const cb0 = app.curBounds();
         const dirToE = stealthTarget.x >= app.hero.x ? 1 : -1;
         app.hero.crouching = false;
-        app.hero.faceSign = dirToE;
-        app.hero.facing = dirToE >= 0 ? 0 : Math.PI;
-        app.hero.x = clamp(stealthTarget.x - dirToE * 62, cb0.x1, cb0.x2);
-        app.hero.y = stealthTarget.y;
+        app.held.crouch = false;
+        app.gpCrouchToggled = false;
+        const sCandX = clamp(stealthTarget.x - dirToE * 62, cb0.x1, cb0.x2);
+        const sCandY = stealthTarget.y;
+        const sAltX = clamp(stealthTarget.x + dirToE * 62, cb0.x1, cb0.x2);
+        if (!heightCache || canStepToPoint(app.hero.terrainZ || 0, sCandX, sCandY, { heightCache, facts: factsProxy }).ok) {
+          app.hero.x = sCandX; app.hero.y = sCandY; app.hero.faceSign = dirToE;
+        } else if (canStepToPoint(app.hero.terrainZ || 0, sAltX, sCandY, { heightCache, facts: factsProxy }).ok) {
+          app.hero.x = sAltX; app.hero.y = sCandY; app.hero.faceSign = -dirToE;
+        } else {
+          app.hero.faceSign = dirToE;
+        }
+        app.hero.facing = app.hero.faceSign >= 0 ? 0 : Math.PI;
         if (heightCache) {
           app.hero.terrainZ = heightCache.sampleWalkableZ(app.hero.x, app.hero.y, factsProxy);
           syncActorHeightMirrors(app.hero, CONTINUOUS_CLIFF_H);
@@ -932,11 +1502,35 @@ export function installFrameLoop(app) {
         app.hero.iframes = Math.max(app.hero.iframes, 0.46);
         app.audio.play('stealth_strike', { pan: app.audioPanAt(stealthTarget.x) });
         startCombatAction(app.hero, 'stealth_assassinate', { onEffect: app.handleEffect });
+      } else if (
+        app.pendingInteract && app.ui.duelResult !== 'lose' && !app.hero.combat.activeMove
+        && continent && continent.qinDemonBoss && continent.qinDemonBoss.boss.awake
+        && continent.qinDemonBoss.boss.animState === 'staggered'
+        && Math.hypot(app.hero.x - continent.qinDemonBoss.boss.x, app.hero.y - continent.qinDemonBoss.boss.y) <= 138
+      ) {
+        app.pendingInteract = false;
+        const qB = continent.qinDemonBoss.boss;
+        app.hero.faceSign = qB.x >= app.hero.x ? 1 : -1;
+        app.hero.facing = Math.atan2(qB.y - app.hero.y, qB.x - app.hero.x);
+        startCombatAction(app.hero, 'execute_finisher', { onEffect: app.handleEffect });
+        app.audio.play('execution', { pan: app.audioPanAt(qB.x) });
+        app.fx.hitstop = 0.12; app.fx.shake = 14; app.fx.impactFrame = 0.05;
+        app.spawnCutFlash(qB.x, qB.y - 38, app.hero.faceSign, { heavy: true, execution: true, color: '#78e4cc' });
+        app.applyQinDemonHit(82, 0, { aegisDmg: 0, isExecution: true });
       } else if (app.pendingInteract && app.ui.duelResult !== 'lose' && !app.hero.rappelRide && !app.hero.plungeLeap) {
         const inCombatNow = app.enemies.some((e) => e.animState !== 'dead' && e.alertState === 'combat');
         const rappelAct = continent ? findNearestRappelAction(app.hero, continent.rappelPosts, factsProxy) : null;
         const bladeScarSpot = continent ? continent.getNearestBladeScar(app.hero) : getNearestBladeScar(app.stage, app.hero);
         const travelerSpot = continent ? continent.getNearestTraveler(app.hero) : getNearestTravelerNpc(app.stage, app.hero, app.worldFacts);
+        const refugeeSpot = continent && continent.refugeeEvents
+          ? continent.refugeeEvents.getNearestInteractable(app.hero, app.worldFacts, 112)
+          : null;
+        const vistaSpot = !inCombatNow && continent && continent.scenicVistas
+          ? continent.scenicVistas.getNearestVista(app.hero, 112)
+          : null;
+        const sanctuarySpot = !inCombatNow && continent && continent.inkSanctuaries
+          ? continent.inkSanctuaries.getNearestInteractable(app.hero, 118)
+          : null;
         const yieldedBossSpot = !inCombatNow ? app.enemies.find((e) =>
           e.isBoss && (e.yielded || e.standDown) && e.animState !== 'dead'
           && Math.hypot(app.hero.x - e.x, (app.hero.y - e.y) * 1.35) <= 135,
@@ -945,15 +1539,72 @@ export function installFrameLoop(app) {
         const teaShedSpot = continent ? continent.getNearestTeaShed(app.hero) : null;
         const storySpot = continent ? continent.getNearestStorySpot(app.hero) : getNearestStorySpot(app.stage, app.hero);
         const campSpot = continent ? continent.getNearestCampfire(app.hero) : null;
+        const heroAttireForWf = app.hero.attireSpec || getHeroAttireSpec(app.hero.attireId);
+        const waterfallAct = !inCombatNow && continent && typeof continent.getNearestWaterfallAction === 'function'
+          ? continent.getNearestWaterfallAction(app.hero, heroAttireForWf)
+          : null;
+        const watchBeaconSpot = continent && typeof continent.getNearestWatchBeacon === 'function'
+          ? continent.getNearestWatchBeacon(app.hero, app.mapFog)
+          : null;
+        const attireShrineSpot = continent && typeof continent.getNearestAttireShrine === 'function'
+          ? continent.getNearestAttireShrine(app.hero, app.worldFacts)
+          : null;
         const rackSpot = !inCombatNow && continent ? continent.getNearestWeaponRack(app.hero) : null;
 
-        if (rappelAct) {
+        if (app.scenicRest && app.scenicRest.active) {
+          stopScenicRest();
+        } else if (rappelAct) {
           if (rappelAct.kind === 'locked_rappel') {
             app.showSaveToast(rappelAct.label, 2.8);
           } else {
             app.audio.play('dash');
             startRappelRide(app.hero, rappelAct.post, rappelAct.kind === 'rappel_down');
           }
+        } else if (waterfallAct && (waterfallAct.kind === 'waterfall_dive' || waterfallAct.kind === 'waterfall_ascend')) {
+          const wf = waterfallAct.passage;
+          const goingDown = waterfallAct.kind === 'waterfall_dive';
+          const fromZ = heightCache ? heightCache.sampleZ(app.hero.x, app.hero.y) : (goingDown ? 0 : -1.0);
+          const toX = goingDown ? wf.poolSafeX : wf.lipSafeX;
+          const toY = goingDown ? wf.poolSafeY : wf.lipSafeY;
+          const toZ = heightCache ? heightCache.sampleZ(toX, toY) : (goingDown ? -1.0 : 0.0);
+          app.hero.waterfallRide = {
+            passage: wf,
+            goingDown,
+            from: { x: app.hero.x, y: app.hero.y, z: fromZ },
+            to: { x: toX, y: toY, z: toZ },
+            t: 0,
+            dur: goingDown ? 1.35 : 1.48,
+          };
+          app.audio.play('oasis_spring');
+          app.audio.play('dash');
+          app.spawnShockwave(app.hero.x, app.hero.y - 12, { maxR: 118, color: '#68e2d0', heavy: true, duration: 0.44 });
+        } else if (watchBeaconSpot) {
+          if (app.mapFog) app.mapFog.lightBeacon(watchBeaconSpot.id);
+          if (watchBeaconSpot.factKey) app.worldFacts.set(watchBeaconSpot.factKey, true);
+          app.audio.play('parry_perfect');
+          app.audio.play('fire_ignite', { pan: app.audioPanAt(watchBeaconSpot.x) });
+          app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.22);
+          app.fx.shake = Math.max(app.fx.shake, 7.5);
+          app.spawnShockwave(watchBeaconSpot.x, watchBeaconSpot.y - 96, { maxR: 168, color: '#f2ca78', heavy: true, duration: 0.56 });
+          app.spawnEmberSparks?.(watchBeaconSpot.x, watchBeaconSpot.y - 104, 18, { speedScale: 1.1, upwardBias: 95, hot: true });
+          // 仅落极简 4 字朱印，绝不弹任何攻略或教学 Toast！
+          app.showAreaTitle('望 烽 开 图', '', 2.4, { seal: '望' });
+          app.persistWorldMemory?.();
+        } else if (attireShrineSpot) {
+          const sp = getHeroAttireSpec(attireShrineSpot.attireId);
+          app.worldFacts.set(attireShrineSpot.factKey, true);
+          if (app.heroBuild) {
+            app.heroBuild.unlockAttire(sp.id, { autoEquip: true });
+            app.heroBuild.applyStatsToHero(app.hero);
+          }
+          app.audio.play('parry_perfect');
+          app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.24);
+          const swCol = attireShrineSpot.theme === 'frost' ? '#9ce8ff' : '#5bd2ba';
+          app.spawnShockwave(attireShrineSpot.x, attireShrineSpot.y - 28, { maxR: 112, color: swCol, heavy: true, duration: 0.42 });
+          app.spawnHealWisps(app.hero.x, app.hero.y - 36, 16);
+          // 仅落极简 4 字朱印，绝不弹任何攻略或说教式文字提示！
+          app.showAreaTitle(sp.titleSpaced, '', 2.3, { seal: sp.seal });
+          app.persistWorldMemory?.();
         } else if (bladeScarSpot) {
           const scar = BLADE_SCARS[bladeScarSpot.scarId || bladeScarSpot.id];
           if (scar) {
@@ -976,6 +1627,20 @@ export function installFrameLoop(app) {
             }
             app.showLore({ kind: 'blade_scar', ref: bladeScarSpot, x: bladeScarSpot.x, y: bladeScarSpot.y, title: scar.title, lines: scar.lines });
           }
+        } else if (refugeeSpot) {
+          refugeeSpot.helped = true;
+          app.worldFacts.set(refugeeSpot.factKey, true);
+          refugeeSpot.murmur = { text: refugeeSpot.thanksLine, life: 4.4, maxLife: 4.4 };
+          const rw = refugeeSpot.reward || {};
+          if (rw.material && app.heroBuild) app.heroBuild.addMaterial(rw.material, rw.qty || 1);
+          if (rw.darts) refillHeroThrowables(app.hero, { full: false, darts: rw.darts, smokes: 0 });
+          if (rw.gourd) app.hero.gourds = Math.min(app.hero.maxGourds || 3, (app.hero.gourds || 0) + rw.gourd);
+          app.audio.play('shrine_solve');
+          app.spawnShockwave(refugeeSpot.x, refugeeSpot.y - 18, {
+            maxR: 92, color: '#f2cc7c', heavy: false, duration: 0.36,
+          });
+          app.showSaveToast(`已施援手「${refugeeSpot.title}」· 获 ${rw.text || '谢礼'}`, 3.2);
+          app.persistWorldMemory?.();
         } else if (travelerSpot) {
           const dlg = resolveTravelerDialogue(travelerSpot.travelerId || travelerSpot.id, app.worldFacts, app.hero);
           if (dlg) {
@@ -1012,6 +1677,101 @@ export function installFrameLoop(app) {
           }
           if (app.activeLore && app.activeLore.title === storySpot.title) app.hideLore();
           else app.showLore(storySpot);
+        } else if (sanctuarySpot) {
+          if (sanctuarySpot.kind === 'oasis_spring' || sanctuarySpot.id === 'sanctuary_crescent_oasis') {
+            const nowSec = performance.now() * 0.001;
+            app.audio.play('oasis_spring');
+            app.hero.hp = Math.min(app.hero.maxHp, app.hero.hp + 45);
+            app.hero.posture = 0;
+            app.fx.healVignette = Math.max(app.fx.healVignette, 0.52);
+            app.spawnHealWisps(app.hero.x, app.hero.y - 28, 16);
+            app.spawnShockwave(sanctuarySpot.interactX, sanctuarySpot.interactY - 12, { maxR: 112, color: '#78d8c4', heavy: false, squashY: 0.46, duration: 0.42 });
+            const oRef = continent.inkSanctuaries.oasis;
+            if (!oRef.lastDrinkT || nowSec - oRef.lastDrinkT >= 45) {
+              oRef.lastDrinkT = nowSec;
+              app.hero.gourds = Math.min(app.hero.maxGourds || 3, (app.hero.gourds || 0) + 1);
+              app.showSaveToast('掬饮月牙清泉 · 气血 +45 · 酒葫芦 +1', 2.8);
+            } else {
+              app.showSaveToast('掬饮月牙清泉 · 涤尘稳架，气血微复', 2.4);
+            }
+          } else if (sanctuarySpot.kind === 'oasis_fish' && sanctuarySpot.fishRef) {
+            const f = sanctuarySpot.fishRef;
+            f.caughtCooldown = 28;
+            f.jumpZ = 1.0;
+            f.jumpVz = 148;
+            f.fleeTimer = 2.0;
+            app.audio.play('oasis_spring');
+            app.hero.hp = Math.min(app.hero.maxHp, app.hero.hp + 35);
+            app.hero.stamina = app.hero.maxStamina || 100;
+            app.hero.oasisLightStepTimer = 45;
+            app.fx.healVignette = Math.max(app.fx.healVignette, 0.45);
+            app.spawnShockwave(f.x, f.y, { maxR: 96, color: '#f4c872', heavy: false, squashY: 0.46, duration: 0.40 });
+            app.spawnHealWisps(app.hero.x, app.hero.y - 26, 12);
+            app.worldFacts.set('oasis_fish_caught', true);
+            app.showSaveToast('抄水戏锦鲤 · 气血 +35 · 得「碧泉轻身」45秒！', 3.0);
+          } else if (sanctuarySpot.kind === 'oasis_lotus' && sanctuarySpot.lotusRef) {
+            const nowSec = performance.now() * 0.001;
+            sanctuarySpot.lotusRef.pickedUntil = nowSec + 60;
+            app.audio.play('oasis_spring');
+            app.hero.gourds = Math.min(app.hero.maxGourds || 3, (app.hero.gourds || 0) + 1);
+            app.hero.posture = 0;
+            app.hero.hp = Math.min(app.hero.maxHp, app.hero.hp + 25);
+            app.spawnShockwave(sanctuarySpot.interactX, sanctuarySpot.interactY, { maxR: 88, color: '#f8d8d0', heavy: false, squashY: 0.46, duration: 0.38 });
+            app.showSaveToast('采得月牙白莲 · 酒葫芦 +1 · 架势清零', 2.8);
+          } else if (sanctuarySpot.kind === 'oasis_pier') {
+            app.audio.play('oasis_spring');
+            startScenicRest({
+              id: sanctuarySpot.id,
+              name: '大漠月牙绿洲 · 临水观鱼',
+              x: sanctuarySpot.interactX,
+              y: sanctuarySpot.interactY,
+              lookDirX: 0.08,
+              lookDirY: 0.96,
+              verse: sanctuarySpot.verse,
+            });
+          } else {
+            const qBoss = continent.qinDemonBoss ? continent.qinDemonBoss.boss : null;
+            const alreadyWon = Boolean((qBoss && qBoss.defeated) || app.worldFacts.has('boss_qinmo_defeated'));
+            app.openMemoryModal({
+              title: '高山流水 · 竹海听琴台',
+              desc: alreadyWon
+                ? '琴魔素商已收弦相敬，竹海清风徐来。\n可再邀素商对琴切磋，亦可独抚七弦古琴小憩观景。'
+                : '白衣琴魔素商盘坐水榭案前，七弦微鸣。\n她以护体琴罡御敌——完美弹反水墨音刃可将其原路弹回破罡！',
+              selectedIdx: 0,
+              options: [
+                {
+                  label: alreadyWon ? '再邀「琴魔 · 素商」对琴切磋' : '试琴问道 · 挑战「琴魔 · 素商」',
+                  action: () => {
+                    app.closeMemoryModal();
+                    app.startQinDemonDuel({ rematch: alreadyWon });
+                  },
+                },
+                {
+                  label: '抚七弦古琴 · 听水入画小憩',
+                  action: () => {
+                    app.closeMemoryModal();
+                    app.audio.play('guqin_chord');
+                    continent.inkSanctuaries.triggerQinRipple(sanctuarySpot.interactX, sanctuarySpot.interactY);
+                    app.hero.hp = Math.min(app.hero.maxHp, app.hero.hp + 30);
+                    app.hero.posture = 0;
+                    startScenicRest({
+                      id: 'scenic_bamboo_qin',
+                      name: '高山流水 · 竹海听琴台',
+                      x: sanctuarySpot.interactX,
+                      y: sanctuarySpot.interactY,
+                      lookDirX: -0.78,
+                      lookDirY: -0.62,
+                      verse: sanctuarySpot.verse,
+                    });
+                  },
+                },
+                { label: '暂且离去', action: () => app.closeMemoryModal() },
+              ],
+              onCancel: () => app.closeMemoryModal(),
+            });
+          }
+        } else if (vistaSpot) {
+          startScenicRest(vistaSpot);
         } else if (campSpot) {
           if (inCombatNow) {
             app.showSaveToast('激战未止，脱战后方可歇脚存记', 2.2);
@@ -1041,7 +1801,8 @@ export function installFrameLoop(app) {
           if (rackSpot._lastLootT && nowSec - rackSpot._lastLootT < 45) {
             app.showSaveToast('这具兵架方才已搜刮过，待会儿再来或回营火补给', 2.2);
           } else {
-            const added = refillHeroThrowables(app.hero, { full: false, darts: 3, smokes: 1 });
+            const dblRack = Boolean(app.heroBuild && app.heroBuild.state && app.heroBuild.state.rackDoubleRefill);
+        const added = refillHeroThrowables(app.hero, { full: false, darts: dblRack ? 6 : 3, smokes: dblRack ? 2 : 1 });
             if (added.addedDarts > 0 || added.addedSmokes > 0) {
               rackSpot._lastLootT = nowSec;
               app.audio.play('relic_read');
@@ -1057,14 +1818,192 @@ export function installFrameLoop(app) {
       }
 
       const rb = app.curBounds();
+      const lockPool = (continent && continent.qinDemonBoss && continent.qinDemonBoss.boss.awake)
+        ? [...app.enemies, continent.qinDemonBoss.boss]
+        : app.enemies;
+      processLockOnInputs(lockPool);
       if (app.heroBuild) app.heroBuild.tickBuffs(dt, app.hero);
+      const curWeatherState = continent && continent.weather ? continent.weather.getState() : null;
+      if (continent && continent.weather) {
+        continent.weather.update(dt, {
+          hero: app.hero,
+          enemies: app.enemies,
+          props: continent.props,
+          camX: app.camX,
+          camY: app.camY,
+          viewW: app.viewW,
+          viewH: app.viewH,
+          zoom: app.ui.zoom || 1,
+          inCave: false,
+          paused: Boolean(app.ui.paused || app.modalState || app.worldState.mapOpen),
+          onThunderAudio: (kind, opts = {}) => {
+            const pan = Number.isFinite(opts.x) ? app.audioPanAt(opts.x) : (opts.pan || 0);
+            app.audio.play(kind, { pan });
+            if (kind === 'thunder_crack') {
+              app.fx.shake = Math.max(app.fx.shake, 8.5);
+            }
+          },
+          onLightningStrike: (st) => {
+            app.spawnShockwave(st.x, st.y - 16, { maxR: 138, color: '#cfe4ff', inkColor: INK.CHAR, heavy: true, squashY: 0.48, duration: 0.42 });
+            app.spawnInkFlicks(st.x, st.y - 24, 1, 18, '#cfe4ff', 1.25, 95);
+            if (continent.decals) {
+              continent.decals.addBattleDecal('scorch', st.x, st.y, { radius: 52, maxLife: 26 });
+            }
+            // 1) 劈碎高处完整石柱并震晕邻近敌兵
+            if (st.targetProp && st.targetProp.type === 'pillar' && (st.targetProp.hp == null || st.targetProp.hp > 0)) {
+              st.targetProp.hp = 0;
+              app.audio.play('pillar_collapse', { pan: app.audioPanAt(st.x) });
+            }
+            // 2) 金属引雷破盾 + 范围雷击麻痹！
+            let shatteredShield = false;
+            for (const en of app.enemies) {
+              if (!en || en.hiddenMigrated || en.animState === 'dead' || en.standDown || en.yielded || en.animState === 'mercy_kneel') continue;
+              const d = Math.hypot(en.x - st.x, (en.y - st.y) * 1.25);
+              if (d <= 120) {
+                if (en.archetype === 'shieldman' && en.shieldIntact) {
+                  en.shieldIntact = false;
+                  shatteredShield = true;
+                  app.audio.play('shield_shatter', { pan: app.audioPanAt(en.x) });
+                } else if (en.archetype === 'monolith' && en.steleIntact) {
+                  en.steleIntact = false;
+                  shatteredShield = true;
+                  app.audio.play('stele_shatter', { pan: app.audioPanAt(en.x) });
+                } else if (en.archetype === 'yantuo' && en.shieldIntact) {
+                  en.shieldIntact = false;
+                  shatteredShield = true;
+                  app.audio.play('shield_shatter', { pan: app.audioPanAt(en.x) });
+                }
+                en.stunTimer = Math.max(en.stunTimer || 0, en.isBoss ? 1.3 : 2.2);
+                en.lightningRodTimer = 0;
+                applyHitToEnemy(en, { x: st.x, y: st.y, facing: 0, faceSign: 1, combat: {}, inscriptions: {} }, {
+                  dmg: en.isBoss ? 34 : 48,
+                  postureDmg: 76,
+                  heavy: true,
+                  guardBreak: true,
+                }, {
+                  onEffect: app.handleEffect,
+                  mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen',
+                });
+              }
+            }
+            if (shatteredShield) {
+              app.showSaveToast('天雷引铁！玄铁重盾/石碑应声崩裂', 2.6);
+            }
+            // 3) 落雷引燃邻近油坛/油池
+            for (const pr of app.stage.props || []) {
+              if (pr.type === 'oil_jar' && pr.intact && Math.hypot(pr.x - st.x, pr.y - st.y) <= 105) {
+                pr.intact = false;
+                igniteFireAt(app.stage, pr.x, pr.y, 96, app.enemies, { onEffect: app.handleEffect, onHazardHit: app.applyHazardHit });
+              }
+            }
+          },
+        });
+      }
+      if (continent && typeof continent.updateHazards === 'function') {
+        continent.updateHazards(dt, {
+          hero: app.hero,
+          enemies: app.enemies,
+          stage: app.stage,
+        });
+      }
       const terrainPhysics = continent
-        ? continent.getTerrainPhysicsAt(app.hero.x, app.hero.y)
+        ? continent.getTerrainPhysicsAt(app.hero.x, app.hero.y, {
+            inCoverShadow: Boolean(app.hero.inCoverShadow),
+            litCampfires: app.worldState.litCampfires,
+          })
         : getTerrainPhysicsAt(app.stage, app.hero.x, app.hero.y, getActorTerrainZ(app.hero));
+      app.hero.inDarkZone = Boolean(terrainPhysics && terrainPhysics.inDarkZone);
+      app.lastTerrainPhysics = terrainPhysics;
+      // 暖火驱寒光环：雨雪天靠近已亮营火或火盆时加速稳架回气
+      if (terrainPhysics && terrainPhysics.nearWarmth && app.hero.hp > 0 && app.ui.duelResult !== 'lose') {
+        app.hero.posture = Math.max(0, (app.hero.posture || 0) - 18 * dt);
+        app.hero.stamina = Math.min(app.hero.maxStamina || 100, (app.hero.stamina || 0) + 14 * dt);
+      }
       const moveXIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.right ? 1 : 0) - (app.held.left ? 1 : 0)) + (gp.connected ? gp.moveX : 0), -1, 1);
       const moveYIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.down ? 1 : 0) - (app.held.up ? 1 : 0)) + (gp.connected ? gp.moveY : 0), -1, 1);
+      // 静坐入画：任意移动、闪避、出招或受惊进入战斗立刻平滑起身恢复操控
+      if (app.scenicRest) {
+        if (app.scenicRest.active) {
+          const wantsWake = Math.hypot(moveXIn, moveYIn) > 0.15
+            || app.pendingDash || app.pendingAttackPressed || app.pendingGuardPressed
+            || app.held.shift || app.modalState || app.worldState.mapOpen
+            || app.enemies.some((e) => e && !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat' && Math.hypot(e.x - app.hero.x, e.y - app.hero.y) < 420);
+          if (wantsWake) {
+            stopScenicRest();
+          } else {
+            app.scenicRest.elapsed += dt;
+            app.scenicRest.blend = lerp(app.scenicRest.blend, 1, Math.min(1, dt * 2.6));
+            if (app.hero && app.hero.hp > 0) {
+              app.hero.hp = Math.min(app.hero.maxHp, app.hero.hp + 6 * dt);
+              app.hero.posture = Math.max(0, (app.hero.posture || 0) - 24 * dt);
+            }
+          }
+        } else if (app.scenicRest.blend > 0.001) {
+          app.scenicRest.blend = lerp(app.scenicRest.blend, 0, Math.min(1, dt * 4.5));
+          if (app.scenicRest.blend < 0.01) app.scenicRest.blend = 0;
+        }
+      }
 
-      if (app.hero.rappelRide && heightCache) {
+      if (app.hero.waterfallRide && heightCache) {
+        const wr = app.hero.waterfallRide;
+        wr.t += dt / wr.dur;
+        const u = clamp(wr.t, 0, 1);
+        const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        const archAir = Math.sin(u * Math.PI) * (wr.goingDown ? 64 : 88);
+        const curX = lerp(wr.from.x, wr.to.x, ease);
+        const curY = lerp(wr.from.y, wr.to.y, ease);
+        const curZ = lerp(wr.from.z, wr.to.z, ease);
+        app.hero.x = curX;
+        app.hero.y = curY;
+        app.hero.vx = 0;
+        app.hero.vy = 0;
+        app.hero.facing = wr.goingDown ? Math.PI * 0.5 : -Math.PI * 0.5;
+        app.hero.depthFacing = wr.goingDown ? 1 : -1;
+        app.hero.terrainZ = curZ;
+        app.hero.airZ = archAir;
+        syncActorHeightMirrors(app.hero, CONTINUOUS_CLIFF_H);
+        app.hero.elevVisual = app.hero.z;
+
+        // 蛟龙戏水青碧飞沫尾迹（纯视觉物理表现，零文字提示！）
+        app._wfFoamCd = (app._wfFoamCd || 0) - dt;
+        if (app._wfFoamCd <= 0) {
+          app._wfFoamCd = 0.05;
+          const hSy = app.hero.y - app.hero.elevVisual;
+          for (let k = 0; k < 3; k++) {
+            const maxL = 0.35 + Math.random() * 0.25;
+            app.fx.healWisps.push({
+              x: app.hero.x + (Math.random() - 0.5) * 34,
+              y: hSy - 10 + (Math.random() - 0.5) * 20,
+              vx: (Math.random() - 0.5) * 48,
+              vy: wr.goingDown ? -(32 + Math.random() * 48) : (26 + Math.random() * 44),
+              r: 3.0 + Math.random() * 2.8,
+              color: k === 0 ? '#eefaff' : '#6ae0cc',
+              life: maxL,
+              maxLife: maxL,
+            });
+          }
+          if (app.fx.healWisps.length > 64) app.fx.healWisps.splice(0, app.fx.healWisps.length - 64);
+        }
+
+        if (u >= 1) {
+          const landZ = heightCache.sampleZ(wr.to.x, wr.to.y);
+          app.hero.x = wr.to.x;
+          app.hero.y = wr.to.y;
+          initActorHeight(app.hero, landZ, 0, CONTINUOUS_CLIFF_H);
+          app.hero.lastSafeX = wr.to.x;
+          app.hero.lastSafeY = wr.to.y;
+          app.hero.waterfallRide = null;
+          app.hero._waterfallTraversals = (app.hero._waterfallTraversals || 0) + 1;
+          app.audio.play('oasis_spring');
+          app.fx.shake = Math.max(app.fx.shake, 7.0);
+          app.spawnShockwave(app.hero.x, app.hero.y - 8, { maxR: 135, color: '#78e6d6', heavy: true, duration: 0.48 });
+          if (wr.goingDown) {
+            app.showAreaTitle(wr.passage.destRegionName, wr.passage.destSubTitle, 2.8);
+          } else {
+            app.showAreaTitle(wr.passage.returnRegionName, wr.passage.returnSubTitle, 2.4);
+          }
+        }
+      } else if (app.hero.rappelRide && heightCache) {
         const rideRef = app.hero.rappelRide;
         const dxR = rideRef.to.x - rideRef.from.x;
         const dyR = rideRef.to.y - rideRef.from.y;
@@ -1174,8 +2113,8 @@ export function installFrameLoop(app) {
           app.audio.play('ground_slam', { pan: app.audioPanAt(pl.toX) });
           app.fx.shake = Math.max(app.fx.shake, 16);
           app.fx.hitstop = Math.max(app.fx.hitstop, 0.11);
-          app.spawnShockwave(pl.toX, pl.toY - pl.toZ * CLIFF_H - 12, { maxR: 150, color: '#f0b84a', inkColor: INK.CHAR, heavy: true, squashY: 0.46, duration: 0.42 });
-          app.fx.cracks.push({ x: pl.toX, y: pl.toY - pl.toZ * CLIFF_H, faceSign: app.hero.faceSign, scale: 1.15, life: 2.2, angle: app.hero.facing });
+          app.spawnShockwave(pl.toX, pl.toY - 12, { maxR: 150, color: '#f0b84a', inkColor: INK.CHAR, heavy: true, squashY: 0.46, duration: 0.42 });
+          app.fx.cracks.push({ x: pl.toX, y: pl.toY - pl.toZ * CLIFF_H, faceSign: app.hero.faceSign, scale: 1.15, life: 2.2, maxLife: 2.2, angle: app.hero.facing });
         }
 
         if (u >= 1) {
@@ -1189,6 +2128,10 @@ export function installFrameLoop(app) {
           app.hero.elevVisual = app.hero.z;
         }
       } else {
+        if (app.pendingShadowBlink) {
+          app.pendingShadowBlink = false;
+          app.tryHeroShadowBlink?.(moveXIn, moveYIn);
+        }
         const preHeroX = app.hero.x;
         const preHeroY = app.hero.y;
         updateSwordsmanRig(app.hero, dt, {
@@ -1207,7 +2150,12 @@ export function installFrameLoop(app) {
           windStrength: app.stage.windGust,
           bounds: rb,
           terrainPhysics,
-          combatTargets: app.enemies,
+          combatTargets: (() => {
+            const it = app.getIaidoTrialAimTarget?.();
+            return it ? [...app.enemies, it] : app.enemies;
+          })(),
+          lockedTarget: app.lockedTarget,
+          inCombatNow: app.enemies.some((e) => e && !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat' && Math.hypot(e.x - app.hero.x, e.y - app.hero.y) < 540),
           onEffect: app.handleEffect,
         });
         // 零空气墙 12px 子步连续高度场移动：四面真悬崖自然拦截，东崖吊桥/盘山斜坡流畅通行！
@@ -1216,10 +2164,12 @@ export function installFrameLoop(app) {
           const reqDy = app.hero.y - preHeroY;
           app.hero.x = preHeroX;
           app.hero.y = preHeroY;
+          const heroCanWaterWalk = Boolean(app.hero.attireSpec && app.hero.attireSpec.noWaterDrag);
           const moveRes = moveActorOnHeightfield(app.hero, reqDx, reqDy, {
             heightCache,
             facts: factsProxy,
             isDashing: app.hero.dashTimer > 0,
+            canWaterWalk: heroCanWaterWalk,
           });
           if (continent && typeof continent.resolvePropCollisions === 'function') {
             const propPush = continent.resolvePropCollisions(app.hero, { pad: 12 });
@@ -1246,7 +2196,7 @@ export function installFrameLoop(app) {
               app.showSaveToast(moveRes.blockedByGate.blockedToast || '关门紧闭，暂无法通行', 2.8);
             }
           }
-          heightCache.prefetchAhead(app.hero.x, app.hero.y, app.hero.vx, app.hero.vy);
+          // 流式预热已统一交由 visualChunkCache 的分帧预算与方向前瞻调度，避免物理帧内同步阻塞构片
         }
       }
 
@@ -1301,6 +2251,7 @@ export function installFrameLoop(app) {
           stage: app.stage,
           allies: nearbyEnemies,
           isPrimaryMelee: isPrimary,
+          weatherState: curWeatherState,
           onEffect: heroDeadNow ? null : app.handleEffect,
         });
         if (!wasAttacking && en.animState === 'attack' && !isFreeAttacker) {
@@ -1312,30 +2263,32 @@ export function installFrameLoop(app) {
           const eDy = en.y - preEnY;
           en.x = preEnX;
           en.y = preEnY;
-          moveActorOnHeightfield(en, eDx, eDy, { heightCache, facts: factsProxy, isDashing: false });
-          if (continent && typeof continent.resolvePropCollisions === 'function') {
-            const ep = continent.resolvePropCollisions(en, { pad: 14 });
-            if (ep.pushed) {
-              moveActorOnHeightfield(en, ep.dx, ep.dy, { heightCache, facts: factsProxy, isDashing: false });
-              // 大世界敌兵高速冲锋撞上完整石柱 -> 石柱崩塌且敌兵破势眩晕！
-              if (
-                ep.hitProp && ep.hitProp.type === 'pillar' && (ep.hitProp.hp == null || ep.hitProp.hp > 0)
-                && en.animState === 'attack' && en.combat && en.combat.activeMove
-                && ((en.combat.activeMove.lunge || 0) >= 120 || Math.hypot(en.vx || 0, en.vy || 0) >= 165)
-              ) {
-                ep.hitProp.hp = 0;
-                en.combat.activeMove = null;
-                en.activeArc = null;
-                en.posture = en.maxPosture;
-                en.animState = 'staggered';
-                en.staggerTimer = 2.8;
-                en.murmur = { text: '呃……撞柱上了！', life: 2.2, maxLife: 2.2 };
-                app.audio.play('pillar_collapse', { pan: app.audioPanAt(en.x) });
-                app.audio.play('posture_break', { pan: app.audioPanAt(en.x) });
-                app.fx.shake = Math.max(app.fx.shake, 11);
-                app.spawnShockwave(en.x, en.y - 48, { maxR: 96, color: '#ff5242', heavy: true, duration: 0.34 });
-              }
-            }
+          const isChargeAttack = Boolean(en.animState === 'attack' && en.combat && en.combat.activeMove);
+          const navRes = moveEnemySmartOnContinent(en, eDx, eDy, dt, {
+            heightCache,
+            facts: factsProxy,
+            resolvePropCollisions: continent && typeof continent.resolvePropCollisions === 'function' ? continent.resolvePropCollisions : null,
+            isPointInsideCoverObstacle: continent && typeof continent.isPointInsideCoverObstacle === 'function' ? continent.isPointInsideCoverObstacle : null,
+            allowDetour: !isChargeAttack,
+            pad: 14,
+          });
+          // 大世界敌兵高速冲锋撞上完整石柱 -> 石柱崩塌且敌兵破势眩晕！
+          if (
+            navRes.hitProp && navRes.hitProp.type === 'pillar' && (navRes.hitProp.hp == null || navRes.hitProp.hp > 0)
+            && isChargeAttack
+            && ((en.combat.activeMove.lunge || 0) >= 120 || Math.hypot(en.vx || 0, en.vy || 0) >= 165)
+          ) {
+            navRes.hitProp.hp = 0;
+            en.combat.activeMove = null;
+            en.activeArc = null;
+            en.posture = en.maxPosture;
+            en.animState = 'staggered';
+            en.staggerTimer = 2.8;
+            en.murmur = { text: '呃……撞柱上了！', life: 2.2, maxLife: 2.2 };
+            app.audio.play('pillar_collapse', { pan: app.audioPanAt(en.x) });
+            app.audio.play('posture_break', { pan: app.audioPanAt(en.x) });
+            app.fx.shake = Math.max(app.fx.shake, 11);
+            app.spawnShockwave(en.x, en.y - 48, { maxR: 96, color: '#ff5242', heavy: true, duration: 0.34 });
           }
           syncActorHeightMirrors(en, CONTINUOUS_CLIFF_H);
           en.elevVisual = en.z;
@@ -1357,7 +2310,7 @@ export function installFrameLoop(app) {
         const keepAlive = Boolean(
           !app.worldState.activeCave && app.hero.hp > 0 && app.boss
           && app.boss.animState !== 'dead' && app.boss.animState !== 'mercy_kneel' && !app.boss.standDown
-          && ((app.boss.archetype === 'shen' && app.boss.phase2) || (app.boss.archetype === 'xiewujiu' && app.boss.phase3)),
+          && ((app.boss.archetype === 'shen' && app.boss.awake) || (app.boss.archetype === 'xiewujiu' && app.boss.phase3)),
         );
         if (keepAlive) {
           dom.dissolving = false;
@@ -1378,6 +2331,292 @@ export function installFrameLoop(app) {
         }
       }
 
+
+      // 严拓二境「弃盾焚营 · 末日焦土火海」核心博弈步进：
+      // 1) 以严拓为圆心的随身焦土火海 (R = 265px)
+      // 2) 主角身处火海持续灼烧，越靠近严拓中心伤害越高（外圈 2 / 中圈 4 / 核心 6 点 / 0.80s，无受创硬直不打断拼刀！）
+      // 3) 严拓身处火海缓慢回血（+5.5 HP/s，失衡或中霜风寒气时暂停回血，逼玩家积极拆招破势！）
+      // 4) 血量 <= 30% 时火海裂口召唤「焦焰火卒」（最多同场 2 名，低血脆韧，斩杀可反震严拓架势！）
+      {
+        const ytBoss = app.enemies.find((e) => e && e.archetype === 'yantuo' && !e.hiddenMigrated);
+        const scorchKeepAlive = Boolean(
+          !app.worldState.activeCave && ytBoss && ytBoss.awake && ytBoss.phase2
+          && ytBoss.animState !== 'dead' && ytBoss.animState !== 'mercy_kneel'
+          && !ytBoss.standDown && !ytBoss.yielded && app.hero.hp > 0,
+        );
+        if (ytBoss) {
+          if (scorchKeepAlive) {
+            ytBoss.scorchedAuraProgress = Math.min(1, (ytBoss.scorchedAuraProgress || 0) + dt / 0.85);
+            ytBoss.burnTimer = 0; // 身处自身末日火海时免疫灼烧扣血，保证火海回血稳定生效！
+            const auraR = 295;
+            const dHero = Math.hypot(app.hero.x - ytBoss.x, (app.hero.y - ytBoss.y) / 0.66);
+            const heroAttire = app.hero.attireSpec || getHeroAttireSpec(app.hero.attireId);
+            const frostArmorActive = Boolean(heroAttire && heroAttire.suppressesYantuoRegen);
+            // 冰火化学联动（零文字提示）：身着「冰晶霜甲」踏入火海近距贴身时，寒霜水汽自然压制严拓回血并腾起白雾！
+            if (frostArmorActive && ytBoss.scorchedAuraProgress > 0.35 && dHero <= 215) {
+              ytBoss.scorchChillTimer = Math.max(ytBoss.scorchChillTimer || 0, 0.85);
+            }
+            const rainDamp = Boolean(curWeatherState && (curWeatherState.rainIntensity || 0) >= 0.45);
+            const chilled = Boolean((ytBoss.scorchChillTimer || 0) > 0 || rainDamp);
+
+            // A) 严拓火海缓慢回血（非失衡、非霜寒/冰晶霜甲压制、不超过二境 56% 气血上限）
+            if (ytBoss.scorchedAuraProgress > 0.45 && ytBoss.animState !== 'staggered' && !chilled) {
+              const p2Cap = Math.round(ytBoss.maxHp * 0.56);
+              if (ytBoss.hp > 1 && ytBoss.hp < p2Cap) {
+                ytBoss.hp = Math.min(p2Cap, ytBoss.hp + 5.5 * dt);
+                ytBoss.scorchRegenFxTimer = (ytBoss.scorchRegenFxTimer || 0) - dt;
+                if (ytBoss.scorchRegenFxTimer <= 0) {
+                  ytBoss.scorchRegenFxTimer = 0.72;
+                  app.spawnEmberSparks?.(ytBoss.x, ytBoss.y - 42, 4, { speedScale: 0.48, upwardBias: 58, hot: true });
+                }
+              }
+            }
+
+            // B) 主角火海距离递增灼烧（外圈 2 / 中圈 4 / 贴身核心 6 点每 0.80s；身着冰晶霜甲灼烧减免 55% 并滋滋升起淡白寒霜水汽！）
+            if (ytBoss.scorchedAuraProgress > 0.40 && dHero <= auraR && app.hero.animState !== 'dash') {
+              if (frostArmorActive) {
+                app._frostSteamCd = (app._frostSteamCd || 0) - dt;
+                if (app._frostSteamCd <= 0) {
+                  app._frostSteamCd = 0.24;
+                  const hSy = app.hero.y - (app.hero.elevVisual || 0);
+                  for (let sk = 0; sk < 3; sk++) {
+                    const maxL = 0.42 + Math.random() * 0.28;
+                    app.fx.healWisps.push({
+                      x: app.hero.x + (Math.random() - 0.5) * 30,
+                      y: hSy - 6 - Math.random() * 16,
+                      vx: (Math.random() - 0.5) * 26,
+                      vy: -(48 + Math.random() * 54),
+                      r: 2.6 + Math.random() * 2.4,
+                      color: sk === 0 ? '#eefaff' : '#bceeff',
+                      life: maxL,
+                      maxLife: maxL,
+                    });
+                  }
+                  if (app.fx.healWisps.length > 64) app.fx.healWisps.splice(0, app.fx.healWisps.length - 64);
+                }
+              }
+              ytBoss.scorchTickTimer = (ytBoss.scorchTickTimer || 0) + dt;
+              if (ytBoss.scorchTickTimer >= 0.80) {
+                ytBoss.scorchTickTimer = 0;
+                const closeness = clamp(1 - dHero / auraR, 0, 1);
+                let tickDmg = closeness >= 0.64 ? 6 : (closeness >= 0.34 ? 4 : 2);
+                const fireMult = heroAttire ? (heroAttire.fireSeaDmgMult ?? 1.0) : 1.0;
+                if (fireMult < 1.0) {
+                  tickDmg = Math.max(1, Math.round(tickDmg * fireMult));
+                } else if (chilled) {
+                  tickDmg = Math.max(1, Math.round(tickDmg * 0.55));
+                }
+                app.hero.hp = Math.max(0, app.hero.hp - tickDmg);
+                app.fx.hurtVignette = Math.max(app.fx.hurtVignette || 0, (0.14 + closeness * 0.18) * fireMult);
+                if (!frostArmorActive) {
+                  app.spawnEmberSparks?.(app.hero.x, app.hero.y - 20, 4 + Math.round(closeness * 3), { speedScale: 0.58, upwardBias: 52 });
+                }
+                ytBoss._scorchHeroTicks = (ytBoss._scorchHeroTicks || 0) + 1;
+                ytBoss._scorchLastDmg = tickDmg;
+                ytBoss._scorchFrostSuppressed = frostArmorActive;
+                if (app.hero.hp <= 0) {
+                  app.onHeroDefeated(ytBoss.x >= app.hero.x ? -1 : 1);
+                }
+              }
+            } else {
+              ytBoss.scorchTickTimer = Math.max(0, (ytBoss.scorchTickTimer || 0) - dt * 0.6);
+            }
+
+
+            // B-2) 敌我同焚 · 焦土献祭：火海对严拓己方普通小兵造成极高灼烧（28 点 / 0.42s），烧死的小兵化作炽焰魂火反哺严拓回血 (+52 HP)！
+            if (ytBoss.scorchedAuraProgress > 0.35) {
+              const sacCap = Math.round(ytBoss.maxHp * 0.68);
+              for (let ei = 0; ei < app.enemies.length; ei++) {
+                const ally = app.enemies[ei];
+                if (!ally || ally === ytBoss || ally.isBoss || ally.isFlameSkull || ally.animState === 'dead' || ally.hiddenMigrated) continue;
+                const dAlly = Math.hypot(ally.x - ytBoss.x, (ally.y - ytBoss.y) / 0.66);
+                if (dAlly <= auraR) {
+                  ally._ytScorchTick = (ally._ytScorchTick || 0) + dt;
+                  if (ally._ytScorchTick >= 0.42) {
+                    ally._ytScorchTick = 0;
+                    const allyDmg = chilled ? 16 : 28;
+                    ally.hp = Math.max(0, ally.hp - allyDmg);
+                    ally.burnTimer = Math.max(ally.burnTimer || 0, 2.2);
+                    ally.hitFlash = 0.14;
+                    ally.posture = Math.min(ally.maxPosture || 60, (ally.posture || 0) + 14);
+                    app.spawnEmberSparks?.(ally.x, ally.y - 34, 5, { speedScale: 0.62, upwardBias: 56 });
+                    if (ally.hp <= 0) {
+                      ally.animState = 'dead';
+                      ally.deathT = 0;
+                      ally.combat.activeMove = null;
+                      ally.activeArc = null;
+                      ally.glintFlash = null;
+                      ytBoss._scorchMinionKills = (ytBoss._scorchMinionKills || 0) + 1;
+                      // 冰晶霜甲/霜寒压制期间，同时截断火海献祭回血（寒气熄魂，严拓无法借焚卒回血！）
+                      if (!chilled) {
+                        const prevYtHp = ytBoss.hp;
+                        const nextYtHp = Math.min(sacCap, Math.max(prevYtHp, prevYtHp + 52));
+                        const gained = Math.max(0, nextYtHp - prevYtHp);
+                        ytBoss.hp = nextYtHp;
+                        ytBoss._scorchSacrificeHeal = (ytBoss._scorchSacrificeHeal || 0) + gained;
+                        app.handleEffect?.({
+                          type: 'yantuo_fire_sacrifice',
+                          x: ally.x,
+                          y: ally.y - 36,
+                          tx: ytBoss.x,
+                          ty: ytBoss.y - 52,
+                          heal: gained,
+                          boss: ytBoss,
+                        });
+                        if (ytBoss._scorchMinionKills === 1) {
+                          setEnemyMurmur(ytBoss, '“焦土献祭——以卒魂燃吾残躯！”', 3.2, { allowInCombat: true });
+                        }
+                      }
+                    }
+                  }
+                } else {
+                  ally._ytScorchTick = Math.max(0, (ally._ytScorchTick || 0) - dt * 0.5);
+                }
+              }
+            }
+
+            // C) 严拓血量 <= 30%：从焦土火海熔岩裂口召唤「焦焰小骷髅」（趴地疾冲自爆，最多同场 3 只，CD 11.5s）
+            for (let fi = app.enemies.length - 1; fi >= 0; fi--) {
+              const e0 = app.enemies[fi];
+              if (e0 && e0.isFlameSkull && e0.animState === 'dead') app.enemies.splice(fi, 1);
+            }
+            if (ytBoss.flameSummonCd > 0) ytBoss.flameSummonCd = Math.max(0, ytBoss.flameSummonCd - dt);
+            if (ytBoss.scorchedAuraProgress > 0.65 && ytBoss.hp > 1 && ytBoss.hp <= ytBoss.maxHp * 0.30 && ytBoss.flameSummonCd <= 0) {
+              const aliveMinions = app.enemies.filter((e) => e && e.isFlameSkull && e.animState !== 'dead');
+              const need = 3 - aliveMinions.length;
+              if (need > 0) {
+                ytBoss.flameSummonCd = 11.5;
+                ytBoss.flameMinionWaveCount = (ytBoss.flameMinionWaveCount || 0) + 1;
+                const bds = app.curBounds();
+                const toHeroAng = Math.atan2(app.hero.y - ytBoss.y, app.hero.x - ytBoss.x);
+                const spawnOffsets = [-0.42, 0.48, Math.PI * 0.78];
+                for (let k = 0; k < need; k++) {
+                  const ang = toHeroAng + spawnOffsets[k % spawnOffsets.length];
+                  const rad = k === 0 ? 112 : 138;
+                  const sx = clamp(ytBoss.x + Math.cos(ang) * rad, bds.x1 + 40, bds.x2 - 40);
+                  const sy = clamp(ytBoss.y + Math.sin(ang) * (rad * 0.64), bds.y1 + 40, bds.y2 - 40);
+                  const fm = createFlameMinionRig(sx, sy, {
+                    summonerId: ytBoss.id || 'boss_yantuo',
+                    faction: ytBoss.faction || 'east',
+                  });
+                  fm.id = `yantuo_skull_${ytBoss.flameMinionWaveCount}_${k}`;
+                  fm.regionId = ytBoss.regionId || 'east_road';
+                  const zFm = heightCache ? heightCache.sampleZ(sx, sy) : (ytBoss.terrainZ || 1.5);
+                  initActorHeight(fm, zFm, 0, CONTINUOUS_CLIFF_H);
+                  fm.elevVisual = fm.z;
+                  fm.ai.mode = app.ui.aiMode;
+                  app.enemies.push(fm);
+                  app.spawnEmberSparks?.(sx, sy - 18, 9, { speedScale: 0.85, upwardBias: 68, hot: true });
+                }
+                app.audio?.play?.('fire_ignite', { pan: app.audioPanAt(ytBoss.x) });
+                app.audio?.play?.('yantuo_shield_clang', { pan: app.audioPanAt(ytBoss.x) });
+                app.fx.shake = Math.max(app.fx.shake, 9);
+                if (ytBoss.flameMinionWaveCount === 1) {
+                  setEnemyMurmur(ytBoss, '“焦土燃魂——赤焰火尸，吞尽来敌！”', 3.4, { allowInCombat: true });
+                }
+              }
+            }
+          } else {
+            ytBoss.scorchedAuraProgress = Math.max(0, (ytBoss.scorchedAuraProgress || 0) - dt / 0.65);
+            if (ytBoss.animState === 'dead' || ytBoss.animState === 'mercy_kneel' || ytBoss.standDown || ytBoss.yielded || app.hero.hp <= 0) {
+              for (let fi = app.enemies.length - 1; fi >= 0; fi--) {
+                if (app.enemies[fi] && app.enemies[fi].isFlameMinion) {
+                  app.enemies.splice(fi, 1);
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 东南百丈落日巨瀑物理激流机制（零文字提示！未着蛟龙鳞甲靠近瀑口/瀑底即受激流推回岸边并水花四溅）
+      if (!app.worldState.activeCave && !app.hero.waterfallRide && !app.hero.rappelRide && continent && typeof continent.getNearestWaterfallAction === 'function') {
+        const curAttireWf = app.hero.attireSpec || getHeroAttireSpec(app.hero.attireId);
+        const wfNear = continent.getNearestWaterfallAction(app.hero, curAttireWf);
+        if (wfNear && (wfNear.kind === 'waterfall_lip_pushback' || wfNear.kind === 'waterfall_pool_pushback')) {
+          const wf = wfNear.passage;
+          const safeX = wfNear.kind === 'waterfall_lip_pushback' ? wf.lipSafeX : wf.poolSafeX;
+          const safeY = wfNear.kind === 'waterfall_lip_pushback' ? wf.lipSafeY : wf.poolSafeY;
+          const pdx = safeX - app.hero.x;
+          const pdy = safeY - app.hero.y;
+          const plen = Math.hypot(pdx, pdy) || 1;
+          const pushSpd = 290;
+          const nxP = app.hero.x + (pdx / plen) * pushSpd * dt;
+          const nyP = app.hero.y + (pdy / plen) * pushSpd * dt;
+          if (heightCache) {
+            const nzP = heightCache.sampleZ(nxP, nyP);
+            app.hero.x = nxP;
+            app.hero.y = nyP;
+            app.hero.terrainZ = nzP;
+            syncActorHeightMirrors(app.hero, CONTINUOUS_CLIFF_H);
+          }
+          app.hero._waterfallPushbacks = (app.hero._waterfallPushbacks || 0) + 1;
+          app._wfPushFxCd = (app._wfPushFxCd || 0) - dt;
+          if (app._wfPushFxCd <= 0) {
+            app._wfPushFxCd = 0.22;
+            app.audio.play('oasis_spring', { pan: app.audioPanAt(app.hero.x) });
+            app.spawnShockwave(app.hero.x, app.hero.y - 6, { maxR: 72, color: '#c4f2fa', heavy: false, squashY: 0.45, duration: 0.34 });
+          }
+        }
+      }
+
+      // 「舆图迷雾」足迹实时擦雾（仅在主角于大世界位移超过 95 px 时增量擦除，零每帧开销！）
+      if (app.mapFog && app.hero && !app.worldState.activeCave) {
+        app.mapFog.revealTrailAt(app.hero.x, app.hero.y, 1680);
+      }
+
+      // 「万物墨录」静默收录扫描（每 0.65s 轻量扫描一次附近草木/生灵/群雄，零弹窗、零 Toast、零干扰！）
+      app._compendiumScanCd = (app._compendiumScanCd || 0) - dt;
+      if (app._compendiumScanCd <= 0 && app.worldState.discoveredCompendium && app.hero) {
+        app._compendiumScanCd = 0.65;
+        const disc = app.worldState.discoveredCompendium;
+        const hx = app.hero.x, hy = app.hero.y;
+        const propsList = app.continent?.props || app.stage?.props || [];
+        for (let i = 0; i < propsList.length; i++) {
+          const pr = propsList[i];
+          if (!pr) continue;
+          if (Math.hypot(pr.x - hx, pr.y - hy) <= 520) {
+            const cid = resolveCompendiumIdForProp(pr.type);
+            if (cid) disc.add(cid);
+          }
+        }
+        const reeds = app.continent?.reeds || app.stage?.reeds || [];
+        for (let i = 0; i < reeds.length; i++) {
+          const rd = reeds[i];
+          if (rd && Math.hypot(rd.x - hx, rd.y - hy) <= 480) {
+            disc.add('flora_reed');
+            break;
+          }
+        }
+        const wList = app.continent?.livingNature?.wildlife || [];
+        for (let i = 0; i < wList.length; i++) {
+          const w = wList[i];
+          if (w && Math.hypot(w.x - hx, w.y - hy) <= 560) {
+            const cid = resolveCompendiumIdForWildlife(w.kind);
+            if (cid) disc.add(cid);
+          }
+        }
+        if (app.continent?.inkSanctuaries) {
+          const sAmb = app.continent.inkSanctuaries.sampleSanctuaryAmbience?.(hx, hy);
+          if (sAmb && sAmb.inSanctuary) {
+            if (sAmb.id === 'bamboo_grove') disc.add('flora_bamboo');
+            disc.add('fauna_koi');
+          }
+        }
+        const qBoss = app.continent?.qinDemonBoss?.boss;
+        if (qBoss && Math.hypot(qBoss.x - hx, qBoss.y - hy) <= 640) {
+          disc.add('foe_qinmo');
+        }
+        for (let i = 0; i < (app.enemies || []).length; i++) {
+          const en = app.enemies[i];
+          if (!en || en.hiddenMigrated) continue;
+          if (Math.hypot(en.x - hx, en.y - hy) <= 620) {
+            const cid = resolveCompendiumIdForEnemy(en);
+            if (cid) disc.add(cid);
+          }
+        }
+      }
+
       const heroPhase = heroDeadNow || app.hero.animState === 'dash' || Boolean(app.hero.combat.activeMove && app.hero.combat.activeMove.isIaido);
       for (const en of app.enemies) {
         if (en.hiddenMigrated || en.animState === 'dead' || (en.alertState === 'routine' && en.afterlightState)) continue;
@@ -1387,10 +2626,21 @@ export function installFrameLoop(app) {
           const sd = Math.hypot(sx, sy);
           if (sd < 48 && sd > 0.01) {
             const p = (48 - sd) * 0.5;
-            app.hero.x = clamp(app.hero.x + (sx / sd) * p, rb.x1, rb.x2);
-            app.hero.y = clamp(app.hero.y + (sy / sd) * p / 1.35, rb.y1, rb.y2);
-            en.x   = clamp(en.x   - (sx / sd) * p, rb.x1, rb.x2);
-            en.y   = clamp(en.y   - (sy / sd) * p / 1.35, rb.y1, rb.y2);
+            const px = (sx / sd) * p;
+            const py = (sy / sd) * p / 1.35;
+            if (heightCache) {
+              moveActorOnHeightfield(app.hero, px, py, { heightCache, facts: factsProxy, isDashing: false });
+              syncActorHeightMirrors(app.hero, CONTINUOUS_CLIFF_H);
+              app.hero.elevVisual = app.hero.z;
+              moveActorOnHeightfield(en, -px, -py, { heightCache, facts: factsProxy, isDashing: false });
+              syncActorHeightMirrors(en, CONTINUOUS_CLIFF_H);
+              en.elevVisual = en.z;
+            } else {
+              app.hero.x = clamp(app.hero.x + px, rb.x1, rb.x2);
+              app.hero.y = clamp(app.hero.y + py, rb.y1, rb.y2);
+              en.x = clamp(en.x - px, rb.x1, rb.x2);
+              en.y = clamp(en.y - py, rb.y1, rb.y2);
+            }
           }
         }
       }
@@ -1403,28 +2653,236 @@ export function installFrameLoop(app) {
           const sd = Math.hypot(sx, sy);
           if (sd < 50 && sd > 0.01) {
             const p = (50 - sd) * 0.5;
-            a.x = clamp(a.x + (sx / sd) * p, rb.x1, rb.x2);
-            a.y = clamp(a.y + (sy / sd) * p / 1.35, rb.y1, rb.y2);
-            b.x = clamp(b.x - (sx / sd) * p, rb.x1, rb.x2);
-            b.y = clamp(b.y - (sy / sd) * p / 1.35, rb.y1, rb.y2);
+            const px = (sx / sd) * p;
+            const py = (sy / sd) * p / 1.35;
+            if (heightCache) {
+              moveActorOnHeightfield(a, px, py, { heightCache, facts: factsProxy, isDashing: false });
+              syncActorHeightMirrors(a, CONTINUOUS_CLIFF_H);
+              a.elevVisual = a.z;
+              moveActorOnHeightfield(b, -px, -py, { heightCache, facts: factsProxy, isDashing: false });
+              syncActorHeightMirrors(b, CONTINUOUS_CLIFF_H);
+              b.elevVisual = b.z;
+            } else {
+              a.x = clamp(a.x + px, rb.x1, rb.x2);
+              a.y = clamp(a.y + py, rb.y1, rb.y2);
+              b.x = clamp(b.x - px, rb.x1, rb.x2);
+              b.y = clamp(b.y - py, rb.y1, rb.y2);
+            }
           }
         }
       }
 
       if (continent) {
         continent.updateMist(dt);
+        if (continent.decals) continent.decals.update(dt);
+        if (continent.livingNature) {
+          continent.livingNature.update(dt, {
+            hero: app.hero,
+            camX: app.camX,
+            camY: app.camY,
+            viewW: app.viewW,
+            viewH: app.viewH,
+            zoom: app.ui.zoom || 1,
+            time: app.stage ? (app.stage.time || 0) : 0,
+            windGust: app.stage ? (app.stage.windGust || 1.0) : 1.0,
+            weatherState: continent.weather ? continent.weather.getState() : null,
+            onFlutter: (wx) => app.audio.play('bird_flutter', { pan: app.audioPanAt(wx) }),
+          });
+        }
+        if (continent.refugeeEvents) {
+          continent.refugeeEvents.update(dt, { hero: app.hero, worldFacts: app.worldFacts });
+        }
+        if (continent.geologicalWonders) {
+          continent.geologicalWonders.update(dt, {
+            hero: app.hero,
+            worldFacts: app.worldFacts,
+            onWonderDiscovered: (w, cnt) => {
+              app.audio.play('campfire_rest');
+              app.showAreaTitle('天 地 奇 观', `${w.name} (${cnt}/4)`, 3.0);
+              app.showSaveToast(w.subTitle, 3.6);
+              app.persistWorldMemory?.();
+            },
+          });
+        }
+        if (continent.qinDemonBoss) {
+          continent.qinDemonBoss.update(dt, {
+            hero: app.hero,
+            worldFacts: app.worldFacts,
+            onAudio: (kind, opts = {}) => {
+              const pan = Number.isFinite(opts.x) ? app.audioPanAt(opts.x) : 0;
+              app.audio.play(kind, { pan });
+            },
+            onVfx: (kind, opts = {}) => {
+              if (kind === 'cast_ring') {
+                app.spawnShockwave(opts.x, opts.y, { maxR: 92, color: opts.color || '#8ae2cc', heavy: false, duration: 0.34 });
+              } else if (kind === 'reflect_impact') {
+                app.fx.hitstop = Math.max(app.fx.hitstop, 0.08);
+                app.fx.shake = Math.max(app.fx.shake, 11);
+                app.spawnShockwave(opts.x, opts.y, { maxR: 118, color: '#ffe498', inkColor: INK.CHAR, heavy: true, duration: 0.38 });
+                app.spawnInkFlicks(opts.x, opts.y, 1, 16, '#ffe498', 1.2, 65);
+              } else if (kind === 'seal_detonate') {
+                app.fx.shake = Math.max(app.fx.shake, 9);
+                app.spawnShockwave(opts.x, opts.y - 12, { maxR: (opts.r || 80) * 1.25, color: '#8ae4ce', inkColor: INK.CHAR, heavy: true, squashY: 0.48, duration: 0.40 });
+                app.spawnInkFlicks(opts.x, opts.y - 16, 1, 16, '#8ae4ce', 1.15, 78);
+              }
+            },
+            onHeroPerfectParry: (pos) => {
+              app.hero.combat.parryWindow = 0;
+              app.hero.combat.riposteWindow = 0.92;
+              app.hero.posture = Math.max(0, app.hero.posture - 18);
+              app.fx.hitstop = 0.085;
+              app.fx.shake = 11;
+              app.fx.camZoomPulse = 0.045;
+              app.spawnClash(pos.x, pos.y - 30, { duration: 0.36, perfect: true });
+              app.spawnShockwave(pos.x, pos.y - 30, { maxR: 98, color: '#ffe696', heavy: true, duration: 0.34 });
+            },
+            onHeroEvade: (pos) => {
+              app.hero.evadeRewarded = true;
+              app.hero.combat.riposteWindow = 0.92;
+              app.fx.shadowSlow = 0.26;
+              app.audio.play('evade_shadow', { pan: app.audioPanAt(pos.x) });
+              app.spawnShockwave(pos.x, pos.y - 36, { maxR: 88, color: '#e6f4ff', duration: 0.30 });
+            },
+            onHeroGuardBlock: (cost, kvx, kvy, hx, hy, ang) => {
+              app.hero.posture = Math.min(app.hero.maxPosture, app.hero.posture + Math.round(cost));
+              app.hero.postureRegenDelay = 2.1;
+              app.hero.vx = kvx; app.hero.vy = kvy;
+              app.audio.play('guard_block', { pan: app.audioPanAt(hx) });
+              app.spawnClash(hx, hy, { duration: 0.22, perfect: false });
+              app.spawnInkFlicks(hx, hy, -app.hero.faceSign, 6, '#b8e8dc', 0.75, 25, ang);
+            },
+            onHeroHit: (dmg, knockDir, pos) => {
+              if (app.ui.duelResult === 'lose' || app.hero.hp <= 0) return;
+              app.hero.hp = Math.max(0, app.hero.hp - dmg);
+              app.hero.hitFlash = 0.22;
+              app.hero.iframes = 0.38;
+              app.fx.hurtVignette = Math.max(app.fx.hurtVignette, 0.58);
+              app.fx.shake = Math.max(app.fx.shake, 9);
+              app.audio.play('hit_heavy', { pan: app.audioPanAt(pos.x) });
+              app.spawnInkFlicks(app.hero.x, app.hero.y - 38, knockDir, 10, '#c82b20', 0.95, 45);
+              if (app.hero.hp <= 0) app.onHeroDefeated(knockDir);
+              else startCombatAction(app.hero, 'hurt_recoil', { onEffect: app.handleEffect });
+            },
+            onAegisBreak: onQinDemonAegisBreak,
+            onPhase2: onQinDemonPhase2,
+            onDefeated: onQinDemonDefeated,
+          });
+        }
+        if ((app.hero.oasisLightStepTimer || 0) > 0) {
+          app.hero.oasisLightStepTimer = Math.max(0, app.hero.oasisLightStepTimer - dt);
+          app.hero.stamina = Math.min(app.hero.maxStamina || 100, (app.hero.stamina || 0) + 16 * dt);
+        }
+        if (continent.rainforestBiome) {
+          continent.rainforestBiome.update(dt, {
+            hero: app.hero,
+            time: app.stage ? (app.stage.time || 0) : 0,
+            onWaterSplash: (wx) => app.audio.play('footstep', { surface: 'water', run: true, pan: app.audioPanAt(wx) }),
+          });
+        }
+      if (continent.inkSanctuaries) {
+          continent.inkSanctuaries.update(dt, {
+            hero: app.hero,
+            worldFacts: app.worldFacts,
+            time: app.stage ? (app.stage.time || 0) : 0,
+            weatherState: curWeatherState,
+            onSanctuaryDiscovered: (s, cnt) => {
+              app.audio.play(s.id === 'sanctuary_bamboo_gorge' ? 'guqin_chord' : 'oasis_spring');
+              app.showAreaTitle('山 河 秘 境', `${s.name} (${cnt}/2)`, 3.2);
+              app.showSaveToast(s.subTitle, 3.8);
+              app.persistWorldMemory?.();
+            },
+            onWaterSplash: (wx) => app.audio.play('footstep', { surface: 'water', run: true, pan: app.audioPanAt(wx) }),
+          });
+        }
+        if (continent.wayfinder) {
+          const inCbt = app.enemies.some((e) => e && !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat' && Math.hypot(e.x - app.hero.x, e.y - app.hero.y) < 580);
+          continent.wayfinder.update(dt, {
+            hero: app.hero,
+            inCombat: inCbt,
+            worldRefs: {
+              campfires: continent.campfires,
+              litCampfires: app.worldState.litCampfires,
+              strongholds: continent.strongholds,
+              vistas: continent.scenicVistas ? continent.scenicVistas.vistas : [],
+              wonders: continent.geologicalWonders ? continent.geologicalWonders.wonders : [],
+              sanctuaries: continent.inkSanctuaries ? continent.inkSanctuaries.sanctuaries : [],
+              worldFacts: app.worldFacts,
+            },
+          });
+        }
+        if (continent.citadelAllies) {
+          continent.citadelAllies.update(dt, {
+            hero: app.hero,
+            enemies: nearbyEnemies,
+            bossStates: app.worldState.bossStates,
+            worldFacts: app.worldFacts,
+            factsProxy,
+            onEffect: app.handleEffect,
+            onAllyStrikeEnemy: (ally, targetEn) => {
+              if (!targetEn || targetEn.animState === 'dead') return;
+              // 商业 ARPG 铁律：谢无咎最后 5% 斩杀线留给主角亲手决断，盟友绝不抢人头！
+              let effDmg = ally.dmg || 18;
+              if (targetEn.archetype === 'xiewujiu') {
+                const floorHp = Math.max(12, Math.round((targetEn.maxHp || 240) * 0.05));
+                effDmg = Math.max(0, Math.min(effDmg, targetEn.hp - floorHp));
+              }
+              applyHitToEnemy(targetEn, { x: ally.x, y: ally.y, facing: ally.facing, faceSign: ally.faceSign, combat: {}, inscriptions: {} }, {
+                dmg: effDmg,
+                postureDmg: ally.postureDmg || 24,
+                heavy: ally.weapon === 'heavy_blade' || ally.weapon === 'modao',
+                guardBreak: ally.weapon === 'heavy_blade',
+              }, {
+                onEffect: app.handleEffect,
+                mercyEligible: false,
+              });
+            },
+          });
+        }
         continent.updateEcology(app.hero, app.enemiesById, app.worldFacts, dt, (sh) => {
           app.audio.play('shrine_solve');
-          app.showAreaTitle('据 点 肃 清', `「${sh.name}」危局已解`, 2.4);
+          // 1. 战场即时回气与暗器/葫芦补给
+          app.hero.hp = Math.min(app.hero.maxHp, app.hero.hp + 28);
+          app.hero.posture = 0;
+          const maxG = app.hero.maxGourds || 3;
+          if ((app.hero.gourds || 0) < maxG) app.hero.gourds = Math.min(maxG, (app.hero.gourds || 0) + 1);
+          const refilled = refillHeroThrowables(app.hero, { full: false, darts: 2, smokes: 1 });
+          app.spawnShockwave(app.hero.x, app.hero.y - 28, {
+            maxR: 138, color: '#f2cc7c', inkColor: INK.CHAR, heavy: true, duration: 0.48,
+          });
+
+          // 2. 核算全大陆已肃清据点数并发放材料/碎锋/里程碑永久成长！
+          const clearedTotal = continent.strongholds.filter(
+            (s) => s.cleared || (s.aftermath?.clearFact && app.worldFacts.has(s.aftermath.clearFact)),
+          ).length;
+          const rw = app.heroBuild ? app.heroBuild.grantStrongholdClearReward(sh, clearedTotal, app.hero) : null;
+          const subTitle = rw
+            ? `「${sh.name}」已肃清 (${rw.clearedCount}/26) · 获 ${rw.lootText}`
+            : `「${sh.name}」危局已解`;
+          app.showAreaTitle('据 点 肃 清', subTitle, 3.0);
+          if (rw && rw.milestone) {
+            app.showSaveToast(`荡寇里程碑 (${rw.milestone.count}/26)：${rw.milestone.title}`, 4.6);
+          } else {
+            const ammoNote = (refilled.addedDarts > 0 || refilled.addedSmokes > 0)
+              ? ` · 补飞镖+${refilled.addedDarts}/墨烟+${refilled.addedSmokes}`
+              : '';
+            app.showSaveToast(`回气 +28 · 葫芦 +1${ammoNote} · 已自动留记`, 3.2);
+          }
+          app.persistWorldMemory?.();
         });
       }
       // 推进羽箭、火雷、铁钩、剑气、抛石、油池/烈焰与碎屑物理（传入 nearbyEnemies 保证 O(1) 开销）
       updateWorldStage(app.stage, app.hero, nearbyEnemies, dt, {
         facts: app.worldFacts,
+        weatherState: curWeatherState,
         onEffect: app.handleEffect,
         onHazardHit: app.applyHazardHit,
         obstacleTest: continent ? (px, py, pz) => continent.isPointInsideCoverObstacle(px, py, pz) : null,
         onDartHitEnemy: handleDartHitEnemy,
+        onDartLanded: (dx, dy) => {
+          if (continent && continent.weather && (continent.weather.getState().stormIntensity || 0) >= 0.30) {
+            continent.weather.addLightningRod(dx, dy, null);
+          }
+        },
         onSmokeBurst: (sx, sy, r) => handleSmokeBurst(sx, sy, r, nearbyEnemies),
         onPebbleBonkEnemy: handlePebbleBonkEnemy,
         onNoise: (nx, ny, radius) => {
@@ -1450,7 +2908,14 @@ export function installFrameLoop(app) {
       const curBasin = resolveBasinAtPoint(app.hero.x, app.hero.y);
       if (curBasin && curBasin.id !== app.worldState.currentRegion) {
         app.worldState.currentRegion = curBasin.id;
-        app.audio.setSpace(curBasin.id === 'north_snow' ? 'frost_cliff' : curBasin.id === 'south_river' ? 'south_riverbed' : 'post_main');
+        const nextAudioSpace = (curBasin.id === 'north_snow' || curBasin.id === 'ne_transition')
+          ? 'frost_cliff'
+          : curBasin.id === 'citadel'
+            ? 'citadel'
+            : (curBasin.id === 'south_river' || curBasin.id === 'sw_transition')
+              ? 'south_riverbed'
+              : 'post_main';
+        app.audio.setSpace(nextAudioSpace);
         const firstVisitGeo = !app.worldState.visitedRegions.has(curBasin.id);
         app.worldState.visitedRegions.add(curBasin.id);
         if ((firstVisitGeo || app.regionBannerCd <= 0) && app.fx.titleTimer <= 0.2) {
@@ -1460,6 +2925,7 @@ export function installFrameLoop(app) {
       }
 
       app.pendingDash = false;
+      app.pendingShadowBlink = false;
       app.pendingJump = false;
       app.pendingAttackPressed = false;
       app.pendingAttackReleased = false;
@@ -1469,19 +2935,33 @@ export function installFrameLoop(app) {
       app.pendingThrow = false;
       app.pendingCycleWeapon = false;
       app.pendingSelectWeaponId = null;
+      app.pendingLockToggle = false;
+      app.pendingLockCycle = false;
 
       const ov = app.worldState.overlookState;
+      const srB = app.scenicRest ? app.scenicRest.blend : 0;
+      const srV = app.scenicRest ? app.scenicRest.vista : null;
       const heroScreenY = app.hero.y - (app.hero.terrainZ || 0) * CLIFF_H;
       let targetCamX = app.hero.x + Math.cos(app.hero.facing) * 36 + (ov ? ov.camPushX : 0);
       let targetCamY = heroScreenY - 18 + Math.sin(app.hero.facing) * 24 + (ov ? ov.camPushY : 0);
-      if (app.boss && app.boss.awake && app.boss.animState !== 'dead') {
+      if (srB > 0.02 && srV) {
+        targetCamX = lerp(targetCamX, app.hero.x + (srV.lookDirX || 0) * 235, srB);
+        targetCamY = lerp(targetCamY, heroScreenY - 34 + (srV.lookDirY || 0) * 165, srB);
+      } else if (app.boss && app.boss.awake && app.boss.animState !== 'dead') {
         const bossScreenY = app.boss.y - (app.boss.terrainZ || 0) * CLIFF_H;
         targetCamX = app.hero.x * 0.54 + app.boss.x * 0.46;
         targetCamY = (heroScreenY * 0.55 + bossScreenY * 0.45) - 24;
+      } else if (app.lockedTarget && isLockCandidateValid(app.lockedTarget, 640)) {
+        const lockScreenY = app.lockedTarget.y - (app.lockedTarget.terrainZ || 0) * CLIFF_H;
+        targetCamX = app.hero.x * 0.72 + app.lockedTarget.x * 0.28;
+        targetCamY = (heroScreenY * 0.72 + lockScreenY * 0.28) - 18;
       }
-      app.camX = lerp(app.camX, targetCamX, Math.min(1, dt * 5.6));
-      app.camY = lerp(app.camY, targetCamY, Math.min(1, dt * 5.6));
-      if (ov) {
+      const camLerpSpd = srB > 0.02 ? 2.4 : 5.6;
+      app.camX = lerp(app.camX, targetCamX, Math.min(1, dt * camLerpSpd));
+      app.camY = lerp(app.camY, targetCamY, Math.min(1, dt * camLerpSpd));
+      if (srB > 0.02) {
+        app.ui.zoom = lerp(app.ui.zoom, lerp(0.95, 0.72, srB), Math.min(1, dt * 2.8));
+      } else if (ov) {
         app.ui.zoom = lerp(app.ui.zoom, ov.targetZoom * 1.05, Math.min(1, dt * 4.2));
       }
       } // end overworld vs activeCave branch
@@ -1489,10 +2969,40 @@ export function installFrameLoop(app) {
 
     // === 渲染五层水墨长卷（零飘字纯沉浸视效） ===
     const t0 = performance.now();
+    const profUpdateMs = t0 - tFrameStart;
+    let profTerrainBakeMs = 0;
+    let profTerrainDrawMs = 0;
+    let profEntitiesMs = 0;
+    let profPendingChunks = 0;
+    let tEnt0 = t0;
     const silhouetteOnly = app.ui.renderStyle === 'silhouette' || (app.gameSettings.hitFlash && app.fx.impactFrame > 0.008);
     const domState = app.fx.inkDomain;
     const domainActiveVis = Boolean(!app.worldState.activeCave && domState && domState.active && domState.progress > 0.02);
     const activeRenderMode = (domainActiveVis && domState.progress >= 0.42) ? 'ink_domain' : 'normal';
+    if (typeof document !== 'undefined' && document.body) {
+      const wantDomainCls = activeRenderMode === 'ink_domain';
+      if (app._lastDomainCls !== wantDomainCls) {
+        document.body.classList.toggle('ink-domain-active', wantDomainCls);
+        app._lastDomainCls = wantDomainCls;
+      }
+      const wantScenicCls = Boolean(app.scenicRest && app.scenicRest.active);
+      if (app._lastScenicCls !== wantScenicCls) {
+        document.body.classList.toggle('scenic-rest-active', wantScenicCls);
+        app._lastScenicCls = wantScenicCls;
+      }
+      const wantCutsceneCls = Boolean(app.cutsceneDir && app.cutsceneDir.active);
+      if (app._lastCutsceneCls !== wantCutsceneCls) {
+        document.body.classList.toggle('cutscene-active', wantCutsceneCls);
+        app._lastCutsceneCls = wantCutsceneCls;
+      }
+      if (!app.ui.onTitleScreen && !app.modalState) {
+        app._controlsQuietTimer = (app._controlsQuietTimer || 0) + rawDt;
+        const bar = app._controlsBarEl || (app._controlsBarEl = document.getElementById('controls-bar'));
+        if (bar && app._controlsQuietTimer > 4.5 && !bar.classList.contains('quiet')) {
+          bar.classList.add('quiet');
+        }
+      }
+    }
 
     let autoFit = 1.0;
     if (!app.worldState.activeCave && app.boss && app.boss.awake && app.boss.animState !== 'dead') {
@@ -1517,14 +3027,13 @@ export function installFrameLoop(app) {
     }
     app.ctx.restore();
 
-    app.charCtx.save();
-    app.charCtx.setTransform(1, 0, 0, 1, 0, 0);
-    app.charCtx.clearRect(0, 0, app.charCanvas.width, app.charCanvas.height);
-    app.charCtx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
-
-    app.charCtx.translate(app.viewW * 0.5 + shakeOffX, app.viewH * 0.50 + shakeOffY);
-    app.charCtx.scale(effZoom, effZoom);
-    app.charCtx.translate(-app.camX, -app.camY);
+    // 直绘主画布 app.ctx：彻底免去每帧全屏 charCanvas 清屏 + 昂贵的 source-atop 遮罩 + 全屏显存拷贝！
+    const wCtx = app.ctx;
+    wCtx.save();
+    wCtx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
+    wCtx.translate(app.viewW * 0.5 + shakeOffX, app.viewH * 0.50 + shakeOffY);
+    wCtx.scale(effZoom, effZoom);
+    wCtx.translate(-app.camX, -app.camY);
 
     const halfViewW = (app.viewW * 0.5) / effZoom;
     const halfViewH = (app.viewH * 0.5) / effZoom;
@@ -1542,23 +3051,28 @@ export function installFrameLoop(app) {
       timeId: app.stage.timeId,
       shadowSense: Boolean(app.hero && app.hero.skills && app.hero.skills.shadowSense),
       scoutVision: Boolean(app.hero && app.hero.crouching),
+      suppressMurmur: Boolean(app.fx.titleTimer > 0.05 || (app.cutsceneDir && app.cutsceneDir.active && app.cutsceneDir.title)),
       actorScale: app.worldState.activeCave ? 0.78 : 0.54,
     };
 
     if (app.worldState.activeCave) {
-      drawCaveGroundAndProps(app.charCtx, app.worldState.activeCave, app.hero, app.worldFacts, now * 0.001, silhouetteOnly);
+      drawCaveGroundAndProps(wCtx, app.worldState.activeCave, app.hero, app.worldFacts, now * 0.001, silhouetteOnly, Boolean(app.cutsceneDir && app.cutsceneDir.active));
+      drawEnemyGroundTelegraphs(wCtx, app.worldState.activeCave.enemies || [], silhouetteOnly, null);
+      drawStageHazardStrikes(wCtx, app.stage, silhouetteOnly, null);
       const caveDrawQ = [{ y: app.hero.y, draw: (c) => drawSwordsmanInk(c, app.bank, app.hero, renderOpts) }];
       for (const cen of app.worldState.activeCave.enemies || []) {
-        caveDrawQ.push({ y: cen.y, draw: (c) => drawGeneralInk(c, app.bank, cen, renderOpts) });
+        caveDrawQ.push({ y: cen.y, draw: (c) => drawGeneralInk(c, app.bank, cen, { ...renderOpts, isLockedTarget: cen === app.lockedTarget }) });
       }
       caveDrawQ.sort((a, b) => a.y - b.y);
-      for (const item of caveDrawQ) item.draw(app.charCtx);
-      drawStageProjectiles(app.charCtx, app.stage, silhouetteOnly, null);
+      for (const item of caveDrawQ) item.draw(wCtx);
+      drawCaveInkWaves(wCtx, app.worldState.activeCave, silhouetteOnly);
+      drawStageProjectiles(wCtx, app.stage, silhouetteOnly, null);
     } else {
       // 1. 32,000 × 19,000 三级流式 2.5D 地形 + 低谷限高云海 + 吊桥/降索 + 远距信标（彻底删除旧平面与红虚线封关空气墙！）
       const factsProxyDraw = buildFactsProxy(app.worldFacts);
+      const tTerr0 = performance.now();
       if (app.continent && !silhouetteOnly) {
-        app.continent.renderTerrainLayer(app.charCtx, {
+        const terrStats = app.continent.renderTerrainLayer(wCtx, {
           camX: app.camX,
           camY: app.camY,
           zoom: effZoom,
@@ -1567,34 +3081,155 @@ export function installFrameLoop(app) {
           time: now * 0.001,
           factsProxy: factsProxyDraw,
           renderMode: activeRenderMode,
+          stage: app.stage,
+          hero: app.hero,
+          animState: {
+            drawbridgeProgress: Number.isFinite(app.worldState.bridgeAnimProgress) ? app.worldState.bridgeAnimProgress : 1,
+            ironGateProgress: Number.isFinite(app.worldState.ironGateAnimProgress) ? app.worldState.ironGateAnimProgress : 1,
+          },
         });
+        if (terrStats) {
+          profTerrainBakeMs = terrStats.spentMs || 0;
+          profPendingChunks = terrStats.pendingCount || 0;
+        }
       }
-      drawEnemyGroundTelegraphs(app.charCtx, app.enemies, silhouetteOnly, viewRect);
+      const tTerr1 = performance.now();
+      profTerrainDrawMs = Math.max(0, (tTerr1 - tTerr0) - profTerrainBakeMs);
+      tEnt0 = tTerr1;
+      drawEnemyGroundTelegraphs(wCtx, app.enemies, silhouetteOnly, viewRect);
       for (const cr of app.fx.cracks) {
-        drawEarthCleftCracks(app.charCtx, cr.x, cr.y, cr.faceSign, cr.scale, Math.min(1, cr.life / 0.9), silhouetteOnly, cr.angle);
+        drawEarthCleftCracks(wCtx, cr.x, cr.y, cr.faceSign, cr.scale, Math.min(1, cr.life / 0.9), silhouetteOnly, cr.angle);
       }
       if (!silhouetteOnly) {
         for (const pf of app.fx.dustPuffs) {
-          const a = Math.max(0, pf.life / pf.maxLife);
-          const grad = app.charCtx.createRadialGradient(pf.x, pf.y, pf.r * 0.12, pf.x, pf.y, pf.r);
+          if (!Number.isFinite(pf.x) || !Number.isFinite(pf.y) || !Number.isFinite(pf.r) || pf.r <= 0.5 || !Number.isFinite(pf.maxLife) || pf.maxLife <= 0) continue;
+          const a = clamp(pf.life / pf.maxLife, 0, 1);
+          const grad = wCtx.createRadialGradient(pf.x, pf.y, pf.r * 0.12, pf.x, pf.y, pf.r);
           grad.addColorStop(0, pf.dark ? `rgba(46, 36, 28, ${(a * 0.28).toFixed(3)})` : `rgba(182, 158, 118, ${(a * 0.32).toFixed(3)})`);
           grad.addColorStop(1, 'rgba(46, 36, 28, 0)');
-          app.charCtx.fillStyle = grad;
-          app.charCtx.beginPath(); app.charCtx.ellipse(pf.x, pf.y, pf.r * 1.25, pf.r * 0.72, 0, 0, Math.PI * 2); app.charCtx.fill();
+          wCtx.fillStyle = grad;
+          wCtx.beginPath(); wCtx.ellipse(pf.x, pf.y, pf.r * 1.25, pf.r * 0.72, 0, 0, Math.PI * 2); wCtx.fill();
         }
+      }
+
+      // 1.9 严拓二境「弃盾焚营 · 末日焦土火海」地表熔岩火海（以严拓自身为中心随身蔓延！）
+      const ytScorchVis = (app.enemies || []).find((e) => e && e.archetype === 'yantuo' && !e.hiddenMigrated && (e.scorchedAuraProgress || 0) > 0.02);
+      if (ytScorchVis) {
+        const ytSy = ytScorchVis.y - (ytScorchVis.elevVisual || 0);
+        drawYantuoScorchedEarthField(wCtx, ytScorchVis.x, ytSy, 295, {
+          time: now * 0.001,
+          progress: ytScorchVis.scorchedAuraProgress || 0,
+          isBelow30: ytScorchVis.hp > 0 && ytScorchVis.hp <= ytScorchVis.maxHp * 0.30,
+          chilled: Boolean((ytScorchVis.scorchChillTimer || 0) > 0),
+          isDomain: activeRenderMode === 'ink_domain',
+        });
       }
 
       // 2. 全大陆 Y 轴统一深度排序队列（营火/茶棚/悬赏榜/古庙门户/残锋/芦苇/石柱/油坛 + 主角 + 活跃敌兵）
       const drawQueue = [];
+      if (ytScorchVis && !silhouetteOnly) {
+        const ytSy = ytScorchVis.y - (ytScorchVis.elevVisual || 0);
+        drawQueue.push({
+          y: ytScorchVis.y + 18,
+          draw: (c) => drawYantuoScorchedEarthRim(c, ytScorchVis.x, ytSy, 295, {
+            time: now * 0.001,
+            progress: ytScorchVis.scorchedAuraProgress || 0,
+            isBelow30: ytScorchVis.hp > 0 && ytScorchVis.hp <= ytScorchVis.maxHp * 0.30,
+            chilled: Boolean((ytScorchVis.scorchChillTimer || 0) > 0),
+            isDomain: activeRenderMode === 'ink_domain',
+          }),
+        });
+      }
       if (app.continent) {
         app.continent.collectContinentDepthDrawables(drawQueue, {
           viewRect,
           time: now * 0.001,
           litCampfires: app.worldState.litCampfires,
           worldFacts: app.worldFacts,
+          hero: app.hero,
+          stage: app.stage,
+          windGust: app.stage ? (app.stage.windGust || 1.0) : 1.0,
           silhouetteOnly,
           renderMode: activeRenderMode,
         });
+        if (app.continent.qinDemonBoss) {
+          app.continent.qinDemonBoss.collectBossDrawable(drawQueue, {
+            viewRect,
+            hero: app.hero,
+            lockedTarget: app.lockedTarget,
+            time: now * 0.001,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.rainforestBiome) {
+          app.continent.rainforestBiome.collectDepthDrawables(drawQueue, {
+            hero: app.hero,
+            viewRect,
+            time: now * 0.001,
+            windGust: app.stage ? (app.stage.windGust || 1.0) : 1.0,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.inkSanctuaries) {
+          app.continent.inkSanctuaries.collectDepthDrawables(drawQueue, {
+            hero: app.hero,
+            viewRect,
+            time: now * 0.001,
+            windGust: app.stage ? (app.stage.windGust || 1.0) : 1.0,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.wayfinder) {
+          app.continent.wayfinder.collectLandmarkDrawables(drawQueue, {
+            viewRect,
+            time: now * 0.001,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.geologicalWonders) {
+          app.continent.geologicalWonders.collectBaseDrawables(drawQueue, {
+            viewRect,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.scenicVistas) {
+          app.continent.scenicVistas.collectDrawables(drawQueue, {
+            hero: app.hero,
+            viewRect,
+            time: now * 0.001,
+            worldFacts: app.worldFacts,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.livingNature) {
+          app.continent.livingNature.collectWildlifeDrawables(drawQueue, {
+            viewRect,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.refugeeEvents) {
+          app.continent.refugeeEvents.collectDrawables(drawQueue, {
+            hero: app.hero,
+            viewRect,
+            time: now * 0.001,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.citadelAllies) {
+          app.continent.citadelAllies.collectDrawables(drawQueue, {
+            viewRect,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
       }
       const occCache = app.continent
         ? (activeRenderMode === 'ink_domain' ? app.continent.domainVisualCache : app.continent.visualCache)
@@ -1612,10 +3247,20 @@ export function installFrameLoop(app) {
         });
       };
 
-      if (!app.hero.rappelRide) {
+      if (!app.hero.rappelRide && !app.hero.waterfallRide) {
         drawQueue.push({
           y: app.hero.y,
-          draw: (c) => drawWithOcc(c, app.hero, (targetCtx) => drawSwordsmanInk(targetCtx, app.bank, app.hero, renderOpts)),
+          draw: (c) => {
+            drawWithOcc(c, app.hero, (targetCtx) => drawSwordsmanInk(targetCtx, app.bank, app.hero, renderOpts));
+            if (app.continent && !silhouetteOnly) {
+              if (app.continent.inkSanctuaries) {
+                app.continent.inkSanctuaries.drawHeroWaterSubmersion(c, app.hero, now * 0.001, activeRenderMode);
+              }
+              if (app.continent.rainforestBiome) {
+                app.continent.rainforestBiome.drawHeroWaterSubmersion(c, app.hero, now * 0.001, activeRenderMode);
+              }
+            }
+          },
         });
       }
       for (const en of app.enemies) {
@@ -1624,137 +3269,251 @@ export function installFrameLoop(app) {
         if (en.x < viewRect.x1 - 240 || en.x > viewRect.x2 + 240 || enSy < viewRect.y1 - 240 || enSy > viewRect.y2 + 240) continue;
         drawQueue.push({
           y: en.y,
-          draw: (c) => drawWithOcc(c, en, (targetCtx) => drawGeneralInk(targetCtx, app.bank, en, renderOpts)),
+          draw: (c) => drawWithOcc(c, en, (targetCtx) => drawGeneralInk(targetCtx, app.bank, en, { ...renderOpts, isLockedTarget: en === app.lockedTarget })),
         });
       }
       drawQueue.sort((a, b) => a.y - b.y);
-      for (const item of drawQueue) item.draw(app.charCtx);
+      for (const item of drawQueue) item.draw(wCtx);
 
       // 2.6 绝壁降索铁桩与凌空钢索绘制在角色层之上，确保钢索完整跨越绝壁永不断裂！
       if (app.continent && !silhouetteOnly) {
-        app.continent.drawRappelCablesAndPosts(app.charCtx, factsProxyDraw, viewRect);
+        app.continent.drawRappelCablesAndPosts(wCtx, factsProxyDraw, viewRect);
+        if (app.hero.waterfallRide) {
+          drawSwordsmanInk(wCtx, app.bank, app.hero, renderOpts);
+        }
         if (app.hero.rappelRide) {
-          drawSwordsmanInk(app.charCtx, app.bank, app.hero, renderOpts);
+          drawSwordsmanInk(wCtx, app.bank, app.hero, renderOpts);
           const rr = app.hero.rappelRide;
           if (Number.isFinite(rr.cableX) && Number.isFinite(rr.cableSy)) {
             // 滑索铁钩与摩擦微星
-            app.charCtx.save();
-            app.charCtx.fillStyle = '#2b221a';
-            app.charCtx.strokeStyle = '#d4b483';
-            app.charCtx.lineWidth = 1.4;
-            app.charCtx.beginPath();
-            app.charCtx.arc(rr.cableX, rr.cableSy, 3.6, 0, Math.PI * 2);
-            app.charCtx.fill();
-            app.charCtx.stroke();
-            app.charCtx.fillStyle = '#ffd97d';
-            app.charCtx.beginPath();
-            app.charCtx.arc(rr.cableX + (rr.to.x >= rr.from.x ? -4 : 4), rr.cableSy - 1, 1.8, 0, Math.PI * 2);
-            app.charCtx.fill();
-            app.charCtx.restore();
+            wCtx.save();
+            wCtx.fillStyle = '#2b221a';
+            wCtx.strokeStyle = '#d4b483';
+            wCtx.lineWidth = 1.4;
+            wCtx.beginPath();
+            wCtx.arc(rr.cableX, rr.cableSy, 3.6, 0, Math.PI * 2);
+            wCtx.fill();
+            wCtx.stroke();
+            wCtx.fillStyle = '#ffd97d';
+            wCtx.beginPath();
+            wCtx.arc(rr.cableX + (rr.to.x >= rr.from.x ? -4 : 4), rr.cableSy - 1, 1.8, 0, Math.PI * 2);
+            wCtx.fill();
+            wCtx.restore();
           }
         }
       }
 
       // 3. 实体羽箭、火雷、铁钩、剑气、抛石与碎屑层（严格按真实地形海拔抬升，箭矢从弓手手心平直飞出！）
       const sampleElevPx = app.continent
-        ? (wx, wy) => app.continent.heightCache.sampleWalkableZ(wx, wy, factsProxyDraw) * CLIFF_H
+        ? (wx, wy) => {
+            const hc = app.continent.heightCache;
+            const zReady = hc.sampleZIfReady ? hc.sampleZIfReady(wx, wy) : hc.sampleWalkableZ(wx, wy, factsProxyDraw);
+            return (zReady !== null ? zReady : (app.hero ? (app.hero.terrainZ || 0) : 0)) * CLIFF_H;
+          }
         : null;
-      drawStageDebris(app.charCtx, app.stage, silhouetteOnly, sampleElevPx);
-      drawStageProjectiles(app.charCtx, app.stage, silhouetteOnly, sampleElevPx);
+      if (app.continent && app.continent.geologicalWonders) {
+        app.continent.geologicalWonders.drawOverheadLayer(wCtx, {
+          viewRect,
+          time: now * 0.001,
+          windGust: app.stage ? (app.stage.windGust || 1.0) : 1.0,
+          silhouetteOnly,
+          renderMode: activeRenderMode,
+        });
+      }
+      drawStageDebris(wCtx, app.stage, silhouetteOnly, sampleElevPx);
+      drawStageProjectiles(wCtx, app.stage, silhouetteOnly, sampleElevPx);
+      if (app.continent && app.continent.qinDemonBoss) {
+        app.continent.qinDemonBoss.drawProjectilesOverlay(wCtx, {
+          viewRect,
+          silhouetteOnly,
+          renderMode: activeRenderMode,
+        });
+      }
+      if (app.continent && app.continent.inkSanctuaries && !silhouetteOnly) {
+        app.continent.inkSanctuaries.drawParticlesOverlay(wCtx, {
+          viewRect,
+          time: now * 0.001,
+          timeId: app.stage ? app.stage.timeId : 'dusk',
+          renderMode: activeRenderMode,
+        });
+      }
+      if (app.continent && app.continent.wayfinder && !silhouetteOnly) {
+        app.continent.wayfinder.drawGuideWindWorld(wCtx, {
+          hero: app.hero,
+          time: now * 0.001,
+          renderMode: activeRenderMode,
+        });
+      }
+      if (app.continent && app.continent.rainforestBiome && !silhouetteOnly) {
+        app.continent.rainforestBiome.renderForeground(wCtx, {
+          camX: app.camX,
+          camY: app.camY,
+          hero: app.hero,
+          viewRect,
+          time: now * 0.001,
+          timeId: app.stage ? app.stage.timeId : 'dusk',
+          renderMode: activeRenderMode,
+        });
+      }
+      if (app.continent && app.continent.livingNature && !silhouetteOnly) {
+        app.continent.livingNature.drawSkyAndParticles(wCtx, {
+          viewRect,
+          time: now * 0.001,
+          timeId: app.stage ? app.stage.timeId : 'dusk',
+          weatherState: app.continent.weather ? app.continent.weather.getState() : null,
+          renderMode: activeRenderMode,
+        });
+      }
+      if (domainActiveVis && domState.bossId === 'boss_shen') {
+        drawShenInkDomainWorldLayer(wCtx, {
+          originX: 24150,
+          originY: 5450 - 2.5 * CLIFF_H,
+          time: now * 0.001,
+          phase2: Boolean(app.boss && app.boss.archetype === 'shen' && app.boss.phase2),
+          progress: domState.progress,
+          viewRect,
+        });
+      }
       if (domainActiveVis && domState.progress < 0.99) {
         const maxR = Math.hypot(app.viewW, app.viewH) / Math.max(0.4, effZoom) * 0.82;
         const easeP = 1 - Math.pow(1 - domState.progress, 2.2);
-        drawInkDomainWaveRing(app.charCtx, domState.originX, domState.originY, maxR * easeP, 1 - domState.progress * 0.45, {
+        drawInkDomainWaveRing(wCtx, domState.originX, domState.originY, maxR * easeP, 1 - domState.progress * 0.45, {
           time: now * 0.001,
           label: domState.label,
         });
       }
     }
 
+    app.drawInheritanceWorld?.(wCtx, { time: now * 0.001, silhouetteOnly });
+
     for (const pl of app.fx.plumes) {
-      drawImpactPlumeWave(app.charCtx, pl.x, pl.y, pl.faceSign, pl.elapsed / pl.duration, pl.heavy, silhouetteOnly, pl.angle);
+      drawImpactPlumeWave(wCtx, pl.x, pl.y, pl.faceSign, pl.elapsed / pl.duration, pl.heavy, silhouetteOnly, pl.angle);
     }
     for (const sw of app.fx.shockwaves) {
-      drawInkShockwaveRing(app.charCtx, sw.x, sw.y, sw.elapsed / sw.duration, {
+      drawInkShockwaveRing(wCtx, sw.x, sw.y, sw.elapsed / sw.duration, {
         maxR: sw.maxR, color: sw.color, inkColor: sw.inkColor,
         heavy: sw.heavy, squashY: sw.squashY, silhouetteOnly,
       });
     }
     for (const cf of app.fx.cutFlashes) {
-      drawCutFlashVfx(app.charCtx, cf.x, cf.y, cf.angle, cf.elapsed / cf.duration, {
+      drawCutFlashVfx(wCtx, cf.x, cf.y, cf.angle, cf.elapsed / cf.duration, {
         heavy: cf.heavy, execution: cf.execution, color: cf.color, silhouetteOnly,
       });
     }
     for (const cl of app.fx.clashes) {
-      drawClashSparksVfx(app.charCtx, cl.x, cl.y, cl.elapsed / cl.duration, { perfect: cl.perfect, silhouetteOnly });
+      drawClashSparksVfx(wCtx, cl.x, cl.y, cl.elapsed / cl.duration, { perfect: cl.perfect, silhouetteOnly });
     }
     for (const sh of app.fx.shards) {
       const a = Math.min(1, (sh.life / sh.maxLife) * 1.6);
-      app.charCtx.save();
-      app.charCtx.translate(sh.x, sh.y); app.charCtx.rotate(sh.rot); app.charCtx.globalAlpha = a;
-      app.charCtx.fillStyle = silhouetteOnly ? INK.CHAR : '#2a2119';
-      app.charCtx.beginPath();
-      app.charCtx.moveTo(-sh.size, -sh.size * 0.45); app.charCtx.lineTo(sh.size * 0.85, -sh.size * 0.65);
-      app.charCtx.lineTo(sh.size * 0.6, sh.size * 0.7); app.charCtx.lineTo(-sh.size * 0.7, sh.size * 0.4);
-      app.charCtx.closePath(); app.charCtx.fill();
-      app.charCtx.restore();
+      wCtx.save();
+      wCtx.translate(sh.x, sh.y); wCtx.rotate(sh.rot); wCtx.globalAlpha = a;
+      wCtx.fillStyle = silhouetteOnly ? INK.CHAR : '#2a2119';
+      wCtx.beginPath();
+      wCtx.moveTo(-sh.size, -sh.size * 0.45); wCtx.lineTo(sh.size * 0.85, -sh.size * 0.65);
+      wCtx.lineTo(sh.size * 0.6, sh.size * 0.7); wCtx.lineTo(-sh.size * 0.7, sh.size * 0.4);
+      wCtx.closePath(); wCtx.fill();
+      wCtx.restore();
     }
     for (const pt of app.fx.inkFlicks) {
       const a = Math.max(0, pt.life / pt.maxLife);
       const spd = Math.hypot(pt.vx, pt.vy);
       const ang = Math.atan2(pt.vy, pt.vx);
-      const stretch = Math.min(28, Math.max(4, pt.len * (0.45 + spd / 265)));
-      const w = pt.thick * (0.4 + 0.6 * a);
-      app.charCtx.save();
-      app.charCtx.translate(pt.x, pt.y); app.charCtx.rotate(ang); app.charCtx.globalAlpha = a;
-      app.charCtx.fillStyle = silhouetteOnly ? INK.CHAR : pt.color;
-      app.charCtx.beginPath();
-      app.charCtx.moveTo(stretch * 0.55, 0);
-      app.charCtx.quadraticCurveTo(0, w, -stretch * 0.75, 0);
-      app.charCtx.quadraticCurveTo(0, -w, stretch * 0.55, 0);
-      app.charCtx.closePath(); app.charCtx.fill();
-      app.charCtx.restore();
+      const maxStretch = pt.isEmber ? 9.5 : 15.5;
+      const stretch = Math.min(maxStretch, Math.max(2.5, pt.len * (0.38 + spd / 340)));
+      const w = pt.thick * (pt.isEmber ? 0.65 : 0.70) * (0.38 + 0.62 * a);
+      wCtx.save();
+      wCtx.translate(pt.x, pt.y); wCtx.rotate(ang); wCtx.globalAlpha = a * (pt.isEmber ? 0.92 : 0.85);
+      wCtx.fillStyle = silhouetteOnly ? INK.CHAR : pt.color;
+      wCtx.beginPath();
+      wCtx.moveTo(stretch * 0.55, 0);
+      wCtx.quadraticCurveTo(0, w, -stretch * 0.65, 0);
+      wCtx.quadraticCurveTo(0, -w, stretch * 0.55, 0);
+      wCtx.closePath(); wCtx.fill();
+      wCtx.restore();
     }
     if (!silhouetteOnly) {
       for (const hw of app.fx.healWisps) {
         const a = Math.sin((hw.life / hw.maxLife) * Math.PI);
-        app.charCtx.save();
-        app.charCtx.globalAlpha = a * 0.82;
-        app.charCtx.fillStyle = hw.color;
-        app.charCtx.beginPath();
-        app.charCtx.ellipse(hw.x, hw.y, hw.r * 0.7, hw.r * 2.0, 0, 0, Math.PI * 2);
-        app.charCtx.fill();
-        app.charCtx.restore();
+        wCtx.save();
+        wCtx.globalAlpha = a * 0.82;
+        wCtx.fillStyle = hw.color;
+        wCtx.beginPath();
+        wCtx.ellipse(hw.x, hw.y, hw.r * 0.7, hw.r * 2.0, 0, 0, Math.PI * 2);
+        wCtx.fill();
+        wCtx.restore();
       }
     }
 
     if (!silhouetteOnly && app.ui.renderStyle === 'ink') {
-      app.charCtx.setTransform(1, 0, 0, 1, 0, 0);
-      app.charCtx.globalCompositeOperation = 'source-atop';
-      app.charCtx.globalAlpha = 0.19;
-      app.charCtx.fillStyle = app.toothPattern;
-      app.charCtx.fillRect(0, 0, app.charCanvas.width, app.charCanvas.height);
-      app.charCtx.globalCompositeOperation = 'source-over';
+      wCtx.setTransform(1, 0, 0, 1, 0, 0);
+      wCtx.globalAlpha = 0.14;
+      wCtx.fillStyle = app.toothPattern;
+      wCtx.fillRect(0, 0, app.canvas.width, app.canvas.height);
+      wCtx.globalAlpha = 1;
     }
-    app.charCtx.restore();
+    wCtx.restore();
+    const tEnt1 = performance.now();
+    profEntitiesMs = Math.max(0, tEnt1 - tEnt0);
 
-    // 合成角色层 + 前景掠风芦苇 + 受击/见影/回气屏缘氛围 + 极简地名题款
+    // 叠绘屏幕空间后处理（天际线 / 天象氛围 / 时辰调色 / 极简指南）
     app.ctx.save();
-    app.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    app.ctx.drawImage(app.charCanvas, 0, 0);
     app.ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
     if (app.worldState.activeCave) {
       drawCaveLightingOverlay(app.ctx, app.worldState.activeCave, app.hero, app.worldFacts, app.camX, app.camY, effZoom, app.viewW, app.viewH, now * 0.001, silhouetteOnly);
     } else if (app.continent && !silhouetteOnly) {
+      const srState = app.scenicRest;
+      const effOverlook = (srState && srState.blend > 0.05 && srState.vista)
+        ? {
+            overlookStrength: Math.max(app.worldState.overlookState?.overlookStrength || 0, srState.blend),
+            overlookDirX: srState.vista.lookDirX || 0,
+            overlookDirY: srState.vista.lookDirY || -1,
+            overlookLabel: null,
+          }
+        : app.worldState.overlookState;
       app.continent.renderPostOverlays(app.ctx, {
-        overlookState: app.worldState.overlookState,
+        overlookState: effOverlook,
         hero: app.hero,
+        enemies: app.enemies,
+        stage: app.stage,
+        litCampfires: app.worldState.litCampfires,
+        camX: app.camX,
+        camY: app.camY,
+        zoom: effZoom,
         viewW: app.viewW,
         viewH: app.viewH,
         time: now * 0.001,
         timeId: app.stage ? app.stage.timeId : 'dusk',
         renderMode: activeRenderMode,
+        scenicPanorama: Boolean(srState && srState.blend > 0.12),
       });
+      if (domainActiveVis && domState.bossId === 'boss_shen') {
+        drawShenInkDomainScreenAtmosphere(app.ctx, app.viewW, app.viewH, {
+          time: now * 0.001,
+          phase2: Boolean(app.boss && app.boss.archetype === 'shen' && app.boss.phase2),
+          progress: domState.progress,
+          camX: app.camX,
+        });
+      }
+      if (app.boss && app.boss.archetype === 'yantuo' && app.boss.awake && app.boss.phase2 && app.boss.animState !== 'dead' && !app.boss.standDown) {
+        drawYantuoSiegeEmberAtmosphere(app.ctx, app.viewW, app.viewH, {
+          time: now * 0.001,
+          intensity: 0.92,
+        });
+      }
+      if (srState && srState.blend > 0.02 && app.continent.scenicVistas) {
+        app.continent.scenicVistas.drawScenicRestOverlay(app.ctx, srState, {
+          viewW: app.viewW,
+          viewH: app.viewH,
+          time: now * 0.001,
+        });
+      }
+      if (!app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen && app.continent.wayfinder) {
+        app.continent.wayfinder.drawGuideCompassHud(app.ctx, {
+          viewW: app.viewW,
+          viewH: app.viewH,
+          renderMode: activeRenderMode,
+        });
+      }
       // 崖边俯瞰极简诗意题款
       const ovNow = app.worldState.overlookState;
       if (!app.ui.onTitleScreen && ovNow && ovNow.overlookStrength > 0.35 && ovNow.overlookLabel) {
@@ -1772,22 +3531,45 @@ export function installFrameLoop(app) {
         app.ctx.restore();
       }
       // 极简情境 E 键交互浮标（降索/营火/门户/茶棚/悬赏/残锋）
-      if (!app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen && !app.hero.rappelRide) {
+      if (!app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen && !app.hero.rappelRide && !(app.scenicRest && app.scenicRest.active)) {
         const fProxy = buildFactsProxy(app.worldFacts);
         const rAct = findNearestRappelAction(app.hero, app.continent.rappelPosts, fProxy);
         const pCamp = app.continent.getNearestCampfire(app.hero);
+        const pVista = app.continent.scenicVistas ? app.continent.scenicVistas.getNearestVista(app.hero, 112) : null;
+        const pSanc = app.continent.inkSanctuaries ? app.continent.inkSanctuaries.getNearestInteractable(app.hero, 118) : null;
         const pPort = app.continent.getNearestPortal(app.hero);
         const pTea = app.continent.getNearestTeaShed(app.hero);
         const pStory = app.continent.getNearestStorySpot(app.hero);
         const pScar = app.continent.getNearestBladeScar(app.hero);
+        const pWfAct = typeof app.continent.getNearestWaterfallAction === 'function'
+          ? app.continent.getNearestWaterfallAction(app.hero, app.hero.attireSpec || getHeroAttireSpec(app.hero.attireId))
+          : null;
+        const pBeacon = typeof app.continent.getNearestWatchBeacon === 'function'
+          ? app.continent.getNearestWatchBeacon(app.hero, app.mapFog)
+          : null;
+        const pAttire = typeof app.continent.getNearestAttireShrine === 'function'
+          ? app.continent.getNearestAttireShrine(app.hero, app.worldFacts)
+          : null;
         const pTrav = app.continent.getNearestTraveler(app.hero);
         let promptTxt = '';
         if (rAct) promptTxt = rAct.kind === 'locked_rappel' ? rAct.label : `E · ${rAct.label}`;
+        else if (pWfAct && (pWfAct.kind === 'waterfall_dive' || pWfAct.kind === 'waterfall_ascend')) promptTxt = `E · ${pWfAct.label}`;
+        else if (pBeacon) promptTxt = `E · 点亮「${pBeacon.name}」`;
+        else if (pAttire) promptTxt = `E · 拾取「${pAttire.label}」`;
         else if (pScar) promptTxt = `E · ${pScar.label || '参悟残锋'}`;
         else if (pTrav) promptTxt = `E · ${pTrav.label || '交谈'}`;
         else if (pPort) promptTxt = `E · ${pPort.label}`;
         else if (pTea) promptTxt = `E · ${pTea.label}`;
         else if (pStory) promptTxt = `E · 查看「${pStory.title}」`;
+        else if (pSanc) {
+          if (pSanc.id === 'sanctuary_bamboo_gorge' && app.continent.qinDemonBoss) {
+            const qB = app.continent.qinDemonBoss.boss;
+            promptTxt = qB.awake ? '' : (qB.defeated ? 'E · 听琴台（切磋 / 抚琴）' : 'E · 试琴问道 · 挑战「琴魔 · 素商」');
+          } else {
+            promptTxt = pSanc.interactPrompt;
+          }
+        }
+        else if (pVista) promptTxt = `E · 静坐观景「${pVista.name}」`;
         else if (pCamp) {
           const isLit = app.worldState.litCampfires.has(pCamp.id);
           promptTxt = isLit ? `E · 歇脚整备「${pCamp.label}」` : `E · 点亮「${pCamp.label}」`;
@@ -1808,7 +3590,7 @@ export function installFrameLoop(app) {
       }
     }
 
-    if (!silhouetteOnly) {
+    if (!silhouetteOnly && Number.isFinite(app.viewW) && Number.isFinite(app.viewH) && app.viewW > 4 && app.viewH > 4) {
       const vig = app.ctx.createRadialGradient(app.viewW * 0.5, app.viewH * 0.5, app.viewW * 0.30, app.viewW * 0.5, app.viewH * 0.5, app.viewW * 0.74);
       vig.addColorStop(0, 'rgba(20, 14, 10, 0)');
       vig.addColorStop(1, `rgba(24, 18, 13, ${(0.22 + (app.fx.shadowSlow > 0 ? 0.24 : 0)).toFixed(2)})`);
@@ -1849,65 +3631,100 @@ export function installFrameLoop(app) {
       }
     }
 
-    // 区域 / Boss 极简书法落款（仅开场、见 Boss、胜出三次出现，绝不在交手中弹提示）
-    if (app.fx.titleTimer > 0 && !silhouetteOnly) {
-      const ta = Math.min(1, app.fx.titleTimer * 1.4, (3.0 - Math.min(3.0, app.fx.titleTimer)) * 3 + 0.6);
+    // 极简水墨书法落款 + 朱砂印章绘笔（区域标题与镜头演出严格互斥，绝不叠字！）
+    const drawInkCalligraphyStamp = (main, sub, seal, alpha, yPos, fontSize = 29) => {
+      if (!main || alpha <= 0.01) return;
+      const cx = app.viewW * 0.5;
       app.ctx.save();
-      app.ctx.globalAlpha = clamp(ta, 0, 1);
+      app.ctx.globalAlpha = clamp(alpha, 0, 1);
+      app.ctx.font = `bold ${fontSize}px "Songti SC", "STSong", serif`;
+      const textW = app.ctx.measureText(main).width;
+
+      // 柔和横向淡墨笔刷底晕（仅带朱砂印章的 Boss 胜出/重大开启时浮现）
+      if (seal) {
+        const bandW = Math.max(230, textW + 128);
+        const bg = app.ctx.createLinearGradient(cx - bandW * 0.5, yPos, cx + bandW * 0.5, yPos);
+        bg.addColorStop(0, 'rgba(18, 13, 10, 0)');
+        bg.addColorStop(0.22, 'rgba(18, 13, 10, 0.52)');
+        bg.addColorStop(0.78, 'rgba(18, 13, 10, 0.52)');
+        bg.addColorStop(1, 'rgba(18, 13, 10, 0)');
+        app.ctx.fillStyle = bg;
+        app.ctx.fillRect(cx - bandW * 0.5, yPos - fontSize * 0.96, bandW, fontSize * 1.38);
+      }
+
       app.ctx.textAlign = 'center';
-      app.ctx.font = 'bold 28px "Songti SC", "STSong", serif';
-      app.ctx.strokeStyle = 'rgba(20, 15, 11, 0.85)';
+      app.ctx.strokeStyle = 'rgba(18, 13, 10, 0.88)';
       app.ctx.lineWidth = 4.2;
-      app.ctx.strokeText(app.fx.titleMain, app.viewW * 0.5, app.viewH * 0.24);
-      app.ctx.fillStyle = '#f8e6be';
-      app.ctx.fillText(app.fx.titleMain, app.viewW * 0.5, app.viewH * 0.24);
-      if (app.fx.titleSub) {
+      app.ctx.strokeText(main, cx, yPos);
+      app.ctx.fillStyle = '#f8e8c4';
+      app.ctx.fillText(main, cx, yPos);
+
+      // 右侧古雅朱砂方印（《只狼》/ 国画落款质感）
+      if (seal) {
+        const sx = cx + textW * 0.5 + 16;
+        const sy = yPos - fontSize * 0.72;
+        const sz = 23;
+        app.ctx.fillStyle = 'rgba(164, 34, 24, 0.92)';
+        app.ctx.beginPath();
+        app.ctx.roundRect(sx, sy, sz, sz, 2.5);
+        app.ctx.fill();
+        app.ctx.strokeStyle = 'rgba(246, 214, 158, 0.68)';
+        app.ctx.lineWidth = 1.0;
+        app.ctx.strokeRect(sx + 2, sy + 2, sz - 4, sz - 4);
+        app.ctx.font = 'bold 13px "Songti SC", "STSong", serif';
+        app.ctx.fillStyle = '#fdf0d4';
+        app.ctx.textAlign = 'center';
+        app.ctx.fillText(seal, sx + sz * 0.5, sy + sz * 0.74);
+      }
+
+      if (sub) {
         app.ctx.font = '14px "Songti SC", "STSong", serif';
         app.ctx.lineWidth = 2.6;
-        app.ctx.strokeText(app.fx.titleSub, app.viewW * 0.5, app.viewH * 0.24 + 28);
+        app.ctx.strokeStyle = 'rgba(18, 13, 10, 0.86)';
+        app.ctx.strokeText(sub, cx, yPos + 28);
         app.ctx.fillStyle = '#e0c696';
-        app.ctx.fillText(app.fx.titleSub, app.viewW * 0.5, app.viewH * 0.24 + 28);
+        app.ctx.fillText(sub, cx, yPos + 28);
       }
       app.ctx.restore();
+    };
+
+    // 逐影试锋极简顶栏进度提示（仅在竹海 2 步实机引导期间出现，绝不遮挡战斗视野）
+    app.drawInheritanceOverlay?.(app.ctx, { viewW: app.viewW, viewH: app.viewH, silhouetteOnly });
+
+    // 区域 / Boss 极简书法落款（当镜头演出激活时硬屏蔽，彻底杜绝双层叠字！）
+    if (app.fx.titleTimer > 0 && !app.cutsceneDir.active && !silhouetteOnly) {
+      const maxDur = Math.max(0.6, app.fx.titleMaxDur || 2.6);
+      const elapsed = Math.max(0, maxDur - app.fx.titleTimer);
+      const ta = Math.min(1, elapsed / 0.24, app.fx.titleTimer / 0.50);
+      drawInkCalligraphyStamp(app.fx.titleMain, app.fx.titleSub, app.fx.titleSeal, ta, app.viewH * 0.24, 29);
     }
 
-    // 引擎内水墨镜头演出黑边与落款（1.7~2.2s，随时可按 Space 跳过）
+    // 引擎内水墨镜头演出黑边与落款（随时可按 Space / Esc 跳过）
     if (app.cutsceneDir.active && !silhouetteOnly) {
       const cu = clamp(app.cutsceneDir.timer / app.cutsceneDir.duration, 0, 1);
       const env = Math.min(1, cu * 5.0, (1 - cu) * 5.0);
-      const barH = Math.round(app.viewH * 0.105 * env);
+      const barH = Math.round(app.viewH * 0.098 * env);
       app.ctx.save();
       app.ctx.fillStyle = 'rgba(14, 10, 8, 0.94)';
       app.ctx.fillRect(0, 0, app.viewW, barH);
       app.ctx.fillRect(0, app.viewH - barH, app.viewW, barH);
-      app.ctx.fillStyle = `rgba(216, 162, 74, ${(0.55 * env).toFixed(3)})`;
+      app.ctx.fillStyle = `rgba(216, 162, 74, ${(0.50 * env).toFixed(3)})`;
       app.ctx.fillRect(0, barH - 1.5, app.viewW, 1.5);
       app.ctx.fillRect(0, app.viewH - barH, app.viewW, 1.5);
+      app.ctx.restore();
+
       if (app.cutsceneDir.title) {
-        app.ctx.globalAlpha = clamp(env, 0, 1);
-        app.ctx.textAlign = 'center';
-        app.ctx.font = 'bold 30px "Songti SC", "STSong", serif';
-        app.ctx.strokeStyle = 'rgba(18, 12, 9, 0.9)';
-        app.ctx.lineWidth = 4.4;
-        app.ctx.strokeText(app.cutsceneDir.title, app.viewW * 0.5, app.viewH * 0.22);
-        app.ctx.fillStyle = '#f8e6be';
-        app.ctx.fillText(app.cutsceneDir.title, app.viewW * 0.5, app.viewH * 0.22);
-        if (app.cutsceneDir.sub) {
-          app.ctx.font = '14.5px "Songti SC", "STSong", serif';
-          app.ctx.lineWidth = 2.6;
-          app.ctx.strokeText(app.cutsceneDir.sub, app.viewW * 0.5, app.viewH * 0.22 + 30);
-          app.ctx.fillStyle = '#e0c696';
-          app.ctx.fillText(app.cutsceneDir.sub, app.viewW * 0.5, app.viewH * 0.22 + 30);
-        }
+        drawInkCalligraphyStamp(app.cutsceneDir.title, app.cutsceneDir.sub, app.cutsceneDir.seal, env, app.viewH * 0.22, 31);
       }
       if (barH > 24) {
-        app.ctx.globalAlpha = 0.65 * env;
+        app.ctx.save();
+        app.ctx.globalAlpha = 0.60 * env;
         app.ctx.textAlign = 'right';
         app.ctx.font = '11.5px "Songti SC", "STSong", serif';
         app.ctx.fillStyle = '#cbb38a';
         app.ctx.fillText('Space / Esc 跳过', app.viewW - 22, app.viewH - barH * 0.42);
+        app.ctx.restore();
       }
-      app.ctx.restore();
     }
 
     // 宣纸淡墨切区过渡（0.28s：柔墨轻掩 -> 换域 -> 淡墨退散）
@@ -1939,6 +3756,16 @@ export function installFrameLoop(app) {
         restPoints: REST_POINTS,
         continent: app.continent,
         litCampfires: app.worldState.litCampfires,
+        mapFog: app.mapFog,
+      });
+    }
+    if (app.compendium && app.compendium.open) {
+      drawCompendiumOverlay(app.ctx, app.viewW, app.viewH, app.compendium, {
+        dt: rawDt,
+        discoveredSet: app.worldState.discoveredCompendium,
+        continent: app.continent,
+        spriteBank: app.continent ? app.continent.spriteBank : null,
+        hero: app.hero,
       });
     }
     app.ctx.restore();
@@ -1953,12 +3780,37 @@ export function installFrameLoop(app) {
     }
     if (hStatusPillsEl) {
       const pills = [];
+      if ((app.hero.shadowBlinkEmpowerTimer || 0) > 0) pills.push(`<span class="status-pill frost">逐影寒锋 ${app.hero.shadowBlinkEmpowerTimer.toFixed(1)}s</span>`);
+      else if (app.hero.abilities && app.hero.abilities.shadowBlink && (app.hero.shadowBlinkCd || 0) > 0.05) pills.push(`<span class="status-pill">逐影 ${app.hero.shadowBlinkCd.toFixed(1)}s</span>`);
       if (app.hero.combat.drawReady) pills.push('<span class="status-pill">居合就绪</span>');
       if (app.hero.combat.riposteWindow > 0) pills.push('<span class="status-pill">反击窗</span>');
       if (app.hero.combat.emberTimer > 0) pills.push(`<span class="status-pill ember">燃锋 ${app.hero.combat.emberTimer.toFixed(1)}s</span>`);
       if (app.heroBuild && app.heroBuild.state.buffs.fireBladeTimer > 0) pills.push(`<span class="status-pill ember">赤硝刃 ${Math.ceil(app.heroBuild.state.buffs.fireBladeTimer)}s</span>`);
       if (app.heroBuild && app.heroBuild.state.buffs.calmTeaTimer > 0) pills.push(`<span class="status-pill">清心茶 ${Math.ceil(app.heroBuild.state.buffs.calmTeaTimer)}s</span>`);
       if ((app.hero.frostBladeTimer || 0) > 0) pills.push(`<span class="status-pill frost">寒霜刃 ${Math.ceil(app.hero.frostBladeTimer)}s</span>`);
+      if (app.hero.crouching) pills.push('<span class="status-pill">静步潜行 (Z)</span>');
+      if ((app.hero.windstrideBlend || 0) >= 0.55) pills.push('<span class="status-pill frost">踏风疾行</span>');
+      if ((app.hero.oasisLightStepTimer || 0) > 0) pills.push(`<span class="status-pill frost">碧泉轻身 ${Math.ceil(app.hero.oasisLightStepTimer)}s</span>`);
+      const allyCnt = app.continent && app.continent.citadelAllies ? app.continent.citadelAllies.getActiveAllyCount() : 0;
+      if (allyCnt > 0 && !app.worldState.activeCave) pills.push(`<span class="status-pill ember">盟友助战 ×${allyCnt}</span>`);
+      if (app.lockedTarget) pills.push(`<span class="status-pill">锁定 · ${app.lockedTarget.story?.shortName || app.lockedTarget.name || '敌兵'}</span>`);
+      const tp = app.lastTerrainPhysics;
+      const wHud = app.continent && app.continent.weather ? app.continent.weather.getState() : null;
+      if (tp && !app.worldState.activeCave) {
+        if (tp.nearWarmth) pills.push('<span class="status-pill ember">暖火驱寒</span>');
+        if (tp.sheltered) pills.push('<span class="status-pill frost">避风掩护</span>');
+        else if (tp.galePhase === 'surge') pills.push('<span class="status-pill frost">狂风劲吹</span>');
+        else if (tp.galePhase === 'warn') pills.push('<span class="status-pill frost">朔风将至</span>');
+        if (tp.frozenRiver) pills.push('<span class="status-pill frost">薄冰渡河</span>');
+        else if (tp.onIce) pills.push('<span class="status-pill frost">冰面滑行</span>');
+        if (tp.inQuicksand) pills.push('<span class="status-pill ember">流沙阻步</span>');
+        if (tp.inDarkZone) pills.push('<span class="status-pill">暗渠阴翳</span>');
+      }
+      if (wHud && !app.worldState.activeCave) {
+        if (wHud.hasActiveLightningThreat || (wHud.activeRodCount || 0) > 0) pills.push('<span class="status-pill danger">雷引破盾</span>');
+        else if ((wHud.rainIntensity || 0) >= 0.35) pills.push('<span class="status-pill frost">雨润消音</span>');
+        else if ((wHud.fogDensity || 0) >= 0.40) pills.push('<span class="status-pill">雾隐身形</span>');
+      }
       if (app.hero.posture / Math.max(1, app.hero.maxPosture) >= 0.72) pills.push('<span class="status-pill danger">架势危</span>');
       const nextHtml = pills.join('');
       if (hStatusPillsEl._lastHtml !== nextHtml) {
@@ -1975,7 +3827,8 @@ export function installFrameLoop(app) {
     if (hThrowableEl) {
       const th = ensureThrowables();
       const spec = HIDDEN_WEAPONS[th.activeId] || HIDDEN_WEAPONS.pebble;
-      const cntTxt = spec.maxAmmo === Infinity ? '∞' : `${th[spec.id] || 0}/${spec.maxAmmo}`;
+      const maxCap = getHeroThrowableMax(app.hero, spec.id);
+      const cntTxt = maxCap === Infinity ? '∞' : `${th[spec.id] || 0}/${maxCap}`;
       const nextText = `${spec.shortName} ${cntTxt} · C/G`;
       if (hThrowableEl._lastTxt !== nextText) {
         hThrowableEl.textContent = nextText;
@@ -1985,39 +3838,96 @@ export function installFrameLoop(app) {
     if (zoneTagEl) {
       if (app.worldState.activeCave) {
         zoneTagEl.textContent = `${app.worldState.activeCave.def.name} · 室内`;
+        if (weatherSealEl) weatherSealEl.style.display = 'none';
       } else {
         const basin = resolveBasinAtPoint(app.hero.x, app.hero.y);
         const elev = Number.isFinite(app.hero.terrainZ) ? app.hero.terrainZ : 0;
-        zoneTagEl.textContent = `${basin.name} · 海拔 L${elev.toFixed(1)} · ${getTimePreset(app.stage).label}`;
-      }
-    }
-    if (bossHudEl) {
-      const showBoss = Boolean(!app.worldState.activeCave && !app.ui.onTitleScreen && app.boss && app.boss.awake && app.boss.animState !== 'dead');
-      bossHudEl.classList.toggle('visible', showBoss);
-      if (showBoss) {
-        if (eHpFill) eHpFill.style.width = `${(app.boss.hp / app.boss.maxHp) * 100}%`;
-        if (eHpLag)  eHpLag.style.width  = `${(app.bossHpLag / app.boss.maxHp) * 100}%`;
-        if (ePosFill) ePosFill.style.width = `${(app.boss.posture / app.boss.maxPosture) * 100}%`;
-        if (bossNameEl) bossNameEl.textContent = app.boss.name || '镇抚司悍将 · 裴骁';
-        if (eStateTag) {
-          eStateTag.textContent = app.boss.archetype === 'chiwei'
-            ? (app.boss.inShadowStealth ? '遁影潜猎' : app.boss.phase2 ? '血苇狂影' : '暗渠影主')
-            : app.boss.archetype === 'shen'
-              ? (app.boss.phase2 ? '断剑延墨' : '断碑剑宗')
-              : app.boss.archetype === 'yantuo'
-                ? (app.boss.phase2 ? '弃盾焚营' : '玄铁重壁')
-                : app.boss.archetype === 'xiewujiu'
-                  ? (app.boss.phase3 ? '血月镇狱' : app.boss.phase2 ? '玄墨惊锋' : '玄墨都督')
-                  : (app.boss.phase2 ? '陌刀狂势' : '镇关悍将');
+        let shortBasin = basin.name.split('·')[0].trim();
+        if (app.continent && app.continent.inkSanctuaries) {
+          const sAmb = app.continent.inkSanctuaries.sampleSanctuaryAmbience(app.hero.x, app.hero.y);
+          if (sAmb.inSanctuary) {
+            shortBasin = sAmb.id === 'sanctuary_crescent_oasis' ? '月牙绿洲' : '青绿竹海';
+          }
+        }
+        const shortTime = getTimePreset(app.stage).label.slice(0, 2);
+        zoneTagEl.textContent = `${shortBasin} · L${elev.toFixed(1)} · ${shortTime}`;
+        if (weatherSealEl && app.continent && app.continent.weather) {
+          const wSt = app.continent.weather.getState();
+          const showLocalWeather = Boolean(wSt.currentId && wSt.currentId !== 'clear');
+          weatherSealEl.style.display = showLocalWeather ? 'inline-flex' : 'none';
+          if (showLocalWeather && weatherSealEl._lastW !== wSt.currentId) {
+            weatherSealEl._lastW = wSt.currentId;
+            weatherSealEl.textContent = wSt.glyph;
+            weatherSealEl.dataset.w = wSt.currentId;
+            weatherSealEl.title = `战区天象：${wSt.label}`;
+          }
         }
       }
     }
-    const frameMs = performance.now() - t0;
+    if (bossHudEl) {
+      const caveBossNow = app.worldState.activeCave
+        ? (app.worldState.activeCave.enemies || []).find((e) => e && e.isBoss && e.awake && e.animState !== 'dead' && !e.yielded && !e.standDown)
+        : null;
+      const hudBoss = caveBossNow || (!app.worldState.activeCave ? app.boss : null);
+      if (caveBossNow && app.boss !== caveBossNow) {
+        app.boss = caveBossNow;
+        app.bossHpLag = caveBossNow.hp;
+      }
+      const showBoss = Boolean(!app.ui.onTitleScreen && hudBoss && hudBoss.awake && hudBoss.animState !== 'dead' && !hudBoss.yielded && !hudBoss.standDown);
+      bossHudEl.classList.toggle('visible', showBoss);
+      if (showBoss) {
+        if (eHpFill) eHpFill.style.width = `${(hudBoss.hp / hudBoss.maxHp) * 100}%`;
+        if (eHpLag)  eHpLag.style.width  = `${(app.bossHpLag / hudBoss.maxHp) * 100}%`;
+        if (ePosFill) ePosFill.style.width = `${(hudBoss.posture / hudBoss.maxPosture) * 100}%`;
+        if (bossNameEl) bossNameEl.textContent = hudBoss.name || '镇抚司悍将 · 裴骁';
+        if (eStateTag) {
+          eStateTag.textContent = hudBoss.archetype === 'chiwei'
+            ? (hudBoss.inShadowStealth ? '遁影潜猎' : hudBoss.phase2 ? '血苇狂影' : '暗渠影主')
+            : hudBoss.archetype === 'shen'
+              ? ((hudBoss.combat?.activeMove?.isCounterStance)
+                  ? '听风横剑 · 轻斩必见切'
+                  : hudBoss.phase2 ? '断剑白雪 · 墨锋延刃' : '霜崖问剑 · 玄墨境')
+              : hudBoss.archetype === 'yantuo'
+                ? (hudBoss.phase2
+                    ? (hudBoss.hp <= hudBoss.maxHp * 0.30
+                        ? '焦土燃魂 · 召唤赤焰火尸 / 回血'
+                        : (hudBoss.scorchChillTimer || 0) > 0
+                          ? '焦土火海 · 霜气暂抑'
+                          : '弃盾焚营 · 焦土火海 (回血)')
+                    : (hudBoss.combat?.activeMove?.isBastionBrace)
+                      ? `铁壁固守 · 反抽火雷破盾 (${hudBoss.shieldHp || 0}/4)`
+                      : `玄铁重壁 · 盾甲 ${hudBoss.shieldHp || 0}/4`)
+                : hudBoss.archetype === 'xiewujiu'
+                  ? (hudBoss.phase3 ? '血月镇狱' : hudBoss.phase2 ? '玄墨惊锋' : '玄墨都督')
+                  : hudBoss.archetype === 'qinmo'
+                    ? (hudBoss.animState === 'staggered' ? '破罡虚弱 · 可处决' : hudBoss.phase2 ? `御琴凌空 · 琴罡 ${Math.round(hudBoss.aegis)}%` : `琴罡护体 ${Math.round(hudBoss.aegis)}%`)
+                    : (hudBoss.phase2 ? '陌刀狂势' : '镇关悍将');
+        }
+      }
+    }
+    const tFrameEnd = performance.now();
+    const frameMs = tFrameEnd - t0;
+    const profOverlayMs = Math.max(0, tFrameEnd - tEnt1);
+    const totalFrameMs = tFrameEnd - tFrameStart;
+    if (!app._perfFrame) app._perfFrame = {};
+    app._perfFrame.totalMs = totalFrameMs;
+    app._perfFrame.rafMs = rafDeltaMs;
+    app._perfFrame.updateMs = profUpdateMs;
+    app._perfFrame.terrainBakeMs = profTerrainBakeMs;
+    app._perfFrame.terrainDrawMs = profTerrainDrawMs;
+    app._perfFrame.entitiesMs = profEntitiesMs;
+    app._perfFrame.overlayMs = profOverlayMs;
+    app._perfFrame.zoom = effZoom;
+    app._perfFrame.pendingChunks = profPendingChunks;
     if (fpsEl) fpsEl.textContent = `${Math.round(app.fpsSmooth)} FPS (${frameMs.toFixed(1)}ms)`;
-
-    requestAnimationFrame(frame);
   }
 
+  app.stepSingleFrame = (dtMs = 16.666) => {
+    const fStart = performance.now();
+    const nextNow = (app.lastNow || performance.now()) + Math.max(1, Math.min(50, dtMs));
+    frameCore(nextNow, fStart, dtMs);
+    app.testBridge?.onAfterFrame?.(performance.now() - fStart, app._perfFrame);
+  };
   app.frame = frame;
   app.startLoop = () => {
     app.lastNow = performance.now();

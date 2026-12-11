@@ -717,6 +717,7 @@ export function createWorldStage(timeId = 'dusk', regionId = DEFAULT_REGION_ID) 
     pebbles: [],      // { kind, x, y, z, vx, vy, vz, bounces, life }
     darts: [],        // { x, y, vx, vy, angle, zOffset, ownerZ, life, trail }
     smokeClouds: [],  // { x, y, r, life, maxLife }
+    miasmaClouds: [], // Phase E1-R2 雨林剧毒孢囊/菌甲重卫爆裂瘴雾 { x, y, r, life, maxLife, tick }
     soundRipples: [], // { x, y, r, maxR, life, maxLife }
     arrows: [],
     hooks: [],
@@ -1438,11 +1439,11 @@ export function getNearestZiplineEndpoint(stage, hero, facts = null) {
 }
 
 export function spawnHazardStrike(stage, {
-  x, y, radius = 74, delay = 0.85, dmg = 18, postureDmg = 26, style = 'cleft', angle = 0,
+  x, y, radius = 74, slashLen = null, delay = 0.85, dmg = 18, postureDmg = 26, style = 'cleft', angle = 0,
 }) {
   if (!stage || !stage.hazardStrikes) return;
   stage.hazardStrikes.push({
-    x, y, radius, delay, timer: delay, dmg, postureDmg, style, angle,
+    x, y, radius, slashLen, delay, timer: delay, dmg, postureDmg, style, angle,
   });
   if (stage.hazardStrikes.length > 14) stage.hazardStrikes.shift();
 }
@@ -1739,12 +1740,23 @@ export function createHeroThrowablesState() {
   return { activeId: 'pebble', dart: 6, smoke: 3 };
 }
 
+/** 读取当前主角的暗器上限（含据点肃清里程碑扩容加成！） */
+export function getHeroThrowableMax(hero, id) {
+  const spec = HIDDEN_WEAPONS[id];
+  if (!spec) return 0;
+  if (spec.maxAmmo === Infinity) return Infinity;
+  const caps = hero && hero.throwableCaps;
+  if (id === 'dart') return Math.max(spec.maxAmmo, (caps && caps.dart) || spec.maxAmmo);
+  if (id === 'smoke') return Math.max(spec.maxAmmo, (caps && caps.smoke) || spec.maxAmmo);
+  return spec.maxAmmo;
+}
+
 export function refillHeroThrowables(hero, { full = true, darts = 3, smokes = 1 } = {}) {
   if (!hero) return { addedDarts: 0, addedSmokes: 0 };
   if (!hero.throwables) hero.throwables = createHeroThrowablesState();
   const th = hero.throwables;
-  const maxD = HIDDEN_WEAPONS.dart.maxAmmo;
-  const maxS = HIDDEN_WEAPONS.smoke.maxAmmo;
+  const maxD = getHeroThrowableMax(hero, 'dart');
+  const maxS = getHeroThrowableMax(hero, 'smoke');
   const prevD = th.dart || 0;
   const prevS = th.smoke || 0;
   th.dart = full ? maxD : Math.min(maxD, prevD + darts);
@@ -1758,12 +1770,12 @@ export function throwDistractionPebble(stage, hero, { onEffect = null } = {}) {
 }
 
 /** 统一三类武侠暗器投掷入口：支持飞石 / 玄铁飞镖 / 墨烟丸（大世界与室内洞窟通用） */
-export function throwHiddenWeapon(stage, hero, { activeId = null, onEffect = null } = {}) {
+export function throwHiddenWeapon(stage, hero, { activeId = null, aimAngle = null, onEffect = null } = {}) {
   if (!stage || !hero) return { ok: false, reason: 'invalid', id: 'pebble' };
   if (!hero.throwables) hero.throwables = createHeroThrowablesState();
   const th = hero.throwables;
   const id = HIDDEN_WEAPONS[activeId] ? activeId : (HIDDEN_WEAPONS[th.activeId] ? th.activeId : 'pebble');
-  const ang = typeof hero.facing === 'number' ? hero.facing : (hero.faceSign === -1 ? Math.PI : 0);
+  const ang = Number.isFinite(aimAngle) ? aimAngle : (typeof hero.facing === 'number' ? hero.facing : (hero.faceSign === -1 ? Math.PI : 0));
   const cosA = Math.cos(ang);
   const sinA = Math.sin(ang);
 
@@ -1829,7 +1841,7 @@ export function throwHiddenWeapon(stage, hero, { activeId = null, onEffect = nul
 
 /** 弓手放箭：生成一支具备飞行轨迹与弹反属性的实体羽箭 */
 export function spawnEnemyArrow(stage, {
-  owner, x, y, targetX, targetY, speed = 760, dmg = 14, postureDmg = 16, fiery = false,
+  owner, x, y, targetX, targetY, speed = 760, dmg = 14, postureDmg = 16, fiery = false, venomDart = false,
 }) {
   const dx = targetX - x;
   const dy = targetY - y;
@@ -1846,6 +1858,7 @@ export function spawnEnemyArrow(stage, {
     dmg,
     postureDmg,
     fiery: Boolean(fiery),
+    venomDart: Boolean(venomDart),
     reflected: false,
     life: 2.0,
     trail: [{ x, y }],
@@ -1893,7 +1906,7 @@ export function igniteFireAt(stage, x, y, r, enemies, { onEffect = null, onHazar
         const steps = 3;
         for (let s = 0; s < steps; s++) {
           const fx = lerp(tr.x1 + 48, tr.x2 - 48, s / (steps - 1));
-          stage.fireZones.push({ x: fx, y: midY, r: 74, life: 6.2, maxLife: 6.2, tick: 0 });
+          stage.fireZones.push({ x: fx, y: midY, r: 74, life: 6.2, maxLife: 6.2, tick: 0, fromTrench: true });
         }
         if (stage.fireZones.length > 12) stage.fireZones.splice(0, stage.fireZones.length - 12);
       }
@@ -1954,6 +1967,16 @@ function spawnShatterBits(stage, x, y, color, count = 8) {
 }
 
 /** 玩家或敌将挥刀时触发环境物件交互（斩苇 / 碎坛 / 断绳落灯 / 重劈塌柱） */
+export function spawnMiasmaCloud(stage, x, y, { r = 155, life = 6.5, onEffect = null } = {}) {
+  if (!stage) return null;
+  if (!stage.miasmaClouds) stage.miasmaClouds = [];
+  const cloud = { x, y, r, life, maxLife: life, tick: 0 };
+  stage.miasmaClouds.push(cloud);
+  if (stage.miasmaClouds.length > 10) stage.miasmaClouds.shift();
+  onEffect?.({ type: 'spore_pod_burst', x, y, r });
+  return cloud;
+}
+
 export function resolveWeaponEnvHits(stage, actor, move, enemies, { onEffect = null, onHazardHit = null } = {}) {
   const f = actor.faceSign || 1;
   const hasFacing = typeof actor.facing === 'number';
@@ -2015,6 +2038,63 @@ export function resolveWeaponEnvHits(stage, actor, move, enemies, { onEffect = n
         } else {
           stage.oilPools.push({ x: pr.x, y: pr.y, r: 76, life: 14, maxLife: 14, burning: false });
           onEffect?.({ type: 'oil_spill', x: pr.x, y: pr.y });
+        }
+      }
+    }
+
+    // 4.4b Phase E1-R2 雨林原生交互物：剧毒孢囊 (spore_pod) / 藤缚悬石 (vine_rock) / 鸣竹风铃 (bamboo_chime) — 全程零文字提示！
+    if (pr.type === 'spore_pod' && pr.intact !== false) {
+      if (Math.abs(pr.x - hitCx) <= reach * 0.70 && Math.abs(pr.y - hitCy) <= 64) {
+        pr.intact = false;
+        if (pr.regrows) pr.regrowTimer = 18.0;
+        spawnShatterBits(stage, pr.x, pr.y - 18, '#46b87c', 12);
+        spawnMiasmaCloud(stage, pr.x, pr.y, { r: 158, life: 6.5, onEffect });
+        for (const en of enemies) {
+          if (!en || en.animState === 'dead' || en.hiddenMigrated) continue;
+          if (Math.hypot(en.x - pr.x, (en.y - pr.y) * 1.35) <= 165) {
+            onHazardHit?.(en, {
+              dmg: en.isBoss ? 14 : 24,
+              postureDmg: en.isBoss ? 25 : 42,
+              knockX: Math.sign(en.x - pr.x || 1) * 90,
+              label: '毒孢瘴爆',
+            });
+            en.stunTimer = Math.max(en.stunTimer || 0, en.isBoss ? 0.55 : 1.25);
+          }
+        }
+      }
+    }
+
+    if (pr.type === 'vine_rock' && !pr.dropped && (pr.hp ?? 1) > 0) {
+      if (Math.abs(pr.x - hitCx) <= reach * 0.72 && Math.abs(pr.y - hitCy) <= 68) {
+        pr.dropped = true;
+        pr.hp = 0;
+        pr.dropT = 0.05;
+        spawnShatterBits(stage, pr.x, pr.y - 60, '#448c58', 10);
+        onEffect?.({ type: 'vine_rock_drop', x: pr.x, y: pr.y, faceSign: f });
+        for (const en of enemies) {
+          if (!en || en.animState === 'dead' || en.hiddenMigrated) continue;
+          if (Math.hypot(en.x - pr.x, (en.y - pr.y) * 1.35) <= 122) {
+            onHazardHit?.(en, {
+              dmg: en.isBoss ? 32 : 52,
+              postureDmg: en.isBoss ? 48 : 72,
+              knockX: Math.sign(en.x - pr.x || f) * 140,
+              label: '悬石砸落',
+            });
+            en.stunTimer = Math.max(en.stunTimer || 0, en.isBoss ? 0.9 : 2.0);
+          }
+        }
+      }
+    }
+
+    if (pr.type === 'bamboo_chime' && (pr.hp ?? 18) > 0) {
+      if (Math.abs(pr.x - hitCx) <= reach * 0.68 && Math.abs(pr.y - hitCy) <= 64) {
+        if (!actor.combat.hitPillars) actor.combat.hitPillars = new Set();
+        if (!actor.combat.hitPillars.has(pr.id)) {
+          actor.combat.hitPillars.add(pr.id);
+          pr.hp = 0;
+          pr.shake = 0.28;
+          spawnShatterBits(stage, pr.x, pr.y - 34, '#62a870', 12);
+          onEffect?.({ type: 'bamboo_chime_cut', x: pr.x, y: pr.y - 28, chime: pr });
         }
       }
     }
@@ -2165,6 +2245,25 @@ export function resolveWeaponEnvHits(stage, actor, move, enemies, { onEffect = n
       }
     }
 
+    // 4.95 绝壁剑冢「玄冰封崖壁」：需习得「驭风断刃」的霜风重劈/拔刀斩（或霜风剑气波）一击破冰开崖！
+    if (pr.type === 'frost_ice_wall' && pr.hp > 0 && actor.inscriptions !== undefined) {
+      if (Math.abs(pr.x - hitCx) <= reach * 0.78 && Math.abs(pr.y - hitCy) <= 74) {
+        if (!actor.combat.hitPillars) actor.combat.hitPillars = new Set();
+        if (!actor.combat.hitPillars.has(pr.id)) {
+          actor.combat.hitPillars.add(pr.id);
+          const canShatter = Boolean((isHeavy || move.isIaido) && ((actor.skills && actor.skills.galeBlade) || (actor.frostBladeTimer || 0) > 0));
+          if (canShatter) {
+            pr.hp = 0;
+            spawnShatterBits(stage, pr.x, pr.y - 34, '#c8f2ff', 22);
+            onEffect?.({ type: 'frost_ice_wall_shattered', prop: pr, x: pr.x, y: pr.y, faceSign: f });
+          } else {
+            spawnShatterBits(stage, pr.x, pr.y - 26, '#d8f4ff', 6);
+            onEffect?.({ type: 'frost_ice_wall_clink', prop: pr, x: pr.x, y: pr.y - 26 });
+          }
+        }
+      }
+    }
+
     // 5. 风化残柱（重劈/崩山斩/敌将裂地劈可轰裂、二次轰塌砸晕近身敌兵！）
     if (pr.type === 'pillar' && pr.hp > 0 && isHeavy) {
       if (Math.abs(pr.x - hitCx) <= reach * 0.62 && Math.abs(pr.y - hitCy) <= 56) {
@@ -2219,9 +2318,11 @@ export function updateHiddenWeaponProjectiles(stage, enemies, dt, {
   bounds = null,
   props = null,
   obstacleTest = null,
+  weatherState = null,
   onEffect = null,
   onNoise = null,
   onDartHitEnemy = null,
+  onDartLanded = null,
   onSmokeBurst = null,
   onPebbleBonkEnemy = null,
 } = {}) {
@@ -2241,6 +2342,42 @@ export function updateHiddenWeaponProjectiles(stage, enemies, dt, {
   const tryBreakJarAt = (x, y, radius = 26) => {
     for (let j = 0; j < propList.length; j++) {
       const pr = propList[j];
+      if (pr.type === 'spore_pod' && pr.intact !== false && Math.hypot(x - pr.x, (y - pr.y) * 1.3) <= radius + 14) {
+        pr.intact = false;
+        if (pr.regrows) pr.regrowTimer = 18.0;
+        spawnShatterBits(stage, pr.x, pr.y - 18, '#46b87c', 12);
+        spawnMiasmaCloud(stage, pr.x, pr.y, { r: 158, life: 6.5, onEffect });
+        for (const en of enemies || []) {
+          if (!en || en.animState === 'dead' || en.hiddenMigrated) continue;
+          if (Math.hypot(en.x - pr.x, (en.y - pr.y) * 1.35) <= 165) {
+            onHazardHit?.(en, { dmg: en.isBoss ? 14 : 24, postureDmg: en.isBoss ? 25 : 42, knockX: Math.sign(en.x - pr.x || 1) * 90, label: '毒孢瘴爆' });
+            en.stunTimer = Math.max(en.stunTimer || 0, en.isBoss ? 0.55 : 1.25);
+          }
+        }
+        return pr;
+      }
+      if (pr.type === 'vine_rock' && !pr.dropped && (pr.hp ?? 1) > 0 && Math.hypot(x - pr.x, (y - pr.y) * 1.3) <= radius + 18) {
+        pr.dropped = true;
+        pr.hp = 0;
+        pr.dropT = 0.05;
+        spawnShatterBits(stage, pr.x, pr.y - 60, '#448c58', 10);
+        onEffect?.({ type: 'vine_rock_drop', x: pr.x, y: pr.y, faceSign: 1 });
+        for (const en of enemies || []) {
+          if (!en || en.animState === 'dead' || en.hiddenMigrated) continue;
+          if (Math.hypot(en.x - pr.x, (en.y - pr.y) * 1.35) <= 122) {
+            onHazardHit?.(en, { dmg: en.isBoss ? 32 : 52, postureDmg: en.isBoss ? 48 : 72, knockX: Math.sign(en.x - pr.x || 1) * 140, label: '悬石砸落' });
+            en.stunTimer = Math.max(en.stunTimer || 0, en.isBoss ? 0.9 : 2.0);
+          }
+        }
+        return pr;
+      }
+      if (pr.type === 'bamboo_chime' && (pr.hp ?? 18) > 0 && Math.hypot(x - pr.x, (y - pr.y) * 1.3) <= radius + 14) {
+        pr.hp = 0;
+        pr.shake = 0.28;
+        spawnShatterBits(stage, pr.x, pr.y - 34, '#62a870', 12);
+        onEffect?.({ type: 'bamboo_chime_cut', x: pr.x, y: pr.y - 28, chime: pr });
+        return pr;
+      }
       if ((pr.type !== 'oil_jar' && pr.type !== 'wine_jar') || !pr.intact) continue;
       if (Math.hypot(x - pr.x, (y - pr.y) * 1.3) <= radius) {
         pr.intact = false;
@@ -2350,11 +2487,19 @@ export function updateHiddenWeaponProjectiles(stage, enemies, dt, {
     if (pb.life <= 0) stage.pebbles.splice(i, 1);
   }
 
-  // 2) 玄铁飞镖高速直飞解算
+  // 2) 玄铁飞镖高速直飞解算（阶段三：顺风提速增程，强横风微偏转）
+  const dartWindPush = weatherState && weatherState.windSpeed > 1.15 ? (weatherState.windSpeed - 1.0) * 145 : 0;
+  const dartWindX = weatherState ? weatherState.windDirX * dartWindPush : 0;
+  const dartWindY = weatherState ? weatherState.windDirY * dartWindPush * 0.72 : 0;
   if (stage.darts && stage.darts.length) {
     for (let i = stage.darts.length - 1; i >= 0; i--) {
       const dtObj = stage.darts[i];
       dtObj.life -= dt;
+      if (dartWindPush > 0) {
+        dtObj.vx += dartWindX * dt;
+        dtObj.vy += dartWindY * dt;
+        dtObj.angle = Math.atan2(dtObj.vy, dtObj.vx);
+      }
       dtObj.x += dtObj.vx * dt;
       dtObj.y += dtObj.vy * dt;
       dtObj.trail.push({ x: dtObj.x, y: dtObj.y });
@@ -2368,6 +2513,7 @@ export function updateHiddenWeaponProjectiles(stage, enemies, dt, {
         dead = true;
         spawnShatterBits(stage, dtObj.x, dtObj.y - 36, '#7a6c5a', 4);
         onEffect?.({ type: 'arrow_hit_stone', x: dtObj.x, y: dtObj.y - 42 });
+        onDartLanded?.(dtObj.x, dtObj.y);
       }
       if (!dead && tryBreakJarAt(dtObj.x, dtObj.y, 24)) {
         dead = true;
@@ -2413,21 +2559,54 @@ export function updateHiddenWeaponProjectiles(stage, enemies, dt, {
     sr.r = 10 + (1 - Math.pow(1 - u, 2.4)) * sr.maxR;
     if (sr.life <= 0) stage.soundRipples.splice(i, 1);
   }
+  // 大风/沙暴会顺风吹移并加速吹散墨烟丸浓烟！
+  const smokeDecayMul = weatherState && weatherState.windSpeed > 1.35
+    ? (1 + (weatherState.windSpeed - 1.25) * 0.85)
+    : 1.0;
+  const smokeDriftX = weatherState && weatherState.windSpeed > 1.25 ? weatherState.windDirX * weatherState.windSpeed * 24 : 0;
+  const smokeDriftY = weatherState && weatherState.windSpeed > 1.25 ? weatherState.windDirY * weatherState.windSpeed * 16 : 0;
   if (stage.smokeClouds && stage.smokeClouds.length) {
     for (let i = stage.smokeClouds.length - 1; i >= 0; i--) {
-      stage.smokeClouds[i].life -= dt;
-      if (stage.smokeClouds[i].life <= 0) stage.smokeClouds.splice(i, 1);
+      const sc = stage.smokeClouds[i];
+      sc.life -= dt * smokeDecayMul;
+      sc.x += smokeDriftX * dt;
+      sc.y += smokeDriftY * dt;
+      if (sc.life <= 0) stage.smokeClouds.splice(i, 1);
+    }
+  }
+  if (stage.miasmaClouds && stage.miasmaClouds.length) {
+    for (let i = stage.miasmaClouds.length - 1; i >= 0; i--) {
+      const mc = stage.miasmaClouds[i];
+      mc.life -= dt;
+      mc.tick = (mc.tick || 0) + dt;
+      if (mc.tick >= 0.72) {
+        mc.tick = 0;
+        if (hero && hero.hp > 0 && hero.iframes <= 0 && Math.hypot(hero.x - mc.x, (hero.y - mc.y) * 1.32) <= mc.r) {
+          hero.hp = Math.max(1, hero.hp - 3);
+          hero.posture = Math.min(hero.maxPosture || 100, (hero.posture || 0) + 7);
+        }
+        for (const en of enemies || []) {
+          if (!en || en.hiddenMigrated || en.animState === 'dead') continue;
+          if (Math.hypot(en.x - mc.x, (en.y - mc.y) * 1.32) <= mc.r) {
+            en.posture = Math.min(en.maxPosture || 60, (en.posture || 0) + (en.isBoss ? 6 : 12));
+            en.hp = Math.max(1, en.hp - (en.isBoss ? 4 : 7));
+          }
+        }
+      }
+      if (mc.life <= 0) stage.miasmaClouds.splice(i, 1);
     }
   }
 }
 
 export function updateWorldStage(stage, hero, enemies, dt, {
   facts = null,
+  weatherState = null,
   onEffect = null,
   onHazardHit = null,
   onNoise = null,
   obstacleTest = null,
   onDartHitEnemy = null,
+  onDartLanded = null,
   onSmokeBurst = null,
   onPebbleBonkEnemy = null,
 } = {}) {
@@ -2442,14 +2621,16 @@ export function updateWorldStage(stage, hero, enemies, dt, {
   if (!stage.continentMode) {
     stage.powderFlooded = Boolean(facts && facts.has('drained_canal_gate'));
   }
-  const targetDark = hero
-    ? clamp((hero.y - 1720) / 220, 0, 1) * (hero.x > 1760 ? 0.84 : 0.78)
-    : 0;
-  stage.canalDarkness = lerp(stage.canalDarkness || 0, targetDark, Math.min(1, dt * 4.5));
-
   let galeBoost = 0;
-  const inFrostGaleZone = Boolean(hero && hero.y < -740);
-  if (stage.galeState) {
+  if (!stage.continentMode) {
+    const targetDark = hero
+      ? clamp((hero.y - 1720) / 220, 0, 1) * (hero.x > 1760 ? 0.84 : 0.78)
+      : 0;
+    stage.canalDarkness = lerp(stage.canalDarkness || 0, targetDark, Math.min(1, dt * 4.5));
+  }
+
+  const inFrostGaleZone = Boolean(!stage.continentMode && hero && hero.y < -740);
+  if (!stage.continentMode && stage.galeState) {
     stage.galeState.active = inFrostGaleZone;
   }
   if (inFrostGaleZone && stage.galeState) {
@@ -2480,7 +2661,9 @@ export function updateWorldStage(stage, hero, enemies, dt, {
       st.forceY = 0;
     }
   }
-  stage.windGust = preset.ambientWind * (0.85 + Math.sin(now * 1.4) * 0.22 + Math.sin(now * 3.1) * 0.12) + stage.windBlast * 1.8 + galeBoost;
+  if (!stage.continentMode) {
+    stage.windGust = preset.ambientWind * (0.85 + Math.sin(now * 1.4) * 0.22 + Math.sin(now * 3.1) * 0.12) + stage.windBlast * 1.8 + galeBoost;
+  }
 
   // 飞沙笔丝与流云暗影
   for (const s of stage.sandStreaks) {
@@ -2533,6 +2716,17 @@ export function updateWorldStage(stage, hero, enemies, dt, {
         pr.pulse = (pr.pulse || 0) + dt * 3.8;
         pr.cooldown = Math.max(0, (pr.cooldown || 0) - dt);
       }
+    } else if (pr.type === 'spore_pod') {
+      if (pr.intact === false && pr.regrows && (pr.regrowTimer || 0) > 0) {
+        pr.regrowTimer = Math.max(0, pr.regrowTimer - dt);
+        if (pr.regrowTimer <= 0) pr.intact = true;
+      }
+    } else if (pr.type === 'vine_rock') {
+      if (pr.dropped && (pr.dropT || 0) < 1) {
+        pr.dropT = Math.min(1, (pr.dropT || 0) + dt * 5.2);
+      }
+    } else if (pr.type === 'bamboo_chime') {
+      pr.shake = Math.max(0, (pr.shake || 0) - dt);
     } else if (pr.type === 'sword_shrine') {
       pr.pulse = (pr.pulse || 0) + dt * 3.4;
       pr.shake = Math.max(0, (pr.shake || 0) - dt);
@@ -2578,28 +2772,37 @@ export function updateWorldStage(stage, hero, enemies, dt, {
     if (pool.life <= 0) stage.oilPools.splice(i, 1);
   }
 
-  // 赤墨烈焰持续灼烧 + 顺风蔓烧枯苇丛 + 「风助火威」古刀冢
-  const windShiftX = -28 * clamp(stage.windGust, 0.5, 2.5);
+  // 赤墨烈焰持续灼烧 + 阶段三水墨化学（雨灭火化雾 + 顺风烧荒连焰！）
+  const wRain = weatherState ? (weatherState.rainIntensity || 0) : 0;
+  const wWindSpd = weatherState ? (weatherState.windSpeed || stage.windGust || 1.0) : clamp(stage.windGust, 0.5, 2.5);
+  const wDirX = weatherState ? weatherState.windDirX : -1;
+  const wDirY = weatherState ? weatherState.windDirY : 0;
+  const fireDecayMul = wRain >= 0.35 ? (1.0 + wRain * 3.6) : (wWindSpd > 1.45 ? 0.82 : 1.0);
+  const windShiftX = wDirX * 36 * clamp(wWindSpd, 0.5, 2.6);
+  const windShiftY = wDirY * 26 * clamp(wWindSpd, 0.5, 2.6);
+  const reedSpreadPad = wRain >= 0.40 ? 0 : (44 + Math.max(0, wWindSpd - 1.0) * 34);
   for (let i = stage.fireZones.length - 1; i >= 0; i--) {
     const fz = stage.fireZones[i];
-    fz.life -= dt;
+    fz.life -= dt * fireDecayMul;
     fz.tick += dt;
     if (fz.tick >= 0.45) {
       fz.tick = 0;
       for (const en of enemies) {
         if (en.animState === 'dead') continue;
         if (Math.hypot(en.x - fz.x, (en.y - fz.y) * 1.6) <= fz.r + 12) {
-          en.burnTimer = Math.max(en.burnTimer || 0, 2.2);
+          en.burnTimer = Math.max(en.burnTimer || 0, wRain >= 0.45 ? 0.9 : 2.2);
         }
       }
-      for (const rd of stage.reeds) {
-        if (rd.cut) continue;
-        if (Math.hypot(rd.x - (fz.x + windShiftX), (rd.y - fz.y) * 1.25) <= fz.r + 44) {
-          rd.cut = true;
-          spawnShatterBits(stage, rd.x, rd.y - 14, '#d95826', 6);
-          if (stage.fireZones.length < 11) {
-            stage.fireZones.push({ x: rd.x, y: rd.y, r: 58, life: 3.6, maxLife: 3.6, tick: 0, fromReed: true });
-            onEffect?.({ type: 'reed_fire_spread', x: rd.x, y: rd.y, r: 58 });
+      if (reedSpreadPad > 0) {
+        for (const rd of stage.reeds) {
+          if (rd.cut) continue;
+          if (Math.hypot(rd.x - (fz.x + windShiftX), (rd.y - (fz.y + windShiftY)) * 1.25) <= fz.r + reedSpreadPad) {
+            rd.cut = true;
+            spawnShatterBits(stage, rd.x, rd.y - 14, '#d95826', 6);
+            if (stage.fireZones.length < 11) {
+              stage.fireZones.push({ x: rd.x, y: rd.y, r: 62, life: 4.0, maxLife: 4.0, tick: 0, fromReed: true });
+              onEffect?.({ type: 'reed_fire_spread', x: rd.x, y: rd.y, r: 62 });
+            }
           }
         }
       }
@@ -2614,7 +2817,13 @@ export function updateWorldStage(stage, hero, enemies, dt, {
         }
       }
     }
-    if (fz.life <= 0) stage.fireZones.splice(i, 1);
+    if (fz.life <= 0) {
+      if (wRain >= 0.38 && stage.steamClouds) {
+        stage.steamClouds.push({ x: fz.x, y: fz.y, r: Math.max(68, fz.r * 1.05), life: 4.8, maxLife: 4.8 });
+        if (stage.steamClouds.length > 10) stage.steamClouds.shift();
+      }
+      stage.fireZones.splice(i, 1);
+    }
   }
 
   // 掉落回血葫芦物理与自动拾取
@@ -2680,17 +2889,27 @@ export function updateWorldStage(stage, hero, enemies, dt, {
     bounds: stage.bounds || WORLD_BOUNDS,
     props: stage.props,
     obstacleTest,
+    weatherState,
     onEffect,
     onNoise,
     onDartHitEnemy,
+    onDartLanded,
     onSmokeBurst,
     onPebbleBonkEnemy,
   });
 
-  // 飞行羽箭物理与场景掩体/机关交互（残柱挡箭、火箭引燃油坛/油池！）
+  // 飞行羽箭物理与场景掩体/机关交互（阶段三：强风影响箭矢航速与偏转，暴雨浇灭空中火箭！）
+  const arrWindAcc = weatherState && weatherState.windSpeed > 1.20 ? (weatherState.windSpeed - 1.05) * 190 : 0;
+  const arrWindX = weatherState ? weatherState.windDirX * arrWindAcc : 0;
+  const arrWindY = weatherState ? weatherState.windDirY * arrWindAcc * 0.72 : 0;
   for (let i = stage.arrows.length - 1; i >= 0; i--) {
     const ar = stage.arrows[i];
     ar.life -= dt;
+    if (wRain >= 0.55 && ar.fiery) ar.fiery = false;
+    if (arrWindAcc > 0) {
+      ar.vx += arrWindX * dt;
+      ar.vy += arrWindY * dt;
+    }
     ar.x += ar.vx * dt;
     ar.y += ar.vy * dt;
     const ab = stage.bounds || WORLD_BOUNDS;
@@ -2827,6 +3046,7 @@ export function updateWorldStage(stage, hero, enemies, dt, {
           type: 'hazard_strike_detonate',
           x: hz.x, y: hz.y,
           radius: hz.radius,
+          slashLen: hz.slashLen || null,
           dmg: hz.dmg,
           postureDmg: hz.postureDmg,
           style: hz.style,

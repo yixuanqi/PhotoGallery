@@ -188,8 +188,12 @@ export const SOUTH_RIVER_REGION_SPEC = Object.freeze({
           ['sr_dm_guard_2', '少喝两口吧，东边暗渠要是出事，严百户拿咱俩祭旗。'],
         ],
       },
-      approaches: ['pillar_collapse_stun', 'pebble_lure_stealth', 'frontal_duel'],
+      approaches: ['high_ground_plunge', 'pillar_collapse_stun', 'pebble_lure_stealth', 'frontal_duel'],
       props: [
+        // P3 北岸断石俯瞰台（L0.62，顺西侧石阶登台，居高俯瞰石磨双柱与醉卒！）
+        { id: 'sr_dm_terrace_wall', type: 'ruined_wall', dx: -115, dy: -365, w: 114, h: 32 },
+        { id: 'sr_dm_terrace_reeds', type: 'reed_patch', dx: 0, dy: -325, rx: 110, ry: 44 },
+        { id: 'sr_dm_terrace_lan', type: 'stone_lantern', dx: 88, dy: -340 },
         { id: 'sr_dm_pillar_1', type: 'pillar', dx: -95, dy: -55 },
         { id: 'sr_dm_pillar_2', type: 'pillar', dx: 95, dy: -55 },
         { id: 'sr_dm_reeds', type: 'reed_patch', dx: -240, dy: 110, rx: 165, ry: 74 },

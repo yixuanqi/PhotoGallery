@@ -83,7 +83,7 @@ export function installStoryDirector(app) {
   const loreTitleEl = document.getElementById('lore-title');
   const loreBodyEl = document.getElementById('lore-body');
 
-  // === 轻量级引擎内水墨镜头演出导演（1.7s~2.2s 黑边推镜，随时可按 Space / Esc 跳过） ===
+  // === 轻量级引擎内水墨镜头演出导演（支持多段推镜、自动回镜、无字印章与硬互斥防叠字，随时可按 Space / Esc 跳过） ===
   const cutsceneDir = {
     active: false,
     timer: 0,
@@ -91,29 +91,65 @@ export function installStoryDirector(app) {
     targetX: 0,
     targetY: 0,
     zoomBoost: 0.14,
+    panSpeed: 4.2,
+    returnToHero: false,
     title: '',
     sub: '',
+    seal: '',
+    onTick: null,
     onDone: null,
   };
 
-  function startInkCutscene({ x, y, zoomBoost = 0.14, duration = 2.0, title = '', sub = '', factKey = null, onDone = null } = {}) {
+  function startInkCutscene({
+    x,
+    y,
+    zoomBoost = 0.14,
+    panSpeed = 4.2,
+    returnToHero = false,
+    duration = 2.0,
+    title = '',
+    sub = '',
+    seal = '',
+    factKey = null,
+    onTick = null,
+    onDone = null,
+  } = {}) {
     if (factKey && app.worldFacts.has(factKey)) {
       if (typeof onDone === 'function') onDone();
       return false;
     }
     if (factKey) app.worldFacts.set(factKey, true);
     app.clearAllHeld();
+    // 硬互斥防叠字：任何镜头演出开启瞬间清空残留的普通区域标题，杜绝双层文字相撞！
+    if (app.fx) {
+      app.fx.titleTimer = 0;
+      app.fx.titleMain = '';
+      app.fx.titleSub = '';
+      app.fx.titleSeal = '';
+    }
     cutsceneDir.active = true;
+    app.saveToastTimer = 0;
+    app.saveToastEl?.classList.remove('visible');
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('cutscene-active');
+    }
     cutsceneDir.timer = 0;
     cutsceneDir.duration = Math.max(0.8, duration);
     cutsceneDir.targetX = Number.isFinite(x) ? x : app.camX;
-    const liftY = (!app.worldState.activeCave && app.continent && Number.isFinite(x) && Number.isFinite(y))
-      ? Math.max(0, app.continent.heightCache.sampleZ(x, y)) * CLIFF_H
-      : 0;
+    let liftY = 0;
+    if (!app.worldState.activeCave && app.continent && Number.isFinite(x) && Number.isFinite(y)) {
+      const hc = app.continent.heightCache;
+      const zS = hc.sampleZIfReady ? hc.sampleZIfReady(x, y) : hc.sampleZ(x, y);
+      liftY = (zS !== null ? zS : (app.hero ? (app.hero.terrainZ || 0) : 0)) * CLIFF_H;
+    }
     cutsceneDir.targetY = Number.isFinite(y) ? (y - liftY) : app.camY;
     cutsceneDir.zoomBoost = zoomBoost;
+    cutsceneDir.panSpeed = panSpeed;
+    cutsceneDir.returnToHero = Boolean(returnToHero);
     cutsceneDir.title = title || '';
     cutsceneDir.sub = sub || '';
+    cutsceneDir.seal = seal || '';
+    cutsceneDir.onTick = typeof onTick === 'function' ? onTick : null;
     cutsceneDir.onDone = typeof onDone === 'function' ? onDone : null;
     return true;
   }
@@ -122,7 +158,13 @@ export function installStoryDirector(app) {
     if (!cutsceneDir.active) return;
     const cb = cutsceneDir.onDone;
     cutsceneDir.active = false;
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('cutscene-active');
+    }
+    cutsceneDir.onTick = null;
     cutsceneDir.onDone = null;
+    cutsceneDir.seal = '';
+    cutsceneDir.returnToHero = false;
     if (cb) cb();
   }
 

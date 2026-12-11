@@ -76,6 +76,258 @@ export const HERO_INSCRIPTIONS = {
 
 export const HERO_INSCRIPTION_IDS = Object.keys(HERO_INSCRIPTIONS);
 
+
+/** Phase B: 轻量化「地域宝衣」系统注册表（外观程序化工笔换装 + 自然物理化学联动，零强制门票、零文字提示！） */
+export const DEFAULT_ATTIRE_ID = 'attire_wanderer';
+
+export const HERO_ATTIRES = Object.freeze({
+  attire_wanderer: Object.freeze({
+    id: 'attire_wanderer',
+    name: '玄青游侠装',
+    titleSpaced: '玄 青 游 侠',
+    seal: '侠',
+    region: '丹霞孤台',
+    shortDesc: '竹编斗笠配玄青劲装与朱砂束腰，轻便均衡。',
+    implemented: true,
+    fireSeaDmgMult: 1.0,
+    suppressesYantuoRegen: false,
+    noWaterDrag: false,
+    waterfallDive: false,
+    palette: {
+      torsoTop: '#313a45',
+      torsoTopBack: '#262d36',
+      torsoMid: '#1e232a',
+      torsoBot: '#14171c',
+      lapel: '#efe3c6',
+      sleeveNear: '#21262d',
+      sleeveFar: '#2e343d',
+      bracerNear: '#151412',
+      bracerFar: '#24211e',
+      cloakFrontTop: '#24282f',
+      cloakFrontBot: '#343a42',
+      cloakBackTop: '#2f353d',
+      cloakBackBot: '#464d56',
+      skirtFrontTop: '#232830',
+      skirtFrontBot: '#333942',
+      skirtRearTop: '#2f353d',
+      skirtRearBot: '#454c54',
+      scarf: '#333840',
+      belt: '#181513',
+      sash: '#b82a20',
+      hatTop: '#6e573e',
+      hatMid: '#3d2e20',
+      hatBot: '#201812',
+      hatRimTint: null,
+      hatBead: '#b82a20',
+      shoulderStyle: 'none',
+      chestStyle: 'none',
+      auraStyle: 'none',
+    },
+  }),
+  attire_frost_jade: Object.freeze({
+    id: 'attire_frost_jade',
+    name: '冰晶霜甲',
+    titleSpaced: '冰 晶 霜 甲',
+    seal: '霜',
+    region: '北域雪岭 · 霜崖寒玉龛',
+    shortDesc: '北域寒玉缀成鳞肩与素白寒氅，踏火生霜、寒意自抑烈焰。',
+    implemented: true,
+    fireSeaDmgMult: 0.45,
+    suppressesYantuoRegen: true,
+    noWaterDrag: false,
+    waterfallDive: false,
+    palette: {
+      torsoTop: '#cadbe4',
+      torsoTopBack: '#a9c0cc',
+      torsoMid: '#6f8e9e',
+      torsoBot: '#2c414d',
+      lapel: '#f4fafc',
+      sleeveNear: '#84a5b5',
+      sleeveFar: '#628191',
+      bracerNear: '#2a3f4a',
+      bracerFar: '#3d5866',
+      cloakFrontTop: '#e3eff4',
+      cloakFrontBot: '#b6ceda',
+      cloakBackTop: '#d3e4ec',
+      cloakBackBot: '#9ab9c8',
+      skirtFrontTop: '#b7cdd8',
+      skirtFrontBot: '#7f9fae',
+      skirtRearTop: '#9cb7c4',
+      skirtRearBot: '#6a8999',
+      scarf: '#dcecf2',
+      belt: '#283d48',
+      sash: '#5caac2',
+      hatTop: '#c2d8e2',
+      hatMid: '#6a8796',
+      hatBot: '#2d434f',
+      hatRimTint: '#e6f6fc',
+      hatBead: '#7ee0f6',
+      shoulderStyle: 'frost_jade',
+      chestStyle: 'frost_jade',
+      auraStyle: 'frost_mist',
+    },
+  }),
+  attire_flood_dragon: Object.freeze({
+    id: 'attire_flood_dragon',
+    name: '蛟龙鳞甲',
+    titleSpaced: '蛟 龙 鳞 甲',
+    seal: '蛟',
+    region: '干涸古河床 · 龙渊石龛',
+    shortDesc: '玄青水墨龙鳞织甲配青碧水波披带，涉水无阻、可借瀑流腾跃。',
+    implemented: true,
+    fireSeaDmgMult: 1.0,
+    suppressesYantuoRegen: false,
+    noWaterDrag: true,
+    waterfallDive: true,
+    palette: {
+      torsoTop: '#245254',
+      torsoTopBack: '#1c4144',
+      torsoMid: '#143236',
+      torsoBot: '#0b1e22',
+      lapel: '#b2e4d8',
+      sleeveNear: '#1d4548',
+      sleeveFar: '#16363a',
+      bracerNear: '#10282c',
+      bracerFar: '#1b3d40',
+      cloakFrontTop: '#1f4f4d',
+      cloakFrontBot: '#153639',
+      cloakBackTop: '#265c59',
+      cloakBackBot: '#194042',
+      skirtFrontTop: '#1c484a',
+      skirtFrontBot: '#122f34',
+      skirtRearTop: '#225254',
+      skirtRearBot: '#16383c',
+      scarf: '#2c766d',
+      belt: '#12272a',
+      sash: '#3eb89f',
+      hatTop: '#3a6e6a',
+      hatMid: '#1f4244',
+      hatBot: '#0f2428',
+      hatRimTint: '#5bd2ba',
+      hatBead: '#6ef0d6',
+      shoulderStyle: 'dragon_scale',
+      chestStyle: 'dragon_scale',
+      auraStyle: 'water_ripple',
+    },
+  }),
+  attire_steppe_wind: Object.freeze({
+    id: 'attire_steppe_wind',
+    name: '逐风牧野装',
+    titleSpaced: '逐 风 牧 野',
+    seal: '风',
+    region: '苍茫大草原',
+    shortDesc: '浅赭风衣配苇草宽笠，顺风疾行轻盈如燕。',
+    implemented: false,
+    fireSeaDmgMult: 1.0,
+    suppressesYantuoRegen: false,
+    noWaterDrag: false,
+    waterfallDive: false,
+    palette: {
+      torsoTop: '#a2855e',
+      torsoTopBack: '#8a6f4c',
+      torsoMid: '#6b5438',
+      torsoBot: '#3c2e1f',
+      lapel: '#f2e6cc',
+      sleeveNear: '#8c704c',
+      sleeveFar: '#6e573b',
+      bracerNear: '#3b2c1d',
+      bracerFar: '#4e3b27',
+      cloakFrontTop: '#b99d72',
+      cloakFrontBot: '#8b704a',
+      cloakBackTop: '#a4885f',
+      cloakBackBot: '#775e3c',
+      skirtFrontTop: '#967b55',
+      skirtFrontBot: '#6b5538',
+      skirtRearTop: '#846b48',
+      skirtRearBot: '#5e4a30',
+      scarf: '#cbb48b',
+      belt: '#382a1c',
+      sash: '#d49a42',
+      hatTop: '#cbb384',
+      hatMid: '#8e7448',
+      hatBot: '#4c3c24',
+      hatRimTint: '#e8d6b0',
+      hatBead: '#d8a64c',
+      shoulderStyle: 'none',
+      chestStyle: 'none',
+      auraStyle: 'none',
+    },
+  }),
+  attire_thunder_robe: Object.freeze({
+    id: 'attire_thunder_robe',
+    name: '辟雷玄羽衣',
+    titleSpaced: '辟 雷 玄 羽',
+    seal: '雷',
+    region: '紫电雷台',
+    shortDesc: '乌木紫金纹道袍缀避雷铜铃，可引天雷入锋。',
+    implemented: false,
+    fireSeaDmgMult: 1.0,
+    suppressesYantuoRegen: false,
+    noWaterDrag: false,
+    waterfallDive: false,
+    palette: {
+      torsoTop: '#332842',
+      torsoTopBack: '#261e33',
+      torsoMid: '#1c1626',
+      torsoBot: '#110d18',
+      lapel: '#e6d6aa',
+      sleeveNear: '#2b2238',
+      sleeveFar: '#20192b',
+      bracerNear: '#15101d',
+      bracerFar: '#241c30',
+      cloakFrontTop: '#382c48',
+      cloakFrontBot: '#21182c',
+      cloakBackTop: '#2e243c',
+      cloakBackBot: '#191322',
+      skirtFrontTop: '#2d233a',
+      skirtFrontBot: '#1b1424',
+      skirtRearTop: '#241c30',
+      skirtRearBot: '#15101e',
+      scarf: '#4c3b62',
+      belt: '#181220',
+      sash: '#c89e48',
+      hatTop: '#4a3d5c',
+      hatMid: '#282034',
+      hatBot: '#14101c',
+      hatRimTint: '#c8a6ff',
+      hatBead: '#d8b4ff',
+      shoulderStyle: 'none',
+      chestStyle: 'none',
+      auraStyle: 'none',
+    },
+  }),
+});
+
+export const HERO_ATTIRE_IDS = Object.freeze(Object.keys(HERO_ATTIRES));
+
+/** 大世界地域宝衣秘龛分布（自由探索、零前置硬锁、零攻略文字提示） */
+export const ATTIRE_SHRINE_SPECS = Object.freeze([
+  {
+    id: 'shrine_frost_jade',
+    attireId: 'attire_frost_jade',
+    regionId: 'north_snow',
+    x: 16565,
+    y: 2975,
+    label: '冰晶霜甲',
+    factKey: 'attire_frost_jade_claimed',
+    theme: 'frost',
+  },
+  {
+    id: 'shrine_flood_dragon',
+    attireId: 'attire_flood_dragon',
+    regionId: 'south_river',
+    x: 25325,
+    y: 14955,
+    label: '蛟龙鳞甲',
+    factKey: 'attire_flood_dragon_claimed',
+    theme: 'dragon',
+  },
+]);
+
+export function getHeroAttireSpec(attireId) {
+  return HERO_ATTIRES[attireId] || HERO_ATTIRES[DEFAULT_ATTIRE_ID];
+}
+
 export const WEAPON_TIERS = [
   {
     tier: 0,
@@ -219,14 +471,32 @@ export const RUMOR_ENTRIES = [
   },
 ];
 
+/** Phase 6 · P1：全大陆 26 据点累计肃清里程碑（阶梯永久扩容暗器囊、气血上限、锻刀碎锋与兵架效率） */
+export const STRONGHOLD_MILESTONES = Object.freeze([
+  { count: 3,  dartCap: 2, smokeCap: 0, hp: 0,  posture: 0,  shards: 1, title: '飞镖囊扩容 (+2) · 玄铁碎锋×1' },
+  { count: 6,  dartCap: 0, smokeCap: 1, hp: 10, posture: 0,  shards: 0, title: '墨烟囊扩容 (+1) · 气血上限 +10' },
+  { count: 10, dartCap: 2, smokeCap: 0, hp: 0,  posture: 0,  shards: 1, rackDouble: true, title: '飞镖上限 10 · 兵架补给翻倍 · 碎锋×1' },
+  { count: 15, dartCap: 0, smokeCap: 1, hp: 10, posture: 0,  shards: 0, title: '墨烟上限 5 · 气血上限 +10' },
+  { count: 20, dartCap: 2, smokeCap: 0, hp: 0,  posture: 0,  shards: 2, title: '飞镖上限 12 · 玄铁碎锋×2' },
+  { count: 26, dartCap: 0, smokeCap: 0, hp: 15, posture: 15, shards: 2, title: '「河西荡寇」圆满 · 气血/架势 +15' },
+]);
+
 export function createHeroBuildState(initial = null) {
   const state = {
     hpUpgrades: 0,         // 每次 +20 气血上限
     staminaUpgrades: 0,    // 每次 +22 内息上限
     swordSouls: 0,         // 未消耗的「古剑魄」数量（探索残局刀冢获得）
     weaponTier: 0,         // 0=锈铁横刀 | 1=百炼横刀 | 2=寒铁断浪 | 3=玄墨真锋
-    ironShards: 0,         // 「玄铁碎锋」（试炼、精英与首领掉落，用于营火锻刀升阶）
+    ironShards: 0,         // 「玄铁碎锋」（据点肃清、试炼与首领掉落，用于营火锻刀升阶）
+    strongholdsCleared: 0, // 累计已肃清据点数（0..26）
+    dartCapBonus: 0,       // 飞镖上限永久扩容
+    smokeCapBonus: 0,      // 墨烟上限永久扩容
+    liberationHpBonus: 0,  // 荡寇里程碑永久气血加成
+    liberationPostureBonus: 0,
+    rackDoubleRefill: false,
     unlockedInscriptions: new Set(['guard_bastion', 'tassel_crimson', 'clasp_blink']),
+    unlockedAttires: new Set([DEFAULT_ATTIRE_ID]),
+    equippedAttire: DEFAULT_ATTIRE_ID,
     equipped: {
       guard: 'guard_bastion',
       tassel: 'tassel_crimson',
@@ -253,12 +523,27 @@ export function createHeroBuildState(initial = null) {
     state.swordSouls = Math.max(0, Math.min(16, Math.round(Number(raw.swordSouls) || 0)));
     state.weaponTier = Math.max(0, Math.min(WEAPON_TIERS.length - 1, Math.round(Number(raw.weaponTier) || 0)));
     state.ironShards = Math.max(0, Math.min(99, Math.round(Number(raw.ironShards) || 0)));
+    state.strongholdsCleared = Math.max(0, Math.min(26, Math.round(Number(raw.strongholdsCleared) || 0)));
+    state.dartCapBonus = Math.max(0, Math.min(8, Math.round(Number(raw.dartCapBonus) || 0)));
+    state.smokeCapBonus = Math.max(0, Math.min(4, Math.round(Number(raw.smokeCapBonus) || 0)));
+    state.liberationHpBonus = Math.max(0, Math.min(50, Math.round(Number(raw.liberationHpBonus) || 0)));
+    state.liberationPostureBonus = Math.max(0, Math.min(30, Math.round(Number(raw.liberationPostureBonus) || 0)));
+    state.rackDoubleRefill = Boolean(raw.rackDoubleRefill);
     state.unlockedInscriptions = new Set(['guard_bastion', 'tassel_crimson', 'clasp_blink']);
     if (Array.isArray(raw.unlockedInscriptions)) {
       for (const id of raw.unlockedInscriptions) {
         if (HERO_INSCRIPTIONS[id]) state.unlockedInscriptions.add(id);
       }
     }
+    state.unlockedAttires = new Set([DEFAULT_ATTIRE_ID]);
+    if (Array.isArray(raw.unlockedAttires)) {
+      for (const aid of raw.unlockedAttires) {
+        if (HERO_ATTIRES[aid]) state.unlockedAttires.add(aid);
+      }
+    }
+    state.equippedAttire = (typeof raw.equippedAttire === 'string' && HERO_ATTIRES[raw.equippedAttire] && state.unlockedAttires.has(raw.equippedAttire))
+      ? raw.equippedAttire
+      : DEFAULT_ATTIRE_ID;
     if (raw.equipped && typeof raw.equipped === 'object') {
       for (const slot of ['guard', 'tassel', 'clasp']) {
         const val = raw.equipped[slot];
@@ -295,7 +580,15 @@ export function createHeroBuildState(initial = null) {
       swordSouls: state.swordSouls,
       weaponTier: state.weaponTier,
       ironShards: state.ironShards,
+      strongholdsCleared: state.strongholdsCleared,
+      dartCapBonus: state.dartCapBonus,
+      smokeCapBonus: state.smokeCapBonus,
+      liberationHpBonus: state.liberationHpBonus,
+      liberationPostureBonus: state.liberationPostureBonus,
+      rackDoubleRefill: state.rackDoubleRefill,
       unlockedInscriptions: Array.from(state.unlockedInscriptions),
+      unlockedAttires: Array.from(state.unlockedAttires),
+      equippedAttire: state.equippedAttire,
       equipped: { ...state.equipped },
       materials: { ...state.materials },
       mapStamps: state.mapStamps.map((s) => ({ ...s })),
@@ -317,6 +610,41 @@ export function createHeroBuildState(initial = null) {
     const slot = HERO_INSCRIPTIONS[id].slot;
     if (!state.equipped[slot]) state.equipped[slot] = id;
     return isNew;
+  }
+
+  function hasAttire(id) {
+    return Boolean(HERO_ATTIRES[id] && state.unlockedAttires.has(id));
+  }
+
+  function unlockAttire(id, { autoEquip = false } = {}) {
+    if (!HERO_ATTIRES[id]) return false;
+    const isNew = !state.unlockedAttires.has(id);
+    state.unlockedAttires.add(id);
+    if (autoEquip) state.equippedAttire = id;
+    return isNew;
+  }
+
+  function equipAttire(id) {
+    if (!HERO_ATTIRES[id] || !state.unlockedAttires.has(id)) return false;
+    state.equippedAttire = id;
+    return true;
+  }
+
+  function cycleAttire() {
+    const list = HERO_ATTIRE_IDS.filter((id) => state.unlockedAttires.has(id));
+    if (!list.length) return HERO_ATTIRES[DEFAULT_ATTIRE_ID];
+    const idx = list.indexOf(state.equippedAttire);
+    const nextId = list[(idx + 1) % list.length];
+    state.equippedAttire = nextId;
+    return HERO_ATTIRES[nextId];
+  }
+
+  function getEquippedAttireSpec() {
+    return getHeroAttireSpec(state.equippedAttire);
+  }
+
+  function getUnlockedAttireIds() {
+    return HERO_ATTIRE_IDS.filter((id) => state.unlockedAttires.has(id));
   }
 
   function cycleSlot(slot) {
@@ -366,7 +694,7 @@ export function createHeroBuildState(initial = null) {
   function applyStatsToHero(hero) {
     if (!hero) return;
     const prevMaxHp = hero.maxHp || 100;
-    const nextMaxHp = 100 + state.hpUpgrades * 20;
+    const nextMaxHp = 100 + state.hpUpgrades * 20 + (state.liberationHpBonus || 0);
     hero.maxHp = nextMaxHp;
     if (nextMaxHp > prevMaxHp) hero.hp = Math.min(nextMaxHp, hero.hp + (nextMaxHp - prevMaxHp));
     else hero.hp = Math.min(nextMaxHp, hero.hp);
@@ -376,7 +704,11 @@ export function createHeroBuildState(initial = null) {
     if (hero.stamina == null) hero.stamina = nextMaxStam;
     else hero.stamina = Math.min(nextMaxStam, hero.stamina);
 
-    const nextMaxPosture = 100 + state.hpUpgrades * 10 + state.staminaUpgrades * 16;
+    const nextMaxPosture = 100 + state.hpUpgrades * 10 + state.staminaUpgrades * 16 + (state.liberationPostureBonus || 0);
+    hero.throwableCaps = {
+      dart: 6 + (state.dartCapBonus || 0),
+      smoke: 3 + (state.smokeCapBonus || 0),
+    };
     hero.maxPosture = nextMaxPosture;
     if (hero.posture != null) hero.posture = Math.min(nextMaxPosture, hero.posture);
 
@@ -389,12 +721,16 @@ export function createHeroBuildState(initial = null) {
     const gInfo = HERO_INSCRIPTIONS[state.equipped.guard];
     const tInfo = HERO_INSCRIPTIONS[state.equipped.tassel];
     const cInfo = HERO_INSCRIPTIONS[state.equipped.clasp];
+    const attireSpec = getHeroAttireSpec(state.equippedAttire);
+    hero.attireId = attireSpec.id;
+    hero.attireSpec = attireSpec;
     hero.buildVisuals = {
       bladeTint: state.weaponTier >= 2 ? wInfo.bladeTint : ((gInfo && gInfo.bladeTint) || wInfo.bladeTint),
       edgeTint: state.weaponTier >= 1 ? wInfo.edgeTint : ((gInfo && gInfo.edgeTint) || wInfo.edgeTint),
       tasselColor: tInfo ? tInfo.tasselColor : null,
       scabbardTrim: cInfo ? cInfo.scabbardTrim : null,
       fireBlade: state.buffs.fireBladeTimer > 0,
+      attireId: attireSpec.id,
     };
     hero.inscriptions = {
       thunderGuard: hasInscription('guard_thunder'),
@@ -485,12 +821,94 @@ export function createHeroBuildState(initial = null) {
     return nxt;
   }
 
+  /** 根据已肃清据点总数幂等同步里程碑永久加成（兼容旧存档读档） */
+  function syncLiberationMilestones(clearedCount, hero = null) {
+    const cnt = Math.max(0, Math.min(26, Math.round(Number(clearedCount) || 0)));
+    state.strongholdsCleared = Math.max(state.strongholdsCleared || 0, cnt);
+    let dartB = 0;
+    let smokeB = 0;
+    let hpB = 0;
+    let posB = 0;
+    let rackDbl = false;
+    for (let i = 0; i < STRONGHOLD_MILESTONES.length; i++) {
+      const m = STRONGHOLD_MILESTONES[i];
+      if (state.strongholdsCleared >= m.count) {
+        dartB += m.dartCap;
+        smokeB += m.smokeCap;
+        hpB += m.hp;
+        posB += m.posture;
+        if (m.rackDouble) rackDbl = true;
+      }
+    }
+    state.dartCapBonus = dartB;
+    state.smokeCapBonus = smokeB;
+    state.liberationHpBonus = hpB;
+    state.liberationPostureBonus = posB;
+    state.rackDoubleRefill = rackDbl;
+    if (hero) applyStatsToHero(hero);
+  }
+
+  /** 首次肃清某座据点时发放即时成长回报（草药矿材 + 间隔玄铁碎锋 + 里程碑扩容） */
+  function grantStrongholdClearReward(sh, totalClearedCount, hero = null) {
+    const prevCount = state.strongholdsCleared || 0;
+    const nextCount = Math.max(prevCount + 1, Math.min(26, Math.round(Number(totalClearedCount) || (prevCount + 1))));
+    const rid = (sh && sh.regionId) || 'plateau';
+    const lootSummary = [];
+
+    // 1. 流域专属炼膏材料
+    if (rid === 'east_road' || rid === 'citadel') {
+      addMaterial('iron_nitre', 2);
+      lootSummary.push('赤硝铁×2');
+    } else if (rid === 'north_snow') {
+      addMaterial('frost_grass', 2);
+      lootSummary.push('霜髓晶×2');
+    } else {
+      addMaterial('reed_herb', 2);
+      addMaterial('iron_nitre', 1);
+      lootSummary.push('枯苇绒×2 · 赤硝铁×1');
+    }
+
+    // 2. 每第 2 座据点或总坛重镇必掉「玄铁碎锋×1」用于营火锻刀升阶
+    let gainedShards = 0;
+    if (nextCount % 2 === 0 || rid === 'citadel') {
+      gainedShards += 1;
+    }
+
+    // 3. 核查是否新跨过 3 / 6 / 10 / 15 / 20 / 26 荡寇里程碑
+    let unlockedMilestone = null;
+    for (let i = 0; i < STRONGHOLD_MILESTONES.length; i++) {
+      const m = STRONGHOLD_MILESTONES[i];
+      if (prevCount < m.count && nextCount >= m.count) {
+        unlockedMilestone = m;
+        if (m.shards > 0) gainedShards += m.shards;
+      }
+    }
+    if (gainedShards > 0) {
+      addIronShards(gainedShards);
+      lootSummary.push(`玄铁碎锋×${gainedShards}`);
+    }
+
+    syncLiberationMilestones(nextCount, hero);
+    return {
+      clearedCount: state.strongholdsCleared,
+      gainedShards,
+      lootText: lootSummary.join(' · '),
+      milestone: unlockedMilestone,
+    };
+  }
+
   return {
     state,
     hydrate,
     serialize,
     hasInscription,
     unlockInscription,
+    hasAttire,
+    unlockAttire,
+    equipAttire,
+    cycleAttire,
+    getEquippedAttireSpec,
+    getUnlockedAttireIds,
     cycleSlot,
     addMaterial,
     canCraft,
@@ -506,5 +924,7 @@ export function createHeroBuildState(initial = null) {
     getNextWeaponTierInfo,
     canForgeWeapon,
     forgeWeapon,
+    syncLiberationMilestones,
+    grantStrongholdClearReward,
   };
 }

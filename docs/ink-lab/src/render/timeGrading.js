@@ -42,6 +42,7 @@ export const TIME_GRADING_PRESETS = Object.freeze({
 
 export function drawTimeGradingOverlay(ctx, viewW, viewH, timeId = 'dusk') {
   const preset = TIME_GRADING_PRESETS[timeId] || TIME_GRADING_PRESETS.dusk;
+  if (!Number.isFinite(viewW) || !Number.isFinite(viewH) || viewW <= 2 || viewH <= 2) return;
   ctx.save();
 
   if (preset.multiplyTint) {

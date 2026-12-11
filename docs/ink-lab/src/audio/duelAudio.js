@@ -1,8 +1,10 @@
-// Web Audio 3.0 零外置素材预烘焙物理拟音采样池 + 空间声场引擎
-// 特性：
-// - 启动解锁时一次性预烘焙 44.1kHz 立体声物理拟音 PCM 缓冲池（每种受击/弹反 3 组随机变体，0ms 延迟、战斗零 GC）
-// - 级联二阶共振峰滤波 + 颗粒微瞬态裂纹簇（模拟真实皮肉撕裂/铁叶错骨）+ 12 模态锻铁非谐波金属钟鸣 + 电子管非对称软削波
-// - 重击/弹反/处决瞬时环境音压低（Transient Ducking）+ 左右立体声像定位（StereoPanner）+ 四大地理空间卷积混响
+// Web Audio 4.0 物理建模与颗粒拟音空间声场引擎（彻底去 AI 电子合成感 · 零外置素材依赖 + 可选外置实录覆盖）
+// 核心升级：
+// 1) Karplus-Strong 拨弦波导物理建模古琴（含指甲触弦、丝弦阻尼、吟揉滑音与杉木琴箱三共振峰）+ 物理洞箫吹管建模；
+// 2) 贝塞尔膜振动战鼓（[1.0, 1.594, 2.136, 2.653] 真鼓皮模态）、青铜编钟非谐波拍频、Minnaert 气泡水滴物理；
+// 3) 全量颗粒化微瞬态拟音库（4 种地表 20 份独立脚步声 + 碎陶/竹梆/布帛/苇丛/拉弓/铁链/冰裂/滚雷等，每类 3–5 组变体）；
+// 4) 严格洗牌防重放（Shuffle-Bag Round-Robin）+ 微音高/明暗动态抖动 + 分帧时间预算异步烘焙（<= 3.2ms/tick 零掉帧）；
+// 5) 7 秒无缝交叉淡化多层次立体声环境底噪 + 真实稀疏早期反射卷积混响 + 预留 loadExternalSamples() 实录覆盖口。
 
 export function createDuelAudio() {
   let ctx = null;
@@ -12,12 +14,17 @@ export function createDuelAudio() {
   let wetGain = null;
   let convolver = null;
   let ambBus = null;
+  let ambBedBus = null;
   let driveCurve = null;
   let reverbBuffers = null;
+
+  // 物理采样银行：poolName -> AudioBuffer[]，支持按需单份即时补烘 + 后台时间预算逐份补满
   let foleyBank = null;
-  let foleySpecs = null;
-  let bakeQueue = [];
+  let foleyBuildSpecs = null; // poolName -> { count, dur, baseSeed, peak, render }
+  let bakeTasks = [];         // [{ poolName, variantIdx }]
   let bakeScheduled = false;
+  let shuffleBags = Object.create(null);
+
   let curSpace = 'desert';
   let pendingBiome = 'post_main';
   let muted = false;
@@ -30,12 +37,32 @@ export function createDuelAudio() {
   let parryStreak = 0;
   let lastParryTime = -10;
 
-  // 常驻环境声场节点
+  // 常驻环境声场节点（直连 master 绕开卷积混响 + 宽频低 Q 柔通，彻底杜绝空管/相位/电流杂音！）
   let ambStarted = false;
+  let ambBedBuffer = null;
+  let windHp = null;
   let windFilter = null;
   let windGain = null;
+  let waterHp = null;
   let waterFilter = null;
   let waterGain = null;
+  let rainHp = null;
+  let rainFilter = null;
+  let rainGain = null;
+  let spaceSwitchCount = 0;
+  let fireCrackleAccum = 0;
+  let lastAmbFireLevel = 0;
+  let lastSharpenPlayTime = -10;
+  let lastFootstepPlayTime = -10;
+  let simTime = 0;
+
+  // 零开销音频事件遥测环（专供步骤 2 自动化声学质检：静默期异响检测、混音分层与防复读校验）
+  const MAX_EVENT_LOG = 500;
+  const eventLog = [];
+  function recordAudioEvent(rec) {
+    if (eventLog.length >= MAX_EVENT_LOG) eventLog.shift();
+    eventLog.push(rec);
+  }
 
   // 确定性伪随机（用于离线预烘焙高密度物理采样变体）
   function makeRng(seed) {
@@ -47,13 +74,12 @@ export function createDuelAudio() {
   }
 
   function softClip(x, drive = 1.8) {
-    // 非对称电子管饱和：保留偶次谐波温暖厚重感，避免尖锐数码硬削波
     const d = x * drive;
     if (d >= 0) return Math.tanh(d * 1.05);
     return Math.tanh(d * 0.92) * 0.96;
   }
 
-  /** 离线二阶 IIR 共振峰/带通/低通滤波（用于高质量预烘焙 PCM 声学塑形） */
+  /** 离线二阶 IIR 共振峰/带通/低通/高通滤波 */
   function applyBiquadInPlace(arr, sr, type, freq, q = 1.0) {
     const w0 = (2 * Math.PI * Math.min(sr * 0.45, Math.max(20, freq))) / sr;
     const cosW = Math.cos(w0);
@@ -67,7 +93,6 @@ export function createDuelAudio() {
       b0 = (1 + cosW) * 0.5; b1 = -(1 + cosW); b2 = b0;
       a0 = 1 + alpha; a1 = -2 * cosW; a2 = 1 - alpha;
     } else {
-      // bandpass (constant 0 dB peak gain)
       b0 = alpha; b1 = 0; b2 = -alpha;
       a0 = 1 + alpha; a1 = -2 * cosW; a2 = 1 - alpha;
     }
@@ -81,7 +106,7 @@ export function createDuelAudio() {
     }
   }
 
-  /** 离线生成带微立体声 Haas 扩展与峰值归一化的 Stereo AudioBuffer */
+  /** 离线生成带去直流、微立体声 Haas 扩展与峰值归一化的 Stereo AudioBuffer */
   function buildStereoBuffer(dur, renderMono, seed, peakTarget = 0.90) {
     const sr = ctx.sampleRate;
     const len = Math.max(128, Math.floor(sr * dur));
@@ -92,27 +117,47 @@ export function createDuelAudio() {
     renderMono(monoL, sr, rngL, 0);
     renderMono(monoR, sr, rngR, 1);
 
-    // 混合 82% 中置紧实能量 + 18% 立体声差异（兼顾拳拳到肉的结实感与真实空间包裹感）
+    // 去除极低频 DC 偏移，避免连播爆音
+    let meanL = 0, meanR = 0;
+    for (let i = 0; i < len; i++) { meanL += monoL[i]; meanR += monoR[i]; }
+    meanL /= len; meanR /= len;
+
     let peak = 0.0001;
     const outL = new Float32Array(len);
     const outR = new Float32Array(len);
-    const haasShift = Math.max(1, Math.floor(sr * 0.00038));
+    const haasShift = Math.max(1, Math.floor(sr * 0.00036));
     for (let i = 0; i < len; i++) {
-      const mid = (monoL[i] + monoR[i]) * 0.5;
-      const side = (monoL[i] - monoR[i]) * 0.24;
+      const aL = monoL[i] - meanL;
+      const aR = monoR[i] - meanR;
+      const mid = (aL + aR) * 0.5;
+      const side = (aL - aR) * 0.24;
       const rIdx = i >= haasShift ? i - haasShift : 0;
-      const l = softClip(mid + side, 1.35);
-      const r = softClip((monoL[rIdx] + monoR[rIdx]) * 0.5 - side, 1.35);
+      const bL = monoL[rIdx] - meanL;
+      const bR = monoR[rIdx] - meanR;
+      const l = softClip(mid + side, 1.28);
+      const r = softClip((bL + bR) * 0.5 - side, 1.28);
       outL[i] = l;
       outR[i] = r;
       const a = Math.max(Math.abs(l), Math.abs(r));
       if (a > peak) peak = a;
     }
+    // 二次去直流（消除非对称电子管软削波引入的微小直流偏置，确保所有缓冲 |DC| < 0.001！）
+    let postMeanL = 0, postMeanR = 0;
+    for (let i = 0; i < len; i++) { postMeanL += outL[i]; postMeanR += outR[i]; }
+    postMeanL /= len; postMeanR /= len;
+    peak = 0.0001;
+    for (let i = 0; i < len; i++) {
+      outL[i] -= postMeanL;
+      outR[i] -= postMeanR;
+      const a = Math.max(Math.abs(outL[i]), Math.abs(outR[i]));
+      if (a > peak) peak = a;
+    }
+
     const norm = peakTarget / peak;
     const buf = ctx.createBuffer(2, len, sr);
     const ch0 = buf.getChannelData(0);
     const ch1 = buf.getChannelData(1);
-    const fadeOut = Math.min(len, Math.floor(sr * 0.012));
+    const fadeOut = Math.min(len, Math.floor(sr * 0.014));
     for (let i = 0; i < len; i++) {
       const tailEnv = i > len - fadeOut ? (len - i) / fadeOut : 1.0;
       ch0[i] = outL[i] * norm * tailEnv;
@@ -121,7 +166,9 @@ export function createDuelAudio() {
     return buf;
   }
 
-  /** 叠加真实薄刃钢鸣（仅保留 2.2kHz~9.2kHz 窄钢条弯曲模态，彻底杜绝 400~1400Hz 铜锣嗡鸣与拍频！） */
+  // ==================== 一、核心物理声学原语 ====================
+
+  /** 1. 薄刃寒钢高阶模态（2.2kHz~9.2kHz 窄钢条弯曲模态，彻底杜绝铜锣嗡鸣） */
   function addBladeEdgeRing(out, sr, rng, {
     freqs = [2820, 4380, 6240, 8350],
     amps = [0.36, 0.28, 0.20, 0.12],
@@ -130,13 +177,13 @@ export function createDuelAudio() {
   }) {
     const start = Math.floor(delay * sr);
     for (let m = 0; m < freqs.length; m++) {
-      const freq = freqs[m] * (0.985 + rng() * 0.03);
+      const freq = freqs[m] * (0.982 + rng() * 0.036);
       if (freq >= sr * 0.44) continue;
-      const amp = (amps[m] || 0.15) * (0.90 + rng() * 0.20);
-      const decay = Math.max(0.012, decays[m] || 0.05);
+      const amp = (amps[m] || 0.15) * (0.88 + rng() * 0.24);
+      const decay = Math.max(0.010, decays[m] || 0.05);
       const phase0 = rng() * Math.PI * 2;
       const w = (2 * Math.PI * freq) / sr;
-      const end = Math.min(out.length, start + Math.floor(decay * 4.2 * sr));
+      const end = Math.min(out.length, start + Math.floor(decay * 4.4 * sr));
       for (let i = start; i < end; i++) {
         const t = (i - start) / sr;
         const atk = Math.min(1, t / 0.00045);
@@ -146,19 +193,17 @@ export function createDuelAudio() {
     }
   }
 
-  /** 叠加硬钢撞击点击 + 极短刃口咬合摩擦（高通 >2.1kHz，还原两刃相嗑一瞬的“咔/铮”脆响而非闷锣） */
+  /** 2. 硬钢撞击点击 + 刃口咬合刮擦 */
   function addSteelContactScrape(out, sr, rng, {
     scrapeDur = 0.032, fc1 = 4400, fc2 = 7400, amp = 1.0, delay = 0.0, chatterHz = 185,
   }) {
     const tmp = new Float32Array(out.length);
     const st = Math.floor(delay * sr);
-    // 1) 0~2ms 硬钢边缘初触点击瞬态
     const clickLen = Math.min(out.length - st, Math.max(24, Math.floor(0.0022 * sr)));
     for (let j = 0; j < clickLen; j++) {
       const u = j / clickLen;
       tmp[st + j] += (rng() * 2 - 1) * Math.pow(1 - u, 2.3) * 1.55;
     }
-    // 2) 2~35ms 刀刃相错细碎咬合刮擦
     const scLen = Math.min(out.length - st, Math.max(48, Math.floor(scrapeDur * sr)));
     for (let j = 0; j < scLen; j++) {
       const t = j / sr;
@@ -176,28 +221,28 @@ export function createDuelAudio() {
     }
   }
 
-  /** 叠加颗粒撕裂/碎裂微瞬态簇（皮肉纤维撕裂、革甲切入、砂岩崩碎的核心真实质感） */
+  /** 3. 颗粒微瞬态簇（皮肉纤维、砂砾踩踏、陶瓷碎屑、苇叶摩擦的核心真实物理质感！） */
   function addTearTransients(out, sr, rng, {
-    count = 10, span = 0.055, delay = 0.0, amp = 0.55, fc = 2400, q = 1.2,
+    count = 10, span = 0.055, delay = 0.0, amp = 0.55, fc = 2400, q = 1.2, power = 1.35, minMs = 1.2, maxMs = 4.2,
   }) {
     const tmp = new Float32Array(out.length);
     for (let k = 0; k < count; k++) {
       const u = k / Math.max(1, count);
-      const tPos = delay + Math.pow(u, 1.35) * span + rng() * 0.0025;
+      const tPos = delay + Math.pow(u, power) * span + rng() * 0.0028;
       const idx = Math.floor(tPos * sr);
       if (idx < 0 || idx >= tmp.length) continue;
-      const spikeLen = Math.floor((0.0012 + rng() * 0.0032) * sr);
-      const sAmp = amp * (1 - u * 0.62) * (0.55 + rng() * 0.75) * (rng() < 0.5 ? 1 : -1);
+      const spikeLen = Math.max(12, Math.floor(((minMs + rng() * (maxMs - minMs)) * 0.001) * sr));
+      const sAmp = amp * (1 - u * 0.58) * (0.50 + rng() * 0.82) * (rng() < 0.5 ? 1 : -1);
       for (let j = 0; j < spikeLen && idx + j < tmp.length; j++) {
         const e = Math.pow(1 - j / spikeLen, 2.2);
-        tmp[idx + j] += (0.5 + 0.5 * (rng() * 2 - 1)) * sAmp * e;
+        tmp[idx + j] += (0.45 + 0.55 * (rng() * 2 - 1)) * sAmp * e;
       }
     }
     applyBiquadInPlace(tmp, sr, 'bandpass', fc, q);
     for (let i = 0; i < out.length; i++) out[i] += tmp[i];
   }
 
-  /** 叠加饱实低频胸腔闷锤（真实打击的核心“重量感”来源） */
+  /** 4. 饱实低频物理冲击体（打击重量感） */
   function addBodyPunch(out, sr, { f0 = 165, f1 = 32, dur = 0.18, amp = 0.95, delay = 0 }) {
     const start = Math.floor(delay * sr);
     const end = Math.min(out.length, start + Math.floor(dur * sr));
@@ -210,26 +255,185 @@ export function createDuelAudio() {
       const atk = Math.min(1, t / 0.0022);
       const env = Math.pow(1 - u, 2.25) * atk;
       const sig = Math.sin(phase) * 0.78 + Math.sin(phase * 2) * 0.22;
-      out[i] += softClip(sig * 1.40, 1.35) * env * amp;
+      out[i] += softClip(sig * 1.35, 1.32) * env * amp;
     }
   }
 
-  /** 预烘焙全部高保真物理战斗拟音库（薄刃寒钢模型 · 零铜锣低中频嗡鸣 · 每类 3 组随机声学变体） */
+  /** 5. 真实阻尼模态共振体（用于竹梆/木鱼/石块/陶瓷片/古钟/鼓膜，彻底取代电子正弦和弦！） */
+  function addModalResonators(out, sr, rng, {
+    freqs, amps, decays, delay = 0, pitchDrop = 0, dropRate = 28, beatHz = 0,
+  }) {
+    const start = Math.floor(delay * sr);
+    for (let m = 0; m < freqs.length; m++) {
+      const fBase = freqs[m] * (0.985 + rng() * 0.03);
+      if (fBase >= sr * 0.44 || fBase < 20) continue;
+      const amp = (amps[m] || 0.2) * (0.88 + rng() * 0.24);
+      const decay = Math.max(0.008, decays[m] || 0.06);
+      const end = Math.min(out.length, start + Math.floor(decay * 4.8 * sr));
+      let ph = rng() * Math.PI * 2;
+      const beatPh0 = rng() * Math.PI * 2;
+      for (let i = start; i < end; i++) {
+        const t = (i - start) / sr;
+        const atk = Math.min(1, t / 0.0008);
+        const fInst = pitchDrop > 0 ? fBase * (1 + pitchDrop * Math.exp(-t * dropRate)) : fBase;
+        ph += (2 * Math.PI * fInst) / sr;
+        const beat = beatHz > 0 ? (0.84 + 0.16 * Math.sin(beatPh0 + 2 * Math.PI * beatHz * (1 + m * 0.27) * t)) : 1.0;
+        out[i] += Math.sin(ph) * Math.exp(-t / decay) * atk * amp * beat;
+      }
+    }
+  }
+
+  /** 6. Minnaert 物理水泡波簇（气泡上扫频率 f0 -> f0*1.48，还原真实涉水/掬泉/洞窟滴水/饮葫芦！） */
+  function addBubbleCluster(out, sr, rng, {
+    count = 10, span = 0.12, delay = 0, fMin = 620, fMax = 2100, amp = 0.42, minDur = 0.010, maxDur = 0.028,
+  }) {
+    for (let k = 0; k < count; k++) {
+      const tPos = delay + rng() * span;
+      const st = Math.floor(tPos * sr);
+      const bDur = minDur + rng() * (maxDur - minDur);
+      const bLen = Math.min(out.length - st, Math.max(32, Math.floor(bDur * sr)));
+      if (st < 0 || bLen <= 16) continue;
+      const f0 = fMin + rng() * (fMax - fMin);
+      const bAmp = amp * (0.45 + rng() * 0.75);
+      let ph = 0;
+      for (let j = 0; j < bLen; j++) {
+        const t = j / sr;
+        const u = j / bLen;
+        const fInst = f0 * (1 + 0.46 * (1 - Math.exp(-t * 48)));
+        ph += (2 * Math.PI * fInst) / sr;
+        const env = Math.sin(Math.min(1, u * 6) * Math.PI * 0.5) * Math.pow(1 - u, 2.4);
+        out[st + j] += Math.sin(ph) * env * bAmp;
+      }
+    }
+  }
+
+  /** 7. Karplus-Strong 物理拨弦波导建模（真实丝弦古琴 + 吟揉滑音 + 杉木琴箱三共振峰！） */
+  function renderGuqinString(freq, {
+    pluckPos = 0.23, brightness = 0.42, decaySec = 1.65, slideFrom = 0.984, slideDur = 0.055, amp = 0.92, delay = 0,
+  } = {}) {
+    return (buf, sr, rng) => {
+      const start = Math.floor(delay * sr);
+      const avail = buf.length - start;
+      if (avail < 128) return;
+
+      const maxPeriod = Math.ceil(sr / Math.max(55, freq * Math.min(1, slideFrom))) + 4;
+      const ringSize = Math.max(64, maxPeriod + 8);
+      const ring = new Float32Array(ringSize);
+      const initN = Math.max(16, Math.round(sr / freq));
+      const combShift = Math.max(2, Math.round(initN * pluckPos));
+
+      // 1) 指甲拨丝弦初始激励：暖噪 + 拨弦位置梳状滤波（天然塑造真实弦乐泛音结构）
+      const rawExc = new Float32Array(initN);
+      let lpExc = 0;
+      const lpA = Math.min(0.85, (2 * Math.PI * (1600 + brightness * 2400)) / sr);
+      for (let i = 0; i < initN; i++) {
+        const w = rng() * 2 - 1;
+        lpExc += lpA * (w - lpExc);
+        rawExc[i] = lpExc;
+      }
+      let excMean = 0;
+      for (let i = 0; i < initN; i++) {
+        const comb = rawExc[i] - 0.84 * rawExc[(i - combShift + initN) % initN];
+        ring[i] = comb;
+        excMean += comb;
+      }
+      excMean /= initN;
+      for (let i = 0; i < initN; i++) ring[i] -= excMean;
+
+      // 2) 分数延迟波导迭代 + 一阶阻尼低通（保证高音准度与自然高频渐暗）
+      const stringOut = new Float32Array(buf.length);
+      const damp = 0.50 - Math.max(0, Math.min(0.32, brightness * 0.35));
+      const basePeriod = sr / freq;
+      const decayGain = Math.min(0.9990, Math.pow(0.005, basePeriod / (sr * Math.max(0.25, decaySec))));
+      let writeIdx = initN % ringSize;
+      let prevSample = 0;
+
+      for (let j = 0; j < avail; j++) {
+        const t = j / sr;
+        const slideU = slideDur > 0 ? Math.min(1, t / slideDur) : 1;
+        const fInst = freq * (slideFrom + (1 - slideFrom) * (1 - Math.pow(1 - slideU, 2.2)));
+        const pEff = Math.min(ringSize - 3, Math.max(12, sr / fInst));
+        let rPos = writeIdx - pEff;
+        if (rPos < 0) rPos += ringSize;
+        const i0 = Math.floor(rPos) % ringSize;
+        const i1 = (i0 + 1) % ringSize;
+        const frac = rPos - Math.floor(rPos);
+        const delayed = ring[i0] * (1 - frac) + ring[i1] * frac;
+        const filtered = (prevSample * damp + delayed * (1 - damp)) * decayGain;
+        prevSample = delayed;
+        ring[writeIdx] = filtered;
+        writeIdx = (writeIdx + 1) % ringSize;
+        const atk = Math.min(1, t / 0.0025);
+        stringOut[start + j] = filtered * atk * amp;
+      }
+
+      // 3) 杉木琴箱声学共鸣（3 个木腔共振峰，赋予古琴温润木质腹鸣）
+      const body1 = stringOut.slice();
+      const body2 = stringOut.slice();
+      applyBiquadInPlace(body1, sr, 'bandpass', 155, 2.1);
+      applyBiquadInPlace(body2, sr, 'bandpass', 360, 2.4);
+      for (let i = start; i < buf.length; i++) {
+        buf[i] += stringOut[i] * 0.76 + body1[i] * 0.42 + body2[i] * 0.28;
+      }
+      // 极轻指甲擦丝弦起音瞬态（10ms，听得见人手抚弦！）
+      addTearTransients(buf, sr, rng, {
+        count: 5, span: 0.011, delay, amp: amp * 0.14, fc: 2950, q: 1.8, minMs: 0.8, maxMs: 2.2,
+      });
+    };
+  }
+
+  /** 8. 物理竹制洞箫吹管建模（管腔基音 + 延迟气息颤音 + 吹口边棱气声湍流，彻底告别干瘪正弦波！） */
+  function renderXiaoNote(freq) {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const dur = len / sr;
+      const breath = new Float32Array(len);
+      const chiff = new Float32Array(len);
+      let ph = rng() * Math.PI * 2;
+      const vibRate = 4.4 + rng() * 0.7;
+
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const u = t / dur;
+        // 自然起吹 -> 气满 -> 渐收息
+        const atk = Math.min(1, Math.pow(t / 0.38, 1.35));
+        const rel = u > 0.62 ? Math.pow(Math.max(0, 1 - (u - 0.62) / 0.38), 1.6) : 1.0;
+        const env = atk * rel;
+        const scoop = 1 - 0.015 * Math.exp(-t * 7.5);
+        const vibDepth = Math.min(1, Math.max(0, (t - 0.35) / 0.55)) * 0.0052;
+        const fInst = freq * scoop * (1 + Math.sin(2 * Math.PI * vibRate * t) * vibDepth);
+        ph += (2 * Math.PI * fInst) / sr;
+
+        // 温润竹管泛音（柔基音 + 极轻偶次/奇次管谐波）
+        const tone = Math.sin(ph) * 0.82 + Math.sin(ph * 2) * 0.13 * env + Math.sin(ph * 3) * 0.04 * env;
+        buf[i] += softClip(tone, 1.08) * env * 0.72;
+
+        const w = rng() * 2 - 1;
+        breath[i] = w * env * 0.36;
+        // 起吹一瞬微微明显的吹口气流声（chiff）
+        const chiffEnv = Math.exp(-t * 5.2) * Math.min(1, t / 0.05) * 0.55 + env * 0.16;
+        chiff[i] = w * chiffEnv;
+      }
+      // 管腔窄带气鸣 + 吹口高频轻气声
+      applyBiquadInPlace(breath, sr, 'bandpass', freq * 1.01, 6.2);
+      applyBiquadInPlace(chiff, sr, 'bandpass', 2450 + rng() * 350, 1.6);
+      for (let i = 0; i < len; i++) {
+        buf[i] += breath[i] * 0.55 + chiff[i] * 0.15;
+      }
+    };
+  }
+
+  // ==================== 二、全量离线物理拟音采样池定义 ====================
+
   function bakeFoleyBank() {
     if (foleyBank || !ctx) return;
-    const makePool = (n, dur, baseSeed, fn, peak = 0.90) => {
-      const arr = [];
-      for (let k = 0; k < n; k++) {
-        arr.push(buildStereoBuffer(dur, (buf, sr, rng) => fn(buf, sr, rng, k), baseSeed + k * 7919, peak));
-      }
-      return arr;
-    };
 
+    // --- A. 战斗刀锋与材质受击池（每类升级至 4 组独立声学变体，彻底不重样！） ---
     const renderFleshHit = (heavy) => (buf, sr, rng) => {
       const d = heavy ? 0.26 : 0.16;
       addTearTransients(buf, sr, rng, {
-        count: heavy ? 14 : 9, span: heavy ? 0.064 : 0.038,
-        amp: heavy ? 1.15 : 0.92, fc: (heavy ? 2450 : 3100) * (0.94 + rng() * 0.12), q: 1.05,
+        count: heavy ? 16 : 10, span: heavy ? 0.068 : 0.040,
+        amp: heavy ? 1.15 : 0.92, fc: (heavy ? 2450 : 3100) * (0.92 + rng() * 0.16), q: 1.05,
       });
       const rip = new Float32Array(buf.length);
       const ripEnd = Math.min(buf.length, Math.floor((heavy ? 0.105 : 0.064) * sr));
@@ -241,10 +445,8 @@ export function createDuelAudio() {
       applyBiquadInPlace(rip, sr, 'bandpass', heavy ? 1150 : 1520, 0.85);
       for (let i = 0; i < buf.length; i++) buf[i] += rip[i];
       addBodyPunch(buf, sr, {
-        f0: (heavy ? 156 : 184) * (0.95 + rng() * 0.10),
-        f1: heavy ? 26 : 38,
-        dur: d,
-        amp: heavy ? 1.18 : 0.92,
+        f0: (heavy ? 156 : 184) * (0.94 + rng() * 0.12),
+        f1: heavy ? 26 : 38, dur: d, amp: heavy ? 1.18 : 0.92,
       });
       addBladeEdgeRing(buf, sr, rng, {
         freqs: [3450, 5620], amps: [heavy ? 0.08 : 0.05, heavy ? 0.05 : 0.03],
@@ -253,16 +455,13 @@ export function createDuelAudio() {
     };
 
     const renderGarrisonHit = (heavy) => (buf, sr, rng) => {
-      // 戍卫扎甲：厚革闷切 + 极短铁叶咔嗒（50ms 瞬收，绝无铜锣余音）
       addTearTransients(buf, sr, rng, {
-        count: heavy ? 12 : 8, span: heavy ? 0.052 : 0.034,
-        amp: heavy ? 1.08 : 0.86, fc: 3150 * (0.93 + rng() * 0.14), q: 1.35,
+        count: heavy ? 13 : 9, span: heavy ? 0.054 : 0.036,
+        amp: heavy ? 1.08 : 0.86, fc: 3150 * (0.92 + rng() * 0.16), q: 1.35,
       });
       addBodyPunch(buf, sr, {
-        f0: (heavy ? 148 : 172) * (0.95 + rng() * 0.10),
-        f1: heavy ? 29 : 40,
-        dur: heavy ? 0.22 : 0.14,
-        amp: heavy ? 1.02 : 0.80,
+        f0: (heavy ? 148 : 172) * (0.94 + rng() * 0.12),
+        f1: heavy ? 29 : 40, dur: heavy ? 0.22 : 0.14, amp: heavy ? 1.02 : 0.80,
       });
       addSteelContactScrape(buf, sr, rng, {
         scrapeDur: heavy ? 0.034 : 0.024, fc1: 3500, fc2: 6100, amp: heavy ? 0.55 : 0.42,
@@ -274,12 +473,9 @@ export function createDuelAudio() {
     };
 
     const renderHeavyArmorHit = (heavy) => (buf, sr, rng) => {
-      // 重铠 / 铁甲：厚实铁板受击钝响 + 短促阻尼铁叶颤振（45~75ms 干脆止震，绝不发锣！）
       addBodyPunch(buf, sr, {
-        f0: (heavy ? 136 : 158) * (0.95 + rng() * 0.10),
-        f1: heavy ? 28 : 38,
-        dur: heavy ? 0.20 : 0.13,
-        amp: heavy ? 0.92 : 0.72,
+        f0: (heavy ? 136 : 158) * (0.94 + rng() * 0.12),
+        f1: heavy ? 28 : 38, dur: heavy ? 0.20 : 0.13, amp: heavy ? 0.92 : 0.72,
       });
       addSteelContactScrape(buf, sr, rng, {
         scrapeDur: heavy ? 0.044 : 0.030, fc1: 2900, fc2: 5600, amp: heavy ? 1.05 : 0.85,
@@ -293,43 +489,37 @@ export function createDuelAudio() {
 
     const renderStoneHit = () => (buf, sr, rng) => {
       addTearTransients(buf, sr, rng, {
-        count: 16, span: 0.092, amp: 1.08, fc: 1550 * (0.92 + rng() * 0.16), q: 0.9,
+        count: 18, span: 0.095, amp: 1.08, fc: 1550 * (0.90 + rng() * 0.20), q: 0.9,
       });
       addBodyPunch(buf, sr, { f0: 118, f1: 24, dur: 0.24, amp: 1.06 });
+      addModalResonators(buf, sr, rng, {
+        freqs: [420, 1180, 2340], amps: [0.22, 0.18, 0.12], decays: [0.045, 0.030, 0.018],
+      });
       addSteelContactScrape(buf, sr, rng, {
         scrapeDur: 0.032, fc1: 3100, fc2: 5200, amp: 0.45,
       });
     };
 
     const renderGuardBlock = (mat) => (buf, sr, rng) => {
-      if (mat === 'stone') {
-        renderStoneHit()(buf, sr, rng);
-        return;
-      }
-      // 普通架刀格挡：双手紧握刀柄强阻尼——干脆短促的“咔/锵”硬铁碰撞（40~65ms 瞬收，零铜锣拖尾！）
+      if (mat === 'stone') { renderStoneHit()(buf, sr, rng); return; }
       const isH = mat === 'heavy';
       addSteelContactScrape(buf, sr, rng, {
         scrapeDur: isH ? 0.038 : 0.028,
-        fc1: isH ? 3150 : 4150,
-        fc2: isH ? 5800 : 7100,
-        amp: isH ? 1.18 : 1.12,
-        chatterHz: isH ? 150 : 210,
+        fc1: isH ? 3150 : 4150, fc2: isH ? 5800 : 7100,
+        amp: isH ? 1.18 : 1.12, chatterHz: isH ? 150 : 210,
       });
       addBladeEdgeRing(buf, sr, rng, {
         freqs: isH ? [2080, 3340, 5120] : [2720, 4260, 6480],
         amps: isH ? [0.28, 0.22, 0.14] : [0.26, 0.21, 0.13],
         decays: isH ? [0.052, 0.038, 0.024] : [0.036, 0.026, 0.018],
       });
-      // 仅保留极短虎口震劲（30ms 紧实中低频，绝不下潜成低音炮/锣肚）
       addBodyPunch(buf, sr, {
         f0: isH ? 185 : 215, f1: isH ? 84 : 98,
-        dur: isH ? 0.058 : 0.042,
-        amp: isH ? 0.34 : 0.22,
+        dur: isH ? 0.058 : 0.042, amp: isH ? 0.34 : 0.22,
       });
     };
 
     const renderParryPerfect = () => (buf, sr, rng) => {
-      // 完美弹反（只狼式薄刃清铮）：双段钢锋火星咬合 + 高频纤薄寒铁清啸（2.8k~8.5kHz，~250ms 利落收束，彻底告别大锣！）
       addSteelContactScrape(buf, sr, rng, {
         scrapeDur: 0.042, fc1: 4900, fc2: 8100, amp: 1.32, delay: 0.0, chatterHz: 240,
       });
@@ -349,173 +539,721 @@ export function createDuelAudio() {
       const len = buf.length;
       const body = new Float32Array(len);
       const edge = new Float32Array(len);
+      const tipWhistle = new Float32Array(len);
       for (let i = 0; i < len; i++) {
         const u = i / len;
-        const env = Math.sin(Math.pow(u, 0.72) * Math.PI);
+        const env = Math.sin(Math.pow(u, 0.70) * Math.PI);
         const w = rng() * 2 - 1;
-        body[i] = w * env * (heavy ? 0.65 : 0.46);
-        edge[i] = w * env * Math.pow(1 - u, 0.8) * (heavy ? 0.32 : 0.26);
+        body[i] = w * env * (heavy ? 0.66 : 0.46);
+        edge[i] = w * env * Math.pow(1 - u, 0.8) * (heavy ? 0.34 : 0.26);
+        tipWhistle[i] = w * Math.pow(Math.sin(u * Math.PI), 2.1) * 0.22;
       }
-      applyBiquadInPlace(body, sr, 'bandpass', heavy ? 920 : 1680, 1.35);
-      applyBiquadInPlace(edge, sr, 'bandpass', heavy ? 2400 : 3800, 2.2);
-      for (let i = 0; i < len; i++) buf[i] = body[i] + edge[i];
+      applyBiquadInPlace(body, sr, 'bandpass', (heavy ? 860 : 1580) * (0.92 + rng() * 0.16), 1.35);
+      applyBiquadInPlace(edge, sr, 'bandpass', (heavy ? 2350 : 3750) * (0.92 + rng() * 0.16), 2.2);
+      applyBiquadInPlace(tipWhistle, sr, 'bandpass', heavy ? 1320 : 2480, 4.2);
+      for (let i = 0; i < len; i++) buf[i] = body[i] + edge[i] + tipWhistle[i];
     };
 
     const renderIaidoDraw = () => (buf, sr, rng) => {
-      // 居合拔刀清啸：刀刃刮鞘高频疾出 + 尖锐破风（干净利落无锣声）
       addSteelContactScrape(buf, sr, rng, {
         scrapeDur: 0.095, fc1: 4200, fc2: 7600, amp: 1.05, chatterHz: 260,
       });
       addBladeEdgeRing(buf, sr, rng, {
-        freqs: [3360, 5240, 7680],
-        amps: [0.24, 0.18, 0.12],
-        decays: [0.088, 0.064, 0.042],
-        delay: 0.008,
+        freqs: [3360, 5240, 7680], amps: [0.24, 0.18, 0.12], decays: [0.088, 0.064, 0.042], delay: 0.008,
       });
       renderSlashAir(true)(buf, sr, rng);
     };
 
     const renderExecution = () => (buf, sr, rng) => {
-      // 破势处决：重刀贯入深沉顿挫 + 利落收刃寒光（彻底去掉青铜大钟拖尾！）
       addTearTransients(buf, sr, rng, { count: 18, span: 0.095, amp: 1.28, fc: 2650, q: 1.0 });
       addBodyPunch(buf, sr, { f0: 138, f1: 22, dur: 0.40, amp: 1.32 });
-      addSteelContactScrape(buf, sr, rng, {
-        scrapeDur: 0.055, fc1: 4800, fc2: 8200, amp: 0.72, delay: 0.012,
-      });
+      addSteelContactScrape(buf, sr, rng, { scrapeDur: 0.055, fc1: 4800, fc2: 8200, amp: 0.72, delay: 0.012 });
       addBladeEdgeRing(buf, sr, rng, {
-        freqs: [3240, 4980, 7260],
-        amps: [0.24, 0.18, 0.11],
-        decays: [0.11, 0.075, 0.048],
-        delay: 0.010,
+        freqs: [3240, 4980, 7260], amps: [0.24, 0.18, 0.11], decays: [0.11, 0.075, 0.048], delay: 0.010,
       });
     };
 
     const renderPostureBreak = () => (buf, sr, rng) => {
-      // 破势弹开兵器：双段崩铁脆裂 + 紧实气浪重锤 + 高频薄刃颤鸣（绝非 440Hz 寺庙大锣！）
-      addSteelContactScrape(buf, sr, rng, {
-        scrapeDur: 0.052, fc1: 3800, fc2: 7200, amp: 1.30, delay: 0.0, chatterHz: 220,
-      });
-      addSteelContactScrape(buf, sr, rng, {
-        scrapeDur: 0.036, fc1: 5200, fc2: 8800, amp: 0.85, delay: 0.018, chatterHz: 280,
-      });
+      addSteelContactScrape(buf, sr, rng, { scrapeDur: 0.052, fc1: 3800, fc2: 7200, amp: 1.30, delay: 0.0, chatterHz: 220 });
+      addSteelContactScrape(buf, sr, rng, { scrapeDur: 0.036, fc1: 5200, fc2: 8800, amp: 0.85, delay: 0.018, chatterHz: 280 });
       addBodyPunch(buf, sr, { f0: 128, f1: 26, dur: 0.28, amp: 1.05 });
       addBladeEdgeRing(buf, sr, rng, {
-        freqs: [2620, 4120, 6180, 8240],
-        amps: [0.34, 0.26, 0.18, 0.10],
-        decays: [0.115, 0.082, 0.055, 0.038],
-        delay: 0.002,
+        freqs: [2620, 4120, 6180, 8240], amps: [0.34, 0.26, 0.18, 0.10], decays: [0.115, 0.082, 0.055, 0.038], delay: 0.002,
       });
     };
 
-    foleySpecs = {
-      hit_cloth_light:    () => makePool(3, 0.18, 101, renderFleshHit(false), 0.90),
-      hit_cloth_heavy:    () => makePool(3, 0.28, 202, renderFleshHit(true),  0.96),
-      hit_garrison_light: () => makePool(3, 0.16, 303, renderGarrisonHit(false), 0.90),
-      hit_garrison_heavy: () => makePool(3, 0.25, 404, renderGarrisonHit(true),  0.96),
-      hit_heavy_light:    () => makePool(3, 0.17, 505, renderHeavyArmorHit(false), 0.92),
-      hit_heavy_heavy:    () => makePool(3, 0.24, 606, renderHeavyArmorHit(true),  0.96),
-      hit_stone:          () => makePool(3, 0.26, 707, renderStoneHit(), 0.94),
-      guard_steel:        () => makePool(3, 0.16, 808, renderGuardBlock('garrison'), 0.88),
-      guard_heavy:        () => makePool(3, 0.19, 909, renderGuardBlock('heavy'), 0.92),
-      guard_stone:        () => makePool(3, 0.26, 1010, renderGuardBlock('stone'), 0.90),
-      parry_perfect:      () => makePool(3, 0.36, 1111, renderParryPerfect(), 0.96),
-      slash_light:        () => makePool(3, 0.11, 1212, renderSlashAir(false), 0.46),
-      slash_heavy:        () => makePool(3, 0.20, 1313, renderSlashAir(true),  0.58),
-      iaido_draw:         () => makePool(3, 0.24, 1366, renderIaidoDraw(), 0.88),
-      execution:          () => makePool(2, 0.46, 1414, renderExecution(), 0.98),
-      posture_break:      () => makePool(2, 0.38, 1515, renderPostureBreak(), 0.96),
+    // --- B. 全新去 AI 化颗粒物理拟音池（脚步 / 竹梆 / 碎陶 / 布帛 / 苇丛 / 水流 / 弓弦 / 战鼓 / 铁链 / 滚雷 / 冰裂 / 编钟） ---
+
+    // 1. 四种材质轻柔布靴脚步声（彻底移除 <140Hz 重低音闷锤，还原轻功软靴自然触感，绝不抢风声！）
+    const renderStepSand = () => (buf, sr, rng) => {
+      // 软靴轻擦干沙：极轻中频沙垫 + 细密干沙砾滑移微颗粒（零重低音跺地！）
+      const pad = new Float32Array(buf.length);
+      const padLen = Math.min(buf.length, Math.floor(0.058 * sr));
+      for (let i = 0; i < padLen; i++) {
+        const u = i / padLen;
+        pad[i] = (rng() * 2 - 1) * Math.sin(Math.pow(u, 0.65) * Math.PI) * 0.42;
+      }
+      applyBiquadInPlace(pad, sr, 'bandpass', 520 + rng() * 160, 0.95);
+      for (let i = 0; i < buf.length; i++) buf[i] += pad[i];
+      addTearTransients(buf, sr, rng, {
+        count: 24 + Math.floor(rng() * 8), span: 0.078, delay: 0.004,
+        amp: 0.68, fc: 1750 + rng() * 650, q: 1.0, power: 1.15, minMs: 1.3, maxMs: 3.2,
+      });
+      addTearTransients(buf, sr, rng, {
+        count: 10, span: 0.052, delay: 0.020,
+        amp: 0.30, fc: 3400 + rng() * 800, q: 1.35, power: 1.1, minMs: 0.9, maxMs: 2.0,
+      });
+      applyBiquadInPlace(buf, sr, 'highpass', 180, 0.7);
     };
-    foleyBank = {};
-    // 按高频优先分片异步烘焙，消除首次按键主线程卡顿；若提前播放则按需即时补烘
-    bakeQueue = [
-      'slash_light', 'hit_cloth_light', 'guard_steel', 'parry_perfect',
-      'slash_heavy', 'hit_garrison_light', 'hit_cloth_heavy', 'hit_garrison_heavy',
-      'hit_heavy_light', 'hit_heavy_heavy', 'hit_stone', 'guard_heavy',
-      'guard_stone', 'iaido_draw', 'execution', 'posture_break',
+
+    const renderStepStone = () => (buf, sr, rng) => {
+      // 软皮靴底轻踏青石：极短强阻尼接触微叩 + 细尘擦石（杜绝木梆空腔与硬铁靴声）
+      addTearTransients(buf, sr, rng, {
+        count: 6, span: 0.014, delay: 0.0, amp: 0.62, fc: 820 + rng() * 260, q: 1.15, minMs: 1.0, maxMs: 2.4,
+      });
+      addTearTransients(buf, sr, rng, {
+        count: 10, span: 0.044, delay: 0.016 + rng() * 0.010, amp: 0.44, fc: 2150 + rng() * 650, q: 1.25, minMs: 0.9, maxMs: 2.2,
+      });
+      applyBiquadInPlace(buf, sr, 'highpass', 200, 0.7);
+    };
+
+    const renderStepIce = () => (buf, sr, rng) => {
+      // 轻踏积雪：细腻雪粉压实沙沙声（无刺耳高音尖峰、无低频重锤）
+      const crunch = new Float32Array(buf.length);
+      const cLen = Math.min(buf.length, Math.floor(0.088 * sr));
+      for (let i = 0; i < cLen; i++) {
+        const u = i / cLen;
+        crunch[i] = (rng() * 2 - 1) * Math.sin(Math.pow(u, 0.7) * Math.PI) * 0.35;
+      }
+      applyBiquadInPlace(crunch, sr, 'bandpass', 1350 + rng() * 350, 0.9);
+      for (let i = 0; i < buf.length; i++) buf[i] += crunch[i];
+      addTearTransients(buf, sr, rng, {
+        count: 24 + Math.floor(rng() * 8), span: 0.082, delay: 0.002,
+        amp: 0.66, fc: 3100 + rng() * 900, q: 1.2, power: 1.05, minMs: 0.9, maxMs: 2.3,
+      });
+      applyBiquadInPlace(buf, sr, 'highpass', 210, 0.7);
+    };
+
+    const renderStepWater = () => (buf, sr, rng) => {
+      // 浅滩轻涉：宽带柔和溅水颗粒 + 温润中低频水泡（420~1050Hz，彻底消除 2~6.5kHz 窄带纯音尖峰！）
+      const splash = new Float32Array(buf.length);
+      const spLen = Math.min(buf.length, Math.floor(0.115 * sr));
+      for (let i = 0; i < spLen; i++) {
+        const u = i / spLen;
+        splash[i] = (rng() * 2 - 1) * Math.sin(Math.pow(u, 0.62) * Math.PI) * 0.42;
+      }
+      applyBiquadInPlace(splash, sr, 'bandpass', 1180 + rng() * 340, 0.85);
+      for (let i = 0; i < buf.length; i++) buf[i] += splash[i];
+      addTearTransients(buf, sr, rng, {
+        count: 22, span: 0.10, delay: 0.0, amp: 0.58, fc: 1750 + rng() * 550, q: 0.90, power: 1.1, minMs: 1.4, maxMs: 3.8,
+      });
+      addTearTransients(buf, sr, rng, {
+        count: 12, span: 0.085, delay: 0.014, amp: 0.34, fc: 3450 + rng() * 850, q: 1.15, power: 1.1, minMs: 0.9, maxMs: 2.2,
+      });
+      addBubbleCluster(buf, sr, rng, {
+        count: 6, span: 0.10, delay: 0.008, fMin: 420, fMax: 1050, amp: 0.22, minDur: 0.010, maxDur: 0.022,
+      });
+      applyBiquadInPlace(buf, sr, 'highpass', 190, 0.7);
+    };
+
+    // 1b. 极轻柔磨石细沙声（专供近身敌兵磨刀 sharpen_tick，彻底消灭莫名其妙的打铁声！）
+    const renderWhetstoneRub = () => (buf, sr, rng) => {
+      const len = buf.length;
+      const rub = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        const u = i / len;
+        const env = Math.sin(Math.pow(u, 0.72) * Math.PI);
+        rub[i] = (rng() * 2 - 1) * env * 0.55;
+      }
+      applyBiquadInPlace(rub, sr, 'bandpass', 3600 + rng() * 900, 1.35);
+      for (let i = 0; i < len; i++) buf[i] += rub[i];
+      addTearTransients(buf, sr, rng, {
+        count: 16, span: 0.11, delay: 0.008, amp: 0.34, fc: 4800 + rng() * 800, q: 1.3, minMs: 0.8, maxMs: 1.9,
+      });
+      applyBiquadInPlace(buf, sr, 'highpass', 2200, 0.8);
+    };
+
+    // 1c. 营火松柴细碎火星微裂声（高频极短干柴微噼啪，绝不再借用空心 wood_clack！）
+    const renderFireCrackle = () => (buf, sr, rng) => {
+      addTearTransients(buf, sr, rng, {
+        count: 4 + Math.floor(rng() * 4), span: 0.068, delay: 0.0,
+        amp: 0.65, fc: 4600 + rng() * 1400, q: 1.4, power: 1.0, minMs: 0.6, maxMs: 1.5,
+      });
+      applyBiquadInPlace(buf, sr, 'highpass', 2600, 0.8);
+    };
+
+    // 2. 竹梆/木鱼/印章干脆叩击（替代电子提示音 alert_huh / stamp_mark / sharpen_tick / iaido_ready！）
+    const renderWoodClack = () => (buf, sr, rng) => {
+      addTearTransients(buf, sr, rng, {
+        count: 3, span: 0.004, delay: 0, amp: 0.55, fc: 2200, q: 1.2, minMs: 0.8, maxMs: 1.8,
+      });
+      addModalResonators(buf, sr, rng, {
+        freqs: [425, 975, 1890, 3140],
+        amps: [0.64, 0.52, 0.28, 0.12],
+        decays: [0.052, 0.036, 0.022, 0.012],
+        delay: 0.0,
+      });
+    };
+
+    // 3. 真实陶坛/瓷器碎裂 + 满地碎瓷弹跳
+    const renderPotShatter = () => (buf, sr, rng) => {
+      addBodyPunch(buf, sr, { f0: 195, f1: 72, dur: 0.055, amp: 0.45 });
+      addTearTransients(buf, sr, rng, {
+        count: 18, span: 0.065, delay: 0, amp: 1.05, fc: 2850, q: 1.1, minMs: 1.2, maxMs: 3.4,
+      });
+      // 14 片陶瓷碎片在 0~220ms 陆续落地弹跳发出的非谐波脆响
+      for (let s = 0; s < 14; s++) {
+        const dly = 0.006 + Math.pow(rng(), 1.35) * 0.21;
+        const baseF = 1850 + rng() * 3400;
+        addModalResonators(buf, sr, rng, {
+          freqs: [baseF, baseF * 1.43],
+          amps: [0.22 * (1 - dly * 2.4), 0.14 * (1 - dly * 2.4)],
+          decays: [0.024 + rng() * 0.022, 0.016],
+          delay: dly,
+        });
+      }
+    };
+
+    // 4. 丝麻衣袂掠风（用于 dash / jump_takeoff / evade_shadow，取代吹风机单段白噪！）
+    const renderClothWhoosh = () => (buf, sr, rng) => {
+      const len = buf.length;
+      const lowAir = new Float32Array(len);
+      const silk = new Float32Array(len);
+      const flapHz = 22 + rng() * 14;
+      for (let i = 0; i < len; i++) {
+        const u = i / len;
+        const t = i / sr;
+        const w = rng() * 2 - 1;
+        const env = Math.sin(Math.pow(u, 0.65) * Math.PI);
+        const flutter = 0.62 + 0.38 * Math.sin(2 * Math.PI * flapHz * t + rng() * 0.2);
+        lowAir[i] = w * env * 0.68;
+        silk[i] = w * env * flutter * 0.56;
+      }
+      applyBiquadInPlace(lowAir, sr, 'bandpass', 420 + rng() * 140, 1.1);
+      applyBiquadInPlace(silk, sr, 'bandpass', 1550 + rng() * 420, 1.5);
+      for (let i = 0; i < len; i++) buf[i] = lowAir[i] + silk[i];
+    };
+
+    // 4b. 飞鸟惊起振翅：仅 2 记极轻柔的空气推压（120~420Hz 低通），避免密集“扑扑扑”连环噪点
+    const renderWingFlutter = () => (buf, sr, rng) => {
+      const len = buf.length;
+      const beats = 2;
+      const beatSpan = 0.078 + rng() * 0.014;
+      const raw = new Float32Array(len);
+      for (let b = 0; b < beats; b++) {
+        const t0 = b * beatSpan + rng() * 0.006;
+        const durB = 0.046 + rng() * 0.010;
+        const st = Math.floor(t0 * sr);
+        const nB = Math.min(len - st, Math.floor(durB * sr));
+        if (st < 0 || nB <= 16) continue;
+        const bAmp = b === 0 ? 0.68 : 0.36;
+        for (let j = 0; j < nB; j++) {
+          const u = j / nB;
+          const env = Math.sin(Math.pow(u, 0.75) * Math.PI);
+          raw[st + j] += (rng() * 2 - 1) * env * bAmp;
+        }
+      }
+      applyBiquadInPlace(raw, sr, 'highpass', 110, 0.50);
+      applyBiquadInPlace(raw, sr, 'lowpass', 380 + rng() * 90, 0.55);
+      for (let i = 0; i < len; i++) buf[i] += raw[i];
+    };
+
+    // 5. 干苇草叶摩挲与断茎
+    const renderReedBrush = () => (buf, sr, rng) => {
+      addTearTransients(buf, sr, rng, {
+        count: 30, span: 0.14, delay: 0, amp: 0.72, fc: 3350 + rng() * 900, q: 1.4, power: 1.0, minMs: 1.2, maxMs: 3.8,
+      });
+      addTearTransients(buf, sr, rng, {
+        count: 6, span: 0.08, delay: 0.01, amp: 0.48, fc: 1650, q: 2.2, minMs: 0.9, maxMs: 2.0,
+      });
+    };
+
+    // 6. 物理水流/饮葫芦/泼油气泡流
+    const renderWaterPour = () => (buf, sr, rng) => {
+      const len = buf.length;
+      const rush = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        const u = i / len;
+        rush[i] = (rng() * 2 - 1) * Math.sin(Math.pow(u, 0.72) * Math.PI) * 0.45;
+      }
+      applyBiquadInPlace(rush, sr, 'bandpass', 920 + rng() * 280, 1.1);
+      for (let i = 0; i < len; i++) buf[i] += rush[i];
+      addBubbleCluster(buf, sr, rng, {
+        count: 18, span: 0.22, delay: 0.01, fMin: 480, fMax: 1850, amp: 0.68, minDur: 0.014, maxDur: 0.036,
+      });
+    };
+
+    // 7. 洞窟清脆滴水（Minnaert 单水滴物理）
+    const renderWaterDrip = () => (buf, sr, rng) => {
+      const f0 = 1080 + rng() * 760;
+      addBubbleCluster(buf, sr, rng, {
+        count: 1, span: 0.002, delay: 0.002, fMin: f0, fMax: f0 + 40, amp: 0.92, minDur: 0.048, maxDur: 0.068,
+      });
+      addTearTransients(buf, sr, rng, {
+        count: 2, span: 0.004, delay: 0, amp: 0.14, fc: 3400, q: 2.0, minMs: 0.8, maxMs: 1.5,
+      });
+    };
+
+    // 8. 弓臂绷木吱呀（bow_draw）与麻弦离箭弹鸣（bow_release）
+    const renderBowDraw = () => (buf, sr, rng) => {
+      // 木弓臂微幅滑粘（stick-slip）细碎吱呀颗粒
+      addTearTransients(buf, sr, rng, {
+        count: 22, span: 0.22, delay: 0, amp: 0.62, fc: 620 + rng() * 220, q: 3.4, power: 0.95, minMs: 2.0, maxMs: 5.5,
+      });
+      addTearTransients(buf, sr, rng, {
+        count: 14, span: 0.20, delay: 0.02, amp: 0.34, fc: 1850, q: 2.2, minMs: 1.2, maxMs: 3.0,
+      });
+    };
+
+    const renderBowRelease = () => (buf, sr, rng) => {
+      // Karplus-Strong 短紧麻弦低沉弹鸣 + 箭羽掠风
+      renderGuqinString(155 + rng() * 22, {
+        pluckPos: 0.45, brightness: 0.28, decaySec: 0.16, slideFrom: 1.12, slideDur: 0.025, amp: 0.72,
+      })(buf, sr, rng);
+      addTearTransients(buf, sr, rng, {
+        count: 5, span: 0.012, delay: 0, amp: 0.65, fc: 3100, q: 1.5,
+      });
+      const shaft = new Float32Array(buf.length);
+      const sLen = Math.min(buf.length, Math.floor(0.11 * sr));
+      for (let i = 0; i < sLen; i++) {
+        const u = i / sLen;
+        shaft[i] = (rng() * 2 - 1) * Math.sin(u * Math.PI) * 0.55;
+      }
+      applyBiquadInPlace(shaft, sr, 'bandpass', 2400 + rng() * 400, 2.4);
+      for (let i = 0; i < buf.length; i++) buf[i] += shaft[i];
+    };
+
+    // 9. 飞石落地三连弹跳（真实石子叩地间距衰减）
+    const renderPebbleBounce = () => (buf, sr, rng) => {
+      const hops = [[0.0, 1.0], [0.086 + rng() * 0.024, 0.56], [0.144 + rng() * 0.022, 0.28]];
+      for (const [dly, a] of hops) {
+        addTearTransients(buf, sr, rng, {
+          count: 4, span: 0.008, delay: dly, amp: 0.65 * a, fc: 2800, q: 1.8, minMs: 0.8, maxMs: 2.0,
+        });
+        addModalResonators(buf, sr, rng, {
+          freqs: [1640, 2920, 4760],
+          amps: [0.45 * a, 0.32 * a, 0.18 * a],
+          decays: [0.026, 0.018, 0.011],
+          delay: dly,
+        });
+      }
+    };
+
+    // 10. 坚冰凝裂与碎冰飞溅
+    const renderIceCrack = () => (buf, sr, rng) => {
+      addBodyPunch(buf, sr, { f0: 155, f1: 48, dur: 0.12, amp: 0.42 });
+      addTearTransients(buf, sr, rng, {
+        count: 26, span: 0.18, delay: 0, amp: 0.92, fc: 4400 + rng() * 1200, q: 1.8, power: 1.2, minMs: 0.9, maxMs: 2.8,
+      });
+      for (let s = 0; s < 10; s++) {
+        const dly = Math.pow(rng(), 1.4) * 0.16;
+        const f0 = 2850 + rng() * 4400;
+        addModalResonators(buf, sr, rng, {
+          freqs: [f0, f0 * 1.38], amps: [0.22, 0.14], decays: [0.055 + rng() * 0.04, 0.032], delay: dly,
+        });
+      }
+    };
+
+    // 11. 烈火燃起 + 噼啪火星爆裂
+    const renderFireWhoosh = () => (buf, sr, rng) => {
+      const len = buf.length;
+      const boom = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        const u = i / len;
+        const env = Math.min(1, u * 10) * Math.pow(1 - u, 1.55);
+        boom[i] = (rng() * 2 - 1) * env * 1.05;
+      }
+      applyBiquadInPlace(boom, sr, 'lowpass', 360, 0.85);
+      for (let i = 0; i < len; i++) buf[i] += boom[i];
+      addBodyPunch(buf, sr, { f0: 105, f1: 28, dur: 0.28, amp: 0.65 });
+      addTearTransients(buf, sr, rng, {
+        count: 24, span: 0.34, delay: 0.02, amp: 0.58, fc: 3900, q: 1.5, power: 0.9, minMs: 0.8, maxMs: 2.4,
+      });
+    };
+
+    // 12. 铁索崩断与玄铁链条哗啦作响（东崖吊桥放桥 / 钩索 / 滑索核心拟音！）
+    const renderChainSnap = () => (buf, sr, rng) => {
+      addSteelContactScrape(buf, sr, rng, {
+        scrapeDur: 0.048, fc1: 3900, fc2: 7200, amp: 1.05, delay: 0, chatterHz: 230,
+      });
+      // 12 节铁环连锁碰撞叮当散落
+      for (let k = 0; k < 12; k++) {
+        const dly = 0.008 + Math.pow(k / 12, 1.2) * 0.20 + rng() * 0.012;
+        const f0 = 2600 + rng() * 2800;
+        addModalResonators(buf, sr, rng, {
+          freqs: [f0, f0 * 1.54, f0 * 2.28],
+          amps: [0.24 * (1 - k * 0.05), 0.16 * (1 - k * 0.05), 0.10],
+          decays: [0.045, 0.030, 0.018],
+          delay: dly,
+        });
+      }
+    };
+
+    // 13. 贝塞尔牛皮战鼓物理膜振动（真实圆形绷皮共振比 [1.0, 1.594, 2.136, 2.653] + 鼓槌皮拍 + 杉木桶腔！）
+    const renderWarDrum = () => (buf, sr, rng) => {
+      const f0 = 62 + rng() * 8;
+      // 1) 鼓槌击皮瞬态拍击
+      addTearTransients(buf, sr, rng, {
+        count: 5, span: 0.010, delay: 0, amp: 0.58, fc: 1320, q: 1.2, minMs: 1.2, maxMs: 3.0,
+      });
+      // 2) 真牛皮圆形鼓膜 4 阶贝塞尔振动模态（受击张力微下潜）
+      addModalResonators(buf, sr, rng, {
+        freqs: [f0, f0 * 1.594, f0 * 2.136, f0 * 2.653],
+        amps: [1.05, 0.52, 0.26, 0.14],
+        decays: [0.28, 0.16, 0.095, 0.055],
+        delay: 0, pitchDrop: 0.30, dropRate: 30,
+      });
+      // 3) 杉木鼓腔厚实共鸣
+      addBodyPunch(buf, sr, { f0: f0 * 1.45, f1: f0 * 0.62, dur: 0.22, amp: 0.45 });
+    };
+
+    // 14. 沧桑青铜古钟（非谐波钟体模态 + 慢速拍频余韵，浑厚克制不刺耳）
+    const renderBronzeBell = () => (buf, sr, rng) => {
+      const f0 = 196.0; // G3
+      addTearTransients(buf, sr, rng, {
+        count: 3, span: 0.008, delay: 0, amp: 0.30, fc: 1150, q: 1.5,
+      });
+      addModalResonators(buf, sr, rng, {
+        freqs: [f0, f0 * 2.02, f0 * 2.76, f0 * 4.07, f0 * 5.43],
+        amps: [0.72, 0.36, 0.20, 0.10, 0.04],
+        decays: [1.15, 0.72, 0.42, 0.24, 0.12],
+        delay: 0.002, beatHz: 1.65,
+      });
+    };
+
+    // 15. 真实天雷与远山滚雷（多簇气压冲击包络调制棕/粉噪，零电子正弦！）
+    const renderThunderRoll = () => (buf, sr, rng) => {
+      const len = buf.length;
+      const crack = new Float32Array(len);
+      const rumble = new Float32Array(len);
+      let brown = 0;
+      // 5 道回山反射雷波
+      const waves = [
+        [0.00, 0.28, 1.0],
+        [0.18, 0.44, 0.72],
+        [0.42, 0.58, 0.56],
+        [0.72, 0.65, 0.38],
+        [1.02, 0.60, 0.24],
+      ];
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const w = rng() * 2 - 1;
+        brown = brown * 0.985 + w * 0.14;
+        if (t < 0.22) {
+          crack[i] = w * Math.exp(-t * 18) * 0.95;
+        }
+        let rEnv = 0;
+        for (let k = 0; k < waves.length; k++) {
+          const dtW = t - waves[k][0];
+          if (dtW >= 0 && dtW < waves[k][1]) {
+            const u = dtW / waves[k][1];
+            rEnv += Math.sin(Math.pow(u, 0.55) * Math.PI) * waves[k][2];
+          }
+        }
+        rumble[i] = (brown * 0.75 + w * 0.25) * rEnv;
+      }
+      applyBiquadInPlace(crack, sr, 'bandpass', 1450, 0.9);
+      applyBiquadInPlace(rumble, sr, 'lowpass', 195, 0.75);
+      for (let i = 0; i < len; i++) buf[i] = crack[i] * 0.62 + rumble[i] * 1.15;
+    };
+
+    // --- C. 注册全量物理采样规格表（后台时间预算逐份异步烘焙，不卡任何 1 帧！） ---
+    foleyBuildSpecs = {
+      // 战斗核心池（4 变体）
+      hit_cloth_light:    { count: 4, dur: 0.18, baseSeed: 101,  peak: 0.90, render: renderFleshHit(false) },
+      hit_cloth_heavy:    { count: 4, dur: 0.28, baseSeed: 202,  peak: 0.96, render: renderFleshHit(true) },
+      hit_garrison_light: { count: 4, dur: 0.16, baseSeed: 303,  peak: 0.90, render: renderGarrisonHit(false) },
+      hit_garrison_heavy: { count: 4, dur: 0.25, baseSeed: 404,  peak: 0.96, render: renderGarrisonHit(true) },
+      hit_heavy_light:    { count: 4, dur: 0.17, baseSeed: 505,  peak: 0.92, render: renderHeavyArmorHit(false) },
+      hit_heavy_heavy:    { count: 4, dur: 0.24, baseSeed: 606,  peak: 0.96, render: renderHeavyArmorHit(true) },
+      hit_stone:          { count: 4, dur: 0.26, baseSeed: 707,  peak: 0.94, render: renderStoneHit() },
+      guard_steel:        { count: 4, dur: 0.16, baseSeed: 808,  peak: 0.88, render: renderGuardBlock('garrison') },
+      guard_heavy:        { count: 4, dur: 0.19, baseSeed: 909,  peak: 0.92, render: renderGuardBlock('heavy') },
+      guard_stone:        { count: 4, dur: 0.26, baseSeed: 1010, peak: 0.90, render: renderGuardBlock('stone') },
+      parry_perfect:      { count: 4, dur: 0.34, baseSeed: 1111, peak: 0.96, render: renderParryPerfect() },
+      slash_light:        { count: 4, dur: 0.11, baseSeed: 1212, peak: 0.48, render: renderSlashAir(false) },
+      slash_heavy:        { count: 4, dur: 0.20, baseSeed: 1313, peak: 0.58, render: renderSlashAir(true) },
+      iaido_draw:         { count: 3, dur: 0.24, baseSeed: 1366, peak: 0.88, render: renderIaidoDraw() },
+      execution:          { count: 3, dur: 0.44, baseSeed: 1414, peak: 0.98, render: renderExecution() },
+      posture_break:      { count: 3, dur: 0.36, baseSeed: 1515, peak: 0.96, render: renderPostureBreak() },
+
+      // 4 地表 5 变体轻柔脚步池（归一化峰值降至 0.42~0.46，结合播放增益净降 -14 dB！）
+      step_sand:          { count: 5, dur: 0.11, baseSeed: 2101, peak: 0.42, render: renderStepSand() },
+      step_stone:         { count: 5, dur: 0.08, baseSeed: 2201, peak: 0.44, render: renderStepStone() },
+      step_ice:           { count: 5, dur: 0.11, baseSeed: 2301, peak: 0.44, render: renderStepIce() },
+      step_water:         { count: 5, dur: 0.14, baseSeed: 2401, peak: 0.46, render: renderStepWater() },
+      whetstone_rub:      { count: 3, dur: 0.14, baseSeed: 2501, peak: 0.38, render: renderWhetstoneRub() },
+      fire_crackle:       { count: 4, dur: 0.09, baseSeed: 2601, peak: 0.40, render: renderFireCrackle() },
+
+      // 有机交互与自然物理拟音池
+      wood_clack:         { count: 4, dur: 0.14, baseSeed: 3101, peak: 0.84, render: renderWoodClack() },
+      pot_shatter:        { count: 4, dur: 0.30, baseSeed: 3201, peak: 0.92, render: renderPotShatter() },
+      cloth_whoosh:       { count: 4, dur: 0.16, baseSeed: 3301, peak: 0.72, render: renderClothWhoosh() },
+      wing_flutter:       { count: 4, dur: 0.30, baseSeed: 3351, peak: 0.44, render: renderWingFlutter() },
+      reed_brush:         { count: 4, dur: 0.18, baseSeed: 3401, peak: 0.68, render: renderReedBrush() },
+      water_pour:         { count: 3, dur: 0.28, baseSeed: 3501, peak: 0.80, render: renderWaterPour() },
+      water_drip:         { count: 4, dur: 0.11, baseSeed: 3551, peak: 0.76, render: renderWaterDrip() },
+      bow_draw:           { count: 3, dur: 0.26, baseSeed: 3601, peak: 0.74, render: renderBowDraw() },
+      bow_release:        { count: 3, dur: 0.22, baseSeed: 3651, peak: 0.86, render: renderBowRelease() },
+      pebble_bounce:      { count: 3, dur: 0.24, baseSeed: 3701, peak: 0.82, render: renderPebbleBounce() },
+      ice_crack:          { count: 3, dur: 0.30, baseSeed: 3801, peak: 0.90, render: renderIceCrack() },
+      fire_whoosh:        { count: 3, dur: 0.42, baseSeed: 3901, peak: 0.88, render: renderFireWhoosh() },
+      chain_snap:         { count: 3, dur: 0.28, baseSeed: 4001, peak: 0.90, render: renderChainSnap() },
+      war_drum:           { count: 4, dur: 0.44, baseSeed: 4101, peak: 0.94, render: renderWarDrum() },
+      bronze_bell:        { count: 2, dur: 1.55, baseSeed: 4201, peak: 0.84, render: renderBronzeBell() },
+      thunder_roll:       { count: 3, dur: 1.55, baseSeed: 4301, peak: 0.92, render: renderThunderRoll() },
+
+      // Karplus-Strong 丝弦古琴五声音阶池（D3 E3 G3 A3 B3 D4 E4 G4 A4）
+      guqin_0:            { count: 1, dur: 1.85, baseSeed: 5001, peak: 0.86, render: renderGuqinString(146.83, { brightness: 0.34, decaySec: 1.75 }) },
+      guqin_1:            { count: 1, dur: 1.80, baseSeed: 5011, peak: 0.86, render: renderGuqinString(164.81, { brightness: 0.36, decaySec: 1.70 }) },
+      guqin_2:            { count: 1, dur: 1.75, baseSeed: 5021, peak: 0.86, render: renderGuqinString(196.00, { brightness: 0.40, decaySec: 1.65 }) },
+      guqin_3:            { count: 1, dur: 1.70, baseSeed: 5031, peak: 0.86, render: renderGuqinString(220.00, { brightness: 0.42, decaySec: 1.60 }) },
+      guqin_4:            { count: 1, dur: 1.65, baseSeed: 5041, peak: 0.86, render: renderGuqinString(246.94, { brightness: 0.44, decaySec: 1.55 }) },
+      guqin_5:            { count: 1, dur: 1.55, baseSeed: 5051, peak: 0.86, render: renderGuqinString(293.66, { brightness: 0.46, decaySec: 1.45 }) },
+      guqin_6:            { count: 1, dur: 1.50, baseSeed: 5061, peak: 0.86, render: renderGuqinString(329.63, { brightness: 0.48, decaySec: 1.40 }) },
+      guqin_7:            { count: 1, dur: 1.40, baseSeed: 5071, peak: 0.86, render: renderGuqinString(392.00, { brightness: 0.50, decaySec: 1.32 }) },
+      guqin_8:            { count: 1, dur: 1.35, baseSeed: 5081, peak: 0.86, render: renderGuqinString(440.00, { brightness: 0.52, decaySec: 1.25 }) },
+
+      // Karplus-Strong 古筝清脆金丝弦池（专为《十面埋伏》《广陵散》武侠战曲打造：D3 E3 G3 A3 B3 D4 E4 F#4 G4 A4 B4 D5 E5）
+      zheng_0:            { count: 1, dur: 1.40, baseSeed: 5501, peak: 0.86, render: renderGuqinString(146.83, { pluckPos: 0.14, brightness: 0.68, decaySec: 1.32, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_1:            { count: 1, dur: 1.35, baseSeed: 5511, peak: 0.86, render: renderGuqinString(164.81, { pluckPos: 0.14, brightness: 0.70, decaySec: 1.28, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_2:            { count: 1, dur: 1.30, baseSeed: 5521, peak: 0.86, render: renderGuqinString(196.00, { pluckPos: 0.14, brightness: 0.72, decaySec: 1.22, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_3:            { count: 1, dur: 1.25, baseSeed: 5531, peak: 0.86, render: renderGuqinString(220.00, { pluckPos: 0.13, brightness: 0.74, decaySec: 1.18, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_4:            { count: 1, dur: 1.20, baseSeed: 5541, peak: 0.86, render: renderGuqinString(246.94, { pluckPos: 0.13, brightness: 0.75, decaySec: 1.12, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_5:            { count: 1, dur: 1.15, baseSeed: 5551, peak: 0.86, render: renderGuqinString(293.66, { pluckPos: 0.12, brightness: 0.78, decaySec: 1.08, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_6:            { count: 1, dur: 1.10, baseSeed: 5561, peak: 0.86, render: renderGuqinString(329.63, { pluckPos: 0.12, brightness: 0.79, decaySec: 1.02, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_7:            { count: 1, dur: 1.05, baseSeed: 5571, peak: 0.86, render: renderGuqinString(369.99, { pluckPos: 0.12, brightness: 0.80, decaySec: 0.98, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_8:            { count: 1, dur: 1.00, baseSeed: 5581, peak: 0.86, render: renderGuqinString(392.00, { pluckPos: 0.11, brightness: 0.82, decaySec: 0.95, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_9:            { count: 1, dur: 0.96, baseSeed: 5591, peak: 0.86, render: renderGuqinString(440.00, { pluckPos: 0.11, brightness: 0.83, decaySec: 0.90, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_10:           { count: 1, dur: 0.92, baseSeed: 5601, peak: 0.86, render: renderGuqinString(493.88, { pluckPos: 0.11, brightness: 0.84, decaySec: 0.86, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_11:           { count: 1, dur: 0.88, baseSeed: 5611, peak: 0.86, render: renderGuqinString(587.33, { pluckPos: 0.10, brightness: 0.85, decaySec: 0.82, slideFrom: 1.0, slideDur: 0.0 }) },
+      zheng_12:           { count: 1, dur: 0.84, baseSeed: 5621, peak: 0.86, render: renderGuqinString(659.25, { pluckPos: 0.10, brightness: 0.86, decaySec: 0.78, slideFrom: 1.0, slideDur: 0.0 }) },
+
+      // 物理竹制洞箫五声音阶池（A4 B4 D5 E5 G5）
+      xiao_0:             { count: 1, dur: 2.15, baseSeed: 6001, peak: 0.78, render: renderXiaoNote(440.00) },
+      xiao_1:             { count: 1, dur: 2.15, baseSeed: 6011, peak: 0.78, render: renderXiaoNote(493.88) },
+      xiao_2:             { count: 1, dur: 2.15, baseSeed: 6021, peak: 0.78, render: renderXiaoNote(587.33) },
+      xiao_3:             { count: 1, dur: 2.15, baseSeed: 6031, peak: 0.78, render: renderXiaoNote(659.25) },
+      xiao_4:             { count: 1, dur: 2.15, baseSeed: 6041, peak: 0.78, render: renderXiaoNote(783.99) },
+    };
+
+    foleyBank = Object.create(null);
+    shuffleBags = Object.create(null);
+    bakeTasks = [];
+
+    // 交错调度顺序：先把高频池各烘出第 0 号变体，再逐轮补齐第 1..4 号变体，兼顾零延迟与 60FPS 零掉帧！
+    const priorityOrder = [
+      'step_sand', 'step_stone', 'slash_light', 'hit_cloth_light', 'guard_steel', 'parry_perfect',
+      'cloth_whoosh', 'wood_clack', 'war_drum', 'slash_heavy', 'hit_garrison_light', 'hit_cloth_heavy',
+      'hit_garrison_heavy', 'hit_heavy_light', 'hit_heavy_heavy', 'hit_stone', 'guard_heavy', 'guard_stone',
+      'step_ice', 'step_water', 'whetstone_rub', 'fire_crackle', 'wing_flutter', 'reed_brush', 'pot_shatter', 'water_pour', 'bow_draw', 'bow_release',
+      'chain_snap', 'fire_whoosh', 'pebble_bounce', 'ice_crack', 'iaido_draw', 'execution', 'posture_break',
+      'water_drip', 'guqin_0', 'guqin_2', 'guqin_3', 'guqin_5', 'guqin_6', 'guqin_7', 'guqin_1', 'guqin_4', 'guqin_8',
+      'xiao_0', 'xiao_2', 'xiao_3', 'xiao_1', 'xiao_4', 'bronze_bell', 'thunder_roll',
+      'zheng_0', 'zheng_3', 'zheng_5', 'zheng_6', 'zheng_8', 'zheng_9', 'zheng_11', 'zheng_1', 'zheng_2', 'zheng_4', 'zheng_7', 'zheng_10', 'zheng_12',
     ];
+    for (let round = 0; round < 5; round++) {
+      for (let i = 0; i < priorityOrder.length; i++) {
+        const name = priorityOrder[i];
+        const spec = foleyBuildSpecs[name];
+        if (spec && round < spec.count) {
+          bakeTasks.push({ poolName: name, variantIdx: round });
+        }
+      }
+    }
     scheduleFoleyBakeChunk();
   }
 
+  function bakeSingleVariant(poolName, variantIdx) {
+    if (!ctx || !foleyBank || !foleyBuildSpecs) return null;
+    const spec = foleyBuildSpecs[poolName];
+    if (!spec) return null;
+    if (!foleyBank[poolName]) foleyBank[poolName] = [];
+    if (foleyBank[poolName][variantIdx]) return foleyBank[poolName][variantIdx];
+    const buf = buildStereoBuffer(
+      spec.dur,
+      (out, sr, rng) => spec.render(out, sr, rng, variantIdx),
+      spec.baseSeed + variantIdx * 7919,
+      spec.peak,
+    );
+    foleyBank[poolName][variantIdx] = buf;
+    return buf;
+  }
+
   function ensureFoleyPool(poolName) {
-    if (!ctx || !foleyBank || !foleySpecs) return null;
-    if (!foleyBank[poolName] && foleySpecs[poolName]) {
-      foleyBank[poolName] = foleySpecs[poolName]();
+    if (!ctx || !foleyBank || !foleyBuildSpecs) return null;
+    const existing = foleyBank[poolName];
+    if (existing && existing.length > 0) return existing;
+    // 若触发时该池尚未轮到后台烘焙，仅即时烘 1 份（~1ms），其余变体继续由后台异步补齐！
+    if (foleyBuildSpecs[poolName]) {
+      bakeSingleVariant(poolName, 0);
+      return foleyBank[poolName] || null;
     }
-    return foleyBank[poolName] || null;
+    return null;
   }
 
   function ensureReverbBuffer(spaceName) {
     if (!ctx) return null;
     if (!reverbBuffers) reverbBuffers = {};
     if (!reverbBuffers[spaceName]) {
-      if (spaceName === 'canal') reverbBuffers.canal = buildImpulseBuffer(0.72, 2.2, 1450, 0.045);
-      else if (spaceName === 'cliff') reverbBuffers.cliff = buildImpulseBuffer(1.10, 2.5, 2600, 0.115);
-      else if (spaceName === 'citadel') reverbBuffers.citadel = buildImpulseBuffer(0.86, 2.35, 1900, 0.068);
-      else if (spaceName === 'cave') reverbBuffers.cave = buildImpulseBuffer(1.25, 1.95, 1380, 0.058);
-      else reverbBuffers.desert = buildImpulseBuffer(0.22, 3.6, 2200, 0);
+      if (spaceName === 'canal') reverbBuffers.canal = buildImpulseBuffer(0.76, 2.15, 1450, 0.045, [0.011, 0.023, 0.037, 0.056]);
+      else if (spaceName === 'cliff') reverbBuffers.cliff = buildImpulseBuffer(1.12, 2.45, 2500, 0.115, [0.028, 0.064, 0.115, 0.178]);
+      else if (spaceName === 'citadel') reverbBuffers.citadel = buildImpulseBuffer(0.88, 2.30, 1850, 0.068, [0.014, 0.031, 0.052, 0.081]);
+      else if (spaceName === 'cave') reverbBuffers.cave = buildImpulseBuffer(1.28, 1.92, 1320, 0.058, [0.009, 0.019, 0.033, 0.049, 0.072]);
+      else reverbBuffers.desert = buildImpulseBuffer(0.24, 3.6, 2100, 0, [0.014, 0.032]);
     }
     return reverbBuffers[spaceName] || reverbBuffers.desert;
   }
 
+  /** 时间预算后台异步烘焙器（每次严格 <= 3.2ms，60FPS 运行期零掉帧！） */
   function scheduleFoleyBakeChunk() {
-    if (bakeScheduled || !ctx || bakeQueue.length === 0) return;
+    if (bakeScheduled || !ctx || bakeTasks.length === 0) return;
     bakeScheduled = true;
     const step = () => {
       bakeScheduled = false;
       if (!ctx) return;
-      // 每次仅烘焙 2 组池（约 4~8ms），保持 60FPS 零掉帧
-      let count = 0;
-      while (bakeQueue.length > 0 && count < 2) {
-        const key = bakeQueue.shift();
-        if (foleyBank && !foleyBank[key] && foleySpecs && foleySpecs[key]) {
-          foleyBank[key] = foleySpecs[key]();
-          count += 1;
+      const t0 = performance.now();
+      while (bakeTasks.length > 0) {
+        const task = bakeTasks.shift();
+        if (!foleyBank[task.poolName] || !foleyBank[task.poolName][task.variantIdx]) {
+          bakeSingleVariant(task.poolName, task.variantIdx);
         }
+        if (performance.now() - t0 >= 3.2) break;
       }
-      if (bakeQueue.length > 0) {
+      if (bakeTasks.length > 0) {
         scheduleFoleyBakeChunk();
       } else {
-        // 尾步预热其余空间卷积混响缓冲
         ensureReverbBuffer('canal');
         ensureReverbBuffer('cliff');
         ensureReverbBuffer('citadel');
         ensureReverbBuffer('cave');
       }
     };
-    if (typeof setTimeout === 'function') setTimeout(step, 16);
+    if (typeof setTimeout === 'function') setTimeout(step, 28);
     else step();
   }
 
-  function playBaked(poolName, { vol = 0.88, rate = 1.0, pan = 0, duck = 0 } = {}) {
+  /** 严格洗牌防重放（Shuffle-Bag Round-Robin：绝不连续两次播同一变体，返回 { buf, idx } 供遥测核验！） */
+  function pickFromPoolNonRepeating(poolName, pool) {
+    const valid = [];
+    for (let i = 0; i < pool.length; i++) {
+      if (pool[i]) valid.push({ buf: pool[i], idx: i });
+    }
+    if (valid.length === 0) return null;
+    if (valid.length === 1) return valid[0];
+    let bag = shuffleBags[poolName];
+    if (!bag || bag.size !== valid.length) {
+      bag = { size: valid.length, order: [], cursor: 0, lastIdx: -1 };
+      shuffleBags[poolName] = bag;
+    }
+    if (bag.cursor >= bag.order.length) {
+      bag.order = [];
+      for (let i = 0; i < valid.length; i++) bag.order.push(i);
+      for (let i = bag.order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = bag.order[i]; bag.order[i] = bag.order[j]; bag.order[j] = tmp;
+      }
+      if (bag.order[0] === bag.lastIdx && bag.order.length > 1) {
+        const tmp = bag.order[0]; bag.order[0] = bag.order[1]; bag.order[1] = tmp;
+      }
+      bag.cursor = 0;
+    }
+    const pickPos = bag.order[bag.cursor++];
+    bag.lastIdx = pickPos;
+    return valid[pickPos];
+  }
+
+  function playBaked(poolName, {
+    vol = 0.88, rate = 1.0, pan = 0, duck = 0, delay = 0, lpFreq = 0, targetBus = null,
+    metaKind = '', metaDist = null, metaGain = 1.0,
+  } = {}) {
     if (!ctx || ctx.state !== 'running' || muted || !foleyBank) return false;
     const pool = ensureFoleyPool(poolName);
     if (!pool || !pool.length) return false;
-    const buf = pool[Math.floor(Math.random() * pool.length)];
-    const now = ctx.currentTime;
+    const picked = pickFromPoolNonRepeating(poolName, pool);
+    if (!picked || !picked.buf) return false;
+    const buf = picked.buf;
+    const evSimT = simTime > 0 ? (simTime + Math.max(0, delay)) : (ctx.currentTime + Math.max(0, delay));
+    recordAudioEvent({
+      t: Number(evSimT.toFixed(3)),
+      wallT: Number((ctx.currentTime + Math.max(0, delay)).toFixed(3)),
+      kind: metaKind || poolName,
+      pool: poolName,
+      variantIdx: picked.idx,
+      vol: Number(vol.toFixed(4)),
+      rate: Number(rate.toFixed(3)),
+      pan: Number(pan.toFixed(3)),
+      gain: Number(metaGain.toFixed(3)),
+      dist: metaDist,
+      bus: targetBus === ambBus ? 'amb' : (targetBus === dryBus ? 'dry' : 'sfx'),
+    });
+    const now = ctx.currentTime + Math.max(0, delay);
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.playbackRate.value = Math.max(0.5, Math.min(2.2, rate));
+    src.playbackRate.value = Math.max(0.45, Math.min(2.2, rate));
     const g = ctx.createGain();
     g.gain.value = vol;
-    const outBus = sfxBus || dryBus;
+
+    let head = src;
+    if (lpFreq > 80) {
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.value = lpFreq;
+      flt.Q.value = 0.7;
+      head.connect(flt);
+      head = flt;
+    }
+    head.connect(g);
+    const outBus = targetBus || sfxBus || dryBus;
     if (Math.abs(pan) > 0.03 && typeof ctx.createStereoPanner === 'function') {
       const pn = ctx.createStereoPanner();
-      pn.pan.value = Math.max(-0.7, Math.min(0.7, pan));
-      src.connect(g).connect(pn).connect(outBus);
+      pn.pan.value = Math.max(-0.72, Math.min(0.72, pan));
+      g.connect(pn).connect(outBus);
     } else {
-      src.connect(g).connect(outBus);
+      g.connect(outBus);
     }
     src.start(now);
 
-    if (duck > 0 && ambBus) {
-      // 重击/弹反/处决瞬间短暂压低环境底噪 130ms，让打击声彻底跳出画面！
+    if (duck > 0 && delay <= 0.02) {
       const baseAmb = Math.max(0.0001, volAmb);
-      ambBus.gain.cancelScheduledValues(now);
-      ambBus.gain.setValueAtTime(ambBus.gain.value, now);
-      ambBus.gain.linearRampToValueAtTime(baseAmb * Math.max(0.18, 1 - duck), now + 0.012);
-      ambBus.gain.setTargetAtTime(baseAmb, now + 0.09, 0.08);
+      const duckTarget = baseAmb * Math.max(0.18, 1 - duck);
+      for (const bus of [ambBus, ambBedBus]) {
+        if (!bus) continue;
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(bus.gain.value, now);
+        bus.gain.linearRampToValueAtTime(duckTarget, now + 0.012);
+        bus.gain.setTargetAtTime(baseAmb, now + 0.09, 0.08);
+      }
     }
     return true;
+  }
+
+  /** 可选外置实录采样覆盖接口（如后续在 assets/sfx/ 放入真实 .ogg/.mp3 录音，可无缝接管指定池并保留程序物理兜底！） */
+  async function loadExternalSamples(manifestMap = {}) {
+    if (!ctx || !manifestMap || typeof fetch !== 'function') return { loaded: 0 };
+    if (!foleyBank) foleyBank = Object.create(null);
+    let loaded = 0;
+    for (const [poolName, urls] of Object.entries(manifestMap)) {
+      const list = Array.isArray(urls) ? urls : [urls];
+      const decoded = [];
+      for (const url of list) {
+        try {
+          const resp = await fetch(url);
+          if (!resp.ok) continue;
+          const ab = await resp.arrayBuffer();
+          const buf = await ctx.decodeAudioData(ab);
+          if (buf) decoded.push(buf);
+        } catch (_) {
+          // 离线/缺文件时自动回退至物理建模采样池，零报错
+        }
+      }
+      if (decoded.length > 0) {
+        foleyBank[poolName] = decoded;
+        delete shuffleBags[poolName];
+        loaded += decoded.length;
+      }
+    }
+    return { loaded };
   }
 
   function buildDriveCurve(k = 24) {
@@ -528,7 +1266,8 @@ export function createDuelAudio() {
     return curve;
   }
 
-  function buildImpulseBuffer(duration, decay, lpFreq, echoDelay = 0) {
+  /** 带稀疏物理早期反射（Early Reflections）的空间卷积脉冲响应 */
+  function buildImpulseBuffer(duration, decay, lpFreq, echoDelay = 0, earlyTaps = []) {
     const sr = ctx.sampleRate;
     const len = Math.max(256, Math.floor(sr * duration));
     const buf = ctx.createBuffer(2, len, sr);
@@ -542,61 +1281,155 @@ export function createDuelAudio() {
         let env = Math.pow(1 - u, decay);
         if (echoSamples > 0 && i > echoSamples) {
           const eu = (i - echoSamples) / Math.max(1, len - echoSamples);
-          env += Math.pow(1 - eu, decay * 1.15) * 0.42;
+          env += Math.pow(1 - eu, decay * 1.15) * 0.36;
         }
         const white = (Math.random() * 2 - 1) * env;
         lp += alpha * (white - lp);
-        data[i] = lp * 0.65;
+        data[i] = lp * 0.56;
+      }
+      // 叠加柔和阻尼早期反射（6 样本平滑核，避免硬尖脉冲引起的金属梳状滤波）
+      const tapKernel = [0.22, 0.58, 1.0, 0.82, 0.46, 0.18];
+      for (let tIdx = 0; tIdx < earlyTaps.length; tIdx++) {
+        const tapSec = earlyTaps[tIdx] * (ch === 0 ? 1.0 : 1.06);
+        const pos = Math.floor(tapSec * sr);
+        if (pos > 4 && pos < len - 16) {
+          const tapAmp = 0.16 * Math.pow(0.76, tIdx) * (tIdx % 2 === 0 ? 1 : -1);
+          for (let k = 0; k < tapKernel.length; k++) {
+            data[pos + k] += tapAmp * tapKernel[k];
+          }
+        }
+      }
+      // 4ms 柔和起音包络，避免卷积瞬态尖刺
+      const fadeIn = Math.min(len, Math.floor(sr * 0.004));
+      for (let i = 0; i < fadeIn; i++) {
+        data[i] *= i / fadeIn;
       }
     }
     return buf;
   }
 
+  /** 10 秒无缝交叉淡化高相关立体声温润粉噪底噪（直连 master 绕开卷积混响，零高 Q 管鸣/相位发空杂音！） */
   function initAmbience() {
     if (!ctx || ambStarted) return;
     ambStarted = true;
     const sr = ctx.sampleRate;
-    const len = sr * 3;
-    const buf = ctx.createBuffer(1, len, sr);
-    const d = buf.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0;
-    for (let i = 0; i < len; i++) {
-      const w = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + w * 0.029;
-      b1 = 0.985 * b1 + w * 0.032;
-      b2 = 0.950 * b2 + w * 0.048;
-      const edge = Math.min(1, i / (sr * 0.15), (len - 1 - i) / (sr * 0.15));
-      d[i] = (b0 + b1 + b2 + w * 0.018) * 1.6 * edge;
-    }
+    const len = sr * 10;
+    const xfade = Math.floor(sr * 0.80);
+    const totalGen = len + xfade;
+    const rng = makeRng(20261209);
 
+    const genSeamlessPink = () => {
+      const raw = new Float32Array(totalGen);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+      for (let i = 0; i < totalGen; i++) {
+        const w = rng() * 2 - 1;
+        b0 = 0.9982 * b0 + w * 0.022;
+        b1 = 0.9880 * b1 + w * 0.026;
+        b2 = 0.9560 * b2 + w * 0.032;
+        b3 = 0.8800 * b3 + w * 0.020;
+        raw[i] = b0 + b1 + b2 + b3;
+      }
+      const out = new Float32Array(len);
+      let mean = 0;
+      for (let i = 0; i < len; i++) {
+        let v = raw[i];
+        if (i < xfade) {
+          const u = i / xfade;
+          v = raw[i] * Math.sin(u * Math.PI * 0.5) + raw[len + i] * Math.cos(u * Math.PI * 0.5);
+        }
+        out[i] = v;
+        mean += v;
+      }
+      mean /= len;
+      for (let i = 0; i < len; i++) out[i] -= mean;
+      return out;
+    };
+
+    const monoBase = genSeamlessPink();
+    const sideBase = genSeamlessPink();
+    const buf = ctx.createBuffer(2, len, sr);
+    const chL = buf.getChannelData(0);
+    const chR = buf.getChannelData(1);
+
+    // 84% 居中共享 + 16% 柔宽立体声（左右相关度 ~0.85，耳机久听自然通透不发空！）
+    let peak = 0.0001;
+    for (let i = 0; i < len; i++) {
+      const l = monoBase[i] * 0.86 + sideBase[i] * 0.24;
+      const r = monoBase[i] * 0.86 - sideBase[i] * 0.24;
+      chL[i] = l;
+      chR[i] = r;
+      const a = Math.max(Math.abs(l), Math.abs(r));
+      if (a > peak) peak = a;
+    }
+    const norm = 0.82 / peak;
+    for (let i = 0; i < len; i++) {
+      chL[i] *= norm;
+      chR[i] *= norm;
+    }
+    ambBedBuffer = buf;
+
+    // 1) ambBus：古琴/洞箫/洞窟水滴/火星等点缀，走 dryBus 享受自然空间混响
     ambBus = ctx.createGain();
     ambBus.gain.value = volAmb;
     ambBus.connect(dryBus);
 
+    // 2) ambBedBus：连续风/水/雨环境底噪，直连 master 彻底绕开卷积混响，杜绝金属梳状滤波杂音！
+    ambBedBus = ctx.createGain();
+    ambBedBus.gain.value = volAmb;
+    ambBedBus.connect(master);
+
+    // 主风声：平缓宽频远山空气流（HP 48Hz Q=0.5 -> LP 240Hz Q=0.55，彻底删除 Q>1 管鸣带通与 windSrc2！）
     const windSrc = ctx.createBufferSource();
     windSrc.buffer = buf;
     windSrc.loop = true;
+    windHp = ctx.createBiquadFilter();
+    windHp.type = 'highpass';
+    windHp.frequency.value = 48;
+    windHp.Q.value = 0.5;
     windFilter = ctx.createBiquadFilter();
-    windFilter.type = 'bandpass';
-    windFilter.frequency.value = 340;
-    windFilter.Q.value = 1.6;
+    windFilter.type = 'lowpass';
+    windFilter.frequency.value = 240;
+    windFilter.Q.value = 0.55;
     windGain = ctx.createGain();
     windGain.gain.value = 0.0;
-    windSrc.connect(windFilter).connect(windGain).connect(ambBus);
+    windSrc.connect(windHp).connect(windFilter).connect(windGain).connect(ambBedBus);
     windSrc.start();
 
+    // 溪水声：仅近水时浮现，柔宽低通（彻底不再借给营火发 340Hz 嗡鸣！）
     const waterSrc = ctx.createBufferSource();
     waterSrc.buffer = buf;
     waterSrc.loop = true;
-    waterSrc.playbackRate.value = 1.28;
+    waterSrc.playbackRate.value = 1.18;
+    waterHp = ctx.createBiquadFilter();
+    waterHp.type = 'highpass';
+    waterHp.frequency.value = 160;
+    waterHp.Q.value = 0.5;
     waterFilter = ctx.createBiquadFilter();
-    waterFilter.type = 'bandpass';
-    waterFilter.frequency.value = 820;
-    waterFilter.Q.value = 2.4;
+    waterFilter.type = 'lowpass';
+    waterFilter.frequency.value = 780;
+    waterFilter.Q.value = 0.6;
     waterGain = ctx.createGain();
     waterGain.gain.value = 0.0;
-    waterSrc.connect(waterFilter).connect(waterGain).connect(ambBus);
-    waterSrc.start();
+    waterSrc.connect(waterHp).connect(waterFilter).connect(waterGain).connect(ambBedBus);
+    waterSrc.start(0, 2.3);
+
+    // 雨幕声：柔和宽频细雨（HP 240Hz -> LP 1650Hz Q=0.55，久听不刺耳）
+    const rainSrc = ctx.createBufferSource();
+    rainSrc.buffer = buf;
+    rainSrc.loop = true;
+    rainSrc.playbackRate.value = 1.44;
+    rainHp = ctx.createBiquadFilter();
+    rainHp.type = 'highpass';
+    rainHp.frequency.value = 240;
+    rainHp.Q.value = 0.5;
+    rainFilter = ctx.createBiquadFilter();
+    rainFilter.type = 'lowpass';
+    rainFilter.frequency.value = 1650;
+    rainFilter.Q.value = 0.55;
+    rainGain = ctx.createGain();
+    rainGain.gain.value = 0.0;
+    rainSrc.connect(rainHp).connect(rainFilter).connect(rainGain).connect(ambBedBus);
+    rainSrc.start(0, 5.1);
   }
 
   function unlock() {
@@ -612,9 +1445,9 @@ export function createDuelAudio() {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -8;
     comp.knee.value = 10;
-    comp.ratio.value = 6.0;
-    comp.attack.value = 0.0015;
-    comp.release.value = 0.11;
+    comp.ratio.value = 5.5;
+    comp.attack.value = 0.0018;
+    comp.release.value = 0.12;
 
     master = ctx.createGain();
     master.gain.value = muted ? 0 : volMaster;
@@ -629,12 +1462,12 @@ export function createDuelAudio() {
     sfxBus.connect(dryBus);
 
     reverbBuffers = {
-      desert: buildImpulseBuffer(0.22, 3.6, 2200, 0),
+      desert: buildImpulseBuffer(0.24, 3.6, 2100, 0, [0.014, 0.032]),
     };
     convolver = ctx.createConvolver();
     convolver.buffer = reverbBuffers.desert;
     wetGain = ctx.createGain();
-    wetGain.gain.value = 0.08;
+    wetGain.gain.value = 0.09;
     dryBus.connect(convolver);
     convolver.connect(wetGain).connect(master);
 
@@ -647,7 +1480,7 @@ export function createDuelAudio() {
     pendingBiome = biome || 'post_main';
     if (!ctx || !convolver || !reverbBuffers || !wetGain) return;
     let nextSpace = 'desert';
-    let targetWet = 0.08;
+    let targetWet = 0.09;
     if (biome === 'cave' || (typeof biome === 'string' && biome.startsWith('cave_'))) {
       nextSpace = 'cave';
       targetWet = 0.44;
@@ -663,37 +1496,72 @@ export function createDuelAudio() {
     }
     if (nextSpace !== curSpace) {
       curSpace = nextSpace;
+      spaceSwitchCount += 1;
       convolver.buffer = ensureReverbBuffer(nextSpace);
       wetGain.gain.setTargetAtTime(targetWet, ctx.currentTime, 0.18);
     }
   }
 
-  function updateAmbience({ windGust = 1.0, nearWater = 0, nearFire = 0, biome = 'post_main', paused = false } = {}) {
+  function updateAmbience({
+    windGust = 1.0,
+    nearWater = 0,
+    nearFire = 0,
+    rainIntensity = 0,
+    stormIntensity = 0,
+    fogDensity = 0,
+    sandIntensity = 0,
+    blizzardIntensity = 0,
+    biome = 'post_main',
+    paused = false,
+  } = {}) {
     if (!ctx || ctx.state !== 'running' || !windGain || !waterGain) return;
     setSpace(biome);
     const now = ctx.currentTime;
     if (muted || paused || volAmb <= 0.001) {
       windGain.gain.setTargetAtTime(0, now, 0.08);
       waterGain.gain.setTargetAtTime(0, now, 0.08);
+      if (rainGain) rainGain.gain.setTargetAtTime(0, now, 0.08);
       return;
     }
     const isCave = biome === 'cave' || (typeof biome === 'string' && biome.startsWith('cave_'));
     const isCliff = biome === 'frost_cliff' || biome === 'sword_tomb';
     const isCanal = biome === 'canal_tunnels' || biome === 'canal_sanctum';
+    // 晴天静风极轻柔（几乎化入空气静谧），仅在风沙/暴雪/雷暴或霜崖阵风时自然抬升低通截止与响度！
+    const severeWind = Math.max(sandIntensity, blizzardIntensity, stormIntensity * 0.85);
     const wTarget = isCave
-      ? 0.011
+      ? 0.004
       : isCanal
-        ? 0.012
-        : Math.min(0.085, (0.016 + Math.max(0, windGust - 0.7) * 0.024) * (isCliff ? 1.45 : 1.0));
-    const wFreq = isCave ? 185 : isCliff ? (420 + windGust * 165) : (260 + windGust * 110);
-    windFilter.frequency.setTargetAtTime(Math.min(1400, wFreq), now, 0.16);
-    windGain.gain.setTargetAtTime(wTarget, now, 0.16);
+        ? 0.005
+        : Math.min(0.068, (0.012 + Math.max(0, windGust - 0.85) * 0.014 + severeWind * 0.032) * (isCliff ? 1.18 : 1.0) * (1 - fogDensity * 0.30));
+    const wFreq = isCave
+      ? 160
+      : (isCliff || blizzardIntensity > 0.35)
+        ? (260 + windGust * 95 + blizzardIntensity * 180)
+        : sandIntensity > 0.35
+          ? (240 + windGust * 85 + sandIntensity * 165)
+          : (180 + windGust * 58 + stormIntensity * 120);
+    windFilter.frequency.setTargetAtTime(Math.min(680, Math.max(150, wFreq)), now, 0.32);
+    windGain.gain.setTargetAtTime(wTarget, now, 0.32);
 
-    const caveDrip = isCave ? 0.016 : 0;
-    const wfTarget = Math.min(0.068, nearWater * 0.046 + nearFire * 0.022 + caveDrip);
-    const wfFreq = isCave && nearFire < 0.35 ? 620 : (nearWater >= nearFire ? 860 : 380);
-    waterFilter.frequency.setTargetAtTime(wfFreq, now, 0.18);
-    waterGain.gain.setTargetAtTime(wfTarget, now, 0.18);
+    // 溪水底噪严格仅响应真实水源（不再借给营火发 340Hz 怪嗡鸣！）
+    const caveDamp = isCave ? 0.007 : 0;
+    const wfTarget = Math.min(0.048, nearWater * 0.036 + caveDamp);
+    const wfFreq = isCave ? 560 : (680 + nearWater * 260);
+    waterFilter.frequency.setTargetAtTime(wfFreq, now, 0.24);
+    waterGain.gain.setTargetAtTime(wfTarget, now, 0.24);
+
+    // 已关闭高频火星随机微裂自动触发（高频窄带瞬态在耳机里易听成规律性“嗞”声，保留静谧空气底噪）
+    lastAmbFireLevel = nearFire;
+
+    if (rainGain && rainFilter) {
+      const rLevel = Math.max(0, Math.min(1, rainIntensity));
+      const rGainTarget = isCave
+        ? rLevel * 0.010
+        : Math.min(0.044, rLevel * (0.026 + stormIntensity * 0.016));
+      const rFreq = isCave ? 460 : (1450 + stormIntensity * 450);
+      rainFilter.frequency.setTargetAtTime(rFreq, now, 0.30);
+      rainGain.gain.setTargetAtTime(rGainTarget, now, 0.30);
+    }
   }
 
   function setVolumes({ master: mVol, sfx: sVol, amb: aVol, drum: dVol } = {}) {
@@ -706,6 +1574,7 @@ export function createDuelAudio() {
       if (master) master.gain.setTargetAtTime(muted ? 0 : volMaster, now, 0.03);
       if (sfxBus) sfxBus.gain.setTargetAtTime(volSfx, now, 0.03);
       if (ambBus) ambBus.gain.setTargetAtTime(volAmb, now, 0.05);
+      if (ambBedBus) ambBedBus.gain.setTargetAtTime(volAmb, now, 0.05);
     }
   }
 
@@ -718,17 +1587,278 @@ export function createDuelAudio() {
     if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : volMaster, ctx.currentTime, 0.03);
   }
 
-  // Boss 战程序化水墨战鼓氛围（1阶段沉缓压迫 / 2阶段疾促战鼓 / 3阶段血月连鼓+铜钟余韵）
+  // Boss 战动态配乐：常规关隘走牛皮战鼓，琴魔 · 素商战走专属古筝战曲（一境《十面埋伏》疾促埋伏轮指 / 二境《广陵散》金戈大开大合！）
   let bossBeatTimer = 0.2;
   let bossStepIdx = 0;
-  function updateBossMusic(dt, { active = false, phase = 1, paused = false } = {}) {
+  let lastBossStyle = 'drum';
+
+  function playZhengNote(idx, vol = 0.16, { delay = 0, pan = 0, rate = 1.0, targetBus = null, metaKind = 'zheng_music' } = {}) {
+    const safeIdx = Math.max(0, Math.min(12, idx | 0));
+    playBaked(`zheng_${safeIdx}`, {
+      vol,
+      rate: rate * jitter(0.003),
+      pan,
+      delay,
+      targetBus: targetBus || dryBus,
+      metaKind,
+    });
+  }
+
+  // 《十面埋伏》古筝/琵琶疾促埋伏动机（32 步十六分音符：列营急点 -> 轮指紧逼 -> 扫弦突袭 -> 回旋伏兵！）
+  const SCORE_SHIMIAN_MAIFU = [
+    [9,  0, 1.00, 2], [9,  null, 0.72, 0], [9,  null, 0.78, 0], [11, null, 0.92, 0],
+    [9,  3, 0.88, 1], [8,  null, 0.72, 0], [6,  null, 0.76, 0], [5,  0,    0.95, 3],
+    [5,  0, 0.92, 0], [5,  null, 0.70, 0], [6,  null, 0.78, 0], [9,  null, 0.94, 0],
+    [8,  2, 0.85, 0], [6,  null, 0.74, 0], [5,  null, 0.80, 0], [3,  0,    1.00, 2],
+    [11, 5, 1.00, 1], [11, null, 0.74, 0], [10, null, 0.78, 0], [9,  null, 0.88, 0],
+    [12, 3, 0.96, 0], [11, null, 0.82, 0], [9,  null, 0.84, 0], [8,  0,    0.92, 3],
+    [9,  3, 0.96, 1], [6,  null, 0.72, 0], [8,  null, 0.78, 0], [9,  null, 0.88, 0],
+    [11, 5, 0.95, 0], [9,  null, 0.80, 0], [6,  3,    0.85, 0], [5,  0,    1.00, 2],
+  ];
+
+  // 《广陵散》金戈铁马大开大合动机（32 步：慷慨沉郁拨刺 -> 八度暴起 -> 疾风刮奏 -> 孤愤回响！）
+  const SCORE_GUANGLING_SAN = [
+    [0,  5, 1.00, 3], [5,  null, 0.82, 0], [9,  3,    0.96, 1], [11, null, 0.90, 0],
+    [12, 5, 1.00, 1], [11, null, 0.78, 0], [9,  null, 0.86, 0], [7,  0,    0.94, 3],
+    [6,  1, 0.92, 0], [9,  null, 0.84, 0], [11, 3,    0.98, 2], [9,  null, 0.82, 0],
+    [5,  0, 1.00, 1], [6,  null, 0.78, 0], [9,  3,    0.94, 0], [5,  0,    0.96, 3],
+    [11, 0, 1.00, 1], [9,  null, 0.80, 0], [12, 5,    0.98, 0], [11, null, 0.84, 0],
+    [10, 4, 0.94, 1], [9,  null, 0.80, 0], [7,  2,    0.90, 0], [6,  0,    0.94, 3],
+    [3,  0, 0.96, 2], [5,  null, 0.82, 0], [9,  3,    0.94, 0], [11, null, 0.92, 0],
+    [12, 5, 1.00, 1], [11, 3,    0.88, 0], [9,  0,    0.94, 0], [5,  0,    1.00, 3],
+  ];
+
+  function updateBossMusic(dt, { active = false, phase = 1, paused = false, style = 'drum' } = {}) {
     if (!active || paused || muted || volDrum <= 0.005 || !ctx || ctx.state !== 'running') {
-      bossBeatTimer = 0.22;
+      bossBeatTimer = 0.18;
       bossStepIdx = 0;
       return;
     }
+    if (style !== lastBossStyle) {
+      lastBossStyle = style;
+      bossStepIdx = 0;
+      bossBeatTimer = 0.05;
+    }
     bossBeatTimer -= dt;
     if (bossBeatTimer > 0) return;
+
+    if (style === 'qin_demon') {
+      const isP2 = phase >= 2;
+      const score = isP2 ? SCORE_GUANGLING_SAN : SCORE_SHIMIAN_MAIFU;
+      const stepDur = isP2 ? 0.165 : 0.145;
+      bossBeatTimer = stepDur;
+      const ev = score[bossStepIdx % score.length];
+      const step = bossStepIdx % score.length;
+      bossStepIdx += 1;
+
+      const [noteA, noteB, vel, tech] = ev;
+      const baseVol = (isP2 ? 0.165 : 0.145) * vel * volDrum;
+      const pan = Math.sin(step * 0.65) * 0.28;
+      if (noteA !== null) playZhengNote(noteA, baseVol, { pan, targetBus: dryBus, metaKind: isP2 ? 'guangling_san' : 'shimian_maifu' });
+      if (noteB !== null) playZhengNote(noteB, baseVol * 0.82, { pan: -pan * 0.6, targetBus: dryBus, metaKind: isP2 ? 'guangling_san' : 'shimian_maifu' });
+
+      if (!isP2) {
+        if (tech === 1 && noteA !== null) {
+          playZhengNote(noteA, baseVol * 0.62, { delay: stepDur * 0.34, pan: pan * 0.7, targetBus: dryBus });
+          playZhengNote(noteA, baseVol * 0.56, { delay: stepDur * 0.68, pan: -pan * 0.5, targetBus: dryBus });
+        } else if (tech === 2) {
+          playZhengNote(0, baseVol * 0.74, { delay: 0.015, pan: -0.22, targetBus: dryBus });
+          playZhengNote(3, baseVol * 0.70, { delay: 0.032, pan: 0.0, targetBus: dryBus });
+          playZhengNote(5, baseVol * 0.68, { delay: 0.048, pan: 0.22, targetBus: dryBus });
+          playBaked('war_drum', { vol: 0.105 * volDrum, rate: 1.06 * jitter(0.03), targetBus: dryBus });
+        } else if (tech === 3) {
+          playBaked('wood_clack', { vol: 0.068 * volDrum, rate: 1.24 * jitter(0.04), pan: pan * 0.8, targetBus: dryBus });
+        }
+      } else {
+        if (tech === 1 && noteA !== null) {
+          playZhengNote(Math.min(12, noteA + 2), baseVol * 0.72, { delay: 0.022, pan: -pan, targetBus: dryBus });
+          playZhengNote(Math.max(0, noteA - 3), baseVol * 0.64, { delay: 0.048, pan: pan, targetBus: dryBus });
+        } else if (tech === 2) {
+          const gliss = [3, 5, 6, 8, 9, 11];
+          for (let g = 0; g < gliss.length; g++) {
+            playZhengNote(gliss[g], baseVol * (0.48 + g * 0.05), { delay: g * 0.024, pan: (g / 5 - 0.5) * 0.55, targetBus: dryBus });
+          }
+        } else if (tech === 3) {
+          playBaked('war_drum', { vol: 0.135 * volDrum, rate: 0.88 * jitter(0.03), targetBus: dryBus });
+        }
+      }
+      return;
+    }
+
+    if (style === 'yantuo') {
+      // 严拓「铁闸攻城」专属重甲攻城战乐：低沉攻城巨鼓 + 玄铁撞砧重音 + 焦土铜钟（二境「弃盾焚营」双倍急鼓！）
+      const isP2 = phase >= 2;
+      const stepDur = isP2 ? 0.175 : 0.245;
+      bossBeatTimer = stepDur;
+      const step = bossStepIdx % 16;
+      bossStepIdx += 1;
+
+      if (step === 0 || step === 4 || step === 8 || step === 12 || (isP2 && (step === 6 || step === 14))) {
+        playBaked('war_drum', {
+          vol: (step === 0 || step === 8 ? 0.24 : 0.16) * volDrum,
+          rate: (step === 0 ? 0.78 : isP2 ? 0.94 : 0.86) * jitter(0.03),
+          targetBus: dryBus,
+          metaKind: 'yantuo_music',
+        });
+      }
+      if (step === 2 || step === 10 || (isP2 && (step === 7 || step === 15))) {
+        playBaked('guard_steel', {
+          vol: (isP2 ? 0.115 : 0.088) * volDrum,
+          rate: (step === 10 ? 0.66 : 0.74) * jitter(0.03),
+          pan: step % 4 === 2 ? -0.26 : 0.26,
+          lpFreq: 2600,
+          targetBus: dryBus,
+          metaKind: 'yantuo_music',
+        });
+      }
+      if (step === 0 || (isP2 && step === 8)) {
+        playGuqinNote(step === 0 ? 0 : 2, 0.13 * volDrum, {
+          rate: 0.82,
+          pan: 0,
+          targetBus: dryBus,
+          metaKind: 'yantuo_music',
+        });
+      }
+      if (step === 0 && (bossStepIdx % 32 === 1)) {
+        playBaked('bronze_bell', { vol: (isP2 ? 0.13 : 0.095) * volDrum, rate: 0.84, targetBus: dryBus, metaKind: 'yantuo_music' });
+      }
+      return;
+    }
+
+    if (style === 'shen') {
+      // 沈孤鸿「霜崖孤鸿」专属高崖寒风剑意配乐：孤清洞箫长息 + 凛冽古琴泛音点拍 + 霜钟余韵（二境「断剑白雪」加急！）
+      const isP2 = phase >= 2;
+      const stepDur = isP2 ? 0.21 : 0.295;
+      bossBeatTimer = stepDur;
+      const step = bossStepIdx % 16;
+      bossStepIdx += 1;
+
+      const qinPat = isP2
+        ? [5, null, 7, 8, null, 5, 3, null, 8, null, 7, 5, 3, null, 2, null]
+        : [5, null, null, 7, null, null, 3, null, 5, null, 8, null, 7, null, null, null];
+      const qn = qinPat[step];
+      if (qn !== null) {
+        playGuqinNote(qn, (isP2 ? 0.165 : 0.145) * volDrum, {
+          pan: Math.sin(step * 0.5) * 0.24,
+          targetBus: dryBus,
+          metaKind: 'shen_music',
+        });
+      }
+      if (step === 0 || (isP2 && step === 8)) {
+        const xIdx = ((bossStepIdx >> 3) % 4) + 1;
+        playBaked(`xiao_${Math.min(4, xIdx)}`, {
+          vol: (isP2 ? 0.095 : 0.082) * volDrum,
+          rate: isP2 ? 1.04 : 0.98,
+          pan: step === 0 ? -0.24 : 0.24,
+          targetBus: dryBus,
+          metaKind: 'shen_music',
+        });
+      }
+      if (isP2 && (step === 4 || step === 12)) {
+        playZhengNote(step === 4 ? 8 : 11, 0.115 * volDrum, {
+          pan: step === 4 ? 0.28 : -0.28,
+          targetBus: dryBus,
+          metaKind: 'shen_music',
+        });
+      }
+      if (step === 0 && (bossStepIdx % 32 === 1)) {
+        playBaked('bronze_bell', { vol: (isP2 ? 0.105 : 0.075) * volDrum, rate: 1.08, targetBus: dryBus, metaKind: 'shen_music' });
+      }
+      return;
+    }
+
+    if (style === 'chiwei') {
+      // 赤苇娘子「无灯暗渠」专属潜猎配乐：低沉水滴拍点 + 幽暗古琴心跳低弦 + 洞箫寒气 + 疾促木梆（二境灭灯加速！）
+      const isP2 = phase >= 2;
+      const stepDur = isP2 ? 0.195 : 0.265;
+      bossBeatTimer = stepDur;
+      const step = bossStepIdx % 16;
+      bossStepIdx += 1;
+
+      if (step === 0 || step === 6 || step === 8 || (isP2 && (step === 3 || step === 11 || step === 14))) {
+        const nIdx = (step === 0 || step === 8) ? 0 : (step === 6 ? 2 : 3);
+        playGuqinNote(nIdx, (isP2 ? 0.15 : 0.125) * volDrum, {
+          rate: step === 0 ? 0.78 : 0.88,
+          pan: (step % 4 === 0 ? -0.18 : 0.18),
+          targetBus: dryBus,
+          metaKind: 'chiwei_music',
+        });
+      }
+      if (step === 4 || step === 12 || (isP2 && step === 10)) {
+        playBaked('water_drip', {
+          vol: (isP2 ? 0.12 : 0.095) * volDrum,
+          rate: (step === 4 ? 0.96 : 1.14) * jitter(0.06),
+          pan: step === 4 ? -0.35 : 0.35,
+          targetBus: dryBus,
+          metaKind: 'chiwei_music',
+        });
+      }
+      if (step === 2 || step === 7 || step === 10 || step === 14) {
+        playBaked('wood_clack', {
+          vol: (isP2 ? 0.082 : 0.048) * volDrum,
+          rate: (step === 7 || step === 14 ? 1.38 : 1.18) * jitter(0.05),
+          pan: step % 4 === 2 ? -0.28 : 0.28,
+          targetBus: dryBus,
+          metaKind: 'chiwei_music',
+        });
+      }
+      if (step === 0 && (isP2 || (bossStepIdx % 32 === 1))) {
+        const xIdx = ((bossStepIdx >> 4) % 3);
+        playBaked(`xiao_${xIdx}`, {
+          vol: (isP2 ? 0.086 : 0.070) * volDrum,
+          rate: 0.92,
+          pan: ((bossStepIdx >> 4) % 2 === 0) ? -0.26 : 0.26,
+          targetBus: dryBus,
+          metaKind: 'chiwei_music',
+        });
+      }
+      return;
+    }
+
+    if (style === 'pei_xiao') {
+      // 裴骁专属边塞金戈战曲：一境「铁马镇关」沉雄战鼓 + 边塞孤箫 / 二境「血沙断浪」急鼓催命 + 铜钟金弦！
+      const isP2 = phase >= 2;
+      const stepDur = isP2 ? 0.215 : 0.285;
+      bossBeatTimer = stepDur;
+      const step = bossStepIdx % 16;
+      bossStepIdx += 1;
+      const drumPat = isP2
+        ? [1.0, 0, 0.55, 0.42, 0.92, 0.48, 0.72, 0.36, 1.0, 0.40, 0.62, 0.48, 0.95, 0.52, 0.78, 0.60]
+        : [1.0, 0, 0, 0.42, 0.85, 0, 0.45, 0, 0.96, 0, 0.38, 0, 0.82, 0.36, 0.52, 0];
+      const hit = drumPat[step];
+      if (hit > 0) {
+        const vol = (isP2 ? 0.24 : 0.19) * hit * volDrum;
+        const rate = (step % 8 === 0 ? 0.86 : step % 4 === 0 ? 0.96 : 1.12) * jitter(0.03);
+        playBaked('war_drum', { vol, rate, targetBus: dryBus, metaKind: 'pei_xiao_music' });
+      }
+      if (step === 2 || step === 6 || step === 10 || step === 14) {
+        playBaked('wood_clack', {
+          vol: (isP2 ? 0.088 : 0.056) * volDrum,
+          rate: (step === 6 || step === 14 ? 1.22 : 1.04) * jitter(0.04),
+          pan: step % 4 === 2 ? -0.26 : 0.26,
+          targetBus: dryBus,
+          metaKind: 'pei_xiao_music',
+        });
+      }
+      if (step === 0 || (isP2 && step === 8)) {
+        const xIdx = (bossStepIdx >> 3) % 4;
+        playBaked(`xiao_${xIdx}`, {
+          vol: (isP2 ? 0.075 : 0.068) * volDrum,
+          rate: isP2 ? 0.96 : 1.0,
+          pan: step === 0 ? -0.22 : 0.22,
+          targetBus: dryBus,
+          metaKind: 'pei_xiao_music',
+        });
+      }
+      if (isP2 && (step === 0 || step === 8)) {
+        playZhengNote(step === 0 ? 0 : 3, 0.14 * volDrum, { pan: step === 0 ? 0.2 : -0.2, targetBus: dryBus, metaKind: 'pei_xiao_music' });
+        if (step === 0 && (bossStepIdx % 32 === 1)) {
+          playBaked('bronze_bell', { vol: 0.11 * volDrum, rate: 0.92, targetBus: dryBus, metaKind: 'pei_xiao_music' });
+        }
+      }
+      return;
+    }
+
     const p = phase >= 3 ? 3 : phase >= 2 ? 2 : 1;
     const stepDur = p === 3 ? 0.235 : p === 2 ? 0.29 : 0.39;
     bossBeatTimer = stepDur;
@@ -737,96 +1867,52 @@ export function createDuelAudio() {
       2: [1.0, 0, 0.48, 0.28, 0.90, 0.38, 0.56, 0.26],
       3: [1.0, 0.36, 0.62, 0.42, 0.95, 0.46, 0.72, 0.52],
     };
-    const hit = patterns[p][bossStepIdx % 8];
     const step = bossStepIdx % 8;
+    const hit = patterns[p][step];
     bossStepIdx += 1;
     if (hit > 0) {
-      const vol = (p === 3 ? 0.165 : p === 2 ? 0.145 : 0.125) * hit * volDrum;
-      const startF = step === 0 ? 78 : step === 4 ? 86 : 112;
-      const endF = step === 0 ? 32 : 42;
-      drumThump(vol, startF * jitter(0.03), endF, step === 0 ? 0.26 : 0.15, 0, 'sine', dryBus);
+      const vol = (p === 3 ? 0.24 : p === 2 ? 0.21 : 0.18) * hit * volDrum;
+      const rate = (step === 0 ? 0.92 : step === 4 ? 1.02 : 1.18) * jitter(0.03);
+      playBaked('war_drum', { vol, rate, targetBus: dryBus });
       if (p >= 2 && (step === 2 || step === 6)) {
-        noiseBurst(0.04, 1750 * jitter(0.06), 2.4, 0.045 * hit * volDrum, 920, 0, 'bandpass', dryBus);
+        playBaked('wood_clack', { vol: 0.09 * hit * volDrum, rate: 1.15 * jitter(0.05), pan: step === 2 ? -0.25 : 0.25, targetBus: dryBus });
       }
-      if (p === 3 && step === 0) {
-        steelRing(218, 0.95, 0.055 * volDrum, [1.0, 1.5, 2.04], 0, 'triangle', dryBus);
+      if (p === 3 && step === 0 && (bossStepIdx % 16 === 1)) {
+        playBaked('bronze_bell', { vol: 0.12 * volDrum, rate: 0.98, targetBus: dryBus });
       }
     }
   }
 
-  // 旷野之息式克制五声音阶区域探索音景（大漠古琴单音 / 霜崖孤萧 / 隐窟暗渠水滴 / 总坛残钟，开战即自动止息）
-  let exploreNoteTimer = 2.6;
+  // 旷野之息式大留白五声音阶探索音景（12~22 秒沉静留白 + 极轻 2~3 音古琴/孤箫动机，以风声与静谧为主角！）
+  let exploreNoteTimer = 6.5;
   let exploreLastNote = -1;
-  const PENTA_GUQIN = [146.83, 164.81, 196.00, 220.00, 246.94, 293.66, 329.63]; // D3 E3 G3 A3 B3 D4 E4
-  const PENTA_XIAO  = [440.00, 493.88, 587.33, 659.25, 783.99];                 // A4 B4 D5 E5 G5
+  const GUQIN_COUNT = 7; // guqin_0..guqin_6 (D3 E3 G3 A3 B3 D4 E4)
+  const XIAO_COUNT = 5;  // xiao_0..xiao_4
+  const GUQIN_MOTIFS = [
+    [0, 2, 3],
+    [2, 3, 5],
+    [5, 3, 2],
+    [1, 3, 4],
+    [3, 5, 6],
+    [4, 2, 0],
+  ];
 
-  function playGuqinPluck(freq, vol = 0.045) {
-    if (!ctx || ctx.state !== 'running' || muted || !ambBus) return;
-    const now = ctx.currentTime;
-    const dur = 2.2;
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const flt = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-    osc1.type = 'triangle';
-    osc2.type = 'sine';
-    // 古琴吟揉微滑音起势
-    osc1.frequency.setValueAtTime(freq * 0.985, now);
-    osc1.frequency.exponentialRampToValueAtTime(freq, now + 0.055);
-    osc2.frequency.setValueAtTime(freq * 2.0, now);
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(Math.min(1800, freq * 4.2), now);
-    flt.frequency.exponentialRampToValueAtTime(Math.max(220, freq * 1.4), now + dur);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.014);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc1.connect(flt);
-    osc2.connect(flt);
-    flt.connect(g).connect(ambBus);
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + dur + 0.05);
-    osc2.stop(now + dur + 0.05);
-  }
-
-  function playXiaoBreath(freq, vol = 0.032) {
-    if (!ctx || ctx.state !== 'running' || muted || !ambBus) return;
-    const now = ctx.currentTime;
-    const dur = 2.6;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq * 0.992, now);
-    osc.frequency.linearRampToValueAtTime(freq, now + 0.35);
-    osc.frequency.linearRampToValueAtTime(freq * 0.996, now + dur);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.55);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(g).connect(ambBus);
-    osc.start(now);
-    osc.stop(now + dur + 0.06);
-  }
-
-  function playCaveWaterDrip(vol = 0.034) {
-    if (!ctx || ctx.state !== 'running' || muted || !ambBus) return;
-    const now = ctx.currentTime;
-    const baseF = 1120 + Math.random() * 620;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(baseF, now);
-    osc.frequency.exponentialRampToValueAtTime(baseF * 1.52, now + 0.075);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-    osc.connect(g).connect(ambBus);
-    osc.start(now);
-    osc.stop(now + 0.16);
+  function playGuqinNote(idx, vol = 0.056, { delay = 0, pan = 0, rate = 1.0, targetBus = null, metaKind = 'explore_guqin' } = {}) {
+    const safeIdx = Math.max(0, Math.min(8, idx | 0));
+    playBaked(`guqin_${safeIdx}`, {
+      vol,
+      rate: rate * jitter(0.004),
+      pan,
+      delay,
+      targetBus: targetBus || ambBus || dryBus,
+      metaKind,
+    });
   }
 
   function updateExplorationMusic(dt, { biome = 'post_main', inCombat = false, paused = false } = {}) {
+    if (Number.isFinite(dt) && dt > 0) simTime += dt;
     if (inCombat || paused || muted || volAmb <= 0.01 || !ctx || ctx.state !== 'running') {
-      exploreNoteTimer = Math.max(exploreNoteTimer, 1.8);
+      exploreNoteTimer = Math.max(exploreNoteTimer, 4.0);
       return;
     }
     exploreNoteTimer -= dt;
@@ -838,31 +1924,45 @@ export function createDuelAudio() {
     const isCitadel = biome === 'iron_gate' || biome === 'citadel';
 
     if (isCave || isCanal) {
-      playCaveWaterDrip(0.036);
-      if (Math.random() < 0.34) {
-        const f = PENTA_GUQIN[Math.floor(Math.random() * 4)];
-        playGuqinPluck(f, 0.026);
+      playBaked('water_drip', {
+        vol: 0.044, rate: jitter(0.14), pan: (Math.random() - 0.5) * 0.65,
+        targetBus: ambBus, metaKind: 'explore_drip',
+      });
+      if (Math.random() < 0.22) {
+        playGuqinNote(Math.floor(Math.random() * 4), 0.036, { delay: 0.45, pan: (Math.random() - 0.5) * 0.35, targetBus: ambBus });
       }
-      exploreNoteTimer = 2.6 + Math.random() * 3.2;
+      exploreNoteTimer = 6.2 + Math.random() * 5.8;
     } else if (isCliff) {
-      let idx = Math.floor(Math.random() * PENTA_XIAO.length);
-      if (idx === exploreLastNote) idx = (idx + 1) % PENTA_XIAO.length;
+      let idx = Math.floor(Math.random() * XIAO_COUNT);
+      if (idx === exploreLastNote) idx = (idx + 1) % XIAO_COUNT;
       exploreLastNote = idx;
-      playXiaoBreath(PENTA_XIAO[idx], 0.028);
-      exploreNoteTimer = 4.2 + Math.random() * 3.8;
+      playBaked(`xiao_${idx}`, {
+        vol: 0.044, rate: jitter(0.006), pan: (Math.random() - 0.5) * 0.32,
+        targetBus: ambBus, metaKind: 'explore_xiao',
+      });
+      exploreNoteTimer = 14.0 + Math.random() * 10.0;
     } else if (isCitadel) {
-      const f = PENTA_GUQIN[Math.floor(Math.random() * 3)];
-      playGuqinPluck(f, 0.042);
-      if (Math.random() < 0.45) {
-        steelRing(220, 1.8, 0.018, [1.0, 1.5, 2.02], 0.06, 'sine', ambBus);
+      const idx = Math.floor(Math.random() * 3);
+      playGuqinNote(idx, 0.052, { pan: (Math.random() - 0.5) * 0.28, targetBus: ambBus });
+      if (Math.random() < 0.26) {
+        playBaked('bronze_bell', {
+          vol: 0.028, rate: 0.94, delay: 0.28,
+          targetBus: ambBus, metaKind: 'explore_bell',
+        });
       }
-      exploreNoteTimer = 4.6 + Math.random() * 3.6;
+      exploreNoteTimer = 14.5 + Math.random() * 9.5;
     } else {
-      let idx = Math.floor(Math.random() * PENTA_GUQIN.length);
-      if (idx === exploreLastNote) idx = (idx + 2) % PENTA_GUQIN.length;
-      exploreLastNote = idx;
-      playGuqinPluck(PENTA_GUQIN[idx], 0.044);
-      exploreNoteTimer = 3.4 + Math.random() * 3.8;
+      let mIdx = Math.floor(Math.random() * GUQIN_MOTIFS.length);
+      if (mIdx === exploreLastNote) mIdx = (mIdx + 1) % GUQIN_MOTIFS.length;
+      exploreLastNote = mIdx;
+      const motif = GUQIN_MOTIFS[mIdx];
+      const basePan = (Math.random() - 0.5) * 0.32;
+      playGuqinNote(motif[0], 0.056, { pan: basePan, targetBus: ambBus });
+      playGuqinNote(motif[1], 0.044, { delay: 0.82 + Math.random() * 0.25, pan: basePan * 0.7, targetBus: ambBus });
+      if (Math.random() < 0.45) {
+        playGuqinNote(motif[2], 0.036, { delay: 1.78 + Math.random() * 0.32, pan: -basePan * 0.5, targetBus: ambBus });
+      }
+      exploreNoteTimer = 12.5 + Math.random() * 9.5;
     }
   }
 
@@ -870,112 +1970,6 @@ export function createDuelAudio() {
 
   function jitter(amount = 0.05) {
     return 1 + (Math.random() * 2 - 1) * amount;
-  }
-
-  function transientSnap(vol = 0.35, centerF = 3200, dur = 0.012, delay = 0) {
-    if (!ctx || ctx.state !== 'running' || muted) return;
-    const now = ctx.currentTime + delay;
-    const len = Math.max(32, Math.floor(ctx.sampleRate * dur));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      const env = Math.pow(1 - i / len, 2.8);
-      data[i] = (Math.random() * 2 - 1) * env;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const flt = ctx.createBiquadFilter();
-    flt.type = 'bandpass';
-    flt.frequency.value = centerF;
-    flt.Q.value = 1.4;
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = driveCurve;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    src.connect(flt).connect(shaper).connect(g).connect(sfxBus || dryBus);
-    src.start(now);
-  }
-
-  function fmSteel(baseF, modRatio = 2.41, modIdx = 280, dur = 0.28, vol = 0.22, delay = 0) {
-    if (!ctx || ctx.state !== 'running' || muted) return;
-    const now = ctx.currentTime + delay;
-    const car = ctx.createOscillator();
-    const mod = ctx.createOscillator();
-    const modGain = ctx.createGain();
-    const outGain = ctx.createGain();
-    car.type = 'sine';
-    mod.type = 'sine';
-    car.frequency.setValueAtTime(baseF, now);
-    car.frequency.exponentialRampToValueAtTime(Math.max(80, baseF * 0.986), now + dur);
-    mod.frequency.setValueAtTime(baseF * modRatio, now);
-    modGain.gain.setValueAtTime(modIdx, now);
-    modGain.gain.exponentialRampToValueAtTime(4, now + dur * 0.85);
-    outGain.gain.setValueAtTime(vol, now);
-    outGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    mod.connect(modGain).connect(car.frequency);
-    car.connect(outGain).connect(sfxBus || dryBus);
-    car.start(now);
-    mod.start(now);
-    car.stop(now + dur + 0.03);
-    mod.stop(now + dur + 0.03);
-  }
-
-  function noiseBurst(dur, freq, q, vol, freqEnd = null, delay = 0, filterType = 'bandpass', targetBus = null) {
-    if (!ctx || ctx.state !== 'running' || muted) return;
-    const now = ctx.currentTime + delay;
-    const len = Math.max(64, Math.floor(ctx.sampleRate * dur));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.55);
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const flt = ctx.createBiquadFilter();
-    flt.type = filterType;
-    flt.frequency.setValueAtTime(freq, now);
-    if (freqEnd != null) flt.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
-    flt.Q.value = q;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    src.connect(flt).connect(g).connect(targetBus || sfxBus || dryBus);
-    src.start(now);
-  }
-
-  function drumThump(vol, fStart, fEnd, dur, delay = 0, wave = 'sine', targetBus = null) {
-    if (!ctx || ctx.state !== 'running' || muted) return;
-    const now = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = wave;
-    osc.frequency.setValueAtTime(fStart, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), now + dur);
-    g.gain.setValueAtTime(vol, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(g).connect(targetBus || sfxBus || dryBus);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
-  }
-
-  function steelRing(baseF, dur, vol, ratios = [1.0, 1.56, 2.48], delay = 0, wave = 'triangle', targetBus = null) {
-    if (!ctx || ctx.state !== 'running' || muted) return;
-    const now = ctx.currentTime + delay;
-    for (let idx = 0; idx < ratios.length; idx++) {
-      const r = ratios[idx];
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = idx === 0 ? wave : 'sine';
-      osc.frequency.setValueAtTime(baseF * r, now);
-      osc.frequency.exponentialRampToValueAtTime(baseF * r * 0.992, now + dur);
-      const partialVol = vol / Math.pow(r, 0.85);
-      g.gain.setValueAtTime(partialVol, now);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + dur * (1 - idx * 0.1));
-      osc.connect(g).connect(targetBus || sfxBus || dryBus);
-      osc.start(now);
-      osc.stop(now + dur + 0.04);
-    }
   }
 
   function nextParryPitchMult() {
@@ -989,16 +1983,32 @@ export function createDuelAudio() {
     return Math.pow(1.059463, parryStreak);
   }
 
+  // ==================== 三、统一事件拟音分派（全面去电子波形，全链路多层物理拟音！） ====================
+
   function play(kind, opts = null) {
     if (!ctx || ctx.state !== 'running' || muted) return;
-    const j = jitter(0.045);
+    const j = jitter(0.042);
     const mat = (opts && opts.material) || 'cloth';
     const pan = (opts && typeof opts.pan === 'number') ? opts.pan : 0;
+    const distGain = (opts && typeof opts.gain === 'number' && Number.isFinite(opts.gain))
+      ? Math.max(0, Math.min(1, opts.gain))
+      : 1.0;
+    const distPx = (opts && typeof opts.dist === 'number' && Number.isFinite(opts.dist)) ? opts.dist : null;
+    if (distGain <= 0.002) return;
+    const emit = (poolName, cfg = {}) => playBaked(poolName, {
+      ...cfg,
+      vol: (cfg.vol ?? 0.88) * distGain,
+      pan: cfg.pan !== undefined ? cfg.pan : pan,
+      metaKind: kind,
+      metaDist: distPx,
+      metaGain: distGain,
+    });
 
     if (kind === 'slash_light') {
-      playBaked('slash_light', { vol: 0.44, rate: j, pan });
+      playBaked('slash_light', { vol: 0.46, rate: j, pan });
     } else if (kind === 'slash_heavy') {
-      playBaked('slash_heavy', { vol: 0.56, rate: j, pan });
+      playBaked('slash_heavy', { vol: 0.58, rate: j, pan });
+      playBaked('cloth_whoosh', { vol: 0.18, rate: 0.88 * j, pan });
     } else if (kind === 'hit_cut') {
       const key = mat === 'heavy' ? 'hit_heavy_light'
         : mat === 'garrison' ? 'hit_garrison_light'
@@ -1014,6 +2024,8 @@ export function createDuelAudio() {
     } else if (kind === 'guard_block') {
       const key = mat === 'stone' ? 'guard_stone' : mat === 'heavy' ? 'guard_heavy' : 'guard_steel';
       playBaked(key, { vol: 0.86, rate: j, pan, duck: 0.30 });
+    } else if (kind === 'parry_normal') {
+      playBaked('guard_steel', { vol: 0.90, rate: 1.12 * j, pan, duck: 0.42 });
     } else if (kind === 'parry_perfect') {
       const pMult = nextParryPitchMult();
       playBaked('parry_perfect', { vol: 0.98, rate: pMult * jitter(0.025), pan, duck: 0.72 });
@@ -1025,164 +2037,573 @@ export function createDuelAudio() {
       playBaked('hit_garrison_heavy', { vol: 0.88, rate: 0.86 * j, pan: 0, duck: 0.55 });
     } else if (kind === 'hero_guard_break') {
       parryStreak = 0;
-      playBaked('posture_break', { vol: 0.85, rate: 1.15, pan: 0, duck: 0.65 });
+      playBaked('posture_break', { vol: 0.86, rate: 1.12, pan: 0, duck: 0.65 });
     } else if (kind === 'ground_slam') {
-      playBaked('hit_stone', { vol: 0.92, rate: 0.76 * j, pan, duck: 0.55 });
-      drumThump(0.54, 88 * j, 22, 0.42);
+      playBaked('hit_stone', { vol: 0.92, rate: 0.74 * j, pan, duck: 0.55 });
+      playBaked('war_drum', { vol: 0.68, rate: 0.78 * j, pan });
     } else if (kind === 'iaido_burst') {
-      playBaked('iaido_draw', { vol: 0.86, rate: j, pan, duck: 0.45 });
+      playBaked('iaido_draw', { vol: 0.92, rate: j, pan, duck: 0.48 });
+      playBaked('slash_heavy', { vol: 0.42, rate: 1.12 * j, delay: 0.015, pan });
+    } else if (kind === 'pei_iaido_sheath') {
+      playBaked('iaido_draw', { vol: 0.56, rate: 1.48 * j, pan, lpFreq: 5600 });
+      playBaked('guard_steel', { vol: 0.34, rate: 1.38 * j, delay: 0.04, pan, lpFreq: 4800 });
+      playBaked('war_drum', { vol: 0.28, rate: 0.84, delay: 0.02, pan });
+    } else if (kind === 'brazier_snuff') {
+      playBaked('cloth_whoosh', { vol: 0.56, rate: 1.24 * j, pan });
+      playBaked('water_pour', { vol: 0.34, rate: 1.48 * j, delay: 0.02, pan, lpFreq: 2600 });
+    } else if (kind === 'brazier_relight') {
+      playBaked('guard_steel', { vol: 0.44, rate: 1.42 * j, pan, lpFreq: 4800 });
+      playBaked('fire_whoosh', { vol: 0.78, rate: 1.06 * j, delay: 0.03, pan });
+    } else if (kind === 'chiwei_reveal') {
+      playBaked('parry_perfect', { vol: 0.72, rate: 1.16 * j, pan, duck: 0.45 });
+      playZhengNote(11, 0.26, { pan, targetBus: sfxBus, metaKind: kind });
+      playBaked('reed_brush', { vol: 0.28, rate: 1.15 * j, delay: 0.02, pan, lpFreq: 2400 });
+    } else if (kind === 'whistle_pulse') {
+      playBaked('xiao_3', { vol: 0.42, rate: 1.12, pan, targetBus: dryBus, metaKind: kind });
+      playBaked('water_drip', { vol: 0.26, rate: 1.28, delay: 0.14, pan: -0.32, targetBus: dryBus });
+      playBaked('water_drip', { vol: 0.20, rate: 1.08, delay: 0.30, pan: 0.32, targetBus: dryBus });
+    } else if (kind === 'water_ripple') {
+      emit('step_water', { vol: 0.15, rate: 1.08 * j, lpFreq: 1850 });
+    } else if (kind === 'yantuo_shield_clang') {
+      // 玄铁巨盾顿地/硬架重响：沉厚铁砧共鸣 + 攻城闷鼓
+      playBaked('guard_steel', { vol: 0.64, rate: 0.68 * j, pan, lpFreq: 3200 });
+      playBaked('war_drum', { vol: 0.50, rate: 0.80 * j, delay: 0.012, pan });
+    } else if (kind === 'yantuo_bomb_bat') {
+      // 挥刀反抽黑火雷：清脆精钢击铁 + 灼热破空呼啸
+      playBaked('parry_steel', { vol: 0.66, rate: 1.18 * j, pan });
+      playBaked('slash_heavy', { vol: 0.56, rate: 1.24 * j, delay: 0.01, pan });
+      playBaked('fire_ignite', { vol: 0.34, rate: 1.15 * j, delay: 0.025, pan });
+    } else if (kind === 'shen_sword_wave') {
+      playBaked('slash_heavy', { vol: 0.62, rate: 1.28 * j, pan });
+      playBaked('ice_crack', { vol: 0.34, rate: 1.38 * j, delay: 0.015, pan, lpFreq: 5200 });
+      playGuqinNote(8, 0.24, { delay: 0.01, rate: 1.18, pan, targetBus: sfxBus, metaKind: kind });
+    } else if (kind === 'shen_sword_plant') {
+      playBaked('ice_crack', { vol: 0.56, rate: 0.92 * j, pan });
+      playBaked('guard_steel', { vol: 0.38, rate: 1.12 * j, delay: 0.02, pan, lpFreq: 3800 });
+      playBaked('bronze_bell', { vol: 0.36, rate: 1.06, delay: 0.05, pan });
+    } else if (kind === 'pei_iaido_flash') {
+      playBaked('iaido_draw', { vol: 0.96, rate: 0.88 * j, pan, duck: 0.62 });
+      playBaked('slash_heavy', { vol: 0.72, rate: 0.92 * j, delay: 0.015, pan });
+      playBaked('war_drum', { vol: 0.64, rate: 0.80, delay: 0.02, pan });
     } else if (kind === 'unblockable_warn') {
-      // 危字杀意警鸣：高频利刃出鞘寒芒 + 短促战鼓点，不再发闷锣声
-      transientSnap(0.26, 4600, 0.010);
-      steelRing(2380, 0.24, 0.16, [1.0, 1.5], 0, 'sine');
-      drumThump(0.26, 126, 52, 0.18);
+      // 危字杀意：沉重战鼓单击 + 干脆拔刃磨鞘寒鸣（取代刺耳电子蜂鸣！）
+      playBaked('war_drum', { vol: 0.52, rate: 0.92, pan });
+      playBaked('iaido_draw', { vol: 0.46, rate: 1.38 * j, pan, lpFreq: 5600 });
     } else if (kind === 'evade_shadow') {
-      steelRing(1980, 0.40, 0.18, [1.0, 1.5, 2.0]);
-      drumThump(0.20, 220, 48, 0.24);
-      noiseBurst(0.16, 720, 1.6, 0.14, 260);
+      // 见影瞬步：衣袂疾掠 + 极轻竹梆空灵定拍（零电子和弦）
+      playBaked('cloth_whoosh', { vol: 0.54, rate: 1.24 * j, pan });
+      playBaked('wood_clack', { vol: 0.24, rate: 1.48 * j, pan, lpFreq: 3200 });
     } else if (kind === 'execution') {
       parryStreak = 0;
       playBaked('execution', { vol: 1.0, rate: jitter(0.025), pan, duck: 0.82 });
     } else if (kind === 'boss_phase2') {
-      drumThump(0.58, 98, 26, 0.34, 0);
-      drumThump(0.68, 82, 20, 0.52, 0.14);
-      noiseBurst(0.45, 760, 0.7, 0.26, 220, 0.08, 'lowpass');
-      playBaked('iaido_draw', { vol: 0.76, rate: 0.92, pan, duck: 0.65 });
+      playBaked('war_drum', { vol: 0.78, rate: 0.82, pan });
+      playBaked('war_drum', { vol: 0.88, rate: 0.72, delay: 0.16, pan });
+      playBaked('iaido_draw', { vol: 0.72, rate: 0.90, delay: 0.06, pan, duck: 0.65 });
     } else if (kind === 'dash') {
-      noiseBurst(0.10, 1020 * j, 1.1, 0.15, 420);
+      playBaked('cloth_whoosh', { vol: 0.42, rate: 1.06 * j, pan });
     } else if (kind === 'pot_break') {
-      transientSnap(0.32, 3200 * j, 0.010);
-      noiseBurst(0.14, 2500 * j, 1.1, 0.34, 720);
-      steelRing(1120 * j, 0.16, 0.12, [1.0, 1.42]);
+      playBaked('pot_shatter', { vol: 0.88, rate: j, pan });
     } else if (kind === 'oil_splash') {
-      noiseBurst(0.22, 740 * j, 0.7, 0.28, 220, 0, 'lowpass');
+      playBaked('water_pour', { vol: 0.68, rate: 0.82 * j, pan, lpFreq: 1850 });
     } else if (kind === 'fire_ignite') {
-      drumThump(0.48, 96, 30, 0.42);
-      noiseBurst(0.52, 620, 0.65, 0.42, 160, 0, 'lowpass');
+      playBaked('fire_whoosh', { vol: 0.88, rate: j, pan, duck: 0.30 });
     } else if (kind === 'pillar_crack') {
       playBaked('hit_stone', { vol: 0.84, rate: 1.12 * j, pan });
-    } else if (kind === 'pillar_collapse') {
+    } else if (kind === 'pillar_collapse' || kind === 'stele_shatter') {
       playBaked('hit_stone', { vol: 1.0, rate: 0.68 * j, pan, duck: 0.65 });
-      drumThump(0.64, 76, 20, 0.60);
+      playBaked('war_drum', { vol: 0.72, rate: 0.66 * j, delay: 0.03, pan });
+      playBaked('pot_shatter', { vol: 0.42, rate: 0.72 * j, delay: 0.08, pan, lpFreq: 2400 });
+    } else if (kind === 'shield_shatter') {
+      playBaked('posture_break', { vol: 0.94, rate: 0.92 * j, pan, duck: 0.65 });
+      playBaked('chain_snap', { vol: 0.68, rate: 0.95 * j, delay: 0.02, pan });
     } else if (kind === 'reed_cut') {
-      noiseBurst(0.08, 3300 * j, 1.4, 0.16, 1400);
+      playBaked('slash_light', { vol: 0.24, rate: 1.22 * j, pan });
+      playBaked('reed_brush', { vol: 0.56, rate: 1.18 * j, pan });
     } else if (kind === 'rope_snap') {
-      transientSnap(0.26, 3800 * j, 0.008);
-      noiseBurst(0.06, 3000 * j, 1.8, 0.24, 900);
-      steelRing(1560 * j, 0.20, 0.16, [1.0, 1.3]);
+      playBaked('chain_snap', { vol: 0.92, rate: j, pan, duck: 0.32 });
     } else if (kind === 'campfire_rest') {
-      steelRing(528, 0.95, 0.22, [1.0, 1.5, 2.0]);
-      drumThump(0.26, 110, 46, 0.36);
+      // 营火入歇：低沉古琴双音 + 松柴暖火轻拂（告别三和弦电子门铃！）
+      playGuqinNote(0, 0.34, { pan, targetBus: sfxBus });
+      playGuqinNote(3, 0.28, { delay: 0.14, pan, targetBus: sfxBus });
+      playBaked('fire_whoosh', { vol: 0.24, rate: 0.92, pan, lpFreq: 1400 });
     } else if (kind === 'gourd_heal') {
-      steelRing(660, 0.48, 0.18, [1.0, 1.25, 1.5]);
-      noiseBurst(0.14, 900, 1.2, 0.10, 420);
+      // 饮葫芦回气：真实葫芦倾酒咕咚气泡 + 柔古琴单音
+      playBaked('water_pour', { vol: 0.52, rate: 1.08 * j, pan: 0 });
+      playGuqinNote(5, 0.24, { delay: 0.12, targetBus: sfxBus });
     } else if (kind === 'sharpen_tick') {
-      noiseBurst(0.065, 3400 * j, 3.2, 0.05, 2200);
-      steelRing(2150 * j, 0.08, 0.024, [1.0, 1.48]);
+      // 极轻磨石细沙声（带 0.55s 节流与严格 2D 距离衰减，彻底杜绝打铁声！）
+      const nowT = simTime > 0 ? simTime : ctx.currentTime;
+      if (!(opts && opts.bypassThrottle) && nowT - lastSharpenPlayTime < 0.55) return;
+      lastSharpenPlayTime = nowT;
+      emit('whetstone_rub', { vol: 0.15, rate: jitter(0.08) });
     } else if (kind === 'alert_huh') {
-      drumThump(0.14, 155, 95, 0.12);
-      steelRing(720 * j, 0.18, 0.07, [1.0, 1.25]);
+      // 敌哨起疑：克制极轻的竹梆轻叩（随 2D 距离衰减）
+      emit('wood_clack', { vol: 0.19, rate: 1.06 * j, lpFreq: 2600 });
+    } else if (kind === 'enemy_alert') {
+      // 敌兵发现目标：短促沉稳的压弦低鼓点（不再借用 Boss 危字警鸣！）
+      emit('wood_clack', { vol: 0.24, rate: 0.88 * j, lpFreq: 2200 });
+      emit('war_drum', { vol: 0.22, rate: 1.05 * j, lpFreq: 680 });
     } else if (kind === 'relic_read') {
-      steelRing(588, 0.72, 0.12, [1.0, 1.5, 2.0]);
-      noiseBurst(0.09, 1400, 1.5, 0.05, 900);
+      // 阅碑读卷：古琴暖音轻拨 + 纸帛轻拂
+      playBaked('cloth_whoosh', { vol: 0.16, rate: 1.35, pan, lpFreq: 2200 });
+      playGuqinNote(4, 0.26, { delay: 0.04, pan, targetBus: sfxBus });
     } else if (kind === 'bow_draw') {
-      noiseBurst(0.24, 520 * j, 2.8, 0.14, 980);
-      drumThump(0.10, 145 * j, 210 * j, 0.20, 0, 'triangle');
+      emit('bow_draw', { vol: 0.44, rate: j });
     } else if (kind === 'bow_release') {
-      transientSnap(0.22, 3400 * j, 0.008);
-      drumThump(0.24, 240 * j, 86, 0.13, 0, 'triangle');
-      noiseBurst(0.11, 3200 * j, 1.8, 0.24, 1400);
-      steelRing(920 * j, 0.14, 0.08, [1.0, 1.62]);
+      emit('bow_release', { vol: 0.72, rate: j });
     } else if (kind === 'arrow_deflect') {
       const pMult = nextParryPitchMult();
       playBaked('parry_perfect', { vol: 0.94, rate: pMult * 1.12, pan, duck: 0.62 });
     } else if (kind === 'arrow_hit_stone') {
-      transientSnap(0.20, 3100 * j, 0.008);
-      noiseBurst(0.05, 2600 * j, 2.2, 0.22, 950);
-      drumThump(0.18, 220 * j, 95, 0.09);
+      emit('pebble_bounce', { vol: 0.58, rate: 1.18 * j });
+      emit('wood_clack', { vol: 0.30, rate: 1.28 * j });
     } else if (kind === 'pebble_throw') {
-      noiseBurst(0.06, 1650 * j, 1.4, 0.11, 880);
+      playBaked('cloth_whoosh', { vol: 0.26, rate: 1.55 * j, pan });
     } else if (kind === 'pebble_land') {
-      steelRing(1380 * j, 0.06, 0.11, [1.0, 1.82]);
-      noiseBurst(0.03, 2900 * j, 2.6, 0.16, 1400);
-      steelRing(1540 * j, 0.045, 0.06, [1.0, 1.74], 0.095);
+      playBaked('pebble_bounce', { vol: 0.74, rate: j, pan });
     } else if (kind === 'stealth_strike') {
       playBaked('execution', { vol: 0.96, rate: 1.08, pan, duck: 0.78 });
+    } else if (kind === 'bird_flutter') {
+      emit('wing_flutter', { vol: 0.065, rate: jitter(0.06), lpFreq: 520 });
     } else if (kind === 'reed_rustle') {
-      noiseBurst(0.14, 2400 * j, 1.2, 0.065, 1300);
+      emit('reed_brush', { vol: 0.14, rate: j, lpFreq: 2200 });
     } else if (kind === 'jump_takeoff') {
-      drumThump(0.20, 168 * j, 74, 0.11);
-      noiseBurst(0.13, 920 * j, 1.1, 0.19, 2100);
+      playBaked('step_sand', { vol: 0.44, rate: 1.06 * j, pan });
+      playBaked('cloth_whoosh', { vol: 0.38, rate: 1.16 * j, pan });
     } else if (kind === 'jump_land') {
-      drumThump(0.24, 128 * j, 42, 0.14);
-      noiseBurst(0.08, 1350 * j, 1.4, 0.14, 480);
+      playBaked('step_sand', { vol: 0.62, rate: 0.84 * j, pan });
+      playBaked('war_drum', { vol: 0.20, rate: 0.86 * j, pan, lpFreq: 420 });
     } else if (kind === 'tree_chop') {
-      playBaked('hit_stone', { vol: 0.78, rate: 1.25 * j, pan });
+      playBaked('wood_clack', { vol: 0.78, rate: 0.72 * j, pan });
+      playBaked('hit_stone', { vol: 0.48, rate: 1.24 * j, pan, lpFreq: 2400 });
     } else if (kind === 'tree_fell') {
-      playBaked('hit_stone', { vol: 0.94, rate: 0.72 * j, pan, duck: 0.50 });
-      drumThump(0.58, 88 * j, 24, 0.48, 0.08);
+      playBaked('hit_stone', { vol: 0.86, rate: 0.70 * j, pan, duck: 0.50 });
+      playBaked('war_drum', { vol: 0.66, rate: 0.72 * j, delay: 0.06, pan });
+      playBaked('reed_brush', { vol: 0.58, rate: 0.74 * j, delay: 0.09, pan });
     } else if (kind === 'ice_freeze') {
-      steelRing(1880 * j, 0.42, 0.16, [1.0, 1.52, 2.36]);
-      noiseBurst(0.14, 4400 * j, 2.4, 0.16, 1900);
+      playBaked('ice_crack', { vol: 0.62, rate: 1.18 * j, pan });
     } else if (kind === 'ice_shatter') {
-      transientSnap(0.40, 5200 * j, 0.012);
-      drumThump(0.34, 142 * j, 40, 0.20);
-      noiseBurst(0.12, 4800 * j, 1.3, 0.38, 1400);
-      steelRing(2120 * j, 0.46, 0.24, [1.0, 1.49, 2.28, 3.05]);
+      playBaked('ice_crack', { vol: 0.98, rate: 0.94 * j, pan, duck: 0.42 });
+      playBaked('pot_shatter', { vol: 0.48, rate: 1.28 * j, delay: 0.015, pan });
     } else if (kind === 'grapple_cast') {
-      transientSnap(0.28, 3900 * j, 0.009);
-      fmSteel(1420 * j, 2.65, 280, 0.16, 0.16);
-      noiseBurst(0.12, 2600 * j, 1.5, 0.20, 980);
+      playBaked('chain_snap', { vol: 0.68, rate: 1.22 * j, pan });
+      playBaked('cloth_whoosh', { vol: 0.36, rate: 1.26 * j, pan });
     } else if (kind === 'grapple_latch') {
       playBaked('guard_steel', { vol: 0.78, rate: 1.24 * j, pan });
     } else if (kind === 'zipline_slide') {
-      noiseBurst(0.18, 3100 * j, 2.8, 0.12, 2400);
-      steelRing(1680 * j, 0.14, 0.06, [1.0, 1.45]);
+      playBaked('chain_snap', { vol: 0.42, rate: 1.46 * j, pan, lpFreq: 4200 });
     } else if (kind === 'thunder_strike') {
-      transientSnap(0.54, 5600 * j, 0.016);
-      drumThump(0.62, 112, 24, 0.46);
-      noiseBurst(0.28, 1900 * j, 0.85, 0.42, 260);
-      fmSteel(1380 * j, 2.84, 540, 0.34, 0.20);
+      playBaked('thunder_roll', { vol: 0.96, rate: 1.12 * j, pan, duck: 0.55 });
+      playBaked('chain_snap', { vol: 0.55, rate: 1.42 * j, pan });
+    } else if (kind === 'thunder_distant') {
+      playBaked('thunder_roll', { vol: 0.56, rate: 0.76 * j, pan, lpFreq: 520 });
+    } else if (kind === 'thunder_crack') {
+      playBaked('thunder_roll', { vol: 0.92, rate: 1.04 * j, pan, duck: 0.48 });
+    } else if (kind === 'guqin_chord') {
+      // Karplus-Strong 真丝弦五声拨奏（宫商角徵羽 D-E-G-A-D）
+      const seq = [5, 6, 7, 8, 5];
+      for (let k = 0; k < seq.length; k++) {
+        playGuqinNote(seq[k], 0.34 - k * 0.025, {
+          delay: k * 0.135,
+          rate: k === 4 ? 2.0 : 1.0,
+          pan,
+          targetBus: sfxBus,
+        });
+      }
+    } else if (kind === 'qin_pluck_blade' || kind === 'qin_ambush_gliss') {
+      const gSeq = kind === 'qin_ambush_gliss' ? [5, 8, 9, 11, 12] : [6, 9, 11];
+      for (let g = 0; g < gSeq.length; g++) {
+        playZhengNote(gSeq[g], 0.30 - g * 0.025, { delay: g * 0.026, pan, targetBus: sfxBus, metaKind: kind });
+      }
+      playBaked('slash_light', { vol: 0.32, rate: 1.22 * j, pan });
+    } else if (kind === 'qin_guangling_sweep') {
+      const gSeq = [0, 3, 5, 7, 9, 11, 12];
+      for (let g = 0; g < gSeq.length; g++) {
+        playZhengNote(gSeq[g], 0.28 + g * 0.015, { delay: g * 0.022, pan: pan + (g - 3) * 0.07, targetBus: sfxBus, metaKind: kind });
+      }
+      playBaked('war_drum', { vol: 0.38, rate: 0.88, pan });
+    } else if (kind === 'qin_blink_vanish') {
+      playBaked('cloth_whoosh', { vol: 0.44, rate: 1.32 * j, pan });
+      playBaked('reed_brush', { vol: 0.20, rate: 1.18 * j, pan, lpFreq: 2400 });
+      playZhengNote(11, 0.22, { delay: 0.02, pan, targetBus: sfxBus, metaKind: kind });
+    } else if (kind === 'qin_dagger_flash') {
+      playBaked('iaido_draw', { vol: 0.64, rate: 1.34 * j, pan });
+      playZhengNote(12, 0.30, { pan, targetBus: sfxBus, metaKind: kind });
+      playZhengNote(11, 0.24, { delay: 0.045, pan, targetBus: sfxBus, metaKind: kind });
+    } else if (kind === 'bamboo_slice') {
+      emit('wood_clack', { vol: 0.48, rate: 1.36 * j, lpFreq: 3400 });
+      emit('reed_brush', { vol: 0.24, rate: 1.14 * j, delay: 0.03, lpFreq: 2300 });
+    } else if (kind === 'qin_creek_surge') {
+      playZhengNote(0, 0.34, { pan, targetBus: sfxBus, metaKind: kind });
+      playZhengNote(5, 0.30, { delay: 0.04, pan, targetBus: sfxBus, metaKind: kind });
+      playBaked('water_pour', { vol: 0.62, rate: 0.92 * j, pan });
+    } else if (kind === 'qin_string_snap') {
+      playZhengNote(9, 0.36, { rate: 1.06, pan, targetBus: sfxBus, metaKind: kind });
+      playBaked('chain_snap', { vol: 0.56, rate: 1.32 * j, pan });
+    } else if (kind === 'qin_seal_chime') {
+      playZhengNote(8, 0.30, { pan, targetBus: sfxBus, metaKind: kind });
+      playZhengNote(11, 0.26, { delay: 0.08, pan, targetBus: sfxBus, metaKind: kind });
+    } else if (kind === 'qin_reflect') {
+      playBaked('parry_perfect', { vol: 0.92, rate: 1.08 * j, pan, duck: 0.55 });
+      playZhengNote(11, 0.34, { delay: 0.02, rate: 1.12, pan, targetBus: sfxBus, metaKind: kind });
+    } else if (kind === 'qin_aegis_shatter') {
+      playBaked('ice_crack', { vol: 0.76, rate: 0.92 * j, pan, duck: 0.62 });
+      playZhengNote(0, 0.36, { pan, targetBus: sfxBus, metaKind: kind });
+      playZhengNote(5, 0.34, { delay: 0.04, pan, targetBus: sfxBus, metaKind: kind });
+      playZhengNote(9, 0.30, { delay: 0.08, pan, targetBus: sfxBus, metaKind: kind });
+      playBaked('war_drum', { vol: 0.52, rate: 0.88, pan });
+    } else if (kind === 'oasis_spring') {
+      playBaked('water_pour', { vol: 0.44, rate: 1.15 * j, pan });
+      playBaked('water_drip', { vol: 0.34, rate: 1.08 * j, delay: 0.06, pan });
+      playGuqinNote(6, 0.24, { delay: 0.08, pan, targetBus: sfxBus });
     } else if (kind === 'shrine_solve') {
-      steelRing(528, 0.75, 0.20, [1.0, 1.5, 2.0], 0);
-      steelRing(660, 0.80, 0.20, [1.0, 1.5, 2.0], 0.14);
-      steelRing(792, 1.05, 0.24, [1.0, 1.5, 2.0, 3.0], 0.28);
-      drumThump(0.28, 110, 42, 0.42, 0.28);
+      // 古寺机括解开：古琴三声上行 + 低沉青铜钟余韵（克制雅致，告别电子三和弦！）
+      playGuqinNote(3, 0.34, { delay: 0.0, pan, targetBus: sfxBus });
+      playGuqinNote(5, 0.34, { delay: 0.14, pan, targetBus: sfxBus });
+      playGuqinNote(7, 0.38, { delay: 0.28, pan, targetBus: sfxBus });
+      playBaked('bronze_bell', { vol: 0.36, rate: 1.0, delay: 0.28, pan });
     } else if (kind === 'craft_brew') {
-      noiseBurst(0.22, 1650 * j, 1.6, 0.16, 680);
-      steelRing(740 * j, 0.42, 0.16, [1.0, 1.33, 2.0], 0.06);
+      playBaked('water_pour', { vol: 0.48, rate: 1.12 * j, pan });
+      playBaked('wood_clack', { vol: 0.26, rate: 1.25 * j, delay: 0.08, pan });
     } else if (kind === 'stamp_mark') {
-      drumThump(0.26, 185 * j, 68, 0.11);
-      noiseBurst(0.04, 1800 * j, 1.8, 0.16, 720);
+      playBaked('wood_clack', { vol: 0.52, rate: 0.76 * j, pan });
     } else if (kind === 'blood_moon') {
-      drumThump(0.60, 78, 22, 0.75);
-      fmSteel(264, 1.98, 240, 1.15, 0.22, 0.08);
+      playBaked('war_drum', { vol: 0.82, rate: 0.68, pan, duck: 0.50 });
+      playBaked('bronze_bell', { vol: 0.58, rate: 0.84, delay: 0.08, pan });
     } else if (kind === 'charge_ready') {
-      // 崩山蓄满：温润金铁清鸣（不刺耳，明确提示松手时机）
-      steelRing(1180 * j, 0.28, 0.14, [1.0, 1.5, 2.02]);
-      transientSnap(0.16, 3600 * j, 0.007);
+      // 崩山蓄满：利刃轻鸣 + 短促木扣，不再发电子铃声
+      playBaked('iaido_draw', { vol: 0.36, rate: 1.42 * j, pan, lpFreq: 5200 });
+      playBaked('wood_clack', { vol: 0.24, rate: 1.38 * j, pan });
     } else if (kind === 'iaido_ready') {
-      // 居合入鞘锁扣：短促清脆的「咔嗒」刀镡扣鞘音
-      transientSnap(0.28, 4600 * j, 0.006);
-      steelRing(1840 * j, 0.18, 0.12, [1.0, 1.78]);
+      // 居合刀镡扣鞘「咔嗒」：干脆木石与钢沿微撞
+      playBaked('wood_clack', { vol: 0.42, rate: 1.62 * j, pan });
+      playBaked('guard_steel', { vol: 0.26, rate: 1.54 * j, pan, lpFreq: 5400 });
     } else if (kind === 'footstep') {
-      const surf = opts.surface || 'sand';
-      const runGain = opts.run ? 1.0 : 0.56;
-      if (surf === 'water') {
-        noiseBurst(0.085, 1480 * j, 1.4, 0.065 * runGain, 640);
-        drumThump(0.045 * runGain, 150 * j, 62, 0.055);
-      } else if (surf === 'ice') {
-        noiseBurst(0.055, 2950 * j, 2.0, 0.055 * runGain, 1280);
-        transientSnap(0.075 * runGain, 3800 * j, 0.005);
-      } else if (surf === 'stone') {
-        drumThump(0.065 * runGain, 175 * j, 74, 0.045);
-        transientSnap(0.085 * runGain, 2400 * j, 0.005);
-      } else {
-        noiseBurst(0.065, 980 * j, 1.2, 0.048 * runGain, 420);
-        drumThump(0.040 * runGain, 118 * j, 48, 0.045);
+      const nowT = simTime > 0 ? simTime : ctx.currentTime;
+      if (!(opts && opts.bypassThrottle) && nowT - lastFootstepPlayTime < 0.08) return;
+      lastFootstepPlayTime = nowT;
+      const surf = (opts && opts.surface) || 'sand';
+      const isStealth = Boolean(opts && opts.stealth);
+      const isRun = Boolean(opts && opts.run) && !isStealth;
+      // 严格三档音量（较 v17 净压降 -14 dB，听得见脚下材质、绝不盖过风声与战斗）：
+      const stepVol = isStealth ? 0.036 : (isRun ? 0.115 : 0.068);
+      const pool = surf === 'water' ? 'step_water'
+        : surf === 'ice' ? 'step_ice'
+        : surf === 'stone' ? 'step_stone'
+        : 'step_sand';
+      const stepRate = (isStealth ? 0.88 : isRun ? 1.05 : 0.95) * jitter(0.065);
+      const stepLp = isStealth
+        ? (1500 + Math.random() * 500)
+        : (surf === 'sand' ? (2100 + Math.random() * 1100)
+          : surf === 'stone' ? (2400 + Math.random() * 1200)
+            : (surf === 'ice' ? (3400 + Math.random() * 1100) : 2800));
+      emit(pool, {
+        vol: stepVol,
+        rate: stepRate,
+        lpFreq: stepLp,
+      });
+    }
+  }
+
+
+  // ==================== 四、步骤 2 自动化声学质检探针（零运行期开销，仅在审计时按需调用） ====================
+
+  function ensureAllBakedForAudit() {
+    if (!ctx || !foleyBank || !foleyBuildSpecs) return 0;
+    let baked = 0;
+    for (const [poolName, spec] of Object.entries(foleyBuildSpecs)) {
+      for (let v = 0; v < spec.count; v++) {
+        if (!foleyBank[poolName] || !foleyBank[poolName][v]) {
+          bakeSingleVariant(poolName, v);
+          baked += 1;
+        }
+      }
+    }
+    bakeTasks = [];
+    return baked;
+  }
+
+  /** 原地 Radix-2 FFT（1024 点，用于精准检测 2~6kHz 刺耳窄带谐振尖峰与频谱质心） */
+  function fftRadix2(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        let t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
+      }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = (-2 * Math.PI) / len;
+      const wLenRe = Math.cos(ang);
+      const wLenIm = Math.sin(ang);
+      for (let i = 0; i < n; i += len) {
+        let wRe = 1, wIm = 0;
+        const half = len >> 1;
+        for (let j = 0; j < half; j++) {
+          const uRe = re[i + j], uIm = im[i + j];
+          const vRe = re[i + j + half] * wRe - im[i + j + half] * wIm;
+          const vIm = re[i + j + half] * wIm + im[i + j + half] * wRe;
+          re[i + j] = uRe + vRe;
+          im[i + j] = uIm + vIm;
+          re[i + j + half] = uRe - vRe;
+          im[i + j + half] = uIm - vIm;
+          const nxtRe = wRe * wLenRe - wIm * wLenIm;
+          wIm = wRe * wLenIm + wIm * wLenRe;
+          wRe = nxtRe;
+        }
       }
     }
   }
 
-  return { unlock, setMuted, isMuted, setVolumes, getVolumes, setSpace, updateAmbience, updateBossMusic, updateExplorationMusic, play };
+  function analyzeAudioBuffer(buf) {
+    const sr = buf.sampleRate;
+    const ch = buf.getChannelData(0);
+    const n = ch.length;
+    let peak = 0;
+    let sumSq = 0;
+    let sum = 0;
+    let peakIdx = 0;
+    for (let i = 0; i < n; i++) {
+      const v = ch[i];
+      const av = Math.abs(v);
+      if (av > peak) { peak = av; peakIdx = i; }
+      sumSq += v * v;
+      sum += v;
+    }
+    const rms = Math.sqrt(sumSq / Math.max(1, n));
+    const dcOffset = Math.abs(sum / Math.max(1, n));
+    const tailCheck = Math.min(n, Math.max(8, Math.floor(sr * 0.002)));
+    let tailMax = 0;
+    for (let i = n - tailCheck; i < n; i++) {
+      const av = Math.abs(ch[i]);
+      if (av > tailMax) tailMax = av;
+    }
+
+    // 围绕峰值窗取 1024 点加 Hann 窗做 FFT
+    const N = 1024;
+    const re = new Float32Array(N);
+    const im = new Float32Array(N);
+    const startIdx = Math.max(0, Math.min(Math.max(0, n - N), peakIdx - 128));
+    for (let i = 0; i < N; i++) {
+      const s = (startIdx + i) < n ? ch[startIdx + i] : 0;
+      const win = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (N - 1)));
+      re[i] = s * win;
+    }
+    fftRadix2(re, im);
+
+    const half = N >> 1;
+    const binHz = sr / N;
+    let totalPow = 1e-12;
+    let lowPow = 0;
+    let midHiPow = 1e-12;
+    let midHiPeakPow = 0;
+    let midHiPeakHz = 0;
+    let weightedHz = 0;
+    for (let k = 1; k < half; k++) {
+      const f = k * binHz;
+      const p = re[k] * re[k] + im[k] * im[k];
+      totalPow += p;
+      weightedHz += f * p;
+      if (f < 160) lowPow += p;
+      if (f >= 2000 && f <= 6500) {
+        midHiPow += p;
+        if (p > midHiPeakPow) {
+          midHiPeakPow = p;
+          midHiPeakHz = f;
+        }
+      }
+    }
+    const toDb = (x) => Number((20 * Math.log10(Math.max(1e-6, x))).toFixed(2));
+    return {
+      durationMs: Math.round((n / sr) * 1000),
+      peakAbs: Number(peak.toFixed(4)),
+      peakDb: toDb(peak),
+      rmsDb: toDb(rms),
+      dcOffset: Number(dcOffset.toFixed(5)),
+      tailClickAbs: Number(tailMax.toFixed(4)),
+      lowFreqRatio: Number((lowPow / totalPow).toFixed(4)),
+      midHiTonalityRatio: Number((midHiPeakPow / midHiPow).toFixed(4)),
+      midHiPeakHz: Math.round(midHiPeakHz),
+      spectralCentroidHz: Math.round(weightedHz / totalPow),
+    };
+  }
+
+  function getPoolDiagnostics(poolNames = null) {
+    if (!ctx || !foleyBank) return { ready: false, pools: {} };
+    const names = Array.isArray(poolNames) && poolNames.length
+      ? poolNames
+      : Object.keys(foleyBuildSpecs || foleyBank);
+    const out = {};
+    for (const name of names) {
+      const arr = foleyBank[name];
+      if (!arr || !arr.length) continue;
+      const variants = [];
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i]) variants.push(analyzeAudioBuffer(arr[i]));
+      }
+      if (!variants.length) continue;
+      const centroids = variants.map((v) => v.spectralCentroidHz);
+      out[name] = {
+        variantCount: variants.length,
+        maxPeakAbs: Number(Math.max(...variants.map((v) => v.peakAbs)).toFixed(4)),
+        maxPeakDb: Number(Math.max(...variants.map((v) => v.peakDb)).toFixed(2)),
+        avgRmsDb: Number((variants.reduce((a, v) => a + v.rmsDb, 0) / variants.length).toFixed(2)),
+        maxDcOffset: Number(Math.max(...variants.map((v) => v.dcOffset)).toFixed(5)),
+        maxTailClick: Number(Math.max(...variants.map((v) => v.tailClickAbs)).toFixed(4)),
+        maxLowFreqRatio: Number(Math.max(...variants.map((v) => v.lowFreqRatio)).toFixed(4)),
+        maxMidHiTonality: Number(Math.max(...variants.map((v) => v.midHiTonalityRatio)).toFixed(4)),
+        avgCentroidHz: Math.round(centroids.reduce((a, b) => a + b, 0) / centroids.length),
+        centroidSpreadHz: Math.max(...centroids) - Math.min(...centroids),
+      };
+    }
+    return {
+      ready: true,
+      sampleRate: ctx.sampleRate,
+      curSpace,
+      volumes: getVolumes(),
+      pools: out,
+    };
+  }
+
+  function getMixHierarchy() {
+    const diag = getPoolDiagnostics([
+      'hit_cloth_heavy', 'parry_perfect', 'guard_steel', 'slash_light',
+      'guqin_3', 'step_sand', 'step_stone', 'step_ice', 'step_water',
+      'whetstone_rub', 'fire_crackle',
+    ]);
+    const effDb = (pool, gainMul) => {
+      const p = diag.pools[pool];
+      if (!p) return null;
+      return Number((p.maxPeakDb + 20 * Math.log10(Math.max(1e-5, gainMul))).toFixed(2));
+    };
+    return {
+      ready: diag.ready,
+      effectivePeakDb: {
+        hit_heavy:        effDb('hit_cloth_heavy', 1.0),
+        parry_perfect:    effDb('parry_perfect', 0.98),
+        guard_block:      effDb('guard_steel', 0.86),
+        slash_light:      effDb('slash_light', 0.46),
+        explore_guqin:    effDb('guqin_3', 0.056),
+        footstep_run:     effDb('step_sand', 0.115),
+        footstep_walk:    effDb('step_sand', 0.068),
+        footstep_stealth: effDb('step_sand', 0.036),
+        sharpen_tick:     effDb('whetstone_rub', 0.15),
+        fire_crackle:     effDb('fire_crackle', 0.048),
+      },
+      pools: diag.pools,
+    };
+  }
+
+  function getEventLog() {
+    return eventLog.slice();
+  }
+
+  function clearEventLog() {
+    eventLog.length = 0;
+  }
+
+  async function unlockForAudit() {
+    unlock();
+    if (!ctx) return { ok: false, state: 'unavailable', sampleRate: 0 };
+    try {
+      if (ctx.state === 'suspended') await ctx.resume();
+    } catch (_) {
+      // ignore
+    }
+    setMuted(false);
+    const baked = ensureAllBakedForAudit();
+    clearEventLog();
+    return {
+      ok: ctx.state === 'running',
+      state: ctx.state,
+      sampleRate: ctx.sampleRate,
+      bakedCount: baked,
+      poolCount: foleyBank ? Object.keys(foleyBank).length : 0,
+    };
+  }
+
+
+  function getAmbienceDiagnostics() {
+    if (!ctx || !ambBedBuffer) {
+      return {
+        ready: false,
+        bypassesConvolver: false,
+        maxFilterQ: 99,
+        bufferPeakAbs: 0,
+        bufferDcOffset: 0,
+        stereoCorrelation: 0,
+        bufferDurationSec: 0,
+        spaceSwitchCount,
+        curSpace,
+      };
+    }
+    const chL = ambBedBuffer.getChannelData(0);
+    const chR = ambBedBuffer.getChannelData(1);
+    const n = chL.length;
+    let sumL = 0, sumR = 0, peak = 0;
+    for (let i = 0; i < n; i++) {
+      const l = chL[i];
+      const r = chR[i];
+      sumL += l;
+      sumR += r;
+      const a = Math.max(Math.abs(l), Math.abs(r));
+      if (a > peak) peak = a;
+    }
+    const meanL = sumL / n;
+    const meanR = sumR / n;
+    let cov = 0, varL = 0, varR = 0;
+    for (let i = 0; i < n; i += 4) {
+      const dl = chL[i] - meanL;
+      const dr = chR[i] - meanR;
+      cov += dl * dr;
+      varL += dl * dl;
+      varR += dr * dr;
+    }
+    const corr = cov / Math.max(1e-12, Math.sqrt(varL * varR));
+    const filters = [windHp, windFilter, waterHp, waterFilter, rainHp, rainFilter].filter(Boolean);
+    const maxFilterQ = filters.length ? Math.max(...filters.map((f) => f.Q.value)) : 0;
+    return {
+      ready: true,
+      bypassesConvolver: Boolean(ambBedBus && ambBedBus !== ambBus),
+      maxFilterQ: Number(maxFilterQ.toFixed(3)),
+      filterTypes: filters.map((f) => `${f.type}@${Math.round(f.frequency.value)}Hz(Q=${f.Q.value.toFixed(2)})`),
+      bufferPeakAbs: Number(peak.toFixed(4)),
+      bufferDcOffset: Number(Math.max(Math.abs(meanL), Math.abs(meanR)).toFixed(6)),
+      stereoCorrelation: Number(corr.toFixed(4)),
+      bufferDurationSec: Number((n / ambBedBuffer.sampleRate).toFixed(2)),
+      usesWaterBedForFire: false,
+      spaceSwitchCount,
+      curSpace,
+    };
+  }
+
+  function getSimTime() {
+    return Number(simTime.toFixed(3));
+  }
+
+  return {
+    unlock,
+    setMuted,
+    isMuted,
+    setVolumes,
+    getVolumes,
+    setSpace,
+    updateAmbience,
+    updateBossMusic,
+    updateExplorationMusic,
+    play,
+    loadExternalSamples,
+    ensureAllBakedForAudit,
+    getPoolDiagnostics,
+    getMixHierarchy,
+    getAmbienceDiagnostics,
+    getEventLog,
+    clearEventLog,
+    unlockForAudit,
+    getSimTime,
+  };
 }

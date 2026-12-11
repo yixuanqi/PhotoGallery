@@ -4654,23 +4654,82 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
       const pulse = 0.65 + Math.sin(performance.now() * 0.032) * 0.35;
       ctx.save();
       ctx.translate(0, -elev);
-      if (!silhouetteOnly) {
-        ctx.fillStyle = 'rgba(20, 14, 10, 0.36)';
-        ctx.beginPath(); ctx.ellipse(bm.x, bm.y + 2, 12, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = bm.batted ? 'rgba(255, 224, 120, 0.85)' : `rgba(236, 78, 38, ${(0.35 + (1 - ratio) * 0.55).toFixed(2)})`;
-        ctx.lineWidth = bm.batted ? 2.4 : 1.6;
-        ctx.beginPath();
-        ctx.ellipse(bm.x, bm.y, 18 + (1 - ratio) * 44, (18 + (1 - ratio) * 44) * 0.44, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
       const by = bm.y - bm.z - 8;
-      ctx.fillStyle = INK.CHAR;
-      ctx.strokeStyle = bm.batted ? '#ffe696' : '#d84a28';
-      ctx.lineWidth = bm.batted ? 2.4 : 1.6;
-      ctx.beginPath(); ctx.arc(bm.x, by, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const br = bm.batted ? 7.8 : 7.0;
       if (!silhouetteOnly) {
-        ctx.fillStyle = bm.batted ? '#fff4b8' : '#ff9a36';
-        ctx.beginPath(); ctx.arc(bm.x + 4, by - 7, 4.4 * pulse, 0, Math.PI * 2); ctx.fill();
+        // 贴地投影 + 克制断笔焦红落点弧
+        ctx.fillStyle = 'rgba(20, 14, 10, 0.34)';
+        ctx.beginPath(); ctx.ellipse(bm.x, bm.y + 2, 11, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+        const rx = 16 + (1 - ratio) * 28;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = bm.batted ? 'rgba(255, 224, 128, 0.78)' : `rgba(224, 76, 32, ${(0.34 + (1 - ratio) * 0.44).toFixed(2)})`;
+        ctx.lineWidth = bm.batted ? 2.2 : 1.5;
+        ctx.beginPath(); ctx.ellipse(bm.x, bm.y, rx, rx * 0.40, 0, 0.30, Math.PI * 0.82); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(bm.x, bm.y, rx, rx * 0.40, 0, Math.PI * 1.24, Math.PI * 1.80); ctx.stroke();
+
+        // 反抽回轰拖尾 / 柔和暖红微晕（彻底废除丑陋的黄色十字准星 ⊕！）
+        if (bm.batted) {
+          const sp = Math.hypot(bm.vx || 0, bm.vy || 0) || 1;
+          const tx = bm.x - (bm.vx / sp) * 42;
+          const ty = by - (bm.vy / sp) * 32;
+          const tg = ctx.createLinearGradient(bm.x, by, tx, ty);
+          tg.addColorStop(0, 'rgba(255, 240, 168, 0.86)');
+          tg.addColorStop(0.5, 'rgba(244, 124, 38, 0.48)');
+          tg.addColorStop(1, 'rgba(232, 56, 22, 0)');
+          ctx.strokeStyle = tg;
+          ctx.lineWidth = 6.2;
+          ctx.beginPath(); ctx.moveTo(bm.x, by); ctx.lineTo(tx, ty); ctx.stroke();
+        } else {
+          const glowR = bm.z >= 10 ? 18 : 13;
+          const gg = ctx.createRadialGradient(bm.x, by, 2, bm.x, by, glowR);
+          gg.addColorStop(0, bm.z >= 10 ? `rgba(255, 198, 92, ${(0.34 * pulse).toFixed(3)})` : 'rgba(232, 86, 32, 0.24)');
+          gg.addColorStop(1, 'rgba(200, 48, 18, 0)');
+          ctx.fillStyle = gg;
+          ctx.beginPath(); ctx.arc(bm.x, by, glowR, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 工笔黑铁霹雳雷本体（铸铁球体 + 金属高光 + 束铁腰环 + 短铁颈 + 弯曲麻绳引信与微小火花）
+      const ironG = ctx.createRadialGradient(bm.x - br * 0.32, by - br * 0.34, 1.2, bm.x, by, br * 1.15);
+      if (silhouetteOnly) {
+        ironG.addColorStop(0, INK.CHAR); ironG.addColorStop(1, INK.CHAR);
+      } else {
+        ironG.addColorStop(0, bm.batted ? '#745a40' : '#58524c');
+        ironG.addColorStop(0.52, '#2a2420');
+        ironG.addColorStop(1, '#120f0d');
+      }
+      ctx.fillStyle = ironG;
+      ctx.strokeStyle = bm.batted ? '#ffe28c' : '#181210';
+      ctx.lineWidth = bm.batted ? 1.8 : 1.4;
+      ctx.beginPath(); ctx.arc(bm.x, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      if (!silhouetteOnly) {
+        // 铁壳中缝箍线 + 短铁颈
+        ctx.strokeStyle = bm.batted ? 'rgba(255, 224, 128, 0.65)' : 'rgba(196, 134, 82, 0.36)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.ellipse(bm.x, by + 0.5, br * 0.92, br * 0.26, -0.15, 0, Math.PI); ctx.stroke();
+        ctx.fillStyle = '#241e1a';
+        ctx.strokeStyle = '#14100e';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.roundRect(bm.x - 2.4, by - br - 2.2, 4.8, 3.2, 1); ctx.fill(); ctx.stroke();
+
+        // 弯曲麻绳引信 + 针尖微亮火星（零大圆橘点！）
+        const fTipX = bm.x + 5.8;
+        const fTipY = by - br - 5.2 + Math.sin(performance.now() * 0.028) * 1.2;
+        ctx.strokeStyle = '#7e664a';
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bm.x + 0.4, by - br - 1.8);
+        ctx.quadraticCurveTo(bm.x + 2.2, by - br - 6.8, fTipX, fTipY);
+        ctx.stroke();
+
+        const spG = ctx.createRadialGradient(fTipX, fTipY, 0.5, fTipX, fTipY, 6.2 * pulse);
+        spG.addColorStop(0, '#fffce0');
+        spG.addColorStop(0.45, 'rgba(255, 166, 48, 0.82)');
+        spG.addColorStop(1, 'rgba(232, 64, 22, 0)');
+        ctx.fillStyle = spG;
+        ctx.beginPath(); ctx.arc(fTipX, fTipY, 6.2 * pulse, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -4680,23 +4739,47 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
     for (const sw of stage.swordWaves) {
       const elev = elevAt(sw.x, sw.groundY ?? sw.y, sw.owner);
       const a = clamp(sw.life / sw.maxLife, 0, 1);
-      const r = sw.heavy ? 54 : 42;
+      const r = sw.heavy ? 58 : 46;
+      const isFrost = Boolean(sw.frost || sw.team === 'hero');
       ctx.save();
       ctx.translate(sw.x, sw.y - elev);
       ctx.rotate(sw.angle);
-      ctx.globalAlpha = Math.min(1, a * 1.6);
-      ctx.fillStyle = INK.CHAR;
+      ctx.globalAlpha = Math.min(1, a * 1.55);
+
+      if (!silhouetteOnly) {
+        const halo = ctx.createRadialGradient(4, 0, 4, -8, 0, r * 1.05);
+        halo.addColorStop(0, isFrost ? 'rgba(206, 246, 255, 0.48)' : 'rgba(255, 198, 152, 0.42)');
+        halo.addColorStop(0.55, isFrost ? 'rgba(66, 136, 168, 0.24)' : 'rgba(42, 34, 36, 0.24)');
+        halo.addColorStop(1, 'rgba(30, 54, 68, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath(); ctx.arc(-6, 0, r * 1.05, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#18222a';
       ctx.beginPath();
-      ctx.arc(0, 0, r, -1.08, 1.08);
-      ctx.arc(-14, 0, r * 0.94, 1.02, -1.02, true);
+      ctx.moveTo(r * 0.56, 0);
+      ctx.quadraticCurveTo(r * 0.22, -r * 0.92, -r * 0.34, -r * 1.04);
+      ctx.quadraticCurveTo(r * 0.10, -r * 0.34, r * 0.22, 0);
+      ctx.quadraticCurveTo(r * 0.10, r * 0.34, -r * 0.34, r * 1.04);
+      ctx.quadraticCurveTo(r * 0.22, r * 0.92, r * 0.56, 0);
       ctx.closePath();
       ctx.fill();
+
       if (!silhouetteOnly) {
-        ctx.fillStyle = sw.frost ? '#b8f2ff' : (sw.team === 'hero' ? '#d8f4ff' : (sw.heavy ? '#ff9678' : '#e4eef6'));
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = isFrost ? '#d8f8ff' : (sw.heavy ? '#ffb68a' : '#eef6fc');
+        ctx.lineWidth = sw.heavy ? 3.2 : 2.4;
+        ctx.beginPath(); ctx.arc(-r * 0.08, 0, r * 0.72, -0.96, 0.96); ctx.stroke();
+
+        ctx.strokeStyle = isFrost ? 'rgba(128, 212, 238, 0.58)' : 'rgba(196, 178, 156, 0.48)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(-r * 0.30, 0, r * 0.82, -0.82, 0.82); ctx.stroke();
+
+        ctx.fillStyle = isFrost ? '#e4fbff' : '#f2dfc2';
         ctx.beginPath();
-        ctx.arc(2, 0, r * 0.96, -0.96, 0.96);
-        ctx.arc(-7, 0, r * 0.92, 0.92, -0.92, true);
-        ctx.closePath();
+        ctx.arc(-r * 0.24, -r * 0.62, 2.2, 0, Math.PI * 2);
+        ctx.arc(-r * 0.40, r * 0.48, 1.9, 0, Math.PI * 2);
+        ctx.arc(-r * 0.36, -r * 0.14, 1.6, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -4829,6 +4912,7 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
   if (!silhouetteOnly) {
     const nowSec = performance.now() * 0.001;
     for (const sc of stage.smokeClouds || []) {
+      if (!sc || !Number.isFinite(sc.x) || !Number.isFinite(sc.y) || !Number.isFinite(sc.r) || sc.r <= 1 || !Number.isFinite(sc.maxLife) || sc.maxLife <= 0) continue;
       const elev = elevAt(sc.x, sc.y, null);
       const fadeIn = clamp((sc.maxLife - sc.life) / 0.22, 0, 1);
       const fadeOut = clamp(sc.life / 1.1, 0, 1);
@@ -4860,6 +4944,7 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
     }
     if (stage.continentMode) {
       for (const stc of stage.steamClouds || []) {
+        if (!stc || !Number.isFinite(stc.x) || !Number.isFinite(stc.y) || !Number.isFinite(stc.r) || stc.r <= 1 || !Number.isFinite(stc.maxLife) || stc.maxLife <= 0) continue;
         const elev = elevAt(stc.x, stc.y, null);
         const a = Math.sin(clamp(stc.life / stc.maxLife, 0, 1) * Math.PI * 0.85 + 0.15) * clamp(stc.life / 1.2, 0, 1);
         ctx.save();
@@ -4899,9 +4984,11 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
           ? INK.CHAR
           : ar.reflected
             ? '#ffe694'
-            : ar.fiery
-              ? 'rgba(232, 92, 34, 0.78)'
-              : 'rgba(38, 30, 24, 0.48)',
+            : ar.venomDart
+              ? 'rgba(72, 224, 142, 0.82)'
+              : ar.fiery
+                ? 'rgba(232, 92, 34, 0.78)'
+                : 'rgba(38, 30, 24, 0.48)',
         alpha: 0.88,
         wobble: 0.1,
       });
@@ -5114,6 +5201,7 @@ export function drawCanalLightingOverlay(ctx, stage, hero, enemies, camX, camY, 
   const punch = (wx, wy, radius, strength = 1.0) => {
     const p = toScreen(wx, wy);
     const r = radius * effZoom;
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(r) || r <= 1) return;
     if (p.x + r < 0 || p.x - r > w || p.y + r < 0 || p.y - r > h) return;
     const g = lctx.createRadialGradient(p.x, p.y, r * 0.14, p.x, p.y, r);
     g.addColorStop(0, `rgba(0,0,0,${strength.toFixed(2)})`);

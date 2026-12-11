@@ -1,5 +1,6 @@
 import { drawCalligraphicRibbon, drawCalligraphicSlashArc, drawCastInkShadow, drawGatherQiWisps, drawInkSilhouetteSheet, INK } from '../render/brushEngine.js';
 import { clamp, COMBAT_MOVES, lerp, sampleChargeHeavyPose, sampleCombatPose, sampleHeroGuardPose } from './combatActions.js';
+import { getHeroAttireSpec } from './heroBuild.js';
 import {
   getActorAirZ,
   getActorTerrainZ,
@@ -17,26 +18,28 @@ const CHARGE_START = 0.16;
 const CHARGE_READY = 0.36;
 
 // 真实武侠奔跑 / 漫步足部轨迹关键帧（面向右 f=+1）：[相位u, 前后跨距x, 抬脚高度lift, 脚掌仰俯角bootPitch]
-// 正 bootPitch = 脚尖下垂（蹬地/后撩），负 bootPitch = 脚尖微勾（前探落地）
+// 正 bootPitch = 脚跟先抬、脚掌顺势后压（蹬离/摆腿自然下垂），0 = 脚底平贴地面，彻底消除翘脚尖僵硬感！
 const RUN_GAIT_KEYS = [
-  [0.00,  29.0,  0.0, -0.15], // 前脚着地
-  [0.12,  14.5,  0.0,  0.00], // 踏实承重
-  [0.26,  -3.0,  0.0,  0.00], // 中期支撑（微屈挺拔，杜绝半蹲蛙跳感）
-  [0.42, -30.5,  1.5,  0.36], // 后脚蹬伸发力
-  [0.56, -31.5, 17.0,  0.58], // 蹬离后撩小腿
-  [0.72,  -8.0, 14.5,  0.26], // 提膝前摆过胯
-  [0.86,  20.0,  8.0, -0.05], // 展腿前探
-  [1.00,  29.0,  0.0, -0.15],
+  [0.00,  28.5,  0.0, -0.04], // 前脚掌顺势踏实落点（不再夸张翘尖）
+  [0.10,  15.0,  0.0,  0.00], // 脚底平贴承重缓冲
+  [0.26,  -3.5,  0.0,  0.00], // 中期支撑（膝盖自然微屈蓄劲）
+  [0.42, -29.5,  2.0,  0.34], // 后脚跟抬起、前掌蹬伸发力
+  [0.56, -30.5, 18.0,  0.52], // 蹬离后撩小腿、脚尖自然舒展
+  [0.72,  -7.5, 15.5,  0.22], // 提膝前摆过胯、脚踝放松
+  [0.86,  19.5,  7.0,  0.04], // 展腿前探准备落足
+  [1.00,  28.5,  0.0, -0.04],
 ];
 
+// 舒展自然的侠客漫步轨迹（足底平踏、换步清晰提膝弯踝、蹬离柔顺压掌，彻底告别僵直木棍与翘脚尖！）
 const WALK_GAIT_KEYS = [
-  [0.00,  18.5,  0.0, -0.10],
-  [0.18,   6.5,  0.0,  0.00],
-  [0.36,  -6.5,  0.0,  0.00],
-  [0.54, -18.5,  1.0,  0.20],
-  [0.70,  -9.5,  7.0,  0.18],
-  [0.86,   9.0,  5.0, -0.04],
-  [1.00,  18.5,  0.0, -0.10],
+  [0.00,  16.5,  0.0, -0.02], // 前脚从容落定
+  [0.14,   8.2,  0.0,  0.00], // 脚底平贴承重
+  [0.34,  -3.2,  0.0,  0.00], // 过中点稳健支撑
+  [0.50, -15.8,  1.2,  0.24], // 后脚跟微抬、脚掌蹬离滚动
+  [0.66, -11.0,  9.2,  0.30], // 清晰离地屈膝前带、脚踝放松微垂
+  [0.82,   4.5,  6.8,  0.10], // 前摆展小腿、脚底逐步回平
+  [0.94,  14.2,  1.6,  0.00], // 即将踏地放平
+  [1.00,  16.5,  0.0, -0.02],
 ];
 
 export function sampleGaitFoot(keys, phaseU) {
@@ -307,7 +310,10 @@ export function createSwordsmanRig(x, y) {
       dash: false,
       heavyCharge: false,
       iaido: false,
+      shadowBlink: false,
     },
+    shadowBlinkCd: 0,
+    shadowBlinkEmpowerTimer: 0,
     weaponTier: 0,
     weaponName: '锈铁横刀',
     weaponDmgMult: 0.90,
@@ -480,6 +486,8 @@ export function updateSwordsmanRig(rig, dt, {
   bounds = { x1: 120, x2: 1160, y1: 240, y2: 640 },
   terrainPhysics = null,
   combatTargets = null,
+  lockedTarget = null,
+  inCombatNow = false,
   onEffect = null,
 } = {}) {
   const mLen = Math.hypot(moveX, moveY);
@@ -499,7 +507,7 @@ export function updateSwordsmanRig(rig, dt, {
   if (rig.vz == null) rig.vz = 0;
   if (rig.chasmFallTimer > 0) rig.chasmFallTimer = Math.max(0, rig.chasmFallTimer - dt);
   rig.throwAnimTimer = Math.max(0, (rig.throwAnimTimer || 0) - dt);
-  // 按住 Ctrl 下蹲、下蹲过程中移动即为静步（松开 Ctrl 自动起身；受击/空中/出招/疾跑期间自动暂退蹲姿）
+  // 按 Z 键一键切换下蹲静步（再按 Z、疾跑、出刀或暗袭自动起身；受击/空中/出招期间自动暂退蹲姿）
   const prevCrouching = Boolean(rig.crouching);
   const canCrouchNow = !forcedPose && !rig.airborne && !triggerHurt
     && !c.activeMove && !c.charging && rig.animState !== 'draw_stance' && rig.animState !== 'dead'
@@ -648,23 +656,33 @@ export function updateSwordsmanRig(rig, dt, {
       rig.elevVisual = rig.z;
     } else {
 
-    // 3/4 俯视角轻度战斗吸附瞄准：出刀瞬间在前方 ±54°、195px 扇区内自动柔顺修正 Y 轴偏差，告别擦身挥空！
+    // P0 商业级 3/4 俯视角目标锁定 + 软吸附 + 弹反自动对准！
+    const isValidLockTarget = (en, maxRange = 340) => {
+      if (!en || en.hiddenMigrated || en.animState === 'dead' || en.standDown || en.animState === 'mercy_kneel') return false;
+      if (!isCombatHeightCompatible(en, rig, { maxTerrainZDiff: 0.55, maxTotalPxDiff: 28 })) return false;
+      const d = Math.hypot(en.x - rig.x, (en.y - rig.y) * 1.12);
+      return d >= 8 && d <= maxRange;
+    };
     const findSoftTarget = (baseAng) => {
+      if (isValidLockTarget(lockedTarget, 340)) return lockedTarget;
       if (!combatTargets || !combatTargets.length) return null;
       const fx = Math.cos(baseAng);
       const fy = Math.sin(baseAng);
+      const noDirInput = mLen <= 0.01;
       let best = null;
       let bestScore = -1e9;
       for (const en of combatTargets) {
-        if (!en || en.animState === 'dead' || en.standDown || en.animState === 'mercy_kneel') continue;
-        if (!isCombatHeightCompatible(en, rig, { maxTerrainZDiff: 0.45, maxTotalPxDiff: 22 })) continue;
+        if (!isValidLockTarget(en, 230)) continue;
         const dx = en.x - rig.x;
         const dy = en.y - rig.y;
         const dist = Math.hypot(dx, dy * 1.12);
-        if (dist < 10 || dist > 195) continue;
         const dot = (dx * fx + dy * fy) / Math.max(1, Math.hypot(dx, dy));
-        if (dot < 0.56) continue; // ~56 度圆锥内才吸附，绝不强抢玩家手动转向意图
-        const score = dot * 160 - dist * 0.55;
+        // 按方向键时在前方 ±68° 扇区柔顺吸附；不按方向键原地挥刀时自动吸附 170px 内最近威胁敌兵！
+        if (!noDirInput && dot < 0.37) continue;
+        if (noDirInput && dist > 170 && dot < 0.37) continue;
+        const attackingBonus = (en.combat && en.combat.activeMove) ? 42 : 0;
+        const combatBonus = en.alertState === 'combat' ? 28 : 0;
+        const score = dot * 150 - dist * 0.52 + attackingBonus + combatBonus;
         if (score > bestScore) { bestScore = score; best = en; }
       }
       return best;
@@ -681,6 +699,28 @@ export function updateSwordsmanRig(rig, dt, {
       rig.facing = baseAng;
       rig.depthFacing = Math.sin(baseAng);
       if (Math.abs(Math.cos(baseAng)) > 0.14) rig.faceSign = Math.cos(baseAng) >= 0 ? 1 : -1;
+    };
+    // 完美弹反瞬间朝向自吸：自动迎向 245px 内正在出刀的来袭敌兵（或当前锁定目标），杜绝斜角偏几度吃刀！
+    const aimForParry = () => {
+      let bestThreat = null;
+      let bestDist = 245;
+      if (combatTargets && combatTargets.length) {
+        for (const en of combatTargets) {
+          if (!en || en.hiddenMigrated || en.animState === 'dead' || en.standDown) continue;
+          if (!isCombatHeightCompatible(en, rig, { maxTerrainZDiff: 0.55, maxTotalPxDiff: 28 })) continue;
+          const mv = en.combat && en.combat.activeMove;
+          if (!mv || mv.isHurt || mv.isEvade) continue;
+          const d = Math.hypot(en.x - rig.x, (en.y - rig.y) * 1.12);
+          if (d < bestDist) { bestDist = d; bestThreat = en; }
+        }
+      }
+      const tgt = bestThreat || (isValidLockTarget(lockedTarget, 340) ? lockedTarget : null);
+      if (tgt) {
+        const ang = Math.atan2(tgt.y - rig.y, tgt.x - rig.x);
+        rig.facing = ang;
+        rig.depthFacing = Math.sin(ang);
+        if (Math.abs(Math.cos(ang)) > 0.14) rig.faceSign = Math.cos(ang) >= 0 ? 1 : -1;
+      }
     };
 
     const ab = rig.abilities || { dash: true, heavyCharge: true, iaido: true };
@@ -744,6 +784,7 @@ export function updateSwordsmanRig(rig, dt, {
       c.drawHold = 0;
       c.drawReady = false;
       rig.activeArc = null;
+      aimForParry();
       c.parryWindow = effParryWin;
       c.guardHeld = true;
       rig.animState = 'guard';
@@ -798,16 +839,10 @@ export function updateSwordsmanRig(rig, dt, {
       rig.animState = 'dash';
       rig.animTime = 0;
       onEffect?.({ type: 'dash', x: rig.x, y: rig.y, angle: rig.dashAngle, doubleBlink: isSecondBlink, silent: silentSlide });
-      pushAfterimage(rig, { isDeparture: true, life: 0.34 });
-      if (rig.blinkTraces.length > 5) rig.blinkTraces.shift();
-      rig.blinkTraces.push({
-        x1: rig.x, y1: rig.y,
-        x2: rig.x, y2: rig.y,
-        angle: rig.dashAngle,
-        active: true,
-        life: 0.30,
-        maxLife: 0.30,
-      });
+      // 基础 Space 垫步侧闪保持扎实武侠身法（不化虚影、不拉瞬移墨带；华丽墨影瞬移专属琴魔传承「逐影瞬移」！）
+      if (isSecondBlink) {
+        pushAfterimage(rig, { isDeparture: false, life: 0.16 });
+      }
     }
 
     // K 键松开：需入鞘蓄势满 0.24s（鞘锁清鸣闪光）后松开方能爆发「穿身一闪」，并附 1.1s 纳刀冷却，杜绝单帧连点刷居合！
@@ -851,6 +886,10 @@ export function updateSwordsmanRig(rig, dt, {
       startCombatAction(rig, 'plunge_cleave', { onEffect });
     }
 
+    if (c.activeMove || rig.dashTimer > 0 || c.guardHeld) {
+      rig.windstrideHold = 0;
+      rig.windstrideBlend = 0;
+    }
     if (c.activeMove) {
       const move = c.activeMove;
       if (effAttackTrig && move.nextCombo && curProg >= 0.14) {
@@ -994,14 +1033,13 @@ export function updateSwordsmanRig(rig, dt, {
       const dur = rig.dashDuration || 0.16;
       rig.dashTimer = Math.max(0, rig.dashTimer - dt);
       const u = clamp(1 - rig.dashTimer / dur, 0, 1);
-      // 瞬移爆发曲线：起手瞬间高速缩地闪身，落点干脆急刹收势！
-      const burstCurve = u < 0.74
-        ? (1.38 * Math.sin((u / 0.74) * Math.PI * 0.82 + 0.18))
-        : (0.28 * (1 - (u - 0.74) / 0.26));
-      const spd = (rig.isStealthSlide ? 680 : 1120) * burstCurve;
+      // 扎实武侠垫步曲线：蹬地疾步侧闪、落脚稳刹收势（与琴魔「逐影瞬移」彻底区隔！）
+      const burstCurve = u < 0.78
+        ? (1.16 * Math.sin((u / 0.78) * Math.PI * 0.85 + 0.15))
+        : (0.26 * (1 - (u - 0.78) / 0.22));
+      const spd = (rig.isStealthSlide ? 640 : 880) * burstCurve;
       rig.vx = Math.cos(rig.dashAngle) * spd;
       rig.vy = Math.sin(rig.dashAngle) * spd * 0.84;
-      if (u < 0.78 && !rig.isStealthSlide) pushAfterimage(rig, { life: 0.22 });
       const curTrace = rig.blinkTraces[rig.blinkTraces.length - 1];
       if (curTrace && curTrace.active) {
         curTrace.x2 = rig.x;
@@ -1061,15 +1099,25 @@ export function updateSwordsmanRig(rig, dt, {
       if (canSprint) rig.crouching = false;
       const insc = rig.inscriptions || {};
       let speedMult = isAir ? 1.04 : ((terrainPhysics && terrainPhysics.speedMult) || 1.0);
+      const attireSp = rig.attireSpec || getHeroAttireSpec(rig.attireId);
+      if (attireSp && attireSp.noWaterDrag && terrainPhysics && terrainPhysics.inWater) {
+        // 蛟龙鳞甲：涉水全免阻滞，如履平地！
+        speedMult = Math.max(speedMult, 1.08);
+      }
       if (insc.mistClasp) {
         if (terrainPhysics && terrainPhysics.inWater) speedMult = Math.max(speedMult, 1.0);
         if (rig.inStealthCover || (terrainPhysics && terrainPhysics.inDarkZone)) speedMult *= 1.26;
       }
-      // 霜骨绝壁朔风力学（零滑步）：逆风向东行进受显著风阻、顺风向西行进借风微提速，步态与移速严格同步！
+      if ((rig.vineSnareTimer || 0) > 0) {
+        rig.vineSnareTimer = Math.max(0, rig.vineSnareTimer - dt);
+        speedMult *= 0.64;
+      }
+      // 霜骨绝壁 & 动态强风力学（零滑步）：沿真实 2D 风向逆风受阻、顺风借风微提速！
       if (terrainPhysics && terrainPhysics.galeStrength > 0.05) {
         const gs = terrainPhysics.galeStrength;
-        const gDir = terrainPhysics.galeDirX || -1;
-        const align = nx * gDir; // +1 顺风，-1 逆风
+        const gDirX = terrainPhysics.galeDirX ?? -1;
+        const gDirY = terrainPhysics.galeDirY ?? 0;
+        const align = nx * gDirX + ny * gDirY; // +1 顺风，-1 逆风
         const hasGaleMastery = Boolean(rig.skills && rig.skills.galeBlade);
         if (align < -0.15) {
           const headPenalty = hasGaleMastery ? 0.14 : 0.42;
@@ -1078,18 +1126,42 @@ export function updateSwordsmanRig(rig, dt, {
           speedMult *= (1 + 0.16 * gs * Math.min(1, align));
         }
       }
+      // P2 脱战「踏风疾行」：非战斗状态持续疾跑满 1.35s 自动平滑提速至 510 px/s，大幅缩短大地图跑图空窗！
+      if (canSprint && !inCombatNow && !isAir && !rig.crouching) {
+        rig.windstrideHold = (rig.windstrideHold || 0) + dt;
+        const targetWs = rig.windstrideHold >= 1.35 ? 1.0 : 0.0;
+        rig.windstrideBlend = lerp(rig.windstrideBlend || 0, targetWs, Math.min(1, dt * 4.5));
+        if ((rig.windstrideBlend || 0) > 0.55 && Math.floor(rig.animTime * 16) !== rig._lastWsAfterT) {
+          rig._lastWsAfterT = Math.floor(rig.animTime * 16);
+          pushAfterimage(rig, { life: 0.16 });
+        }
+      } else {
+        rig.windstrideHold = 0;
+        rig.windstrideBlend = lerp(rig.windstrideBlend || 0, 0, Math.min(1, dt * 8.0));
+      }
+      const wsBonus = (rig.windstrideBlend || 0) * 162; // 348 -> 510 px/s (+46%)
       const moveFriction = isAir ? 8.5 : ((terrainPhysics && terrainPhysics.accel) || 14);
-      const baseMoveSpd = canSprint ? 348 : (isAir ? 215 : (rig.crouching ? 112 : 185));
+      const baseMoveSpd = canSprint ? (348 + wsBonus) : (isAir ? 215 : (rig.crouching ? 112 : 185));
       const spd = baseMoveSpd * speedMult;
       rig.vx = lerp(rig.vx, nx * spd, Math.min(1, dt * moveFriction));
       rig.vy = lerp(rig.vy, ny * spd * 0.80, Math.min(1, dt * moveFriction));
       rig.animState = isAir ? 'jump' : (canSprint ? 'run' : 'walk');
     } else {
+      rig.windstrideHold = 0;
+      rig.windstrideBlend = lerp(rig.windstrideBlend || 0, 0, Math.min(1, dt * 8.0));
       const isAir = rig.airborne || (rig.z || 0) > groundZ + 2;
       const stopFriction = isAir ? 3.5 : ((terrainPhysics && terrainPhysics.decel) || 14);
       rig.vx = lerp(rig.vx, 0, Math.min(1, dt * stopFriction));
       rig.vy = lerp(rig.vy, 0, Math.min(1, dt * stopFriction));
       rig.animState = isAir ? 'jump' : 'idle';
+    }
+
+    // 显式锁定立回朝向：非疾跑、非瞬移、非出招状态下自动面朝锁定目标，实现商业动作级环步绕打！
+    if (lockedTarget && !c.activeMove && rig.dashTimer <= 0 && rig.animState !== 'run' && isValidLockTarget(lockedTarget, 620)) {
+      const lockAng = Math.atan2(lockedTarget.y - rig.y, lockedTarget.x - rig.x);
+      rig.facing = lockAng;
+      rig.depthFacing = Math.sin(lockAng);
+      if (Math.abs(Math.cos(lockAng)) > 0.14) rig.faceSign = Math.cos(lockAng) >= 0 ? 1 : -1;
     }
 
     // --- 真 Z 轴高度积分（airZ 独立于 terrainZ 积分，统一回写 z = terrainZ * UNIT + airZ） ---
@@ -1203,8 +1275,8 @@ export function updateSwordsmanRig(rig, dt, {
   const gaitU = (ph / (Math.PI * 2));
   const f = rig.faceSign;
 
-  // 步态接地脚步声节拍（下蹲静步彻底消音，直立行走/疾跑严格同步水/冰/石/沙地形材质！）
-  if (!forcedPose && !c.activeMove && !rig.crouching && (rig.animState === 'walk' || rig.animState === 'run') && !rig.airborne && (rig.z || 0) <= groundZ + 2) {
+  // 步态接地脚步声节拍（潜行极轻/漫步轻柔/疾跑利落三档分明，严格同步水/冰/石/沙地形材质！）
+  if (!forcedPose && !c.activeMove && (rig.animState === 'walk' || rig.animState === 'run') && !rig.airborne && (rig.z || 0) <= groundZ + 2) {
     const stepIdx = Math.floor(gaitU * 2);
     if (stepIdx !== rig._lastStepIdx) {
       rig._lastStepIdx = stepIdx;
@@ -1212,9 +1284,12 @@ export function updateSwordsmanRig(rig, dt, {
         type: 'footstep',
         x: rig.x,
         y: rig.y,
-        run: rig.animState === 'run',
+        run: rig.animState === 'run' && !rig.crouching,
+        stealth: Boolean(rig.crouching),
         inWater: Boolean(terrainPhysics && terrainPhysics.inWater),
         onIce: Boolean(terrainPhysics && terrainPhysics.onIce),
+        onBridge: Boolean(terrainPhysics && terrainPhysics.onBridge),
+        deckSurface: terrainPhysics ? (terrainPhysics.deckSurface || null) : null,
       });
     }
   } else {
@@ -1237,17 +1312,18 @@ export function updateSwordsmanRig(rig, dt, {
     const cBlend = rig.crouchStanceBlend || 0;
     const targetLean = rig.animState === 'dash' ? (rig.isStealthSlide ? 0.48 : 0.54)
       : rig.animState === 'jump' ? (rig.vz > 40 ? 0.24 : 0.16)
-      : rig.animState === 'run' ? 0.28
+      : rig.animState === 'run' ? 0.30
       : rig.animState === 'draw_stance' ? 0.25
-      : rig.animState === 'walk' ? (0.08 + cBlend * 0.24 + rig.stealthBlend * 0.08)
-      : (0.025 + cBlend * 0.22 + rig.stealthBlend * 0.08);
-    const galeBrace = (terrainPhysics && terrainPhysics.galeStrength > 0.15 && !(rig.skills && rig.skills.galeBlade))
+      : rig.animState === 'walk' ? (0.035 + cBlend * 0.28)
+      : (0.02 + cBlend * 0.24);
+    const galeBrace = (terrainPhysics && terrainPhysics.galeStrength > 0.28 && !(rig.skills && rig.skills.galeBlade))
       ? terrainPhysics.galeStrength : 0;
     const targetCrouch = rig.animState === 'dash' ? (rig.isStealthSlide ? 21.5 : 13.5)
       : rig.animState === 'jump' ? (rig.vz > 40 ? 6.0 : 3.0)
       : rig.animState === 'draw_stance' ? 15
-      : rig.animState === 'run' ? (3.2 + galeBrace * 3.8)
-      : (cBlend * 17.5 + rig.stealthBlend * 6.5 + galeBrace * 5.2);
+      : rig.animState === 'run' ? (4.8 + galeBrace * 3.5)
+      : rig.animState === 'walk' ? (cBlend * 18.5 + galeBrace * 1.4)
+      : (cBlend * 18.0 + galeBrace * 1.8);
     let targetTwist = 0;
     if (rig.animState === 'run' || rig.animState === 'walk') {
       const gKeys = rig.animState === 'run' ? RUN_GAIT_KEYS : WALK_GAIT_KEYS;
@@ -1298,8 +1374,14 @@ export function updateSwordsmanRig(rig, dt, {
   const idleSway = (!combatPose && rig.animState === 'idle') ? Math.sin(ph * 0.45) * 1.1 : 0;
   const dashLift = rig.animState === 'dash' ? 5.5 : 0;
   const pelvisX = gx + f * (rig.animState === 'dash' ? 10 : rig.animState === 'run' ? 3 : rig.animState === 'draw_stance' ? -3 : combatPose ? combatPose.lean * 12 : 0) * sideFactor + idleSway + walkSwayX;
-  const idleLift = (!combatPose && rig.animState === 'idle') ? 1.4 : 0;
-  const pelvisY = gy - 65 - idleLift - dashLift + rig.crouchBlend - bounce;
+  const cStanceNow = rig.crouchStanceBlend || 0;
+  const idleLift = (!combatPose && rig.animState === 'idle') ? (0.4 * (1 - cStanceNow))
+    : (!combatPose && rig.animState === 'walk') ? (-2.2 * (1 - cStanceNow))
+    : (!combatPose && rig.animState === 'run') ? (-3.2 * (1 - cStanceNow))
+    : 0;
+  // 压缩深蹲塌胯幅度（保留沉重心而不压垮双腿成青蛙折角！）
+  const effHeroCrouch = rig.crouchBlend > 10 ? (10 + (rig.crouchBlend - 10) * 0.48) : rig.crouchBlend;
+  const pelvisY = gy - 65 - idleLift - dashLift + effHeroCrouch - bounce;
 
   const lean = rig.leanAngle * f * sideFactor;
   const depthLeanDrop = verticalBlend * rig.leanAngle * (backBlend > 0.3 ? 11 : 7);
@@ -1368,8 +1450,11 @@ export function updateSwordsmanRig(rig, dt, {
     footNearY = lerp(sideNearY, vertNearY, verticalBlend);
     footFarY  = lerp(sideFarY,  vertFarY,  verticalBlend);
 
-    bootPitchNear = gNearSample.pitch * (1 - verticalBlend);
-    bootPitchFar  = gFarSample.pitch * (1 - verticalBlend);
+    // 脚底贴地支撑期 (lift < 0.7) 自动吸附放平，绝不出现翘脚尖；离地蹬摆期柔和随踝转动
+    const nearGroundFlat = gNearSample.lift < 0.7 ? clamp(gNearSample.pitch, -0.02, 0.24) : gNearSample.pitch;
+    const farGroundFlat  = gFarSample.lift  < 0.7 ? clamp(gFarSample.pitch,  -0.02, 0.24) : gFarSample.pitch;
+    bootPitchNear = nearGroundFlat * (1 - verticalBlend * 0.85);
+    bootPitchFar  = farGroundFlat  * (1 - verticalBlend * 0.85);
     strideBias    = gaitCycleBias;
     legNearLift   = gNearSample.lift;
     legFarLift    = gFarSample.lift;
@@ -1439,14 +1524,39 @@ export function updateSwordsmanRig(rig, dt, {
     footFarY  = lerp(gy - 2.5, gy - vDirSign * (4.2 + cSpread * 0.4), verticalBlend);
   }
 
-  const legNearRaw = solve2BoneIK(hipNear.x, hipNear.y, footNearX, footNearY, 33, 33, -f);
-  const legFarRaw  = solve2BoneIK(hipFar.x,  hipFar.y,  footFarX,  footFarY,  33, 33, -f);
-  // 纵向视角膝盖随提腿产生自然透视前屈（提膝时膝盖微向外前凸出，迈步立体感清晰可辨！）
+  // 真实武者步法 IK 校正：后脚弓步蹬直支撑（抑制后腿反折成夸张「<」），前膝稳落脚掌上方不过伸！
+  const stabilizeMartialLeg = (hip, fx, fy, raw, facingSign) => {
+    const dx = fx - hip.x;
+    const isRearBrace = dx * facingSign < -4;
+    const midX = lerp(hip.x, fx, 0.50);
+    const midY = lerp(hip.y, fy, 0.49);
+    let jx = raw.jx;
+    let jy = raw.jy;
+    if (isRearBrace) {
+      // 后撑腿：柔顺拉直 58%，仅保留自然微屈蹬地发力感，彻底告别双腿平行折成「< <」
+      jx = lerp(jx, midX + facingSign * 3.2, 0.58);
+      jy = lerp(jy, midY, 0.42);
+    } else {
+      // 前踏腿：膝盖最多微探过脚掌前端 6px，保持沉稳武侠弓步轮廓
+      const maxKneeFwd = fx + facingSign * 6.5;
+      if ((jx - maxKneeFwd) * facingSign > 0) {
+        jx = lerp(jx, maxKneeFwd, 0.65);
+      }
+    }
+    return { jx, jy, ex: raw.ex, ey: raw.ey };
+  };
+  const legNearRaw = stabilizeMartialLeg(hipNear, footNearX, footNearY, solve2BoneIK(hipNear.x, hipNear.y, footNearX, footNearY, 32.5, 31.5, -f), f);
+  const legFarRaw  = stabilizeMartialLeg(hipFar,  footFarX,  footFarY,  solve2BoneIK(hipFar.x,  hipFar.y,  footFarX,  footFarY,  32.5, 31.5, -f), f);
+  // 纵向视角膝盖透视：直立漫步时膝盖轻柔舒展，仅疾跑/蹲伏/跳跃时明显前屈发力！
+  const isPoisedWalk = !combatPose && rig.animState === 'walk' && (rig.crouchStanceBlend || 0) < 0.2;
   const kneePopSign = backBlend >= frontBlend ? -1 : 1;
-  const vKneeNearX = lerp(hipNear.x, footNearX, 0.5) - f * (2.4 + legNearLift * 0.16);
-  const vKneeNearY = lerp(hipNear.y, footNearY, 0.47) + kneePopSign * (3.2 + legNearLift * 0.52);
-  const vKneeFarX  = lerp(hipFar.x,  footFarX,  0.5) + f * (2.4 + legFarLift * 0.16);
-  const vKneeFarY  = lerp(hipFar.y,  footFarY,  0.47) + kneePopSign * (3.2 + legFarLift * 0.52);
+  const kneeOutBase = isPoisedWalk ? 1.1 : 2.4;
+  const kneePopBase = isPoisedWalk ? 1.2 : 3.2;
+  const kneeLiftMul = isPoisedWalk ? 0.28 : 0.52;
+  const vKneeNearX = lerp(hipNear.x, footNearX, 0.5) - f * (kneeOutBase + legNearLift * 0.12);
+  const vKneeNearY = lerp(hipNear.y, footNearY, 0.48) + kneePopSign * (kneePopBase + legNearLift * kneeLiftMul);
+  const vKneeFarX  = lerp(hipFar.x,  footFarX,  0.5) + f * (kneeOutBase + legFarLift * 0.12);
+  const vKneeFarY  = lerp(hipFar.y,  footFarY,  0.48) + kneePopSign * (kneePopBase + legFarLift * kneeLiftMul);
   const legNear = {
     jx: lerp(legNearRaw.jx, vKneeNearX, verticalBlend * 0.90),
     jy: lerp(legNearRaw.jy, vKneeNearY, verticalBlend * 0.90),
@@ -1966,25 +2076,54 @@ function drawMartialLeg(ctx, hip, knee, foot, f, {
   const legWScale = lerp(1.0, 0.80, vBlend);
   const legAlpha = (fillLeg === INK.LIGHT || fillLeg === INK.HEAVY) && !silhouetteOnly ? 0.88 : 0.98;
 
-  // 大腿裤管（正/背面收紧修长，告别厚重粗圆柱）
-  drawCalligraphicRibbon(ctx, [hip, knee], {
-    widthFn: (u) => (14.6 + Math.sin(u * Math.PI) * 2.8 - u * 3.6) * legWScale,
-    fillStyle: fillLeg, wobble: 0.24, dryStreaks: silhouetteOnly ? 0 : 1,
-  });
-  // 膝盖圆润衔接节点
+  // 连续一体工笔武裤 + 束胫绑腿（胯 -> 膝 -> 踝一体平滑收束，彻底消除膝盖圆球拼接感！）
+  const thighW = 15.6 * legWScale;
+  const kneeW  = 11.4 * legWScale;
+  const ankleW = 6.8  * legWScale;
+  const segPts = [hip, knee, foot];
+  const halfWs = [thighW * 0.5, kneeW * 0.5, ankleW * 0.5];
+  const leftP = [], rightP = [];
+  for (let i = 0; i < 3; i++) {
+    const p0 = segPts[Math.max(0, i - 1)];
+    const p1 = segPts[Math.min(2, i + 1)];
+    const dx = p1.x - p0.x, dy = p1.y - p0.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const nx = -dy / d, ny = dx / d;
+    leftP.push({ x: segPts[i].x + nx * halfWs[i], y: segPts[i].y + ny * halfWs[i] });
+    rightP.push({ x: segPts[i].x - nx * halfWs[i], y: segPts[i].y - ny * halfWs[i] });
+  }
+  const thighFill = silhouetteOnly ? INK.CHAR : (fillLeg === INK.DARK ? '#2b323a' : '#3a424a');
+  const shinFill  = silhouetteOnly ? INK.CHAR : (fillLeg === INK.DARK ? '#1c2026' : '#262b30');
   ctx.save();
-  ctx.fillStyle = fillLeg;
+  ctx.globalAlpha *= legAlpha;
+  ctx.fillStyle = thighFill;
   ctx.beginPath();
-  ctx.arc(knee.x, knee.y, 5.2 * legWScale, 0, Math.PI * 2);
+  ctx.moveTo(leftP[0].x, leftP[0].y);
+  ctx.quadraticCurveTo(lerp(leftP[0].x, leftP[1].x, 0.52) + f * 1.6 * (1 - vBlend), lerp(leftP[0].y, leftP[1].y, 0.52), leftP[1].x, leftP[1].y);
+  ctx.lineTo(rightP[1].x, rightP[1].y);
+  ctx.quadraticCurveTo(lerp(rightP[1].x, rightP[0].x, 0.48) - f * 1.2 * (1 - vBlend), lerp(rightP[1].y, rightP[0].y, 0.48), rightP[0].x, rightP[0].y);
+  ctx.closePath();
   ctx.fill();
+  if (!silhouetteOnly) {
+    ctx.strokeStyle = '#14171a';
+    ctx.lineWidth = 1.35;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+  ctx.fillStyle = shinFill;
+  ctx.beginPath();
+  ctx.moveTo(leftP[1].x, leftP[1].y);
+  ctx.lineTo(leftP[2].x, leftP[2].y);
+  ctx.lineTo(rightP[2].x, rightP[2].y);
+  ctx.lineTo(rightP[1].x, rightP[1].y);
+  ctx.closePath();
+  ctx.fill();
+  if (!silhouetteOnly) {
+    ctx.strokeStyle = '#14171a';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  }
   ctx.restore();
-
-  // 小腿绑腿
-  drawCalligraphicRibbon(ctx, [knee, foot], {
-    widthFn: (u) => (10.2 - u * 3.8 + Math.sin(u * Math.PI) * 1.2) * legWScale,
-    fillStyle: (fillLeg === INK.HEAVY || fillLeg === INK.LIGHT) && !silhouetteOnly ? '#241e18' : INK.CHAR,
-    alpha: legAlpha, wobble: 0.14,
-  });
   if (!silhouetteOnly) {
     const sx = foot.x - knee.x, sy = foot.y - knee.y;
     const sLen = Math.hypot(sx, sy) || 1;
@@ -2038,45 +2177,129 @@ function drawMartialLeg(ctx, hip, knee, foot, f, {
       ctx.fill();
     }
   } else {
-    ctx.rotate(f * bootPitch);
+    // 贴地平底武侠软靴：平直靴底稳贴地面、圆润微收靴头（落点在靴底齐平线上，彻底根除翘脚尖！）
+    // 踝关节枢轴偏后，后脚蹬地抬跟时自然弯折前掌而非整脚翘尖
+    const liftRatio = clamp(lift / 14, 0, 1);
+    const effPitch = lift < 0.7 ? clamp(bootPitch, 0, 0.22) : clamp(bootPitch, -0.06, 0.48);
+    const pivotX = lift < 0.7 && effPitch > 0.04 ? f * 4.2 : 0;
+    const pivotY = lift < 0.7 && effPitch > 0.04 ? 2.4 : 0;
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(f * effPitch);
+    ctx.translate(-pivotX, -pivotY);
     ctx.beginPath();
-    ctx.moveTo(-f * 5.2, -3.2);
-    ctx.lineTo(f * 3.8, -3.8);
-    ctx.quadraticCurveTo(f * 12.2, -1.4, f * 14.8, -1.6);
-    ctx.quadraticCurveTo(f * 12.8, 3.0, f * 3.8, 3.0);
-    ctx.lineTo(-f * 5.2, 2.6);
+    ctx.moveTo(-f * 4.8, -2.6);                             // 脚踝后沿
+    ctx.lineTo(f * 2.6, -2.8);                              // 脚踝前折
+    ctx.quadraticCurveTo(f * 8.2, -1.2, f * 11.4, 1.0);     // 脚背顺滑下收至鞋头（绝不上翘！）
+    ctx.quadraticCurveTo(f * 12.2, 2.8, f * 9.8, 2.9);      // 圆润贴地前掌
+    ctx.lineTo(-f * 3.6, 2.9);                              // 平直稳实靴底
+    ctx.quadraticCurveTo(-f * 5.4, 2.7, -f * 4.8, -2.6);    // 扎实靴跟
     ctx.closePath();
     ctx.fill();
+    // 离地摆腿时补一笔极淡鞋底灰沿，增强双足前后迈步的动态辨识度
+    if (!silhouetteOnly && liftRatio > 0.18) {
+      ctx.strokeStyle = `rgba(216, 202, 174, ${(0.18 + liftRatio * 0.20).toFixed(2)})`;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(-f * 3.4, 2.6);
+      ctx.lineTo(f * 9.2, 2.6);
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
 
 function drawMartialArm(ctx, shoulder, elbow, hand, f, { fillSleeve, fillBracer, silhouetteOnly, verticalBlend = 0 }) {
-  const armW = lerp(1.0, 0.72, verticalBlend);
-  const sleeveMid = { x: (shoulder.x + elbow.x) * 0.5, y: (shoulder.y + elbow.y) * 0.5 + 3.0 * (1 - verticalBlend * 0.5) };
-  drawCalligraphicRibbon(ctx, [shoulder, sleeveMid, elbow], {
-    widthFn: (u) => (13.0 + Math.sin(u * Math.PI) * (5.2 * (1 - verticalBlend * 0.45)) - u * 1.6) * armW,
-    fillStyle: fillSleeve, wobble: 0.28, dryStreaks: silhouetteOnly ? 0 : 1,
-  });
+  // 主角工笔侠客武袖 + 束腕护臂（连续一体多边形 + 垂坠袖腹 + 焦墨衣纹描线，零手肘圆球拼接！）
+  const armW = lerp(1.0, 0.76, verticalBlend);
+  const isNear = (fillSleeve === INK.DARK || fillSleeve === INK.CHAR);
+  const dx = elbow.x - shoulder.x;
+  const dy = elbow.y - shoulder.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const nx = -dy / d, ny = dx / d;
+  const topW = 7.4 * armW;
+  const cuffW = 9.8 * armW;
+  const sideBias = 1 - verticalBlend * 0.65;
+  const bellyX = lerp(shoulder.x, elbow.x, 0.54) - f * 2.2 * sideBias;
+  const bellyY = lerp(shoulder.y, elbow.y, 0.54) + 8.4 * sideBias;
+  const cuffAnchorX = lerp(elbow.x, hand.x, 0.34);
+  const cuffAnchorY = lerp(elbow.y, hand.y, 0.34);
+  const cuffTop = { x: cuffAnchorX + nx * cuffW * 0.48, y: cuffAnchorY + ny * cuffW * 0.48 };
+  const cuffBot = { x: cuffAnchorX - nx * cuffW * 0.52, y: cuffAnchorY - ny * cuffW * 0.52 + 3.4 * sideBias };
+
   ctx.save();
-  ctx.fillStyle = fillSleeve;
+  if (silhouetteOnly) {
+    ctx.fillStyle = INK.CHAR;
+  } else {
+    const sg = ctx.createLinearGradient(shoulder.x, shoulder.y - 5, bellyX, bellyY + 6);
+    sg.addColorStop(0, isNear ? '#343d48' : '#46505c');
+    sg.addColorStop(0.65, isNear ? '#232931' : '#323942');
+    sg.addColorStop(1, '#161a1f');
+    ctx.fillStyle = sg;
+  }
   ctx.beginPath();
-  ctx.arc(elbow.x, elbow.y, 4.5 * armW, 0, Math.PI * 2);
+  ctx.moveTo(shoulder.x + nx * topW, shoulder.y + ny * topW);
+  ctx.quadraticCurveTo(elbow.x + nx * (topW * 0.86), elbow.y + ny * (topW * 0.86), cuffTop.x, cuffTop.y);
+  ctx.lineTo(cuffBot.x, cuffBot.y);
+  ctx.quadraticCurveTo(bellyX, bellyY, shoulder.x - nx * topW, shoulder.y - ny * topW);
+  ctx.closePath();
   ctx.fill();
-  ctx.restore();
-  drawCalligraphicRibbon(ctx, [elbow, hand], {
-    widthFn: (u) => (9.4 - u * 3.2) * lerp(1.0, 0.84, verticalBlend),
-    fillStyle: silhouetteOnly ? INK.CHAR : fillBracer, wobble: 0.18,
-  });
-  ctx.save();
-  ctx.fillStyle = INK.CHAR;
+  if (!silhouetteOnly) {
+    ctx.strokeStyle = '#121518';
+    ctx.lineWidth = 1.45;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(222, 214, 196, 0.42)';
+    ctx.lineWidth = 1.8 * armW;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cuffTop.x, cuffTop.y);
+    ctx.lineTo(cuffBot.x, cuffBot.y);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(204, 216, 228, 0.16)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(shoulder.x, shoulder.y + 1.5);
+    ctx.quadraticCurveTo(lerp(bellyX, elbow.x, 0.5), bellyY - 2.0, cuffAnchorX, cuffAnchorY);
+    ctx.stroke();
+  }
+
+  const fx = hand.x - cuffAnchorX, fy = hand.y - cuffAnchorY;
+  const fd = Math.hypot(fx, fy) || 1;
+  const fnx = -fy / fd, fny = fx / fd;
+  const bw0 = 4.4 * armW;
+  const bw1 = 3.0 * armW;
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isNear ? '#1a1d22' : '#262b32');
   ctx.beginPath();
-  ctx.ellipse(hand.x + f * 1.2 * (1 - verticalBlend), hand.y + 0.5, 4.0, 3.4, 0, 0, Math.PI * 2);
+  ctx.moveTo(cuffAnchorX + fnx * bw0, cuffAnchorY + fny * bw0);
+  ctx.lineTo(hand.x + fnx * bw1, hand.y + fny * bw1);
+  ctx.lineTo(hand.x - fnx * bw1, hand.y - fny * bw1);
+  ctx.lineTo(cuffAnchorX - fnx * bw0, cuffAnchorY - fny * bw0);
+  ctx.closePath();
   ctx.fill();
+  if (!silhouetteOnly) {
+    ctx.strokeStyle = '#111417';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    const bx = lerp(cuffAnchorX, hand.x, 0.55), by = lerp(cuffAnchorY, hand.y, 0.55);
+    ctx.strokeStyle = 'rgba(202, 168, 118, 0.42)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(bx + fnx * 3.4 * armW, by + fny * 3.4 * armW);
+    ctx.lineTo(bx - fnx * 3.4 * armW, by - fny * 3.4 * armW);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#dfd0ba';
+  ctx.strokeStyle = '#14171a';
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.ellipse(hand.x + f * 1.2 * (1 - verticalBlend), hand.y + 0.4, 3.8, 3.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (!silhouetteOnly) ctx.stroke();
   ctx.restore();
 }
 
-function drawMartialTorso(ctx, j, f, silhouetteOnly, hitFlash = 0) {
+function drawMartialTorso(ctx, j, f, silhouetteOnly, hitFlash = 0, attirePal = null) {
   const backBlend = j.backBlend || 0;
   const frontBlend = j.frontBlend || 0;
   const vBlend = j.verticalBlend || 0;
@@ -2090,15 +2313,31 @@ function drawMartialTorso(ctx, j, f, silhouetteOnly, hitFlash = 0) {
   const hL  = { x: j.pelvis.x + f * hipW, y: j.pelvis.y + 5 };
   const hR  = { x: j.pelvis.x - f * hipW, y: j.pelvis.y + 5 };
 
-  drawInkSilhouetteSheet(ctx, [shL, wL, hL], [shR, wR, hR], {
-    fillTop: hitFlash > 0 && !silhouetteOnly ? '#7d3428' : (backBlend > 0.5 ? '#1e1b18' : INK.DARK),
-    fillBot: INK.CHAR,
-    rimLight: backBlend < 0.5,
-    folds: backBlend > 0.5
-      ? [{ bias: 0.50, dark: true }]
-      : [{ bias: 0.35, dark: false }, { bias: 0.68, dark: true }],
-    silhouetteOnly,
-  });
+  const coatG = ctx.createLinearGradient(0, shL.y, 0, hL.y);
+  if (silhouetteOnly) {
+    coatG.addColorStop(0, INK.CHAR); coatG.addColorStop(1, INK.CHAR);
+  } else if (hitFlash > 0) {
+    coatG.addColorStop(0, '#8e3628'); coatG.addColorStop(1, '#3a1a16');
+  } else {
+    const p = attirePal || getHeroAttireSpec().palette;
+    coatG.addColorStop(0, backBlend > 0.5 ? p.torsoTopBack : p.torsoTop);
+    coatG.addColorStop(0.60, p.torsoMid);
+    coatG.addColorStop(1, p.torsoBot);
+  }
+  ctx.save();
+  ctx.fillStyle = coatG;
+  ctx.strokeStyle = '#111417';
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(shL.x, shL.y);
+  ctx.quadraticCurveTo(wL.x, wL.y, hL.x, hL.y);
+  ctx.lineTo(hR.x, hR.y);
+  ctx.quadraticCurveTo(wR.x, wR.y, shR.x, shR.y);
+  ctx.closePath();
+  ctx.fill();
+  if (!silhouetteOnly) ctx.stroke();
+  ctx.restore();
 
   ctx.save();
   ctx.fillStyle = INK.CHAR;
@@ -2111,6 +2350,45 @@ function drawMartialTorso(ctx, j, f, silhouetteOnly, hitFlash = 0) {
   ctx.fill();
 
   if (!silhouetteOnly) {
+    const p = attirePal || getHeroAttireSpec().palette;
+    const lapelCol = p.lapel || INK.PAPER;
+    if (p.chestStyle === 'frost_jade' && backBlend <= 0.45) {
+      // 冰晶霜甲：胸前冷青玉菱鳞甲叶 + 素银胸扣（工笔线条清晰锐利）
+      ctx.save();
+      ctx.strokeStyle = 'rgba(22, 42, 52, 0.72)';
+      ctx.fillStyle = 'rgba(222, 244, 250, 0.84)';
+      ctx.lineWidth = 1.1;
+      const cx = j.chest.x + f * (frontBlend > 0.45 ? 0 : 2.5);
+      const cy = j.chest.y + 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 6.5);
+      ctx.lineTo(cx + 6.2, cy);
+      ctx.lineTo(cx, cy + 7.5);
+      ctx.lineTo(cx - 6.2, cy);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(126, 224, 246, 0.82)';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(cx - 8.5, cy + 5); ctx.lineTo(cx, cy + 10.5); ctx.lineTo(cx + 8.5, cy + 5);
+      ctx.stroke();
+      ctx.restore();
+    } else if (p.chestStyle === 'dragon_scale' && backBlend <= 0.45) {
+      // 蛟龙鳞甲：胸腹叠绘三道玄青水墨龙鳞弧纹 + 青碧玉边
+      ctx.save();
+      ctx.strokeStyle = 'rgba(91, 210, 186, 0.76)';
+      ctx.lineWidth = 1.15;
+      const cx = j.chest.x + f * (frontBlend > 0.45 ? 0 : 2.0);
+      for (let row = 0; row < 3; row++) {
+        const ry = j.chest.y + 2 + row * 5.2;
+        for (let col = -1; col <= 1; col++) {
+          ctx.beginPath();
+          ctx.arc(cx + col * 5.2, ry, 2.8, 0.15, Math.PI - 0.15);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
     if (backBlend > 0.45) {
       // 背面视角：暗墨脊缝与后领缘（绝对不露胸前白色斜襟！）
       ctx.strokeStyle = 'rgba(232, 222, 200, 0.16)';
@@ -2125,17 +2403,17 @@ function drawMartialTorso(ctx, j, f, silhouetteOnly, hitFlash = 0) {
         { x: j.neck.x - 5.5, y: j.neck.y - 2 },
         { x: j.chest.x + 1.0, y: j.chest.y + 10 },
         { x: j.waist.x + 3.5, y: j.waist.y + 2 },
-      ], { wStart: 2.0, wMid: 3.0, wEnd: 0.8, fillStyle: INK.PAPER, alpha: 0.78, wobble: 0.08 });
+      ], { wStart: 2.0, wMid: 3.0, wEnd: 0.8, fillStyle: lapelCol, alpha: 0.78, wobble: 0.08 });
       drawCalligraphicRibbon(ctx, [
         { x: j.neck.x + 5.5, y: j.neck.y - 2 },
         { x: j.chest.x + 0.5, y: j.chest.y + 8 },
-      ], { wStart: 1.8, wMid: 2.2, wEnd: 0.7, fillStyle: INK.PAPER, alpha: 0.62, wobble: 0.08 });
+      ], { wStart: 1.8, wMid: 2.2, wEnd: 0.7, fillStyle: lapelCol, alpha: 0.62, wobble: 0.08 });
     } else {
       drawCalligraphicRibbon(ctx, [
         { x: j.neck.x + f * 5.5, y: j.neck.y - 3 },
         { x: j.chest.x + f * 4.5, y: j.chest.y + 9 },
         { x: j.waist.x - f * 2.5, y: j.waist.y + 2 },
-      ], { wStart: 2.2, wMid: 3.4, wEnd: 0.8, fillStyle: INK.PAPER, alpha: 0.78, wobble: 0.1 });
+      ], { wStart: 2.2, wMid: 3.4, wEnd: 0.8, fillStyle: lapelCol, alpha: 0.78, wobble: 0.1 });
     }
   }
   ctx.restore();
@@ -2177,9 +2455,10 @@ function drawSplitSkirt(ctx, rig, f, isFront, silhouetteOnly) {
     backEdge.push({ x: chain[i].x - nx * wBack,  y: chain[i].y - ny * wBack });
   }
 
+  const ap = (rig.attireSpec || getHeroAttireSpec(rig.attireId)).palette;
   drawInkSilhouetteSheet(ctx, frontEdge, backEdge, {
-    fillTop: isFront ? INK.DARK : INK.HEAVY,
-    fillBot: isFront ? INK.HEAVY : INK.LIGHT,
+    fillTop: isFront ? ap.skirtFrontTop : ap.skirtRearTop,
+    fillBot: isFront ? ap.skirtFrontBot : ap.skirtRearBot,
     alpha: silhouetteOnly ? 1 : (isFront ? 0.96 : 0.90),
     rimLight: isFront,
     folds: isFront ? [{ bias: 0.36, dark: false }] : [{ bias: 0.50, dark: true }],
@@ -2337,9 +2616,10 @@ function drawBambooHatAndHead(ctx, j, rig, silhouetteOnly) {
     if (silhouetteOnly) {
       domeGrad.addColorStop(0, INK.CHAR); domeGrad.addColorStop(1, INK.CHAR);
     } else {
-      domeGrad.addColorStop(0, '#6f583f');
-      domeGrad.addColorStop(0.45, '#3b2c1f');
-      domeGrad.addColorStop(0.82, '#1f1711');
+      const hp = (rig.attireSpec || getHeroAttireSpec(rig.attireId)).palette;
+      domeGrad.addColorStop(0, hp.hatTop);
+      domeGrad.addColorStop(0.45, hp.hatMid);
+      domeGrad.addColorStop(0.82, hp.hatBot);
       domeGrad.addColorStop(1, '#110d0a');
     }
     ctx.fillStyle = domeGrad;
@@ -2383,8 +2663,15 @@ function drawBambooHatAndHead(ctx, j, rig, silhouetteOnly) {
       ctx.ellipse(0, brimCy, hatRx - 1.5, brimRy - 1.5, 0, Math.PI * 0.95, Math.PI * 1.58);
       ctx.stroke();
 
-      // 笠顶朱砂宝珠（位于圆顶偏中处，一眼读出“正背对着镜头”）
-      ctx.fillStyle = INK.CINNABAR;
+      const hp2 = (rig.attireSpec || getHeroAttireSpec(rig.attireId)).palette;
+      if (hp2.hatRimTint) {
+        ctx.strokeStyle = hp2.hatRimTint;
+        ctx.lineWidth = 1.65;
+        ctx.beginPath();
+        ctx.ellipse(0, brimCy, hatRx - 0.8, brimRy - 0.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = hp2.hatBead || INK.CINNABAR;
       ctx.beginPath();
       ctx.ellipse(0, apexY - 3.2, 3.8, 3.0, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2400,8 +2687,9 @@ function drawBambooHatAndHead(ctx, j, rig, silhouetteOnly) {
     if (silhouetteOnly) {
       hatGrad.addColorStop(0, INK.CHAR); hatGrad.addColorStop(1, INK.CHAR);
     } else {
-      hatGrad.addColorStop(0, '#6e573e'); hatGrad.addColorStop(0.42, '#3d2e20');
-      hatGrad.addColorStop(0.78, '#201812'); hatGrad.addColorStop(1, '#120e0b');
+      const hpF = (rig.attireSpec || getHeroAttireSpec(rig.attireId)).palette;
+      hatGrad.addColorStop(0, hpF.hatTop); hatGrad.addColorStop(0.42, hpF.hatMid);
+      hatGrad.addColorStop(0.78, hpF.hatBot); hatGrad.addColorStop(1, '#120e0b');
     }
     ctx.fillStyle = hatGrad;
     ctx.beginPath();
@@ -2425,7 +2713,16 @@ function drawBambooHatAndHead(ctx, j, rig, silhouetteOnly) {
       ctx.strokeStyle = 'rgba(246, 236, 212, 0.36)';
       ctx.lineWidth = 1.25;
       ctx.beginPath(); ctx.moveTo(-hatRx + 0.5, brimCy + 0.2); ctx.quadraticCurveTo(-13, lerp(brimCy, apexY, 0.42), -1, apexY + 0.5); ctx.stroke();
-      ctx.fillStyle = INK.CINNABAR;
+      const hpF2 = (rig.attireSpec || getHeroAttireSpec(rig.attireId)).palette;
+      if (hpF2.hatRimTint) {
+        ctx.strokeStyle = hpF2.hatRimTint;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(-hatRx + 1.0, brimCy + 0.5);
+        ctx.quadraticCurveTo(0, brimCy + lerp(7.1, 11.6, frontBlend), hatRx - 1.0, brimCy + 0.5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = hpF2.hatBead || INK.CINNABAR;
       ctx.beginPath(); ctx.ellipse(0, apexY - 0.2, 3.5, 2.7, 0, 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -2529,7 +2826,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     ctx.translate(-rig.x, -feetY);
   }
   if (rig.animState === 'dead') {
-    if (groundLift > 0.1) ctx.translate(0, -groundLift);
+    if (Math.abs(groundLift) > 0.1) ctx.translate(0, -groundLift);
     if (!silhouetteOnly) {
       drawCastInkShadow(ctx, rig.x, rig.y, { height: 22, radiusX: 46, radiusY: 12, timeId, shape: 'low', alphaScale: 0.85 });
     }
@@ -2546,7 +2843,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     const shScale = clamp(1 - airHeight / 195, 0.48, 1.0);
     const shAlpha = clamp(1 - airHeight / 175, 0.30, 1.0);
     ctx.save();
-    if (groundLift > 0.1) ctx.translate(0, -groundLift);
+    if (Math.abs(groundLift) > 0.1) ctx.translate(0, -groundLift);
     drawCastInkShadow(ctx, midX, rig.y + 1, {
       height: 92 * shScale,
       radiusX: (24 + span * 0.28) * shScale,
@@ -2555,7 +2852,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       shape: 'human',
       alphaScale: shAlpha,
     });
-    if (rig.stealthBlend > 0.05 && airHeight < 12) {
+    if (rig.stealthBlend > 0.05 && airHeight < 12 && Number.isFinite(rig.x) && Number.isFinite(rig.y)) {
       const sg = ctx.createRadialGradient(rig.x, rig.y - 24, 6, rig.x, rig.y - 24, 58);
       sg.addColorStop(0, `rgba(18, 16, 14, ${(rig.stealthBlend * 0.34).toFixed(3)})`);
       sg.addColorStop(1, 'rgba(18, 16, 14, 0)');
@@ -2573,7 +2870,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       const r = clamp(af.life / af.maxLife, 0, 1);
       const afLift = af.z ?? elevLift;
       ctx.save();
-      if (afLift > 0.1) ctx.translate(0, -afLift);
+      if (Math.abs(afLift) > 0.1) ctx.translate(0, -afLift);
       ctx.globalAlpha = r * (af.isDeparture ? 0.42 : 0.24);
       drawInkSilhouetteSheet(ctx, af.cloakTop, af.cloakBot, {
         fillTop: af.isDeparture ? INK.DARK : INK.LIGHT,
@@ -2593,7 +2890,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   }
 
   // 角色本体与刀光随真 Z 轴腾空抬升
-  if (elevLift > 0.1) ctx.translate(0, -elevLift);
+  if (Math.abs(elevLift) > 0.1) ctx.translate(0, -elevLift);
 
   // 0. 居合穿身朱砂长痕（横贯残影）
   for (const bm of rig.iaidoBeams) {
@@ -2676,6 +2973,21 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     const focusX = j.weapon.gripPos ? j.weapon.gripPos.x : j.chest.x;
     const focusY = j.weapon.gripPos ? j.weapon.gripPos.y : j.chest.y;
     drawGatherQiWisps(ctx, focusX, focusY, ratio, ready, performance.now() * 0.001, silhouetteOnly);
+    if (inDrawGather && ready && !silhouetteOnly) {
+      const pulse = 0.78 + 0.22 * Math.sin(performance.now() * 0.028);
+      const starR = 16 * pulse;
+      ctx.save();
+      ctx.translate(focusX, focusY);
+      ctx.strokeStyle = 'rgba(255, 240, 168, 0.96)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-starR, 0); ctx.lineTo(starR, 0);
+      ctx.moveTo(0, -starR * 0.85); ctx.lineTo(0, starR * 0.85);
+      ctx.stroke();
+      ctx.fillStyle = '#fff9df';
+      ctx.beginPath(); ctx.arc(0, 0, 3.6 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
   }
 
   const backBlend = j.backBlend || 0;
@@ -2704,23 +3016,64 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     frontBlend,
     lift: j.legNearLift || 0,
   };
+  const attireSpec = rig.attireSpec || getHeroAttireSpec(rig.attireId);
+  const ap = attireSpec.palette;
   const beltW = lerp(11.2, 11.4, vBlend);
   const drawBeltAndSash = () => {
     drawCalligraphicRibbon(ctx, [
       { x: j.pelvis.x - f * beltW, y: j.pelvis.y - 3.2 },
       { x: j.pelvis.x,             y: j.pelvis.y - 1.5 },
       { x: j.pelvis.x + f * beltW, y: j.pelvis.y - 3.2 },
-    ], { wStart: 7.5, wMid: 9.2, wEnd: 7.4, fillStyle: INK.CHAR, wobble: 0.15 });
+    ], { wStart: 7.5, wMid: 9.2, wEnd: 7.4, fillStyle: silhouetteOnly ? INK.CHAR : ap.belt, wobble: 0.15 });
     if (!silhouetteOnly) {
       drawCalligraphicRibbon(ctx, [
         { x: j.pelvis.x - f * (beltW - 0.8), y: j.pelvis.y - 1.4 },
         { x: j.pelvis.x,                     y: j.pelvis.y + 0.5 },
         { x: j.pelvis.x + f * (beltW - 0.8), y: j.pelvis.y - 1.8 },
-      ], { wStart: 2.8, wMid: 3.6, wEnd: 2.4, fillStyle: INK.CINNABAR, wobble: 0.1 });
+      ], { wStart: 2.8, wMid: 3.6, wEnd: 2.4, fillStyle: ap.sash, wobble: 0.1 });
       drawCalligraphicRibbon(ctx, rig.sash.nodes, {
-        wStart: 3.8, wMid: 3.2, wEnd: 0.7, fillStyle: INK.CINNABAR, wobble: 0.15, dryStreaks: 1,
+        wStart: 3.8, wMid: 3.2, wEnd: 0.7, fillStyle: ap.sash, wobble: 0.15, dryStreaks: 1,
       });
     }
+  };
+  const drawAttireShoulderPlates = () => {
+    if (silhouetteOnly || ap.shoulderStyle === 'none') return;
+    const isFrost = ap.shoulderStyle === 'frost_jade';
+    const isDragon = ap.shoulderStyle === 'dragon_scale';
+    if (!isFrost && !isDragon) return;
+    ctx.save();
+    for (const [sh, sign] of [[j.shFar, 1], [j.shNear, -1]]) {
+      ctx.save();
+      ctx.translate(sh.x, sh.y - 1);
+      ctx.rotate(f * sign * 0.22);
+      if (isFrost) {
+        ctx.fillStyle = '#cbe4ee';
+        ctx.strokeStyle = '#1b2e38';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.moveTo(-9, -2);
+        ctx.quadraticCurveTo(0, -6.5, 9.5, -1);
+        ctx.lineTo(7.5, 5.2);
+        ctx.quadraticCurveTo(0, 7.2, -7.5, 4.5);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#eefaff';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath(); ctx.moveTo(-6, -1); ctx.quadraticCurveTo(0, -3.5, 6.5, 0); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#1a4246';
+        ctx.strokeStyle = '#0e1f22';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 9.2, 5.4, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#5bd2ba';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath(); ctx.arc(0, 0.5, 6.2, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
   };
   const bv = rig.buildVisuals || {};
   const frostActive = Boolean((rig.frostBladeTimer || 0) > 0 || (rig.skills && rig.skills.galeBlade && rig.combat.charging));
@@ -2742,8 +3095,8 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   };
   const drawCloakUnifiedSheet = (isBack = false) => {
     drawInkSilhouetteSheet(ctx, rig.cloakTop.nodes, rig.cloakBot.nodes, {
-      fillTop: bodySil ? '#110f0d' : (isBack ? INK.DARK : INK.HEAVY),
-      fillBot: bodySil ? '#110f0d' : (isBack ? INK.HEAVY : INK.LIGHT),
+      fillTop: bodySil ? '#110f0d' : (isBack ? ap.cloakFrontTop : ap.cloakBackTop),
+      fillBot: bodySil ? '#110f0d' : (isBack ? ap.cloakFrontBot : ap.cloakBackBot),
       alpha: bodySil ? 1 : (isBack ? 0.97 : 0.94),
       rimLight: isBack && !bodySil,
       folds: isBack
@@ -2755,33 +3108,25 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   };
   const drawCloakBackSheet = () => {
     drawInkSilhouetteSheet(ctx, rig.cloakTop.nodes, rig.cloakMid.nodes, {
-      fillTop: bodySil ? '#110f0d' : INK.HEAVY, fillBot: bodySil ? '#110f0d' : INK.LIGHT, alpha: bodySil ? 1 : 0.94,
+      fillTop: bodySil ? '#110f0d' : ap.cloakBackTop, fillBot: bodySil ? '#110f0d' : ap.cloakBackBot, alpha: bodySil ? 1 : 0.94,
       rimLight: false, folds: [{ bias: 0.45, dark: true }], hemNotch: true, silhouetteOnly: bodySil,
     });
   };
   const drawCloakFrontSheet = () => {
     drawInkSilhouetteSheet(ctx, rig.cloakMid.nodes, rig.cloakBot.nodes, {
-      fillTop: bodySil ? '#110f0d' : INK.DARK, fillBot: bodySil ? '#110f0d' : INK.HEAVY, alpha: bodySil ? 1 : 0.97,
+      fillTop: bodySil ? '#110f0d' : ap.cloakFrontTop, fillBot: bodySil ? '#110f0d' : ap.cloakFrontBot, alpha: bodySil ? 1 : 0.97,
       rimLight: !bodySil, folds: [{ bias: 0.32, dark: false }, { bias: 0.66, dark: true }], hemNotch: true, silhouetteOnly: bodySil,
     });
   };
   const drawScarfRibbon = () => {
     drawCalligraphicRibbon(ctx, rig.scarf.nodes, {
-      wStart: 6.4, wMid: 4.8, wEnd: 0.9, fillStyle: silhouetteOnly ? INK.CHAR : INK.HEAVY,
+      wStart: 6.4, wMid: 4.8, wEnd: 0.9, fillStyle: silhouetteOnly ? INK.CHAR : ap.scarf,
       wobble: 0.22, dryStreaks: silhouetteOnly ? 0 : 1,
     });
   };
 
-  // 轻功瞬移核心段（u∈[0.06, 0.72]）身形化作半透淡墨虚影，落点瞬间凝实！
-  let blinkBodyAlpha = 1.0;
-  if (rig.animState === 'dash' && rig.dashTimer > 0 && !silhouetteOnly) {
-    const dur = rig.dashDuration || 0.16;
-    const u = clamp(1 - rig.dashTimer / dur, 0, 1);
-    if (u < 0.74) {
-      const mistPeak = Math.sin((u / 0.74) * Math.PI);
-      blinkBodyAlpha = lerp(1.0, 0.26, mistPeak);
-    }
-  }
+  // 基础 Space 垫步保持实体武侠身形（不半透虚化），将化墨消散彻底留给琴魔传承「逐影瞬移」！
+  const blinkBodyAlpha = 1.0;
   const concealed = Boolean(rig.crouching && (rig.inStealthCover || rig.inCoverShadow));
   if (!silhouetteOnly && (rig.crouchStanceBlend || 0) > 0.25) {
     // 脚下极克制的静步水墨敛息细环（隐匿于苇丛/墙影时转作淡青墨晕，一眼读出潜行状态）
@@ -2800,20 +3145,16 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   const concealAlpha = (!bodySil && concealed) ? 0.74 : 1.0;
   ctx.save();
   ctx.globalAlpha *= blinkBodyAlpha * concealAlpha;
-  if (isInkDomain && !silhouetteOnly) {
-    // Style E 领域：纯黑剪影 + 素白外轮廓描边，贴身拼刀绝不糊成一团黑！
-    ctx.shadowColor = '#f5f1e6';
-    ctx.shadowBlur = 4.5;
-  }
+  // 玄墨剑境保持主角工笔玄青劲装、白领与朱砂腰带的锐利层次（取消模糊白边光晕！）
 
   if (backBlend > 0.5) {
     // === 背面层级反转（朝上走）：刀与双臂压在身后，后背、后衣摆、大氅与俯视圆斗笠层层覆于最前！ ===
     drawBladeAndTassel();
     drawMartialArm(ctx, j.shFar, j.elbowFar, j.handFar, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : INK.HEAVY, fillBracer: INK.DARK, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveFar, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerFar, silhouetteOnly, verticalBlend: vBlend,
     });
     drawMartialArm(ctx, j.shNear, j.elbowNear, j.handNear, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : INK.DARK, fillBracer: INK.CHAR, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveNear, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerNear, silhouetteOnly, verticalBlend: vBlend,
     });
     // 双腿按脚底 Y 从远到近排层（抬起迈前的脚在后、踩地蹬后的脚在前）
     if (j.footFar.y <= j.footNear.y) {
@@ -2823,12 +3164,12 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       drawMartialLeg(ctx, j.hipNear, j.kneeNear, j.footNear, f, legOptsNear);
       drawMartialLeg(ctx, j.hipFar, j.kneeFar, j.footFar, f, legOptsFar);
     }
-    drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash);
+    drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash, ap);
     drawSplitSkirt(ctx, rig, f, false, silhouetteOnly);
     drawScabbard(ctx, j.weapon, silhouetteOnly, bv.scabbardTrim);
     drawBeltAndSash();
-    // 整片连续水墨大氅覆盖背肩，瞬间立住武侠背影！
     drawCloakUnifiedSheet(true);
+    drawAttireShoulderPlates();
     drawScarfRibbon();
     drawBambooHatAndHead(ctx, j, rig, silhouetteOnly);
   } else if (frontBlend > 0.5) {
@@ -2844,16 +3185,17 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       drawMartialLeg(ctx, j.hipNear, j.kneeNear, j.footNear, f, legOptsNear);
       drawMartialLeg(ctx, j.hipFar, j.kneeFar, j.footFar, f, legOptsFar);
     }
-    drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash);
+    drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash, ap);
     drawSplitSkirt(ctx, rig, f, true, silhouetteOnly);
     drawBeltAndSash();
     drawMartialArm(ctx, j.shFar, j.elbowFar, j.handFar, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : INK.HEAVY, fillBracer: INK.DARK, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveFar, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerFar, silhouetteOnly, verticalBlend: vBlend,
     });
     drawBladeAndTassel();
     drawMartialArm(ctx, j.shNear, j.elbowNear, j.handNear, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : INK.DARK, fillBracer: INK.CHAR, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveNear, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerNear, silhouetteOnly, verticalBlend: vBlend,
     });
+    drawAttireShoulderPlates();
     drawBambooHatAndHead(ctx, j, rig, silhouetteOnly);
   } else {
     // === 经典 3/4 侧身层级 ===
@@ -2862,9 +3204,9 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     drawMartialLeg(ctx, j.hipFar, j.kneeFar, j.footFar, f, legOptsFar);
     drawScabbard(ctx, j.weapon, silhouetteOnly, bv.scabbardTrim);
     drawMartialArm(ctx, j.shFar, j.elbowFar, j.handFar, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : INK.HEAVY, fillBracer: INK.DARK, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveFar, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerFar, silhouetteOnly, verticalBlend: vBlend,
     });
-    drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash);
+    drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash, ap);
     drawMartialLeg(ctx, j.hipNear, j.kneeNear, j.footNear, f, legOptsNear);
     drawSplitSkirt(ctx, rig, f, true, silhouetteOnly);
     drawBeltAndSash();
@@ -2872,11 +3214,36 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     drawScarfRibbon();
     drawBladeAndTassel();
     drawMartialArm(ctx, j.shNear, j.elbowNear, j.handNear, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : INK.DARK, fillBracer: INK.CHAR, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveNear, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerNear, silhouetteOnly, verticalBlend: vBlend,
     });
+    drawAttireShoulderPlates();
     drawBambooHatAndHead(ctx, j, rig, silhouetteOnly);
   }
   ctx.restore();
+
+  // 15.2 地域宝衣极克制周身自然气韵（冰晶霜甲淡寒微尘 / 蛟龙鳞甲涉水青碧水波）
+  if (!silhouetteOnly && !isInkDomain && ap.auraStyle !== 'none') {
+    const tA = performance.now() * 0.0022;
+    ctx.save();
+    if (ap.auraStyle === 'frost_mist') {
+      for (let k = 0; k < 4; k++) {
+        const ph = (tA * 0.45 + k * 0.27) % 1;
+        const env = Math.sin(ph * Math.PI);
+        const fx = j.chest.x + Math.sin(tA * 2.2 + k * 2.1) * 18 - f * ph * 10;
+        const fy = j.pelvis.y + 4 - ph * 46;
+        ctx.fillStyle = `rgba(214, 246, 255, ${(env * 0.56).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(fx, fy, 1.7 + (k % 2) * 0.8, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (ap.auraStyle === 'water_ripple' && rig.inWater) {
+      const rp = (tA * 0.85) % 1;
+      ctx.strokeStyle = `rgba(92, 214, 192, ${((1 - rp) * 0.58).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(rig.x, rig.y + 1, 14 + rp * 26, (14 + rp * 26) * 0.36, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   // 15.5 主角架刀 / 完美弹反护弧 & 弹反反击金芒提示
   if (!silhouetteOnly) {

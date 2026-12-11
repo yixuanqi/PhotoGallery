@@ -3,6 +3,12 @@
 
 export function lerp(a, b, t) { return a + (b - a) * t; }
 export function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+export function lerpAngle(a, b, t) {
+  let diff = b - a;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
 
 function easeVal(t, mode = 'smooth') {
   const u = clamp(t, 0, 1);
@@ -313,11 +319,11 @@ export const COMBAT_MOVES = {
   iaido_flash: {
     id: 'iaido_flash',
     label: '居合 · 穿身一闪',
-    dmg: 36, postureDmg: 36, guardBreak: true, reach: 162,
-    duration: 0.80,
-    lungeStart: 0.06,
+    dmg: 44, postureDmg: 42, guardBreak: true, reach: 176,
+    duration: 0.78,
+    lungeStart: 0.05,
     lungeEnd: 0.25,
-    lungeSpeed: 1320,
+    lungeSpeed: 1380,
     activeStart: 0.08,
     activeEnd: 0.28,
     cancelAt: 0.68,
@@ -734,14 +740,6 @@ export const COMBAT_MOVES = {
     ],
   },
 };
-
-
-function lerpAngle(a, b, t) {
-  let diff = b - a;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  return a + diff * t;
-}
 
 export function sampleCombatPose(move, progress) {
   const p = clamp(progress, 0, 1);
@@ -2252,7 +2250,7 @@ export const ENEMY_MOVES = {
 
   chiwei_ambush_lunge: {
     id: 'chiwei_ambush_lunge',
-    telegraph: { kind: 'line', len: 255, width: 52, offsetFwd: 10 },
+    telegraph: { kind: 'ink_brush_line', len: 255, width: 48, offsetFwd: 10 },
     label: '赤苇娘子 · 暗影破苇刺',
     duration: 0.62,
     lungeStart: 0.12, lungeEnd: 0.40, lungeSpeed: 740,
@@ -2342,13 +2340,14 @@ export const ENEMY_MOVES = {
 
   chiwei_crimson_arc: {
     id: 'chiwei_crimson_arc',
-    telegraph: { kind: 'ring', radius: 142 },
-    label: '赤苇娘子 · 血苇回旋刃',
+    telegraph: { kind: 'ink_splash_fan', radius: 175, halfAngle: 0.92, offsetFwd: 10 },
+    label: '赤苇娘子 · 泼墨血苇',
     duration: 0.82,
-    lungeStart: 0.24, lungeEnd: 0.56, lungeSpeed: 560,
+    inkSplashAt: 0.42,
+    lungeStart: 0.24, lungeEnd: 0.56, lungeSpeed: 540,
     activeStart: 0.34, activeEnd: 0.62,
     glintAt: 0.18,
-    dmg: 22, postureDmg: 30, reach: 136,
+    dmg: 22, postureDmg: 30, reach: 152,
     unblockable: true, accent: 'cinnabar', heavy: true,
     arcSpec: {
       startAngle: -2.40, endAngle: 1.65,
@@ -2376,6 +2375,58 @@ export const ENEMY_MOVES = {
         strideNear: -30, strideFar: 38, liftNear: 4, liftFar: 0,
         handNear: { x: 38, y: 10 }, handFar: { x: -26, y: 14 },
         bladeAngle: 0.52, twoHanded: false,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.12, crouch: 12, twist: 0.0,
+        strideNear: -14, strideFar: 18, liftNear: 0, liftFar: 0,
+        handNear: { x: 14, y: 18 }, handFar: { x: -12, y: 18 },
+        bladeAngle: 2.15, twoHanded: false,
+      },
+    ],
+  },
+
+
+  // 新水墨招式：踏水墨浪（双匕贴暗渠水面斜撩，挥出一道翻涌焦墨朱砂泼墨弧波，可精准弹反！）
+  chiwei_ink_wave: {
+    id: 'chiwei_ink_wave',
+    telegraph: { kind: 'ink_splash_fan', radius: 145, halfAngle: 0.48, offsetFwd: 12 },
+    label: '赤苇娘子 · 踏水墨浪',
+    duration: 0.78,
+    inkWaveAt: 0.44,
+    inkSplashAt: 0.42,
+    lungeStart: 0.26, lungeEnd: 0.48, lungeSpeed: 320,
+    activeStart: 0.36, activeEnd: 0.54,
+    parryStart: 0.30, parryEnd: 0.52,
+    glintAt: 0.24,
+    dmg: 16, postureDmg: 22, reach: 124,
+    unblockable: false, accent: 'cinnabar', heavy: true,
+    arcSpec: {
+      startAngle: 1.55, endAngle: -1.75,
+      radius: 112, scaleX: 1.20, scaleY: 0.72,
+      thickness: 32, offsetX: 16, offsetY: 2,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.24, crouch: 26, twist: 0.86,
+        strideNear: -24, strideFar: 26, liftNear: 0, liftFar: 0,
+        handNear: { x: 24, y: 24 }, handFar: { x: -16, y: 20 },
+        bladeAngle: 1.32, twoHanded: false,
+      },
+      {
+        t: 0.34, ease: 'smooth',
+        lean: 0.34, crouch: 30, twist: 0.96,
+        strideNear: -28, strideFar: 30, liftNear: 0, liftFar: 0,
+        handNear: { x: 28, y: 28 }, handFar: { x: -18, y: 24 },
+        bladeAngle: 1.48, twoHanded: false,
+      },
+      {
+        t: 0.50, ease: 'snap',
+        lean: -0.04, crouch: 14, twist: -0.92,
+        strideNear: -22, strideFar: 34, liftNear: 4, liftFar: 0,
+        handNear: { x: 32, y: -22 }, handFar: { x: -20, y: 8 },
+        bladeAngle: -1.65, twoHanded: false,
       },
       {
         t: 1.00, ease: 'smooth',
@@ -2639,7 +2690,7 @@ export const ENEMY_MOVES = {
   // === 第二幕北线 Boss · 断剑客沈孤鸿（顺风剑气斩 + 极速拔剑三连 + 见切反斩 + 二阶段墨锋延刃） ===
   shen_gale_draw: {
     id: 'shen_gale_draw',
-    telegraph: { kind: 'line', len: 320, width: 56, offsetFwd: 12 },
+    telegraph: { kind: 'ink_brush_line', len: 330, width: 50, offsetFwd: 12 },
     label: '沈孤鸿 · 霜风拔剑气',
     duration: 0.78,
     lungeStart: 0.24, lungeEnd: 0.48, lungeSpeed: 420,
@@ -2648,7 +2699,7 @@ export const ENEMY_MOVES = {
     glintAt: 0.20,
     waveAt: 0.38,
     dmg: 18, postureDmg: 24, reach: 132,
-    unblockable: false, accent: 'gold', heavy: true,
+    unblockable: false, accent: 'frost', heavy: true,
     arcSpec: {
       startAngle: -1.90, endAngle: 1.05,
       radius: 118, scaleX: 1.24, scaleY: 0.72,
@@ -2735,7 +2786,7 @@ export const ENEMY_MOVES = {
     activeStart: 0.20, activeEnd: 0.42,
     parryStart: 0.14, parryEnd: 0.40,
     glintAt: 0.10,
-    chainTo: 'shen_gale_draw', chainAt: 0.72, chainChance: 0.55,
+    chainTo: 'shen_delayed_thrust', chainAt: 0.70, chainChance: 0.85,
     dmg: 14, postureDmg: 20, reach: 124,
     unblockable: false, accent: 'gold', heavy: false,
     arcSpec: {
@@ -2811,7 +2862,7 @@ export const ENEMY_MOVES = {
 
   shen_sky_cleave: {
     id: 'shen_sky_cleave',
-    telegraph: { kind: 'cone', radius: 162, halfAngle: 0.68, offsetFwd: 14 },
+    telegraph: { kind: 'ink_splash_fan', radius: 174, halfAngle: 0.72, offsetFwd: 14 },
     label: '沈孤鸿 · 断崖墨锋裂',
     duration: 0.86,
     lungeStart: 0.24, lungeEnd: 0.54, lungeSpeed: 540,
@@ -2847,6 +2898,302 @@ export const ENEMY_MOVES = {
         strideNear: -32, strideFar: 42, liftNear: 0, liftFar: 0,
         handNear: { x: 40, y: 20 }, handFar: { x: 22, y: 16 },
         bladeAngle: 0.56, twoHanded: true, gripSpread: 14,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.06, crouch: 10, twist: 0.0,
+        strideNear: -16, strideFar: 20, liftNear: 0, liftFar: 0,
+        handNear: { x: 16, y: 16 }, handFar: { x: -12, y: 18 },
+        bladeAngle: 0.72, twoHanded: false,
+      },
+    ],
+  },
+
+
+  // 新招 1：沈孤鸿「听风横剑 · 见切架势」（0.95s 宗师防反架势：正面轻斩必被见切弹开并反斩！须重劈/拔刀斩/绕背破势！）
+  shen_counter_stance: {
+    id: 'shen_counter_stance',
+    label: '沈孤鸿 · 听风横剑',
+    duration: 0.96,
+    isTaunt: true,
+    isCounterStance: true,
+    glintAt: 0.14,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0,
+    activeStart: 1, activeEnd: 1,
+    dmg: 0, postureDmg: 0, reach: 0,
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: -0.06, crouch: 18, twist: -0.45,
+        strideNear: -24, strideFar: 24, liftNear: 0, liftFar: 0,
+        handNear: { x: 18, y: -4 }, handFar: { x: -12, y: 12 },
+        bladeAngle: -0.35, twoHanded: false,
+      },
+      {
+        t: 0.82, ease: 'smooth',
+        lean: -0.08, crouch: 20, twist: -0.52,
+        strideNear: -26, strideFar: 26, liftNear: 0, liftFar: 0,
+        handNear: { x: 20, y: -6 }, handFar: { x: -14, y: 14 },
+        bladeAngle: -0.28, twoHanded: false,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.06, crouch: 10, twist: 0.0,
+        strideNear: -16, strideFar: 20, liftNear: 0, liftFar: 0,
+        handNear: { x: 16, y: 16 }, handFar: { x: -12, y: 18 },
+        bladeAngle: 0.72, twoHanded: false,
+      },
+    ],
+  },
+
+  // 新招 2：沈孤鸿「霜风三叠 · 变拍穿云刺」（前两剑快斩后刻意滞拍 0.58s 骗早按弹反 -> 第二道金闪爆发 280px 穿云直刺！）
+  shen_delayed_thrust: {
+    id: 'shen_delayed_thrust',
+    label: '沈孤鸿 · 变拍穿云刺',
+    duration: 1.04,
+    hyperArmor: true,
+    telegraph: { kind: 'ink_brush_line', len: 295, width: 46, offsetFwd: 10 },
+    lungeStart: 0.56, lungeEnd: 0.74, lungeSpeed: 960,
+    activeStart: 0.58, activeEnd: 0.76,
+    parryStart: 0.52, parryEnd: 0.74,
+    glintAt: 0.22,
+    secondGlintAt: 0.52,
+    dmg: 22, postureDmg: 30, reach: 158,
+    unblockable: false, accent: 'frost', heavy: true,
+    arcSpec: {
+      startAngle: -0.45, endAngle: 0.55,
+      radius: 138, scaleX: 1.42, scaleY: 0.44,
+      thickness: 30, offsetX: 26, offsetY: 0,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: -0.14, crouch: 22, twist: -0.86,
+        strideNear: -28, strideFar: 26, liftNear: 0, liftFar: 0,
+        handNear: { x: -22, y: 10 }, handFar: { x: 12, y: 16 },
+        bladeAngle: 0.02, twoHanded: false,
+      },
+      {
+        t: 0.52, ease: 'smooth',
+        lean: -0.20, crouch: 26, twist: -0.96,
+        strideNear: -30, strideFar: 28, liftNear: 0, liftFar: 0,
+        handNear: { x: -26, y: 12 }, handFar: { x: 16, y: 14 },
+        bladeAngle: 0.0, twoHanded: false,
+      },
+      {
+        t: 0.68, ease: 'snap',
+        lean: 0.56, crouch: 18, twist: 0.92,
+        strideNear: -36, strideFar: 44, liftNear: 4, liftFar: 0,
+        handNear: { x: 46, y: 2 }, handFar: { x: -22, y: 16 },
+        bladeAngle: 0.04, twoHanded: false,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.06, crouch: 10, twist: 0.0,
+        strideNear: -16, strideFar: 20, liftNear: 0, liftFar: 0,
+        handNear: { x: 16, y: 16 }, handFar: { x: -12, y: 18 },
+        bladeAngle: 0.72, twoHanded: false,
+      },
+    ],
+  },
+
+  // 新招 3a：沈孤鸿「孤鸿影闪 · 踏雪瞬步」（化墨瞬移至主角侧翼 215px，无缝接「横江一闪」！）
+  shen_blink_sheath: {
+    id: 'shen_blink_sheath',
+    label: '沈孤鸿 · 孤鸿影闪',
+    duration: 0.44,
+    isEvade: true,
+    hyperArmor: true,
+    blinkFlankAt: 0.22,
+    lungeStart: 0.0, lungeEnd: 0.0, lungeSpeed: 0,
+    activeStart: 1, activeEnd: 1,
+    chainTo: 'shen_blink_cut', chainAt: 0.88, chainChance: 1.0,
+    dmg: 0, postureDmg: 0, reach: 0,
+    keyframes: [
+      {
+        t: 0.00, ease: 'snap',
+        lean: 0.36, crouch: 24, twist: -0.75,
+        strideNear: -28, strideFar: 30, liftNear: 4, liftFar: 0,
+        handNear: { x: -18, y: 20 }, handFar: { x: 10, y: 20 },
+        bladeAngle: 2.86, twoHanded: false,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.30, crouch: 24, twist: -0.82,
+        strideNear: -28, strideFar: 30, liftNear: 0, liftFar: 0,
+        handNear: { x: -22, y: 22 }, handFar: { x: 6, y: 22 },
+        bladeAngle: 2.94, twoHanded: false,
+      },
+    ],
+  },
+
+  // 新招 3b：沈孤鸿「横江一闪」（360px 狂草飞白居合预警 -> 高速穿身横贯 + 落地延时落剑裂痕！）
+  shen_blink_cut: {
+    id: 'shen_blink_cut',
+    label: '沈孤鸿 · 横江一闪',
+    duration: 1.08,
+    hyperArmor: true,
+    telegraph: { kind: 'ink_brush_line', len: 360, width: 52, offsetFwd: 10 },
+    sheathSoundAt: 0.12,
+    glintAt: 0.38,
+    iaidoFlashAt: 0.50,
+    lungeStart: 0.48, lungeEnd: 0.64, lungeSpeed: 1360,
+    activeStart: 0.50, activeEnd: 0.66,
+    parryStart: 0.44, parryEnd: 0.64,
+    hazardSpec: { at: 0.62, style: 'frost_sword', mode: 'hero_spot', radius: 74, slashLen: 210, delay: 0.55, dmg: 16, postureDmg: 22 },
+    dmg: 24, postureDmg: 32, reach: 168,
+    unblockable: false, accent: 'cinnabar', heavy: true,
+    arcSpec: {
+      startAngle: -0.35, endAngle: 2.95,
+      radius: 148, scaleX: 1.38, scaleY: 0.42,
+      thickness: 40, offsetX: -8, offsetY: 4,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.32, crouch: 24, twist: -0.82,
+        strideNear: -28, strideFar: 30, liftNear: 0, liftFar: 0,
+        handNear: { x: -22, y: 22 }, handFar: { x: 6, y: 22 },
+        bladeAngle: 2.94, twoHanded: false,
+      },
+      {
+        t: 0.46, ease: 'smooth',
+        lean: 0.44, crouch: 28, twist: -0.94,
+        strideNear: -32, strideFar: 34, liftNear: 0, liftFar: 0,
+        handNear: { x: -24, y: 24 }, handFar: { x: 4, y: 24 },
+        bladeAngle: 3.02, twoHanded: false,
+      },
+      {
+        t: 0.60, ease: 'snap',
+        lean: 0.58, crouch: 22, twist: 0.96,
+        strideNear: -38, strideFar: 44, liftNear: 4, liftFar: 0,
+        handNear: { x: 42, y: 8 }, handFar: { x: -22, y: 16 },
+        bladeAngle: -0.06, twoHanded: false,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.06, crouch: 10, twist: 0.0,
+        strideNear: -16, strideFar: 20, liftNear: 0, liftFar: 0,
+        handNear: { x: 16, y: 16 }, handFar: { x: -12, y: 18 },
+        bladeAngle: 0.72, twoHanded: false,
+      },
+    ],
+  },
+
+  // 新招 4：沈孤鸿「万剑归冢 · 悬空剑幕」（跃退挥剑引动 4 道交错垂直寒剑幕封走位，零圆形！）
+  shen_sword_rain: {
+    id: 'shen_sword_rain',
+    label: '沈孤鸿 · 万剑归冢',
+    duration: 0.88,
+    isEvade: true,
+    hyperArmor: true,
+    lungeStart: 0.06, lungeEnd: 0.46, lungeSpeed: -520,
+    activeStart: 1, activeEnd: 1,
+    glintAt: 0.28,
+    hazardSpec: { at: 0.34, style: 'frost_sword', mode: 'sword_curtain', count: 4, slashLen: 205, radius: 74, delay: 0.78, dmg: 17, postureDmg: 24 },
+    chainTo: 'shen_gale_draw', chainAt: 0.86, chainChance: 0.80,
+    dmg: 0, postureDmg: 0, reach: 0,
+    keyframes: [
+      {
+        t: 0.00, ease: 'snap',
+        lean: -0.26, crouch: 22, twist: -0.55,
+        strideNear: -24, strideFar: 26, liftNear: 8, liftFar: 12,
+        handNear: { x: -10, y: -32 }, handFar: { x: 18, y: 10 },
+        bladeAngle: -1.78, twoHanded: false,
+      },
+      {
+        t: 0.48, ease: 'smooth',
+        lean: -0.14, crouch: 16, twist: 0.35,
+        strideNear: -20, strideFar: 24, liftNear: 0, liftFar: 0,
+        handNear: { x: 24, y: -28 }, handFar: { x: -14, y: 16 },
+        bladeAngle: -1.15, twoHanded: false,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.06, crouch: 10, twist: 0.0,
+        strideNear: -16, strideFar: 20, liftNear: 0, liftFar: 0,
+        handNear: { x: 16, y: 16 }, handFar: { x: -12, y: 18 },
+        bladeAngle: 0.72, twoHanded: false,
+      },
+    ],
+  },
+
+  // 新招 5a/5b：二境专属「断剑白雪 · 墨锋绝崖连斩」（墨锋延刃大范围双连横扫 -> 接不可格挡「断崖墨锋裂」！）
+  shen_domain_flurry_1: {
+    id: 'shen_domain_flurry_1',
+    label: '断剑白雪 · 墨锋壹断',
+    duration: 0.54,
+    hyperArmor: true,
+    telegraph: { kind: 'ink_splash_fan', radius: 178, halfAngle: 0.76, offsetFwd: 12 },
+    lungeStart: 0.14, lungeEnd: 0.38, lungeSpeed: 580,
+    activeStart: 0.22, activeEnd: 0.44,
+    parryStart: 0.16, parryEnd: 0.42,
+    glintAt: 0.12,
+    chainTo: 'shen_domain_flurry_2', chainAt: 0.72, chainChance: 1.0,
+    dmg: 17, postureDmg: 24, reach: 156,
+    unblockable: false, accent: 'frost', heavy: true,
+    arcSpec: {
+      startAngle: -2.25, endAngle: 0.92,
+      radius: 146, scaleX: 1.24, scaleY: 0.76,
+      thickness: 34, offsetX: 18, offsetY: -4,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.16, crouch: 20, twist: -0.90,
+        strideNear: -24, strideFar: 26, liftNear: 0, liftFar: 0,
+        handNear: { x: -20, y: -16 }, handFar: { x: 16, y: 12 },
+        bladeAngle: -2.42, twoHanded: false,
+      },
+      {
+        t: 0.34, ease: 'snap',
+        lean: 0.48, crouch: 18, twist: 0.96,
+        strideNear: -32, strideFar: 42, liftNear: 0, liftFar: 0,
+        handNear: { x: 42, y: 12 }, handFar: { x: -20, y: 16 },
+        bladeAngle: 0.45, twoHanded: false,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.18, crouch: 14, twist: 0.40,
+        strideNear: -20, strideFar: 24, liftNear: 0, liftFar: 0,
+        handNear: { x: 24, y: 16 }, handFar: { x: -14, y: 18 },
+        bladeAngle: 0.72, twoHanded: false,
+      },
+    ],
+  },
+
+  shen_domain_flurry_2: {
+    id: 'shen_domain_flurry_2',
+    label: '断剑白雪 · 墨锋回雪',
+    duration: 0.56,
+    hyperArmor: true,
+    lungeStart: 0.14, lungeEnd: 0.38, lungeSpeed: 540,
+    activeStart: 0.22, activeEnd: 0.44,
+    parryStart: 0.16, parryEnd: 0.42,
+    glintAt: 0.12,
+    waveAt: 0.34,
+    chainTo: 'shen_sky_cleave', chainAt: 0.76, chainChance: 1.0,
+    dmg: 18, postureDmg: 24, reach: 158,
+    unblockable: false, accent: 'frost', heavy: true,
+    arcSpec: {
+      startAngle: 1.45, endAngle: -1.95,
+      radius: 148, scaleX: 1.24, scaleY: 0.82,
+      thickness: 36, offsetX: 18, offsetY: -4,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.24, crouch: 20, twist: 0.86,
+        strideNear: -26, strideFar: 28, liftNear: 0, liftFar: 0,
+        handNear: { x: 28, y: 20 }, handFar: { x: -18, y: 14 },
+        bladeAngle: 1.18, twoHanded: false,
+      },
+      {
+        t: 0.34, ease: 'snap',
+        lean: -0.06, crouch: 12, twist: -0.94,
+        strideNear: -22, strideFar: 38, liftNear: 0, liftFar: 0,
+        handNear: { x: 34, y: -26 }, handFar: { x: -16, y: 14 },
+        bladeAngle: -1.68, twoHanded: false,
       },
       {
         t: 1.00, ease: 'smooth',
@@ -3092,7 +3439,8 @@ export const ENEMY_MOVES = {
   // === 第二幕东线 Boss · 镇关铁壁 严拓（一阶段铁盾冲撞/齐射火雷；二阶段弃盾燃火裂地/焦土旋斩） ===
   yantuo_shield_charge: {
     id: 'yantuo_shield_charge',
-    telegraph: { kind: 'line', len: 265, width: 68, offsetFwd: 12 },
+    telegraph: { kind: 'ink_brush_line', len: 285, width: 62, offsetFwd: 12 },
+    hyperArmor: true,
     label: '严拓 · 镇关铁壁撞',
     duration: 0.90,
     lungeStart: 0.24, lungeEnd: 0.60, lungeSpeed: 480,
@@ -3208,7 +3556,7 @@ export const ENEMY_MOVES = {
 
   yantuo_flame_cleave: {
     id: 'yantuo_flame_cleave',
-    telegraph: { kind: 'cone', radius: 164, halfAngle: 0.72, offsetFwd: 16 },
+    telegraph: { kind: 'ink_splash_fan', radius: 176, halfAngle: 0.78, offsetFwd: 16 },
     label: '严拓 · 焚营裂地劈',
     duration: 0.90,
     lungeStart: 0.22, lungeEnd: 0.52, lungeSpeed: 460,
@@ -3250,7 +3598,7 @@ export const ENEMY_MOVES = {
 
   yantuo_inferno_whirl: {
     id: 'yantuo_inferno_whirl',
-    telegraph: { kind: 'ring', radius: 152 },
+    telegraph: { kind: 'ink_splash_fan', radius: 162, halfAngle: 1.38, offsetFwd: 6 },
     label: '严拓 · 赤火狂旋斩',
     duration: 0.72,
     lungeStart: 0.14, lungeEnd: 0.48, lungeSpeed: 540,
@@ -3279,6 +3627,98 @@ export const ENEMY_MOVES = {
         strideNear: -32, strideFar: 40, liftNear: 2, liftFar: 0,
         handNear: { x: 40, y: 8 }, handFar: { x: -20, y: 14 },
         bladeAngle: 0.22, twoHanded: true, gripSpread: 16,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.08, crouch: 12, twist: 0.0,
+        strideNear: -18, strideFar: 22, liftNear: 0, liftFar: 0,
+        handNear: { x: 18, y: 16 }, handFar: { x: -10, y: 16 },
+        bladeAngle: 0.52, twoHanded: false,
+      },
+    ],
+  },
+
+
+  // 新招 1：严拓一阶段专属「铁壁固守 · 雷阵齐发」（玄铁巨盾顿地架防 1.18s，号令齐抛两枚黑火雷；反抽火雷轰盾或绕背重劈可当场震崩！）
+  yantuo_bastion_brace: {
+    id: 'yantuo_bastion_brace',
+    label: '严拓 · 铁壁固守',
+    duration: 1.18,
+    isTaunt: true,
+    isBastionBrace: true,
+    hyperArmor: true,
+    glintAt: 0.14,
+    bombAt: 0.40,
+    bombCount: 2,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0,
+    activeStart: 1, activeEnd: 1,
+    dmg: 0, postureDmg: 0, reach: 0,
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.08, crouch: 22, twist: -0.22,
+        strideNear: -24, strideFar: 26, liftNear: 0, liftFar: 0,
+        handNear: { x: -16, y: 12 }, handFar: { x: 30, y: 4 },
+        bladeAngle: 1.75, twoHanded: false,
+      },
+      {
+        t: 0.42, ease: 'snap',
+        lean: 0.14, crouch: 26, twist: 0.12,
+        strideNear: -28, strideFar: 30, liftNear: 0, liftFar: 0,
+        handNear: { x: 24, y: -18 }, handFar: { x: 34, y: 6 },
+        bladeAngle: -0.85, twoHanded: false,
+      },
+      {
+        t: 0.85, ease: 'smooth',
+        lean: 0.10, crouch: 24, twist: -0.15,
+        strideNear: -26, strideFar: 28, liftNear: 0, liftFar: 0,
+        handNear: { x: -12, y: 16 }, handFar: { x: 32, y: 4 },
+        bladeAngle: 1.55, twoHanded: false,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.06, crouch: 12, twist: 0.0,
+        strideNear: -18, strideFar: 22, liftNear: 0, liftFar: 0,
+        handNear: { x: 16, y: 16 }, handFar: { x: 26, y: 4 },
+        bladeAngle: 0.48, twoHanded: false,
+      },
+    ],
+  },
+
+  // 新招 2：严拓二阶段专属「焚沟裂岳斩」（双手高举重刀砸地，向前滚出三道连环焦土熔岩地缝并直接引燃沿途黑火油沟！）
+  yantuo_trench_slam: {
+    id: 'yantuo_trench_slam',
+    label: '严拓 · 焚沟裂岳斩',
+    duration: 1.06,
+    hyperArmor: true,
+    telegraph: { kind: 'ink_brush_line', len: 315, width: 58, offsetFwd: 14 },
+    lungeStart: 0.24, lungeEnd: 0.48, lungeSpeed: 360,
+    activeStart: 0.40, activeEnd: 0.62,
+    groundImpactAt: 0.48,
+    ignitesFire: true,
+    glintAt: 0.20,
+    hazardSpec: { at: 0.48, style: 'ember', mode: 'ember_line', count: 3, stepDist: 105, radius: 74, delay: 0.72, dmg: 20, postureDmg: 28 },
+    dmg: 24, postureDmg: 36, reach: 152,
+    unblockable: true, accent: 'cinnabar', heavy: true,
+    arcSpec: {
+      startAngle: -2.60, endAngle: 0.56,
+      radius: 136, scaleX: 1.18, scaleY: 0.94,
+      thickness: 42, offsetX: 18, offsetY: -6,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: -0.22, crouch: 12, twist: -0.82,
+        strideNear: -22, strideFar: 22, liftNear: 0, liftFar: 4,
+        handNear: { x: -16, y: -42 }, handFar: { x: 8, y: -34 },
+        bladeAngle: -2.48, twoHanded: true, gripSpread: 18,
+      },
+      {
+        t: 0.48, ease: 'snap',
+        lean: 0.54, crouch: 28, twist: 0.92,
+        strideNear: -34, strideFar: 44, liftNear: 0, liftFar: 0,
+        handNear: { x: 42, y: 24 }, handFar: { x: 22, y: 20 },
+        bladeAngle: 0.62, twoHanded: true, gripSpread: 18,
       },
       {
         t: 1.00, ease: 'smooth',
@@ -3405,6 +3845,177 @@ export const ENEMY_MOVES = {
         strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0,
         handNear: { x: 12, y: 22 }, handFar: { x: -2, y: 22 },
         bladeAngle: -0.55, twoHanded: true, gripSpread: 18,
+      },
+    ],
+  },
+
+
+  // 4. 裴骁招牌杀招 · 「赤沙拔刀斩」（收刀入势寒星清鸣 -> 295px 朱砂预判长线 -> 穿身横贯 + 0.45s 断浪赤沙二段余震！）
+  modao_iaido_flash: {
+    id: 'modao_iaido_flash',
+    label: '裴骁 · 赤沙拔刀斩',
+    duration: 1.18,
+    hyperArmor: true,
+    isPeiIaido: true,
+    telegraph: { kind: 'line', len: 295, width: 54, offsetFwd: 12 },
+    sheathSoundAt: 0.16,
+    glintAt: 0.36,
+    iaidoFlashAt: 0.48,
+    lungeStart: 0.46, lungeEnd: 0.64, lungeSpeed: 1280,
+    activeStart: 0.48, activeEnd: 0.66,
+    parryStart: 0.44, parryEnd: 0.62,
+    dmg: 26, postureDmg: 34, reach: 168,
+    unblockable: false, accent: 'cinnabar', heavy: true,
+    hazardSpec: { at: 0.60, mode: 'line', count: 3, spacing: 86, radius: 54, delay: 0.46, dmg: 16, postureDmg: 22, style: 'ember' },
+    arcSpec: {
+      startAngle: -0.35, endAngle: 2.95,
+      radius: 146, scaleX: 1.32, scaleY: 0.44,
+      thickness: 44, offsetX: -10, offsetY: 6,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.26, crouch: 18, twist: -0.58,
+        strideNear: -24, strideFar: 26, liftNear: 0, liftFar: 0,
+        handNear: { x: 18, y: 22 }, handFar: { x: 6, y: 24 },
+        bladeAngle: -0.18, twoHanded: true, gripSpread: 16,
+      },
+      {
+        t: 0.44, ease: 'smooth',
+        lean: 0.42, crouch: 26, twist: -0.78,
+        strideNear: -30, strideFar: 34, liftNear: 0, liftFar: 0,
+        handNear: { x: 14, y: 26 }, handFar: { x: 2, y: 28 },
+        bladeAngle: -0.10, twoHanded: true, gripSpread: 16,
+      },
+      {
+        t: 0.56, ease: 'snap',
+        lean: 0.58, crouch: 24, twist: 0.92,
+        strideNear: -38, strideFar: 42, liftNear: 4, liftFar: 0,
+        handNear: { x: 36, y: 12 }, handFar: { x: -20, y: 16 },
+        bladeAngle: 0.06, twoHanded: true, gripSpread: 18,
+      },
+      {
+        t: 0.72, ease: 'outCubic',
+        lean: 0.44, crouch: 20, twist: 0.96,
+        strideNear: -34, strideFar: 38, liftNear: 0, liftFar: 0,
+        handNear: { x: -26, y: 16 }, handFar: { x: 18, y: 24 },
+        bladeAngle: 2.96, twoHanded: true, gripSpread: 18,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.10, crouch: 8, twist: 0.08,
+        strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0,
+        handNear: { x: 14, y: 20 }, handFar: { x: 0, y: 22 },
+        bladeAngle: -0.56, twoHanded: true, gripSpread: 18,
+      },
+    ],
+  },
+
+  // 5a. 裴骁二境招牌 · 「血沙双闪拔刀 · 壹」（疾速穿身第一闪，精准弹反可直接打断二段！）
+  modao_iaido_chain_1: {
+    id: 'modao_iaido_chain_1',
+    label: '血沙双闪 · 穿身壹闪',
+    duration: 0.84,
+    hyperArmor: true,
+    isPeiIaido: true,
+    telegraph: { kind: 'line', len: 285, width: 52, offsetFwd: 12 },
+    sheathSoundAt: 0.12,
+    glintAt: 0.30,
+    iaidoFlashAt: 0.42,
+    lungeStart: 0.40, lungeEnd: 0.58, lungeSpeed: 1340,
+    activeStart: 0.42, activeEnd: 0.60,
+    parryStart: 0.38, parryEnd: 0.58,
+    chainTo: 'modao_iaido_chain_2', chainAt: 0.72, chainChance: 1.0,
+    dmg: 22, postureDmg: 28, reach: 164,
+    unblockable: false, accent: 'cinnabar', heavy: true,
+    arcSpec: {
+      startAngle: -0.35, endAngle: 2.95,
+      radius: 144, scaleX: 1.32, scaleY: 0.44,
+      thickness: 40, offsetX: -10, offsetY: 6,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.30, crouch: 20, twist: -0.64,
+        strideNear: -26, strideFar: 28, liftNear: 0, liftFar: 0,
+        handNear: { x: 16, y: 24 }, handFar: { x: 4, y: 26 },
+        bladeAngle: -0.14, twoHanded: true, gripSpread: 16,
+      },
+      {
+        t: 0.38, ease: 'smooth',
+        lean: 0.44, crouch: 26, twist: -0.82,
+        strideNear: -30, strideFar: 34, liftNear: 0, liftFar: 0,
+        handNear: { x: 14, y: 26 }, handFar: { x: 2, y: 28 },
+        bladeAngle: -0.08, twoHanded: true, gripSpread: 16,
+      },
+      {
+        t: 0.54, ease: 'snap',
+        lean: 0.58, crouch: 24, twist: 0.94,
+        strideNear: -38, strideFar: 42, liftNear: 4, liftFar: 0,
+        handNear: { x: 36, y: 12 }, handFar: { x: -20, y: 16 },
+        bladeAngle: 0.08, twoHanded: true, gripSpread: 18,
+      },
+      {
+        t: 1.00, ease: 'outCubic',
+        lean: 0.36, crouch: 20, twist: 0.85,
+        strideNear: -32, strideFar: 36, liftNear: 0, liftFar: 0,
+        handNear: { x: -24, y: 18 }, handFar: { x: 16, y: 24 },
+        bladeAngle: 2.95, twoHanded: true, gripSpread: 18,
+      },
+    ],
+  },
+
+  // 5b. 裴骁二境招牌 · 「血沙双闪拔刀 · 贰」（回身不可格挡赤焰折返二闪 + 断浪赤沙刀气！）
+  modao_iaido_chain_2: {
+    id: 'modao_iaido_chain_2',
+    label: '血沙双闪 · 断浪回闪',
+    duration: 1.06,
+    hyperArmor: true,
+    isPeiIaido: true,
+    telegraph: { kind: 'line', len: 310, width: 58, offsetFwd: 14 },
+    sheathSoundAt: 0.14,
+    glintAt: 0.36,
+    iaidoFlashAt: 0.48,
+    waveAt: 0.50,
+    lungeStart: 0.46, lungeEnd: 0.64, lungeSpeed: 1380,
+    activeStart: 0.48, activeEnd: 0.66,
+    parryStart: 0.44, parryEnd: 0.62,
+    dmg: 28, postureDmg: 38, reach: 172,
+    unblockable: true, accent: 'cinnabar', heavy: true,
+    hazardSpec: { at: 0.60, mode: 'line', count: 3, spacing: 92, radius: 58, delay: 0.42, dmg: 18, postureDmg: 24, style: 'ember' },
+    arcSpec: {
+      startAngle: 2.95, endAngle: -0.35,
+      radius: 152, scaleX: 1.36, scaleY: 0.46,
+      thickness: 46, offsetX: -8, offsetY: 6,
+    },
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.34, crouch: 22, twist: 0.72,
+        strideNear: -28, strideFar: 30, liftNear: 0, liftFar: 0,
+        handNear: { x: -20, y: 22 }, handFar: { x: -6, y: 24 },
+        bladeAngle: 3.04, twoHanded: true, gripSpread: 16,
+      },
+      {
+        t: 0.44, ease: 'smooth',
+        lean: 0.46, crouch: 28, twist: 0.86,
+        strideNear: -32, strideFar: 36, liftNear: 0, liftFar: 0,
+        handNear: { x: -22, y: 26 }, handFar: { x: -8, y: 28 },
+        bladeAngle: 3.08, twoHanded: true, gripSpread: 16,
+      },
+      {
+        t: 0.58, ease: 'snap',
+        lean: 0.58, crouch: 22, twist: -0.92,
+        strideNear: -38, strideFar: 42, liftNear: 4, liftFar: 0,
+        handNear: { x: 38, y: 12 }, handFar: { x: -18, y: 16 },
+        bladeAngle: -0.10, twoHanded: true, gripSpread: 18,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.12, crouch: 8, twist: -0.10,
+        strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0,
+        handNear: { x: 14, y: 20 }, handFar: { x: 0, y: 22 },
+        bladeAngle: -0.56, twoHanded: true, gripSpread: 18,
       },
     ],
   },
@@ -3555,7 +4166,7 @@ export const ENEMY_MOVES = {
     hyperArmor: true,
     lungeStart: 0.08, lungeEnd: 0.60, lungeSpeed: -540,
     activeStart: 1, activeEnd: 1,
-    hazardSpec: { at: 0.24, style: 'reed_trap', mode: 'cross_hero', radius: 68, delay: 0.88, dmg: 17, postureDmg: 24 },
+    hazardSpec: { at: 0.24, style: 'reed_trap', mode: 'hero_spot', radius: 86, slashLen: 240, delay: 0.88, dmg: 18, postureDmg: 24 },
     chainTo: 'chiwei_ambush_lunge', chainAt: 0.86, chainChance: 0.85,
     dmg: 0, postureDmg: 0, reach: 0,
     keyframes: [
@@ -3582,7 +4193,7 @@ export const ENEMY_MOVES = {
     label: '沈孤鸿 · 霜风三叠剑',
     duration: 1.12,
     hyperArmor: true,
-    telegraph: { kind: 'cone', radius: 220, halfAngle: 0.58, offsetFwd: 14 },
+    telegraph: { kind: 'ink_splash_fan', radius: 220, halfAngle: 0.62, offsetFwd: 14 },
     lungeStart: 0.44, lungeEnd: 0.66, lungeSpeed: 460,
     activeStart: 0.52, activeEnd: 0.70,
     parryStart: 0.44, parryEnd: 0.68,
@@ -3590,9 +4201,9 @@ export const ENEMY_MOVES = {
     secondGlintAt: 0.44,
     waveAt: 0.56,
     waveSpread: true,
-    hazardSpec: { at: 0.56, style: 'frost_sword', mode: 'hero_spot', radius: 74, delay: 0.82, dmg: 18, postureDmg: 26 },
+    hazardSpec: { at: 0.56, style: 'frost_sword', mode: 'hero_spot', radius: 78, slashLen: 196, delay: 0.82, dmg: 18, postureDmg: 26 },
     dmg: 20, postureDmg: 28, reach: 138,
-    unblockable: false, accent: 'gold', heavy: true,
+    unblockable: false, accent: 'frost', heavy: true,
     arcSpec: {
       startAngle: -2.15, endAngle: 1.10,
       radius: 126, scaleX: 1.24, scaleY: 0.78,
@@ -3636,7 +4247,7 @@ export const ENEMY_MOVES = {
     label: '严拓 · 焦土连环爆',
     duration: 1.02,
     hyperArmor: true,
-    telegraph: { kind: 'ring', radius: 168 },
+    telegraph: { kind: 'ink_fissure_cross', radius: 174 },
     lungeStart: 0.24, lungeEnd: 0.48, lungeSpeed: 220,
     activeStart: 0.40, activeEnd: 0.60,
     glintAt: 0.22,
@@ -3789,6 +4400,310 @@ export const ENEMY_MOVES = {
         handNear: { x: 16, y: 22 }, handFar: { x: -10, y: 28 },
         bladeAngle: 1.24, twoHanded: false, gripSpread: 0,
       },
+    ],
+  },
+
+  // ==================== Phase E1 · 苍翠雨林专属招式（苍藤毒卫 + 碧渊瘴主 · 柳青岚） ====================
+  vg_curved_slash: {
+    id: 'vg_curved_slash',
+    label: '苍藤毒卫 · 弯刃弧掠',
+    duration: 0.68,
+    lungeStart: 0.22, lungeEnd: 0.44, lungeSpeed: 310,
+    activeStart: 0.32, activeEnd: 0.50,
+    parryStart: 0.24, parryEnd: 0.48,
+    glintAt: 0.22,
+    dmg: 14, postureDmg: 18, reach: 112,
+    unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -1.65, endAngle: 1.05, radius: 92, scaleX: 1.10, scaleY: 0.82, thickness: 22, offsetX: 16, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.06, crouch: 12, twist: -0.72, strideNear: -20, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: -16, y: -6 }, handFar: { x: 18, y: 12 }, bladeAngle: -2.05, twoHanded: false },
+      { t: 0.30, ease: 'snap',    lean: 0.22,  crouch: 14, twist: 0.56,  strideNear: 26,  strideFar: -18, liftNear: 0, liftFar: 0, handNear: { x: 34, y: 8 },   handFar: { x: -12, y: 18 }, bladeAngle: 0.48, twoHanded: false },
+      { t: 0.54, ease: 'smooth',  lean: 0.14,  crouch: 11, twist: 0.40,  strideNear: 22,  strideFar: -14, liftNear: 0, liftFar: 0, handNear: { x: 24, y: 20 },  handFar: { x: -10, y: 22 }, bladeAngle: 1.25, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.06,  crouch: 9,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 12, y: 24 },  handFar: { x: 8, y: 20 },   bladeAngle: 1.85, twoHanded: false },
+    ],
+  },
+  vg_vine_lunge: {
+    id: 'vg_vine_lunge',
+    label: '苍藤毒卫 · 藤步疾刺',
+    duration: 0.82,
+    lungeStart: 0.26, lungeEnd: 0.54, lungeSpeed: 540,
+    activeStart: 0.36, activeEnd: 0.56,
+    parryStart: 0.28, parryEnd: 0.54,
+    glintAt: 0.24,
+    dmg: 17, postureDmg: 22, reach: 132,
+    unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -0.75, endAngle: 0.65, radius: 116, scaleX: 1.24, scaleY: 0.68, thickness: 20, offsetX: 22, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.14, crouch: 18, twist: -0.82, strideNear: -28, strideFar: 26, liftNear: 0, liftFar: 0, handNear: { x: -22, y: 8 },  handFar: { x: 16, y: 10 }, bladeAngle: -0.25, twoHanded: false },
+      { t: 0.36, ease: 'snap',    lean: 0.34,  crouch: 16, twist: 0.44,  strideNear: 34,  strideFar: -24, liftNear: 0, liftFar: 0, handNear: { x: 42, y: 4 },   handFar: { x: -18, y: 16 }, bladeAngle: 0.08, twoHanded: false },
+      { t: 0.62, ease: 'smooth',  lean: 0.18,  crouch: 12, twist: 0.22,  strideNear: 24,  strideFar: -16, liftNear: 0, liftFar: 0, handNear: { x: 28, y: 14 },  handFar: { x: -12, y: 20 }, bladeAngle: 0.65, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.06,  crouch: 9,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 12, y: 24 },  handFar: { x: 8, y: 20 },   bladeAngle: 1.85, twoHanded: false },
+    ],
+  },
+  vg_hurt: {
+    id: 'vg_hurt',
+    label: '受创',
+    duration: 0.34,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0,
+    activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1,
+    dmg: 0, postureDmg: 0, reach: 0,
+    unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.24, crouch: 8, twist: -0.45, strideNear: -14, strideFar: 12, liftNear: 0, liftFar: 0, handNear: { x: -14, y: 18 }, handFar: { x: 14, y: 10 }, bladeAngle: -1.3, twoHanded: false },
+      { t: 1.00, ease: 'smooth', lean: 0.05,  crouch: 9, twist: -0.12, strideNear: -12, strideFar: 14, liftNear: 0, liftFar: 0, handNear: { x: 12, y: 24 },  handFar: { x: 8, y: 20 },  bladeAngle: 1.85, twoHanded: false },
+    ],
+  },
+  lql_fan_flurry: {
+    id: 'lql_fan_flurry',
+    label: '柳青岚 · 碧扇三连掠',
+    duration: 1.18,
+    lungeStart: 0.16, lungeEnd: 0.72, lungeSpeed: 340,
+    activeStart: 0.24, activeEnd: 0.78,
+    parryStart: 0.18, parryEnd: 0.76,
+    glintAt: 0.16,
+    dmg: 15, postureDmg: 20, reach: 128,
+    unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -2.05, endAngle: 1.35, radius: 108, scaleX: 1.14, scaleY: 0.84, thickness: 26, offsetX: 16, offsetY: -4 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.08, crouch: 10, twist: -0.80, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: -18, y: -10 }, handFar: { x: 22, y: 8 },  bladeAngle: -2.25, twoHanded: false },
+      { t: 0.28, ease: 'snap',    lean: 0.22,  crouch: 12, twist: 0.68,  strideNear: 24,  strideFar: -18, liftNear: 0, liftFar: 0, handNear: { x: 36, y: 4 },    handFar: { x: -14, y: 12 }, bladeAngle: 0.45, twoHanded: false },
+      { t: 0.56, ease: 'snap',    lean: 0.18,  crouch: 14, twist: -0.72, strideNear: -18, strideFar: 24,  liftNear: 0, liftFar: 0, handNear: { x: -14, y: -4 },  handFar: { x: 32, y: 2 },  bladeAngle: -1.85, twoHanded: false },
+      { t: 0.76, ease: 'snap',    lean: 0.26,  crouch: 11, twist: 0.78,  strideNear: 28,  strideFar: -20, liftNear: 0, liftFar: 0, handNear: { x: 40, y: 6 },    handFar: { x: -16, y: 16 }, bladeAngle: 0.72, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 7,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 16 },   handFar: { x: -10, y: 20 }, bladeAngle: 1.95, twoHanded: false },
+    ],
+  },
+  lql_jade_sweep: {
+    id: 'lql_jade_sweep',
+    label: '柳青岚 · 翠风回扇斩',
+    duration: 0.92,
+    lungeStart: 0.28, lungeEnd: 0.56, lungeSpeed: 420,
+    activeStart: 0.40, activeEnd: 0.62,
+    parryStart: 0.32, parryEnd: 0.60,
+    glintAt: 0.28,
+    dmg: 22, postureDmg: 28, reach: 146,
+    unblockable: false, accent: 'emerald', heavy: true,
+    arcSpec: { startAngle: -2.25, endAngle: 1.25, radius: 126, scaleX: 1.22, scaleY: 0.86, thickness: 32, offsetX: 18, offsetY: -2 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.14, crouch: 14, twist: -0.92, strideNear: -24, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: -24, y: -14 }, handFar: { x: 18, y: 10 }, bladeAngle: -2.45, twoHanded: false },
+      { t: 0.42, ease: 'snap',    lean: 0.28,  crouch: 13, twist: 0.84,  strideNear: 32,  strideFar: -22, liftNear: 0, liftFar: 0, handNear: { x: 44, y: 8 },    handFar: { x: -18, y: 16 }, bladeAngle: 0.92, twoHanded: false },
+      { t: 0.68, ease: 'smooth',  lean: 0.16,  crouch: 10, twist: 0.42,  strideNear: 22,  strideFar: -14, liftNear: 0, liftFar: 0, handNear: { x: 26, y: 18 },   handFar: { x: -12, y: 20 }, bladeAngle: 1.55, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 7,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 16 },   handFar: { x: -10, y: 20 }, bladeAngle: 1.95, twoHanded: false },
+    ],
+  },
+  lql_venom_dive: {
+    id: 'lql_venom_dive',
+    label: '柳青岚 · 青影折扇扑',
+    duration: 0.96,
+    lungeStart: 0.26, lungeEnd: 0.60, lungeSpeed: 640,
+    activeStart: 0.42, activeEnd: 0.64,
+    parryStart: 0.34, parryEnd: 0.62,
+    glintAt: 0.26,
+    dmg: 24, postureDmg: 30, reach: 152,
+    unblockable: false, accent: 'emerald', heavy: true,
+    arcSpec: { startAngle: -1.15, endAngle: 0.95, radius: 132, scaleX: 1.28, scaleY: 0.72, thickness: 28, offsetX: 24, offsetY: -4 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.20, crouch: 22, twist: -0.88, strideNear: -28, strideFar: 26, liftNear: 0, liftFar: 0, handNear: { x: -24, y: 4 },   handFar: { x: 20, y: -6 },  bladeAngle: -0.45, twoHanded: false },
+      { t: 0.44, ease: 'snap',    lean: 0.38,  crouch: 16, twist: 0.52,  strideNear: 38,  strideFar: -28, liftNear: 6, liftFar: 4, handNear: { x: 48, y: 2 },    handFar: { x: -20, y: 14 }, bladeAngle: 0.12, twoHanded: false },
+      { t: 0.72, ease: 'smooth',  lean: 0.16,  crouch: 10, twist: 0.24,  strideNear: 20,  strideFar: -14, liftNear: 0, liftFar: 0, handNear: { x: 24, y: 16 },   handFar: { x: -10, y: 18 }, bladeAngle: 1.25, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 7,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 16 },   handFar: { x: -10, y: 20 }, bladeAngle: 1.95, twoHanded: false },
+    ],
+  },
+  lql_miasma_vortex: {
+    id: 'lql_miasma_vortex',
+    label: '柳青岚 · 翠渊瘴旋',
+    duration: 1.12,
+    lungeStart: 0.34, lungeEnd: 0.62, lungeSpeed: 240,
+    activeStart: 0.46, activeEnd: 0.74,
+    parryStart: 0.38, parryEnd: 0.72,
+    glintAt: 0.32,
+    dmg: 26, postureDmg: 34, reach: 168,
+    unblockable: false, accent: 'emerald', heavy: true,
+    isMiasmaVortex: true,
+    arcSpec: { startAngle: -2.85, endAngle: 2.85, radius: 142, scaleX: 1.12, scaleY: 0.82, thickness: 36, offsetX: 4, offsetY: -6 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.10, crouch: 16, twist: -0.95, strideNear: -20, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: -22, y: -16 }, handFar: { x: 24, y: -12 }, bladeAngle: -2.6, twoHanded: false },
+      { t: 0.48, ease: 'snap',    lean: 0.14,  crouch: 10, twist: 0.95,  strideNear: 26,  strideFar: -22, liftNear: 0, liftFar: 0, handNear: { x: 42, y: -4 },   handFar: { x: -34, y: -2 }, bladeAngle: 0.65, twoHanded: false },
+      { t: 0.74, ease: 'snap',    lean: 0.08,  crouch: 12, twist: -0.75, strideNear: -16, strideFar: 18,  liftNear: 0, liftFar: 0, handNear: { x: -24, y: 12 },  handFar: { x: 32, y: 10 },  bladeAngle: -1.85, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 7,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 16 },   handFar: { x: -10, y: 20 }, bladeAngle: 1.95, twoHanded: false },
+    ],
+  },
+  lql_hurt: {
+    id: 'lql_hurt',
+    label: '受创',
+    duration: 0.34,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0,
+    activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1,
+    dmg: 0, postureDmg: 0, reach: 0,
+    unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.22, crouch: 8, twist: -0.42, strideNear: -12, strideFar: 12, liftNear: 0, liftFar: 0, handNear: { x: -14, y: 16 }, handFar: { x: 14, y: 10 }, bladeAngle: -1.35, twoHanded: false },
+      { t: 1.00, ease: 'smooth', lean: 0.04,  crouch: 7, twist: -0.14, strideNear: -12, strideFar: 14, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 16 },  handFar: { x: -10, y: 20 }, bladeAngle: 1.95, twoHanded: false },
+    ],
+  },
+
+  // ==================== Phase E1-R2 · 4 类雨林原生兵种 + 柳青岚天坑联动招式 ====================
+  ds_dart_shot: {
+    id: 'ds_dart_shot', label: '潜蕨吹箭手 · 翠毒三连点吹', duration: 1.24, isRanged: true, fireTimes: [0.38, 0.58, 0.78], venomDart: true, arrowSpeed: 690, arrowDmg: 7, arrowPostureDmg: 10,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, glintAt: 0.26, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'emerald', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.24, crouch: 28, twist: -0.32, strideNear: -20, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 26, y: -4 }, handFar: { x: 16, y: -2 }, bladeAngle: 0.0, twoHanded: false },
+      { t: 0.38, ease: 'snap',    lean: 0.28, crouch: 30, twist: -0.22, strideNear: -22, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: 30, y: -6 }, handFar: { x: 18, y: -4 }, bladeAngle: -0.04, twoHanded: false },
+      { t: 0.58, ease: 'snap',    lean: 0.26, crouch: 29, twist: -0.20, strideNear: -22, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: 30, y: -5 }, handFar: { x: 18, y: -3 }, bladeAngle: 0.02, twoHanded: false },
+      { t: 0.78, ease: 'snap',    lean: 0.24, crouch: 28, twist: -0.18, strideNear: -20, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 28, y: -6 }, handFar: { x: 16, y: -4 }, bladeAngle: -0.05, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.22, crouch: 26, twist: -0.15, strideNear: -18, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 10 }, handFar: { x: 10, y: 12 }, bladeAngle: 0.20, twoHanded: false },
+    ],
+  },
+  ds_fern_retreat: {
+    id: 'ds_fern_retreat', label: '潜蕨吹箭手 · 苔雾踏蕨后翻', duration: 0.48, smokeBurstAt: 0.12, lungeStart: 0.08, lungeEnd: 0.58, lungeSpeed: -460, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'emerald', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: 0.24, crouch: 18, twist: -0.25, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 6 }, handFar: { x: -10, y: 12 }, bladeAngle: 0.4, twoHanded: false },
+      { t: 0.45, ease: 'smooth', lean: -0.14, crouch: 10, twist: -0.15, strideNear: -24, strideFar: 22, liftNear: 8, liftFar: 6, handNear: { x: 14, y: 10 }, handFar: { x: -12, y: 16 }, bladeAngle: 0.2, twoHanded: false },
+      { t: 1.00, ease: 'smooth', lean: 0.12, crouch: 18, twist: -0.15, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 18, y: 12 }, handFar: { x: 8, y: 14 }, bladeAngle: 0.25, twoHanded: false },
+    ],
+  },
+  ds_bamboo_jab: {
+    id: 'ds_bamboo_jab', label: '潜蕨吹箭手 · 竹匕急刺', duration: 0.56, lungeStart: 0.18, lungeEnd: 0.40, lungeSpeed: 280, activeStart: 0.26, activeEnd: 0.46, parryStart: 0.20, parryEnd: 0.44, glintAt: 0.18, dmg: 10, postureDmg: 14, reach: 96, unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -0.95, endAngle: 0.75, radius: 82, scaleX: 1.12, scaleY: 0.72, thickness: 18, offsetX: 18, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.06, crouch: 18, twist: -0.68, strideNear: -18, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: -12, y: 6 }, handFar: { x: 14, y: 12 }, bladeAngle: -0.3, twoHanded: false },
+      { t: 0.30, ease: 'snap',    lean: 0.28,  crouch: 16, twist: 0.42,  strideNear: 24,  strideFar: -18, liftNear: 0, liftFar: 0, handNear: { x: 34, y: 2 },  handFar: { x: -12, y: 16 }, bladeAngle: 0.06, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.12,  crouch: 18, twist: -0.15, strideNear: -14, strideFar: 16,  liftNear: 0, liftFar: 0, handNear: { x: 18, y: 12 }, handFar: { x: 8, y: 14 },  bladeAngle: 0.25, twoHanded: false },
+    ],
+  },
+  ds_hurt: {
+    id: 'ds_hurt', label: '受创', duration: 0.34, lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.24, crouch: 12, twist: -0.42, strideNear: -14, strideFar: 12, liftNear: 0, liftFar: 0, handNear: { x: -12, y: 16 }, handFar: { x: 14, y: 10 }, bladeAngle: -1.1, twoHanded: false },
+      { t: 1.00, ease: 'smooth', lean: 0.12,  crouch: 18, twist: -0.15, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 18, y: 12 },  handFar: { x: 8, y: 14 },  bladeAngle: 0.25, twoHanded: false },
+    ],
+  },
+  vh_curved_combo: {
+    id: 'vh_curved_combo', label: '苍藤猎手 · 双弯二连掠', duration: 0.92, lungeStart: 0.16, lungeEnd: 0.66, lungeSpeed: 360, activeStart: 0.24, activeEnd: 0.70, parryStart: 0.18, parryEnd: 0.68, glintAt: 0.16, dmg: 14, postureDmg: 18, reach: 118, unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -1.85, endAngle: 1.15, radius: 98, scaleX: 1.14, scaleY: 0.80, thickness: 22, offsetX: 18, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.06, crouch: 14, twist: -0.78, strideNear: -20, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: -16, y: -6 }, handFar: { x: 20, y: 10 }, bladeAngle: -2.05, twoHanded: false },
+      { t: 0.28, ease: 'snap',    lean: 0.24,  crouch: 14, twist: 0.62,  strideNear: 26,  strideFar: -18, liftNear: 0, liftFar: 0, handNear: { x: 36, y: 6 },   handFar: { x: -14, y: 16 }, bladeAngle: 0.45, twoHanded: false },
+      { t: 0.56, ease: 'snap',    lean: 0.22,  crouch: 16, twist: -0.68, strideNear: -18, strideFar: 24,  liftNear: 0, liftFar: 0, handNear: { x: -14, y: 2 },  handFar: { x: 34, y: 4 },  bladeAngle: -1.75, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.08,  crouch: 10, twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 14, y: 22 },  handFar: { x: 8, y: 18 },  bladeAngle: 1.85, twoHanded: false },
+    ],
+  },
+  vh_water_lunge: {
+    id: 'vh_water_lunge', label: '苍藤猎手 · 踏水疾刺', duration: 0.78, lungeStart: 0.22, lungeEnd: 0.52, lungeSpeed: 580, activeStart: 0.34, activeEnd: 0.56, parryStart: 0.26, parryEnd: 0.54, glintAt: 0.22, dmg: 17, postureDmg: 22, reach: 136, unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -0.80, endAngle: 0.70, radius: 118, scaleX: 1.26, scaleY: 0.68, thickness: 20, offsetX: 24, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.14, crouch: 20, twist: -0.84, strideNear: -28, strideFar: 26, liftNear: 0, liftFar: 0, handNear: { x: -22, y: 6 }, handFar: { x: 18, y: 10 }, bladeAngle: -0.25, twoHanded: false },
+      { t: 0.36, ease: 'snap',    lean: 0.36,  crouch: 16, twist: 0.46,  strideNear: 36,  strideFar: -24, liftNear: 0, liftFar: 0, handNear: { x: 44, y: 4 },  handFar: { x: -18, y: 16 }, bladeAngle: 0.08, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.08,  crouch: 10, twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 14, y: 22 }, handFar: { x: 8, y: 18 },   bladeAngle: 1.85, twoHanded: false },
+    ],
+  },
+  vh_sidestep_cut: {
+    id: 'vh_sidestep_cut', label: '苍藤猎手 · 绕侧剪斩', duration: 0.64, lungeStart: 0.16, lungeEnd: 0.42, lungeSpeed: 360, activeStart: 0.28, activeEnd: 0.48, parryStart: 0.20, parryEnd: 0.46, glintAt: 0.18, dmg: 15, postureDmg: 19, reach: 116, unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -1.55, endAngle: 1.05, radius: 98, scaleX: 1.14, scaleY: 0.80, thickness: 22, offsetX: 16, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.18, crouch: 20, twist: -0.78, strideNear: -22, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: -14, y: -4 }, handFar: { x: 16, y: 14 }, bladeAngle: -1.9, twoHanded: false },
+      { t: 0.32, ease: 'snap',    lean: 0.28, crouch: 16, twist: 0.64,  strideNear: 28,  strideFar: -18, liftNear: 0, liftFar: 0, handNear: { x: 36, y: 8 },   handFar: { x: -12, y: 18 }, bladeAngle: 0.52, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.14, crouch: 14, twist: -0.14, strideNear: -14, strideFar: 16,  liftNear: 0, liftFar: 0, handNear: { x: 14, y: 20 },  handFar: { x: 8, y: 16 },   bladeAngle: 1.85, twoHanded: false },
+    ],
+  },
+  vh_vine_whip: {
+    id: 'vh_vine_whip', label: '苍藤猎手 · 甩藤缠足', duration: 0.84, isVineWhip: true, inflictsVineSnare: true,
+    lungeStart: 0.18, lungeEnd: 0.38, lungeSpeed: 210, activeStart: 0.32, activeEnd: 0.54, parryStart: 0.24, parryEnd: 0.52, glintAt: 0.20,
+    dmg: 12, postureDmg: 16, reach: 195, unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -0.68, endAngle: 0.62, radius: 175, scaleX: 1.24, scaleY: 0.54, thickness: 16, offsetX: 30, offsetY: 4 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.06, crouch: 18, twist: -0.86, strideNear: -22, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: -24, y: -6 }, handFar: { x: 18, y: 10 }, bladeAngle: -2.2, twoHanded: false },
+      { t: 0.34, ease: 'snap',    lean: 0.30,  crouch: 16, twist: 0.68,  strideNear: 24,  strideFar: -16, liftNear: 0, liftFar: 0, handNear: { x: 42, y: 4 },   handFar: { x: -16, y: 14 }, bladeAngle: 0.12, twoHanded: false },
+      { t: 0.62, ease: 'smooth',  lean: 0.22,  crouch: 16, twist: 0.30,  strideNear: 18,  strideFar: -14, liftNear: 0, liftFar: 0, handNear: { x: 30, y: 8 },   handFar: { x: -10, y: 16 }, bladeAngle: 0.45, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.14,  crouch: 14, twist: -0.14, strideNear: -14, strideFar: 16,  liftNear: 0, liftFar: 0, handNear: { x: 14, y: 20 },  handFar: { x: 8, y: 16 },  bladeAngle: 1.85, twoHanded: false },
+    ],
+  },
+  mb_root_slam: {
+    id: 'mb_root_slam', label: '菌甲重卫 · 重斧裂根破土', duration: 1.20, lungeStart: 0.34, lungeEnd: 0.58, lungeSpeed: 280, activeStart: 0.48, activeEnd: 0.68, parryStart: 0.38, parryEnd: 0.66, glintAt: 0.32, dmg: 26, postureDmg: 36, reach: 144, unblockable: false, accent: 'emerald', heavy: true, hyperArmor: true,
+    hazardSpec: { mode: 'vine_trail', at: 0.50, radius: 64, delay: 0.44, dmg: 16, postureDmg: 24, style: 'vine', count: 2, stepDist: 105 },
+    arcSpec: { startAngle: -2.15, endAngle: 0.65, radius: 128, scaleX: 1.10, scaleY: 0.88, thickness: 34, offsetX: 18, offsetY: -6 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.18, crouch: 6,  twist: -0.62, strideNear: -22, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: -14, y: -32 }, handFar: { x: -8, y: -26 }, bladeAngle: -2.35, twoHanded: true },
+      { t: 0.48, ease: 'snap',    lean: 0.32,  crouch: 22, twist: 0.48,  strideNear: 28,  strideFar: -22, liftNear: 0, liftFar: 0, handNear: { x: 38, y: 24 },   handFar: { x: 26, y: 22 },  bladeAngle: 0.72, twoHanded: true },
+      { t: 0.78, ease: 'smooth',  lean: 0.20,  crouch: 18, twist: 0.28,  strideNear: 22,  strideFar: -16, liftNear: 0, liftFar: 0, handNear: { x: 30, y: 26 },   handFar: { x: 20, y: 24 },  bladeAngle: 0.85, twoHanded: true },
+      { t: 1.00, ease: 'smooth',  lean: 0.06,  crouch: 10, twist: -0.10, strideNear: -14, strideFar: 16,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 18 },   handFar: { x: 8, y: 24 },   bladeAngle: -0.85, twoHanded: true },
+    ],
+  },
+  mb_moss_sweep: {
+    id: 'mb_moss_sweep', label: '菌甲重卫 · 横斧裂苔', duration: 0.98, lungeStart: 0.28, lungeEnd: 0.56, lungeSpeed: 300, activeStart: 0.42, activeEnd: 0.64, parryStart: 0.32, parryEnd: 0.62, glintAt: 0.28, dmg: 22, postureDmg: 30, reach: 142, unblockable: false, accent: 'emerald', heavy: true, hyperArmor: true,
+    arcSpec: { startAngle: -1.95, endAngle: 1.25, radius: 126, scaleX: 1.18, scaleY: 0.84, thickness: 30, offsetX: 18, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.10, crouch: 12, twist: -0.88, strideNear: -24, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: -24, y: 2 }, handFar: { x: -12, y: 10 }, bladeAngle: -2.45, twoHanded: true },
+      { t: 0.44, ease: 'snap',    lean: 0.22,  crouch: 14, twist: 0.82,  strideNear: 30,  strideFar: -20, liftNear: 0, liftFar: 0, handNear: { x: 42, y: 10 }, handFar: { x: 24, y: 14 },  bladeAngle: 0.88, twoHanded: true },
+      { t: 1.00, ease: 'smooth',  lean: 0.06,  crouch: 10, twist: -0.10, strideNear: -14, strideFar: 16,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 18 }, handFar: { x: 8, y: 24 },   bladeAngle: -0.85, twoHanded: true },
+    ],
+  },
+  mb_charge_crush: {
+    id: 'mb_charge_crush', label: '菌甲重卫 · 蛮藤冲撞', duration: 1.08, lungeStart: 0.32, lungeEnd: 0.68, lungeSpeed: 510, activeStart: 0.38, activeEnd: 0.68, parryStart: 1, parryEnd: 1, glintAt: 0.24, dmg: 28, postureDmg: 40, reach: 124, unblockable: true, accent: 'cinnabar', heavy: true, hyperArmor: true,
+    arcSpec: { startAngle: -1.05, endAngle: 1.05, radius: 106, scaleX: 1.15, scaleY: 0.78, thickness: 28, offsetX: 20, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.16, crouch: 18, twist: -0.45, strideNear: -26, strideFar: 24, liftNear: 0, liftFar: 0, handNear: { x: 14, y: 14 }, handFar: { x: 8, y: 20 },  bladeAngle: -1.2, twoHanded: true },
+      { t: 0.44, ease: 'snap',    lean: 0.38,  crouch: 20, twist: 0.22,  strideNear: 36,  strideFar: -24, liftNear: 0, liftFar: 0, handNear: { x: 32, y: 10 }, handFar: { x: 22, y: 16 }, bladeAngle: -0.4, twoHanded: true },
+      { t: 1.00, ease: 'smooth',  lean: 0.06,  crouch: 10, twist: -0.10, strideNear: -14, strideFar: 16,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 18 }, handFar: { x: 8, y: 24 },  bladeAngle: -0.85, twoHanded: true },
+    ],
+  },
+  mb_hurt: {
+    id: 'mb_hurt', label: '受创', duration: 0.38, lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.20, crouch: 8,  twist: -0.35, strideNear: -14, strideFar: 14, liftNear: 0, liftFar: 0, handNear: { x: 10, y: 14 }, handFar: { x: 4, y: 18 }, bladeAngle: -1.1, twoHanded: true },
+      { t: 1.00, ease: 'smooth', lean: 0.06,  crouch: 10, twist: -0.10, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 18 }, handFar: { x: 8, y: 24 }, bladeAngle: -0.85, twoHanded: true },
+    ],
+  },
+  mt_venom_spit: {
+    id: 'mt_venom_spit', label: '泽沼巨蟾 · 抛物毒潭痰弹', duration: 1.02, isRanged: true, venomLobAt: 0.48, arrowDmg: 14, arrowPostureDmg: 18,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, glintAt: 0.34, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'emerald', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.10, crouch: 26, twist: 0, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 18, y: 10 }, handFar: { x: -12, y: 10 }, bladeAngle: 0, twoHanded: false },
+      { t: 0.50, ease: 'snap',    lean: 0.24,  crouch: 18, twist: 0, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 26, y: 4 },  handFar: { x: -10, y: 8 },  bladeAngle: 0, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 24, twist: 0, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 12 }, handFar: { x: -12, y: 12 }, bladeAngle: 0, twoHanded: false },
+    ],
+  },
+  mt_leap_crush: {
+    id: 'mt_leap_crush', label: '泽沼巨蟾 · 腾跃重压', duration: 1.06, lungeStart: 0.26, lungeEnd: 0.64, lungeSpeed: 520, activeStart: 0.52, activeEnd: 0.72, parryStart: 1, parryEnd: 1, glintAt: 0.22, dmg: 24, postureDmg: 32, reach: 120, unblockable: true, accent: 'cinnabar', heavy: true,
+    arcSpec: { startAngle: -2.4, endAngle: 2.4, radius: 104, scaleX: 1.10, scaleY: 0.75, thickness: 26, offsetX: 8, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.16, crouch: 34, twist: 0, strideNear: -22, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: 14, y: 18 }, handFar: { x: -14, y: 18 }, bladeAngle: 0, twoHanded: false },
+      { t: 0.42, ease: 'outQuad', lean: -0.18, crouch: 4, twist: 0, strideNear: -28, strideFar: 26, liftNear: 28, liftFar: 28, handNear: { x: 26, y: -12 }, handFar: { x: -18, y: -12 }, bladeAngle: 0, twoHanded: false },
+      { t: 0.66, ease: 'snap',    lean: 0.24, crouch: 32, twist: 0, strideNear: 18,  strideFar: -18, liftNear: 0, liftFar: 0, handNear: { x: 22, y: 20 },  handFar: { x: -16, y: 20 },  bladeAngle: 0, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04, crouch: 24, twist: 0, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 12 },  handFar: { x: -12, y: 12 },  bladeAngle: 0, twoHanded: false },
+    ],
+  },
+  mt_tongue_lash: {
+    id: 'mt_tongue_lash', label: '泽沼巨蟾 · 迅舌抽击', duration: 0.72, isTongueLash: true, lungeStart: 0.18, lungeEnd: 0.36, lungeSpeed: 220, activeStart: 0.26, activeEnd: 0.48, parryStart: 0.20, parryEnd: 0.46, glintAt: 0.18, dmg: 14, postureDmg: 18, reach: 168, unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -0.55, endAngle: 0.55, radius: 138, scaleX: 1.32, scaleY: 0.52, thickness: 18, offsetX: 28, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.08, crouch: 26, twist: 0, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 12 }, handFar: { x: -12, y: 12 }, bladeAngle: 0, twoHanded: false },
+      { t: 0.32, ease: 'snap',    lean: 0.28,  crouch: 20, twist: 0, strideNear: 12,  strideFar: -12, liftNear: 0, liftFar: 0, handNear: { x: 34, y: 4 },  handFar: { x: -14, y: 12 }, bladeAngle: 0, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 24, twist: 0, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 12 }, handFar: { x: -12, y: 12 }, bladeAngle: 0, twoHanded: false },
+    ],
+  },
+  mt_hurt: {
+    id: 'mt_hurt', label: '受创', duration: 0.34, lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.22, crouch: 20, twist: 0, strideNear: -14, strideFar: 14, liftNear: 0, liftFar: 0, handNear: { x: 10, y: 16 }, handFar: { x: -10, y: 16 }, bladeAngle: 0, twoHanded: false },
+      { t: 1.00, ease: 'smooth', lean: 0.04,  crouch: 24, twist: 0, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 12 }, handFar: { x: -12, y: 12 }, bladeAngle: 0, twoHanded: false },
+    ],
+  },
+  lql_wind_blades: {
+    id: 'lql_wind_blades', label: '柳青岚 · 翠叶风刃', duration: 0.94, windBladesAt: 0.44, lungeStart: 0.24, lungeEnd: 0.48, lungeSpeed: 180, activeStart: 0.40, activeEnd: 0.58, parryStart: 0.34, parryEnd: 0.56, glintAt: 0.28, dmg: 16, postureDmg: 22, reach: 125, unblockable: false, accent: 'emerald', heavy: false,
+    arcSpec: { startAngle: -1.75, endAngle: 1.25, radius: 112, scaleX: 1.18, scaleY: 0.82, thickness: 24, offsetX: 16, offsetY: -4 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.10, crouch: 10, twist: -0.84, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: -20, y: -12 }, handFar: { x: 22, y: 6 },  bladeAngle: -2.2, twoHanded: false },
+      { t: 0.44, ease: 'snap',    lean: 0.22,  crouch: 12, twist: 0.78,  strideNear: 26,  strideFar: -18, liftNear: 0, liftFar: 0, handNear: { x: 42, y: 4 },    handFar: { x: -16, y: 14 }, bladeAngle: 0.48, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 7,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 16 },   handFar: { x: -10, y: 20 }, bladeAngle: 1.95, twoHanded: false },
+    ],
+  },
+  lql_vine_eruption: {
+    id: 'lql_vine_eruption', label: '柳青岚 · 青藤破土', duration: 1.06, lungeStart: 0.16, lungeEnd: 0.38, lungeSpeed: -160, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, glintAt: 0.26, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'emerald', heavy: true,
+    hazardSpec: { mode: 'vine_trail', at: 0.42, radius: 74, delay: 0.58, dmg: 18, postureDmg: 24, style: 'vine', count: 3, stepDist: 108 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.12, crouch: 12, twist: -0.65, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: -18 }, handFar: { x: -14, y: 8 }, bladeAngle: -1.45, twoHanded: false },
+      { t: 0.42, ease: 'snap',    lean: 0.18,  crouch: 18, twist: 0.45,  strideNear: 18,  strideFar: -16, liftNear: 0, liftFar: 0, handNear: { x: 32, y: 20 },  handFar: { x: -12, y: 12 }, bladeAngle: 1.15, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 7,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 16 },  handFar: { x: -10, y: 20 }, bladeAngle: 1.95, twoHanded: false },
     ],
   },
 };

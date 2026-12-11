@@ -3,6 +3,8 @@
 
 import { clamp, lerp } from '../core/math.js';
 import {
+  BIOME_CHANNEL_COUNT,
+  createBiomeWeightObj,
   GRID_MACRO,
   MACRO_H,
   MACRO_W,
@@ -23,12 +25,12 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
   const shadowMacro = new Float32Array(total);
   const riverMacro = new Uint8Array(total);
   const roadMacro = new Uint8Array(total);
-  // 5 通道生物群系权重 Uint8 [snow, burnt, citadel, river, danxia]（仅 2.97 MB）
-  const biomePacked = new Uint8Array(total * 5);
+  // Phase D: 8 通道生物群系权重 Uint8 [snow, burnt, citadel, river, danxia, rainforest, grassland, thunder] (~6.8 MB)
+  const biomePacked = new Uint8Array(total * BIOME_CHANNEL_COUNT);
   const regionCode = new Uint8Array(total);
 
   const tmp = { z: 0, river: 0, road: 0, stone: 0 };
-  const bwTmp = { snow: 0, burnt: 0, citadel: 0, river: 0, danxia: 0 };
+  const bwTmp = createBiomeWeightObj();
 
   // 第 1 遍：全大陆 1000×594 粗海拔 + 河道/道路 + 生物群系 + 流域 ID
   for (let my = 0; my < MACRO_H; my++) {
@@ -45,21 +47,29 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
       roadMacro[idx] = Math.round(clamp(tmp.road, 0, 1) * 255);
 
       const bw = sampleBiomeWeights(wx, wy, z, bwTmp);
-      const bo = idx * 5;
+      const bo = idx * BIOME_CHANNEL_COUNT;
       biomePacked[bo] = Math.round(bw.snow * 255);
       biomePacked[bo + 1] = Math.round(bw.burnt * 255);
       biomePacked[bo + 2] = Math.round(bw.citadel * 255);
       biomePacked[bo + 3] = Math.round(bw.river * 255);
       biomePacked[bo + 4] = Math.round(bw.danxia * 255);
+      biomePacked[bo + 5] = Math.round(bw.rainforest * 255);
+      biomePacked[bo + 6] = Math.round(bw.grassland * 255);
+      biomePacked[bo + 7] = Math.round(bw.thunder * 255);
 
       regionCode[idx] = resolveBasinAtPoint(wx, wy).code;
     }
   }
 
-  // 第 2 遍：全大陆西北高空光线步进长阴影（跨 26 步 × 32 px ≈ 830 px，零瓦片边界接缝！）
-  const sunStepX = -0.82;
-  const sunStepY = -0.60;
-  const sunStepZ = 0.088;
+  // 第 2 遍：全大陆西北低斜角长阴影（26 步 ≈ 830 px）+ 全向崖脚深渊环境遮蔽（根治北崖与侧崖高度错觉！）
+  const sunStepX = -0.84;
+  const sunStepY = -0.54;
+  const sunStepZ = 0.066 * (GRID_MACRO / 32);
+  const AO_OFFS = [
+    [0, 1, 1.00], [0, 2, 0.72], [0, 3, 0.44],   // 南侧高崖压向北麓低谷（北崖落差核心线索！）
+    [1, 0, 0.88], [2, 0, 0.56], [-1, 0, 0.88], [-2, 0, 0.56], // 东西侧崖脚深渊压暗
+    [0, -1, 0.62], [1, 1, 0.74], [-1, 1, 0.74],
+  ];
   for (let my = 0; my < MACRO_H; my++) {
     const rowOff = my * MACRO_W;
     for (let mx = 0; mx < MACRO_W; mx++) {
@@ -68,8 +78,9 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
       let occ = 0;
       let sx = mx;
       let sy = my;
-      let sz = z0 + 0.06;
-      for (let s = 1; s <= 18; s++) {
+      let sz = z0 + 0.05;
+      const maxSteps = Math.max(16, Math.round(26 * (32 / GRID_MACRO)));
+      for (let s = 1; s <= maxSteps; s++) {
         sx += sunStepX;
         sy += sunStepY;
         sz += sunStepZ;
@@ -78,12 +89,24 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
         if (ix < 0 || ix >= MACRO_W || iy < 0 || iy >= MACRO_H) break;
         const diff = zMacro[iy * MACRO_W + ix] - sz;
         if (diff > 0) {
-          const v = clamp(diff * 2.2 * (1 - s / 22), 0, 1);
+          const v = clamp(diff * 2.35 * (1 - s / (maxSteps + 4)), 0, 1);
           if (v > occ) occ = v;
-          if (occ >= 0.92) break;
+          if (occ >= 0.94) break;
         }
       }
-      shadowMacro[idx] = occ;
+      // 全向近崖深渊 AO：凡紧邻更高山崖（尤其北向背坡下沿与东西侧崖下沿）均自然沉暗，瞬间拉开上下层空间落差！
+      let cliffAo = 0;
+      for (let k = 0; k < AO_OFFS.length; k++) {
+        const ax = mx + AO_OFFS[k][0];
+        const ay = my + AO_OFFS[k][1];
+        if (ax < 0 || ax >= MACRO_W || ay < 0 || ay >= MACRO_H) continue;
+        const dz = zMacro[ay * MACRO_W + ax] - z0;
+        if (dz > 0.36) {
+          const aoV = clamp((dz - 0.36) * 0.78, 0, 0.72) * AO_OFFS[k][2];
+          if (aoV > cliffAo) cliffAo = aoV;
+        }
+      }
+      shadowMacro[idx] = Math.min(0.95, Math.max(occ, cliffAo));
     }
   }
 
@@ -131,12 +154,15 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
         const sh = shadowMacro[idx];
         const rv = riverMacro[idx] * (1 / 255);
         const rd = roadMacro[idx] * (1 / 255);
-        const bo = idx * 5;
+        const bo = idx * BIOME_CHANNEL_COUNT;
         const snow = biomePacked[bo] * (1 / 255);
         const burnt = biomePacked[bo + 1] * (1 / 255);
         const citadel = biomePacked[bo + 2] * (1 / 255);
         const riverB = biomePacked[bo + 3] * (1 / 255);
         const danxia = biomePacked[bo + 4] * (1 / 255);
+        const rainforest = biomePacked[bo + 5] * (1 / 255);
+        const grassland = biomePacked[bo + 6] * (1 / 255);
+        const thunder = biomePacked[bo + 7] * (1 / 255);
 
         // 三级明度基色 + 流域色板
         let r = 208 + clamp((z - 1.0) * 18, -26, 30);
@@ -168,6 +194,24 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
           g += (116 - g) * (citadel * 0.74);
           b += (118 - b) * (citadel * 0.72);
         }
+        if (rainforest > 0.004) {
+          const rfElev = clamp((z + 1.0) * 0.45, 0, 1);
+          r += (lerp(72, 114, rfElev) - r) * (rainforest * 0.84);
+          g += (lerp(136, 158, rfElev) - g) * (rainforest * 0.84);
+          b += (lerp(106, 118, rfElev) - b) * (rainforest * 0.82);
+        }
+        if (grassland > 0.004) {
+          const grElev = clamp(z * 0.45, 0, 1);
+          r += (lerp(168, 196, grElev) - r) * (grassland * 0.80);
+          g += (lerp(178, 174, grElev) - g) * (grassland * 0.80);
+          b += (lerp(114, 122, grElev) - b) * (grassland * 0.78);
+        }
+        if (thunder > 0.004) {
+          const thElev = clamp((z - 1.0) * 0.55, 0, 1);
+          r += (lerp(78, 112, thElev) - r) * (thunder * 0.84);
+          g += (lerp(82, 112, thElev) - g) * (thunder * 0.84);
+          b += (lerp(98, 136, thElev) - b) * (thunder * 0.84);
+        }
 
         if (z > 2.65) {
           const pm = clamp((z - 2.65) / 0.45, 0, 1);
@@ -180,10 +224,15 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
           g += (164 - g) * (rd * 0.65);
           b += (116 - b) * (rd * 0.65);
         }
-        if (rv > 0.08 && z < 0.25) {
-          r += (82 - r) * (rv * 0.85);
-          g += (114 - g) * (rv * 0.85);
-          b += (118 - b) * (rv * 0.85);
+        if (rv > 0.08 && z < 0.32) {
+          const zFade = clamp((0.32 - z) / 0.18, 0, 1);
+          const wr = rainforest > 0.35 ? 58 : 82;
+          const wg = rainforest > 0.35 ? 148 : 114;
+          const wb = rainforest > 0.35 ? 144 : 118;
+          const wMix = rv * 0.88 * zFade;
+          r += (wr - r) * wMix;
+          g += (wg - g) * wMix;
+          b += (wb - b) * wMix;
         }
 
         // 等高线陡崖暗棱 + 大陆投影
@@ -234,16 +283,20 @@ export function createMacroLut({ buildOverviewCanvas = true } = {}) {
     const w10 = tx * (1 - ty) * (1 / 255);
     const w01 = (1 - tx) * ty * (1 / 255);
     const w11 = tx * ty * (1 / 255);
-    const o00 = (y0 * MACRO_W + x0) * 5;
-    const o10 = o00 + 5;
-    const o01 = o00 + MACRO_W * 5;
-    const o11 = o01 + 5;
+    const ch = BIOME_CHANNEL_COUNT;
+    const o00 = (y0 * MACRO_W + x0) * ch;
+    const o10 = o00 + ch;
+    const o01 = o00 + MACRO_W * ch;
+    const o11 = o01 + ch;
 
     out.snow = biomePacked[o00] * w00 + biomePacked[o10] * w10 + biomePacked[o01] * w01 + biomePacked[o11] * w11;
     out.burnt = biomePacked[o00 + 1] * w00 + biomePacked[o10 + 1] * w10 + biomePacked[o01 + 1] * w01 + biomePacked[o11 + 1] * w11;
     out.citadel = biomePacked[o00 + 2] * w00 + biomePacked[o10 + 2] * w10 + biomePacked[o01 + 2] * w01 + biomePacked[o11 + 2] * w11;
     out.river = biomePacked[o00 + 3] * w00 + biomePacked[o10 + 3] * w10 + biomePacked[o01 + 3] * w01 + biomePacked[o11 + 3] * w11;
     out.danxia = biomePacked[o00 + 4] * w00 + biomePacked[o10 + 4] * w10 + biomePacked[o01 + 4] * w01 + biomePacked[o11 + 4] * w11;
+    out.rainforest = biomePacked[o00 + 5] * w00 + biomePacked[o10 + 5] * w10 + biomePacked[o01 + 5] * w01 + biomePacked[o11 + 5] * w11;
+    out.grassland = biomePacked[o00 + 6] * w00 + biomePacked[o10 + 6] * w10 + biomePacked[o01 + 6] * w01 + biomePacked[o11 + 6] * w11;
+    out.thunder = biomePacked[o00 + 7] * w00 + biomePacked[o10 + 7] * w10 + biomePacked[o01 + 7] * w01 + biomePacked[o11 + 7] * w11;
     return out;
   }
 

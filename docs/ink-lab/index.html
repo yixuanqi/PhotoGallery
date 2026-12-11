@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>赤沙悬墨 · 孤刀入关</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%239c241a'/%3E%3Crect x='5' y='5' width='54' height='54' rx='6' fill='none' stroke='%23f4d8a8' stroke-width='2.5'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fdf0d5' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
   <style>
     * { box-sizing: border-box; user-select: none; }
     html, body {
@@ -13,17 +14,48 @@
     }
     #stage-canvas { display: block; width: 100%; height: 100%; cursor: default; }
 
-    /* 左上极简半透水墨主角状态 */
+    /* P3 商业级水墨宣纸质感 HUD（漆墨卷轴 + 朱金印角 + 领域反差自适应） */
+    @keyframes inkScrollUnfold {
+      from { opacity: 0; transform: translate(-50%, 10px) scaleX(0.94); }
+      to   { opacity: 1; transform: translate(-50%, 0) scaleX(1); }
+    }
+    @keyframes modalCardUnfold {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
     #hero-hud {
       position: fixed; top: 14px; left: 18px; z-index: 12;
-      width: 248px; padding: 8px 12px; border-radius: 7px;
-      background: rgba(20, 15, 11, 0.72);
-      border: 1px solid rgba(216, 162, 74, 0.42);
+      min-width: 278px; width: max-content; max-width: 348px; padding: 9px 13px 8px; border-radius: 5px;
+      background: linear-gradient(135deg, rgba(24, 18, 13, 0.80), rgba(16, 12, 9, 0.72));
+      border: 1px solid rgba(216, 162, 74, 0.44);
+      border-left: 3px solid #b43226;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(246, 224, 178, 0.14);
+      backdrop-filter: blur(4px);
       color: #f4e4c4; pointer-events: none;
+      transition: opacity 0.26s ease, border-color 0.35s, background 0.35s, box-shadow 0.35s;
     }
-    .hud-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 5px; }
-    .hud-name { font-size: 13.5px; font-weight: 700; letter-spacing: 0.12em; color: #f6dfad; }
-    .hud-sub { font-size: 11px; color: #d8c096; letter-spacing: 0.05em; }
+    body.ink-domain-active #hero-hud,
+    body.ink-domain-active #boss-hud {
+      background: rgba(17, 15, 13, 0.90);
+      border-color: rgba(200, 43, 32, 0.75);
+      box-shadow: 0 0 0 1.5px rgba(245, 241, 230, 0.75), 0 10px 28px rgba(0, 0, 0, 0.42);
+    }
+    .hud-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+    .hud-name { font-size: 13px; font-weight: 700; letter-spacing: 0.10em; color: #f6dfad; white-space: nowrap; flex-shrink: 0; }
+    .hud-sub { font-size: 11px; color: #d8c096; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 204px; }
+    .hud-sub-wrap { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+    .weather-seal {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 17px; height: 17px; border-radius: 3px; font-size: 10.5px; font-weight: 700;
+      border: 1px solid rgba(230, 184, 92, 0.65); background: rgba(164, 52, 34, 0.42);
+      color: #fae8be; line-height: 1; transition: background 0.35s, border-color 0.35s, color 0.35s;
+    }
+    .weather-seal[data-w="clear"]     { background: rgba(176, 122, 42, 0.36); border-color: rgba(242, 204, 124, 0.72); color: #fff0c2; }
+    .weather-seal[data-w="fog"]       { background: rgba(110, 138, 142, 0.36); border-color: rgba(196, 220, 224, 0.68); color: #e4f2f4; }
+    .weather-seal[data-w="rain"]      { background: rgba(56, 98, 128, 0.46); border-color: rgba(154, 204, 232, 0.72); color: #dcf2ff; }
+    .weather-seal[data-w="storm"]     { background: rgba(88, 56, 122, 0.52); border-color: rgba(192, 164, 242, 0.78); color: #efe2ff; }
+    .weather-seal[data-w="sandstorm"] { background: rgba(168, 102, 42, 0.48); border-color: rgba(236, 178, 112, 0.76); color: #ffe6be; }
+    .weather-seal[data-w="blizzard"]  { background: rgba(102, 148, 176, 0.46); border-color: rgba(210, 236, 250, 0.78); color: #eef8ff; }
     .bar-track {
       position: relative; height: 7px; border-radius: 3px; overflow: hidden;
       background: rgba(255, 244, 218, 0.12); border: 1px solid rgba(230, 184, 92, 0.34);
@@ -74,20 +106,22 @@
     }
     #duel-banner.visible { opacity: 1; transform: translate(-50%, 0); }
 
-    /* 极简底部水墨残笺阅读栏（观悬赏榜/角色对白时柔和浮现，带水墨半身肖像框） */
+    /* P3 宣纸水墨残笺阅读栏（淡宣金纹卷轴 + 柔缓展开动效） */
     #lore-scroll {
-      position: fixed; left: 50%; bottom: 56px; transform: translate(-50%, 10px); z-index: 14;
-      width: min(620px, calc(100vw - 44px));
-      padding: 12px 18px; border-radius: 6px;
-      background: rgba(20, 15, 11, 0.88);
-      border-top: 1.5px solid rgba(216, 162, 74, 0.72);
-      border-bottom: 1.5px solid rgba(216, 162, 74, 0.72);
+      position: fixed; left: 50%; bottom: 48px; transform: translate(-50%, 12px) scaleX(0.95); z-index: 14;
+      width: min(640px, calc(100vw - 44px));
+      padding: 13px 20px; border-radius: 4px;
+      background: linear-gradient(180deg, rgba(28, 21, 15, 0.92), rgba(19, 14, 10, 0.90));
+      border-top: 1.5px solid rgba(224, 174, 86, 0.78);
+      border-bottom: 1.5px solid rgba(224, 174, 86, 0.78);
+      border-left: 3px solid rgba(176, 46, 36, 0.85);
+      backdrop-filter: blur(5px);
       color: #f3e4c5; pointer-events: none;
-      opacity: 0; transition: opacity 0.28s, transform 0.28s;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+      opacity: 0; transition: opacity 0.30s cubic-bezier(0.22, 1, 0.36, 1), transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(248, 230, 186, 0.14);
       display: flex; align-items: flex-start; gap: 14px;
     }
-    #lore-scroll.visible { opacity: 1; transform: translate(-50%, 0); }
+    #lore-scroll.visible { opacity: 1; transform: translate(-50%, 0) scaleX(1); }
     #lore-portrait { flex: 0 0 auto; display: none; padding-top: 2px; }
     #lore-portrait.has-portrait { display: block; }
     .lore-text-wrap { flex: 1 1 auto; min-width: 0; }
@@ -130,19 +164,26 @@
     .chip.action-chip { border-color: rgba(230, 184, 92, 0.55); color: #ffe5a3; }
     #fps-tag { font-size: 11px; color: #b9a482; text-align: right; }
 
+    /* P3 视觉降噪静默键位栏：精简核心操作，游历 4.5s 后自动淡隐为轻雾，按 H 显隐或悬停即清 */
     #controls-bar {
-      position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 10;
-      display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
-      padding: 5px 14px; border-radius: 999px;
-      background: rgba(20, 15, 11, 0.72);
-      border: 1px solid rgba(216, 162, 74, 0.32);
-      color: #ebd8b0; font-size: 11.5px;
-      max-width: calc(100vw - 24px);
+      position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 10;
+      display: flex; gap: 11px; flex-wrap: nowrap; align-items: center; justify-content: center;
+      padding: 4px 14px; border-radius: 999px;
+      background: rgba(18, 13, 10, 0.56);
+      border: 1px solid rgba(216, 162, 74, 0.24);
+      backdrop-filter: blur(3px);
+      color: rgba(235, 216, 176, 0.90); font-size: 11px; letter-spacing: 0.04em;
+      max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden;
+      opacity: 0.86;
+      transition: opacity 0.45s ease, transform 0.35s ease;
     }
+    #controls-bar.quiet { opacity: 0.18; }
+    #controls-bar:hover { opacity: 0.94 !important; }
+    #controls-bar.user-hidden { opacity: 0 !important; pointer-events: none; transform: translate(-50%, 10px); }
     #controls-bar kbd {
-      padding: 1px 5px; border-radius: 4px;
-      background: rgba(235, 216, 176, 0.15); border: 1px solid rgba(235, 216, 176, 0.32);
-      font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #fff2cf;
+      padding: 1px 4px; border-radius: 3px;
+      background: rgba(235, 216, 176, 0.12); border: 1px solid rgba(235, 216, 176, 0.28);
+      font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: #faeac4;
     }
 
     /* 顶部一行短存记提示（置于 Boss 血条下方，彻底避免遮挡首领血条） */
@@ -166,13 +207,23 @@
     }
     #memory-modal.visible { display: flex; }
     .memory-card {
-      width: min(500px, calc(100vw - 40px));
-      padding: 20px 24px 16px; border-radius: 7px;
-      background: rgba(20, 15, 11, 0.94);
+      position: relative;
+      width: min(510px, calc(100vw - 40px));
+      padding: 22px 26px 18px; border-radius: 5px;
+      background: linear-gradient(180deg, rgba(28, 21, 15, 0.96), rgba(18, 13, 10, 0.95));
       border-top: 2px solid #d8a24a; border-bottom: 2px solid #d8a24a;
+      border-left: 1px solid rgba(216, 162, 74, 0.24);
+      border-right: 1px solid rgba(216, 162, 74, 0.24);
       color: #f4e4c4; text-align: center;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(250, 232, 192, 0.14);
+      animation: modalCardUnfold 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .memory-card::before, .memory-card::after {
+      content: ""; position: absolute; width: 10px; height: 10px;
+      border-color: rgba(200, 52, 38, 0.85); border-style: solid; pointer-events: none;
+    }
+    .memory-card::before { top: 6px; left: 6px; border-width: 1.5px 0 0 1.5px; }
+    .memory-card::after  { bottom: 6px; right: 6px; border-width: 0 1.5px 1.5px 0; }
     .memory-header {
       display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 10px;
     }
@@ -209,7 +260,16 @@
     body.title-active #hero-hud,
     body.title-active #boss-hud,
     body.title-active #controls-bar,
-    body.title-active #lore-scroll {
+    body.title-active #lore-scroll,
+    body.scenic-rest-active #hero-hud,
+    body.scenic-rest-active #boss-hud,
+    body.scenic-rest-active #controls-bar,
+    body.scenic-rest-active #lore-scroll,
+    body.cutscene-active #hero-hud,
+    body.cutscene-active #boss-hud,
+    body.cutscene-active #controls-bar,
+    body.cutscene-active #lore-scroll,
+    body.cutscene-active #save-toast {
       opacity: 0 !important;
       pointer-events: none !important;
     }
@@ -228,7 +288,7 @@
     }
     #title-overlay.visible { display: flex; }
     .title-panel {
-      width: min(380px, calc(100vw - 48px));
+      width: min(442px, calc(100vw - 48px));
       display: flex; flex-direction: column; gap: 18px;
     }
     .title-head {
@@ -280,7 +340,7 @@
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
     }
     .title-foot {
-      font-size: 11.5px; color: #aa926c; letter-spacing: 0.08em; margin-top: 4px;
+      font-size: 11.5px; color: #aa926c; letter-spacing: 0.05em; margin-top: 4px; white-space: nowrap;
     }
   </style>
 </head>
@@ -290,7 +350,7 @@
   <header id="hero-hud">
     <div class="hud-row">
       <span class="hud-name">无名捉钱客</span>
-      <span class="hud-sub" id="zone-tag">西口篝火 · 暮沙残阳</span>
+      <span class="hud-sub-wrap"><span class="hud-sub" id="zone-tag">西口篝火 · 暮沙残阳</span><span class="weather-seal" id="weather-seal" data-w="clear" style="display:none;" title="局部战区天象">晴</span></span>
     </div>
     <div class="bar-track"><div class="hp-lag" id="hero-hp-lag"></div><div class="hp-fill" id="hero-hp-fill"></div></div>
     <div class="pos-track"><div class="pos-fill" id="hero-pos-fill"></div></div>
@@ -382,6 +442,9 @@
           <button type="button" class="chip" data-region-warp="2,0">焚粮荒营</button>
           <button type="button" class="chip" data-region-warp="3,0">铁闸关</button>
           <button type="button" class="chip" data-region-warp="4,0">凉州总坛</button>
+          <button type="button" class="chip action-chip" data-region-warp="oasis">月牙绿洲</button>
+          <button type="button" class="chip action-chip" data-region-warp="bamboo">青绿竹海</button>
+          <button type="button" class="chip action-chip" data-region-warp="qinmo">琴魔·素商</button>
         </div>
       </div>
       <div class="ctrl-group">
@@ -425,18 +488,14 @@
   </aside>
 
   <div id="controls-bar">
-    <span><kbd>WASD</kbd> 游历</span>
-    <span><kbd>按住 Ctrl</kbd> 下蹲静步</span>
-    <span><kbd>Shift</kbd> 疾跑</span>
-    <span id="ctrl-dash"><kbd>Space</kbd> 轻功见影</span>
-    <span id="ctrl-attack"><kbd>J</kbd> 连斩</span>
-    <span><kbd>L / F</kbd> 架刀 · 弹反</span>
-    <span id="ctrl-iaido"><kbd>K→松开</kbd> 居合一闪</span>
-    <span><kbd>C</kbd> 暗器 · <kbd>G / 1-3</kbd> 切换</span>
-    <span><kbd>E</kbd> 交互 / 暗袭 / 篝火 / 处决</span>
-    <span><kbd>Q</kbd> 饮酒</span>
-    <span><kbd>Tab</kbd> 舆图</span>
-    <span><kbd>Esc</kbd> 设置</span>
+    <span><kbd>WASD</kbd>/<kbd>Shift</kbd> 游历 · <kbd>Z</kbd> 潜行</span>
+    <span id="ctrl-dash"><kbd>Space</kbd> 垫步</span>
+    <span id="ctrl-attack"><kbd>J</kbd> 斩</span>
+    <span><kbd>L</kbd> 弹反</span>
+    <span id="ctrl-iaido"><kbd>K 长按</kbd> 拔刀斩</span>
+    <span id="ctrl-blink" style="display:none;"><kbd>I / 右键</kbd> 逐影瞬移</span>
+    <span><kbd>V</kbd> 锁定 · <kbd>C/G</kbd> 暗器</span>
+    <span><kbd>E</kbd> 交互/暗袭 · <kbd>Q</kbd> 饮酒 · <kbd>N</kbd> 清风引路 · <kbd>Tab</kbd> 舆图 · <kbd>H</kbd> 隐栏</span>
   </div>
 
   <script type="module" src="./src/main.js"></script>
