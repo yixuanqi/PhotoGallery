@@ -2,7 +2,28 @@
 
 2026-12-12 · Windows · Node 24.14.0 · playwright-core 1.62.1 · Chrome 158.0.8127.107，Headless 模式。WebGL 2 报告 ANGLE、Intel Arc 140V、Direct3D 11。测试服务只监听 127.0.0.1，使用 `/PhotoGallery/doudou-tank/`。没有部署、推送或写入线上进度。
 
-## 已验证
+## 桥边穿模专项复测
+
+用户报告第一关出口的木板盖住履带。初次验收在车已完全离开木板后拍照，且仅检查角色中心投影，因而漏掉回弹过程。按同一套输入在 Chrome 中测试开发分支的 36baf1d 和修复版。基线加载该提交的六个原始模块，额外只给被测网格加名称。两次都使用当前的检测器和阈值，保留[失败记录](../../evidence/doudou-tank/contacts/before-contacts.json)及[复测记录](../../evidence/doudou-tank/contacts/after-contacts.json)。
+
+| 相同的 10 条路线 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 报错路线数 | 10 | 0 |
+| 违反至少一项判据的物理步数 | 6,273 / 11,987 | 0 / 11,987 |
+| 车辆与受测木板的最大包围盒穿入量 | 0.160156 | 0.006613 |
+| 至少一个视口被挡轮毂的步数 | 518 | 0 |
+| 单一视口最多同时被挡的近侧轮毂中心 | 3 | 0 |
+
+- [挡轮复现](../../evidence/doudou-tank/contacts/before-exit-424.jpg)与[修复后](../../evidence/doudou-tank/contacts/after-exit-424.jpg)采用 S 90 步、D 424 步、松开 180 步。此处近侧木板会挡住两个轮毂中心。该路线没有测到履带与鸭道实体相交。
+- [车背与木板相交](../../evidence/doudou-tank/contacts/before-exit-460.jpg)与[修复后](../../evidence/doudou-tank/contacts/after-exit-460.jpg)只把 D 改为 460 步。另一路线 reverse 在原版测到履带齿块与鸭道穿入 0.095592。不能仅凭一张截图确定原操作属于哪一种。
+- 前两关重新约束侧移和转角。第一关车道加宽，鸭板行程从 1.55 调至 1.2，接岸改为铰接，驶近出口时平滑抬高视角。三个关卡都在履带边缘及凸折点求承托高度，第三关消除坡面和托盘高度偏差。
+- 修复后检测器未测到车体与鸭板相交。最大剩余值发生在第二关齿块与承重板，低于 0.01。3,200 个板心或托举采样中的最大最近接触间隙为 0.000176。共 11 项 Node 测试通过，包括 4 项检测器对照测试。
+- `npm run check` 已完整通过。修复后又以[方向键](../../evidence/doudou-tank/contacts/run-1920.json)、[WASD](../../evidence/doudou-tank/contacts/run-1366.json)、[竖屏模拟触摸](../../evidence/doudou-tank/contacts/run-390.json)及[横屏模拟触摸](../../evidence/doudou-tank/contacts/run-844.json)完成三关，四组均无控制台或资源错误。对照了两个出口停车位置和[竖屏压板](../../evidence/doudou-tank/contacts/garden-390.jpg)、[横屏回弹](../../evidence/doudou-tank/contacts/raised-844.jpg)。此轮未复跑初版的长跑或帧率专项。
+- 判据与复测步骤见 [测试计划](TEST_PLAN.md)。车背采用含圆角的保守包围盒，测量值为盒间分离距离。检测范围限于指定车辆部件、木板、视线和路线，未遍历花草、石壁、鸭脚、五金装饰或任意输入。视线检查不会覆盖只遮住轮缘的情况。
+
+## 初版验收存档（36baf1d）
+
+以下为修复前已完成的功能回归，保留当时的资源计数和报告。
 
 | 浏览器视口 | 实际输入 | 三关结果 | 关键画面主渲染调用 | 证据 |
 | --- | --- | --- | --- | --- |

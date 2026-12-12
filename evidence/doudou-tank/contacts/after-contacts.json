@@ -1,0 +1,621 @@
+{
+  "browser": "158.0.8127.107",
+  "shots": [
+    {
+      "ticks": 424,
+      "player": {
+        "x": 4.288194444444496,
+        "y": 0.04871935662422901,
+        "z": -1.33,
+        "vx": 0,
+        "vz": 0,
+        "yaw": -2.3087678368468996e-21,
+        "pitch": -0.026841791510286338,
+        "roll": -6.200773298818112e-23,
+        "distance": 15.525694444444579,
+        "speed": 0,
+        "lean": -4.1364891615981155e-7
+      },
+      "tilt": 0.5368750056049074
+    },
+    {
+      "ticks": 460,
+      "player": {
+        "x": 5.608194444444507,
+        "y": 6.080639067549156e-7,
+        "z": -1.33,
+        "vx": 0,
+        "vz": 0,
+        "yaw": -1.9262126119898593e-22,
+        "pitch": -4.136489161598183e-7,
+        "roll": 0,
+        "distance": 16.84569444444453,
+        "speed": 0,
+        "lean": -4.136489161598183e-7
+      },
+      "tilt": 0.048753932542575984
+    }
+  ],
+  "screens": [
+    [
+      1366,
+      768
+    ],
+    [
+      1920,
+      1080
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      844,
+      390
+    ]
+  ],
+  "limits": {
+    "lane": 0.01,
+    "forbidden": 0.002,
+    "hover": 0.04,
+    "blockedHubs": 0
+  },
+  "runs": [
+    {
+      "id": "exit-424",
+      "level": 1,
+      "keys": [
+        [
+          "s",
+          90
+        ],
+        [
+          "d",
+          424
+        ],
+        [
+          "",
+          180
+        ]
+      ],
+      "ticks": 694,
+      "depth": 0.005918,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.005918,
+        "track-shoe/pressure-pad": 0.005449,
+        "track-cleat/pressure-lip": 0.004748,
+        "track-shoe/pressure-lip": 0.003907
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 360,
+        "x": -1.849722,
+        "z": -1.33,
+        "y": 0.010286,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.952426,
+        "pair": "track-cleat/pressure-pad",
+        "part": 7,
+        "plank": 0
+      },
+      "highest": {
+        "tick": 411,
+        "x": 0.020278,
+        "z": -1.33,
+        "y": 0.012144,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "exit-460",
+      "level": 1,
+      "keys": [
+        [
+          "s",
+          90
+        ],
+        [
+          "d",
+          460
+        ],
+        [
+          "",
+          180
+        ]
+      ],
+      "ticks": 730,
+      "depth": 0.005918,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.005918,
+        "track-shoe/pressure-pad": 0.005449,
+        "track-cleat/pressure-lip": 0.004748,
+        "track-shoe/pressure-lip": 0.003907
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 360,
+        "x": -1.849722,
+        "z": -1.33,
+        "y": 0.010286,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.952426,
+        "pair": "track-cleat/pressure-pad",
+        "part": 7,
+        "plank": 0
+      },
+      "highest": {
+        "tick": 411,
+        "x": 0.020278,
+        "z": -1.33,
+        "y": 0.012144,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "rebound",
+      "level": 1,
+      "keys": [
+        [
+          "d",
+          447
+        ],
+        [
+          "",
+          90
+        ],
+        [
+          "a",
+          60
+        ],
+        [
+          "s",
+          60
+        ],
+        [
+          "d",
+          91
+        ],
+        [
+          "",
+          130
+        ]
+      ],
+      "ticks": 878,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006529,
+        "track-shoe/pressure-pad": 0.005169
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 285,
+        "x": -1.299722,
+        "z": -1.75,
+        "y": 0.007021,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.989339,
+        "pair": "track-cleat/pressure-pad",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 333,
+        "x": 0.460278,
+        "z": -1.75,
+        "y": 0.012142,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "reverse",
+      "level": 1,
+      "keys": [
+        [
+          "d",
+          520
+        ],
+        [
+          "a",
+          204
+        ],
+        [
+          "s",
+          56
+        ],
+        [
+          "d",
+          162
+        ],
+        [
+          "",
+          160
+        ]
+      ],
+      "ticks": 1102,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006529,
+        "track-shoe/pressure-pad": 0.005169
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 285,
+        "x": -1.299722,
+        "z": -1.75,
+        "y": 0.007021,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.989339,
+        "pair": "track-cleat/pressure-pad",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 333,
+        "x": 0.460278,
+        "z": -1.75,
+        "y": 0.012142,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "diagonal",
+      "level": 1,
+      "keys": [
+        [
+          "d",
+          388
+        ],
+        [
+          "ds",
+          54
+        ],
+        [
+          "",
+          140
+        ],
+        [
+          "aw",
+          76
+        ],
+        [
+          "ds",
+          108
+        ],
+        [
+          "",
+          180
+        ]
+      ],
+      "ticks": 946,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006529,
+        "track-shoe/pressure-pad": 0.004727
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 285,
+        "x": -1.299722,
+        "z": -1.75,
+        "y": 0.007021,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.989339,
+        "pair": "track-cleat/pressure-pad",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 333,
+        "x": 0.460278,
+        "z": -1.75,
+        "y": 0.012142,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "far-edge",
+      "level": 1,
+      "keys": [
+        [
+          "dw",
+          680
+        ],
+        [
+          "a",
+          570
+        ]
+      ],
+      "ticks": 1250,
+      "depth": 0.006459,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-lip": 0.005108,
+        "track-shoe/pressure-lip": 0.002929,
+        "track-cleat/pressure-pad": 0.006459,
+        "track-shoe/pressure-pad": 0.005859
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 184,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 959,
+        "x": -1.080882,
+        "z": -2.43,
+        "y": 0.002222,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1,
+        "pair": "track-cleat/pressure-pad",
+        "part": 19,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 910,
+        "x": 0.715784,
+        "z": -2.43,
+        "y": 0.012139,
+        "yaw": 0,
+        "pitch": -0.000001,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "seesaw",
+      "level": 2,
+      "keys": [
+        [
+          "s",
+          75
+        ],
+        [
+          "d",
+          660
+        ],
+        [
+          "",
+          110
+        ],
+        [
+          "a",
+          550
+        ]
+      ],
+      "ticks": 1395,
+      "depth": 0.006473,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/apron": 0.005602,
+        "track-shoe/apron": 0.004891,
+        "track-cleat/seesaw": 0.006473,
+        "track-shoe/seesaw": 0.005972
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 153,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 1262,
+        "x": -2.540278,
+        "z": -1.13,
+        "y": 0.842257,
+        "yaw": 0,
+        "pitch": 0.081779,
+        "tilt": 0.507381,
+        "pair": "track-cleat/seesaw",
+        "part": 7,
+        "plank": 1
+      },
+      "highest": {
+        "tick": 396,
+        "x": -0.179722,
+        "z": -1.13,
+        "y": 1.052161,
+        "yaw": 0,
+        "pitch": 0.055593,
+        "tilt": 0.344499
+      }
+    },
+    {
+      "id": "seesaw-turn",
+      "level": 2,
+      "keys": [
+        [
+          "dw",
+          264
+        ],
+        [
+          "ds",
+          196
+        ],
+        [
+          "dw",
+          320
+        ],
+        [
+          "as",
+          650
+        ]
+      ],
+      "ticks": 1430,
+      "depth": 0.006613,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/apron": 0.005354,
+        "track-shoe/apron": 0.005673,
+        "track-cleat/seesaw": 0.006613,
+        "track-shoe/seesaw": 0.00609
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 216,
+      "maxGap": 0.000154,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 1346,
+        "x": -4.012533,
+        "z": -1.13,
+        "y": 0.424015,
+        "yaw": 0,
+        "pitch": 0.155142,
+        "tilt": 0.968183,
+        "pair": "track-cleat/seesaw",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 487,
+        "x": 1.155456,
+        "z": -1.3925,
+        "y": 1.031007,
+        "yaw": 0.107848,
+        "pitch": -0.025454,
+        "tilt": -0.15853
+      }
+    },
+    {
+      "id": "ramp-turn",
+      "level": 3,
+      "keys": [
+        [
+          "d",
+          104
+        ],
+        [
+          "w",
+          97
+        ],
+        [
+          "d",
+          321
+        ],
+        [
+          "s",
+          160
+        ],
+        [
+          "",
+          1150
+        ]
+      ],
+      "ticks": 1832,
+      "depth": 0.006238,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-shoe/ramp": 0.002956,
+        "track-cleat/ramp": 0.003326,
+        "track-cleat/lift": 0.006238,
+        "track-shoe/lift": 0.005748
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 1164,
+      "maxGap": 0,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 638,
+        "x": 0.004724,
+        "z": -1.01875,
+        "y": -1.418822,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0,
+        "pair": "track-cleat/lift",
+        "part": 51,
+        "plank": 0
+      }
+    },
+    {
+      "id": "ramp-lift",
+      "level": 3,
+      "keys": [
+        [
+          "w",
+          110
+        ],
+        [
+          "d",
+          360
+        ],
+        [
+          "s",
+          190
+        ],
+        [
+          "",
+          1070
+        ]
+      ],
+      "ticks": 1730,
+      "depth": 0.005364,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/ramp": 0.003962,
+        "track-shoe/ramp": 0.003667,
+        "track-cleat/lift": 0.004832,
+        "track-shoe/lift": 0.005364
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 1103,
+      "maxGap": 0,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 549,
+        "x": 0.034907,
+        "z": -2.375556,
+        "y": -1.414086,
+        "yaw": 0,
+        "pitch": -0.000002,
+        "tilt": 0,
+        "pair": "track-shoe/lift",
+        "part": 51,
+        "plank": 1
+      }
+    }
+  ],
+  "failures": [],
+  "errors": []
+}

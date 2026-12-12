@@ -5,14 +5,15 @@ import { flowers } from './meadow.js';
 
 export function creek(scene, l) {
   const world = group(scene);
-  const slope = planks(scene, -5.1, -0.7, -3.47, 5.1, 5.27, 11);
+  const slope = planks(scene, -5.1, -l.height / 2, -3.47, 5.1, 5.27, 11);
+  slope.name = 'ramp';
   slope.rotation.z = -Math.atan(l.height / 5.1);
   slope.scale.x = 1 / Math.cos(slope.rotation.z);
   // The raised path is only a duck wide. The flared apron below it guides
   // the tracks toward the two level stone sills.
-  add(world, 'box', M.stairMoss, -0.035, -1.83, -2, 4.99, 0.82, 8.18);
+  add(world, 'box', M.stairMoss, -0.035, -1.842, -2, 4.99, 0.82, 8.18);
   for (let i = 0; i < 7; i++) {
-    add(world, 'box', M.stairStone, -2.08 + i * 0.69, -1.437, -2, 0.63, 0.05, 7.81);
+    add(world, 'box', M.stairStone, -2.08 + i * 0.69, -1.449, -2, 0.63, 0.05, 7.81);
   }
   for (const s of [-1, 1]) {
     for (let j = 0; j < 3; j++) {
@@ -76,6 +77,7 @@ export function creek(scene, l) {
   // counterweight lifts their friend back to the bank.
   const step = planks(scene, 4.69, 0.12, 1.22, 3.32, 1.23, 6);
   const lift = planks(scene, 0, -1.4, 0, 4.89, 3.96, 9);
+  lift.name = 'lift';
   const riser = group(scene, 0, -1.82, 0);
   for (const s of [-1, 1])
     for (const r of [-1, 1]) add(riser, 'post', M.accentYellow, s * 1.9, 0.5, r * 1.63, 0.16, 1, 0.16);
@@ -85,7 +87,7 @@ export function creek(scene, l) {
     const arrived = g.ducks.filter((d) => d.x > l.edge + 0.42).length;
     lowering += (arrived / 3 - lowering) * (1 - Math.exp(-dt * 4));
     step.position.y = 0.115 - 0.082 * lowering;
-    lift.position.y = -l.height + 0.012 + g.lift;
+    lift.position.y = -l.height + g.lift;
     riser.scale.y = 0.4 + g.lift;
     light(g, dt);
   };

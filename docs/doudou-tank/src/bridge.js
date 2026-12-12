@@ -24,11 +24,14 @@ export function bridge(scene, l) {
   if (l.id === 1) return springBoard(scene, l);
   const pivot = group(scene, 0, h, 0);
   const rear = planks(pivot, 0, 0, b, e * 2, 4.68, 22);
+  rear.name = 'seesaw';
   const fixed = group(scene);
   const feet = [];
   for (const s of [-1, 1]) {
     const wing = planks(scene, (s * (e + r)) / 2, h, z, e - r, 2.16, 8);
     const apron = planks(scene, s * (e + 1.75), 0, b, 3.5, 4.68, 6);
+    wing.name = 'duck-wing';
+    apron.name = 'apron';
     feet.push({ wing, apron, s });
     for (const x of [s * 1.26, s * 1.57]) {
       add(fixed, 'post', M.brown, x, -0.68, z + 0.57, 0.17, 3.05, 0.17);
@@ -38,7 +41,8 @@ export function bridge(scene, l) {
   // A small stone island stands apart from the two moving footboards.
   add(fixed, 'post', M.stairMoss, 0, -0.69, 2.1, 1.77, 3.2, 1.23);
   add(fixed, 'box', M.stairStone, 0, h - 0.18, 2.04, r * 2, 0.36, 2.58);
-  for (let j = -2; j <= 2; j++) add(fixed, 'box', M.stairMoss, j * 0.72, h - 0.23, 3.35, 0.67, 0.24, 0.09);
+  for (let j = -2; j <= 2; j++)
+    add(fixed, 'box', M.stairMoss, j * 0.72, h - 0.23, 3.35, 0.67, 0.24, 0.09);
   for (const [radius, depth, m] of [
     [0.86, 3.53, M.brown],
     [0.68, 3.61, M.accentCoral],
@@ -66,8 +70,20 @@ export function bridge(scene, l) {
   };
 }
 function springBoard(scene, l) {
-  const chassis = planks(scene, 0, 0, l.base, l.edge * 2, 4.7, 14);
-  const path = planks(scene, 0, 0, l.lane, l.edge * 2, 2.14, 14);
+  // The two end boards hinge against the grass as the pressure pad travels.
+  const near = l.lane - 0.93,
+    far = l.base - 2.4;
+  const center = (near + far) / 2,
+    width = near - far;
+  const chassis = planks(scene, 0, 0, center, (l.edge - l.lip) * 2, width, 12);
+  const lips = [-1, 1].map((s) => {
+    const lip = planks(scene, s * (l.edge - l.lip / 2), 0, center, l.lip, width, 1);
+    lip.name = 'pressure-lip';
+    return { s, lip };
+  });
+  const path = planks(scene, 0, 0, l.lane, l.edge * 2, 1.8, 14);
+  chassis.name = 'pressure-pad';
+  path.name = 'duck-path';
   const frame = group(scene);
   const coils = [];
   for (const x of [-3.32, 3.32]) {
@@ -82,7 +98,13 @@ function springBoard(scene, l) {
   batch(frame);
   return (g) => {
     const lift = (1 - g.tilt) * l.height;
-    chassis.position.y = (1 - g.tilt) * 0.16;
+    const travel = (1 - g.tilt) * l.travel;
+    chassis.position.y = travel;
+    for (const { s, lip } of lips) {
+      lip.position.y = travel / 2;
+      lip.rotation.z = -s * Math.atan(travel / l.lip);
+      lip.scale.x = 1 / Math.cos(lip.rotation.z);
+    }
     path.position.y = lift / 2;
     path.rotation.z = Math.atan(lift / (l.edge * 2));
     path.scale.x = 1 / Math.cos(path.rotation.z);

@@ -283,6 +283,9 @@ function makeRunningGear(parent) {
   const links = 44;
   const shoe = batch(new THREE.BoxGeometry(0.19, 0.042, 0.48), MATERIALS.trackShoe, links * 2);
   const cleat = batch(new THREE.BoxGeometry(0.055, 0.038, 0.44), MATERIALS.accentYellow, links * 2);
+  shoe.name = 'track-shoe';
+  cleat.name = 'track-cleat';
+  hub.name = 'wheel-hub';
   const movingParts = [bar, teeth, shoe, cleat];
   for (const mesh of movingParts) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const { path, length } = treadPath();

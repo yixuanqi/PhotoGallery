@@ -30,6 +30,8 @@ npm start
 
 ## 开发与验收
 
+场景自检运行 `npm run check`，依次执行逻辑与检测器测试、三维接触和视线检查、四种视口的 Chrome 通关回归。单独复测桥边穿模可用 `npm run contacts`。输出保存在 `test-results/`。验收步骤见 [Agent 自检](AGENTS.md)。
+
 - [玩法](GAME_DESIGN.md) · [关卡与解法](LEVEL_DESIGN.md) · [美术方向](ART_DIRECTION.md)
 - [架构](ARCHITECTURE.md) · [开发与旧版审查](DEVELOPMENT_PLAN.md)
 - [复测步骤](TEST_PLAN.md) · [实测报告及已知限制](TEST_REPORT.md) · [截图和测量记录](../../evidence/doudou-tank)

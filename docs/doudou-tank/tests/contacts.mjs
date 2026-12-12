@@ -1,0 +1,269 @@
+import { box, gap, hides, penetration } from './boxes.mjs';
+import { createTank } from '../src/tank.js';
+import { bridge } from '../src/bridge.js';
+import { creek } from '../src/creek.js';
+import { makeCamera } from '../src/camera.js';
+import { dt } from '../src/physics.js';
+import { createGame, step } from '../src/simulation.js';
+import { mat } from '../src/kit.js';
+
+const screens = [
+  [1366, 768],
+  [1920, 1080],
+  [390, 844],
+  [844, 390],
+];
+const limits = { lane: 0.01, forbidden: 0.002, hover: 0.04, blockedHubs: 0 };
+const plans = [
+  [
+    'exit-424',
+    1,
+    [
+      ['s', 90],
+      ['d', 424],
+      ['', 180],
+    ],
+  ],
+  [
+    'exit-460',
+    1,
+    [
+      ['s', 90],
+      ['d', 460],
+      ['', 180],
+    ],
+  ],
+  [
+    'rebound',
+    1,
+    [
+      ['d', 447],
+      ['', 90],
+      ['a', 60],
+      ['s', 60],
+      ['d', 91],
+      ['', 130],
+    ],
+  ],
+  [
+    'reverse',
+    1,
+    [
+      ['d', 520],
+      ['a', 204],
+      ['s', 56],
+      ['d', 162],
+      ['', 160],
+    ],
+  ],
+  [
+    'diagonal',
+    1,
+    [
+      ['d', 388],
+      ['ds', 54],
+      ['', 140],
+      ['aw', 76],
+      ['ds', 108],
+      ['', 180],
+    ],
+  ],
+  [
+    'far-edge',
+    1,
+    [
+      ['dw', 680],
+      ['a', 570],
+    ],
+  ],
+  [
+    'seesaw',
+    2,
+    [
+      ['s', 75],
+      ['d', 660],
+      ['', 110],
+      ['a', 550],
+    ],
+  ],
+  [
+    'seesaw-turn',
+    2,
+    [
+      ['dw', 264],
+      ['ds', 196],
+      ['dw', 320],
+      ['as', 650],
+    ],
+  ],
+  [
+    'ramp-turn',
+    3,
+    [
+      ['d', 104],
+      ['w', 97],
+      ['d', 321],
+      ['s', 160],
+      ['', 1150],
+    ],
+  ],
+  [
+    'ramp-lift',
+    3,
+    [
+      ['w', 110],
+      ['d', 360],
+      ['s', 190],
+      ['', 1070],
+    ],
+  ],
+];
+const round = (n) => +n.toFixed(6);
+function requireProbe(condition, reason) {
+  if (!condition) throw Error('Missing or invalid coverage: ' + reason);
+}
+
+function collect(root, tank, level) {
+  const boards = [],
+    parts = [],
+    hubs = [];
+  const deck = tank.root.getObjectByName('duck-deck');
+  parts.push(box(deck));
+  for (const name of ['track-cleat', 'track-shoe']) {
+    const mesh = tank.root.getObjectByName(name);
+    requireProbe(mesh?.count === 88, name);
+    for (let i = 0; i < mesh.count; i++) parts.push(box(mesh, i));
+  }
+  const hub = tank.root.getObjectByName('wheel-hub');
+  requireProbe(hub?.count === 16, 'wheel hubs');
+  for (let i = 8; i < 14; i++) hubs.push(box(hub, i));
+  root.traverse((o) => {
+    if (!o.isMesh || !o.parent.name || ![mat.boards, mat.woodWarm].includes(o.material)) return;
+    if (!o.isInstancedMesh) boards.push(box(o));
+    else for (let i = 0; i < o.count; i++) boards.push(box(o, i));
+  });
+  const foreground = boards.filter((b) => b.name.startsWith('duck-'));
+  requireProbe(boards.length === [0, 28, 50, 20][level], 'planks in chapter ' + level);
+  requireProbe(foreground.length === [0, 14, 16, 0][level], 'foreground in chapter ' + level);
+  return { boards, parts, hubs, foreground };
+}
+
+function run([id, level, keys]) {
+  const g = createGame(level),
+    tank = createTank(),
+    root = new THREE.Group();
+  const animate = (level === 3 ? creek : bridge)(root, g.level);
+  const { boards, parts, hubs, foreground } = collect(root, tank, level);
+  const cameras = screens.map(([width, height]) => {
+    const rig = makeCamera();
+    rig.camera.aspect = width / height;
+    rig.camera.updateProjectionMatrix();
+    return { ...rig, width };
+  });
+  const r = {
+    id,
+    level,
+    keys,
+    ticks: 0,
+    depth: 0,
+    blocked: 0,
+    failedTicks: 0,
+    pairs: {},
+    hiddenTicks: 0,
+    supportedTicks: 0,
+    maxGap: 0,
+    longestFailure: 0,
+  };
+  let consecutive = 0;
+  const pose = () => ({
+    tick: r.ticks,
+    x: round(g.player.x),
+    z: round(g.player.z),
+    y: round(g.player.y),
+    yaw: round(g.player.yaw),
+    pitch: round(g.player.pitch),
+    tilt: round(g.tilt),
+  });
+  let inExit = 0;
+  const eyePoint = new THREE.Vector3();
+  for (const [input, n] of keys)
+    for (let i = 0; i < n; i++) {
+      step(
+        g,
+        Number(input.includes('d')) - Number(input.includes('a')),
+        Number(input.includes('s')) - Number(input.includes('w'))
+      );
+      r.ticks++;
+      const p = g.player;
+      if (p.x > 3.6 && p.x < 6.5) inExit++;
+      animate(g, dt);
+      tank.update(p, g.time, dt);
+      root.updateMatrixWorld(true);
+      tank.root.updateMatrixWorld(true);
+      for (const b of boards) b.update();
+      let failed = false;
+      const onBoard = level === 3 ? g.crossing : Math.abs(p.x) < 1.4;
+      let clearance = Infinity;
+      for (const part of parts) {
+        part.update();
+        for (const b of boards) {
+          if (onBoard && part.name === 'track-cleat' && !b.name.startsWith('duck-')) {
+            clearance = Math.min(clearance, gap(part, b));
+          }
+          const d = penetration(part, b);
+          if (d < 1e-6) continue;
+          const pair = part.name + '/' + b.name;
+          if (!r.pairs[pair] || r.pairs[pair] < d) r.pairs[pair] = d;
+          if (d > r.depth) {
+            r.depth = d;
+            r.deepest = { ...pose(), pair, part: part.index, plank: b.index };
+          }
+          if (d > (b.name.startsWith('duck-') ? limits.forbidden : limits.lane)) {
+            failed = true;
+            if (!r.firstContact) r.firstContact = { ...pose(), pair, depth: round(d) };
+          }
+        }
+      }
+      if (onBoard) {
+        r.supportedTicks++;
+        requireProbe(Number.isFinite(clearance), id + ' has no contact samples');
+        if (clearance > r.maxGap) {
+          r.maxGap = clearance;
+          r.highest = { ...pose() };
+        }
+        if (clearance > limits.hover) failed = true;
+      }
+      let blocked = 0;
+      for (const hub of hubs) hub.update();
+      for (const { camera, frame, width } of cameras) {
+        frame(g, dt, r.ticks === 1, 'playing');
+        requireProbe(Number.isFinite(camera.position.lengthSq()), 'camera pose');
+        let count = 0;
+        for (const hub of hubs) {
+          eyePoint.copy(hub.center).addScaledVector(hub.axes[2], hub.size[2]);
+          if (foreground.some((b) => hides(camera.position, eyePoint, b))) count++;
+        }
+        blocked = Math.max(blocked, count);
+        if (count > r.blocked) {
+          r.blocked = count;
+          r.obscured = { ...pose(), width };
+        }
+      }
+      if (blocked) r.hiddenTicks++;
+      if (failed || blocked > limits.blockedHubs) {
+        r.failedTicks++;
+        r.longestFailure = Math.max(r.longestFailure, ++consecutive);
+      } else consecutive = 0;
+    }
+  if (level < 3) requireProbe(inExit >= 20, id + ' never visited the exit');
+  else requireProbe(g.won && g.lift === g.level.height, 'lift did not finish');
+  requireProbe(r.supportedTicks >= 50, id + ' did not traverse a support');
+  r.depth = round(r.depth);
+  r.maxGap = round(r.maxGap);
+  for (const k in r.pairs) r.pairs[k] = round(r.pairs[k]);
+  return r;
+}
+export function audit() {
+  const runs = plans.map(run);
+  return { screens, limits, runs, failures: runs.filter((r) => r.failedTicks).map((r) => r.id) };
+}

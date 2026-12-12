@@ -18,6 +18,8 @@ export function makeCamera() {
     const span = right - left;
     const ditch = g.level.id === 3;
     const close = ditch && g.crossing && !g.won;
+    // Look over the returning footboard before the nearest wheels reach its hinge.
+    const approachExit = g.level.id === 1 && !title ? clamp((p.x + 0.8) / 3.4) : 0;
     const minWidth = title ? 15.8 : close ? 12.5 : ditch ? 18 : g.level.id === 1 ? 19.1 : 22.1;
     const lead = portrait ? 0.18 : ditch ? 0.72 : 1.18;
     const aim = clamp((right + left) / 2 + lead, -13, 13);
@@ -38,8 +40,8 @@ export function makeCamera() {
           : ditch && !g.won
             ? 0.51
             : portrait
-              ? 0.46
-              : 0.297) -
+              ? 0.46 + approachExit * 0.11
+              : 0.297 + approachExit * 0.23) -
         elevation) *
       k;
     const distance = width / (2 * Math.tan((Math.PI * camera.fov) / 360) * aspect);
