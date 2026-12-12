@@ -14,7 +14,7 @@ export function makeFlock(l, start = l.start) {
   }));
 }
 
-function walk(d, x, speed) {
+export function walk(d, x, speed) {
   const before = d.x;
   d.x = approach(before, x, speed * dt);
   d.speed = Math.abs(d.x - before) / dt;
@@ -24,7 +24,7 @@ function walk(d, x, speed) {
 }
 // The car can leave the bridge before its passengers. Only a duck already
 // on the starting bank may switch back to the meadow's flat walking path.
-function followMeadow(g, d, i) {
+export function followMeadow(g, d, i) {
   const { level: l, player: p } = g;
   if (g.onBridge || d.x >= -l.edge) return false;
   d.stage = 0;

@@ -1,0 +1,555 @@
+{
+  "browser": "158.0.8127.107",
+  "journeys": [
+    {
+      "width": 390,
+      "height": 844,
+      "samples": [
+        {
+          "name": "start",
+          "x": -84,
+          "z": -1.85,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 0,
+            "skipped": [],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "diagonal",
+          "x": -82.12409839935917,
+          "z": -5.131977558819307,
+          "yaw": 1.0516502125483738,
+          "open": 0,
+          "axis": [
+            0.49613893835683387,
+            -0.8682431421244593,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 0,
+            "skipped": [],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "detour",
+          "x": -74.96143001566487,
+          "z": -12.4,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 0,
+            "skipped": [],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "past",
+          "x": -69.84656890455423,
+          "z": -12.4,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [
+              0
+            ],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "restored",
+          "x": -70.45,
+          "z": -3.45,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [
+              0
+            ],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "return",
+          "x": -74.98704189638462,
+          "z": -12.39962446010833,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [
+              0
+            ],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "origin",
+          "x": -84.2081941342697,
+          "z": -1.784776468276091,
+          "yaw": -1.5707963267948966,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [
+              0
+            ],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "cleared",
+          "x": -70.45,
+          "z": -3.45,
+          "yaw": 0,
+          "open": 1,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [],
+            "finished": false
+          },
+          "mode": "playing"
+        }
+      ],
+      "interactions": [
+        {
+          "button": "bubble",
+          "stick": [
+            0.49613893835683387,
+            -0.8682431421244593,
+            false
+          ],
+          "bubble": true,
+          "calls": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "button": "whistle",
+          "stick": [
+            0.49613893835683387,
+            -0.8682431421244593,
+            false
+          ],
+          "bubble": true,
+          "calls": [
+            0.9333333333333336,
+            0.9333333333333336,
+            0.9333333333333336
+          ]
+        },
+        {
+          "release": "touchCancel",
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "mode": "playing",
+          "captured": false
+        },
+        {
+          "release": "rotation",
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "mode": "playing",
+          "captured": false
+        },
+        {
+          "release": "background",
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "mode": "paused",
+          "captured": false
+        },
+        {
+          "button": "bubble",
+          "stick": [
+            1,
+            0,
+            false
+          ],
+          "bubble": true,
+          "calls": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "key": "w",
+          "afterCancel": [
+            1,
+            0,
+            true
+          ]
+        },
+        {
+          "release": "hybrid",
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "mode": "playing",
+          "captured": false
+        }
+      ],
+      "errors": []
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "samples": [
+        {
+          "name": "start",
+          "x": -84,
+          "z": -1.85,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 0,
+            "skipped": [],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "diagonal",
+          "x": -82.12409839935917,
+          "z": -5.131977558819307,
+          "yaw": 1.0516502125483738,
+          "open": 0,
+          "axis": [
+            0.49613893835683387,
+            -0.8682431421244593,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 0,
+            "skipped": [],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "detour",
+          "x": -74.96143001566487,
+          "z": -12.4,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 0,
+            "skipped": [],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "past",
+          "x": -69.84656890455423,
+          "z": -12.4,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [
+              0
+            ],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "restored",
+          "x": -70.45,
+          "z": -3.45,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [
+              0
+            ],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "return",
+          "x": -74.99947245194018,
+          "z": -12.39962446010833,
+          "yaw": 0,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [
+              0
+            ],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "origin",
+          "x": -84.22062468982526,
+          "z": -1.784776468276091,
+          "yaw": -1.5707963267948966,
+          "open": 0,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [
+              0
+            ],
+            "finished": false
+          },
+          "mode": "playing"
+        },
+        {
+          "name": "cleared",
+          "x": -70.45,
+          "z": -3.45,
+          "yaw": 0,
+          "open": 1,
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "save": {
+            "level": 1,
+            "unlocked": 1,
+            "checkpoint": 0,
+            "progress": 1,
+            "skipped": [],
+            "finished": false
+          },
+          "mode": "playing"
+        }
+      ],
+      "interactions": [
+        {
+          "button": "bubble",
+          "stick": [
+            0.49613893835683387,
+            -0.8682431421244593,
+            false
+          ],
+          "bubble": true,
+          "calls": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "button": "whistle",
+          "stick": [
+            0.49613893835683387,
+            -0.8682431421244593,
+            false
+          ],
+          "bubble": true,
+          "calls": [
+            0.9333333333333336,
+            0.9333333333333336,
+            0.9333333333333336
+          ]
+        },
+        {
+          "release": "touchCancel",
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "mode": "playing",
+          "captured": false
+        },
+        {
+          "release": "rotation",
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "mode": "playing",
+          "captured": false
+        },
+        {
+          "release": "background",
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "mode": "paused",
+          "captured": false
+        },
+        {
+          "button": "bubble",
+          "stick": [
+            1,
+            0,
+            false
+          ],
+          "bubble": true,
+          "calls": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "key": "w",
+          "afterCancel": [
+            1,
+            0,
+            true
+          ]
+        },
+        {
+          "release": "hybrid",
+          "axis": [
+            0,
+            0,
+            false
+          ],
+          "mode": "playing",
+          "captured": false
+        }
+      ],
+      "errors": []
+    }
+  ]
+}

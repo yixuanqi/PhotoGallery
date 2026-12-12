@@ -69,6 +69,7 @@ run(async ({ browser, url, evidence }) => {
         burst: g.burst,
         gates: g.gates.map(({ open, lit, pressure }) => ({ open, lit, pressure })),
         tilt: g.tilt,
+        puzzle: g.puzzle,
         ducks: g.ducks.map((d) => d.x),
         checkpoint: g.checkpoint,
         calls,
@@ -168,7 +169,7 @@ run(async ({ browser, url, evidence }) => {
             errors,
             metrics,
             chapters,
-            completed: 3,
+            completed: chapters.length,
           },
           null,
           2

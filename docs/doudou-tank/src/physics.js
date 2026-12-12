@@ -43,6 +43,7 @@ function load(g) {
 
 export function deck(g, x, duck = false) {
   const { level: l, tilt } = g;
+  if (l.puzzle) return 0;
   if (l.id === 3) return duck || (g.player.x <= -8.45 && g.player.z > -2.72) ? 0 : slope(x);
   if (Math.abs(x) > l.edge && duck) return 0;
   if (l.id === 1) {
@@ -94,9 +95,9 @@ function support(g) {
 
 export function drive(g, x, z, relative) {
   const { level: l, player: p } = g;
-  if (g.crossing || g.docked) return;
+  if (g.crossing || g.docked || g.puzzle?.phase === 'sailing') return;
   steer(g, x, z, dt, relative);
-  const torque = l.id === 3 ? 0 : load(g);
+  const torque = l.id === 3 || l.puzzle ? 0 : load(g);
   g.omega += ((torque - g.tilt) * 60 - g.omega * 13) * dt;
   g.tilt = clamp(g.tilt + g.omega * dt, -1, 1);
   if (Math.abs(g.tilt) === 1) g.omega = 0;

@@ -16,9 +16,9 @@ test('the reported line beside the flowers is clear in both directions', () => {
   assert.ok(maxTurn > 0.1 && maxTurn < Math.PI / 2, 'pivot stops before touching the hedge');
 });
 
-test('all six hedges allow close passes and stop the tracks and overhanging deck', () => {
+test('all nine hedges allow close passes and stop the tracks and overhanging deck', () => {
   let hedges = 0;
-  for (const level of [1, 2, 3]) {
+  for (const level of [1, 2, 3, 4, 5, 6]) {
     const g = createGame(level);
     for (const gate of g.level.gates.filter((h) => h.kind === 'hedge')) {
       hedges++;
@@ -36,7 +36,7 @@ test('all six hedges allow close passes and stop the tracks and overhanging deck
       }
     }
   }
-  assert.equal(hedges, 6);
+  assert.equal(hedges, 9);
 });
 
 for (const keyboard of [true, false]) {

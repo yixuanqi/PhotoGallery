@@ -9,6 +9,11 @@ import { creek } from './creek.js';
 import { meadow } from './meadow.js';
 import { bridge } from './bridge.js';
 import { makeCamera } from './camera.js';
+import { forest } from './forest.js';
+import { waterworks } from './waterworks.js';
+import { ferry } from './ferry.js';
+
+const crossings = { forest, canal: waterworks, ferry };
 
 export function createView(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -41,7 +46,7 @@ export function createView(canvas) {
     const trail = trailArt(root, level),
       gates = gateArt(root, level);
     const animate = meadow(last, level);
-    const mechanism = level.id === 3 ? creek(last, level) : bridge(last, level);
+    const mechanism = (crossings[level.puzzle] || (level.id === 3 ? creek : bridge))(last, level);
     const grass = level.id === 1 ? garden(last, level) : null;
     return { root, last, trail, gates, animate, mechanism, grass, level, wind: breeze(last, level) };
   }

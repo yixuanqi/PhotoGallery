@@ -1,4 +1,5 @@
 import { obstructed, stopDistance } from './trail.js';
+import { limits, contact } from './crossings.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b));
 const move = (n, target, delta) => n + clamp(target - n, -delta, delta);
@@ -71,6 +72,11 @@ export function steer(g, x, z, dt, relative) {
       if (p.x > -15.5) minZ = ditch ? -4.05 : -3.05;
       if (remaining < 0.13 && (Math.abs(delta) > 0.17 || Math.abs(before) > 0.14)) maxX = p.x;
     }
+  } else if (l.puzzle) {
+    along();
+    [minX, maxX] = limits(g);
+    if (l.puzzle === 'forest' && !g.checkpoint && p.x + contact >= g.puzzle.box - 0.65)
+      throttle = Math.min(throttle, 0.5);
   } else if (!ditch) {
     // Bridge rails keep the treads on the broad deck and off the duck walk.
     along();

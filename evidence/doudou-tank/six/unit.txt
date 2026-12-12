@@ -1,0 +1,57 @@
+✔ thin boards distinguish touching, penetration and hover (3.5291ms)
+✔ overlapping world bounds need not imply a collision on a tilted board (1.8792ms)
+✔ a foreground plank can hide a wheel without hitting it (0.6533ms)
+✔ moving one instanced plank into a tread is detected after parent transforms (0.7171ms)
+✔ neither the unloaded deck, a whistle nor driving straight through solves it (63.2734ms)
+✔ lever changes sign, refuge stays safe and both stops give a complete crossing (32.1954ms)
+✔ drive both ways and pivot beside the closed detour in level 4 (48.4456ms)
+✔ drive both ways and pivot beside the closed detour in level 6 (46.1584ms)
+✔ the tracks and duck deck can skim the outer edges but cannot enter them (0.8619ms)
+✔ the reported line beside the flowers is clear in both directions (67.6279ms)
+✔ all nine hedges allow close passes and stop the tracks and overhanging deck (5.4613ms)
+✔ keys: stop at foliage, turn away and drive on (15.9932ms)
+✔ stick: stop at foliage, turn away and drive on (14.0328ms)
+✔ reverse and early exits cannot split, overlap or strand the queue (1724.2101ms)
+✔ ditch approach stays on grass and entering the narrow lift stops steering (1.086ms)
+✔ blocked storage and malformed progress gracefully fall back (1.4583ms)
+✔ the garden board rises on release, then settles under either track (44.6901ms)
+✔ a low ditch is reachable from the side and the deck supports all three (52.6029ms)
+✔ a daisy leads the three ducks to the rug once per visit without opening the hay (62.2107ms)
+✔ the driver can recall the flock, leave or reset midway through the picnic (38.2213ms)
+✔ direct and scenic paths rejoin at the duck gate and the same garden bridge (143.3302ms)
+{ level: 1, returns: 491, split: 78 }
+{ level: 2, returns: 546, split: 366 }
+✔ retreat 1: keep the party on its own side, rejoin and finish (75.7831ms)
+✔ retreat 2: keep the party on its own side, rejoin and finish (68.5911ms)
+✔ island checkpoint survives a trip back through the orchard (18.6256ms)
+✔ two banks: the hint counts the island and the far bank separately (40.8402ms)
+✔ 1,092 retreats: every duck stays supported, even when some have crossed (2520.8124ms)
+✔ the outer trail still explains a gate that spans the whole lawn (112.4978ms)
+✔ the squirrel visits only the hidden trail, backing up never pulls the crate (203.761ms)
+✔ only the green band locks the canal and excess water drains safely (42.2731ms)
+✔ the raft waits for a full batch, remembers both landings and carries the car last (47.7495ms)
+✔ a return to the meadow while boarding never strands the last passenger (12.4739ms)
+✔ chapter selection, retry and win cannot replace a saved detour (20.925ms)
+✔ legacy checkpoints are protected and completed journeys can start a saved chapter (2.5484ms)
+✔ a completed three-level v1 journey resumes at the forest, even after a replay (1.0809ms)
+✔ bridge checkpoints are limited to the stages of each crossing (1.1847ms)
+✔ replaying an unlocked level keeps the second ferry crossing and detour (0.9181ms)
+✔ invalid saves and locked or malformed chapter selections cannot skip levels (3.4041ms)
+✔ denied storage keeps an independent in-page journey while replaying (0.721ms)
+Chapter 1 approach 24.55 win 32.15
+Chapter 2 approach 34.47 win 47.51
+Chapter 3 approach 43.60 win 57.32
+✔ W and S follow the nose, A and D pivot through a full circle or carve a curve (45.8633ms)
+✔ all marked detours retain skipped obstacles, including after a restore (228.4696ms)
+✔ a thumbstick right-angle turn pivots before moving, reverse moves along the tracks (6.1068ms)
+✔ neither throttle, whistle nor an off-axis bubble bypasses the first obstacle (33.1774ms)
+✔ both treads drive end to end with working safe points, no lateral motion and a complete ferry trip (159.9199ms)
+✔ steering changes never slide along a barrier even under mixed analogue inputs (384.5113ms)
+ℹ tests 44
+ℹ suites 0
+ℹ pass 44
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3523.6867

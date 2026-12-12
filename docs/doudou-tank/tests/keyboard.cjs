@@ -17,15 +17,28 @@ module.exports = function driver(page, read, wait, arrows = false) {
       const delta = Math.atan2(Math.sin(goal - p.yaw), Math.cos(goal - p.yaw));
       if (Math.abs(delta) < 0.018) return;
       const direction = Math.sign(delta);
+      // A late key-up can overshoot the game's straightening detent. Rather
+      // than correcting by a series of frame-length taps, make enough space
+      // for another deliberate turn. Keep the same final heading tolerance.
+      if (i && Math.abs(delta) < 0.52) {
+        await hold(direction > 0 ? 'd' : 'a', (target) => {
+          const e = target - readGame().player.yaw;
+          return Math.abs(Math.atan2(Math.sin(e), Math.cos(e))) >= 0.55;
+        }, goal);
+        await wait(() => readGame().player.turnRate === 0);
+      }
       await hold(
         direction > 0 ? 'a' : 'd',
         ([target, sign, bias]) => {
           const e = target - readGame().player.yaw;
           return sign * Math.atan2(Math.sin(e), Math.cos(e)) < bias;
         },
-        [goal, direction, Math.min(0.085, Math.abs(delta) * 0.45)]
+        [goal, direction, i ? 0.115 : Math.min(0.085, Math.abs(delta) * 0.45)]
       );
-      await wait(() => readGame().player.straightening == null);
+      await wait(() => {
+        const p = readGame().player;
+        return p.straightening == null && p.turnRate === 0;
+      });
     }
     throw Error('unable to face path ' + goal + ' ' + JSON.stringify((await read()).player));
   };

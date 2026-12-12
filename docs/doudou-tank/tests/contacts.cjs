@@ -169,9 +169,15 @@ async function measure(page, browser, evidence, errors, shots, split) {
     }))
   );
   assert.deepEqual(errors, []);
-  for (const id of ['retreat-1', 'retreat-2']) {
+  for (const id of ['retreat-1', 'retreat-2', 'river-4', 'river-5', 'river-6']) {
     const route = report.runs.find((r) => r.id === id);
     assert.ok(route?.ticks > 0 && route.duckSamples === route.ticks * 3, id + ' coverage');
+  }
+  for (let level = 1; level <= 6; level++) {
+    for (const name of ['trail-', 'detour-']) {
+      const route = report.runs.find((r) => r.id === name + level);
+      assert.ok(route?.observed.length && route.observed.every((n) => n > 0), name + level);
+    }
   }
   assert.deepEqual(report.failures, [], 'See ' + filename + ' for the input sequence and worst frame');
 }

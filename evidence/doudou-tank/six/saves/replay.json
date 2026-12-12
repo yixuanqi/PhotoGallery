@@ -1,0 +1,118 @@
+{
+  "browser": "158.0.8127.107",
+  "log": [
+    {
+      "name": "dock",
+      "level": 3,
+      "progress": 8,
+      "checkpoint": 1,
+      "persisted": {
+        "level": 3,
+        "unlocked": 3,
+        "checkpoint": 1,
+        "progress": 8,
+        "skipped": [],
+        "finished": false
+      }
+    },
+    {
+      "name": "chapter one",
+      "level": 1,
+      "progress": 0,
+      "checkpoint": 0,
+      "persisted": {
+        "level": 3,
+        "unlocked": 3,
+        "checkpoint": 1,
+        "progress": 8,
+        "skipped": [],
+        "finished": false
+      }
+    },
+    {
+      "name": "retry and recover",
+      "level": 1,
+      "progress": 1,
+      "checkpoint": 0,
+      "persisted": {
+        "level": 3,
+        "unlocked": 3,
+        "checkpoint": 1,
+        "progress": 8,
+        "skipped": [],
+        "finished": false
+      }
+    },
+    {
+      "name": "reload",
+      "level": 3,
+      "progress": 8,
+      "checkpoint": 1,
+      "persisted": {
+        "level": 3,
+        "unlocked": 3,
+        "checkpoint": 1,
+        "progress": 8,
+        "skipped": [],
+        "finished": false
+      }
+    },
+    {
+      "name": "same chapter",
+      "level": 3,
+      "progress": 0,
+      "checkpoint": 0,
+      "persisted": {
+        "level": 3,
+        "unlocked": 3,
+        "checkpoint": 1,
+        "progress": 8,
+        "skipped": [],
+        "finished": false
+      }
+    },
+    {
+      "name": "cover",
+      "level": 3,
+      "progress": 8,
+      "checkpoint": 1,
+      "persisted": {
+        "level": 3,
+        "unlocked": 3,
+        "checkpoint": 1,
+        "progress": 8,
+        "skipped": [],
+        "finished": false
+      }
+    },
+    {
+      "name": "replay won",
+      "level": 1,
+      "progress": 5,
+      "checkpoint": 0,
+      "persisted": {
+        "level": 3,
+        "unlocked": 3,
+        "checkpoint": 1,
+        "progress": 8,
+        "skipped": [],
+        "finished": false
+      }
+    },
+    {
+      "name": "return after win",
+      "level": 3,
+      "progress": 8,
+      "checkpoint": 1,
+      "persisted": {
+        "level": 3,
+        "unlocked": 3,
+        "checkpoint": 1,
+        "progress": 8,
+        "skipped": [],
+        "finished": false
+      }
+    }
+  ],
+  "errors": []
+}

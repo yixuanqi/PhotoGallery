@@ -2,6 +2,8 @@ import { turnout, gateStates, updateTrail, callGate } from './trail.js';
 import { levels } from './levels.js';
 import { dt, drive, vehicle } from './physics.js';
 import { makeFlock, follow } from './flock.js';
+import { createPuzzle, restorePuzzle, callCrossing } from './crossings.js';
+import { crossRiver } from './river.js';
 
 export function bridgeStart(id) {
   return createGame(id, undefined, levels[id].gates.length + 1);
@@ -12,6 +14,7 @@ export function createGame(id, sound = () => {}, progress = 0, skipped = []) {
   const [x, z] = turnout(level, progress);
   return {
     level,
+    puzzle: createPuzzle(level),
     player: { ...vehicle(level, x), z },
     ducks: makeFlock(level, x),
     progress,
@@ -44,7 +47,8 @@ export function recover(g) {
     g.checkpoint ? g.level.gates.length + 1 : g.progress,
     g.skipped
   );
-  if (g.checkpoint) {
+  if (g.checkpoint && fresh.puzzle) restorePuzzle(fresh, g.checkpoint);
+  else if (g.checkpoint) {
     const middle = g.level.id === 2;
     Object.assign(fresh.player, {
       x: 0,
@@ -68,6 +72,7 @@ export function recover(g) {
 export function whistle(g) {
   for (const d of g.ducks) d.call = 1;
   callGate(g);
+  if (g.puzzle) callCrossing(g);
   if (g.docked && !g.pulling && !g.crossing) {
     g.pulling = true;
     g.sound('wood');
@@ -114,7 +119,8 @@ export function step(g, x = 0, z = 0, relative = false) {
     }
   }
   if (Math.abs(previous) < 0.92 && Math.abs(g.tilt) >= 0.92) g.sound('wood');
-  follow(g);
+  if (g.puzzle) crossRiver(g);
+  else follow(g);
   if (g.won) {
     Object.assign(g.player, { speed: 0, travel: 0, turnRate: 0, vx: 0, vz: 0, lean: 0 });
     g.sound('win', g.level.id);

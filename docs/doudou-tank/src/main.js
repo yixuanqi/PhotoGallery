@@ -6,6 +6,7 @@ import { controls } from './input.js';
 import { createAudio } from './audio.js';
 import { makeUI } from './ui.js';
 import { createJourney } from './storage.js';
+import { lastLevel } from './levels.js';
 
 const canvas = document.querySelector('#world');
 const view = createView(canvas);
@@ -35,7 +36,7 @@ function continueJourney() {
 function enter(id, checkpoint = 0, progress = 0, skipped = []) {
   g = createGame(id, audio.sound, progress, skipped);
   if (checkpoint) {
-    g.checkpoint = 1;
+    g.checkpoint = checkpoint;
     recover(g);
   }
   change('playing');
@@ -51,7 +52,7 @@ function action(id, n) {
   } else if (mode === 'finished') {
     if (id === 'next' || id === 'confirm') {
       if (journey.replay) continueJourney();
-      else if (g.level.id < 3) enter(g.level.id + 1);
+      else if (g.level.id < lastLevel) enter(g.level.id + 1);
       else cover();
     }
   } else if (mode === 'paused' || mode === 'playing') {
@@ -105,7 +106,9 @@ function promptRoad(text, dt) {
   if (text !== lastPrompt || g.player.speed > 0.1) waiting = 0;
   lastPrompt = text;
   waiting += dt;
-  const visible = text && waiting > 1.45 && waiting < 7 && document.getElementById('chapter').hidden;
+  const crossing = g.onBridge && g.puzzle;
+  const visible = text && (crossing || (waiting > 1.45 && waiting < 7)) &&
+    document.getElementById('chapter').hidden;
   if (visible && cueText.textContent !== text) cueText.textContent = text;
   cueText.hidden = !visible;
 }

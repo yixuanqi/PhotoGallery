@@ -31,7 +31,7 @@ function surfaces(scene) {
 
 // World height of an oriented box at the duck's support point. Bridge boards
 // have 0.026-wide decorative seams. Extend each top by half a seam at most.
-function top(list, x, z, seam) {
+export function top(list, x, z, seam) {
   let y = -Infinity;
   for (const { center, size, axes } of list) {
     const dx = x - center.x, dz = z - center.z;
@@ -45,7 +45,7 @@ function top(list, x, z, seam) {
   return y;
 }
 
-function footHeight(feet) {
+export function footHeight(feet) {
   let y = Infinity;
   for (const foot of feet) {
     const m = foot.matrixWorld.elements;

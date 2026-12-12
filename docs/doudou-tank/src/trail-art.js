@@ -3,6 +3,7 @@ import { flowers } from './meadow.js';
 import { answerOrder, hasDetour, picnicSeat } from './trail.js';
 import { seed } from './paint.js';
 import { windmill } from './windmill.js';
+import { mushroom, pine, treeHollow } from './forest.js';
 
 const white = color(0xffffff);
 const parasol = new THREE.SphereGeometry(1, 5, 5, 0, Math.PI / 4, 0, Math.PI / 2);
@@ -449,6 +450,45 @@ function sidePath(scene, gate, rnd, lane) {
   };
 }
 
+function meadowFarm(node, x, i, rnd) {
+  if (i % 2 === 0) cottage(node, x);
+  else {
+    add(node, 'oval', M.sand, x, 0.026, -19, 4.26, 0.12, 2.28);
+    add(node, 'oval', M.pond, x, 0.071, -19, 3.92, 0.104, 2.08);
+    for (let j = -2; j <= 2; j++) {
+      add(node, 'box', M.boards, x + j * 0.49, 0.29, -17.84, 0.46, 0.16, 2.53);
+      add(node, 'bud', M.foam, x + j * 1.47, 0.167, -19.48, 0.49, 0.03, 0.07);
+    }
+    for (const s of [-1, 1])
+      add(node, 'post', M.woodWarm, x + s * 0.99, 0.39, -18.96, 0.12, 0.76, 0.12);
+  }
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 16; j++) {
+      const px = x + s * (1.68 + 0.37 * (j % 8)),
+        z = -17.46 + Math.floor(j / 8) * 0.53;
+      const h = 0.59 + rnd() * 0.52;
+      add(node, 'bud', M.ochre, px, h / 2, z, 0.086, h * 0.55, 0.074);
+      add(node, 'bud', j % 3 ? M.duckYellow : M.sand, px, h, z, 0.2, 0.44, 0.16, -s * 0.23);
+      add(node, 'bud', M.lime, px + s * 0.12, h * 0.41, z, 0.083, 0.37, 0.12, -s * 0.57);
+    }
+  }
+}
+
+function willow(node, x, z, s) {
+  add(node, 'post', M.woodWarm, x, 1.62 * s, z, 0.24 * s, 3.34 * s, 0.24 * s, 0.08);
+  add(node, 'oval', M.leaf, x, 3.34 * s, z, 1.98 * s, 1.04 * s, 1.64 * s);
+  for (let i = 0; i < 14; i++) {
+    const a = Math.PI * i / 7;
+    const dx = 1.46 * Math.sin(a),
+      dz = 1.12 * Math.cos(a);
+    const m = [M.lime, M.treeFoliage1, M.treeFoliage2][i % 3];
+    const length = 1.48 + (i % 4) * 0.39;
+    add(node, 'oval', m, x + dx * s, 3.25 * s, z + dz * s, 0.68 * s, 0.81 * s, 0.64 * s);
+    add(node, 'bud', m, x + dx * s * 1.17, (3.34 - length / 2) * s, z + dz * s * 1.22,
+      0.31 * s, length * 0.59 * s, 0.27 * s);
+  }
+}
+
 function section(scene, x, width, i, count, level, rnd) {
   const node = group(scene, x, 0, 0),
     id = level.id;
@@ -479,6 +519,21 @@ function section(scene, x, width, i, count, level, rnd) {
       mill.scale.setScalar(0.92);
       blades = windmill(mill, 0, 0.89, 0);
     } else orchardCart(banks, offset);
+  } else if (id === 4) {
+    pine(banks, offset - 1.78, -21.08, 1.73);
+    pine(banks, offset + 1.35, -21.72, 2.13);
+    if (Math.abs(x + offset - level.gates[0].x) > 4) {
+      pine(banks, offset, -18.87, 1.47);
+      mushroom(banks, offset - 1, -17.23, 1.5);
+      mushroom(banks, offset - 1.91, -17.3, 0.91);
+      mushroom(banks, offset + 1.67, -17.48, 1.12);
+    }
+    mushroom(banks, offset, 4.76, 0.87);
+    mushroom(banks, offset + 0.65, 4.67, 0.54);
+  } else if (id === 5) meadowFarm(banks, offset, i, rnd);
+  else if (id === 6) {
+    pool(banks, offset, rnd);
+    willow(banks, offset + (i % 2 ? 3.47 : -3.47), -20.96, 1.22);
   } else if (i === count - 1) cottage(banks, offset);
   else if (i % 2 === 0) pool(banks, offset, rnd);
   else {
@@ -496,16 +551,24 @@ function section(scene, x, width, i, count, level, rnd) {
 
   for (const s of [-1, 1]) {
     const side = width * 0.35 * s;
-    tree(
-      banks,
-      side,
-      -19.12 + rnd(),
-      1.05 + rnd() * 0.53,
-      id !== 2 && (i + s) % 3 === 0 ? M.treeFoliageSakura : M.treeFoliage1,
-      id === 2
-    );
-    tree(banks, side * 0.74, -21.3, 1.08 + rnd() * 0.66, i % 2 ? M.pine : M.treeFoliage2, id === 2);
-    for (let j = 0; j < 3; j++)
+    if (id === 4) {
+      if (Math.abs(x + side - level.gates[0].x) > 3.48)
+        pine(banks, side, -18.67, 1.09 + rnd() * 0.59);
+      pine(banks, side, -21.58, 1.4 + rnd() * 0.52);
+    } else {
+      tree(
+        banks,
+        side,
+        -19.12 + rnd(),
+        1.05 + rnd() * 0.53,
+        id !== 2 && (i + s) % 3 === 0 ? M.treeFoliageSakura : M.treeFoliage1,
+        id === 2
+      );
+      if (id !== 6)
+        tree(banks, side * 0.74, -21.3, 1.08 + rnd() * 0.66, i % 2 ? M.pine : M.treeFoliage2, id === 2);
+    }
+    for (let j = 0; j < 3; j++) {
+      if (id === 4 && Math.abs(x + side + j - 1 - level.gates[0].x) <= 2.95) continue;
       add(
         banks,
         'oval',
@@ -517,6 +580,7 @@ function section(scene, x, width, i, count, level, rnd) {
         0.46 + rnd() * 0.39,
         0.68
       );
+    }
     for (let j = 0; j < 2; j++)
       add(
         far,
@@ -541,7 +605,7 @@ function section(scene, x, width, i, count, level, rnd) {
   for (let j = 0; j < width * 2; j++) {
     const px = (rnd() - 0.5) * width;
     add(water, 'bud', M.foam, px, -2.141, 6.28 + rnd() * 6.94, 0.11 + rnd() * 0.5, 0.013, 0.033);
-    if (j % (id === 3 ? 3 : 7) === 0)
+    if (j % (id === 6 ? 2 : id === 3 ? 3 : 7) === 0)
       lotus(water, px, -2.113, 7.09 + rnd() * 3.8, 0.36 + rnd() * 0.42, j % 3 === 0);
   }
   finish(banks);
@@ -574,8 +638,10 @@ export function trailArt(scene, level) {
     section(root, start + width * (i + 0.5), width, i, count, level, rnd)
   );
   const detours = level.gates.filter(hasDetour).map((gate) => sidePath(root, gate, rnd, level.lane));
+  const greet = level.id === 4 && treeHollow(root, level.gates[0].x, -18.85);
   return (g) => {
     lip.visible = g.player.x - start < 21;
+    if (greet) greet(g, g.puzzle.friend);
     for (const step of sections) step(g);
     for (const show of detours) show(g);
   };

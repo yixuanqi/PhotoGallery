@@ -1,0 +1,173 @@
+{
+  "browser": "158.0.8127.107",
+  "visits": [
+    {
+      "width": 1366,
+      "height": 768,
+      "input": "keyboard",
+      "samples": [
+        {
+          "name": "corner",
+          "x": -59.66819444444681,
+          "z": -4.471527777777773,
+          "yaw": 0,
+          "speed": 4.4,
+          "time": 11.616666666666648,
+          "progress": 1,
+          "saved": 1,
+          "skipped": [],
+          "axis": [
+            1,
+            0,
+            true
+          ]
+        },
+        {
+          "name": "alongside",
+          "x": -56.95486111111332,
+          "z": -4.471527777777773,
+          "yaw": 0,
+          "speed": 4.4,
+          "time": 12.23333333333328,
+          "progress": 1,
+          "saved": 1,
+          "skipped": [],
+          "axis": [
+            1,
+            0,
+            true
+          ]
+        },
+        {
+          "name": "past",
+          "x": -50.046944444446254,
+          "z": -4.471527777777773,
+          "yaw": 0,
+          "speed": 0,
+          "time": 14.191666666666501,
+          "progress": 2,
+          "saved": 2,
+          "skipped": [],
+          "axis": [
+            0,
+            0,
+            false
+          ]
+        }
+      ],
+      "errors": []
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "input": "touch",
+      "samples": [
+        {
+          "name": "corner",
+          "x": -59.66783202383409,
+          "z": -4.471890198390492,
+          "yaw": 0,
+          "speed": 4.4,
+          "time": 10.266666666666724,
+          "progress": 1,
+          "saved": 1,
+          "skipped": [],
+          "axis": [
+            1,
+            0,
+            false
+          ]
+        },
+        {
+          "name": "alongside",
+          "x": -56.95449869050059,
+          "z": -4.471890198390492,
+          "yaw": 0,
+          "speed": 4.4,
+          "time": 10.883333333333356,
+          "progress": 1,
+          "saved": 1,
+          "skipped": [],
+          "axis": [
+            1,
+            0,
+            false
+          ]
+        },
+        {
+          "name": "past",
+          "x": -50.04658202383353,
+          "z": -4.471890198390492,
+          "yaw": 0,
+          "speed": 0,
+          "time": 12.841666666666578,
+          "progress": 2,
+          "saved": 2,
+          "skipped": [],
+          "axis": [
+            0,
+            0,
+            false
+          ]
+        }
+      ],
+      "errors": []
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "input": "touch",
+      "samples": [
+        {
+          "name": "corner",
+          "x": -59.66783202383409,
+          "z": -4.471890198390492,
+          "yaw": 0,
+          "speed": 4.4,
+          "time": 10.266666666666724,
+          "progress": 1,
+          "saved": 1,
+          "skipped": [],
+          "axis": [
+            1,
+            0,
+            false
+          ]
+        },
+        {
+          "name": "alongside",
+          "x": -56.95449869050059,
+          "z": -4.471890198390492,
+          "yaw": 0,
+          "speed": 4.4,
+          "time": 10.883333333333356,
+          "progress": 1,
+          "saved": 1,
+          "skipped": [],
+          "axis": [
+            1,
+            0,
+            false
+          ]
+        },
+        {
+          "name": "past",
+          "x": -50.04658202383353,
+          "z": -4.471890198390492,
+          "yaw": 0,
+          "speed": 0,
+          "time": 12.841666666666578,
+          "progress": 2,
+          "saved": 2,
+          "skipped": [],
+          "axis": [
+            0,
+            0,
+            false
+          ]
+        }
+      ],
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "browser": "158.0.8127.107",
+  "rate": 24000,
+  "current": {
+    "peak": 0.01543051190674305,
+    "slowRms": 0.0020635553190794563,
+    "cruiseRms": 0.0037598286702899084,
+    "cruiseVariation": 0.24799083446455547,
+    "pausedPeak": 0,
+    "resumedRms": 0.0034186127183407277,
+    "stoppedPeak": 0,
+    "restartRms": 0.002517035848107412,
+    "turnRms": 0.001988857336113815,
+    "endPeak": 0
+  },
+  "live": {
+    "starts": 4,
+    "ends": 4,
+    "shots": [
+      0.66,
+      1.02
+    ],
+    "errors": []
+  }
+}

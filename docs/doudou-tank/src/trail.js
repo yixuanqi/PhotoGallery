@@ -1,3 +1,5 @@
+import { bubbleCrossing, riverCue } from './crossings.js';
+
 // Each obstacle has a safe turnout in front of it. Crossing the far edge
 // commits a checkpoint, so calling the flock back never closes a gate on it.
 export const stopDistance = 4.55;
@@ -13,11 +15,12 @@ export function bounds(gate) {
   return gate.targets[0] ? [-7.35, -4.85] : [-2.2, 0.85];
 }
 
-// A hedge can be passed closely on either side. Test the tracks and the
+// For close passes and pivots, test the tracks and the
 // overhanging duck deck separately, on both world axes and both vehicle axes.
-function touchesHedge(gate, x, z, yaw) {
-  const [low, high] = bounds(gate);
-  const halfX = 0.83, halfZ = (high - low) / 2;
+function touchesEdge(gate, low, high, x, z, yaw) {
+  // Half depths cover the bundles and their ties, hedge leaves or moving sails.
+  const halfX = gate.kind === 'hay' ? 0.72 : gate.kind === 'hedge' ? 0.83 : 1.6;
+  const halfZ = (high - low) / 2;
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const cos = Math.abs(c), sin = Math.abs(s);
   function overlaps(halfLength, halfWidth, side) {
@@ -38,11 +41,13 @@ export function obstructed(g, x, z, yaw = g.player.yaw) {
   for (const [i, gate] of g.level.gates.entries()) {
     const gap = Math.abs(x - gate.x);
     if (gap > stopDistance || g.gates[i].open >= 1) continue;
-    if (gate.kind === 'hedge') {
-      if (touchesHedge(gate, x, z, yaw)) return true;
+    const [left, right] = bounds(gate);
+    // Keep the original stopping room facing a gate. On its open side a
+    // circular clearance would block a lane wider than the vehicle.
+    if (gate.kind === 'hedge' || (hasDetour(gate) && z < left)) {
+      if (touchesEdge(gate, left, right, x, z, yaw)) return true;
       continue;
     }
-    const [left, right] = bounds(gate);
     const dz = Math.max(0, left - z, z - right);
     const dx = Math.max(0, gap - (gate.kind === 'mill' ? 1.46 : 0.96));
     if (dx * dx + dz * dz < 2.98 ** 2) return true;
@@ -85,6 +90,7 @@ export function blow(g) {
     dz = -Math.sin(p.yaw);
   g.bubble = { x: p.x + dx * 2.67, y: p.y + 1.64, z: p.z + dz * 2.67, dx, dz, age: 0 };
   g.cooldown = 0.47;
+  if (g.puzzle) bubbleCrossing(g);
   g.sound('bubble');
 }
 
@@ -189,6 +195,7 @@ export function updateTrail(g, dt) {
 
 // Short, diegetic cues appear only after stopping at a closed passage.
 export function cue(g, touch) {
+  if (g.onBridge && g.puzzle) return riverCue(g, touch);
   if (g.level.id < 3 && !g.onBridge && g.ducks[0].x - g.player.x > 15) {
     const across = g.ducks.filter((d) => d.stage >= 4).length;
     const middle = g.ducks.filter((d) => d.stage > 0 && d.stage < 4).length;
@@ -204,7 +211,7 @@ export function cue(g, touch) {
     gate.x - g.player.x > 7.6 ||
     gate.x < g.player.x ||
     g.gates[g.progress].active ||
-    g.player.z < -9.1
+    (g.player.z < -9.1 && hasDetour(gate))
   )
     return '';
   const pop = touch ? '点泡泡' : '按 F 吹泡泡';
@@ -212,5 +219,6 @@ export function cue(g, touch) {
   if (gate.kind === 'call')
     return g.gates[g.progress].called ? '' : touch ? '吹哨，叫伙伴来踩脚印' : '按空格，叫伙伴来踩脚印';
   if (gate.kind === 'hedge') return '';
+  if (g.player.z < -9.1) return '往近处开，对准小风车再吹泡泡';
   return pop + '，转动小风车';
 }

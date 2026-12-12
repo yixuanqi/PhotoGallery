@@ -46,7 +46,7 @@ run(async ({ browser, url, evidence }) => {
     await page.waitForSelector('#start');
     await wait(() => readGame().stats.frame > 2);
     const chapters = [];
-    for (const level of [1, 2, 3]) {
+    for (const level of [1, 2, 3, 4, 5, 6]) {
       await page.keyboard.press('Enter');
       await wait((l) => readGame().mode === 'playing' && readGame().level.id === l, level);
       const approachTime = await route(api);
@@ -61,6 +61,7 @@ run(async ({ browser, url, evidence }) => {
         await drive('forward', () => readGame().docked);
         await whistle();
       }
+      if (level > 3) await require('./river.cjs')(api, level);
       await wait(() => readGame().mode === 'finished');
       const g = await get();
       assert.ok(g.won && g.ducks.every((d) => d.stage === 5 && d.speed === 0));

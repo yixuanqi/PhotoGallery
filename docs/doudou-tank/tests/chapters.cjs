@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const route = require('./route.cjs');
 const seesaw = require('./prototype.cjs');
+const river = require('./river.cjs');
 module.exports = async (api) => {
   const { input, read, drive, stop, wait, whistle, pause, resume, photo, refresh } = api;
   await input('start');
@@ -75,12 +76,27 @@ module.exports = async (api) => {
   await photo('lift');
   await wait(() => readGame().mode === 'finished');
   const result = await read();
-  assert.ok(result.won && result.save.finished && result.player.y === 0);
+  assert.ok(result.won && !result.save.finished && result.player.y === 0);
+  assert.equal(result.save.unlocked, 4);
   finish(3);
+  for (const id of [4, 5, 6]) {
+    await input('next');
+    await wait((id) => readGame().level.id === id && readGame().mode === 'playing', id);
+    start = Date.now();
+    await route(api);
+    await river(api, id);
+    await wait(() => readGame().mode === 'finished');
+    const g = await read();
+    assert.ok(g.won && g.ducks.every((d) => d.stage === 5));
+    assert.equal(g.save.unlocked, Math.min(6, id + 1));
+    assert.equal(g.save.finished, id === 6);
+    finish(id);
+  }
   await photo('home');
   await input('next');
   await wait(() => readGame().mode === 'title');
-  assert.equal(await api.unlocked(), 3);
+  assert.equal(await api.unlocked(), 6);
+  await photo('map');
   await input('chapters button:nth-child(2)');
   assert.equal((await read()).level.id, 2);
   await pause();

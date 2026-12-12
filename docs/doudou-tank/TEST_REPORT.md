@@ -1,5 +1,36 @@
 # 本地验收记录
 
+## 2026-12-12 · 六关旅程
+
+基于 `main` 的 `f490a64`。环境为 Windows、Node 24.14.0、playwright-core 1.62.1 和 Chrome 158.0.8127.107。测试使用临时浏览器资料。以下是自动化重放结果，真机帧率、现场音量和首次玩家对提示的理解仍需[真人试玩](PLAYTEST.md)。
+
+**机关和进度**　[44 项逻辑检查](../../evidence/doudou-tank/six/unit.txt)涵盖主路和支路、吹哨时机、木箱倒车保留、浮桥过高回落、两次摆渡、空筏返回和旧档升级。第三关旧终局从第四关出发，未完的旧档能保留原来的安全点。主旅程未完成时选关重玩不会覆盖原来的记录。
+
+**独立模型检查**　[30 条路线](../../evidence/doudou-tank/six/contacts.json)共 86,581 个物理步，失败步数和连续失败步数均为 0。对有支撑面检查的路线，最大穿入 0.006684，最大离地 0.027198。车轮中心视线被测量物遮挡的最大数量为 0。检查了第一关出口的[第 424 步](../../evidence/doudou-tank/six/exit-424.jpg)和[第 460 步](../../evidence/doudou-tank/six/exit-460.jpg)，桥尾回升时仍能辨认履带和轮毂。
+
+| 新机关 | 物理步 | 三只鸭的支撑采样 | 最大穿入 | 最大离地 | 非跳跃鸭脚最大偏差 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 松鼠森林折桥 | 1,392 | 4,176 | 0.006216 | 0.026565 | 0.010217 |
+| 水车溪谷浮桥 | 1,093 | 3,279 | 0.006347 | 0.027198 | 0.010216 |
+| 芦苇渡口木筏 | 2,482 | 7,446 | 0.006268 | 0.026565 | 0.010217 |
+
+**绕路卡停**　沿松鼠森林草捆外侧前进，原来的车身圆形范围让车在 X 约 −71.33 处[提前停住](../../evidence/doudou-tank/six/edges/before-past.jpg)。同样的按键改用随车旋转的履带和车背范围后，[通过草捆](../../evidence/doudou-tank/six/edges/after-past.jpg)并保存绕行状态。松鼠森林及芦苇渡口两条路线在[修复前](../../evidence/doudou-tank/six/edges/models-before.json)均失败，[修复后](../../evidence/doudou-tank/six/edges/models-after.json)共计 7,143 步，正反向均可通行，横向转车仍受阻挡，未检出穿透。草地最外侧遇到不可绕行的门也会显示提示。
+
+**原有操作**　[直行记录](../../evidence/doudou-tank/six/steering.json)未测到横滑。[绕行和折返](../../evidence/doudou-tank/six/explore.json)在键盘和触摸下均能掉头，刷新后未清除的草捆仍会挡住回程。另查[花篱](../../evidence/doudou-tank/six/hedge/hedge.json)、[重玩存档](../../evidence/doudou-tank/six/saves/replay.json)、[野餐](../../evidence/doudou-tank/six/picnic/picnic.json)、[双指触屏](../../evidence/doudou-tank/six/touch/touch.json)及[滚动声](../../evidence/doudou-tank/six/rolling.json)。
+
+**浏览器实玩**　设置 `DOUDOU_WORKERS=2` 后运行 `npm run check`，另外单独执行 `npm run models`，30 条模型路线与完整接触检查的测量结果一致。四个临时浏览器资料都用新档出发，经过第三关结算、第五关锁水后刷新、第六关首次摆渡后刷新，再完成第二次摆渡、载车、上岸、回封面和重新选关。下列记录各含六关实操、截图时的绘制数据和错误列表。
+
+| 输入 | 浏览器记录 |
+| --- | --- |
+| WASD、方向键 | [1366×768](../../evidence/doudou-tank/six/run-1366.json) · [1920×1080](../../evidence/doudou-tank/six/run-1920.json) |
+| Chrome 模拟触控 | [390×844](../../evidence/doudou-tank/six/run-390.json) · [844×390](../../evidence/doudou-tank/six/run-844.json) |
+
+四窗口并行时曾因松手延迟错过第二关风车，第三关也出现回正超时。驾驶脚本改为根据停车位置修正方向，并在反向输入前确认已停转。最终两窗口并行完整通过，未改动命中和接触阈值。未复跑完整 `candidate`、多刷新率及长时间运行。
+
+**画面核对**　[推箱](../../evidence/doudou-tank/six/acorn-844.jpg)和[放桥](../../evidence/doudou-tank/six/forest-390.jpg)能看清踏板。[低水位](../../evidence/doudou-tank/six/sluice-390.jpg)和[到绿线](../../evidence/doudou-tank/six/green-844.jpg)可从水尺、图标和提示确认状态。对照[两只先走](../../evidence/doudou-tank/six/raft-1366.jpg)、[最后一只](../../evidence/doudou-tank/six/solo-390.jpg)、[载车](../../evidence/doudou-tank/six/sailing-844.jpg)和[到家](../../evidence/doudou-tank/six/home-1366.jpg)，检查两岸构图、木筏与控制区。通关后查看[竖屏地图](../../evidence/doudou-tank/six/map-390.jpg)和[横屏地图](../../evidence/doudou-tank/six/map-844.jpg)。
+
+## 三关版历史记录
+
 2026-12-12 · Windows · Node 24.14.0 · playwright-core 1.62.1 · Chrome 158.0.8127.107，Headless 模式。WebGL 2 报告 ANGLE、Intel Arc 140V、Direct3D 11。测试服务只监听 127.0.0.1，使用 `/PhotoGallery/doudou-tank/`。使用独立测试资料，未部署或写入线上进度。
 
 ## 花篱前有空隙却开不过去

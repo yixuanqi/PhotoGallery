@@ -8,12 +8,22 @@ module.exports = async function route({ read, wait, drive, stop, bubble, whistle
   assert.equal(player.x, level.origin);
   const goTo = (x) => drive('forward', (goal) => readGame().player.x >= goal, x);
   async function changeLane(far) {
-    // Centre the car in the marked lane even if a screenshot let it stop.
-    if (far) await drive('far', () => readGame().player.z <= -5.34);
-    else await drive('near', () => readGame().player.z >= -1.77);
-    await stop();
-    await drive('face');
-    await stop();
+    // Account for coasting and delayed touch release on a busy GPU. Check
+    // the stopped position before aiming, and steer back if we overshot.
+    const goal = far ? -5.35 : -1.9;
+    for (let tries = 0; tries < 4; tries++) {
+      const delta = (await read()).player.z - goal;
+      if (Math.abs(delta) < 0.94) {
+        await drive('face');
+        await stop();
+        return;
+      }
+      const sign = Math.sign(delta);
+      await drive(delta > 0 ? 'far' : 'near',
+        ([z, s]) => (readGame().player.z - z) * s < 0.68, [goal, sign]);
+      await stop();
+    }
+    assert.fail('Unable to align with lane ' + goal);
   }
 
   for (const [i, gate] of level.gates.entries()) {

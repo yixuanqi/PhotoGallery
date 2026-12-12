@@ -1,11 +1,19 @@
 # 豆豆号，等等我！
 
-一辆玩具车、三只小黄鸭、三段过河的路。朝木牌指的方向走，听见身后安静下来，就回头看看小鸭停在哪里。
+一辆玩具车、三只小黄鸭、六段过河的路。朝木牌指的方向走，听见身后安静下来，就回头看看小鸭停在哪里。
 
-- 项目 ID 为 `doudou-tank`，类型为交互式网页游戏。开发分支 `codex/doudou-storybook` 处于测试阶段。
-- [仓库](https://github.com/yixuanqi/PhotoGallery) 内的入口为 `docs/doudou-tank/index.html`。开发分支与[线上 Pages](https://yixuanqi.github.io/PhotoGallery/doudou-tank/) 分开，试玩本版请按下方步骤运行。
+- [打开游戏](https://yixuanqi.github.io/PhotoGallery/doudou-tank/) · [仓库](https://github.com/yixuanqi/PhotoGallery)。项目 ID 为 `doudou-tank`，Pages 从 `main` 的 `docs/doudou-tank/index.html` 发布。
 - [旧版实验室](lab.html) 保留原来的相机、调参、巡航和辅助线，仍依赖原 CDN。已知问题见 [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md)。
 - 游戏使用原生 ES 模块、WebGL、Three.js r128、Web Audio 和 localStorage。运行资源随游戏提供，三维模型与贴图在本地生成。无需打包。
+
+## 两篇旅程
+
+| 篇章 | 地点 | 一路上会遇到什么 |
+| --- | --- | --- |
+| 上篇 | 野餐花田、苹果果园、莲花池塘 | 弹簧桥、跷跷板、用车背补上断桥 |
+| 下篇 | 松鼠森林、水车溪谷、芦苇渡口 | 橡果木箱和折桥、浮桥水闸、只能分批过河的木筏 |
+
+同一浏览器已完成旧版三关时，点击“继续旅程”就能进入松鼠森林。未完成的旧档会停在原关卡的安全点。下篇每次放平折桥、锁好水闸或送完一批小鸭，都能保存新的安全点。最终要把豆豆号也开上岸。
 
 ## 本地运行
 

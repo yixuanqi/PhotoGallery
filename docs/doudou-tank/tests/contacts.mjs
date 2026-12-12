@@ -7,9 +7,11 @@ import { dt } from '../src/physics.js';
 import { bridgeStart as createGame, step, whistle } from '../src/simulation.js';
 import { approachBridge } from './trail-drive.mjs';
 import { hedgePass } from './hedge-route.mjs';
+import { edgePass } from './detour-edges.mjs';
 import { gateArt } from '../src/gate-art.js';
 import { mat } from '../src/kit.js';
 import { retreatRun, retreats } from './retreat.mjs';
+import { riverRun } from './river-contacts.mjs';
 
 const screens = [
   [1366, 768],
@@ -129,9 +131,8 @@ function requireProbe(condition, reason) {
   if (!condition) throw Error('Missing or invalid coverage: ' + reason);
 }
 
-function collect(root, tank, level) {
-  const boards = [],
-    parts = [],
+function vehicleParts(tank) {
+  const parts = [],
     hubs = [];
   const deck = tank.root.getObjectByName('duck-deck');
   parts.push(box(deck));
@@ -143,6 +144,12 @@ function collect(root, tank, level) {
   const hub = tank.root.getObjectByName('wheel-hub');
   requireProbe(hub?.count === 16, 'wheel hubs');
   for (let i = 8; i < 14; i++) hubs.push(box(hub, i));
+  return { parts, hubs };
+}
+
+function collect(root, tank, level) {
+  const boards = [];
+  const { parts, hubs } = vehicleParts(tank);
   root.traverse((o) => {
     if (!o.isMesh || !o.parent.name || ![mat.boards, mat.woodWarm].includes(o.material)) return;
     if (!o.isInstancedMesh) boards.push(box(o));
@@ -272,16 +279,13 @@ function run([id, level, keys]) {
 }
 function trailRun(level, scenic = false, route = approachBridge) {
   const hedge = route === hedgePass;
+  const edge = route === edgePass;
   const tank = createTank(),
     root = new THREE.Group();
-  const parts = [box(tank.root.getObjectByName('duck-deck'))];
-  for (const name of ['track-shoe', 'track-cleat']) {
-    const mesh = tank.root.getObjectByName(name);
-    for (let i = 0; i < mesh.count; i++) parts.push(box(mesh, i));
-  }
+  const { parts } = vehicleParts(tank);
   let animate, gates;
   const r = {
-    id: (hedge ? 'hedge-pass-' : scenic ? 'detour-' : 'trail-') + level,
+    id: (edge ? 'detour-edge-' : hedge ? 'hedge-pass-' : scenic ? 'detour-' : 'trail-') + level,
     level,
     ticks: 0,
     depth: 0,
@@ -350,13 +354,20 @@ function trailRun(level, scenic = false, route = approachBridge) {
     },
     scenic
   );
-  if (hedge) {
+  if (edge) {
+    r.pass = result;
+    if (!result.passed) r.coverageError = 'A detour blocked a clear lane or allowed a full pivot';
+  } else if (hedge) {
     r.pass = result;
     if (!result.passed) r.coverageError = 'The flower hedge blocked a clear lane';
   }
+  if (level === 4 && !edge) {
+    r.visitedSquirrel = result.puzzle.friend >= 0;
+    requireProbe(r.visitedSquirrel === scenic, r.id + ' squirrel detour');
+  }
   requireProbe(
     // The opening bubble has already removed the hay before this approach.
-    hedge ? r.observed[1] > 0 : gates.every((_, i) => r.observed[i] > 0),
+    edge ? r.observed[result.index] > 0 : hedge ? r.observed[1] > 0 : gates.every((_, i) => r.observed[i] > 0),
     'road gate missed in ' + level
   );
   r.depth = round(r.depth);
@@ -382,13 +393,19 @@ function checkTreadSeam() {
   return deltas.length;
 }
 
+export function detourEdgeRuns() {
+  return [4, 6].map((level) => trailRun(level, false, edgePass));
+}
+
 export function audit() {
   const seamSamples = checkTreadSeam();
   const runs = [
     ...plans.map(run),
     ...retreats.map(retreatRun),
     trailRun(1, false, hedgePass),
-    ...[1, 2, 3].flatMap((level) => [trailRun(level), trailRun(level, true)]),
+    ...detourEdgeRuns(),
+    ...[1, 2, 3, 4, 5, 6].flatMap((level) => [trailRun(level), trailRun(level, true)]),
+    ...[4, 5, 6].map((level) => riverRun(level, limits, screens, vehicleParts)),
   ];
   return {
     screens,

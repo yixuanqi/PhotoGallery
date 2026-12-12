@@ -126,10 +126,11 @@ export function meadow(scene, l) {
   }
   batch(clouds);
   clouds.traverse((o) => (o.castShadow = false));
-  const blades = windmill(scene, ditch ? -10 : e + 3.3, 1.12, -9.3);
+  const blades = !l.puzzle && windmill(scene, ditch ? -10 : e + 3.3, 1.12, -9.3);
   const water = group(scene);
+  const channel = l.puzzle === 'canal' || l.puzzle === 'ferry';
   // A portrait camera pulls back to include ducks waiting across the river.
-  add(world, 'box', M.river, 0, -2.45, 24, 90, 0.6, 106).castShadow = false;
+  if (!channel) add(world, 'box', M.river, 0, -2.45, 24, 90, 0.6, 106).castShadow = false;
   for (const side of [-1, 1]) {
     const cx = side * (e + 10);
     if (ditch && side < 0) {
@@ -226,14 +227,14 @@ export function meadow(scene, l) {
         0.12 + rnd() * 0.14
       );
     }
-    fence(
+    if (!channel) fence(
       world,
       side < 0 ? -12.05 : e + 0.78,
       side < 0 ? -7.5 : ditch ? -7.2 : -4.86,
       side < 0 ? (ditch ? 5 : 3) : 6
     );
   }
-  sign(world, ditch ? -8.1 : -e - 1.5, ditch ? -6.27 : -4.55);
+  if (!l.puzzle) sign(world, ditch ? -8.1 : -e - 1.5, ditch ? -6.27 : -4.55);
   // A wind-tossed string of little cloth triangles.
   if (l.id === 2) {
     for (let j = 0; j < 2; j++) {
@@ -262,7 +263,7 @@ export function meadow(scene, l) {
       );
     }
   }
-  for (let i = 0; i < 95; i++) {
+  for (let i = 0; !channel && i < 95; i++) {
     const x = (rnd() - 0.5) * 38,
       z = -14 + rnd() * 29;
     add(
@@ -277,7 +278,7 @@ export function meadow(scene, l) {
       0.022 + rnd() * 0.032
     );
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; !channel && i < 26; i++) {
     const x = (rnd() - 0.5) * 22,
       z = 4.8 + rnd() * 7.45,
       r = 0.22 + rnd() * 0.35;
@@ -291,7 +292,7 @@ export function meadow(scene, l) {
   batch(water);
   batch(world);
   return (time) => {
-    blades.rotation.z = -time * 0.65;
+    if (blades) blades.rotation.z = -time * 0.65;
     water.position.z = 0.22 * Math.sin(time * 0.76);
     water.position.x = 0.23 * Math.sin(time * 0.53);
     clouds.position.x = 5 * Math.sin(time * 0.052);

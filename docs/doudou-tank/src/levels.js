@@ -2,6 +2,8 @@ const gate = (kind, x, ...targets) => ({ kind, x, targets });
 export const levels = {
   1: {
     id: 1,
+    name: '野餐花田',
+    maxCheckpoint: 0,
     title: '等一下，桥又抬起来了',
     origin: -84,
     gates: [
@@ -21,6 +23,8 @@ export const levels = {
   },
   2: {
     id: 2,
+    name: '苹果果园',
+    maxCheckpoint: 1,
     title: '桥要走两次',
     origin: -110,
     gates: [
@@ -41,6 +45,8 @@ export const levels = {
   },
   3: {
     id: 3,
+    name: '莲花池塘',
+    maxCheckpoint: 1,
     title: '缺的那一块',
     origin: -128,
     gates: [
@@ -59,4 +65,56 @@ export const levels = {
     base: -1.25,
     height: 1.42,
   },
+  4: {
+    id: 4,
+    name: '松鼠森林',
+    title: '橡果踏板藏在哪儿',
+    puzzle: 'forest',
+    maxCheckpoint: 1,
+    origin: -78,
+    gates: [gate('hay', -69), gate('hedge', -53, 0), gate('call', -36)],
+    start: -18,
+    edge: 4.2,
+    end: 9.6,
+    base: -1.7,
+    lane: 2.15,
+    height: 0,
+  },
+  5: {
+    id: 5,
+    name: '水车溪谷',
+    title: '等水面升到绿线',
+    puzzle: 'canal',
+    maxCheckpoint: 1,
+    origin: -82,
+    gates: [gate('mill', -73, -1.9), gate('hedge', -56, 0), gate('call', -37)],
+    start: -13.5,
+    edge: 5,
+    end: 10.5,
+    base: -1.7,
+    lane: 2.15,
+    height: 0,
+  },
+  6: {
+    id: 6,
+    name: '芦苇渡口',
+    title: '小鸭先走，豆豆号压轴',
+    puzzle: 'ferry',
+    maxCheckpoint: 2,
+    origin: -102,
+    gates: [
+      gate('call', -93),
+      gate('hedge', -76, 0),
+      { ...gate('mill', -58, -5.35, -1.9), detour: true },
+      gate('hay', -39),
+    ],
+    start: -14.5,
+    edge: 7.4,
+    end: 12.9,
+    base: -1.7,
+    lane: 2.15,
+    height: 0,
+  },
 };
+
+export const lastLevel = Math.max(...Object.keys(levels).map(Number));

@@ -138,31 +138,98 @@ h1 span + span {
 body:has(nav:not([hidden])) #hint {
   display: none;
 }
-#start,
+#journey,
 #next {
   position: absolute;
   bottom: calc(var(--safe-b) + 7%);
 }
-nav {
-  position: fixed;
+#journey {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+#journey:has(nav:not([hidden])) {
   bottom: var(--safe-b);
-  display: flex;
-  gap: clamp(14px, 3vw, 34px);
 }
-nav button {
-  font-size: 15px;
-  color: #fff9e6;
-  text-shadow:
-    0 2px 3px #34231a,
-    0 0 5px #34231a;
+nav {
+  --page: 30px repeat(3, minmax(0, 1fr));
+  --margin: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --icon: 34px;
+  display: grid;
+  width: min(640px, 100vw - 2 * var(--margin));
+  grid-template-columns: var(--page) var(--page);
+  align-items: center;
+  padding: 5px 8px;
+  background: linear-gradient(90deg, #fff4ce 50%, #e4f4d4 50%);
+  border: 2px solid var(--ink);
+  border-radius: 18px 15px 19px 14px;
+  box-shadow: 0 3px var(--ink), 0 6px 10px #52311c30;
 }
-nav button:hover,
+nav::before,
+nav::after {
+  content: '上篇';
+  justify-self: center;
+  writing-mode: vertical-rl;
+  padding: 5px 3px;
+  border-radius: 8px;
+  color: var(--cream);
+  background: #a45030;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 2px;
+}
+nav::after {
+  content: '下篇';
+  grid-area: 1 / 5;
+  background: #33705b;
+}
+nav > * {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  border-radius: 12px;
+  padding: 3px 0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+  white-space: nowrap;
+}
+nav svg {
+  height: var(--icon);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+nav > :not(:nth-child(3n + 1))::before {
+  content: '';
+  position: absolute;
+  right: calc(50% + var(--icon) * 0.7);
+  width: calc(100% - var(--icon) * 1.4);
+  top: calc(3px + var(--icon) / 2);
+  border-top: 3px dotted #b4956a;
+  pointer-events: none;
+}
+nav span {
+  color: #756c56;
+}
+nav span svg {
+  filter: grayscale(1);
+  opacity: 0.42;
+}
+nav button[aria-current],
+nav button:hover {
+  background: #ffdd79;
+}
+nav button:focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: -1px;
+}
 .options button:hover {
   text-decoration: underline;
   text-underline-offset: 5px;
-}
-body[data-mode='title']:has(nav:not([hidden])) #start {
-  bottom: calc(var(--safe-b) + 62px);
 }
 #chapter,
 #ending {
@@ -180,6 +247,21 @@ body[data-mode='title']:has(nav:not([hidden])) #start {
 }
 #chapter {
   animation: turn 3.4s both;
+}
+#chapter small,
+#objective {
+  display: block;
+  width: min(90vw, 32em);
+  white-space: normal;
+  text-wrap: balance;
+  font-size: clamp(14px, 2.1vmin, 20px);
+  line-height: 1.5;
+  text-align: center;
+  font-weight: 800;
+}
+#chapter small {
+  margin: 6px auto 0;
+  -webkit-text-stroke-width: 0.24em;
 }
 @keyframes turn {
   from {
@@ -376,14 +458,22 @@ body.crossing #whistle {
   h1 span + span {
     transform: translate(0.65em, 0.06em) rotate(4deg);
   }
-  nav {
-    gap: 17px;
-  }
-  nav button {
-    font-size: 13px;
-  }
+}
+@media (max-aspect-ratio: 4/5), (max-width: 610px) {
   #chapter {
-    top: 12%;
+    top: max(12%, env(safe-area-inset-top) + 74px);
+    font-size: min(5.5vw, clamp(18px, 3.5vmin, 36px));
+  }
+}
+@media (max-width: 459px) {
+  nav {
+    width: min(330px, 100vw - 2 * var(--margin));
+    grid-template-columns: var(--page);
+    row-gap: 6px;
+    background: linear-gradient(#fff4ce 50%, #e4f4d4 50%);
+  }
+  nav::after {
+    grid-area: 2 / 1;
   }
 }
 @media (max-height: 500px) {
@@ -394,15 +484,23 @@ body.crossing #whistle {
     top: 5%;
     font-size: 10.8vh;
   }
-  #start,
+  #journey,
   #next {
     bottom: calc(var(--safe-b) + 2%);
   }
-  nav {
-    bottom: 3px;
+  #journey {
+    gap: 10px;
   }
-  body[data-mode='title']:has(nav:not([hidden])) #start {
-    bottom: 53px;
+  #journey:has(nav:not([hidden])) {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  nav {
+    --icon: 26px;
+    padding-block: 2px;
+  }
+  nav > * {
+    padding: 0;
+    font-size: 13px;
   }
   #bubble,
   #whistle {

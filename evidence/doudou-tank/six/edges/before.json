@@ -1,0 +1,45 @@
+{
+  "samples": [
+    {
+      "name": "alongside",
+      "x": -71.33333333333408,
+      "z": -9.27486111111118,
+      "speed": 0,
+      "progress": 0,
+      "friend": -1,
+      "save": {
+        "level": 4,
+        "unlocked": 4,
+        "checkpoint": 0,
+        "progress": 0,
+        "skipped": [],
+        "finished": false
+      }
+    },
+    {
+      "name": "past",
+      "x": -71.33333333333408,
+      "z": -9.27486111111118,
+      "speed": 0,
+      "progress": 0,
+      "friend": -1,
+      "save": {
+        "level": 4,
+        "unlocked": 4,
+        "checkpoint": 0,
+        "progress": 0,
+        "skipped": [],
+        "finished": false
+      }
+    }
+  ],
+  "errors": [],
+  "save": {
+    "level": 4,
+    "unlocked": 4,
+    "checkpoint": 0,
+    "progress": 0,
+    "skipped": [],
+    "finished": false
+  }
+}

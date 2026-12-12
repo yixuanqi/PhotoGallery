@@ -15,7 +15,10 @@
     <p id="loading" role="status">翻开绘本…</p>
     <section id="cover" hidden>
       <h1 aria-label="豆豆号，等等我！"><span>豆豆号，</span><span>等等我！</span></h1>
-      <button id="start" class="primary">开始旅程</button>
+      <div id="journey">
+        <button id="start" class="primary">开始旅程</button>
+        <nav id="chapters" aria-label="旅程地图，选择已解锁的关卡" hidden></nav>
+      </div>
       <p id="hint">W / S 前进倒车　A / D 转向　F 吹泡泡　空格吹哨</p>
     </section>
 
@@ -51,6 +54,7 @@
 
     <section id="break" hidden aria-label="暂停菜单">
       <h2 id="place"></h2>
+      <p id="objective" hidden></p>
       <button class="primary" id="resume">继续</button>
       <p id="replay-note" hidden></p>
       <div class="options">
@@ -65,9 +69,47 @@
       <h2 id="ending"></h2>
       <button class="primary" id="next">下一关</button>
     </section>
-    <nav id="chapters" aria-label="已解锁的关卡" hidden></nav>
     <p id="error" role="alert" hidden></p>
   </main>
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+      <g id="scene-1">
+        <path fill="#8fc45c" d="M21 31Q10 32 7 21q11-1 14 10Q25 21 36 22q-4 11-15 9Z"/>
+        <path fill="#fffbee" d="M17 8C18 0 28 1 27 9C36 6 38 18 30 18C35 26 24 29 22 22C18 29 8 23 14 17C5 16 9 5 17 8Z"/>
+        <circle fill="#ffbc38" cx="22" cy="14" r="5"/>
+      </g>
+      <g id="scene-2">
+        <path fill="#ef7752" d="M22 11C7 3 4 22 14 30q4 3 8 1q8 3 12-6C40 11 31 6 22 11Z"/>
+        <path fill="#93c756" d="M22 10q4-9 13-7q-4 7-13 7l-4-8"/>
+        <path stroke="#fff1c6" stroke-width="3" d="M14 19q0-3 3-4"/>
+      </g>
+      <g id="scene-3">
+        <path fill="#78bf8b" d="M40 25c0 9-36 9-36 0s28-8 34-3l-9 2Z"/>
+        <path fill="#ffa9af" d="M22 26Q9 16 22 2q13 14 0 24Z"/>
+        <path fill="#ffd1ca" d="M22 26Q7 26 6 11q12 0 16 15q4-15 16-15q-2 16-16 15Z"/>
+      </g>
+      <g id="scene-4">
+        <path stroke-width="4" d="M14 22v7m13-7v9"/>
+        <path fill="#95be51" d="M14 6L6 17h4L3 25h22Z"/>
+        <path fill="#5caf80" d="M27 2L16 16h5l-8 10q14 2 28 0l-8-10h5Z"/>
+        <path stroke="#d4ed91" d="M26 9l-3 4"/>
+      </g>
+      <g id="scene-5">
+        <circle fill="#edb55f" cx="22" cy="16" r="14"/>
+        <circle fill="#ffe9b2" cx="22" cy="16" r="10"/>
+        <path d="M22 4v24M10 16h24M14 8l16 16M14 24L30 8"/>
+        <circle fill="#f68858" cx="22" cy="16" r="3"/>
+        <path fill="#92deed" d="M3 27q4 4 9 0q5 4 10 0q5 4 10 0q5 4 9 0v4H3"/>
+      </g>
+      <g id="scene-6">
+        <path fill="#95be51" d="M9 26L6 8M10 26l4-20"/>
+        <path stroke-width="4" d="M6 12L5 7m9 2l1-6"/>
+        <path fill="#fff7cf" d="M23 23V3q11 7 13 15H23"/>
+        <path fill="#ef8551" d="M8 22q16 2 33-2l-6 9H14Z"/>
+        <path stroke="#419fbe" d="M5 31q5-3 10 0q5-3 10 0q5-3 10 0"/>
+      </g>
+    </defs>
+  </svg>
   <noscript>请启用 JavaScript 以打开这本立体绘本。</noscript>
   <script src="./assets/three.min.js"></script>
   <script type="module">
