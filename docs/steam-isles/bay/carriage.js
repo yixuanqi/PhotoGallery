@@ -7,7 +7,12 @@ import { group } from '../story/kit.js';
 const scale = .625, halfTrack = 1.14, sides = [-1, 1];
 const honey = 0xffbd45, cream = 0xffefd0, leather = 0x83472a;
 const lagoon = 0x208c87, mint = 0x6be4bd, copper = 0xc9703a, chestnut = 0x904729;
-const caramel = makeStorybookMat(createPaintedBrushTexture('#c47b43', '#a9643c', '#ecac59'));
+const liveries = {
+  duck: {finish:MATERIALS.hullSage,trim:0x82ad64},
+  bear: {finish:makeStorybookMat(createPaintedBrushTexture('#c47b43','#a9643c','#ecac59')),trim:honey},
+  rabbit: {finish:makeStorybookMat(createPaintedBrushTexture('#ef8eb0','#cf598e','#ffd5dd')),trim:0xc34487},
+  squirrel: {finish:makeStorybookMat(createPaintedBrushTexture('#359970','#187259','#9cd577')),trim:0x138561},
+};
 const enamel = MATERIALS.hullCream.clone();
 enamel.vertexColors = true;
 const cache = new Map();
@@ -153,7 +158,7 @@ function swiftKit({add,oval,disk},ribbon) {
     disk(ribbon,.807,1.565,z,.189,.052);
     disk(cream,.807,1.599,z,.075,.021);
     for (const x of [1.4,1.77]) {
-      add(mint,new THREE.BoxGeometry(.155,.033,.763).rotateY(-s*.5),x,1.38,z);
+      add(ribbon,new THREE.BoxGeometry(.155,.033,.763).rotateY(-s*.5),x,1.38,z);
     }
     oval(mint,-1.68,1.394,s*.435,.48,.186,.242);
     disk(cream,-2.035,1.4,s*.435,.139,.119,'x');
@@ -168,7 +173,7 @@ function shellKit({box,oval,disk},ribbon) {
     // The rounded shell is broken into three lobes by broad brass seams.
     for (let i=-1;i<=1;i++) {
       const x=i*1.43;
-      oval(i ? copper : chestnut,x,1.36,z,.83,.25,.477);
+      oval(i ? copper : ribbon,x,1.36,z,.83,.25,.477);
       for (const d of [-1,1]) oval(honey,x+d*.349,1.58,z,.078,.055,.078);
     }
     for (const x of [-.717,.717]) oval(honey,x,1.395,z,.132,.237,.482);
@@ -186,10 +191,8 @@ function shellKit({box,oval,disk},ribbon) {
   disk(cream,2.299,1.248,0,.113,.032,'x');
 }
 
-export function makeCarriage(root, duck, paint, ribbon) {
-  const team = duck ? 'duck' : 'bear';
-  const finish = duck ? MATERIALS.hullSage : caramel;
-  const trim = duck ? 0x82ad64 : honey;
+export function makeCarriage(root, team, paint, ribbon) {
+  const {finish,trim} = liveries[team];
   root.scale.setScalar(scale);
   const tracks = roll(root,paint);
   const body = group(root);
@@ -285,7 +288,7 @@ export function makeCarriage(root, duck, paint, ribbon) {
     add(ribbon,new THREE.ExtrudeGeometry(cloth,{depth:.046,bevelEnabled:false,curveSegments:5}),0,0,-.023);
     oval(cream,-.215,1.146,0,.09,.09,.035);
   }),paint);
-  pole.position.set(-.684,.445,duck ? .44 : -.44);
+  pole.position.set(-.684,.445,team==='duck' ? .44 : -.44);
   let model = 'standard';
   return {
     top,

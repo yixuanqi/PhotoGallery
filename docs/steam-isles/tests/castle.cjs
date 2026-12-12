@@ -76,7 +76,8 @@ run(async ({ browser, url, evidence }) => {
     await page.goto(target.href, { waitUntil: 'load' });
     await page.waitForFunction(() => typeof window.bayState === 'function', null,
       { polling: 50, timeout: 20000 });
-    const first = await frames(2);
+    assert.equal((await frames(2)).mode, 'brawl');
+    const first = await press('ArrowDown');
     assert.equal(first.screen, 'team');
     assert.equal(first.mode, 'castle');
     assert.equal(first.team, 'duck');

@@ -1,9 +1,11 @@
-// Castle mode owns the patrols and supplies. All clocks use gameplay time.
+import { sides } from './expedition.js?v=0.6.0';
+
+// Patrols and supplies run on gameplay time in both castle modes.
 const teams = ['duck','bear'];
 const lane = 5.85, speed = 1.65, home = 15.73;
 export const returnDelay = 4, protection = 2, castleDuration = 90;
 export const fortHealth = 320;
-export const sideOf = u => u.team === 'duck' ? 0 : 1;
+export const sideOf = u => sides.indexOf(u.team);
 const sign = index => index ? 1 : -1;
 
 export function strongholds() {
@@ -18,22 +20,26 @@ export function strongholds() {
 }
 
 export function patrol(g,dt) {
+  if (g.finale) return;
   for (const c of g.forts) {
     if (!c.hp) continue;
     c.hit = Math.max(0,c.hit-dt);
-    const old = c.z;
-    c.z += c.direction*speed*dt;
-    if (Math.abs(c.z) > lane) {
-      c.z = c.direction*(2*lane-Math.abs(c.z));
+    const axis = c.axis || 'z', limit = c.brawl ? 7 : lane;
+    const old = c[axis];
+    c[axis] += c.direction*speed*dt;
+    if (Math.abs(c[axis]) > limit) {
+      c[axis] = c.direction*(2*limit-Math.abs(c[axis]));
       c.direction *= -1;
     }
-    c.distance += c.z-old;
+    c.distance += c[axis]-old;
   }
 }
 
 export function damageFort(g,ball,damage) {
-  const fort = g.forts[1-sideOf(ball)];
-  if (!fort?.hp || Math.hypot(ball.x-fort.x,ball.z-fort.z)>fort.r+.21) return false;
+  if (g.finale) return false;
+  const fort = g.forts.find(f => f.hp && f.team !== ball.team &&
+    Math.hypot(ball.x-f.x,ball.z-f.z)<=f.r+.21);
+  if (!fort) return false;
   const lost = Math.min(fort.hp,damage);
   fort.hp -= lost;
   fort.hit = .2;
@@ -49,9 +55,9 @@ export function damageFort(g,ball,damage) {
 // Find a free berth beside the camp if other drivers are already on it.
 // Test the whole oriented vehicle against live traffic, terrain and patrols.
 function revive(g,u,base,free) {
-  const yaw = sideOf(u) ? Math.PI : 0;
+  const yaw = base.yaw ?? (sideOf(u) ? Math.PI : 0);
   for (const offset of [0,-2.14,2.14,-4.28,4.28,-6.42,6.42,-8.56,8.56]) {
-    const point = {x:base.x,z:base.z+offset,yaw};
+    const point = base.brawl && base.z ? {x:base.x+offset,z:base.z,yaw} : {x:base.x,z:base.z+offset,yaw};
     if (!free(g,point)) continue;
     Object.assign(u,point,{
       hp:u.maxHp,shield:protection,returns:u.returns+1,respawn:0,
@@ -68,7 +74,7 @@ function revive(g,u,base,free) {
 // If the camp goes offline, even a return due this tick must be cancelled.
 export function supplies(g,dt,free) {
   for (const [i,b] of g.bases.entries()) {
-    b.online = g.forts[i].hp > 0;
+    b.online = !g.finale && g.forts[i].hp > 0;
     b.healing = false;
   }
   for (const u of g.units) {

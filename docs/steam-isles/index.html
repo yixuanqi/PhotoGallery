@@ -4,20 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#a2d974">
-  <title>豆豆号 · 鸭熊大作战</title>
+  <title>豆豆号 · 移动城堡大作战</title>
   <link rel="icon" href="./bay/duck.svg">
-  <link rel="stylesheet" href="./bay/bay.css?v=0.5.0">
+  <link rel="stylesheet" href="./bay/bay.css?v=0.6.0">
 </head>
 <body data-screen="loading" data-team="duck">
-  <canvas id="scene" aria-label="鸭熊大作战"></canvas>
+  <canvas id="scene" aria-label="移动城堡大作战"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="team">
-    <span id="build">v0.5.0</span>
+    <span id="build">v0.6.0</span>
     <header>
       <div class="pennant">豆 豆 号</div>
-      <h1><b>鸭</b><b>熊</b>大作战</h1>
+      <h1><b>移动</b><b>城堡</b>大作战</h1>
       <div class="subtitle" role="group" aria-label="选择模式">
         <button data-pick="mode" aria-label="切换模式"><kbd>↑ ↓</kbd></button>
+        <button class="mode" data-pick="brawl">四阵营混战<small>12 车同场</small></button>
         <button class="mode" data-pick="castle">移动城堡战<small>90 秒</small></button>
         <button class="mode" data-pick="relay">经典接力赛<small>75 秒</small></button>
         <button class="mode" data-pick="survival">生存挑战<small>无限波次</small></button>
@@ -26,9 +27,11 @@
     </header>
     <button class="badge duck" data-pick="duck"><img src="./bay/duck.svg" alt="">鸭鸭队<span>✓</span></button>
     <button class="badge bear" data-pick="bear"><img src="./bay/bear.svg" alt="">熊熊队<span>✓</span></button>
+    <button class="badge rabbit" data-pick="rabbit"><img src="./bay/rabbit.svg" alt="">兔兔队<span>✓</span></button>
+    <button class="badge squirrel" data-pick="squirrel"><img src="./bay/squirrel.svg" alt="">松鼠队<span>✓</span></button>
     <div class="launch">
       <button data-pick="team"><kbd>← →</kbd> 选队</button>
-      <button data-pick="map" aria-label="切换地图"><kbd>Z</kbd> <b id="map-name"></b> ▸<small id="map-note"></small></button>
+      <button data-pick="map" aria-label="切换地图"><kbd>Z</kbd> <b id="map-name"></b><span> ▸</span><small id="map-note"></small></button>
       <button data-pick="model" aria-label="切换车型"><kbd>X</kbd> <b id="model-name"></b> ▸<small id="model-note"></small></button>
       <button data-pick="start"><strong><kbd>Enter</kbd> 出发</strong></button>
     </div>
@@ -44,10 +47,13 @@
     </svg>
     <div id="score">
       <div class="duck"><img src="./bay/duck.svg" alt="鸭鸭队"><b></b><span></span></div>
-      <time>01:30</time>
       <div class="bear"><span></span><b></b><img src="./bay/bear.svg" alt="熊熊队"></div>
+      <time>05:00</time>
+      <div class="rabbit"><img src="./bay/rabbit.svg" alt="兔兔队"><b></b><span></span></div>
+      <div class="squirrel"><img src="./bay/squirrel.svg" alt="松鼠队"><b></b><span></span></div>
     </div>
     <div id="call" aria-live="polite"></div>
+    <div id="watch"></div>
     <div id="tactics">
       <div id="echo"><i></i><kbd>Q</kbd><b>回声分身</b></div>
       <div id="order"><kbd>E</kbd><b>自主战术</b></div>
@@ -64,8 +70,8 @@
       <footer></footer>
     </section>
   </aside>
-  <div id="splash" role="status">正在驶入风铃湾…</div>
+  <div id="splash" role="status">正在驶入风铃群岛…</div>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./bay/main.js?v=0.5.0"></script>
+  <script type="module" src="./bay/main.js?v=0.6.0"></script>
 </body>
 </html>

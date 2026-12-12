@@ -1,13 +1,14 @@
-import { makeBase } from './base.js?v=0.5.0';
-import { makeCastle } from './castle.js?v=0.5.0';
-import { makeArena } from '../story/meadow.js?v=0.5.0';
-import { makeEcho } from './echo-art.js?v=0.5.0';
-import { makeRider } from './crew.js?v=0.5.0';
-import { clamp, damage, castleReach } from './match.js?v=0.5.0';
-import { arenas } from './expedition.js?v=0.5.0';
+import { makeBase } from './base.js?v=0.6.0';
+import { makeCastle } from './castle.js?v=0.6.0';
+import { makeArena } from '../story/meadow.js?v=0.6.0';
+import { makeEcho } from './echo-art.js?v=0.6.0';
+import { makeRider } from './crew.js?v=0.6.0';
+import { clamp, damage, castleReach } from './match.js?v=0.6.0';
+import { makeIsles } from '../story/isles.js?v=0.6.0';
+import { radar } from './radar.js?v=0.6.0';
+import { fields, sides, factions } from './expedition.js?v=0.6.0';
 
-const colors = { duck: '#e9472e', bear: '#206dbc' };
-const sides = ['duck', 'bear'];
+const colors = Object.fromEntries(sides.map(team=>[team,factions[team].color]));
 const tau = 2 * Math.PI, orbHeight = 1.13;
 const tilt = .70, rise = Math.sqrt(1-tilt*tilt);
 
@@ -40,15 +41,15 @@ export function makeView() {
     if (!islands.has(mapId)) {
       const root = new THREE.Group();
       scene.add(root);
-      islands.set(mapId,{id:mapId,root,animate:makeArena(root,arenas[mapId].cover,mapId)});
+      islands.set(mapId,{id:mapId,root,animate:(mapId==='isles'?makeIsles:makeArena)(root,fields[mapId].cover,mapId)});
     }
     island = islands.get(mapId);
     island.root.visible = true;
-    scene.background.setHex({bay:0xd8eff6,orchard:0xffebc6,snow:0xd1edfc}[mapId]);
+    scene.background.setHex({isles:0xd8eff6,bay:0xd8eff6,orchard:0xffebc6,snow:0xd1edfc}[mapId]);
   }
   const castles = sides.map(makeCastle), camps = sides.map(makeBase);
   for (const part of [...castles,...camps]) scene.add(part.root);
-  const riders = Array.from({length:6},(_,id) => {
+  const riders = Array.from({length:sides.length*3},(_,id) => {
     const rider = makeRider(sides[Math.floor(id/3)],id%3);
     rider.baseScale = rider.root.scale.x;
     scene.add(rider.root);
@@ -65,7 +66,9 @@ export function makeView() {
   let w, h, ratio, aspect, cx, cz, scale, follow, events = [], clock = 0;
   const X = x => (x - cx)*scale + w/2;
   const Y = (z, height=0) => ((z - cz)*tilt - height*rise)*scale + h/2;
-  const echo = makeEcho(scene,c,X,Y);
+  const echoes = sides.map(()=>makeEcho(scene,c,X,Y));
+  let minimap;
+  const cameraUnit = g=>g.units[g.follow ?? g.active];
 
   function resize() {
     w = innerWidth;
@@ -86,29 +89,35 @@ export function makeView() {
   resize();
 
   function title(team,mode,dt,model) {
-    echo.update(null);
+    for (const echo of echoes) echo.update(null);
+    minimap = null;
+    sun.position.set(-15,32,14);
+    sun.target.position.set(0,0,0);
+    const brawl = mode==='brawl';
     scene.fog.near = 21;
     const half = Math.tan(intro.fov*Math.PI/360) * aspect * 11.55;
     const x = half*(aspect < 1.52 ? .48 : .395);
     for (const [i,c] of castles.entries()) {
       camps[i].root.visible = false;
-      c.root.visible = mode==='castle';
+      c.root.visible = mode==='castle' && i<2;
       if (!c.root.visible) continue;
       const side = i ? 1 : -1, shift = Math.sin(clock*.56+i)*.34;
       c.root.scale.setScalar(.68*Math.min(1,half/6.9));
       c.update({x:side*half*1.095,z:-3.6+shift,distance:shift,hp:1,maxHp:1},clock,dt);
     }
     for (const [id,rider] of riders.entries()) {
-      const sign = id === 0 ? -1 : 1, active = sides[id/3] === team;
-      rider.root.visible = id%3 === 0;
+      const i = id/3, sign = id < (brawl?6:3) ? -1 : 1, active = sides[i] === team;
+      rider.root.visible = id%3===0 && (brawl || id<6);
       if (!rider.root.visible) continue;
-      const yaw = Math.PI/2 + sign*.73;
+      const yaw = Math.PI/2 + sign*(brawl ? .58 : .73);
       const aim = Math.PI/2 + sign*.51 + Math.sin(clock*.9 + id)*.065;
-      const factor = Math.min(1, half/6.6) * (active ? 1.42 : 1.32);
+      const factor = brawl ? Math.min(1,half/6.9)*(active?1.01:.90) : Math.min(1,half/6.6)*(active?1.42:1.32);
+      const tx = brawl ? (i-1.5)*.474*half : x*sign;
+      const tz = brawl ? 1.33 : 1.36;
       rider.root.scale.setScalar(rider.baseScale*factor);
-      rider.update({ x:x*sign,z:1.36,yaw,aim,speed:0,distance:0,hit:0,shot:0,model },clock,dt);
+      rider.update({ x:tx,z:tz,yaw,aim,speed:0,distance:0,hit:0,shot:0,model },clock,dt);
       if (active) {
-        ring.position.set(x*sign,.025,1.36);
+        ring.position.set(tx,.025,tz);
         ring.scale.setScalar(factor*(1.03+.02*Math.cos(clock*3)));
       }
     }
@@ -118,22 +127,22 @@ export function makeView() {
   // Follow the driver without rotating the camera. The controls stay aligned
   // to the screen, even on a relay handoff or when reversing along a shore.
   function track(g,dt) {
-    const active = g.units[g.active];
-    const p = active.respawn ? g.bases[active.team==='duck'?0:1] : active;
+    const active = cameraUnit(g), brawl = g.mode==='brawl';
+    const p = active.respawn ? g.bases[sides.indexOf(active.team)] : active;
     const live = g.units.filter(u => u.hp);
     const spread = Math.max(0,...live.map(u => Math.abs(u.x-p.x)));
-    const target = g.mode!=='relay' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
+    const target = brawl ? Math.max(20,Math.min(44,19.5*aspect)) : g.mode!=='relay' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
       Math.max(16,18.5*aspect,Math.min(22.4*aspect,25+spread*.49));
-    const snap = g.active !== follow || (active.shield && active.shield>1.96);
+    const snap = active.id !== follow || (active.shield && active.shield>1.96);
     const ease = snap ? 1 : 1 - Math.exp(-dt*4);
     scale = snap ? w/target : scale + (w/target-scale)*ease;
     const halfX = w/(2*scale), halfY = h/(2*scale);
-    const side = Math.max(0,20-halfX), back = Math.max(0,15.4-halfY/tilt);
-    const x = clamp(p.x*.68,-side,side);
-    const z = clamp(p.z*.65-1.1,-back,back);
+    const side = Math.max(0,(brawl?33:20)-halfX), back = Math.max(0,(brawl?34:15.4)-halfY/tilt);
+    const x = clamp(p.x*(brawl?1:.68),-side,side);
+    const z = clamp(p.z*(brawl?1:.65)-1.1,-back,back);
     cx = snap ? x : cx + (x-cx)*ease;
     cz = snap ? z : cz + (z-cz)*ease;
-    follow = g.active;
+    follow = active.id;
     return live;
   }
 
@@ -179,8 +188,10 @@ export function makeView() {
   }
 
   function field(g,dt,point) {
-    const live = track(g,dt);
-    const p = g.units[g.active];
+    const live = track(g,dt), brawl = g.mode==='brawl';
+    const p = cameraUnit(g);
+    sun.position.set(cx-15,32,cz+14);
+    sun.target.position.set(cx,0,cz);
     const halfX = w/(2*scale), halfY = h/(2*scale);
     cam.position.set(cx,40*tilt,cz+40*rise);
     cam.lookAt(cx,0,cz);
@@ -191,33 +202,39 @@ export function makeView() {
       const fort = g.forts[i], base = g.bases[i];
       camps[i].root.visible = !!base;
       if (base) camps[i].update(base,clock,dt);
-      c.root.visible = !!fort?.hp;
+      c.root.visible = !!fort?.hp && !g.finale;
       if (c.root.visible) {
         c.root.scale.setScalar(1);
         c.update(fort,clock,dt);
       }
     }
+    for (let i=g.units.length;i<riders.length;i++) riders[i].root.visible = false;
     for (const u of g.units) {
       const rider = riders[u.id];
       rider.root.visible = u.hp > 0;
       rider.root.scale.setScalar(rider.baseScale);
       if (u.hp) rider.update(u,clock,dt);
     }
-    echo.update(g.echo,p,clock,dt);
+    const replays = [g.echo,...g.botTapes.map(t=>t.echo)];
+    echoes.forEach((echo,i)=>echo.update(replays[i],p,clock,dt));
     ring.visible = p.hp > 0;
     ring.position.set(p.x,.025,p.z);
     ring.scale.setScalar(1+.035*Math.sin(clock*6));
     renderer.render(scene,cam);
-    if (g.echo) echo.marks(g.echo,clock,scale,tilt);
+    replays.forEach((e,i)=>{if (e) echoes[i].marks(e,clock,scale,tilt,brawl);});
     for (const f of g.forts) if (f.hp) {
-      const marked = g.order === (f.team===g.team ? 'defend' : 'attack');
+      if (brawl && (g.finale || X(f.x)<0 || X(f.x)>w || Y(f.z)<0 || Y(f.z)>h+scale*3)) continue;
+      const marked = f.team===g.team ? g.order==='defend' : g.order==='attack' && (!brawl || f===g.focus);
       fortTag(f,marked ? g.order : null);
     }
     if (p.respawn) {
-      const b = g.bases[p.team==='duck'?0:1];
+      const b = g.bases[sides.indexOf(p.team)];
       halo(b,'#ffed7d',2.1+.18*Math.cos(clock*6));
     }
-    for (const u of live) tags(u,u===p,u.team===g.team && u.task);
+    for (const u of live) {
+      if (brawl && (X(u.x)<0 || X(u.x)>w || Y(u.z)<0 || Y(u.z)>h+scale)) continue;
+      tags(u,u===p,u.team===g.team && u.task,g.spectating);
+    }
     if (g.intermission) for (const pos of g.incoming) {
       const x = clamp(X(pos.x),20,w-20), y = Y(pos.z);
       const tint = colors[p.team==='duck'?'bear':'duck'];
@@ -232,6 +249,7 @@ export function makeView() {
     if (point && p.hp && g.mode!=='relay' && !g.intermission) reach(p,point);
     for (const b of g.orbs) orb(b);
     events = events.filter(e => splash(e,g.time-e.start));
+    minimap = brawl ? radar(c,g,p,cx,cz,halfX,halfY/tilt,w,h) : null;
   }
 
   function disk(x,y,r,fill) {
@@ -333,7 +351,7 @@ export function makeView() {
       badge(x+inward*(width/2+size*.7),Math.max(size*.7,by+bh/2),order,size);
     }
   }
-  function tags(u,active,task) {
+  function tags(u,active,task,watch) {
     if (u.shield) halo(u,'#9df8ff',1.81+.065*Math.sin(clock*9));
     const x = X(u.x), y = Y(u.z), color = colors[u.team];
     const size = clamp(scale,21,62);
@@ -358,7 +376,7 @@ export function makeView() {
       }
     }
     const width = size*(active ? 1.51 : 1.21), height = Math.max(4,size*.15);
-    const by = Math.max(14,y - scale*1.93);
+    const by = Math.max(14,y - scale*(u.team==='rabbit'?2.22:1.93));
     c.fillStyle = active ? '#ffdb4a' : '#fff4cd';
     c.beginPath();
     c.roundRect(x-width/2-2,by-2,width+4,height+4,height);
@@ -373,8 +391,8 @@ export function makeView() {
       c.strokeStyle = '#fff1af';
       c.lineWidth = 3.5;
       c.textAlign = 'center';
-      c.strokeText('你',x,by-7);
-      c.fillText('你',x,by-7);
+      c.strokeText(watch?'观战':'你',x,by-7);
+      c.fillText(watch?'观战':'你',x,by-7);
     } else if (task==='attack' || task==='defend') {
       const side = x < width/2+30 ? 1 : -1;
       const mark = clamp(size*.49,15,22);
@@ -431,7 +449,9 @@ export function makeView() {
     info(g) {
       // Inspect the rendered mesh's local +X axis, independently of simulation aim.
       const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
-      return {gpu,draws:renderer.info.render.calls,renderedEcho:echo.visible,renderedMap:island?.id,
+      return {gpu,draws:renderer.info.render.calls,renderedEcho:echoes[0].visible,renderedMap:island?.id,
+        renderedEchoes:echoes.filter(e=>e.visible).length,
+        minimap:minimap && {...minimap},camera:g && {cx,cz,scale},
         renderedAim:world && Math.atan2(world[2],world[0])};
     },
     aimOrigin,

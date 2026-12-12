@@ -1,11 +1,17 @@
 import { makeStorybookMat } from '../story/paint.js';
 import { group } from '../story/kit.js';
 import { part } from '../story/friends.js';
-import { makeCarriage } from './carriage.js?v=0.5.0';
-import { models } from './expedition.js?v=0.5.0';
+import { makeCarriage } from './carriage.js?v=0.6.0';
+import { models } from './expedition.js?v=0.6.0';
 
 const sides = [-1, 1], ink = 0x39251d, cream = 0xfff5d8, lemon = 0xffdd58;
 const leather = 0x8d4930;
+const uniforms = {
+  duck:     {fur:0xffd436,lower:0xffe66e,ribbon:0xe54b39},
+  bear:     {fur:0xbb703b,lower:0xffdc9a,ribbon:0x388dda},
+  rabbit:   {fur:0xfff6eb,lower:0xffdfdc,ribbon:0xc34487},
+  squirrel: {fur:0xd77534,lower:0xffe5b6,ribbon:0x138561},
+};
 const shapes = new Map();
 
 // The friends' oval baker keeps cheeks, highlights, scarves and ear patches in
@@ -28,17 +34,23 @@ function riderMesh(parent, name, material, draw) {
   return mesh;
 }
 
-function pilot(top, team, index, paint, ribbon) {
+function pilot(top, team, index, paint) {
   const duck = team === 'duck';
-  const fur = duck ? 0xffd436 : 0xbb703b;
-  const lower = duck ? 0xffe66e : 0xffdc9a;
+  const {fur,lower,ribbon} = uniforms[team];
   const sitter = group(top,-.155,.8,0);
   const chest = riderMesh(sitter,team+'-scarf',paint,oval=>{
     oval(fur,0,.146,0,.405,.35,.369,0,18);
     oval(lower,0,.103,.165,.316,.259,.239,0,14);
     for (const s of sides) {
       oval(duck ? lemon : fur, s*.359,.147,.155,.139,.205,.151,-s*.44,14);
-      if (!duck) oval(0xf6b077,s*.397,.073,.277,.075,.062,.042);
+      if (!duck) oval(team==='rabbit' ? 0xffaac0 : 0xf6b077,s*.397,.073,.277,.075,.062,.042);
+    }
+    // Curl the brush up opposite the pennant, keeping both readable from above.
+    if (team==='squirrel') {
+      oval(leather,-.5,.52,-.62,.324,.563,.347,.47,16);
+      oval(fur,-.6,.71,-.68,.37,.411,.362,.48,16);
+      oval(lower,-.597,.898,-.552,.34,.224,.227,-.24,14);
+      oval(fur,-.562,.806,-.38,.214,.143,.102,-.36,12);
     }
     oval(ribbon,0,.322,0,.458,.107,.437,0,22);
     oval(ribbon,-.278,.31,-.298,.126,.102,.113);
@@ -55,7 +67,7 @@ function pilot(top, team, index, paint, ribbon) {
     oval(fur,0,0,0,.526,.469,.462,0,24);
     for (const s of sides) {
       oval(fur,.207*s,-.119,.068,.309,.268,.349,0,16);
-      oval(duck ? 0xff9250 : 0xff9670,.329*s,-.081,.383,.094,.046,.028,0,12,.46*s);
+      oval(duck ? 0xff9250 : team==='rabbit' ? 0xff99b3 : 0xff9670,.329*s,-.081,.383,.094,.046,.028,0,12,.46*s);
     }
     if (duck) {
       oval(0xe85d23,0,-.116,.513,.186,.068,.15,0,16);
@@ -70,7 +82,7 @@ function pilot(top, team, index, paint, ribbon) {
       }
       oval(cream,0,.32,.384,.099,.099,.04);
       oval(ribbon,0,.327,.42,.052,.055,.022);
-    } else {
+    } else if (team==='bear') {
       for (const s of sides) {
         oval(fur,s*.387,.334,-.066,.189,.187,.151,0,16);
         oval(0xffb472,s*.398,.342,.037,.116,.11,.045);
@@ -88,6 +100,28 @@ function pilot(top, team, index, paint, ribbon) {
         oval(0x62c2d6,.212*s,.314,.403,.12,.101,.079,-s*.14,16,.4*s);
         oval(0xe0fff9,.214*s-.032,.353,.471,.047,.024,.021,.58,10);
       }
+    } else if (team==='rabbit') {
+      for (const s of sides) {
+        oval(fur,s*.294,.654,-.06,.154,.445,.13,-s*.292,16);
+        oval(0xff9cb5,s*.304,.696,.024,.089,.321,.059,-s*.292,14);
+        oval(0x9b5548,s*.039,-.138,.454,.048,.012,.018,.45*s);
+      }
+      oval(0xcd5967,0,-.088,.467,.062,.04,.032);
+      if (index===0) {
+        for (const s of sides) oval(ribbon,.253+s*.102,.405,.122,.114,.082,.072,.31*s);
+        oval(lemon,.253,.405,.189,.056,.054,.041);
+      }
+    } else if (team==='squirrel') {
+      for (const s of sides) {
+        oval(leather,s*.414,.416,-.067,.073,.233,.101,-s*.41,12);
+        oval(fur,s*.366,.347,-.04,.144,.19,.137,-s*.37,14);
+        oval(0xffb07c,s*.374,.356,.039,.081,.111,.068,-s*.37);
+        oval(lower,s*.144,-.163,.358,.213,.145,.117,.22*s,14,.3*s);
+        oval(0x8b4226,s*.133,.356,.006,.043,.103,.289,-s*.22,12);
+      }
+      oval(0x873d28,0,.367,.041,.064,.117,.332,0,12);
+      oval(ink,0,-.084,.483,.077,.047,.044);
+      oval(cream,0,-.18,.48,.044,.067,.024);
     }
     // Teammates carry a tiny blossom or a pair of sprouting leaves.
     if (index === 1) {
@@ -129,12 +163,10 @@ function pilot(top, team, index, paint, ribbon) {
 export function makeRider(team, index=0) {
   const root = new THREE.Group();
   root.name = team+'-rider-'+index;
-  const duck = team==='duck';
-  const ribbon = duck ? 0xe54b39 : 0x388dda;
   const paint = makeStorybookMat(0xffffff,true);
   paint.vertexColors = true;
-  const coach = makeCarriage(root,duck,paint,ribbon);
-  const ride = pilot(coach.top,team,index,paint,ribbon);
+  const coach = makeCarriage(root,team,paint,uniforms[team].ribbon);
+  const ride = pilot(coach.top,team,index,paint);
   function update(a,time,delta) {
     const motion = Math.min(1,Math.abs(a.speed ?? 0)/4);
     const hit = Math.sin(Math.PI*THREE.MathUtils.clamp((a.hit ?? 0)/.2,0,1));

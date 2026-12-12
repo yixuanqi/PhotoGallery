@@ -29,6 +29,9 @@ run(async ({browser,url,evidence}) => {
   const read = () => page.evaluate(()=>window.bayState());
   const key = page.keyboard;
   const sound = () => page.evaluate(()=>window.soundEvents);
+  assert.equal((await read()).mode,'brawl');
+  await key.press('ArrowDown');
+  assert.equal((await read()).mode,'castle');
   await key.press('m');
   assert.equal((await read()).muted,true);
   await key.press('m');

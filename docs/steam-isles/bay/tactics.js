@@ -8,28 +8,27 @@ export function record(g,u,fired,dt) {
   if (g.tape.length > Math.round(echoLimit/dt)) g.tape.shift();
 }
 
-function fade(g) {
-  if (g.echo) g.emit('fade',g.echo);
-  g.echo = null;
-  g.replay = [];
+function fade(g,state) {
+  if (state.echo) g.emit('fade',state.echo);
+  state.echo = null;
+  state.replay = [];
 }
 
-export function replay(g,cast,dt,toss) {
-  const driver = g.units[g.active];
-  g.echoCooldown = Math.max(0,g.echoCooldown-dt-1e-10);
-  if (g.echo && g.echo.cursor === g.replay.length) fade(g);
-  if (cast && driver.hp && !g.echoCooldown && g.tape.length*dt >= echoMinimum) {
-    g.replay = g.tape.slice();
-    g.echo = {id:driver.id,team:driver.team,model:driver.model,hit:0,trail:[],
-      cursor:0,duration:g.replay.length*dt};
-    g.echoCooldown = echoDelay;
+export function replay(g,cast,dt,toss,state=g,driver=g.units[g.active]) {
+  state.echoCooldown = Math.max(0,state.echoCooldown-dt-1e-10);
+  if (state.echo && state.echo.cursor === state.replay.length) fade(g,state);
+  if (cast && driver.hp && !state.echoCooldown && state.tape.length*dt >= echoMinimum) {
+    state.replay = state.tape.slice();
+    state.echo = {id:driver.id,team:driver.team,model:driver.model,hit:0,trail:[],
+      cursor:0,duration:state.replay.length*dt};
+    state.echoCooldown = echoDelay;
     driver.casts++;
   }
-  const e = g.echo;
+  const e = state.echo;
   if (!e) return;
-  const frame = g.replay[e.cursor];
+  const frame = state.replay[e.cursor];
   Object.assign(e,frame);
-  e.remaining = (g.replay.length-e.cursor)*dt;
+  e.remaining = (state.replay.length-e.cursor)*dt;
   e.trail.push({x:e.x,z:e.z});
   if (e.trail.length > Math.round(.6/dt)) e.trail.shift();
   e.cursor++;
@@ -56,12 +55,15 @@ export function command(g,taps = 0) {
   if (taps && g.order !== before) g.emit('order',g.units[g.active]);
 }
 
-export function clearReplay(g) {
-  g.tape.length = 0;
-  if (g.echo) fade(g);
+export function clearReplay(g,state=g) {
+  state.tape.length = 0;
+  if (state.echo) fade(g,state);
 }
 
 export function reconcile(g,previous) {
+  for (const state of g.botTapes) {
+    if (!g.units[state.id].hp || g.winner) clearReplay(g,state);
+  }
   if (!previous.hp || previous.id !== g.active || g.winner) clearReplay(g);
   // A castle can fall on the same tick as a handoff or a revival.
   if (!g.winner && g.bases.length && g.order !== 'auto') command(g);
@@ -69,6 +71,7 @@ export function reconcile(g,previous) {
 
 // Crossing the centre with a replay creates a window for a coordinated push.
 export function jointAttack(g) {
+  if (g.mode==='brawl') return !!(g.focus && g.echo && Math.hypot(g.focus.x-g.echo.x,g.focus.z-g.echo.z)<16);
   return g.order === 'attack' && !!g.echo && g.forts.some(f=>
     f.team !== g.team && f.hp && f.x*g.echo.x > 0);
 }

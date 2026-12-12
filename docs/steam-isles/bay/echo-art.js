@@ -1,4 +1,5 @@
-import { makeRider } from './crew.js?v=0.5.0';
+import { makeRider } from './crew.js?v=0.6.0';
+import { factions } from './expedition.js?v=0.6.0';
 
 // A replay keeps its pilot, joint animation and moving tracks. The moulds and
 // painted textures can be shared with the real cars, the translucent ink cannot.
@@ -43,7 +44,7 @@ export function makeEcho(scene,c,X,Y) {
     for (const ink of current.inks.values()) ink.opacity = opacity;
   }
 
-  function marks(e,clock,scale,tilt) {
+  function marks(e,clock,scale,tilt,brawl) {
     const x = X(e.x), y = Y(e.z);
     c.save();
     // A loose chain of bubbles fades out along the actual replay path.
@@ -75,13 +76,13 @@ export function makeEcho(scene,c,X,Y) {
     c.setLineDash([]);
     // Use the space beneath the chassis so the countdown stays clear of HP.
     const size = Math.max(11,Math.min(15,scale*.36));
-    const label = '回声 '+e.remaining.toFixed(1)+'s';
+    const label = (brawl ? factions[e.team].name+' ' : '')+'回声 '+e.remaining.toFixed(1)+'s';
     c.font = 'bold '+size+'px Microsoft YaHei,sans-serif';
     const width = c.measureText(label).width + size;
     const by = y+scale*1.09+size*.52;
     c.beginPath();
     c.roundRect(x-width/2,by-size*.8,width,size*1.6,size*.8);
-    c.fillStyle = '#105560';
+    c.fillStyle = brawl ? factions[e.team].color : '#105560';
     c.fill();
     c.strokeStyle = '#96fff3';
     c.lineWidth = 1.5;

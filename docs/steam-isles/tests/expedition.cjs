@@ -1,4 +1,4 @@
-// Real keyboard events navigate all three modes. Only the animation clock is
+// Real keyboard events navigate all four modes. Only the animation clock is
 // advanced manually, without editing any driver, opponent or wave state.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -59,7 +59,8 @@ run(async ({ browser, url, evidence }) => {
   await page.goto(target.href);
   await page.waitForFunction(() => typeof window.bayState === 'function', null, { polling: 50 });
 
-  const initial = await frames(2);
+  assert.equal((await frames(2)).mode, 'brawl');
+  const initial = await press('ArrowDown');
   assert.equal(initial.screen, 'team');
   selection(initial, 'castle', 'duck', 'bay', 'standard');
   await snap('bay-team');
@@ -77,7 +78,9 @@ run(async ({ browser, url, evidence }) => {
   selection(menu, ...orchard);
 
   const snow = ['survival', 'duck', 'snow', 'heavy'];
-  selection(await press('ArrowLeft', 'ArrowUp', 'z', 'x'), ...snow);
+  assert.equal((await press('ArrowUp')).mode, 'brawl');
+  selection(await press('ArrowUp'), 'survival', 'bear', 'orchard', 'swift');
+  selection(await press('ArrowLeft', 'z', 'x'), ...snow);
   await snap('snow-team');
   opening(await press('Enter'), ...snow);
   const wave = await frames(29);
@@ -110,7 +113,9 @@ run(async ({ browser, url, evidence }) => {
   // Wrap both selectors, exercise the forward mode cycle, then verify that
   // the new round starts on the original map without stale challenge state.
   const relay = ['relay', 'duck', 'bay', 'standard'];
-  assert.equal((await press('ArrowDown', 'z', 'x')).mode, 'castle');
+  assert.equal((await press('ArrowDown')).mode, 'brawl');
+  selection(await press('ArrowDown'), 'castle', 'duck', 'snow', 'heavy');
+  selection(await press('z', 'x'), 'castle', 'duck', 'bay', 'standard');
   selection(await press('ArrowDown'), ...relay);
   assert.equal((await press('ArrowDown')).mode, 'survival');
   selection(await press('ArrowUp'), ...relay);

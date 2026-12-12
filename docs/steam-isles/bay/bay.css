@@ -262,3 +262,72 @@ tr.me { background:#ffe8a0 }
 @media (max-width:545px) and (max-height:540px) {
   .launch { font-size:2.1vh; bottom:2%; display:flex; padding:.4em .6em }
 }
+
+/* Wind Chime Isles. Each badge sits under its own 3D driver. */
+.rabbit { --color:#be417b }
+.squirrel { --color:#138160 }
+h1 { font-size:min(9.65vh,10.5vw) }
+#team .subtitle { font-size:min(1em,2.68vw) }
+body:not([data-mode=brawl]) :is(#team,#score) :is(.rabbit,.squirrel) { display:none }
+body:not([data-mode=brawl]) #score .bear { order:1 }
+[data-mode=brawl] #team .badge {
+  top:74.5%; font-size:clamp(11px,min(3vh,3.18vw),34px);
+  padding:.22em .65em .22em .27em;
+}
+[data-mode=brawl] .badge.duck { --pos:13% }
+[data-mode=brawl] .badge.bear { --pos:37.7% }
+[data-mode=brawl] .badge.rabbit { --pos:62.3% }
+[data-mode=brawl] .badge.squirrel { --pos:87% }
+#team .badge[aria-pressed=true] { outline:.15em solid var(--gold); padding-right:.32em; box-shadow:0 .26em #83532999 }
+.badge[aria-pressed=true] span { display:block }
+[data-mode=brawl] .lesson {
+  background:#fffbdfdb; padding:.3em 1em; border-radius:1em;
+  text-shadow:none; font-size:.92em;
+}
+#team button:disabled { cursor:default; pointer-events:none }
+.launch button:disabled :is(kbd,span) { display:none }
+[data-mode=brawl] #score { font-size:min(.94em,1.5vw); gap:.15em }
+[data-mode=brawl] #score div { padding:.15em .46em .15em .19em; border-radius:3em; gap:.22em }
+[data-mode=brawl] #score .bear img { order:-1 }
+[data-mode=brawl] #score .bear span { order:1 }
+[data-mode=brawl] #score b { min-width:2.5em; padding-inline:.16em }
+[data-mode=brawl] #score span { gap:.15em }
+[data-mode=brawl] #score i { width:.3em; height:.65em }
+[data-mode=brawl] time { padding:0 .36em; font-family:inherit }
+[data-mode=brawl] #tactics { top:auto; bottom:calc(2.6% + 3.1em); left:1.5%; transform:none }
+[data-mode=brawl] #tactics [hidden] { display:none }
+[data-mode=brawl] #call { top:12.5%; font-size:1.06em }
+[data-mode=brawl] #modal section { width:min(94vw,31em); font-size:min(var(--s),2.18vh) }
+[data-mode=brawl] #modal table { line-height:1.5 }
+tr.rabbit,tr.squirrel { color:var(--color) }
+#watch:not(:empty) {
+  position:absolute; bottom:3%; left:50%; transform:translateX(-50%); text-align:center;
+  border-radius:2em; background:#2f332bee; padding:.7em 1.2em; color:var(--paper); width:max-content;
+  max-width:93%; font-size:min(1em,3.3vw);
+}
+#play:has(#watch:not(:empty)) :is(#tactics,#status) { display:none }
+@media(max-width:1100px) {
+  [data-mode=brawl] #drive-sound { display:none }
+}
+@media(max-width:710px) {
+  [data-mode=brawl] #score { font-size:1.88vw; left:46% }
+  [data-mode=brawl] #tactics { left:50%; transform:translateX(-50%) }
+  [data-mode=brawl] #call { font-size:.88em; top:16vh }
+  [data-mode=brawl] #modal section { font-size:min(3.2vw,2.25vh) }
+}
+@media(max-aspect-ratio:1/1) {
+  [data-mode=brawl] #team .badge { top:63% }
+  [data-mode=brawl] .lesson { font-size:1em }
+}
+@media(max-width:545px) {
+  [data-mode=brawl] #score { font-size:2.27vw; left:45% }
+  [data-mode=brawl] #score img { width:1.45em }
+  [data-mode=brawl] #score div { padding-right:.24em }
+  [data-mode=brawl] #score time { padding:0 .12em }
+}
+@media(max-height:490px) {
+  [data-mode=brawl] #team .badge { top:72.5%; font-size:3.45vh }
+  [data-mode=brawl] #modal section { font-size:2.6vh; width:min(95vw,34em) }
+  [data-mode=brawl] .lesson { margin-top:.35em; font-size:.8em }
+  [data-mode=brawl] #call { top:17% }
+}

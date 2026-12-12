@@ -1,13 +1,15 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective, sideOf } from './siege.js?v=0.5.0';
-import { record, replay, command, reconcile, directive } from './tactics.js?v=0.5.0';
-import { arenas, models } from './expedition.js?v=0.5.0';
-import { startSurvival, survivalStep } from './survival.js?v=0.5.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.6.0';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.6.0';
+import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, finalPhase, rallyPoint } from './brawl.js?v=0.6.0';
+import { fields, models, sides } from './expedition.js?v=0.6.0';
+import { startSurvival, survivalStep } from './survival.js?v=0.6.0';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
 export const step = 1 / 60;
 export const ready = 2, duration = 75, dashDelay = models.standard.dash, driveSpeed = models.standard.speed;
-export const cover = arenas.bay.cover;
+export const cover = fields.bay.cover;
+const small = {x:18,z:11};
 const ends = [-.51, .51], radius = .98, orbSpeed = 14;
 export const damage = models.standard.power, castleReach = 16;
 const { sin, cos, atan2, hypot, abs, PI } = Math;
@@ -16,18 +18,21 @@ const angle = a => atan2(sin(a), cos(a));
 const towards = (n, goal, d) => n + clamp(goal - n, -d, d);
 
 export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', model = 'standard') {
-  const castle = mode === 'castle';
-  const terrain = arenas[mapId].cover;
-  const {forts,bases} = castle ? strongholds() : {forts:[],bases:[]};
-  const units = Array.from({ length: 6 }, (_, id) => {
-    const duck = id < 3, slot = id % 3, yaw = duck ? 0 : PI;
+  const castle = mode === 'castle', brawl = mode === 'brawl';
+  if (brawl) mapId='isles';
+  const {cover:terrain,bounds=small} = fields[mapId];
+  const {forts,bases} = brawl ? islandCamps() : castle ? strongholds() : {forts:[],bases:[]};
+  const units = Array.from({ length: brawl ? 12 : 6 }, (_, id) => {
+    const duck = id < 3, slot = id % 3, side = sides[Math.floor(id/3)];
     const startX = castle ? (slot ? 8.45 : 8.8) : (slot ? 13 : 11);
-    // Mirror both lead vehicles. A handoff keeps the teammate's own model.
+    const {x,z,yaw} = brawl ? formation(side,slot) : {
+      x:(duck ? -1 : 1)*startX,z:(castle ? [0,-7.45,7.45] : [0,-6.7,6.7])[slot],yaw:duck ? 0 : PI,
+    };
+    // Mirror the lead vehicles. A handoff keeps the teammate's own model.
     const type = slot===0 ? model : 'standard';
     const hp = models[type].hp;
     return {
-      id, team: duck ? 'duck' : 'bear', x: (duck ? -1 : 1) * startX,
-      z: (castle ? [0,-7.45,7.45] : [0,-6.7,6.7])[slot], yaw, aim: yaw, hp, maxHp:hp,
+      id,team:side,x,z,yaw,aim: yaw, hp, maxHp:hp,
       model:type, present:true, points:0, hits:0,
       respawn:0, returns:0, shield:0, siege:0, quiet:0, repair:0,
       task:'auto', casts:0, echoDamage:0,
@@ -36,10 +41,12 @@ export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', mo
     };
   });
   const g = {
-    mode, mapId, model, forts, bases, cover:terrain, solids:[...terrain,...forts],
-    blocks:(a,b)=>blocks(terrain,a,b), duration:castle ? castleDuration : mode==='relay' ? duration : null,
-    reason:null, team, active: team === 'duck' ? 0 : 3, units, orbs: [], shots: 0, dashes: 0,
+    mode, mapId, model, bounds, forts, bases, cover:terrain, solids:[...terrain,...forts],
+    blocks:(a,b)=>blocks(terrain,a,b), duration:brawl ? brawlDuration : castle ? castleDuration : mode==='relay' ? duration : null,
+    reason:null, team, active: sides.indexOf(team)*3, units, orbs: [], shots: 0, dashes: 0,
     order:'auto', echo:null, echoCooldown:0, tape:[], replay:[],
+    botTapes:brawl ? units.filter(u=>u.id%3===0 && u.team!==team)
+      .map(u=>({id:u.id,tape:[],replay:[],echo:null,echoCooldown:0})) : [],
     ticks: 0, time: 0, rolling: 0, winner: null, emit() {},
     random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296),
   };
@@ -54,15 +61,16 @@ export function teamStats(g, team) {
 
 // Use the actual oriented footprint, including when turning against a bank.
 // A small normal displacement frees the pivot without straightening the hull.
-function fit(x, z, yaw, adjust, solids) {
+function fit(x, z, yaw, adjust, solids, bounds) {
+  const limitX = bounds.x-radius, limitZ = bounds.z-radius;
   const dx = cos(yaw), dz = sin(yaw);
   let corrected = false;
   for (const end of ends) {
     const a = x + end * dx, b = z + end * dz;
-    if (abs(a) > 18 - radius || abs(b) > 11 - radius) {
+    if (abs(a) > limitX || abs(b) > limitZ) {
       if (!adjust) return false;
-      x += clamp(a, -17.0199, 17.0199) - a;
-      z += clamp(b, -10.0199, 10.0199) - b;
+      x += clamp(a, -limitX+.0001, limitX-.0001) - a;
+      z += clamp(b, -limitZ+.0001, limitZ-.0001) - b;
       corrected = true;
     }
     for (const rock of solids) {
@@ -77,16 +85,16 @@ function fit(x, z, yaw, adjust, solids) {
     }
   }
   if (!adjust) return true;
-  if (corrected && !clearHull(x, z, yaw, solids)) return null;
+  if (corrected && !clearHull(x, z, yaw, solids, bounds)) return null;
   return { x, z };
 }
 
-export function clearHull(x, z, yaw, solids = cover) {
-  return fit(x, z, yaw, false, solids);
+export function clearHull(x, z, yaw, solids = cover, bounds = small) {
+  return fit(x, z, yaw, false, solids, bounds);
 }
 
 function move(g, u, dx, dz, yaw = u.yaw) {
-  const p = fit(u.x + dx, u.z + dz, yaw, true, g.solids);
+  const p = fit(u.x + dx, u.z + dz, yaw, true, g.solids,g.bounds);
   if (!p) return;
   u.x = p.x;
   u.z = p.z;
@@ -94,7 +102,7 @@ function move(g, u, dx, dz, yaw = u.yaw) {
 }
 
 function freeSpawn(g,p) {
-  if (!clearHull(p.x,p.z,p.yaw,g.solids)) return false;
+  if (!clearHull(p.x,p.z,p.yaw,g.solids,g.bounds)) return false;
   for (const v of g.units) if (v.hp) {
     for (const a of ends) for (const b of ends) {
       if (hypot(p.x+a*cos(p.yaw)-v.x-b*cos(v.yaw),
@@ -126,6 +134,7 @@ function blocks(terrain,a,b) {
 }
 
 function assignment(g, u) {
+  if (g.mode==='brawl') return islandGoal(g,u);
   const {blocks} = g;
   if (u.task !== 'auto') return directive(g,u,blocks);
   let goal, best = Infinity;
@@ -140,7 +149,7 @@ function assignment(g, u) {
 }
 
 // Bots pick a short walkable arc. Blend in lane preferences, circling and
-// separation so the other five drivers do not all queue on the same path.
+// separation so the other drivers do not all queue on the same path.
 function think(g, u) {
   u.think = .17 + g.random() * .11;
   const {goal,target} = assignment(g,u);
@@ -162,7 +171,7 @@ function think(g, u) {
     let score = 2.6*cos(heading - dir) + .67*cos(dir - u.course) + .4*cos(dir - u.yaw);
     for (const t of [1, 2.2, 3.5]) {
       const a = u.x + dx*t, b = u.z + dz*t;
-      if (!clearHull(a, b, dir, g.solids)) { score -= 6 / t; break; }
+      if (!clearHull(a, b, dir, g.solids,g.bounds)) { score -= 6 / t; break; }
       if (stream && cross(a,b) < 1.95) score -= 1.6;
       for (const orb of hazards) {
         const dt = t / 4.8;
@@ -229,6 +238,10 @@ function drive(g, u, keys) {
     if (g.mode !== 'relay' && !g.intermission) record(g,u,fired,step);
   } else {
     if (!u.think) think(g, u);
+    if (g.botTapes.length && u.id%3===0) {
+      const state = g.botTapes.find(t=>t.id===u.id);
+      if (state) record(state,u,u.shot===spec.delay,step);
+    }
     const delta = angle(u.course - u.yaw);
     turn = clamp(delta / (spec.turn * step), -1, 1);
     gas = u.gas * clamp(1.6 - abs(delta), .05, 1);
@@ -251,7 +264,7 @@ function advance(g, ball) {
   }
   ball.x += ball.dx * orbSpeed * step;
   ball.z += ball.dz * orbSpeed * step;
-  if (abs(ball.x) > 18 || abs(ball.z) > 11 ||
+  if (abs(ball.x) > g.bounds.x || abs(ball.z) > g.bounds.z ||
       g.cover.some(r => hypot(ball.x-r.x, ball.z-r.z) < r.r + .21)) {
     g.emit('pop', ball);
     return false;
@@ -277,6 +290,19 @@ function advance(g, ball) {
 }
 
 function resolve(g) {
+  if (g.mode==='brawl') standings(g);
+  else resolveDuel(g);
+  if (g.winner || g.spectating) return;
+  const active = g.units[g.active];
+  if (active.hp || active.respawn) return;
+  const next = g.units.filter(u => u.team === g.team && u.hp)
+    .sort((a,b) => b.hp - a.hp)[0];
+  g.active = next.id;
+  next.gas = next.speed = 0;
+  g.emit('relay', next);
+}
+
+function resolveDuel(g) {
   const duck = teamStats(g, 'duck'), bear = teamStats(g, 'bear');
   const castle = g.mode === 'castle';
   const eliminated = (!duck.alive && (!castle || !g.forts[0].hp)) ||
@@ -288,15 +314,7 @@ function resolve(g) {
     g.reason = eliminated ? 'eliminated' : fort ? 'castle' : drivers ? 'alive' : score ? 'hp' : 'draw';
     g.winner = score === 0 ? 'draw' : score > 0 ? 'duck' : 'bear';
     g.emit('end', g.units[g.active]);
-    return;
   }
-  const active = g.units[g.active];
-  if (active.hp || (castle && g.forts[sideOf(active)].hp)) return;
-  const next = g.units.filter(u => u.team === g.team && u.hp)
-    .sort((a,b) => b.hp - a.hp)[0];
-  g.active = next.id;
-  next.gas = next.speed = 0;
-  g.emit('relay', next);
 }
 
 export function play(g, cmd = {}) {
@@ -307,9 +325,18 @@ export function play(g, cmd = {}) {
     return;
   }
   const driver = g.units[g.active], x = driver.x, z = driver.z;
+  if (g.mode==='brawl') finalPhase(g,g.time-ready);
   if (g.mode !== 'relay') {
-    if (cmd.order && g.bases.length) command(g,cmd.order);
+    if (cmd.order && g.bases.length && !g.finale && !g.spectating) command(g,cmd.order);
     replay(g,cmd.echo && !g.intermission,step,toss);
+    if (g.mode==='brawl') {
+      g.focus = rallyPoint(g);
+      for (const state of g.botTapes) {
+        const captain = g.units[state.id];
+        const cast = !state.echoCooldown && state.tape.length>=4/step && state.tape.some(frame=>frame.fired);
+        replay(g,cast,step,toss,state,captain);
+      }
+    }
   }
   patrol(g,step);
   for (const u of g.units) if (u.hp) drive(g, u, cmd);

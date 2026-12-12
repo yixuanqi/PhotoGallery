@@ -2,6 +2,12 @@ import { makeStorybookMat, seed } from '../story/paint.js';
 
 const tau = 2*Math.PI;
 const paper = '#fff6d9', cocoa = '#79442d';
+const teamPaint = {
+  duck:['#ed5438','#ae3825',0xe94c31],
+  bear:['#3185d3','#20568d',0x287bc6],
+  rabbit:['#d94b91','#9c3166',0xc34487],
+  squirrel:['#169768','#116449',0x138561],
+};
 
 // The outer seam of the painted canvas is exactly one base radius. The
 // two loose chevrons are approach markings and carry no collision geometry.
@@ -11,8 +17,7 @@ function paintPad(team, online) {
   const c = sheet.getContext('2d');
   c.translate(256,256);
   if (team === 'bear') c.scale(-1,1);
-  const [ink,rim] = !online ? ['#827d71','#605f58']
-    : team === 'duck' ? ['#ed5438','#ae3825'] : ['#3185d3','#20568d'];
+  const [ink,rim] = online ? teamPaint[team] : ['#827d71','#605f58'];
   const disk = (radius, color) => {
     c.beginPath();
     c.arc(0,0,radius,0,tau);
@@ -102,7 +107,7 @@ function paintPad(team, online) {
 // A striped supply tent on the little pier outside the playable rectangle.
 // Bake the timber, canvas, stitching and flag into one vertex-painted mesh.
 function supplyTent(team) {
-  const trim = team==='duck' ? 0xe94c31 : 0x287bc6;
+  const trim = teamPaint[team][2];
   const cream = 0xfff2cf, honey = 0xffbe4c, bark = 0x885031;
   const pos = [], normal = [], colors = [], index = [];
   const swatch = new THREE.Color();
@@ -159,7 +164,6 @@ function supplyTent(team) {
 }
 
 export function makeBase(team) {
-  const side = team==='duck' ? -1 : 1;
   const root = new THREE.Group();
   root.name = team+'-base';
   const active = paintPad(team,true), idle = paintPad(team,false);
@@ -181,7 +185,17 @@ export function makeBase(team) {
   function update(base,time,dt=1/60) {
     root.position.set(base.x,0,base.z);
     pad.scale.setScalar(base.r*256/168);
-    tent.position.set(side*18.99-base.x,0,-.59);
+    // The camp faces inward. Position the pier beyond the matching shore
+    // even when the two original factions swap sides in the archipelago.
+    const side = Math.sign(base.x), end = Math.sign(base.z);
+    pad.rotation.z = base.brawl ? (end ? end*Math.PI/2 : Math.PI) : 0;
+    if (base.brawl) {
+      tent.rotation.y = end ? Math.PI/2 : 0;
+      tent.position.set(side*4,0,end*4);
+    } else {
+      tent.rotation.y = 0;
+      tent.position.set(side*18.99-base.x,0,-.59);
+    }
     material.map = base.online ? active : idle;
     tent.material.color.set(base.online ? 0xffffff : 0x9a9a93);
     light = base.online ? THREE.MathUtils.damp(light,base.healing ? 1 : 0,11,dt) : 0;

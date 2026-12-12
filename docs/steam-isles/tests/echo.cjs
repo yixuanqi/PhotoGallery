@@ -35,7 +35,8 @@ run(async ({ browser, url, evidence }) => {
   target.searchParams.set('seed', '123');
   await page.goto(target.href);
   await page.waitForFunction(() => typeof window.bayState === 'function', null, { polling: 50 });
-  await frames();
+  assert.equal((await frames()).mode, 'brawl');
+  await key.press('ArrowDown');
   await key.press('Enter');
   const start = await frames(20);
   assert.equal(start.mode, 'castle');

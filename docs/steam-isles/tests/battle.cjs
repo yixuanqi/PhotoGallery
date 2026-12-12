@@ -59,7 +59,9 @@ run(async ({ browser, url, evidence }) => {
     async function ready() {
       await page.waitForFunction(() => typeof window.bayState === 'function', null,
         { polling: 50, timeout: 20000 });
-      const state = await frames(2);
+      assert.equal((await frames(2)).mode, 'brawl');
+      const state = await press('ArrowDown');
+      assert.equal(state.mode, 'castle');
       assert.equal(state.screen, 'team');
       assert.ok(['duck', 'bear'].includes(state.team));
       return state;

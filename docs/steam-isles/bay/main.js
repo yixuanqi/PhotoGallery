@@ -1,22 +1,24 @@
-import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.5.0';
-import { arenas, models, modes, cycle } from './expedition.js?v=0.5.0';
-import { bestRun, saveRun } from './survival.js?v=0.5.0';
-import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.5.0';
-import { makeView } from './view.js?v=0.5.0';
-import { createAudio } from '../src/audio.js?v=0.5.0';
+import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.6.0';
+import { nextView } from './brawl.js?v=0.6.0';
+import { arenas, fields, models, modes, cycle, factions, sides } from './expedition.js?v=0.6.0';
+import { bestRun, saveRun } from './survival.js?v=0.6.0';
+import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.6.0';
+import { makeView } from './view.js?v=0.6.0';
+import { createAudio } from '../src/audio.js?v=0.6.0';
 
 const $ = s => document.querySelector(s);
-const names = { duck:'鸭鸭队', bear:'熊熊队' };
-const pilot = u => (u.team === 'duck' ? ['豆豆','花花','芽芽'] : ['栗栗','蜜蜜','松松'])[u.id%3];
+const names = Object.fromEntries(sides.map(side=>[side,factions[side].name]));
+const pilot = u => factions[u.team].crew[u.id%3];
 const audio = createAudio({driveSpeed}), held = new Set();
 const params = new URLSearchParams(location.search);
 const inspect = params.has('inspect');
-let mapId = 'bay', model = 'standard', best;
-let screen, mode = 'castle', team = 'duck', game = null, selected, muted = false;
+let smallMap = 'bay', lastSquad = 'duck', duelTeam = 'duck', mapId = 'isles', model = 'standard', best;
+let screen, mode = 'brawl', team = 'duck', game = null, selected, muted = false;
 let driveSound = true;
 let last, rest = 0, burst = false, tapped = null, notice = '', expires = 0;
 let cast = false, orders = 0;
-const orderName = () => jointAttack(game) ? '合击敌堡' : game.order === 'defend' ? '回防己堡' :
+const orderName = () => game.focus?.hp && game.order==='attack' ?
+  (jointAttack(game)?'合击':'集火')+names[game.focus.team].slice(0,-1)+'堡' : jointAttack(game) ? '合击敌堡' : game.order === 'defend' ? '回防己堡' :
   game.order === 'auto' ? '自主战术' : game.forts.some(f=>f.team!==team && f.hp) ? '集火敌堡' : '追击敌车';
 let view;
 try { view = makeView(); }
@@ -30,7 +32,7 @@ const tab = () => screen === 'play' && held.has('Tab');
 const total = key => game.units.reduce((n,u)=>n+u[key],0);
 const roster = () => game.units.map(u => [u.hp,u.points,u.hits,u.siege,Math.ceil(u.respawn)]).join('|') +
   game.active + '/' + game.forts.map(f=>f.hp).join('/') + '/' + orderName() +
-  '/' + total('echoDamage') + '/' + (game.wave ? Math.floor(game.time) : '');
+  '/' + total('echoDamage') + '/' + (game.wave ? Math.floor(game.time) : !!game.finale);
 let stamp;
 function showTable() {
   if (!tab()) return;
@@ -38,8 +40,9 @@ function showTable() {
   stamp = roster();
   modal.hidden = false;
   $('#modal h2').textContent = '实时战况';
-  const castle = mode==='castle';
-  const fortLine = castle ? '鸭堡 '+game.forts[0].hp+'　·　熊堡 '+game.forts[1].hp+
+  const castle = !!game.forts.length;
+  const fortLine = mode==='brawl' ? game.bases.map((b,i)=>names[b.team]+' '+(b.out?'淘汰':game.finale?'决胜':game.forts[i].hp || '失守')).join(' · ') :
+    castle ? '鸭堡 '+game.forts[0].hp+'　·　熊堡 '+game.forts[1].hp+
     '<br>'+orderName()+'　·　分身伤害 '+total('echoDamage') :
     game.wave ? '第 '+game.wave+' 波　·　已坚持 '+Math.floor(Math.max(0,game.time-ready))+' 秒<br>分身伤害 '+
     total('echoDamage')+'　·　最佳通过 '+best.cleared+' 波' : '';
@@ -67,7 +70,7 @@ function clearPointer() {
   document.body.classList.remove('aiming');
 }
 function point(e) {
-  if (screen !== 'play' || tab() || e.sourceCapabilities?.firesTouchEvents) return false;
+  if (screen !== 'play' || game.spectating || tab() || e.sourceCapabilities?.firesTouchEvents) return false;
   if (e.clientX < 0 || e.clientX >= innerWidth || e.clientY < 0 || e.clientY >= innerHeight) {
     clearPointer();
     return false;
@@ -120,13 +123,27 @@ function change(next) {
   const castle = mode==='castle';
   if (next === 'pause') {
     $('#modal h2').textContent = '比赛暂停';
-    const rules = castle ?
+    const rules = mode==='brawl' ?
+      '守住移动城堡，击退其余三队。<br>城堡在场时，回营修车，出局 4 秒后复活。<br>城堡失守后接管队友，最后幸存的队伍获胜。<br>5 分钟后停止复活和维修，6 分钟起每秒减 2 耐久。<hr>'+
+      '小地图　方块是城堡，十字是营地，金箭头是你<br><b>Q 分身</b>　回放最近 4 秒，伤害减半<br><b>E 指挥</b>　自主 → 集火最近的敌堡 → 回防' : castle ?
       '击破敌堡，再击退剩余车辆。限时 90 秒。<br>城堡尚在时，回营可修车，出局 4 秒后复活。<br>时间到，依次比城堡耐久、车数和总车况。<hr>'+
       '<b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。<br>'+
       '<b>E 指挥队友</b>　自主 → 集火 → 回防<br>集火时分身越过中线，队友优先合击敌堡。' :
       game.wave ? '每波击退所有对手，挑战更高波次。<br>只有一辆车，出局即结束，没有复活。<br>过关恢复至多 30 点耐久，可移动修整 3 秒。<br>留意下一波的入场标记。<hr><b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。' :
       '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。';
     $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　Tab 战况　M 声音　V 行驶声';
+  } else if (mode==='brawl') {
+    $('#modal h2').textContent = game.winner==='draw' ? '同时出局 · 平局' : names[game.winner]+'获胜！';
+    const ranked = [...game.bases].sort((a,b)=>(b.out||Infinity)-(a.out||Infinity));
+    const rows = ranked.map(b=>{
+      const score = teamStats(game,b.team);
+      const kills = game.units.filter(u=>u.team===b.team).reduce((n,u)=>n+u.points,0);
+      return '<tr class="'+b.team+(b.team===team?' me':'')+'"><td>'+names[b.team]+'</td><td>'+
+        (b.out?Math.ceil(b.out*step-ready)+' 秒':'胜出')+'</td><td>'+score.alive+'</td><td>'+kills+'</td></tr>';
+    });
+    $('#info').innerHTML = (game.finale?'终局决胜':'阵营淘汰')+'　·　用时 '+Math.ceil(game.time-ready)+' 秒'+
+      '<table><tr><th>阵营</th><th>出局时间</th><th>在场</th><th>击退</th></tr>'+rows.join('')+'</table>'+
+      '你的队伍 · '+names[team]+'　'+factions[team].fort;
   } else if (game.wave) {
     const p = game.units[game.active], record = saveRun(game);
     const improved = record && (record.cleared>best.cleared || record.kills>best.kills);
@@ -153,33 +170,46 @@ function change(next) {
 }
 
 function choose(side) {
+  const brawl = mode==='brawl';
+  mapId = brawl ? 'isles' : smallMap;
   team = side;
+  if (brawl) lastSquad = team;
+  else duelTeam = team;
+  for (const badge of document.querySelectorAll('.badge')) {
+    badge.setAttribute('aria-pressed',badge.dataset.pick===team);
+  }
+  const mapButton = $('[data-pick=map]');
+  mapButton.disabled = brawl;
+  mapButton.setAttribute('aria-label',brawl?'混战专属地图 · 风铃群岛':'切换地图');
   document.body.dataset.team = team;
   document.body.dataset.mode = mode;
   document.body.dataset.map = mapId;
-  const spec = models[model], map = arenas[mapId];
+  const spec = models[model], map = fields[mapId];
   $('#map-name').textContent = map.name;
-  $('#map-note').textContent = '地图 · '+map.note;
+  $('#map-note').textContent = brawl ? factions[team].region : '地图 · '+map.note;
   $('#model-name').textContent = spec.name;
   $('#model-note').textContent = spec.note+' · 耐久 '+spec.hp;
   for (const button of document.querySelectorAll('.mode')) {
     button.setAttribute('aria-pressed',button.dataset.pick===mode);
   }
-  $('.lesson').innerHTML = mode==='survival' ? '<kbd>Q</kbd> 分身　单车一命　最佳 '+bestRun(mapId,model).cleared+' 波' :
+  $('.lesson').innerHTML = brawl ? factions[team].fort+'　·　守住城堡，活到最后' : mode==='survival' ? '<kbd>Q</kbd> 分身　单车一命　最佳 '+bestRun(mapId,model).cleared+' 波' :
     mode==='castle' ? '<kbd>Q</kbd> 回声分身　<kbd>E</kbd> 指挥队友' : '';
   $('#modal small').textContent = [map.name,modes[mode],spec.name].join(' · ');
   $('#choice').textContent = [map.name,modes[mode],names[team],spec.name,'按回车开始'].join('，');
-  $('#scene').setAttribute('aria-label',map.name+'的鸭熊对战');
+  $('#scene').setAttribute('aria-label',map.name+' · '+modes[mode]);
 }
 
 function pick(action,direction=1) {
   if (action==='start') return start();
+  const old = mode;
   if (action==='mode') mode=cycle(modes,mode,direction);
   if (Object.hasOwn(modes,action)) mode=action;
-  if (action==='map') mapId=cycle(arenas,mapId,direction);
+  const brawl = mode==='brawl';
+  if (action==='map' && !brawl) smallMap=cycle(arenas,smallMap,direction);
   if (action==='model') model=cycle(models,model,direction);
-  if (action==='team') action=team==='duck'?'bear':'duck';
-  choose(action==='duck'||action==='bear' ? action : team);
+  if (action==='team') action=brawl ? cycle(factions,team,direction) : team==='duck'?'bear':'duck';
+  if (brawl !== (old==='brawl')) choose(brawl ? lastSquad : duelTeam);
+  else choose(sides.includes(action) ? action : team);
   audio.play('switch');
 }
 
@@ -198,7 +228,12 @@ function start() {
   expires = 0;
   game.emit = (event,u) => {
     view.effect(event,u,game);
-    if (event==='clear') {
+    if (event==='eliminated' || event==='finale' || event==='fatigue') {
+      notice = event==='eliminated' ? names[u.team]+'已淘汰' : event==='finale' ?
+        '城堡撤离 · 全场停止复活' : '持久战 · 每秒减少 2 点耐久';
+      expires = game.time+2.6;
+      audio.play('warn');
+    } else if (event==='clear') {
       audio.play('ready');
     } else if (event==='wave') {
       notice = '第 '+game.wave+' 波来袭';
@@ -208,9 +243,9 @@ function start() {
       notice = {auto:'队友自主行动',attack:'队友'+orderName(),defend:'队友回防己堡'}[game.order];
       expires = game.time+1.2;
       audio.play('switch');
-    } else if (event==='echo') {
+    } else if (event==='echo' && u.team===team) {
       audio.play('echo');
-    } else if (event==='collapse') {
+    } else if (event==='collapse' && !game.finale) {
       notice = names[u.team]+'城堡失守 · 停止复活';
       expires = game.time+2.5;
       audio.play('break');
@@ -224,9 +259,9 @@ function start() {
       notice = '接手了'+pilot(u)+'的车';
       expires = game.time+1.5;
       audio.play('switch');
-    } else if (event==='out') {
+    } else if (event==='out' && (mode!=='brawl' || u.team===team)) {
       audio.play('break');
-      if (mode==='castle' && game.time<expires) return;
+      if (game.forts.length && game.time<expires) return;
       notice = names[u.team]+'的'+pilot(u)+'出局';
       expires = game.time+1.1;
     }
@@ -260,21 +295,24 @@ function hud() {
   const u = game.units[game.active];
   const left = Math.ceil(game.duration - Math.max(0,game.time-ready));
   const time = $('time');
-  const label = game.wave ? '第 '+game.wave+' 波' : (left>=60?'01':'00')+':'+String(left%60).padStart(2,'0');
+  const brawl = mode==='brawl';
+  const label = game.fatigue ? '−2/s' : game.finale ? '决胜' : game.wave ? '第 '+game.wave+' 波' :
+    String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
   if (time.textContent !== label) {
     time.textContent = label;
     time.classList.toggle('late',!game.wave && left<=10);
   }
-  for (const fort of game.forts) {
+  for (const [i,fort] of game.forts.entries()) {
     const badge = $('#score .'+fort.team+' b');
-    const label = fort.hp ? (fort.team==='duck'?'鸭堡 ':'熊堡 ')+fort.hp : '失守';
+    const label = game.bases[i].out ? '淘汰' : game.finale ? '决胜' :
+      fort.hp ? (brawl?'':names[fort.team][0]+'堡 ')+fort.hp : '失守';
     if (badge.textContent!==label) {
       badge.textContent = label;
       badge.style.setProperty('--health',(fort.hp/fort.maxHp*100)+'%');
-      badge.classList.toggle('fallen',!fort.hp);
+      badge.classList.toggle('fallen',!fort.hp || !!game.finale);
     }
   }
-  for (const side of ['duck','bear']) {
+  for (const side of brawl ? sides : sides.slice(0,2)) {
     const pips = $('#score .'+side+' span');
     const count = teamStats(game,side).alive;
     if (game.wave) {
@@ -289,7 +327,15 @@ function hud() {
     pips.innerHTML = '<i></i>'.repeat(count)+'<i class="out"></i>'.repeat(3-count);
     pips.setAttribute('aria-label',count+' 辆在场');
   }
-  $('#hints').classList.toggle('quiet',game.time>9);
+  $('#hints').classList.toggle('quiet',game.time>9 || !!game.spectating);
+  $('#order').hidden = !!game.finale;
+  const watch = $('#watch');
+  if (game.spectating) {
+    const subject = game.units[game.follow];
+    if (!watch.textContent) clearPointer();
+    watch.textContent = '本队已淘汰　'+(subject ? '观战 '+names[subject.team]+' · '+pilot(subject) : '等待复活')+
+      '　空格 换车　Enter 重开　Esc 菜单';
+  } else watch.textContent = '';
   const camp = game.bases.find(b => b.team===team);
   if (camp || game.wave) tacticsHud(u);
   const nearby = camp && Math.hypot(u.x-camp.x,u.z-camp.z) <= camp.r;
@@ -297,9 +343,9 @@ function hud() {
   $('#hp').textContent = u.hp;
   $('#dash i').style.transform = 'scaleX('+(1-u.dash/models[u.model].dash)+')';
   $('#dash b').textContent = u.dash ? '短冲 '+u.dash.toFixed(1)+'s' : '空格 短冲';
-  const intro = camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
-  const tip = !nearby ? '' : !camp.online ? '城堡失守 · 营地停用' :
-    u.hp<100 && !camp.healing ? '停火片刻即可修复' : '';
+  const intro = brawl?'四队混战，活到最后':camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
+  const tip = !nearby || game.finale ? '' : !camp.online ? '城堡失守 · 营地停用' :
+    u.hp<u.maxHp && !camp.healing ? '停火片刻即可修复' : '';
   $('#call').textContent = game.time<ready ? intro+'　'+Math.ceil(ready-game.time) :
     game.time<ready+.65 ? '出发！' : u.respawn ? '回营复活　'+Math.ceil(u.respawn)+' 秒' :
     game.intermission ? (game.repaired?'耐久 +'+game.repaired:'本波通过')+'　下波倒计时 '+Math.ceil(game.intermission) :
@@ -336,16 +382,18 @@ window.addEventListener('keydown',e => {
     else if (key==='KeyX') pick('model');
     else if (key==='ArrowUp'||key==='KeyW') pick('mode',-1);
     else if (key==='ArrowDown'||key==='KeyS') pick('mode');
-    else if (key==='ArrowLeft'||key==='KeyA') pick('duck');
-    else if (key==='ArrowRight'||key==='KeyD') pick('bear');
+    else if (key==='ArrowLeft'||key==='KeyA') pick(mode==='brawl'?'team':'duck',-1);
+    else if (key==='ArrowRight'||key==='KeyD') pick(mode==='brawl'?'team':'bear');
   } else if (screen==='play') {
     if (key==='Escape') change('pause');
+    else if (game.spectating && enter) start();
+    else if (game.spectating && key==='Space') nextView(game);
     else {
       held.add(key);
       if (key==='Tab') clearPointer();
       if (mode!=='relay' && !tab() && game.time>=ready && !game.intermission) {
         if (key==='KeyQ') cast = true;
-        if (key==='KeyE' && mode==='castle') orders++;
+        if (key==='KeyE' && game.bases.length) orders++;
       }
       if (key.startsWith('Arrow') || key==='KeyF') {
         tapped = aimKeys();
@@ -398,7 +446,7 @@ function frame(now) {
     while (rest + 1e-9 >= step) {
       rest -= step;
       const target = click || pointer;
-      cmd.mouseAim = target ? view.pointerAngle(game,target) : undefined;
+      cmd.mouseAim = target && !game.spectating ? view.pointerAngle(game,target) : undefined;
       cmd.mouseFire = firing || !!click;
       click = null;
       play(game,cmd);
@@ -419,7 +467,8 @@ change('team');
 if (inspect) {
   window.bayState = () => ({
     mapId,model,wave:game?.wave||0,cleared:game?.cleared||0,intermission:game?.intermission||0,
-    incoming:game?.incoming?.map(p=>({...p}))||[],cover:arenas[mapId].cover.map(p=>({...p})),
+    spectating:!!game?.spectating,follow:game?.follow,finale:!!game?.finale,focus:game?.focus?.team,
+    incoming:game?.incoming?.map(p=>({...p}))||[],cover:fields[mapId].cover.map(p=>({...p})),
     screen,team,mode,tab:tab(),muted,driveSound,time:game?.time||0,active:game?.active,rolling:game?.rolling||0,
     aimOrigin:game && view.aimOrigin(game),
     order:game?.order || 'auto',echoCooldown:game?.echoCooldown || 0,

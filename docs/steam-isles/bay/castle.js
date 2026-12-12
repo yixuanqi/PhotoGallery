@@ -47,7 +47,7 @@ function mold(name, build) {
   return geometry;
 }
 
-function wheels(parent, paint) {
+function wheels(parent, paint, across, train) {
   const geo = mold('wagon-wheel',({add,box})=>{
     function hub(c,r,w) {
       add(c,new THREE.CylinderGeometry(r,r,w,24).rotateZ(pi/2),0,0,0);
@@ -65,8 +65,13 @@ function wheels(parent, paint) {
       box(i%2 ? 0x946449 : 0xe19e43,0,centre*Math.cos(a),centre*Math.sin(a),.285,.01,2*halfTread,0,a);
     }
   });
-  const hubs = [[-.87,1.23],[.87,1.23],[-.87,-1.23],[.87,-1.23],[-1.695,0],[1.695,0]];
+  const hubs = train
+    ? sides.flatMap(s=>[[s*.97,-1.07],[s*.97,0],[s*.97,1.07]])
+    : [[-.87,1.23],[.87,1.23],[-.87,-1.23],[.87,-1.23],[-1.695,0],[1.695,0]];
   const batch = new THREE.InstancedMesh(geo,paint,hubs.length);
+  // Local +Z follows the old patrols. Turn just the running gear for the
+  // north/south patrols, keeping the coats of arms facing the player.
+  if (across) batch.rotation.y = pi/2;
   batch.name = 'castle-wheels';
   batch.castShadow = batch.receiveShadow = true;
   batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -192,16 +197,136 @@ function battlements({add,box,oval,post,disk}, duck, roof, shadow, trim, mastZ) 
   oval(gold,0,4.18,mastZ,.089,.091,.09);
 }
 
-function badge({disk,oval}, duck, shadow) {
+// A little locomotive with a vaulted cab, a carrot-orange boiler and
+// a giant sprouting carrot lashed to the luggage rack.
+function carrotTrain({add,box,oval,post,disk}, roof, shadow, trim, mastZ) {
+  const brass = 0xffc558, carrot = 0xff882c;
+  function barrel(c,x,y,r,w,end=r) {
+    add(c,new THREE.CylinderGeometry(end,r,w,20).rotateZ(-pi/2),x,y,0);
+  }
+  box(bark,0,.62,0,3.13,.31,1.82);
+  box(shadow,0,.838,0,3.25,.23,1.91);
+  box(cream,0,.996,0,3.26,.102,1.87);
+  for (const s of sides) {
+    box(brass,0,.84,s*.96,2.91,.077,.056);
+    box(roof,0,.455,s*1.195,2.19,.126,.056);
+    for (let i=-1;i<=1;i++) disk(cream,1.07*i,.455,s*1.23,.085,.054);
+    box(shadow,1.682,.753,s*.51,.179,.286,.485);
+  }
+  // The running boards sit inside the same round footprint as the keeps.
+  barrel(carrot,.691,1.595,.715,1.61,.541);
+  for (const x of [0,.82,1.42]) {
+    const r = .75-x*.107;
+    barrel(brass,x,1.595,r,.155);
+    barrel(cream,x,1.595,r+.016,.072);
+  }
+  barrel(shadow,1.528,1.595,.512,.11);
+  barrel(brass,1.619,1.595,.351,.09);
+  barrel(white,1.684,1.595,.26,.12);
+  post(shadow,1.075,2.193,0,.337,.22,.243);
+  post(roof,1.075,2.547,0,.226,.553,.386);
+  post(cream,1.075,2.812,0,.405,.118,.432);
+  post(brass,1.075,2.924,0,.455,.143);
+  post(ink,1.075,3.001,0,.336,.028);
+  post(oak,.471,2.292,0,.168,.297);
+  post(gold,.471,2.498,0,.274,.302,.098);
+  oval(white,.471,2.667,0,.075,.075,.075);
+  // Rose cab with a pair of portholes and a striped, curved roof.
+  box(trim,-.79,1.823,0,1.42,1.59,1.733);
+  box(roof,-.79,1.214,0,1.465,.393,1.776);
+  for (const x of [-1.388,-.19]) box(cream,x,1.885,0,.124,1.298,1.791);
+  for (const x of [-1.054,-.525]) {
+    disk(cream,x,2.016,.885,.257,.104);
+    disk(bark,x,2.016,.938,.206,.067);
+    disk(0x78c3ce,x,2.016,.979,.163,.047);
+  }
+  box(shadow,-.775,2.558,0,1.72,.154,2.056);
+  box(cream,-.775,2.643,0,1.755,.094,2.078);
+  oval(roof,-.775,2.681,0,1.012,.419,1.131);
+  for (const s of sides) oval(trim,-.775+s*.582,2.679,0,.084,.369,.979);
+  // A tapered, brass-banded carrot. The leaves form a little three-way fan.
+  barrel(carrot,-.822,3.218,.359,1.177,.069);
+  oval(carrot,-1.382,3.218,0,.14,.355,.355);
+  barrel(0xf66b27,-1.078,3.218,.313,.064);
+  barrel(0xf66b27,-.728,3.218,.226,.059);
+  oval(0x5baf58,-1.584,3.433,0,.129,.323,.119,.694);
+  for (const s of sides) oval(0x93d957,-1.601,3.228,s*.179,.207,.092,.169);
+  post(bark,0,3.439,mastZ,.038,1.47);
+  oval(gold,0,4.18,mastZ,.089,.091,.09);
+}
+
+// A hollow pine trunk on wheels with a balcony, shingled cone and two
+// lanterns. Each overlapping course is turned half a shingle from the last.
+function pineHouse({box,oval,post,disk}, roof, shadow, trim, mastZ) {
+  post(bark,0,.619,0,1.55,.274,1.685,24);
+  post(roof,0,.803,0,1.741,.134,1.789,24);
+  post(cream,0,.942,0,1.764,.164,1.694,24);
+  post(oak,0,1.657,-.229,1.185,1.48,.931,16);
+  for (const s of sides) {
+    box(bark,s*1.074,1.399,-.221,1.262,.392,.388,s*.697);
+    // Lamps on the branch ends, each with a cap of fresh pine needles.
+    const x = 1.437*s;
+    post(bark,x,1.836,-.185,.263,.202,.307);
+    post(gold,x,2.12,-.185,.243,.484,.211);
+    post(white,x,2.104,-.185,.247,.246,.223);
+    post(shadow,x,2.377,-.185,.394,.088);
+    post(roof,x,2.527,-.185,.402,.251,.141);
+    oval(trim,x,2.68,-.185,.119,.135,.119);
+    // Holly sprigs beside the steps and a small timber balustrade.
+    oval(trim,s*1.243,1.198,.769,.171,.317,.243,-s*.481);
+    oval(roof,s*1.056,1.216,.913,.21,.387,.2,s*.452);
+    oval(0xef7049,s*1.239,1.251,1.007,.113,.117,.114);
+    oval(0xffab46,s*1.098,1.185,1.122,.094,.096,.093);
+    box(bark,s*.413,1.169,1.271,.08,.625,.091,0,-.648);
+  }
+  for (let i=0;i<3;i++) box(0xd58f4e,0,1.061+i*.154,1.478-i*.139,.914,.102,.239);
+  post(bark,0,1.703,-.229,1.374,.181);
+  post(gold,0,1.817,-.229,1.41,.072);
+  post(cream,0,2.173,-.229,1.097,.689,.958);
+  for (const s of sides) {
+    const x = s*.899;
+    disk(bark,x,2.06,.528,.292,.466);
+    disk(gold,x,2.06,.785,.234,.092);
+    disk(0x7cc4b3,x,2.06,.841,.186,.042);
+    box(cream,x,2.06,.865,.05,.373,.042);
+    box(cream,x,2.06,.865,.373,.05,.042);
+  }
+  post(shadow,0,2.536,-.229,1.381,.171,1.474);
+  post(roof,0,2.675,-.229,1.485,.196,1.193);
+  post(oak,0,3.14,-.229,1.175,1.082,.175);
+  for (let i=0;i<3;i++) {
+    const r = .991-.292*i;
+    for (let j=0;j<10;j++) {
+      const a = (j+.5*(i%2))*pi/5;
+      oval(i%2 ? 0xd08340 : 0xc57536,r*Math.sin(a),2.809+.29*i,r*Math.cos(a)-.229,
+        r*.353,.283,r*.364);
+    }
+  }
+  oval(gold,0,3.669,-.229,.277,.187,.277);
+  for (const s of sides) oval(s<0 ? trim : roof,s*.316,3.784,-.229,.399,.151,.179,s*.378);
+  post(bark,0,3.738,mastZ,.043,.884);
+  oval(gold,0,4.18,mastZ,.089,.091,.09);
+}
+
+function badge({disk,oval}, team, shadow) {
+  const duck = team==='duck', rabbit = team==='rabbit', squirrel = team==='squirrel';
   disk(bark,0,0,0,.723,.129);
   disk(gold,0,0,.064,.702,.113);
   disk(cream,0,0,.118,.649,.079);
   disk(shadow,0,0,.165,.596,.038);
-  const coat = duck ? 0xffd439 : 0xd68a4b;
+  const coat = duck ? 0xffd439 : rabbit ? white : squirrel ? 0xbd622f : 0xd68a4b;
   oval(coat,0,-.024,.214,.481,.412,.156);
   for (const s of sides) {
     if (duck) {
       oval(coat,s*.068,.36,.223,.067,.128,.045,-s*.61);
+    } else if (rabbit) {
+      oval(white,s*.192,.421,.219,.117,.314,.071,-s*.244);
+      oval(0xff9da9,s*.192,.462,.284,.066,.206,.042,-s*.244);
+    } else if (squirrel) {
+      oval(coat,s*.318,.289,.221,.126,.231,.069,-s*.442);
+      oval(0xffbd85,s*.318,.298,.287,.073,.142,.029,-s*.442);
+      oval(cream,s*.183,-.131,.332,.236,.156,.046,s*.299);
+      oval(bark,s*.113,.298,.337,.039,.094,.028,-s*.26);
     } else {
       oval(coat,s*.353,.27,.22,.148,.154,.066);
       oval(0xffbd92,s*.353,.27,.271,.094,.091,.028);
@@ -212,23 +337,25 @@ function badge({disk,oval}, duck, shadow) {
     oval(0xdc5e26,0,-.151,.375,.196,.096,.047);
     oval(0xff992f,0,-.134,.404,.187,.079,.051);
   } else {
-    oval(0xffdfae,0,-.133,.374,.202,.145,.041);
-    oval(ink,0,-.087,.423,.083,.052,.025);
+    oval(rabbit || squirrel ? cream : 0xffdfae,0,-.133,.374,.202,.145,.041);
+    oval(rabbit ? 0xed7583 : ink,0,-.087,.423,.083,.052,.025);
     for (const s of sides) oval(bark,s*.027,-.167,.415,.041,.013,.009,s*.35);
   }
 }
 
 export function makeCastle(team) {
-  const duck = team==='duck';
-  const roof = duck ? 0xef5341 : 0x3689de;
-  const shadow = duck ? 0xb8332e : 0x255da5;
-  const trim = duck ? 0xff9060 : 0x7bd2ed;
-  const mastZ = duck ? -.44 : -1.243;
+  const duck = team==='duck', rabbit = team==='rabbit', squirrel = team==='squirrel';
+  const [roof,shadow,trim,mastZ,phase] = {
+    duck:[0xef5341,0xb8332e,0xff9060,-.44,0],
+    bear:[0x3689de,0x255da5,0x7bd2ed,-1.243,1.7],
+    rabbit:[0xdb4789,0x9b356d,0xffa5b9,-.735,3.4],
+    squirrel:[0x199868,0x18644d,0x91ce58,-.762,5.1],
+  }[team];
   const paint = makeStorybookMat(brush);
   paint.vertexColors = true;
   const root = new THREE.Group();
   root.name = team+'-castle';
-  const roll = wheels(root,paint);
+  const roll = wheels(root,paint,rabbit || squirrel,rabbit);
   const house = group(root);
   function piece(parent,name,build) {
     const mesh = new THREE.Mesh(mold(team+'-'+name,build),paint);
@@ -237,9 +364,15 @@ export function makeCastle(team) {
     parent.add(mesh);
     return mesh;
   }
-  piece(house,'keep',b=>battlements(b,duck,roof,shadow,trim,mastZ));
-  const crest = piece(house,'team-crest',b=>badge(b,duck,shadow));
-  crest.position.set(0,2.263,.994);
+  piece(house,'keep',b=>{
+    if (rabbit) carrotTrain(b,roof,shadow,trim,mastZ);
+    else if (squirrel) pineHouse(b,roof,shadow,trim,mastZ);
+    else battlements(b,duck,roof,shadow,trim,mastZ);
+  });
+  const crest = piece(house,'team-crest',b=>badge(b,team,shadow));
+  if (rabbit) crest.position.set(.515,1.938,.865);
+  else if (squirrel) crest.position.set(0,1.89,1.379);
+  else crest.position.set(0,2.263,.994);
   const eyes = piece(crest,'crest-eyes',({oval})=>{
     for(const s of sides) {
       oval(ink,s*.18,0,.373,.055,.071,.031);
@@ -268,7 +401,7 @@ export function makeCastle(team) {
     root.position.set(fort.x,0,fort.z);
     roll(distance);
     const hit = Math.sin(pi*THREE.MathUtils.clamp((fort.hit || 0)/.2,0,1));
-    const rhythm = time*2.18 + (duck ? 0 : 1.7);
+    const rhythm = time*2.18 + phase;
     const low = fort.hp < fort.maxHp*.3;
     paint.emissive.setRGB(.55*hit,.21*hit,.1*hit);
     house.position.y = .011*Math.sin(distance*8)*moving + .018*hit;
