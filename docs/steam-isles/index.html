@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>雾海铁旅 · 铜哨港试车场</title>
+  <meta name="theme-color" content="#102e32">
+  <link rel="icon" href="./assets/seal.svg">
+  <link rel="stylesheet" href="./src/game.css">
+</head>
+<body data-screen="loading">
+  <canvas id="scene" aria-label="铜哨港三维试车场"></canvas>
+  <canvas id="effects" aria-hidden="true"></canvas>
+  <div id="veil"></div>
+  <main id="cover">
+    <div class="mast"><img src="./assets/seal.svg" alt="">群岛冒险公会<span></span>试车执照 01</div>
+    <div class="intro">
+      <div class="kicker">STEAM ISLES</div>
+      <h1>雾海铁旅</h1>
+      <div class="ruler"><i></i><b>✦</b><i></i></div>
+      <h2>铜哨港<span>／</span>机械试车场</h2>
+      <p>开动邮差号，和三秒前的自己并肩作战。</p>
+      <div class="actions">
+        <button class="primary" id="start">开始试车 <span>➜</span></button>
+        <button class="secondary" id="guide">驾驶手册</button>
+      </div>
+      <div id="best"></div>
+    </div>
+    <div class="edition">试玩版　v0.1</div>
+    <div class="signature">01<span></span>邮差号</div>
+  </main>
+  <section id="hud" aria-label="试车仪表">
+    <div class="dashboard">
+      <div class="health"><strong>邮差号</strong><span id="hp">100</span></div>
+      <div class="meter"><i id="healthBar"></i></div>
+      <div class="steam">汽压<i></i><i></i><i></i></div>
+    </div>
+    <div class="quest">
+      <div><span id="chapter"></span><strong id="goal"></strong><time id="timer"></time></div>
+      <p id="hint"></p>
+    </div>
+    <div id="message" role="status"></div>
+    <div class="bindings"><kbd>W S</kbd> 驾驶　<kbd>A D</kbd> 转向　<kbd>F</kbd> 辅助施法　<kbd>左键</kbd> 定向施法</div>
+    <div class="tools">
+      <button id="swap" aria-label="切换回声"><kbd>E</kbd><span>切换</span></button>
+      <button id="echo" aria-label="释放回声"><kbd>Q</kbd><span id="echoName">驻留</span><small id="charge"></small></button>
+      <button id="boost" aria-label="短冲"><kbd>空格</kbd><span>短冲</span></button>
+    </div>
+    <div id="leftStick" class="stick"><b></b><span>驾驶</span></div>
+    <div id="rightStick" class="stick"><b></b><span>共鸣</span></div>
+  </section>
+  <nav>
+    <button id="sound" class="circle" aria-label="关闭声音" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" stroke="none"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path id="muted" d="m16 9 6 6m0-6-6 6"/></svg>
+    </button>
+    <button id="pause" class="circle" aria-label="暂停试车"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg></button>
+  </nav>
+  <div class="shade" id="modal">
+    <section class="paper" role="dialog" aria-labelledby="panelTitle" aria-modal="true">
+      <div class="stamp"><img src="./assets/seal.svg" alt="">铜哨港　/　试车执照 01</div>
+      <h2 id="panelTitle"></h2>
+      <div id="report"></div>
+      <div id="manual">
+        <p><b>驾驶</b><span class="keys">W / S 前进与倒车，A / D 转动车头。空格短冲。</span><span class="touch">左杆上下驾驶、左右转向。点短冲加速。</span></p>
+        <p><b>共鸣</b><span class="keys">按住 F 自动对准最近的敌人，或按住鼠标左键定向施法。</span><span class="touch">按住右杆自动施法，拖动可手动选择方向。</span></p>
+        <p><b>回声</b><span class="keys">Q 或右键释放，E 切换。</span><span class="touch">点回声器释放，点切换更换类型。</span>驻留停在原地 4 秒，巡行重走前 3 秒的路线。</p>
+        <p><b>汽压</b>回声消耗两格，短冲消耗一格。开动即可补充。车停稳也能慢慢回到两格。</p>
+        <p><b>双板</b>在 A 留下驻留回声，开到 B 停半秒。也可先在 A 停 3 秒，开到 B 释放巡行回声。</p>
+      </div>
+      <div class="actions">
+        <button class="primary" id="resume">继续试车</button>
+        <button class="primary" id="again">再试一次</button>
+        <button id="retry">重试本段</button>
+        <button id="restart">从头开始</button>
+        <button id="home">返回港口</button>
+      </div>
+    </section>
+  </div>
+  <div id="splash">正在唤醒铜哨港…</div>
+  <script src="./assets/three.min.js"></script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

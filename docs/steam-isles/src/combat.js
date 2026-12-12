@@ -7,7 +7,7 @@ export function enemies(stage) {
     limit:kind==='boss'?120:42
   });
   if (stage===1) return [foe('crab',-2,1.6,100,.61),foe('moth',.75,-2,80,.54)];
-  if (stage===3) return [foe('boss',seat.x,seat.z,600,1.38)];
+  if (stage===3) return [foe('boss',seat.x,seat.z,720,1.38)];
   return [];
 }
 
@@ -110,7 +110,7 @@ export function combat(g,cmd,silence) {
     if (w.type==='mist'&&echo?.mode==='stay'&&!echo.absorbed&&inZone(w,echo)) {
       echo.absorbed=true;g.emit('ready',echo);return false;
     }
-    if (inZone(w,g.p)) damage(g,w.type==='wave'?16:w.type==='line'?12:10);
+    if (inZone(w,g.p)) damage(g,w.type==='wave'?20:w.type==='line'?12:10);
     g.emit('burst',w);
     if (w.type==='mist') {w.linger=360;return true;}
     if (w.type==='line') {

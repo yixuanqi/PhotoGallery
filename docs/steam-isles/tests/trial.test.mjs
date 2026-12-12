@@ -78,9 +78,24 @@ test('keyboard-only route from departure to completed trial via real inputs',()=
   step(g,{echo:true});
   run(g,149,{drive:1});run(g,140);
   assert.equal(g.stage,3);
+  run(g,70,{fire:true});
+  step(g,{echo:true,fire:true});
   run(g,7000,{fire:true});
   assert.equal(g.outcome,'won');assert.ok(g.ticks*dt<110);
 });
+test('the boss punishes stationary fire but can be beaten by steering without echoes',()=>{
+  for(const evade of [false,true]){
+    const g=newTrial();g.p.x=4;advance(g,3);
+    for(let i=0;i<4400&&!g.outcome;i++){
+      const n=i%1200;
+      const turn=evade&&i<72?-1:0;
+      const drive=evade&&n>361&&n<520?(i<1200||i>=2400?1:-1):0;
+      step(g,{fire:true,turn,drive});
+    }
+    assert.equal(g.outcome,evade?'won':'down');
+  }
+});
+
 test('record is isolated, malformed and unavailable storage are safe',()=>{
   const m=new Map(),s={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)};
   finish(80,s);finish(100,s);assert.equal(readRecord(s),80);
