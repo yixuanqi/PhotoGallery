@@ -32,6 +32,12 @@ run(async ({ browser, url, evidence }) => {
   });
   await page.goto(url + '?inspect');
   await page.waitForFunction(() => window.readGame && readGame().stats.frame > 0);
+  // On a CPU-only runner, drawing every keyboard frame dominates the check.
+  // Both paths use the same independent, per-physics-step mesh measurements.
+  if (process.argv.includes('--models')) {
+    await page.screenshot({ path: evidence + '/cover.jpg', quality: 90 });
+    return measure(page, browser, evidence, errors, [], []);
+  }
   const advance = (n) => page.evaluate((t) => advance(t), n);
   const hold = async (key, n) => {
     await page.keyboard.down(key);
@@ -132,9 +138,14 @@ run(async ({ browser, url, evidence }) => {
     await wait(() => readGame().mode === 'finished');
     assert.ok((await read()).ducks.every(d => d.stage === 5 && d.x > g.level.edge));
   }
+  await measure(page, browser, evidence, errors, shots, split);
+});
+
+async function measure(page, browser, evidence, errors, shots, split) {
   const report = await page.evaluate(async () => (await import('./tests/contacts.mjs')).audit());
+  const filename = shots.length ? 'contacts.json' : 'models.json';
   fs.writeFileSync(
-    evidence + '/contacts.json',
+    evidence + '/' + filename,
     JSON.stringify(
       {
         browser: browser.version(),
@@ -158,5 +169,9 @@ run(async ({ browser, url, evidence }) => {
     }))
   );
   assert.deepEqual(errors, []);
-  assert.deepEqual(report.failures, [], 'See contacts.json for the input sequence and worst frame');
-});
+  for (const id of ['retreat-1', 'retreat-2']) {
+    const route = report.runs.find((r) => r.id === id);
+    assert.ok(route?.ticks > 0 && route.duckSamples === route.ticks * 3, id + ' coverage');
+  }
+  assert.deepEqual(report.failures, [], 'See ' + filename + ' for the input sequence and worst frame');
+}

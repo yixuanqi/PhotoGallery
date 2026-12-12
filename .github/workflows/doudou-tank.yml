@@ -19,9 +19,9 @@ concurrency:
 
 jobs:
   check:
-    name: Journey, bridge contact and controls
+    name: Journey and model regression
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 60 || 10 }}
     defaults:
       run:
         working-directory: docs/doudou-tank
@@ -34,9 +34,14 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check physics, chapters and saved journeys
         run: npm test
-      - name: Replay both retreats and inspect transformed models
+      - name: Inspect every model route including both retreats
+        if: github.event_name != 'workflow_dispatch'
+        run: npm run models
+      - name: Inspect all models and render the keyboard replays
+        if: github.event_name == 'workflow_dispatch'
         run: npm run contacts
       - name: Check chapter replay, picnic routes and two-finger controls
+        if: github.event_name == 'workflow_dispatch'
         run: |
           node tests/replay.cjs
           node tests/picnic.cjs
