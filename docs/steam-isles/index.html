@@ -6,25 +6,31 @@
   <meta name="theme-color" content="#a2d974">
   <title>豆豆号 · 鸭熊大作战</title>
   <link rel="icon" href="./bay/duck.svg">
-  <link rel="stylesheet" href="./bay/bay.css?v=0.4.1">
+  <link rel="stylesheet" href="./bay/bay.css?v=0.5.0">
 </head>
 <body data-screen="loading" data-team="duck">
-  <canvas id="scene" aria-label="风铃湾草地上的鸭熊对战"></canvas>
+  <canvas id="scene" aria-label="鸭熊大作战"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="team">
-    <span id="build">v0.4.1</span>
+    <span id="build">v0.5.0</span>
     <header>
       <div class="pennant">豆 豆 号</div>
       <h1><b>鸭</b><b>熊</b>大作战</h1>
-      <div class="subtitle">风铃湾　<b id="mode">移动城堡战</b>　<span id="length">90 秒</span></div>
-      <div class="lesson"><kbd>Q</kbd> 回声分身　<kbd>E</kbd> 指挥队友</div>
+      <div class="subtitle" role="group" aria-label="选择模式">
+        <button data-pick="mode" aria-label="切换模式"><kbd>↑ ↓</kbd></button>
+        <button class="mode" data-pick="castle">移动城堡战<small>90 秒</small></button>
+        <button class="mode" data-pick="relay">经典接力赛<small>75 秒</small></button>
+        <button class="mode" data-pick="survival">生存挑战<small>无限波次</small></button>
+      </div>
+      <div class="lesson"></div>
     </header>
-    <div class="badge duck"><img src="./bay/duck.svg" alt="">鸭鸭队<span>✓</span></div>
-    <div class="badge bear"><img src="./bay/bear.svg" alt="">熊熊队<span>✓</span></div>
+    <button class="badge duck" data-pick="duck"><img src="./bay/duck.svg" alt="">鸭鸭队<span>✓</span></button>
+    <button class="badge bear" data-pick="bear"><img src="./bay/bear.svg" alt="">熊熊队<span>✓</span></button>
     <div class="launch">
-      <div><kbd>←</kbd><kbd>→</kbd> 选队</div>
-      <div><kbd>↑</kbd><kbd>↓</kbd> 模式</div>
-      <strong><kbd>Enter</kbd> 出发</strong>
+      <button data-pick="team"><kbd>← →</kbd> 选队</button>
+      <button data-pick="map" aria-label="切换地图"><kbd>Z</kbd> <b id="map-name"></b> ▸<small id="map-note"></small></button>
+      <button data-pick="model" aria-label="切换车型"><kbd>X</kbd> <b id="model-name"></b> ▸<small id="model-note"></small></button>
+      <button data-pick="start"><strong><kbd>Enter</kbd> 出发</strong></button>
     </div>
     <div id="choice" class="sr" aria-live="polite"></div>
     <div class="keyboard">请使用实体键盘，横屏体验更佳</div>
@@ -60,6 +66,6 @@
   </aside>
   <div id="splash" role="status">正在驶入风铃湾…</div>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./bay/main.js?v=0.4.1"></script>
+  <script type="module" src="./bay/main.js?v=0.5.0"></script>
 </body>
 </html>

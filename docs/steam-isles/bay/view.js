@@ -1,9 +1,10 @@
-import { makeBase } from './base.js?v=0.4.1';
-import { makeCastle } from './castle.js?v=0.4.1';
-import { makeArena } from '../story/meadow.js?v=0.4.1';
-import { makeEcho } from './echo-art.js?v=0.4.1';
-import { makeRider } from './crew.js';
-import { clamp, cover, damage, castleReach } from './match.js?v=0.4.1';
+import { makeBase } from './base.js?v=0.5.0';
+import { makeCastle } from './castle.js?v=0.5.0';
+import { makeArena } from '../story/meadow.js?v=0.5.0';
+import { makeEcho } from './echo-art.js?v=0.5.0';
+import { makeRider } from './crew.js?v=0.5.0';
+import { clamp, damage, castleReach } from './match.js?v=0.5.0';
+import { arenas } from './expedition.js?v=0.5.0';
 
 const colors = { duck: '#e9472e', bear: '#206dbc' };
 const sides = ['duck', 'bear'];
@@ -29,7 +30,22 @@ export function makeView() {
   sun.shadow.bias = -.00055;
   sun.shadow.normalBias = .038;
   scene.add(sun,sun.target,new THREE.HemisphereLight(0xfffdf2,0xffdeb6,.56));
-  const animate = makeArena(scene,cover);
+  // Build each island only when visited. Terrain and seasonal effects stay
+  // in a single group so no previous field remains in the selected view.
+  const islands = new Map();
+  let island;
+  function visit(mapId) {
+    if (island?.id===mapId) return;
+    if (island) island.root.visible = false;
+    if (!islands.has(mapId)) {
+      const root = new THREE.Group();
+      scene.add(root);
+      islands.set(mapId,{id:mapId,root,animate:makeArena(root,arenas[mapId].cover,mapId)});
+    }
+    island = islands.get(mapId);
+    island.root.visible = true;
+    scene.background.setHex({bay:0xd8eff6,orchard:0xffebc6,snow:0xd1edfc}[mapId]);
+  }
   const castles = sides.map(makeCastle), camps = sides.map(makeBase);
   for (const part of [...castles,...camps]) scene.add(part.root);
   const riders = Array.from({length:6},(_,id) => {
@@ -69,7 +85,7 @@ export function makeView() {
   window.addEventListener('resize',resize);
   resize();
 
-  function title(team,mode,dt) {
+  function title(team,mode,dt,model) {
     echo.update(null);
     scene.fog.near = 21;
     const half = Math.tan(intro.fov*Math.PI/360) * aspect * 11.55;
@@ -90,7 +106,7 @@ export function makeView() {
       const aim = Math.PI/2 + sign*.51 + Math.sin(clock*.9 + id)*.065;
       const factor = Math.min(1, half/6.6) * (active ? 1.42 : 1.32);
       rider.root.scale.setScalar(rider.baseScale*factor);
-      rider.update({ x:x*sign,z:1.36,yaw,aim,speed:0,distance:0,hit:0,shot:0 },clock,dt);
+      rider.update({ x:x*sign,z:1.36,yaw,aim,speed:0,distance:0,hit:0,shot:0,model },clock,dt);
       if (active) {
         ring.position.set(x*sign,.025,1.36);
         ring.scale.setScalar(factor*(1.03+.02*Math.cos(clock*3)));
@@ -106,7 +122,7 @@ export function makeView() {
     const p = active.respawn ? g.bases[active.team==='duck'?0:1] : active;
     const live = g.units.filter(u => u.hp);
     const spread = Math.max(0,...live.map(u => Math.abs(u.x-p.x)));
-    const target = g.mode==='castle' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
+    const target = g.mode!=='relay' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
       Math.max(16,18.5*aspect,Math.min(22.4*aspect,25+spread*.49));
     const snap = g.active !== follow || (active.shield && active.shield>1.96);
     const ease = snap ? 1 : 1 - Math.exp(-dt*4);
@@ -202,7 +218,18 @@ export function makeView() {
       halo(b,'#ffed7d',2.1+.18*Math.cos(clock*6));
     }
     for (const u of live) tags(u,u===p,u.team===g.team && u.task);
-    if (point && p.hp && g.forts.length) reach(p,point);
+    if (g.intermission) for (const pos of g.incoming) {
+      const x = clamp(X(pos.x),20,w-20), y = Y(pos.z);
+      const tint = colors[p.team==='duck'?'bear':'duck'];
+      halo(pos,tint,1.25+.24*Math.sin(clock*7));
+      disk(x,y,13,'#fff4cc');
+      disk(x,y,11,tint);
+      c.font = '900 16px Arial';
+      c.textAlign = 'center';
+      c.fillStyle = '#fff';
+      c.fillText('!',x,y+6);
+    }
+    if (point && p.hp && g.mode!=='relay' && !g.intermission) reach(p,point);
     for (const b of g.orbs) orb(b);
     events = events.filter(e => splash(e,g.time-e.start));
   }
@@ -339,7 +366,7 @@ export function makeView() {
     c.fillStyle = '#64382b';
     c.fillRect(x-width/2,by,width,height);
     c.fillStyle = u.hit > .13 ? '#fff' : color;
-    c.fillRect(x-width/2,by,width*u.hp/100,height);
+    c.fillRect(x-width/2,by,width*u.hp/u.maxHp,height);
     if (active) {
       c.font = '900 '+Math.round(.41*size)+'px Microsoft YaHei,sans-serif';
       c.fillStyle = '#693a21';
@@ -404,7 +431,7 @@ export function makeView() {
     info(g) {
       // Inspect the rendered mesh's local +X axis, independently of simulation aim.
       const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
-      return {gpu,draws:renderer.info.render.calls,renderedEcho:echo.visible,
+      return {gpu,draws:renderer.info.render.calls,renderedEcho:echo.visible,renderedMap:island?.id,
         renderedAim:world && Math.atan2(world[2],world[0])};
     },
     aimOrigin,
@@ -430,12 +457,13 @@ export function makeView() {
       }
       events.push(event);
     },
-    draw(g,team,mode,dt,point) {
+    draw(g,team,mode,dt,point,mapId,model) {
       clock += dt;
       c.clearRect(0,0,w,h);
-      animate(clock,!g);
+      visit(mapId);
+      island.animate(clock,!g);
       if (g) field(g,dt,point);
-      else title(team,mode,dt);
+      else title(team,mode,dt,model);
     },
   };
 }

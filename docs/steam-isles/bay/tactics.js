@@ -1,4 +1,4 @@
-// Castle mode only. The live tape keeps recording during a replay. Frames are
+// The live tape keeps recording during a replay. Frames are
 // immutable so the replay keeps its original timing as the window moves on.
 export const echoLimit = 4, echoMinimum = 1, echoDelay = 12;
 
@@ -20,7 +20,7 @@ export function replay(g,cast,dt,toss) {
   if (g.echo && g.echo.cursor === g.replay.length) fade(g);
   if (cast && driver.hp && !g.echoCooldown && g.tape.length*dt >= echoMinimum) {
     g.replay = g.tape.slice();
-    g.echo = {id:driver.id,team:driver.team,hit:0,trail:[],
+    g.echo = {id:driver.id,team:driver.team,model:driver.model,hit:0,trail:[],
       cursor:0,duration:g.replay.length*dt};
     g.echoCooldown = echoDelay;
     driver.casts++;
@@ -56,13 +56,15 @@ export function command(g,taps = 0) {
   if (taps && g.order !== before) g.emit('order',g.units[g.active]);
 }
 
+export function clearReplay(g) {
+  g.tape.length = 0;
+  if (g.echo) fade(g);
+}
+
 export function reconcile(g,previous) {
-  if (!previous.hp || previous.id !== g.active || g.winner) {
-    g.tape.length = 0;
-    if (g.echo) fade(g);
-  }
+  if (!previous.hp || previous.id !== g.active || g.winner) clearReplay(g);
   // A castle can fall on the same tick as a handoff or a revival.
-  if (!g.winner && g.order !== 'auto') command(g);
+  if (!g.winner && g.bases.length && g.order !== 'auto') command(g);
 }
 
 // Crossing the centre with a replay creates a window for a coordinated push.

@@ -1,13 +1,14 @@
-// Wind Chime Bay island. Only the four circular footprints supplied by
+// Wind Chime Bay and its neighbouring islands. Only the footprints supplied by
 // the simulation rise above the field. All other solid props are offshore.
-import { add, batch, group, mat as M } from './kit.js';
+import { add, batch, group, mat } from './kit.js';
 import { seed } from './paint.js';
 import { makeChimes } from './chimes.js';
+import { makeSeason } from './seasons.js?v=0.5.0';
 
 const turn = 2 * Math.PI, water = -.59;
 const smooth = THREE.MathUtils.smoothstep;
 
-function pitch(scene) {
+function pitch(scene,M,id) {
   const floor = new THREE.PlaneGeometry(36,22,96,58);
   floor.rotateX(-Math.PI / 2);
   const {position, uv} = floor.attributes;
@@ -16,14 +17,16 @@ function pitch(scene) {
     const x = position.getX(i), z = position.getZ(i);
     const margin = Math.min(11 - Math.abs(z), 18 - Math.abs(x));
     const sand = 1 - smooth(margin, 0, .5+.16*Math.cos(x*1.45+z));
-    // A pair of broken loops hugs the grass outside the four flower beds.
+    // A pair of broken loops hugs the outside of the field.
     const a = Math.atan2(z/7.86, x/13.3);
     const curve = 7.86 * Math.abs(Math.hypot(x/13.3,z/7.86)-1+.028*Math.cos(a*5));
     const track = (1-smooth(curve,.16,1.19)) * (.74+.2*Math.cos(7*a));
     const mid = (1-smooth(Math.abs(z+.35*Math.sin(x*.71)),.24,1.95)) * (1-smooth(Math.abs(x),11.5,15));
     const warm = .05*Math.cos(x*.73+z*.82) + .038*Math.sin(z*1.71-x*.32);
     const faded = Math.max(track, mid*.42);
-    colors.push(1 + warm + .68*sand + .27*faded,
+    if (id==='snow') colors.push(1+warm+.24*sand+.16*faded, 1+.14*sand+.14*faded, 1+.09*faded);
+    else if (id==='orchard') colors.push(1+.53*warm+.08*sand+.045*faded, 1+.18*sand+.105*faded, 1+.27*sand+.12*faded);
+    else colors.push(1 + warm + .68*sand + .27*faded,
       1 + warm*.4 - .09*sand + .069*faded, 1 + .12*sand - .051*faded);
     uv.setXY(i,x/7.9,-z/7.9);
   }
@@ -60,8 +63,8 @@ function pitch(scene) {
   scene.add(beach);
 }
 
-function petalPrint(scene) {
-  // One faded daisy, printed straight onto the lawn.
+function petalPrint(scene,id) {
+  // A faded illustration, printed straight onto the lawn.
   const sheet = document.createElement('canvas');
   sheet.width = sheet.height = 512;
   const c = sheet.getContext('2d');
@@ -69,7 +72,25 @@ function petalPrint(scene) {
   c.strokeStyle = '#fff5c7';
   c.fillStyle = '#ffef96';
   c.lineWidth = 4;
-  for (let i=0;i<12;i++) {
+  if (id==='snow') {
+    c.strokeStyle=c.fillStyle='#f7feff';
+    c.lineWidth=11;
+    c.lineCap='round';
+    for (let i=0;i<6;i++) {
+      c.rotate(turn/6);
+      c.beginPath();
+      c.moveTo(0,-24);
+      c.lineTo(0,-185);
+      for (const s of [-1,1]) for (const y of [-85,-130]) {
+        c.moveTo(0,y);
+        c.lineTo(s*36,y-34);
+      }
+      c.stroke();
+      c.beginPath();
+      c.arc(0,-215,8,0,turn);
+      c.fill();
+    }
+  } else for (let i=0;i<12;i++) {
     c.rotate(turn/12);
     c.beginPath();
     c.moveTo(0,-59);
@@ -101,7 +122,9 @@ function petalPrint(scene) {
   scene.add(stamp);
 }
 
-export function makeArena(scene, obstacles) {
+export function makeArena(scene, obstacles, mapId='bay') {
+  const season=makeSeason(mapId), M=season?.mat ?? mat;
+  const snow=mapId==='snow';
   const rnd = seed(317);
   const grove = group(scene), distant = group(scene), waves = group(scene);
   const field = group(scene), boats = [];
@@ -111,8 +134,8 @@ export function makeArena(scene, obstacles) {
   const petal = new THREE.SphereGeometry(1,5,3);
   const stem = new THREE.OctahedronGeometry(1);
   const hill = new THREE.SphereGeometry(1,10,7);
-  pitch(scene);
-  petalPrint(scene);
+  pitch(scene,M,mapId);
+  petalPrint(scene,mapId);
 
   // Each shore cluster sits on its own small, rounded grass-topped islet.
   function island(x, z, w, d, y = 0) {
@@ -122,10 +145,13 @@ export function makeArena(scene, obstacles) {
   function tree(x, z, s, tone, h = 0) {
     add(grove, 'post', M.woodWarm, x, h + .81*s, z, .205*s, 1.64*s, .205*s);
     add(grove, 'oval', M.brown, x, h + .08*s, z, .39*s, .19*s, .36*s);
-    for (const [dx, dy, dz, r] of [[0,1.98,0,1.12], [.73,1.63,.21,.78],
-      [-.71,1.69,-.13,.82], [-.2,1.64,.49,.73],[.17,2.45,-.13,.77]]) {
-      add(grove, 'oval', tone, x + dx*s, h + dy*s, z + dz*s, r*s, r*s*1.05, r*s);
+    if (!snow) {
+      for (const [dx, dy, dz, r] of [[0,1.98,0,1.12], [.73,1.63,.21,.78],
+        [-.71,1.69,-.13,.82], [-.2,1.64,.49,.73],[.17,2.45,-.13,.77]]) {
+        add(grove, 'oval', tone, x + dx*s, h + dy*s, z + dz*s, r*s, r*s*1.05, r*s);
+      }
     }
+    if (season) season.crown(grove,x,h,z,s,tone);
   }
   function mushroom(x, z, s) {
     add(grove, 'oval', M.bright, x, .23*s, z, .18*s, .4*s, .18*s);
@@ -145,6 +171,19 @@ export function makeArena(scene, obstacles) {
     add(parent, petal, M.accentYellow, x, y+h+.012*s, z+.053*s, .086*s, .086*s, .066*s);
   }
   function patch(x, z, count, scale, m) {
+    if (season) {
+      for(let i=0;i<count;i++) {
+        const px=x+(rnd()-.5)*1.45, pz=z+(rnd()-.5)*.59;
+        if (snow) {
+          add(field,'bud',M.stairStone,px,.024,pz,.19*scale,.084*scale,.121*scale);
+        } else {
+          const a=turn*rnd();
+          add(field,fleck,i%2 ? M.accentCoral : M.accentYellow,px,.021,pz,.225*scale,.02,.104*scale,0,0,a);
+          add(field,fleck,M.brown,px,.024,pz,.148*scale,.01,.017*scale,0,0,a);
+        }
+      }
+      return;
+    }
     for (let i = 0; i < count; i++)
       blossom(x + (rnd()-.5)*1.62, z + (rnd()-.5)*.69, i%3 ? m : M.bright, (.76+rnd()*.5)*scale);
   }
@@ -153,6 +192,10 @@ export function makeArena(scene, obstacles) {
   // from a shallow angle. The overlays stay inside the supplied radius.
   const backdrop = group(scene);
   for (const {x,z,r} of obstacles) {
+    if (season) {
+      season.obstacle(backdrop,x,z,r);
+      continue;
+    }
     const props = z < 0 ? backdrop : grove;
     const stump = x*z>0;
     add(props,'post', stump ? M.brown : M.stairMoss, x,.183,z,r,.366,r);
@@ -310,6 +353,22 @@ export function makeArena(scene, obstacles) {
     add(waves,fleck,i%3 ? M.foam : M.pond,x,water+.008,z,.12+rnd()*.45,.012,.037+rnd()*.042);
   }
 
+  const animate = season ? season.weather(scene) : butterflies(scene,M);
+  batch(grove);
+  batch(backdrop);
+  for (const part of [field,waves,distant]) batch(part).traverse(o => {o.castShadow=false;});
+  return (t,title) => {
+    backdrop.visible = !title;
+    for (const drift of boats) drift(t);
+    animate(t);
+    chimes(t);
+    wheel.rotation.z = .6-.49*t;
+    waves.position.z = .14*Math.sin(t*.81);
+    waves.position.x = .3*Math.sin(t*.62);
+  };
+}
+
+function butterflies(scene,M) {
   // A single instance buffer for all sixteen flapping wing lobes.
   const flight = [[-8.2,-7.4],[-13,5.21],[9.18,7.7],[6.8,-7.32]];
   const wings = new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),
@@ -340,17 +399,5 @@ export function makeArena(scene, obstacles) {
     wings.instanceMatrix.needsUpdate = true;
   }
   flutter(0);
-
-  batch(grove);
-  batch(backdrop);
-  for (const part of [field,waves,distant]) batch(part).traverse(o => {o.castShadow=false;});
-  return (t,title) => {
-    backdrop.visible = !title;
-    for (const drift of boats) drift(t);
-    flutter(t);
-    chimes(t);
-    wheel.rotation.z = .6-.49*t;
-    waves.position.z = .14*Math.sin(t*.81);
-    waves.position.x = .3*Math.sin(t*.62);
-  };
+  return flutter;
 }

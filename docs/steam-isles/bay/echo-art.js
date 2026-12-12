@@ -1,4 +1,4 @@
-import { makeRider } from './crew.js';
+import { makeRider } from './crew.js?v=0.5.0';
 
 // A replay keeps its pilot, joint animation and moving tracks. The moulds and
 // painted textures can be shared with the real cars, the translucent ink cannot.

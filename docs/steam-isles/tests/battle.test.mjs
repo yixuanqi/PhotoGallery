@@ -188,6 +188,10 @@ test('the release loads a consistent set of input, simulation and view assets',(
     ['bay/view.js','../story/meadow.js'],
     ['bay/view.js','./echo-art.js'],['bay/match.js','./tactics.js'],['bay/main.js','./tactics.js'],
     ['bay/main.js','../src/audio.js'],
+    ['story/meadow.js','./seasons.js'],['bay/view.js','./crew.js'],['bay/echo-art.js','./crew.js'],
+    ['bay/crew.js','./carriage.js'],['bay/main.js','./survival.js'],['bay/match.js','./survival.js'],
+    ['bay/survival.js','./tactics.js'],
+    ...['main','match','view','crew','survival'].map(file=>['bay/'+file+'.js','./expedition.js']),
   ]) {
     assert.ok(read(source).includes(asset+'?v='+version),source+' must request '+asset+' at '+version);
   }

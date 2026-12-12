@@ -1,7 +1,8 @@
 import { makeStorybookMat } from '../story/paint.js';
 import { group } from '../story/kit.js';
 import { part } from '../story/friends.js';
-import { makeCarriage } from './carriage.js';
+import { makeCarriage } from './carriage.js?v=0.5.0';
+import { models } from './expedition.js?v=0.5.0';
 
 const sides = [-1, 1], ink = 0x39251d, cream = 0xfff5d8, lemon = 0xffdd58;
 const leather = 0x8d4930;
@@ -137,7 +138,8 @@ export function makeRider(team, index=0) {
   function update(a,time,delta) {
     const motion = Math.min(1,Math.abs(a.speed ?? 0)/4);
     const hit = Math.sin(Math.PI*THREE.MathUtils.clamp((a.hit ?? 0)/.2,0,1));
-    const kick = Math.sin(Math.PI*THREE.MathUtils.clamp(((a.shot ?? 0)-.24)/.21,0,1));
+    const elapsed = models[a.model ?? 'standard'].delay - (a.shot ?? 0);
+    const kick = Math.sin(Math.PI*THREE.MathUtils.clamp(elapsed/.21,0,1));
     paint.emissive.setRGB(.55*hit,.18*hit,.12*hit);
     coach.move(a,time,motion,kick,hit);
     ride(time,motion,kick,hit);

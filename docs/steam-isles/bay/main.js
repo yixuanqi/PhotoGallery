@@ -1,7 +1,9 @@
-import { match, step, play, ready, dashDelay, teamStats, driveSpeed } from './match.js?v=0.4.1';
-import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.4.1';
-import { makeView } from './view.js?v=0.4.1';
-import { createAudio } from '../src/audio.js?v=0.4.1';
+import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.5.0';
+import { arenas, models, modes, cycle } from './expedition.js?v=0.5.0';
+import { bestRun, saveRun } from './survival.js?v=0.5.0';
+import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.5.0';
+import { makeView } from './view.js?v=0.5.0';
+import { createAudio } from '../src/audio.js?v=0.5.0';
 
 const $ = s => document.querySelector(s);
 const names = { duck:'鸭鸭队', bear:'熊熊队' };
@@ -9,7 +11,7 @@ const pilot = u => (u.team === 'duck' ? ['豆豆','花花','芽芽'] : ['栗栗'
 const audio = createAudio({driveSpeed}), held = new Set();
 const params = new URLSearchParams(location.search);
 const inspect = params.has('inspect');
-const modeNames = {castle:'移动城堡战',relay:'经典接力赛'};
+let mapId = 'bay', model = 'standard', best;
 let screen, mode = 'castle', team = 'duck', game = null, selected, muted = false;
 let driveSound = true;
 let last, rest = 0, burst = false, tapped = null, notice = '', expires = 0;
@@ -19,7 +21,7 @@ const orderName = () => jointAttack(game) ? '合击敌堡' : game.order === 'def
 let view;
 try { view = makeView(); }
 catch (err) {
-  $('#splash').textContent = '风铃湾加载失败，请启用 WebGL 后刷新页面';
+  $('#splash').textContent = '场景加载失败，请启用 WebGL 后刷新页面';
   throw err;
 }
 const menus = { pause:['继续比赛','重新开始','重新选队'], result:['再来一局','重新选队'] };
@@ -28,7 +30,7 @@ const tab = () => screen === 'play' && held.has('Tab');
 const total = key => game.units.reduce((n,u)=>n+u[key],0);
 const roster = () => game.units.map(u => [u.hp,u.points,u.hits,u.siege,Math.ceil(u.respawn)]).join('|') +
   game.active + '/' + game.forts.map(f=>f.hp).join('/') + '/' + orderName() +
-  '/' + total('echoDamage');
+  '/' + total('echoDamage') + '/' + (game.wave ? Math.floor(game.time) : '');
 let stamp;
 function showTable() {
   if (!tab()) return;
@@ -38,11 +40,13 @@ function showTable() {
   $('#modal h2').textContent = '实时战况';
   const castle = mode==='castle';
   const fortLine = castle ? '鸭堡 '+game.forts[0].hp+'　·　熊堡 '+game.forts[1].hp+
-    '<br>'+orderName()+'　·　分身伤害 '+total('echoDamage') : '';
+    '<br>'+orderName()+'　·　分身伤害 '+total('echoDamage') :
+    game.wave ? '第 '+game.wave+' 波　·　已坚持 '+Math.floor(Math.max(0,game.time-ready))+' 秒<br>分身伤害 '+
+    total('echoDamage')+'　·　最佳通过 '+best.cleared+' 波' : '';
   $('#info').innerHTML = fortLine + '<table><thead><tr><th>车手</th><th>耐久</th><th>命中</th><th>击退</th>'+
     (castle?'<th>攻城</th>':'')+'</tr></thead><tbody>'+
-    game.units.map(u => '<tr class="'+u.team+(u.id===game.active?' me':'')+'"><td>'+
-      pilot(u)+(u.id===game.active?'（你）':'')+'</td><td>'+(u.hp || (u.respawn ? Math.ceil(u.respawn)+' 秒' : '出局'))+
+    game.units.filter(u=>u.present).map(u => '<tr class="'+u.team+(u.id===game.active?' me':'')+'"><td>'+
+      (game.wave ? models[u.model].name : pilot(u))+(u.id===game.active?'（你）':'')+'</td><td>'+(u.hp || (u.respawn ? Math.ceil(u.respawn)+' 秒' : '出局'))+
       '</td><td>'+u.hits+'</td><td>'+u.points+'</td>'+(castle?'<td>'+u.siege+'</td>':'')+'</tr>').join('') +
     '</tbody></table>';
   $('nav').replaceChildren();
@@ -120,8 +124,16 @@ function change(next) {
       '击破敌堡，再击退剩余车辆。限时 90 秒。<br>城堡尚在时，回营可修车，出局 4 秒后复活。<br>时间到，依次比城堡耐久、车数和总车况。<hr>'+
       '<b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。<br>'+
       '<b>E 指挥队友</b>　自主 → 集火 → 回防<br>集火时分身越过中线，队友优先合击敌堡。' :
+      game.wave ? '每波击退所有对手，挑战更高波次。<br>只有一辆车，出局即结束，没有复活。<br>过关恢复至多 30 点耐久，可移动修整 3 秒。<br>留意下一波的入场标记。<hr><b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。' :
       '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。';
     $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　Tab 战况　M 声音　V 行驶声';
+  } else if (game.wave) {
+    const p = game.units[game.active], record = saveRun(game);
+    const improved = record && (record.cleared>best.cleared || record.kills>best.kills);
+    $('#modal h2').textContent = improved ? '刷新纪录！' : '挑战结束';
+    $('#info').innerHTML = '通过 '+game.cleared+' 波　·　击退 '+p.points+' 辆　·　坚持 '+Math.floor(game.time-ready)+' 秒'+
+      '<br>回声分身造成 '+p.echoDamage+' 点伤害<hr>'+
+      (record ? '本组合最佳　'+record.cleared+' 波 / '+record.kills+' 辆' : '本次成绩未能保存');
   } else {
     const d = teamStats(game,'duck'), b = teamStats(game,'bear');
     $('#modal h2').textContent = game.winner === 'draw' ? '双方打平' : names[game.winner]+'获胜！';
@@ -144,20 +156,55 @@ function choose(side) {
   team = side;
   document.body.dataset.team = team;
   document.body.dataset.mode = mode;
-  $('#mode').textContent = modeNames[mode];
-  $('#length').textContent = mode === 'castle' ? '90 秒' : '75 秒';
-  $('#modal small').textContent = '风铃湾　•　'+modeNames[mode];
-  $('#choice').textContent = modeNames[mode]+'，已选'+names[team]+'，按回车开始';
+  document.body.dataset.map = mapId;
+  const spec = models[model], map = arenas[mapId];
+  $('#map-name').textContent = map.name;
+  $('#map-note').textContent = '地图 · '+map.note;
+  $('#model-name').textContent = spec.name;
+  $('#model-note').textContent = spec.note+' · 耐久 '+spec.hp;
+  for (const button of document.querySelectorAll('.mode')) {
+    button.setAttribute('aria-pressed',button.dataset.pick===mode);
+  }
+  $('.lesson').innerHTML = mode==='survival' ? '<kbd>Q</kbd> 分身　单车一命　最佳 '+bestRun(mapId,model).cleared+' 波' :
+    mode==='castle' ? '<kbd>Q</kbd> 回声分身　<kbd>E</kbd> 指挥队友' : '';
+  $('#modal small').textContent = [map.name,modes[mode],spec.name].join(' · ');
+  $('#choice').textContent = [map.name,modes[mode],names[team],spec.name,'按回车开始'].join('，');
+  $('#scene').setAttribute('aria-label',map.name+'的鸭熊对战');
 }
+
+function pick(action,direction=1) {
+  if (action==='start') return start();
+  if (action==='mode') mode=cycle(modes,mode,direction);
+  if (Object.hasOwn(modes,action)) mode=action;
+  if (action==='map') mapId=cycle(arenas,mapId,direction);
+  if (action==='model') model=cycle(models,model,direction);
+  if (action==='team') action=team==='duck'?'bear':'duck';
+  choose(action==='duck'||action==='bear' ? action : team);
+  audio.play('switch');
+}
+
+$('#team').addEventListener('click',e=>{
+  const button = e.target.closest('[data-pick]');
+  if (screen!=='team' || !button) return;
+  audio.unlock();
+  pick(button.dataset.pick);
+});
 
 function start() {
   const seed = inspect && params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random()*4294967296);
-  game = match(team,seed,mode);
+  game = match(team,seed,mode,mapId,model);
+  best = game.wave ? bestRun(mapId,model) : null;
   view.reset();
   expires = 0;
   game.emit = (event,u) => {
     view.effect(event,u,game);
-    if (event==='order') {
+    if (event==='clear') {
+      audio.play('ready');
+    } else if (event==='wave') {
+      notice = '第 '+game.wave+' 波来袭';
+      expires = game.time+1.15;
+      audio.play('warn');
+    } else if (event==='order') {
       notice = {auto:'队友自主行动',attack:'队友'+orderName(),defend:'队友回防己堡'}[game.order];
       expires = game.time+1.2;
       audio.play('switch');
@@ -197,12 +244,13 @@ function tacticsHud(u) {
   const echo = $('#echo'), order = $('#order');
   const seconds = game.tape.length*step;
   const active = game.echo, cd = game.echoCooldown;
-  const label = !u.hp ? '等待复活' : active ? '回放 '+active.remaining.toFixed(1)+'s' :
+  const label = !u.hp ? (game.wave ? '出局' : '等待复活') : game.intermission ? '修整中' : active ? '回放 '+active.remaining.toFixed(1)+'s' :
     cd ? '冷却 '+Math.ceil(cd)+'s' : seconds < echoMinimum ? '记录中' : '分身 '+seconds.toFixed(1)+'s';
   const fill = active ? active.remaining/active.duration : cd ? 1-cd/echoDelay : seconds/echoLimit;
   echo.querySelector('i').style.transform = 'scaleX('+fill+')';
   echo.classList.toggle('ready',!!u.hp && !cd && seconds >= echoMinimum);
   if (echo.querySelector('b').textContent!==label) echo.querySelector('b').textContent = label;
+  if (game.wave) return;
   if (order.dataset.task!==game.order) order.dataset.task = game.order;
   order.classList.toggle('joint',jointAttack(game));
   if (order.querySelector('b').textContent!==orderName()) order.querySelector('b').textContent = orderName();
@@ -212,10 +260,10 @@ function hud() {
   const u = game.units[game.active];
   const left = Math.ceil(game.duration - Math.max(0,game.time-ready));
   const time = $('time');
-  const label = (left>=60?'01':'00')+':'+String(left%60).padStart(2,'0');
+  const label = game.wave ? '第 '+game.wave+' 波' : (left>=60?'01':'00')+':'+String(left%60).padStart(2,'0');
   if (time.textContent !== label) {
     time.textContent = label;
-    time.classList.toggle('late',left<=10);
+    time.classList.toggle('late',!game.wave && left<=10);
   }
   for (const fort of game.forts) {
     const badge = $('#score .'+fort.team+' b');
@@ -229,6 +277,13 @@ function hud() {
   for (const side of ['duck','bear']) {
     const pips = $('#score .'+side+' span');
     const count = teamStats(game,side).alive;
+    if (game.wave) {
+      const label = side===team ? '击退 '+u.points : game.intermission ? '下波 '+game.incoming.length : '剩余 '+count;
+      const badge = $('#score .'+side+' b');
+      if (badge.textContent!==label) badge.textContent = label;
+      badge.classList.remove('fallen');
+      continue;
+    }
     if (Number(pips.dataset.count) === count) continue;
     pips.dataset.count = count;
     pips.innerHTML = '<i></i>'.repeat(count)+'<i class="out"></i>'.repeat(3-count);
@@ -236,23 +291,24 @@ function hud() {
   }
   $('#hints').classList.toggle('quiet',game.time>9);
   const camp = game.bases.find(b => b.team===team);
-  if (camp) tacticsHud(u);
+  if (camp || game.wave) tacticsHud(u);
   const nearby = camp && Math.hypot(u.x-camp.x,u.z-camp.z) <= camp.r;
-  $('#who').textContent = pilot(u)+(u.respawn?' · 复活中':u.shield?' · 保护中':nearby && camp.healing?' · 修复中':' · 耐久');
+  $('#who').textContent = models[u.model].name+(u.respawn?' · 复活中':u.shield?' · 保护中':nearby && camp.healing?' · 修复中':' · 耐久');
   $('#hp').textContent = u.hp;
-  $('#dash i').style.transform = 'scaleX('+(1-u.dash/dashDelay)+')';
+  $('#dash i').style.transform = 'scaleX('+(1-u.dash/models[u.model].dash)+')';
   $('#dash b').textContent = u.dash ? '短冲 '+u.dash.toFixed(1)+'s' : '空格 短冲';
-  const intro = camp?'击破敌堡，阻止复活':'击退对方全队';
+  const intro = camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
   const tip = !nearby ? '' : !camp.online ? '城堡失守 · 营地停用' :
     u.hp<100 && !camp.healing ? '停火片刻即可修复' : '';
   $('#call').textContent = game.time<ready ? intro+'　'+Math.ceil(ready-game.time) :
     game.time<ready+.65 ? '出发！' : u.respawn ? '回营复活　'+Math.ceil(u.respawn)+' 秒' :
+    game.intermission ? (game.repaired?'耐久 +'+game.repaired:'本波通过')+'　下波倒计时 '+Math.ceil(game.intermission) :
     game.time<expires ? notice : tip;
   showTable();
 }
 
 const keys = new Set(['Enter','NumpadEnter','KeyW','KeyS','KeyA','KeyD','KeyF','KeyM','KeyV','KeyQ','KeyE',
-  'ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
+  'KeyZ','KeyX','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
 window.addEventListener('keydown',e => {
   const key = e.code;
   if (!keys.has(key) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -276,23 +332,20 @@ window.addEventListener('keydown',e => {
   }
   if (screen==='team') {
     if (enter) start();
-    else if (['ArrowUp','ArrowDown','KeyW','KeyS'].includes(key)) {
-      mode = mode==='castle' ? 'relay' : 'castle';
-      choose(team);
-      audio.play('switch');
-    }
-    else if (['ArrowLeft','KeyA','ArrowRight','KeyD'].includes(key)) {
-      choose(key==='ArrowLeft'||key==='KeyA'?'duck':'bear');
-      audio.play('switch');
-    }
+    else if (key==='KeyZ') pick('map');
+    else if (key==='KeyX') pick('model');
+    else if (key==='ArrowUp'||key==='KeyW') pick('mode',-1);
+    else if (key==='ArrowDown'||key==='KeyS') pick('mode');
+    else if (key==='ArrowLeft'||key==='KeyA') pick('duck');
+    else if (key==='ArrowRight'||key==='KeyD') pick('bear');
   } else if (screen==='play') {
     if (key==='Escape') change('pause');
     else {
       held.add(key);
       if (key==='Tab') clearPointer();
-      if (mode==='castle' && !tab() && game.time>=ready) {
+      if (mode!=='relay' && !tab() && game.time>=ready && !game.intermission) {
         if (key==='KeyQ') cast = true;
-        if (key==='KeyE') orders++;
+        if (key==='KeyE' && mode==='castle') orders++;
       }
       if (key.startsWith('Arrow') || key==='KeyF') {
         tapped = aimKeys();
@@ -355,16 +408,18 @@ function frame(now) {
       if (tapped) { tapped = null; Object.assign(cmd,aimKeys()); }
       if (game.winner) { change('result'); break; }
     }
-    audio.update(game.rolling,screen==='play' && driveSound);
+    audio.update(game.rolling*driveSpeed/models[game.units[game.active].model].speed,screen==='play' && driveSound);
     hud();
   }
   const aiming = screen==='play' && !held.has('KeyF') && ![...held].some(key=>key.startsWith('Arrow'));
-  view.draw(game,team,mode,screen==='play'||screen==='team'?dt:0,aiming ? pointer : null);
+  view.draw(game,team,mode,screen==='play'||screen==='team'?dt:0,aiming ? pointer : null,mapId,model);
   requestAnimationFrame(frame);
 }
 change('team');
 if (inspect) {
   window.bayState = () => ({
+    mapId,model,wave:game?.wave||0,cleared:game?.cleared||0,intermission:game?.intermission||0,
+    incoming:game?.incoming?.map(p=>({...p}))||[],cover:arenas[mapId].cover.map(p=>({...p})),
     screen,team,mode,tab:tab(),muted,driveSound,time:game?.time||0,active:game?.active,rolling:game?.rolling||0,
     aimOrigin:game && view.aimOrigin(game),
     order:game?.order || 'auto',echoCooldown:game?.echoCooldown || 0,

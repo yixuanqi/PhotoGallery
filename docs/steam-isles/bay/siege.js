@@ -54,7 +54,7 @@ function revive(g,u,base,free) {
     const point = {x:base.x,z:base.z+offset,yaw};
     if (!free(g,point)) continue;
     Object.assign(u,point,{
-      hp:100,shield:protection,returns:u.returns+1,respawn:0,
+      hp:u.maxHp,shield:protection,returns:u.returns+1,respawn:0,
       aim:yaw,speed:0,hit:0,shot:0,dash:0,boost:0,burst:0,
       think:0,wait:.75,course:yaw,gas:0,repair:0,quiet:0,
     });
@@ -84,14 +84,14 @@ export function supplies(g,dt,free) {
     }
     if (u.hit || u.shot) u.quiet = 0;
     else u.quiet += dt;
-    if (u.hp >= 100 || u.quiet < 1 || Math.hypot(u.x-base.x,u.z-base.z)>base.r) {
+    if (u.hp >= u.maxHp || u.quiet < 1 || Math.hypot(u.x-base.x,u.z-base.z)>base.r) {
       u.repair = 0;
       continue;
     }
     base.healing = true;
     u.repair += dt;
     if (u.repair >= .25-1e-8) {
-      u.hp = Math.min(100,u.hp+5);
+      u.hp = Math.min(u.maxHp,u.hp+5);
       u.repair = 0;
       g.emit('repair',u);
     }

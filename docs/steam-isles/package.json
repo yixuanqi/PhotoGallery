@@ -1,12 +1,12 @@
 {
   "name": "steam-isles",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "type": "module",
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "start": "node tests/browser.cjs",
-    "browser": "node tests/echo.cjs && node tests/castle.cjs && node tests/battle.cjs && node tests/battle-live.cjs && node tests/trial.cjs && node tests/realtime.cjs",
+    "browser": "node tests/expedition.cjs && node tests/echo.cjs && node tests/castle.cjs && node tests/battle.cjs && node tests/battle-live.cjs && node tests/trial.cjs && node tests/realtime.cjs",
     "check": "npm test && npm run browser"
   },
   "devDependencies": { "playwright-core": "1.62.1" }
