@@ -8,7 +8,7 @@
     "browser": "node tests/play.cjs",
     "contacts": "node tests/contacts.cjs",
     "models": "node tests/contacts.cjs --models",
-    "interactions": "node tests/steering.cjs && node tests/explore.cjs && node tests/hedge.cjs && node tests/forest-path.cjs && node tests/rolling.cjs && node tests/replay.cjs && node tests/picnic.cjs && node tests/touch.cjs",
+    "interactions": "node tests/steering.cjs && node tests/explore.cjs && node tests/hedge.cjs && node tests/forest-path.cjs && node tests/dock.cjs && node tests/rolling.cjs && node tests/replay.cjs && node tests/picnic.cjs && node tests/touch.cjs",
     "check": "npm test && npm run contacts && npm run interactions && npm run browser",
     "candidate": "npm run check && node tests/platform.cjs && npm run cadence && npm run soak",
     "smoke": "node tests/smoke.cjs",

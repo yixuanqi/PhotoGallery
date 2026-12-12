@@ -13,6 +13,7 @@ npm run cadence
 npm run soak
 node tests/platform.cjs
 node tests/steering.cjs
+node tests/dock.cjs
 node tests/baseline.cjs
 ```
 
@@ -81,6 +82,7 @@ node scripts/check-galaxy-arrival.mjs
 | 29 | 浮桥过高能回落，锁定后恢复到齐平状态，水位未锁定时禁止上桥 | river.test、river |
 | 30 | 分两批送小鸭上岸，开车上筏后里程不变，落地后继续开到终点 | river.test、river、saves.test |
 | 31 | 四种视口连续完成两篇，核对地图、主旅程和临时重玩 | play、chapters、replay |
+| 32 | 渡口前沿右上方行驶，越过安全点保持朝向，倒回后能完成摆渡 | dock-approach、dock、contacts |
 
 关卡回归只用键盘、可见按钮和 Chrome 输入协议的触摸事件。读取函数只用来决定松手时机及断言。不同帧率用例替换回调时间戳，不写关卡数据。浏览器无存储和无 WebGL 用例仅针对降级路径。逻辑测试额外覆盖 210 条可复现随机操作序列，以及错误尝试后的继续通关。
 
@@ -100,9 +102,13 @@ node scripts/check-galaxy-arrival.mjs
 
 ## 持续集成
 
-修改游戏代码、资源、依赖、测试或[回归工作流](../../.github/workflows/doudou-tank.yml)后，推送及拉取请求会运行 Node 测试与 `npm run models`。后者在 Chrome 打开正式入口，保留封面和 `models.json`，按物理步执行与 `npm run contacts` 相同的 30 条模型路线。逐帧绘制键盘路线耗时较长，手动触发工作流时才运行完整的 `contacts`、重玩、野餐及双指操作。结果随运行记录保存 7 天。文档和截图单独更新时跳过这组检查。四视口通关、节奏对照和连续运行保留在本地候选版验收。
+修改游戏代码、资源、依赖、测试或[回归工作流](../../.github/workflows/doudou-tank.yml)后，推送及拉取请求会运行 Node 测试与 `npm run models`。后者在 Chrome 打开正式入口，保留封面和 `models.json`，按物理步执行与 `npm run contacts` 相同的 32 条模型路线。逐帧绘制键盘路线耗时较长，手动触发工作流时才运行完整的 `contacts`、重玩、野餐及双指操作。结果随运行记录保存 7 天。文档和截图单独更新时跳过这组检查。四视口通关、节奏对照和连续运行保留在本地候选版验收。
 
 ## 下篇的接触与摆渡
+
+第六关从最后一捆草后的安全点出发，每秒 120 步，每次松开后等 60 步。`node tests/dock.cjs` 在 1509×724 下依次按 D 70 步、W 60 步、A 70 步、W 488 步、A 43 步，再单按 W 192 步。844×390 和 390×844 则先向下推摇杆 109 步、向右 537 步，再朝右上方（36, −52）推 220 步。对比 `dock/after/` 下的起点和终点，车头应保持约 55°，穿过渡口安全点后仍能开向树旁。对旧版执行同一脚本时用 `--before` 验证能抓到回正。
+
+`dock-keys` 和 `dock-stick` 从同一角度斜行、倒回、转正并开向木筏。逐步核对履带支撑、鸭牌碰撞和岸线外伸，记录斜行时的转角变化和横滑。逻辑测试再走完两趟载鸭和一趟载车，检查贴岸掉头、远离入口时吹哨和吹泡泡都不会误发船。
 
 运行 `npm run contacts` 后检查 `river-4`、`river-5`、`river-6`。分别检查 16、18、10 块车道板的位置和模型数量、车辆两侧履带离地量、轮毂可见性及每只鸭的支撑面。脚下支撑来自变换后的岸面或木板。在升降、载鸭、回程和载车期间都要检查，任何一个阶段未测到都应报错。检查 `detour-edge-4` 和 `detour-edge-6` 应能贴边双向通过，也应能阻止车身横扫障碍。
 

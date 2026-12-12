@@ -100,6 +100,12 @@ export const levels = {
     name: '芦苇渡口',
     title: '小鸭先走，豆豆号压轴',
     puzzle: 'ferry',
+    // The left bank is driveable up to the trees and the actual landing.
+    dock: {
+      sign: [-8.83, -4.83],
+      post: [-7.68, -4.45],
+      trees: [[-9.90, -11.17, 0.93], [-8.845, -7.99, 1.72]],
+    },
     maxCheckpoint: 2,
     origin: -102,
     gates: [

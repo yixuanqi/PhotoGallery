@@ -1,0 +1,83 @@
+[
+  {
+    "width": 1509,
+    "height": 724,
+    "touch": false,
+    "samples": [
+      {
+        "name": "start",
+        "x": -17.01513888888938,
+        "z": -1.7084722222222213,
+        "yaw": 0.9674999999999998,
+        "onBridge": false,
+        "progress": 4,
+        "phase": "wait"
+      },
+      {
+        "name": "diagonal",
+        "x": -13.281043442005627,
+        "z": -7.128162165680504,
+        "yaw": 0.9674999999999998,
+        "onBridge": true,
+        "progress": 5,
+        "phase": "wait"
+      }
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "touch": true,
+    "samples": [
+      {
+        "name": "start",
+        "x": -17.014776468276654,
+        "z": -1.7081098016095013,
+        "yaw": 0,
+        "onBridge": false,
+        "progress": 4,
+        "phase": "wait"
+      },
+      {
+        "name": "diagonal",
+        "x": -13.268157987175968,
+        "z": -7.119130831260206,
+        "yaw": 0.9652516631899266,
+        "onBridge": true,
+        "progress": 5,
+        "phase": "wait"
+      }
+    ],
+    "pass": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "touch": true,
+    "samples": [
+      {
+        "name": "start",
+        "x": -17.014776468276654,
+        "z": -1.7081098016095013,
+        "yaw": 0,
+        "onBridge": false,
+        "progress": 4,
+        "phase": "wait"
+      },
+      {
+        "name": "diagonal",
+        "x": -13.268157987175968,
+        "z": -7.119130831260206,
+        "yaw": 0.9652516631899266,
+        "onBridge": true,
+        "progress": 5,
+        "phase": "wait"
+      }
+    ],
+    "pass": true,
+    "errors": []
+  }
+]

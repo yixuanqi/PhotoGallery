@@ -1,5 +1,21 @@
 # 本地验收记录
 
+## 2026-12-12 · 第六关渡口前斜行
+
+从 `4c3e804` 的第六关最后一捆草后出发，在鸭牌左侧把车头转向右上方。1509×724 窗口下只按 W 前进 1.6 秒，再松开 0.5 秒。[原版](../../evidence/doudou-tank/dock/before/drive.json)将车头从 55.4° 拉回 0°，Z 停在 −1.70。[修复后](../../evidence/doudou-tank/dock/after/drive.json)从（−17.02, −1.71）开到（−13.28, −7.13），朝向保持 55.4°。两种触控布局都能按摇杆方向开到树旁。
+
+| 输入 | 起点 | 原版终点 | 修复后终点 |
+| --- | --- | --- | --- |
+| 键盘 1509×724 | [朝右上](../../evidence/doudou-tank/dock/after/start-1509.jpg) | [车头回正](../../evidence/doudou-tank/dock/before/diagonal-1509.jpg) | [保持斜行](../../evidence/doudou-tank/dock/after/diagonal-1509.jpg) |
+| 摇杆 844×390 | [横屏](../../evidence/doudou-tank/dock/after/start-844.jpg) | [车头回正](../../evidence/doudou-tank/dock/before/diagonal-844.jpg) | [保持斜行](../../evidence/doudou-tank/dock/after/diagonal-844.jpg) |
+| 摇杆 390×844 | [竖屏](../../evidence/doudou-tank/dock/after/start-390.jpg) | [车头回正](../../evidence/doudou-tank/dock/before/diagonal-390.jpg) | [保持斜行](../../evidence/doudou-tank/dock/after/diagonal-390.jpg) |
+
+[原版模型重放](../../evidence/doudou-tank/dock/before/models.json)中 `dock-keys` 和 `dock-stick` 均未通过。[修复后 32 条路线](../../evidence/doudou-tank/dock/after/contacts.json)共 90,395 步，失败步数、最长连续失败和被挡轮毂数均为 0，最大穿入 0.006684，最大离地 0.027897。两条渡口路线各检查 1,190 步岸面接触，斜行时车头角度变化为 0，未穿入鸭牌或悬出岸线。复核第一关出口[第 424 步](../../evidence/doudou-tank/dock/after/exit-424.jpg)和[第 460 步](../../evidence/doudou-tank/dock/after/exit-460.jpg)，能看清桥尾回弹、车轮和鸭群。
+
+[48 项逻辑测试](../../evidence/doudou-tank/dock/after/unit.txt)包括倒回渡口送鸭、贴岸掉头和在入口外尝试发船。[直行](../../evidence/doudou-tank/dock/after/steering.json)未测到横滑，[掉头折返](../../evidence/doudou-tank/dock/after/explore.json)在刷新后仍保留绕过的草捆。
+
+设置 `DOUDOU_WORKERS=2`，在 Chrome 158 中执行 `npm run check`。[1366×768](../../evidence/doudou-tank/dock/after/run-1366.json) 和 [1920×1080](../../evidence/doudou-tank/dock/after/run-1920.json) 使用键盘，[390×844](../../evidence/doudou-tank/dock/after/run-390.json) 和 [844×390](../../evidence/doudou-tank/dock/after/run-844.json) 使用模拟触控。四个视口均从新档通关六关，浏览器错误列表为空。核对[首批登筏](../../evidence/doudou-tank/dock/after/pair-390.jpg)、首次摆渡后刷新存档和[最后载车](../../evidence/doudou-tank/dock/after/sailing-844.jpg)。未测试 iOS 或 Android 真机。
+
 ## 2026-12-12 · 六关旅程
 
 基于 `main` 的 `f490a64`。环境为 Windows、Node 24.14.0、playwright-core 1.62.1 和 Chrome 158.0.8127.107。测试使用临时浏览器资料。以下是自动化重放结果，真机帧率、现场音量和首次玩家对提示的理解仍需[真人试玩](PLAYTEST.md)。

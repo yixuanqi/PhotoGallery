@@ -4,7 +4,15 @@ export const plate = -7.1;
 export const contact = 2.52 + 1.1; // front cleats and half the crate
 export const mooring = (l) => l.edge - 3;
 export const home = (l, i) => l.edge + 3.55 - i * 1.14;
-const inReach = (g) => g.onBridge && g.player.x >= -g.level.edge - 4.3;
+// The near side of the raft's flag post is at Z = -3.55. Allow for the
+// 1.4-unit half-width of the tracks and the last fraction of a turn.
+export const ferryLane = -2.12;
+const inLane = (z) => z >= ferryLane;
+export const onFerryBank = (g) => g.level.dock && g.player.x <= -g.level.edge - 2.52;
+export const canBoard = (g, z, yaw) =>
+  g.puzzle.phase === 'drive' && inLane(z) && Math.abs(yaw) <= 0.14;
+const inReach = (g) => g.onBridge && g.player.x >= -g.level.edge - 4.3 &&
+  (!g.level.dock || inLane(g.player.z));
 
 export function createPuzzle(l) {
   switch (l.puzzle) {
@@ -86,6 +94,10 @@ export function riverCue(g, touch) {
     if (q.target > q.level) return '水位上升中…';
     return puff + (q.target < -1 ? '，用泡泡升水位' : '，再来一个泡泡');
   }
+  if (onFerryBank(g) && !inLane(g.player.z) && ['wait', 'ready', 'drive'].includes(q.phase))
+    return '往画面下方开，回到木筏前 ↓';
+  if (q.phase === 'drive' && onFerryBank(g) && !canBoard(g, g.player.z, g.player.yaw))
+    return '对准木筏上的白箭头 →';
   switch (q.phase) {
     case 'wait':
       if (!inReach(g)) return '开到渡口 →';

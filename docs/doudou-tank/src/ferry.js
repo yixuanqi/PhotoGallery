@@ -18,7 +18,7 @@ function reedBed(root, x, z, height) {
   }
 }
 
-function docks(scene, e) {
+function docks(scene, { edge: e, dock }) {
   const bank = group(scene);
   const reeds = group(bank, 0, -0.55, 0);
   for (const s of [-1, 1]) {
@@ -28,8 +28,8 @@ function docks(scene, e) {
     reedBed(reeds, s * (e - 1.51), -6.25, 2.17);
     reedBed(reeds, s * (e - 2.47), -7.73, 1.83);
     reedBed(reeds, s * (e - 0.95), -9.19, 2.24);
-    for (const z of [-4.45, 3.88]) {
-      const x = s * (e + 0.28);
+    for (const z of [dock.post[1], 3.88]) {
+      const x = -s * dock.post[0];
       add(bank, 'post', M.woodWarm, x, -0.11, z, 0.2, 1.57, 0.2);
       add(bank, 'post', M.boards, x, 0.68, z, 0.243, 0.13, 0.243);
       for (let i = 0; i < 3; i++)
@@ -39,7 +39,7 @@ function docks(scene, e) {
   batch(reeds);
   batch(bank);
 
-  const post = group(scene, -e - 1.43, 0, -4.83);
+  const post = group(scene, dock.sign[0], 0, dock.sign[1]);
   add(post, 'post', M.woodWarm, 0, 1.61, 0, 0.148, 3.22, 0.148);
   add(post, 'box', M.brown, 0, 1.41, 0.15, 1.68, 0.505, 0.21);
   const sign = badge(post, 0, 2.57, 0.128);
@@ -142,7 +142,7 @@ function raft(scene, l) {
 
 export function ferry(scene, l) {
   const flow = river(scene, l.edge);
-  const signal = docks(scene, l.edge);
+  const signal = docks(scene, l);
   const lamp = lighthouse(scene, l.edge);
   const sail = raft(scene, l);
   const animateHome = home(group(scene, l.edge + 4.45 - 6.9, 0, -4.15));

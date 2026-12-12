@@ -1,4 +1,5 @@
 import { clamp } from './physics.js';
+import { ferryLane } from './crossings.js';
 
 export function makeCamera() {
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 165);
@@ -25,7 +26,9 @@ export function makeCamera() {
     const lookAhead = river ? clamp(g.level.edge + 3.8 - p.x, 3.2, portrait ? 8 : 11.8) : 3.2;
     const right = p.x + Math.max((separation + 0.9) * (1 - distant), lookAhead);
     const span = right - left;
-    const road = title ? 0 : clamp((g.level.start - p.x) / 7);
+    // Keep the free-driving camera while exploring above the ferry sign.
+    const upstream = g.level.dock ? clamp((ferryLane - p.z) / 4) : 0;
+    const road = title ? 0 : Math.max(upstream, clamp((g.level.start - p.x) / 7));
     const split = g.ducks[0].stage ? road * (1 - distant) * clamp((separation - 6) / 7) : 0;
     const ditch = g.level.id === 3;
     const roam = road * clamp((-p.z - 3) / 8.5);
@@ -53,7 +56,7 @@ export function makeCamera() {
     const picnic = rug?.started != null && !rug.done && !portrait ? 1.8 : 0;
     const margin = river ? (portrait ? 2.8 : 5.5) : portrait ? 2.12 : 3.3;
     width += (Math.max(target + picnic, span + margin + 5 * split) - width) * k;
-    const heading = river ? -0.09 : (ditch ? -0.14 : 0.18) * (1 - road) - 0.24 * road - 0.12 * roam;
+    const heading = river ? -0.09 - 0.15 * upstream : (ditch ? -0.14 : 0.18) * (1 - road) - 0.24 * road - 0.12 * roam;
     angle += ((title ? 0.34 : close ? 0.08 : heading * (1 - split)) - angle) * k;
     elevation +=
       ((title

@@ -183,16 +183,22 @@ export function meadow(scene, l) {
         0.58
       );
     }
+    if (l.dock && side < 0) {
+      for (const [i, [x, z, size]] of l.dock.trees.entries())
+        tree(world, x, 0, z, size, i ? M.treeFoliage2 : M.treeFoliageSakura);
+    }
     for (let j = 0; j < 14; j++) {
       const x = side * (e + 1 + rnd() * 17);
       const z = (x < -12 ? -17.8 : x < -11 ? -11 : ditch ? -7.3 : -5.7) - rnd() * 7.6;
       if (side > 0 && x < e + 6) continue;
+      const size = 0.7 + rnd() * 1.3;
+      if (l.dock && side < 0 && x > -12) continue;
       tree(
         world,
         x,
         0,
         z,
-        0.7 + rnd() * 1.3,
+        size,
         [M.treeFoliage1, M.treeFoliage2, M.treeFoliageSakura, M.pine][j % 4]
       );
     }

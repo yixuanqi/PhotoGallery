@@ -12,6 +12,10 @@ import { gateArt } from '../src/gate-art.js';
 import { mat } from '../src/kit.js';
 import { retreatRun, retreats } from './retreat.mjs';
 import { riverRun } from './river-contacts.mjs';
+import { dockApproach } from './dock-approach.mjs';
+import { meadow } from '../src/meadow.js';
+import { ferry } from '../src/ferry.js';
+import { levels } from '../src/levels.js';
 
 const screens = [
   [1366, 768],
@@ -397,6 +401,73 @@ export function detourEdgeRuns() {
   return [4, 6].map((level) => trailRun(level, false, edgePass));
 }
 
+// The ferry checkpoint and the lawn beyond it still have grass under both
+// tracks. Observe that grass and the actual sign, independent of steering.
+export function dockRun(stick) {
+  const level = levels[6];
+  const scene = new THREE.Group(), dock = new THREE.Group();
+  meadow(scene, level);
+  const animate = ferry(dock, level);
+  const tank = createTank(), { parts } = vehicleParts(tank);
+  scene.updateMatrixWorld(true);
+  const banks = [], posts = [];
+  scene.traverse((mesh) => {
+    if (!mesh.isMesh || mesh.material !== mat.meadowGrass || !mesh.geometry.type.startsWith('Box')) return;
+    for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
+      const b = box(mesh, mesh.isInstancedMesh ? i : -1).update();
+      if (b.center.x < 0 && Math.abs(b.center.y + b.ext.y) < 1e-5) banks.push(b);
+    }
+  });
+  const sign = dock.children.find((o) => o.position.x < -level.edge && o.position.z < -4);
+  requireProbe(sign && banks.length >= 2, 'ferry lawn and sign');
+  sign.traverseVisible((mesh) => {
+    if (!mesh.isMesh) return;
+    if (!mesh.isInstancedMesh) posts.push(box(mesh));
+    else for (let i = 0; i < mesh.count; i++) posts.push(box(mesh, i));
+  });
+  requireProbe(posts.length > 1, 'ferry sign parts');
+  const lip = Math.max(...banks.map((b) => b.center.x + b.ext.x));
+  const r = {
+    id: stick ? 'dock-stick' : 'dock-keys', level: 6, ticks: 0, supportedTicks: 0,
+    failedTicks: 0, longestFailure: 0, maxGap: 0, depth: 0, overhang: 0,
+  };
+  let streak = 0;
+  const { report } = dockApproach(stick, (g) => {
+    r.ticks++;
+    const p = g.player;
+    if (p.x < -23) return; // the earlier strip belongs to trail-art
+    r.supportedTicks++;
+    tank.update(p, g.time, dt);
+    tank.root.updateMatrixWorld(true);
+    animate(g, dt);
+    dock.updateMatrixWorld(true);
+    for (const b of posts) b.update();
+    const clearance = [Infinity, Infinity];
+    let depth = 0, overhang = 0;
+    for (const part of parts) {
+      part.update();
+      overhang = Math.max(overhang, part.center.x + part.ext.x - lip);
+      for (const b of posts) depth = Math.max(depth, penetration(part, b));
+      if (part.name !== 'track-cleat') continue;
+      const side = Math.floor(part.index / 44);
+      for (const b of banks) clearance[side] = Math.min(clearance[side], gap(part, b));
+    }
+    requireProbe(clearance.every(Number.isFinite), 'both treads on bank');
+    r.maxGap = Math.max(r.maxGap, ...clearance);
+    r.depth = Math.max(r.depth, depth);
+    r.overhang = Math.max(r.overhang, overhang);
+    if (depth > limits.forbidden || overhang > limits.forbidden || Math.max(...clearance) > limits.hover) {
+      r.firstFailure ??= { tick: r.ticks, x: p.x, z: p.z, yaw: p.yaw, depth, overhang, clearance };
+      r.failedTicks++;
+      r.longestFailure = Math.max(r.longestFailure, ++streak);
+    } else streak = 0;
+  });
+  r.pass = report;
+  requireProbe(r.supportedTicks > 500, 'ferry approach');
+  if (!report.passed) r.coverageError = 'Ferry lawn forced a heading, blocked the diagonal or prevented re-entry';
+  return r;
+}
+
 export function audit() {
   const seamSamples = checkTreadSeam();
   const runs = [
@@ -404,6 +475,8 @@ export function audit() {
     ...retreats.map(retreatRun),
     trailRun(1, false, hedgePass),
     ...detourEdgeRuns(),
+    dockRun(false),
+    dockRun(true),
     ...[1, 2, 3, 4, 5, 6].flatMap((level) => [trailRun(level), trailRun(level, true)]),
     ...[4, 5, 6].map((level) => riverRun(level, limits, screens, vehicleParts)),
   ];

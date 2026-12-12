@@ -1,0 +1,61 @@
+✔ thin boards distinguish touching, penetration and hover (2.3469ms)
+✔ overlapping world bounds need not imply a collision on a tilted board (0.4126ms)
+✔ a foreground plank can hide a wheel without hitting it (0.9024ms)
+✔ moving one instanced plank into a tread is detected after parent transforms (1.0445ms)
+✔ neither the unloaded deck, a whistle nor driving straight through solves it (27.2396ms)
+✔ lever changes sign, refuge stays safe and both stops give a complete crossing (15.7907ms)
+✔ drive both ways and pivot beside the closed detour in level 4 (36.2031ms)
+✔ drive both ways and pivot beside the closed detour in level 6 (88.5369ms)
+✔ the tracks and duck deck can skim the outer edges but cannot enter them (16.7293ms)
+✔ keyboard: head diagonally across the ferry lawn and drive back to board (76.4235ms)
+✔ stick: head diagonally across the ferry lawn and drive back to board (25.8549ms)
+✔ a parked raft does not grab a turn at the lip or a vehicle outside the lane (9.9104ms)
+✔ the upstream grass is outside the whistle and launch area on every visit (18.2959ms)
+✔ the reported line beside the flowers is clear in both directions (46.1562ms)
+✔ all nine hedges allow close passes and stop the tracks and overhanging deck (5.2548ms)
+✔ keys: stop at foliage, turn away and drive on (11.576ms)
+✔ stick: stop at foliage, turn away and drive on (27.7289ms)
+✔ reverse and early exits cannot split, overlap or strand the queue (1022.1434ms)
+✔ ditch approach stays on grass and entering the narrow lift stops steering (0.8447ms)
+✔ blocked storage and malformed progress gracefully fall back (0.8447ms)
+✔ the garden board rises on release, then settles under either track (27.2284ms)
+✔ a low ditch is reachable from the side and the deck supports all three (26.9994ms)
+✔ a daisy leads the three ducks to the rug once per visit without opening the hay (32.8019ms)
+✔ the driver can recall the flock, leave or reset midway through the picnic (80.5088ms)
+✔ direct and scenic paths rejoin at the duck gate and the same garden bridge (106.2434ms)
+{ level: 1, returns: 491, split: 78 }
+{ level: 2, returns: 546, split: 366 }
+✔ retreat 1: keep the party on its own side, rejoin and finish (56.2832ms)
+✔ retreat 2: keep the party on its own side, rejoin and finish (58.2713ms)
+✔ island checkpoint survives a trip back through the orchard (13.333ms)
+✔ two banks: the hint counts the island and the far bank separately (33.4697ms)
+✔ 1,092 retreats: every duck stays supported, even when some have crossed (1438.211ms)
+✔ the outer trail still explains a gate that spans the whole lawn (115.7363ms)
+✔ the squirrel visits only the hidden trail, backing up never pulls the crate (81.2768ms)
+✔ only the green band locks the canal and excess water drains safely (32.9256ms)
+✔ the raft waits for a full batch, remembers both landings and carries the car last (33.1187ms)
+✔ a return to the meadow while boarding never strands the last passenger (15.5724ms)
+✔ chapter selection, retry and win cannot replace a saved detour (27.9724ms)
+✔ legacy checkpoints are protected and completed journeys can start a saved chapter (5.6127ms)
+✔ a completed three-level v1 journey resumes at the forest, even after a replay (1.3361ms)
+✔ bridge checkpoints are limited to the stages of each crossing (33.0625ms)
+✔ replaying an unlocked level keeps the second ferry crossing and detour (26.2707ms)
+✔ invalid saves and locked or malformed chapter selections cannot skip levels (2.7537ms)
+✔ denied storage keeps an independent in-page journey while replaying (0.714ms)
+Chapter 1 approach 24.55 win 32.15
+Chapter 2 approach 34.47 win 47.51
+Chapter 3 approach 43.60 win 57.32
+✔ W and S follow the nose, A and D pivot through a full circle or carve a curve (23.083ms)
+✔ all marked detours retain skipped obstacles, including after a restore (165.0762ms)
+✔ a thumbstick right-angle turn pivots before moving, reverse moves along the tracks (3.2538ms)
+✔ neither throttle, whistle nor an off-axis bubble bypasses the first obstacle (23.4558ms)
+✔ both treads drive end to end with working safe points, no lateral motion and a complete ferry trip (92.1039ms)
+✔ steering changes never slide along a barrier even under mixed analogue inputs (188.1231ms)
+ℹ tests 48
+ℹ suites 0
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2148.4946

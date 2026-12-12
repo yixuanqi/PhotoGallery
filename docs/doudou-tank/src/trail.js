@@ -1,4 +1,4 @@
-import { bubbleCrossing, riverCue } from './crossings.js';
+import { bubbleCrossing, riverCue, canBoard } from './crossings.js';
 
 // Each obstacle has a safe turnout in front of it. Crossing the far edge
 // commits a checkpoint, so calling the flock back never closes a gate on it.
@@ -17,15 +17,12 @@ export function bounds(gate) {
 
 // For close passes and pivots, test the tracks and the
 // overhanging duck deck separately, on both world axes and both vehicle axes.
-function touchesEdge(gate, low, high, x, z, yaw) {
-  // Half depths cover the bundles and their ties, hedge leaves or moving sails.
-  const halfX = gate.kind === 'hay' ? 0.72 : gate.kind === 'hedge' ? 0.83 : 1.6;
-  const halfZ = (high - low) / 2;
+function touchesBox(cx, cz, halfX, halfZ, x, z, yaw) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const cos = Math.abs(c), sin = Math.abs(s);
   function overlaps(halfLength, halfWidth, side) {
-    const dx = x - gate.x + side * s;
-    const dz = z - (low + high) / 2 + side * c;
+    const dx = x - cx + side * s;
+    const dz = z - cz + side * c;
     return (
       Math.abs(dx) < halfX + halfLength * cos + halfWidth * sin &&
       Math.abs(dz) < halfZ + halfLength * sin + halfWidth * cos &&
@@ -38,6 +35,16 @@ function touchesEdge(gate, low, high, x, z, yaw) {
 }
 
 export function obstructed(g, x, z, yaw = g.player.yaw) {
+  const { dock, edge } = g.level;
+  if (dock && x > -edge - 6 && x < 0) {
+    // An angled corner can overhang the water before the nose gets there.
+    // Only a waiting vehicle raft can extend the grass past the shoreline.
+    if (!canBoard(g, z, yaw) && touchesBox(0, 0, edge - 1e-8, 20, x, z, yaw)) return true;
+    if (touchesBox(dock.sign[0], dock.sign[1] + 0.19, 0.85, 0.35, x, z, yaw)) return true;
+    if (touchesBox(...dock.post, 0.25, 0.25, x, z, yaw)) return true;
+    for (const [cx, cz, size] of dock.trees)
+      if (touchesBox(cx, cz, 0.46 * size, 0.4 * size, x, z, yaw)) return true;
+  }
   for (const [i, gate] of g.level.gates.entries()) {
     const gap = Math.abs(x - gate.x);
     if (gap > stopDistance || g.gates[i].open >= 1) continue;
@@ -45,7 +52,8 @@ export function obstructed(g, x, z, yaw = g.player.yaw) {
     // Keep the original stopping room facing a gate. On its open side a
     // circular clearance would block a lane wider than the vehicle.
     if (gate.kind === 'hedge' || (hasDetour(gate) && z < left)) {
-      if (touchesEdge(gate, left, right, x, z, yaw)) return true;
+      const halfX = gate.kind === 'hay' ? 0.72 : gate.kind === 'hedge' ? 0.83 : 1.6;
+      if (touchesBox(gate.x, (left + right) / 2, halfX, (right - left) / 2, x, z, yaw)) return true;
       continue;
     }
     const dz = Math.max(0, left - z, z - right);

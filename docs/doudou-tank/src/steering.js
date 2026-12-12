@@ -1,5 +1,5 @@
 import { obstructed, stopDistance } from './trail.js';
-import { limits, contact } from './crossings.js';
+import { limits, contact, onFerryBank, canBoard } from './crossings.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b));
 const move = (n, target, delta) => n + clamp(target - n, -delta, delta);
@@ -50,7 +50,13 @@ export function steer(g, x, z, dt, relative) {
     throttle = x;
     if (Math.abs(angle(target - before)) > 0.72) throttle = 0;
   };
-  if (!g.onBridge) {
+  // The ferry checkpoint is on open grass. Keep the player's bearing here,
+  // even after saving. Engage the deck rails only as the nose goes aboard.
+  const ferryBank = onFerryBank(g);
+  const free = !g.onBridge || ferryBank;
+  if (ferryBank) {
+    if (!canBoard(g, p.z, before) || !canBoard(g, p.z, target)) maxX = -l.edge - 2.52;
+  } else if (!g.onBridge) {
     // The final few metres funnel into the ramp. Let the player turn around,
     // or drive back into the meadow at any time before committing to a crossing.
     if (!relative || z || x <= 0 || p.x < last) p.guiding = false;
@@ -96,7 +102,7 @@ export function steer(g, x, z, dt, relative) {
   }
   // On a shallow approach to the lawn edge, follow the verge instead of
   // stalling on a tiny sideways component. Turning always takes priority.
-  if (!g.onBridge && throttle && !(relative && z)) {
+  if (free && throttle && !(relative && z)) {
     const sideSpeed = -Math.sin(target) * throttle;
     if ((p.z <= minZ + 0.01 && sideSpeed < 0) || (p.z >= maxZ - 0.01 && sideSpeed > 0)) {
       const parallel = Math.round(target / Math.PI) * Math.PI;
@@ -107,7 +113,8 @@ export function steer(g, x, z, dt, relative) {
   // A corner can hit the flowers during a pivot even with zero travel.
   // If the stick cannot turn, still accept motion along the current tracks
   // so pulling away from a hedge can back out of an angled stop.
-  if (turn && !g.onBridge && obstructed(g, p.x, p.z, before + turn)) {
+  if (turn && free && obstructed(g, p.x, p.z, before + turn)) {
+    const clearanceYaw = ferryBank ? before + turn : before;
     turn = 0;
     p.straightening = null;
     const c = Math.cos(before), s = Math.sin(before);
@@ -116,7 +123,7 @@ export function steer(g, x, z, dt, relative) {
     // When the nose or tail is flush against the hedge, a pivot needs a
     // little room. Ease away along the tracks only while actively turning.
     if (pivot) {
-      const blocked = (distance) => obstructed(g, p.x + c * distance, p.z - s * distance);
+      const blocked = (distance) => obstructed(g, p.x + c * distance, p.z - s * distance, clearanceYaw);
       if (blocked(0.1)) throttle = -0.35;
       else if (blocked(-0.1)) throttle = 0.35;
     }
@@ -132,7 +139,7 @@ export function steer(g, x, z, dt, relative) {
   if (Math.abs(dx) > 1e-10) factor = Math.min(factor, ((dx > 0 ? maxX : minX) - p.x) / dx);
   if (Math.abs(dz) > 1e-10) factor = Math.min(factor, ((dz > 0 ? maxZ : minZ) - p.z) / dz);
   factor = clamp(factor, 0, 1);
-  if (!g.onBridge && obstructed(g, p.x + dx * factor, p.z + dz * factor)) factor = 0;
+  if (free && obstructed(g, p.x + dx * factor, p.z + dz * factor)) factor = 0;
   p.x += dx * factor;
   p.z += dz * factor;
   p.distance += speed * dt * factor;
