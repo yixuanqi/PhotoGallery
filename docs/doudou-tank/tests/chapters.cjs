@@ -1,0 +1,50 @@
+const {run}=require('./browser.cjs');
+const assert=require('node:assert/strict');
+run(async({browser,url,evidence})=>{
+  const page=await browser.newPage({viewport:{width:1366,height:768}});
+  const errors=[];
+  page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
+  page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.text().slice(0,350))});
+  const read=()=>page.evaluate(()=>readGame());
+  const wait=fn=>page.waitForFunction(fn,null,{timeout:9500});
+  const hold=async(key,cond)=>{
+    await page.keyboard.down(key);
+    await wait(cond);
+    await page.keyboard.up(key);
+  };
+  async function snap(name) {
+    const g=await read();
+    console.log(name,g.level.id,g.time.toFixed(2),g.player.x,g.player.z,g.ducks.map(d=>d.x),g.stats.calls);
+    await page.screenshot({path:evidence+'/'+name+'.jpg',quality:94});
+  }
+  await page.goto(url+'?inspect');
+  await wait(()=>window.readGame && readGame().time>.3);
+  await snap('garden-start');
+  await hold('d',()=>readGame().player.x>-5.2);
+  await snap('garden-grass');
+  await hold('d',()=>readGame().player.x>-.6);
+  await wait(()=>readGame().ducks[1].x>-.8);
+  await snap('garden-board');
+  await wait(()=>readGame().won);
+  await page.keyboard.press('Enter');
+  await hold('d',()=>readGame().player.x>-5.1);
+  await wait(()=>readGame().checkpoint===1);
+  await snap('rest');
+  await hold('d',()=>readGame().player.x>4.2);
+  await wait(()=>readGame().won);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  await snap('creek-start');
+  await hold('w',()=>readGame().player.z<-3.37);
+  await hold('d',()=>readGame().player.x<-3 && readGame().player.x>-5);
+  await snap('creek-ramp');
+  await hold('d',()=>readGame().player.x>0);
+  await page.waitForTimeout(700);
+  await snap('creek-ditch');
+  await hold('s',()=>readGame().player.z>-.05);
+  await wait(()=>readGame().ducks[1].x>-.53);
+  await snap('creek-deck');
+  await wait(()=>readGame().after>2.2);
+  await snap('creek-home');
+  assert.deepEqual(errors,[]);
+});

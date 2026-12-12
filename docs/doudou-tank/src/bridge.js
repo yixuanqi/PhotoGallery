@@ -1,6 +1,6 @@
 import { add, group, mat as M, batch } from './kit.js';
 
-function planks(parent,x,y,z,length,width,count) {
+export function planks(parent,x,y,z,length,width,count) {
   const deck=group(parent,x,y,z);
   const step=length/count;
   for(let i=0;i<count;i++) {
@@ -20,6 +20,7 @@ function planks(parent,x,y,z,length,width,count) {
 }
 export function bridge(scene,l) {
   const {edge:e,base:b,lane:z,island:r,height:h}=l;
+  if(l.id===1)return springBoard(scene,l);
   const pivot=group(scene,0,h,0);
   const rear=planks(pivot,0,0,b,e*2,4.68,22);
   const fixed=group(scene);
@@ -56,5 +57,28 @@ export function bridge(scene,l) {
       apron.rotation.z=-s*Math.atan(tip/3.5);
       apron.scale.x=1/Math.cos(apron.rotation.z);
     }
+  };
+}
+function springBoard(scene,l) {
+  const chassis=planks(scene,0,0,l.base,l.edge*2,4.7,14);
+  const path=planks(scene,0,0,l.lane,l.edge*2,2.14,14);
+  const frame=group(scene);
+  const coils=[];
+  for(const x of [-3.32,3.32]) {
+    add(frame,'box',M.brown,x,-1.61,.1,.8,1.62,6);
+    add(frame,'box',M.woodWarm,x,-.89,.1,.97,.22,6.1);
+    add(frame,'post',M.brown,x,-.68,2.46,.18,.92,.18);
+    const coil=group(scene,x,-.83,2.5);
+    for(let i=0;i<6;i++)add(coil,'post',M.accentYellow,0,.085+i*.162,0,.21,.07,.21);
+    coils.push(batch(coil));
+  }
+  batch(frame);
+  return g=>{
+    const lift=(1-g.tilt)*l.height;
+    chassis.position.y=(1-g.tilt)*.16;
+    path.position.y=lift/2;
+    path.rotation.z=Math.atan(lift/(l.edge*2));
+    path.scale.x=1/Math.cos(path.rotation.z);
+    coils.forEach((o,i)=>o.scale.y=.5+lift*(i?.93:.07));
   };
 }

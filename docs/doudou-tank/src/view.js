@@ -1,5 +1,7 @@
 import { createTank } from './tank.js';
 import { createDuck } from './ducks.js';
+import { garden } from './garden.js';
+import { creek } from './creek.js';
 import { meadow } from './meadow.js';
 import { bridge } from './bridge.js';
 import { makeCamera } from './camera.js';
@@ -23,7 +25,15 @@ export function createView(canvas) {
   scene.add(sun,sun.target);
   const tank=createTank(),ducks=[0,1,2].map(createDuck);
   scene.add(tank.root,...ducks.map(d=>d.root));
-  let last, animate, mechanism, reset=true;
+  const worlds=new Map();
+  let current,reset=true;
+  function build(level) {
+    const root=new THREE.Group();
+    const animate=meadow(root,level);
+    const mechanism=level.id===3?creek(root,level):bridge(root,level);
+    const grass=level.id===1?garden(root,level):null;
+    return {root,animate,mechanism,grass,level};
+  }
   function resize() {
     const w=innerWidth,h=innerHeight;
     camera.aspect=w/h;
@@ -35,14 +45,16 @@ export function createView(canvas) {
   resize();
   window.addEventListener('resize',resize);
   function render(g,dt) {
-    if(last!==g.level) {
-      last=g.level;
-      animate=meadow(scene,last);
-      mechanism=bridge(scene,last);
+    if(current?.level!==g.level) {
+      if(current)scene.remove(current.root);
+      if(!worlds.has(g.level))worlds.set(g.level,build(g.level));
+      current=worlds.get(g.level);
+      scene.add(current.root);
       reset=true;
     }
-    animate(g.time);
-    mechanism(g);
+    current.animate(g.time);
+    current.mechanism(g,dt);
+    current.grass?.(g,dt);
     tank.update(g.player,g.time,dt);
     ducks.forEach((d,i)=>d.update(g.ducks[i],g.time,dt));
     frame(g,dt,reset);

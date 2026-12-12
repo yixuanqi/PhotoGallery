@@ -46,7 +46,7 @@ export function meadow(scene,l) {
   const rnd=seed(310+l.id);
   const world=group(scene);
   const far=group(scene);
-  const e=l.edge;
+  const e=l.edge,ditch=l.id===3;
   // Layered hills, airy gaps and distant clusters behind the waterway.
   add(far,'box',M.meadowGrass,0,-1.72,-25,78,2.6,26);
   for(let i=0;i<16;i++) {
@@ -65,16 +65,25 @@ export function meadow(scene,l) {
   }
   batch(clouds);
   clouds.traverse(o=>o.castShadow=false);
-  const blades=windmill(scene,e+3.3,1.12,-9.3);
+  const blades=windmill(scene,ditch?-10:e+3.3,1.12,-9.3);
   const water=group(scene);
   add(world,'box',M.river,0,-2.45,0,90,.6,58).castShadow=false;
   for(const side of [-1,1]) {
     const cx=side*(e+10);
+    if(ditch && side<0) {
+      // Leave the vehicle ramp open behind the duck path.
+      for(const [x,z,w,d] of [[-15.06,-4.7,14.84,21.2],[-5.06,-10.7,5.16,9.2],[-5.06,2.53,5.16,6.74]]) {
+        add(world,'box',M.earthCliff,x,-1.6,z,w,2.9,d);
+        add(world,'box',M.meadowGrass,x,-.14,z,w,.28,d);
+      }
+    } else {
     add(world,'box',M.earthCliff,cx,-1.55,-4.7,20,2.9,21);
     add(world,'box',M.meadowGrass,cx,-.23,-4.7,20,.41,21.2);
     add(world,'box',M.meadowGrass,cx+side*1.8,-.08,-4.7,16.4,.16,21.2);
     add(world,'box',M.meadowGrass,side*(e+1.8),-.08,3.55,3.6,.16,4.7);
     add(world,'box',M.meadowGrass,side*(e+1.8),-.08,-9.8,3.6,.16,11);
+    if(l.id!==2)add(world,'box',M.meadowGrass,side*(e+1.8),-.08,-1.55,3.6,.16,5.5);
+    }
     for(let i=0;i<25;i++){
       const x=side*(e+.3+rnd()*14),z=5.78+rnd()*.38;
       add(world,'oval',i%2?M.meadowGrass:M.treeFoliage2,x,-.42,z,.95+rnd()*.73,.48,.83);
@@ -82,18 +91,18 @@ export function meadow(scene,l) {
     for(let i=0;i<36;i++) {
       const z=-14+rnd()*20;
       const x=side*(e+.13);
-      if(z<-4.65 || z>3.3)add(world,'oval',M.treeFoliage2,x,-.16,z,.45,.36,.78);
+      if(z<(ditch?-6.6:-4.65) || z>3.3)add(world,'oval',M.treeFoliage2,x,-.16,z,.45,.36,.78);
       add(world,'oval',i%2?M.stone:M.stairMoss,x-side*.48,-2.22,z,.45+rnd()*.36,.38+rnd()*.45,.58);
     }
     for(let j=0;j<14;j++){
       const x=side*(e+1+rnd()*17);
-      const z=-5.7-rnd()*7.6;
+      const z=(ditch?-7.3:-5.7)-rnd()*7.6;
       if(side>0 && x<e+6)continue;
       tree(world,x,0,z,.7+rnd()*1.3,[M.treeFoliage1,M.treeFoliage2,M.treeFoliageSakura,M.pine][j%4]);
     }
     for(let i=0;i<65;i++){
       const x=side*(e+.37+rnd()*12);
-      const z=i%2?-4.7-rnd()*2.4:3.76+rnd()*2.1;
+      const z=i%2?(ditch?-6.6:-4.7)-rnd()*2.4:3.76+rnd()*2.1;
       flowers(world,x,z,[M.bright,M.accentYellow,M.blush,M.hullCream][i%4],.56+rnd()*.82);
       add(world,'bud',i%2?M.leaf:M.lime,x+.22,.1,z,.1,.24,.11,.44);
       if(i%6===0)add(world,'oval',M.treeFoliage1,x+.38,.16,z+.31,.48,.35,.42);
@@ -101,16 +110,17 @@ export function meadow(scene,l) {
     for(let i=0;i<46;i++){
       const x=side*(e+.33+rnd()*11);
       const z=-3.8+rnd()*7;
-      if(x*side>e+3.7 || z>1.4)add(world,'bud',i%2?M.lime:M.treeFoliage2,x,0,z,.07+rnd()*.22,.018,.06);
+      if(ditch?z>.5:(x*side>e+3.7 || z>1.4))add(world,'bud',i%2?M.lime:M.treeFoliage2,x,0,z,.07+rnd()*.22,.018,.06);
     }
     for(let i=0;i<18;i++) {
       const x=side*(e+.37+rnd()*9);
       add(world,'oval',M.sand,x,-.022,l.lane+(rnd()-.5)*1.12,.18+rnd()*.26,.043,.12+rnd()*.14);
     }
-    fence(world,side<0?-e-10:e+.78,-4.86,6);
+    fence(world,side<0?-e-10:e+.78,ditch?-6.5:-4.86,6);
   }
-  sign(world,-e-1.5,-4.55);
+  sign(world,ditch?-8.1:-e-1.5,ditch?-6.27:-4.55);
   // A wind-tossed string of little cloth triangles.
+  if(l.id===2){
   for(let j=0;j<2;j++) {
     const xa=j===0?-e-.65:e+.65;
     add(world,'post',M.woodWarm,xa,2.55,-6.25,.07,5.1,.07);
@@ -124,6 +134,7 @@ export function meadow(scene,l) {
     add(world,'box',M.brown,x,y,-6.25,step*1.08,.037,.037,a);
     add(world,'cone',[M.accentCoral,M.accentYellow,M.hullCream,M.teal][i%4],
       x,y-.29,-6.25,Math.min(.32,step*.46),.58,.052,Math.PI+a*.7);
+  }
   }
   for(let i=0;i<95;i++) {
     const x=(rnd()-.5)*38,z=-14+rnd()*29;

@@ -3,10 +3,11 @@ import { dt } from './physics.js';
 import { createView } from './view.js';
 
 const view=createView(document.getElementById('world'));
-let g=createGame(2);
+let g=createGame(1);
 let last=performance.now(),acc=0;
 const keys=new Set();
 window.addEventListener('keydown',e=>{
+  if(e.code==='Enter' && g.won)g=createGame(g.level.id%3+1);
   keys.add(e.code);
   if(e.code==='Space')whistle(g);
   if(e.code==='KeyR')recover(g);

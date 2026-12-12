@@ -17,6 +17,7 @@ function walk(d,x,speed) {
 }
 export function follow(g) {
   const {level:l,player:p,ducks:flock}=g;
+  if(l.id!==2)return singleSpan(g);
   const near=deck(g,-l.edge,true)<.09;
   const far=deck(g,l.edge,true)<.09;
   for(const [i,d] of flock.entries()) {
@@ -61,6 +62,7 @@ export function follow(g) {
     if(d.stage>=4)target=home;
     if(prev)target=Math.min(target,prev.x-1.1);
     walk(d,target,pace);
+    if(prev)d.x=Math.min(d.x,prev.x-1.1);
     d.y=deck(g,d.x,true);
     d.z=l.lane+Math.sin(g.time*2+i*2)*.08;
     if(d.stage===4 && d.x>=home-.01) {
@@ -71,4 +73,37 @@ export function follow(g) {
   }
   if(!g.checkpoint && flock.every(d=>d.stage>=2))g.checkpoint=1;
   if(flock.every(d=>d.stage===5))g.won=true;
+}
+
+function singleSpan(g) {
+  const {ducks,player:p,level:l}=g;
+  const back=l.id===3;
+  const pass=back?g.crossing:deck(g,l.edge,true)<.09;
+  for(const [i,d] of ducks.entries()) {
+    const gap=i*1.14;
+    const stop=-l.edge-.66-gap;
+    const home=l.edge+3.3-gap;
+    const prev=ducks[i-1];
+    d.call=Math.max(0,d.call-dt);
+    d.cheer=Math.max(0,d.cheer-dt);
+    const gathered=d.call>0 || g.checkpoint || g.tilt>.12 || ducks[0].stage>0;
+    const onBank=gathered?stop:clamp(p.x-.8-gap,l.start-1.15-gap,stop);
+    if(pass && !d.stage) d.stage=1;
+    let target=d.stage===0?onBank:pass || d.stage>=4?home:stop;
+    if(prev)target=Math.min(target,prev.x-1.1);
+    const pace=back && g.crossing?1.54-i*.035:(d.call>0?3.8:2.68)-i*.06;
+    const old=d.x;
+    walk(d,target,pace);
+    if(prev)d.x=Math.min(d.x,prev.x-1.1);
+    d.y=deck(g,d.x,true);
+    d.z=l.lane+Math.sin(g.time*2+i*2)*.055;
+    if(d.stage===1 && d.x>l.edge)d.stage=4;
+    if(back && old<-1.9 && d.x>=-1.9)g.sound('step',i);
+    if(d.stage===4 && d.x>=home-.01) {
+      d.stage=5;
+      d.cheer=1;
+      g.sound('safe',i);
+    }
+  }
+  g.won=ducks.every(d=>d.stage===5);
 }
