@@ -128,7 +128,8 @@ export function meadow(scene, l) {
   clouds.traverse((o) => (o.castShadow = false));
   const blades = windmill(scene, ditch ? -10 : e + 3.3, 1.12, -9.3);
   const water = group(scene);
-  add(world, 'box', M.river, 0, -2.45, 0, 90, 0.6, 58).castShadow = false;
+  // A portrait camera pulls back to include ducks waiting across the river.
+  add(world, 'box', M.river, 0, -2.45, 24, 90, 0.6, 106).castShadow = false;
   for (const side of [-1, 1]) {
     const cx = side * (e + 10);
     if (ditch && side < 0) {

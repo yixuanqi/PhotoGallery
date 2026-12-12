@@ -4,7 +4,12 @@ export const levels = {
     id: 1,
     title: '等一下，桥又抬起来了',
     origin: -84,
-    gates: [gate('hay', -75), gate('hedge', -57, 0), gate('mill', -42, -5.35), gate('call', -26)],
+    gates: [
+      { ...gate('hay', -75), picnic: true },
+      gate('hedge', -57, 0),
+      gate('mill', -42, -5.35),
+      gate('call', -26),
+    ],
     start: -10.8,
     edge: 3.9,
     end: 9.5,

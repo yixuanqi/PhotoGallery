@@ -7,7 +7,9 @@
     "test": "node --test tests/*.test.mjs",
     "browser": "node tests/play.cjs",
     "contacts": "node tests/contacts.cjs",
-    "check": "npm test && npm run contacts && node tests/steering.cjs && node tests/explore.cjs && node tests/rolling.cjs && npm run browser",
+    "interactions": "node tests/steering.cjs && node tests/explore.cjs && node tests/rolling.cjs && node tests/replay.cjs && node tests/picnic.cjs && node tests/touch.cjs",
+    "check": "npm test && npm run contacts && npm run interactions && npm run browser",
+    "candidate": "npm run check && node tests/platform.cjs && npm run cadence && npm run soak",
     "smoke": "node tests/smoke.cjs",
     "soak": "node tests/soak.cjs",
     "cadence": "node tests/cadence.cjs"

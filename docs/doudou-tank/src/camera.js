@@ -17,9 +17,14 @@ export function makeCamera() {
     // whole map. Reframe immediately instead of flying through the scenery.
     if (Math.abs(p.x - x) > 18) snap = true;
     const left = Math.min(g.ducks[2].x - 0.86, p.x - 3.05);
-    const right = Math.max(g.ducks[0].x + 0.9, p.x + 3.2);
+    // Keep a waiting group in view near the bridge. On a long detour frame
+    // the car and nearby ducks instead of zooming out across the whole level.
+    const separation = g.ducks[0].x - p.x;
+    const distant = clamp((separation - 27) / 12);
+    const right = p.x + Math.max((separation + 0.9) * (1 - distant), 3.2);
     const span = right - left;
     const road = title ? 0 : clamp((g.level.start - p.x) / 7);
+    const split = g.ducks[0].stage ? road * (1 - distant) * clamp((separation - 6) / 7) : 0;
     const ditch = g.level.id === 3;
     const roam = road * clamp((-p.z - 3) / 8.5);
     const wide = clamp((aspect - 0.8) / 1.1);
@@ -29,7 +34,8 @@ export function makeCamera() {
     const approachExit = g.level.id === 1 && !title ? clamp((p.x + 0.8) / 3.4) : 0;
     const minWidth = title ? 15.8 : close ? 12.5 : ditch ? 18 : g.level.id === 1 ? 19.1 : 22.1;
     const lead = portrait ? 0.18 + road * 0.92 : (ditch ? 0.72 : 1.18) + road * 1.43;
-    const aim = clamp((right + left) / 2 + lead - road * clamp(-p.vx / 3) * 3.1, g.level.origin - 5, 13);
+    const offset = (lead - road * clamp(-p.vx / 3) * 3.1) * (1 - split);
+    const aim = clamp((right + left) / 2 + offset, g.level.origin - 5, 13);
     const k = snap ? 1 : 1 - Math.exp(-dt * (close ? 2.4 : 4.8));
     x += ((title ? -10.7 : close ? 0.35 : g.won && ditch ? 2.21 : aim) - x) * k;
     y +=
@@ -41,11 +47,11 @@ export function makeCamera() {
         ? 10.9
         : 11.4 + road * 4.2
       : (minWidth + (21.4 - minWidth) * road + 6.5 * extra) * Math.max(1, aspect / 2);
-    width += (Math.max(target, span + (portrait ? 2.12 : 3.3)) - width) * k;
-    angle +=
-      ((title ? 0.34 : close ? 0.08 : (ditch ? -0.14 : 0.18) * (1 - road) - 0.24 * road - 0.12 * roam) -
-        angle) *
-      k;
+    const rug = g.gates[0]?.picnic;
+    const picnic = rug?.started != null && !rug.done && !portrait ? 1.8 : 0;
+    width += (Math.max(target + picnic, span + (portrait ? 2.12 : 3.3) + 5 * split) - width) * k;
+    const heading = (ditch ? -0.14 : 0.18) * (1 - road) - 0.24 * road - 0.12 * roam;
+    angle += ((title ? 0.34 : close ? 0.08 : heading * (1 - split)) - angle) * k;
     elevation +=
       ((title
         ? portrait

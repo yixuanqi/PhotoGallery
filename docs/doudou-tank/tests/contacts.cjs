@@ -49,14 +49,16 @@ run(async ({ browser, url, evidence }) => {
     }
     throw Error('Route timed out at ' + JSON.stringify((await read()).player));
   };
-  await require('./route.cjs')({
+  const drive = require('./keyboard.cjs')(page, read, wait);
+  const road = () => require('./route.cjs')({
     read,
     wait,
-    drive: require('./keyboard.cjs')(page, read, wait),
+    drive,
     stop: () => wait(() => readGame().player.speed === 0),
     bubble: () => page.keyboard.press('f'),
     whistle: () => page.keyboard.press('Space'),
   });
+  await road();
   for (const ticks of [424, 460]) {
     await page.keyboard.press('r');
     await hold('d', 90);
@@ -75,6 +77,61 @@ run(async ({ browser, url, evidence }) => {
     'Keyboard',
     shots.map(({ ticks, player: p, tilt }) => [ticks, p.x, p.z, tilt])
   );
+  const retreats = await page.evaluate(async () => (await import('./tests/retreat.mjs')).retreats);
+  const split = [];
+  for (const { level, keys, returnTicks } of retreats) {
+    if (level === 2) {
+      await page.keyboard.press('Enter');
+      await road();
+    }
+    await page.keyboard.press('r');
+    for (const [key, ticks] of keys) {
+      if (key) await hold(key, ticks);
+      else await advance(ticks);
+    }
+    const g = await read();
+    const waiting = level === 1 ? 1 : 2;
+    const refuge = g.ducks.slice(0, waiting).map(d => d.x);
+    const views = [];
+    for (const [width, height] of [[1366, 768], [390, 844], [844, 390]]) {
+      if (width !== 1366) {
+        await page.setViewportSize({ width, height });
+        await page.waitForFunction(w => document.querySelector('#world').clientWidth === w, width);
+        await advance(1);
+      }
+      const { subjects } = (await read()).stats;
+      const suffix = width === 1366 ? '' : '-' + width;
+      await page.screenshot({ path: evidence + '/retreat-' + level + suffix + '.jpg', quality: 94 });
+      assert.ok(subjects.every(([x, y]) =>
+        x > width * 0.035 && x < width * 0.965 && y > 10 && y < height - 10
+      ), JSON.stringify({ level, width, subjects }));
+      views.push({ width, height, subjects });
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.waitForFunction(() => document.querySelector('#world').clientWidth === 1366);
+    assert.equal(g.level.id, level);
+    assert.ok(!g.onBridge && !g.won);
+    assert.ok(g.ducks.slice(waiting).every(d => d.x < g.level.start && d.stage === 0 && d.y === 0));
+    assert.ok(g.ducks.slice(0, waiting).every(d => level === 1
+      ? d.stage === 5 && d.x > g.level.edge
+      : d.stage === 2 && Math.abs(d.x) < g.level.island && d.y === g.level.height));
+    await hold('w', returnTicks);
+    await advance(1440);
+    const restored = await read();
+    await page.screenshot({ path: evidence + '/reentry-' + level + '.jpg', quality: 94 });
+    assert.ok(restored.onBridge && !restored.won && Math.abs(restored.tilt) < 0.001);
+    assert.deepEqual(restored.ducks.slice(0, waiting).map(d => d.x), refuge);
+    assert.ok(restored.ducks.slice(waiting).every(d => d.x < -g.level.edge));
+    split.push({ level, keys, returnTicks, views, retreat: g.ducks, reentry: restored.ducks });
+    if (level === 1) await drive('forward', () => readGame().player.x > -0.54);
+    else {
+      await drive('forward', () => readGame().player.x > -5.1);
+      await wait(() => readGame().checkpoint === 1);
+      await drive('forward', () => readGame().player.x > 4);
+    }
+    await wait(() => readGame().mode === 'finished');
+    assert.ok((await read()).ducks.every(d => d.stage === 5 && d.x > g.level.edge));
+  }
   const report = await page.evaluate(async () => (await import('./tests/contacts.mjs')).audit());
   fs.writeFileSync(
     evidence + '/contacts.json',
@@ -82,6 +139,7 @@ run(async ({ browser, url, evidence }) => {
       {
         browser: browser.version(),
         shots,
+        split,
         ...report,
         errors,
       },
@@ -93,8 +151,9 @@ run(async ({ browser, url, evidence }) => {
     report.runs.map((r) => ({
       id: r.id,
       ticks: r.ticks,
-      depth: r.depth,
-      worstBlocked: r.blocked,
+      depth: r.depth ?? '-',
+      worstBlocked: r.blocked ?? '-',
+      footGap: r.maxFootGap?.toFixed(6) ?? '-',
       failedTicks: r.failedTicks,
     }))
   );

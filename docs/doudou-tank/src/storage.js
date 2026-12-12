@@ -35,3 +35,35 @@ export function writeSave(save) {
     return false;
   }
 }
+
+// A selected chapter uses the live game's checkpoints for R and retry.
+// Only a main journey may replace the persistent checkpoint (or its memory fallback).
+export function createJourney() {
+  return {
+    save: readSave(),
+    replay: false,
+    storageOK: true,
+    select(id) {
+      if (!levels[id] || !this.save || id > this.save.unlocked) return false;
+      // After the ending there is no unfinished journey to protect.
+      this.replay = !this.save.finished;
+      return true;
+    },
+    leaveReplay() {
+      this.replay = false;
+    },
+    remember(g) {
+      if (this.replay) return;
+      const level = g.won ? Math.min(3, g.level.id + 1) : g.level.id;
+      this.save = {
+        level,
+        unlocked: Math.max(this.save?.unlocked || 1, level),
+        checkpoint: g.won ? 0 : g.checkpoint,
+        progress: g.won ? 0 : g.progress,
+        skipped: g.won ? [] : [...g.skipped],
+        finished: g.won && g.level.id === 3,
+      };
+      this.storageOK = writeSave(this.save);
+    },
+  };
+}

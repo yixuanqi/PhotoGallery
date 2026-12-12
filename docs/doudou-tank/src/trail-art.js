@@ -1,6 +1,6 @@
 import { add, batch, color, group, mat as M } from './kit.js';
 import { flowers } from './meadow.js';
-import { hasDetour } from './trail.js';
+import { answerOrder, hasDetour, picnicSeat } from './trail.js';
 import { seed } from './paint.js';
 import { windmill } from './windmill.js';
 
@@ -223,7 +223,7 @@ function bank(scene, level, start) {
   add(scene, 'box', M.earthCliff, end + tail / 2, -1.6, -18.7, tail, 2.9, 7);
   add(scene, 'box', M.meadowGrass, end + tail / 2, -0.14, -18.8, tail, 0.28, 7);
   const horizon = start - 35;
-  add(scene, 'box', M.river, (horizon - 45) / 2, -2.45, 0, -45 - horizon, 0.6, 58).castShadow = false;
+  add(scene, 'box', M.river, (horizon - 45) / 2, -2.45, 24, -45 - horizon, 0.6, 106).castShadow = false;
   add(scene, 'box', M.meadowGrass, (horizon - 39) / 2, -1.72, -25, -39 - horizon, 2.6, 26).castShadow =
     false;
   return lip;
@@ -236,10 +236,12 @@ function verge(node, level, w, rnd) {
     const x = i - w / 2;
     add(node, 'oval', M.treeFoliage2, x, -0.39, 5.79 + rnd() * 0.24, 1.04, 0.48, 0.76);
     add(node, 'oval', M.stairMoss, x, -2.21, 5.82 + rnd() * 0.46, 0.51, 0.61, 0.57);
-    const z = level.lane + Math.sin(i * 2.2) * 0.22;
-    add(node, 'bud', M.sand, x, -0.003, z, 0.164, 0.012, 0.116);
-    for (const s of [-1, 1])
-      add(node, 'bud', M.sand, x + 0.14, -0.002, z + s * 0.099, 0.065, 0.01, 0.054);
+    if (!level.gates[0].picnic || Math.abs(node.parent.position.x + x - level.gates[0].x) > 2.4) {
+      const z = level.lane + Math.sin(i * 2.2) * 0.22;
+      add(node, 'bud', M.sand, x, -0.003, z, 0.164, 0.012, 0.116);
+      for (const s of [-1, 1])
+        add(node, 'bud', M.sand, x + 0.14, -0.002, z + s * 0.099, 0.065, 0.01, 0.054);
+    }
     for (let j = 0; j < 8; j++)
       add(
         node,
@@ -309,11 +311,82 @@ function butterfly(root, pigment) {
   };
 }
 
+// A picnic on the near bank. Mark the far route with the same daisies as
+// White Blossom's hair clip. All driveable markings lie flat on the lawn.
+function daisy(parent, x, z, r, petal) {
+  for (let j = 0; j < 6; j++) {
+    const a = (Math.PI * j) / 3;
+    add(parent, 'bud', petal, x + r * Math.cos(a), 0.016, z - r * Math.sin(a),
+      r * 0.94, 0.012, r * 0.58, 0, 0, a);
+  }
+  add(parent, 'bud', M.ochre, x, 0.024, z, r * 0.72, 0.021, r * 0.72);
+}
+
+function flowerPicnic(root, lane) {
+  const cloth = group(root, 0, 0, lane);
+  // A woven edge and fringe. The checks are level with the grass underfoot.
+  add(cloth, 'box', M.berry, 0, 0, 0.16, 4.58, 0.012, 2.36);
+  for (let i = -5; i <= 5; i++) {
+    for (let j = -2; j <= 2; j++) {
+      const tint = i % 2 && j % 2 ? M.berry : (i + j) % 2 ? M.blush : M.bright;
+      add(cloth, 'box', tint, i * 0.4, 0.008, 0.44 * j + 0.16, 0.4, 0.004, 0.44);
+    }
+    for (const s of [-1, 1])
+      add(cloth, 'box', M.bright, s * 2.34, 0.004, 0.16 + i * 0.21, 0.18, 0.01, 0.068);
+  }
+  for (const s of [-1, 1]) {
+    daisy(cloth, s * 6.59, -lane - 5.54, 0.23, M.bright);
+    daisy(cloth, s * 6.94, -lane - 4.68, 0.12, M.bright);
+    daisy(cloth, s * 5.89, -lane - 9.48, 0.16, M.bright);
+    daisy(cloth, s * 3.72, -lane - 11.72, 0.18, M.bright);
+  }
+  finish(cloth).traverse((o) => (o.castShadow = false));
+  const basket = group(root, 2.82, 0, lane + 1.53);
+  add(basket, 'box', M.boards, 0, 0.19, 0, 0.94, 0.37, 0.63);
+  add(basket, 'box', M.brown, 0, 0.37, 0, 1.02, 0.09, 0.71);
+  add(basket, handle, M.woodWarm, 0, 0.37, 0, 1, 1.21, 1);
+  for (let i = -1; i <= 1; i++) apple(basket, i * 0.29, 0.51, 0.1, 0.16);
+  finish(basket);
+  const flowers = answerOrder.map((i) => {
+    const flower = group(root, picnicSeat(i), 0.02, lane + 0.81);
+    daisy(flower, 0, 0, 0.23, [M.berry, M.bright, M.teal][i]);
+    return finish(flower);
+  });
+  const guide = group(root);
+  const flutter = butterfly(guide, M.teal);
+  return (g) => {
+    const { started, gathered, replies, done } = g.gates[0].picnic;
+    flowers.forEach((flower, i) => {
+      flower.visible = i < replies;
+      if (!flower.visible) return;
+      const t = Math.min(1, (g.time - gathered - i * 0.32) / 0.44);
+      flower.scale.setScalar(1 - (1 - t) ** 3 + 0.26 * Math.sin(t * Math.PI));
+      flower.rotation.y = 0.88 * Math.sin(Math.PI * t);
+    });
+    guide.visible = !done && (g.ducks[1].lookFlowers || started != null);
+    if (!guide.visible) return;
+    const t = g.time;
+    const u = started == null ? 0 : Math.min(1, (t - started) / 1.08);
+    const rise = Math.sin(Math.PI * u);
+    const x = -6.35 + Math.sin(t * 2.1) * 0.53;
+    const z = -8.2 + Math.cos(t * 1.8) * 1.26;
+    const clear = Math.max(0, Math.min(1, 5.5 - Math.hypot(g.player.x - root.position.x - x, g.player.z - z)));
+    const exit = gathered == null ? 0 : Math.max(0, g.time - gathered - 1.06) / 0.44;
+    guide.position.set(
+      x * (1 - u) + (2.14 + Math.sin(4 * t) * 0.53) * u,
+      1.99 + 0.16 * Math.sin(t * 4.2) + (1 - u) * clear * 2.2 + 3 * rise + exit * 2.1,
+      z * (1 - u) + (lane + 0.51) * u
+    );
+    guide.scale.setScalar(1.47 * (1 - exit));
+    flutter(t, 0, 0, 0);
+  };
+}
+
 // Worn patches and warm pebbles follow the arc around the outer end of
 // the fence. These sit flush with the grass, like the ducks' footprints.
 const clover = color(0x8ec962);
 const dust = color(0xe7ce8b);
-function sidePath(scene, gate, rnd) {
+function sidePath(scene, gate, rnd, lane) {
   const root = group(scene, gate.x);
   root.name = 'butterfly-path';
   const marks = group(root);
@@ -332,6 +405,7 @@ function sidePath(scene, gate, rnd) {
     if (i % 3 === 0) add(marks, 'bud', dust, px + 0.38, 0.008, pz - 0.23, 0.1, 0.011, 0.09);
   }
   finish(marks).traverse((o) => (o.castShadow = false));
+  const visit = gate.picnic && flowerPicnic(root, lane);
 
   // Flutter up from the flower bed on approach, then settle there again.
   // Leaving and coming back can start a new flight. A stationary toy cannot.
@@ -351,6 +425,7 @@ function sidePath(scene, gate, rnd) {
       near = false;
       return;
     }
+    if (visit) visit(g);
     const approaching = Math.abs(dx) < 5.5 && g.player.z < -8.55;
     if (approaching && !near && g.time - start > 4.5) {
       start = g.time;
@@ -498,7 +573,7 @@ export function trailArt(scene, level) {
   const sections = Array.from({ length: count }, (_, i) =>
     section(root, start + width * (i + 0.5), width, i, count, level, rnd)
   );
-  const detours = level.gates.filter(hasDetour).map((gate) => sidePath(root, gate, rnd));
+  const detours = level.gates.filter(hasDetour).map((gate) => sidePath(root, gate, rnd, level.lane));
   return (g) => {
     lip.visible = g.player.x - start < 21;
     for (const step of sections) step(g);

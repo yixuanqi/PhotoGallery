@@ -36,7 +36,7 @@ export function turnout(level, progress) {
 }
 
 export function gateStates(level, progress, skipped) {
-  return level.gates.map(({ targets, kind }, i) => {
+  return level.gates.map(({ targets, kind, picnic }, i) => {
     const open = i < progress && kind !== 'hedge' && !skipped.includes(i);
     return {
       open: +open,
@@ -44,6 +44,7 @@ export function gateStates(level, progress, skipped) {
       pressure: +open,
       active: open,
       called: false,
+      ...(picnic ? { picnic: { started: null, gathered: null, replies: 0, done: false } } : {}),
     };
   });
 }
@@ -65,6 +66,48 @@ export function blow(g) {
   g.sound('bubble');
 }
 
+// The rug is on the safe waterside path. A butterfly comes to the ducks so
+// they never have to cross the toy's tracks. Only their walking goals change.
+export const picnicSeat = (i) => (1 - i) * 1.32;
+export const answerOrder = [1, 0, 2];
+function visitPicnic(g, visit) {
+  if (visit.done) return;
+  const { player, ducks, time } = g;
+  const x = g.level.gates[0].x;
+  const distance = Math.abs(player.x - x);
+  const free = ducks.every((d) => d.stage === 0 && !d.call);
+  if (visit.started == null) {
+    ducks[1].lookFlowers = free && distance < 10 && !g.gates[0].active ? 1 : 0;
+    if (!free || distance > 2.5 || player.z > -9.6) return;
+    visit.started = time;
+    ducks.forEach((d, i) => (d.picnicTarget = x + picnicSeat(i)));
+  }
+  // A whistle, departure or the end of the short exchange releases the flock.
+  if (
+    !free ||
+    distance > 7.5 ||
+    player.z > -7 ||
+    (visit.gathered != null && time - visit.gathered > 1.5)
+  ) {
+    visit.done = true;
+    for (const d of ducks) {
+      d.picnicTarget = null;
+      d.lookFlowers = 0;
+    }
+    return;
+  }
+  if (visit.gathered == null) {
+    if (!ducks.every((d) => Math.abs(d.x - d.picnicTarget) < 0.02)) return;
+    visit.gathered = time;
+    for (const d of ducks) d.lookFlowers = -1;
+  }
+  if (visit.replies < 3 && time - visit.gathered >= visit.replies * 0.32) {
+    const i = answerOrder[visit.replies++];
+    ducks[i].cheer = 1;
+    g.sound('safe', i);
+  }
+}
+
 function pop(g, hit) {
   const { x, y, z } = g.bubble;
   g.burst = { x, y, z, age: 0, hit };
@@ -73,6 +116,8 @@ function pop(g, hit) {
 }
 
 export function updateTrail(g, dt) {
+  const picnic = g.gates[0]?.picnic;
+  if (picnic) visitPicnic(g, picnic);
   g.cooldown = Math.max(0, g.cooldown - dt);
   if (g.burst && (g.burst.age += dt) > 0.75) g.burst = null;
   const gate = g.level.gates[g.progress],
@@ -122,6 +167,13 @@ export function updateTrail(g, dt) {
 
 // Short, diegetic cues appear only after stopping at a closed passage.
 export function cue(g, touch) {
+  if (g.level.id < 3 && !g.onBridge && g.ducks[0].x - g.player.x > 15) {
+    const across = g.ducks.filter((d) => d.stage >= 4).length;
+    const middle = g.ducks.filter((d) => d.stage > 0 && d.stage < 4).length;
+    if (across && middle) return `桥上 ${middle} 只，对岸 ${across} 只，等你哦 →`;
+    if (across) return `还有 ${across} 只小鸭在对岸等你 →`;
+    if (middle) return `还有 ${middle} 只小鸭在${g.level.id === 2 ? '桥心' : '桥上'}等你 →`;
+  }
   if (g.docked && !g.pulling && !g.crossing)
     return touch ? '吹哨，叫小鸭来帮忙' : '按空格，叫小鸭来帮忙';
   const gate = g.level.gates[g.progress];

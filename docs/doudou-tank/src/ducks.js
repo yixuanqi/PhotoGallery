@@ -106,10 +106,12 @@ export function createDuck(i) {
       oval(orange, -0.015, 0.054, 0, 0.046, 0.091, 0.05);
     })
   );
+  for (const foot of feet) foot.name = 'duck-foot';
 
   let phase = i * 1.94,
     walking = 0,
-    attention = 0;
+    attention = 0,
+    curious = 0;
   function update(duck, time, dt) {
     const { x, y, z, yaw, speed, waiting, cheer, call } = duck;
     root.position.set(x, y, z);
@@ -117,6 +119,7 @@ export function createDuck(i) {
     const gain = 1 - Math.exp(-15 * dt);
     walking += (Math.min(1, speed * 1.65) - walking) * gain;
     attention += ((waiting ? 1 : 0) - attention) * gain;
+    curious += ((duck.lookFlowers || 0) - curious) * gain;
     phase = (phase + Math.min(23, speed * (7.4 + i * 0.4)) * dt) % (2 * Math.PI);
     const step = Math.sin(phase);
     const idle = time * (2.8 - i * 0.2) + i * 2.1;
@@ -133,6 +136,10 @@ export function createDuck(i) {
     head.rotation.z = 0.21 * reply + 0.079 * joy + 0.058 * Math.sin(idle) + look * (i === 2 ? -0.14 : 0.15);
     head.rotation.x = (i === 1 ? 0.37 : -0.21) * look - body.rotation.x * 0.5;
     head.rotation.y = 0.28 * Math.sin(idle * 0.69) * attention - 0.23 * reply;
+    // White Blossom peers towards the flowers before her friends join in.
+    head.rotation.y += curious * Math.cos(yaw) * (0.71 + 0.12 * Math.sin(idle));
+    head.rotation.z += Math.abs(curious) * (0.23 + 0.08 * Math.sin(idle * 1.7));
+    head.position.x = 0.14 + Math.abs(curious) * 0.063;
     eyes.scale.y = 1 - 0.89 * Math.pow(Math.max(0, Math.cos(idle * 0.74 + 1.73)), i === 2 ? 83 : 157);
     jaw.rotation.z = -0.48 * (reply + joy * 0.55) * (0.5 + 0.5 * Math.cos(time * 26 + i));
     const flutter = (reply * 0.73 + joy) * (0.72 + 0.28 * Math.sin(time * 25 + i));

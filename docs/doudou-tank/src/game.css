@@ -213,6 +213,7 @@ body[data-mode='title']:has(nav:not([hidden])) #start {
   display: flex;
   gap: clamp(18px, 3.6vw, 36px);
 }
+#replay-note,
 #keys,
 #touch-keys {
   width: min(96vw, 760px);

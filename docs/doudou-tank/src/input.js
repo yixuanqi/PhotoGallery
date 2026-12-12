@@ -18,13 +18,18 @@ export function controls(action) {
     oz = 0,
     horizontal = 0,
     vertical = 0;
-  function reset() {
+  function releaseStick() {
     pointer = null;
-    keys.clear();
     horizontal = vertical = 0;
     stick.classList.remove('moving');
     stick.removeAttribute('style');
     stick.firstElementChild.removeAttribute('style');
+  }
+  function reset() {
+    // A rotation or focus change can interrupt the drag before pointerup.
+    if (pointer !== null && steer.hasPointerCapture(pointer)) steer.releasePointerCapture(pointer);
+    releaseStick();
+    keys.clear();
   }
   function axis() {
     if (!keys.size) return [horizontal, vertical, false];
@@ -82,7 +87,7 @@ export function controls(action) {
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     steer.addEventListener(type, (e) => {
-      if (e.pointerId === pointer) reset();
+      if (e.pointerId === pointer) releaseStick();
     });
   }
   window.addEventListener('resize', reset);

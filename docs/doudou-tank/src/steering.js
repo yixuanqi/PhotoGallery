@@ -73,7 +73,6 @@ export function steer(g, x, z, dt, relative) {
     }
   } else if (!ditch) {
     // Bridge rails keep the treads on the broad deck and off the duck walk.
-    if (g.checkpoint) minX = l.start - 1.6;
     along();
     minZ = l.base - 0.68;
     maxZ = l.base + 0.42;
@@ -127,7 +126,7 @@ export function steer(g, x, z, dt, relative) {
   if (!g.onBridge && p.x >= l.start) {
     g.onBridge = true;
     g.progress = l.gates.length + 1;
-  } else if (g.onBridge && !g.checkpoint && p.x < l.start - 0.6) g.onBridge = false;
+  } else if (g.onBridge && p.x < l.start - 0.6) g.onBridge = false;
   if (ditch && p.x >= -0.00001) {
     g.docked = true;
     g.checkpoint = 1;

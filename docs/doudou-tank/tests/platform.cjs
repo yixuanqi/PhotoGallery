@@ -37,11 +37,20 @@ run(async ({ browser, url, evidence }) => {
   await page.waitForFunction(() => window.played.length >= 2);
   const clips = await page.evaluate(() => window.played);
   assert.ok(clips.some((s) => s.peak > 0.01 && s.peak < 1 && s.duration > 1 && s.state === 'running'));
-  await page.setViewportSize({ width: 844, height: 390 });
-  const viewport = await page.locator('#world').boundingBox();
-  assert.deepEqual([viewport.width, viewport.height], [844, 390]);
+  // Chromium can acknowledge the new viewport before it delivers resize to WebGL.
+  async function rotate(width, height) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(([w, h]) => {
+      const canvas = document.querySelector('#world');
+      return innerWidth === w && innerHeight === h &&
+        canvas.clientWidth === w && canvas.clientHeight === h;
+    }, [width, height], { timeout: 5000 });
+    const viewport = await page.locator('#world').boundingBox();
+    assert.deepEqual([viewport.width, viewport.height], [width, height]);
+  }
+  await rotate(844, 390);
   await page.tap('#pause');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await rotate(390, 844);
   await page.tap('#resume');
   await page.waitForSelector('#pause');
   assert.deepEqual(errors, []);

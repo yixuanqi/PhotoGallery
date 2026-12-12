@@ -23,14 +23,14 @@ export function makeUI(action) {
   }
   get('loading').hidden = true;
   let timer;
-  function caption(level) {
+  function caption(level, replay) {
     const chapter = get('chapter');
     chapter.hidden = false;
-    chapter.textContent = '第' + number[level.id] + '关　' + level.title;
+    chapter.textContent = (replay ? '重玩第' : '第') + number[level.id] + '关　' + level.title;
     clearTimeout(timer);
     timer = setTimeout(() => (chapter.hidden = true), 3500);
   }
-  function show(mode, level, save) {
+  function show(mode, level, { save, replay }) {
     document.body.dataset.mode = mode;
     for (const [id, state] of Object.entries({
       cover: 'title',
@@ -50,16 +50,23 @@ export function makeUI(action) {
         chapters.replaceChildren();
         for (let i = 1; i <= save.unlocked; i++) {
           const btn = document.createElement('button');
-          btn.textContent = '第' + number[i] + '关';
+          btn.textContent = (save.finished ? '第' : '重玩第') + number[i] + '关';
           btn.onclick = () => action('select', i);
           chapters.append(btn);
         }
       }
     }
-    if (mode === 'paused') get('place').textContent = level.title;
+    if (mode === 'paused') {
+      get('place').textContent = level.title;
+      get('resume').textContent = replay ? '继续重玩' : '继续';
+      get('replay-note').hidden = !replay;
+      if (replay)
+        get('replay-note').textContent =
+          '回封面选“继续旅程”，从第' + number[save.level] + '关的安全点出发。';
+    }
     if (mode === 'finished') {
       get('ending').textContent = endings[level.id];
-      get('next').textContent = level.id < 3 ? '下一关' : '回封面';
+      get('next').textContent = replay ? '继续旅程' : level.id < 3 ? '下一关' : '回封面';
     }
   }
   return { show, caption };

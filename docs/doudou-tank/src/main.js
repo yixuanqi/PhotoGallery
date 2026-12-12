@@ -5,39 +5,32 @@ import { createView } from './view.js';
 import { controls } from './input.js';
 import { createAudio } from './audio.js';
 import { makeUI } from './ui.js';
-import { readSave, writeSave } from './storage.js';
+import { createJourney } from './storage.js';
 
 const canvas = document.querySelector('#world');
 const view = createView(canvas);
 const audio = createAudio();
 const input = controls(action);
 const ui = makeUI(action);
+const journey = createJourney();
 let mode = 'title',
-  save = readSave(),
   g = bridgeStart(1);
 let last = performance.now(),
   acc = 0,
-  storageOK = true,
   dirty = true;
 function change(state) {
   mode = state;
   input.reset();
   audio.mute(mode === 'paused' || mode === 'title');
-  ui.show(mode, g.level, save);
+  ui.show(mode, g.level, journey);
   acc = 0;
   dirty = true;
 }
-function remember() {
-  const level = g.won ? Math.min(3, g.level.id + 1) : g.level.id;
-  save = {
-    level,
-    unlocked: Math.max(save?.unlocked || 1, level),
-    checkpoint: g.won ? 0 : g.checkpoint,
-    progress: g.won ? 0 : g.progress,
-    skipped: g.won ? [] : g.skipped,
-    finished: g.won && g.level.id === 3,
-  };
-  storageOK = writeSave(save);
+function continueJourney() {
+  journey.leaveReplay();
+  const { save } = journey;
+  if (!save || save.finished) enter(1);
+  else enter(save.level, save.checkpoint, save.progress, save.skipped);
 }
 function enter(id, checkpoint = 0, progress = 0, skipped = []) {
   g = createGame(id, audio.sound, progress, skipped);
@@ -46,21 +39,19 @@ function enter(id, checkpoint = 0, progress = 0, skipped = []) {
     recover(g);
   }
   change('playing');
-  remember();
-  ui.caption(g.level);
+  journey.remember(g);
+  ui.caption(g.level, journey.replay);
   audio.sound('start');
 }
 function action(id, n) {
   audio.unlock();
   if (mode === 'title') {
-    if (id === 'select' && n <= save?.unlocked) enter(n);
-    if (id === 'start' || id === 'confirm') {
-      if (!save || save.finished) enter(1);
-      else enter(save.level, save.checkpoint, save.progress, save.skipped);
-    }
+    if (id === 'select' && journey.select(n)) enter(n);
+    if (id === 'start' || id === 'confirm') continueJourney();
   } else if (mode === 'finished') {
     if (id === 'next' || id === 'confirm') {
-      if (g.level.id < 3) enter(g.level.id + 1);
+      if (journey.replay) continueJourney();
+      else if (g.level.id < 3) enter(g.level.id + 1);
       else cover();
     }
   } else if (mode === 'paused' || mode === 'playing') {
@@ -77,6 +68,7 @@ function action(id, n) {
   }
 }
 function cover() {
+  journey.leaveReplay();
   g = bridgeStart(1);
   change('title');
 }
@@ -141,7 +133,7 @@ function tick(now) {
         checkpoint !== g.checkpoint ||
         won !== g.won
       )
-        remember();
+        journey.remember(g);
       if (!won && g.won) change('celebrating');
       if (mode === 'celebrating' && g.after > (g.level.id === 3 ? 3.25 : 1.65)) change('finished');
     }
@@ -161,8 +153,9 @@ if (new URLSearchParams(location.search).has('inspect')) {
       sound: null,
       stats: view.stats(),
       mode,
-      save,
-      storageOK,
+      save: journey.save,
+      storageOK: journey.storageOK,
+      replay: journey.replay,
       axis: input.axis(),
     });
 }

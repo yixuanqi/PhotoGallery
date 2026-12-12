@@ -8,6 +8,7 @@ import { bridgeStart as createGame, step, whistle } from '../src/simulation.js';
 import { approachBridge } from './trail-drive.mjs';
 import { gateArt } from '../src/gate-art.js';
 import { mat } from '../src/kit.js';
+import { retreatRun, retreats } from './retreat.mjs';
 
 const screens = [
   [1366, 768],
@@ -378,6 +379,7 @@ export function audit() {
   const seamSamples = checkTreadSeam();
   const runs = [
     ...plans.map(run),
+    ...retreats.map(retreatRun),
     ...[1, 2, 3].flatMap((level) => [trailRun(level), trailRun(level, true)]),
   ];
   return {
@@ -385,6 +387,6 @@ export function audit() {
     limits,
     seamSamples,
     runs,
-    failures: runs.filter((r) => r.failedTicks).map((r) => r.id),
+    failures: runs.filter((r) => r.failedTicks || r.coverageError).map((r) => r.id),
   };
 }
