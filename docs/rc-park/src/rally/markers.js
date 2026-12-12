@@ -1,10 +1,5 @@
 import { songxiHeightAt } from '../songxi-terrain.js';
 
-// SS01 direction boards on the outside of corners. +1 points right as seen on approach.
-const turns = [
-  [2.74, -1], [5, 1], [18.81, -1], [48.56, 1, true], [61.81, -1, true],
-  [72.76, 1], [82.91, 1], [95.61, -1], [102.21, 1, true], [113.65, 1]
-];
 const ink = '#102c2c', cream = '#fff6d5', gold = '#ffbf13', fire = '#fc5529';
 const pole = [16, 960, 0, 0], white = [80, 960, 0, 0], yellow = [144, 960, 0, 0];
 
@@ -177,7 +172,7 @@ export function createStageMarkers(pc, app, parent, stage) {
       }
     }
   }
-  for (const [s, turn, hairpin] of turns) {
+  for (const [s, turn, hairpin] of stage.turns) {
     const first = indices.length;
     const apex = stage.at(s), dir = stage.at(s - .63);
     const x = apex.x + 1.35 * turn * apex.dz, z = apex.z - 1.35 * turn * apex.dx;

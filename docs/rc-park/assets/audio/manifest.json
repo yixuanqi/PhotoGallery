@@ -1,36 +1,62 @@
 {
   "version": 1,
-  "mixVersion": "m1.1",
+  "mixVersion": "m1.2",
   "source": "src/audio/powertrain.js",
-  "sha256": "3f95193285e7e1db78a6a59b5e4b6d77717b0377f038d11b5230cffeeeaedc5e",
+  "sha256": "676061d4b8aa191de9dab5d197134e0e6606e036891b7396ba597a6af0ca7a2b",
   "assets": [
     {
       "kind": "synthesis",
       "id": "motor",
       "recipe": "loaded harmonic motor",
-      "recipeVersion": "m1.1",
+      "recipeVersion": "m1.2",
       "seed": 1380136754
     },
     {
       "kind": "synthesis",
       "id": "gear",
       "recipe": "narrow band gear mesh",
-      "recipeVersion": "m1.1",
+      "recipeVersion": "m1.2",
       "seed": 1380136754
     },
     {
       "kind": "synthesis",
       "id": "servo",
       "recipe": "steer rate servo",
-      "recipeVersion": "m1.1",
+      "recipeVersion": "m1.2",
       "seed": 1380136754
     },
     {
       "kind": "synthesis",
       "id": "brake",
       "recipe": "ESC deceleration",
-      "recipeVersion": "m1.1",
+      "recipeVersion": "m1.2",
       "seed": 1380136754
+    },
+    {
+      "kind": "synthesis",
+      "id": "tread",
+      "recipe": "load weighted tyre roll",
+      "recipeVersion": "m1.2",
+      "seed": 1397706311,
+      "source": "src/audio/ground.js"
+    },
+    {
+      "kind": "synthesis",
+      "id": "grain",
+      "recipe": "surface roughness",
+      "recipeVersion": "m1.2",
+      "seed": 1397706311,
+      "source": "src/audio/ground.js"
+    },
+    {
+      "kind": "synthesis",
+      "id": "slide",
+      "recipe": "lateral slip noise",
+      "recipeVersion": "m1.2",
+      "seed": 1397706311,
+      "source": "src/audio/ground.js"
     }
-  ]
+  ],
+  "groundSource": "src/audio/ground.js",
+  "groundSha256": "5fb04bb2bdcf6b72d93bd2ac803b666f50cebe1f419ad7f63e477efcc9b08e62"
 }

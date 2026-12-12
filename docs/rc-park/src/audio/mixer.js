@@ -1,3 +1,4 @@
+import { createGround } from './ground.js';
 import { gainOf } from './config.js';
 import { createPowertrain } from './powertrain.js';
 
@@ -19,6 +20,7 @@ export function createMixer(ctx) {
     node.gain.cancelScheduledValues(time);
     node.gain.setTargetAtTime(gain, time, 0.007);
   }
+  let powertrain, ground;
   try {
     const master = bus('master',ctx.destination,0);
     const guard = ctx.createDynamicsCompressor();
@@ -32,21 +34,29 @@ export function createMixer(ctx) {
     const group = bus('mechanical',guard,0);
     const outputs = {};
     for (const id of ['motor','gear','servo','brake']) outputs[id] = bus(id,group,1);
-    const powertrain = createPowertrain(ctx,outputs);
+    const tyres = bus('ground',guard,0);
+    powertrain = createPowertrain(ctx,outputs);
+    ground = createGround(ctx,tyres);
     return {
-      powertrain,
-      nodeCount:nodes.length + powertrain.nodeCount,
+      powertrain, ground,
+      nodeCount:nodes.length + powertrain.nodeCount + ground.nodeCount,
+      update(step, at) { powertrain.update(step, at); ground.update(step, at); },
+      clear(at) { powertrain.clear(at); ground.clear(at); },
       apply(mix, silent) {
         const now = ctx.currentTime;
         fade(master, gainOf(mix.master), now);
+        fade(tyres, silent ? 0 : gainOf(mix.buses.ground), now);
         fade(group, silent ? 0 : gainOf(mix.buses.mechanical), now);
       },
       dispose() {
+        ground.dispose();
         powertrain.dispose();
         disconnect();
       }
     };
   } catch (error) {
+    ground?.dispose();
+    powertrain?.dispose();
     disconnect();
     throw error;
   }

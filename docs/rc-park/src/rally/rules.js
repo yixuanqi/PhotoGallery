@@ -1,9 +1,10 @@
 // Race rules are independent of tyre contact, displayed flags and the camera.
 export const RULES = Object.freeze({
-  rev: '1',
+  rev: '2',
   hz: 120, countdownSteps: 360, timeoutSteps: 36000,
   gridTolerance: .005, maxStep: .25, // 30 m/s, well beyond the RC car's normal speed
-  halfWidth: 1.35, warningSteps: 30, invalidSteps: 90, invalidDistance: 2
+  // Outer shoulder is 1.25 m. Give the driver room to correct and debounce the warning.
+  halfWidth: 1.65, rejoinWidth: 1.50, warningSteps: 60
 });
 
 const EPS = 1e-9;
@@ -29,68 +30,68 @@ function facing(q, gate) {
   return dx * gate.dx + dz * gate.dz > EPS;
 }
 
-// Walk adjacent edges from the last legal projection. Stop at a distant
-// vertex so a nearby parallel return road cannot attract the car. A full
-// projection outside the window is rejected, never pulled closer each tick.
-function project(path, last, p, window) {
-  let best = null, bestDistance = RULES.halfWidth + EPS;
-  function consider(i) {
-    const a = path[i], b = path[i + 1], length = b.s - a.s;
-    const dx = b.x - a.x, dz = b.z - a.z;
-    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (length * length)));
-    const s = a.s + t * length;
-    if (Math.abs(s - last.s) > window + EPS) return;
-    const d = Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
-    if (d < bestDistance) {
-      bestDistance = d;
-      best = { edge: i, s };
+// Locate the car on the actual race ribbon, not all park trails. In a hairpin
+// the nearest edge can be metres away along the route, even across a few cm
+// of wheel travel. A projection can clear a warning but can never score a gate.
+function project(path, p, radius, lastS) {
+  let station = null, bestSquared = radius * radius + EPS;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i-1], b = path[i];
+    if (p.x < Math.min(a.x,b.x) - radius || p.x > Math.max(a.x,b.x) + radius ||
+        p.z < Math.min(a.z,b.z) - radius || p.z > Math.max(a.z,b.z) + radius) continue;
+    const dx = b.x-a.x, dz = b.z-a.z, x = p.x-a.x, z = p.z-a.z;
+    const t = Math.max(0, Math.min(1, (x*dx + z*dz) / (dx*dx + dz*dz)));
+    const squared = (x-t*dx)**2 + (z-t*dz)**2;
+    const s = a.s + (b.s-a.s)*t;
+    if (squared < bestSquared || (squared === bestSquared && Math.abs(s-lastS) < Math.abs(station-lastS))) {
+      bestSquared = squared;
+      station = s;
     }
   }
-  consider(last.edge);
-  for (let i = last.edge + 1; i + 1 < path.length; i++) {
-    if (path[i].s > last.s + window || distance(p, path[i]) > RULES.halfWidth + RULES.maxStep) break;
-    consider(i);
-  }
-  for (let i = last.edge - 1; i >= 0; i--) {
-    if (path[i + 1].s < last.s - window || distance(p, path[i + 1]) > RULES.halfWidth + RULES.maxStep) break;
-    consider(i);
-  }
-  return best;
+  return station;
 }
 
-export function createCourseJudge({ path, gates }) {
-  let last = { edge: 0, s: 0 }, offSteps = 0, offDistance = 0;
+// A wide line outside a marked hairpin is OK. Cutting straight across both
+// legs without reaching the turn is not. Use distance to the outside ray at
+// the painted arrow, so overshooting the outside shoulder remains recoverable.
+function reachesTurn(p, apex) {
+  const x = p.x-apex.x, z = p.z-apex.z;
+  const inward = Math.max(0, (z*apex.dx - x*apex.dz) * apex.side);
+  return Math.hypot(x*apex.dx + z*apex.dz, inward) <= RULES.halfWidth;
+}
 
+export function createCourseJudge({ path, road = path, gates, hairpins = [] }) {
+  const required = gates.map((gate,i) => i && hairpins.find(h=>h.s>gates[i-1].s && h.s<gate.s));
+  let reachedFor = null;
+  let lastS = 0, offSteps = 0, missedGate = null;
   function advance(a, b, q, next) {
-    const travel = distance(a, b);
-    if (travel > RULES.maxStep) return { reason: '车辆位置跳变' };
-    // An excursion can only rejoin locally. It cannot skip a gate, even when
-    // the line segment intersects the gate on its way back onto the route.
-    const window = offSteps ? offDistance + travel + RULES.maxStep : 2 * RULES.halfWidth + travel;
-    const projection = project(path, last, b, window);
-    if (!projection) {
+    const travel = distance(a,b);
+    if (travel > RULES.maxStep) return { reason:'车辆位置跳变' };
+    const apex = required[next];
+    if (apex && reachesTurn(b,apex)) reachedFor = next;
+    const pending = apex && reachedFor !== next;
+    const roadS = project(road, b, offSteps ? RULES.rejoinWidth : RULES.halfWidth, lastS);
+    if (roadS === null) {
       offSteps++;
-      offDistance += travel;
-      if (offSteps >= RULES.invalidSteps || offDistance + EPS >= RULES.invalidDistance) {
-        return { reason: '驶离赛道' };
-      }
-      return { stationM: last.s, offTrack: true, warning: offSteps >= RULES.warningSteps };
+      return { stationM:lastS, offTrack:true, warning:offSteps >= RULES.warningSteps,
+        missedGate:null, missedTurn:false, travel };
     }
-
+    offSteps = 0;
+    // Keep the re-crossing reminder visible throughout the finish runoff.
+    const stationM = Math.min(roadS, gates.at(-1).s);
+    lastS = stationM;
+    // Only a real, front-facing crossing of the expected gate is eligible.
+    // Driving through another gate (even FIN) never changes the sequence.
     const gate = gates[next];
-    if (offSteps) {
-      const bypassed = gates.some((g, i) => i >= next && last.s < g.s && projection.s >= g.s);
-      if (bypassed || offDistance + travel + EPS >= RULES.invalidDistance) return { reason: '离道绕行' };
-    }
-    const alpha = !offSteps && facing(q, gate) ? crossing(a, b, gate, gate.halfWidth) : null;
-    for (let i = next + 1; i < gates.length; i++) {
-      if (crossing(a, b, gates[i], RULES.halfWidth) !== null) {
-        return { reason: alpha === null ? '漏过 ' + gate.id : '单步跨越多门' };
-      }
-    }
-    last = projection;
-    offDistance = offSteps = 0;
-    return { stationM: last.s, offTrack: false, warning: false, alpha };
+    const alpha = !pending && facing(q,gate) ? crossing(a,b,gate,gate.halfWidth) : null;
+    // The centreline ends at FIN. Use signed distance to its plane in the runoff.
+    const ahead = gate.kind === 'finish'
+      ? (b.x-gate.x)*gate.dx + (b.z-gate.z)*gate.dz
+      : stationM - gate.s;
+    if (alpha != null || ahead < 0) missedGate = null;
+    else if (ahead > .12) missedGate = gate.id;
+    const missedTurn = !!pending && stationM > apex.s + RULES.halfWidth;
+    return { stationM, offTrack:false, warning:false, alpha, missedGate, missedTurn, travel };
   }
   return { advance };
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 53,
+  "catalogVersion": 54,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-12",
@@ -1177,7 +1177,7 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "testing",
-      "summary": "驾驶松溪 01 穿过十道旗门，在黄沙回头弯和山脊间挑战 SS01 计时赛。退出赛段后，还能自由探路、调校车辆或练习慢爬。",
+      "summary": "驾驶松溪 01 穿过十道旗门，挑战 SS01 计时赛。弯中镜头向内侧轻移，也可以从发车区进入三浪飞坡，体验腾空特写。",
       "tags": [
         "RC 拉力",
         "计时赛",
@@ -1197,8 +1197,8 @@
       "galaxy": {
         "icon": "🛻",
         "category": "online",
-        "description": "松溪 01 已停在发车线。穿过营地，绕过黄沙弯，冲向山脊上的方格旗。",
-        "note": "SS01 风旗上山 · 电脑键盘试玩。按空格发车，W 加速，Shift + W 半油门，A / D 转向，空格制动。按住鼠标左键环视，R 重来，H 暂停，Esc 返回公园。",
+        "description": "从营地连续弯冲向山脊方格旗，或去三浪飞坡试一次腾空。",
+        "note": "SS01 风旗上山 · 空格发车，W 加速，A / D 转向，R 重试。C 切换弯心偏移，J 切换飞坡特写。发车前点左上角「三浪飞坡」可单独练习，Esc 返回。",
         "linkText": "↗ 进入赛段",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/rc-park",
         "palette": [

@@ -24,13 +24,13 @@ export function attachAudio({ app, vehicle, query, model, storage, diagnostics, 
   }
   function show(state,mix) {
     const inactive = state === 'bypassed' || state === 'unsupported';
-    const quiet = !toPercent(mix.master) || !toPercent(mix.buses.mechanical) ||
-      mix.master.muted || mix.buses.mechanical.muted;
+    const audible = channel => !channel.muted && toPercent(channel) > 0;
+    const quiet = !audible(mix.master) || !(audible(mix.buses.mechanical) || audible(mix.buses.ground));
     status.textContent = state === 'bypassed' ? '已旁路' : state === 'unsupported' ? '设备不可用'
       : quiet ? '已静音' : state === 'locked' ? '按键或点击启用' : state === 'paused' ? '暂停' : '已开启';
     mute.checked = mix.master.muted;
     id('controls').disabled = inactive;
-    for (const [name,channel] of [['master',mix.master],['mechanical',mix.buses.mechanical]]) {
+    for (const [name,channel] of [['master',mix.master],['mechanical',mix.buses.mechanical],['ground',mix.buses.ground]]) {
       const percent = toPercent(channel);
       id(name).value = String(percent);
       id(name+'-value').textContent = percent+'%';
@@ -77,9 +77,11 @@ export function attachAudio({ app, vehicle, query, model, storage, diagnostics, 
     listen(id('master'),'input',e=>change({
       master:{muted:false,gainDb:fromPercent(e.target.valueAsNumber)}
     },true));
-    listen(id('mechanical'),'input',e=>change({buses:{
-      ...runtime.getMix().buses, mechanical:{muted:false,gainDb:fromPercent(e.target.valueAsNumber)}
-    }},true));
+    for (const name of ['mechanical','ground']) {
+      listen(id(name),'input',e=>change({buses:{
+        ...runtime.getMix().buses, [name]:{muted:false,gainDb:fromPercent(e.target.valueAsNumber)}
+      }},true));
+    }
     listen(panel,'keydown',e=>{
       if (e.code==='Space' || e.code.startsWith('Arrow')) e.stopPropagation();
     });

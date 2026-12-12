@@ -1,5 +1,5 @@
 // RC Park M1 preview. The frozen R7.1 build remains a separate release.
-export const mixVersion = 'm1.1';
+export const mixVersion = 'm1.2';
 export const defaultEnabled = true;
 export const maxQueuedSteps = 16;
 export const lookAheadS = 0.012;

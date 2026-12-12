@@ -1,5 +1,11 @@
 import { SONGXI, SONGXI_PATHS, songxiHeightAt } from '../songxi-terrain.js';
 
+// SS01 direction boards on the outside of corners. +1 points right as seen on approach.
+const turns = [
+  [2.74, -1], [5, 1], [18.81, -1], [48.56, 1, true], [61.81, -1, true],
+  [72.76, 1], [82.91, 1], [95.61, -1], [102.21, 1, true], [113.65, 1]
+];
+
 // Horizontal metres from A. The road junction B differs from the jump zone B.
 const pathKeys = ['AB', 'BC', 'CH', 'HG'];
 const stations = [
@@ -58,5 +64,7 @@ export const SS01 = {
   id: 'songxi-ss01', rev: '1', title: '松溪 · 风旗上山',
   spawn: { ...SONGXI.spawn }, length, runoff: end - length,
   path: [...road.filter(p => p.s < length), point(length)],
-  gates, at
+  // The braking lane is part of the drivable road, beyond the scored path.
+  road, gates, at, turns,
+  hairpins: turns.filter(t=>t[2]).map(([s,side])=>({ ...at(s), side }))
 };

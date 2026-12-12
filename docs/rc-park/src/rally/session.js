@@ -9,6 +9,7 @@ import { SS01 } from './stage.js';
 import { createStageMarkers } from './markers.js';
 import { createRaceClock } from './timing.js';
 import { createRallyHud } from './hud.js';
+import { createActionView, readPreferences, viewKey } from './action-view.js';
 
 const tickDuration = 1 / 60;
 const gridBrake = Object.freeze({ throttle: 0, steering: 0, brake: true });
@@ -21,7 +22,9 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
   const trialSpeed = Number(query.get('speed'));
   const speed = testEnabled && [2.55,3.4,4.2].includes(trialSpeed) ? trialSpeed : raceSpeed;
   const player = createPlayerInput();
-  const clock = createRaceClock(SS01);
+  const practice = query.get('stunt') === 'jump';
+  const spawn = practice ? {x:-20,y:songxiHeightAt(-20,21)+.082,z:21,yaw:180} : SS01.spawn;
+  const clock = createRaceClock(practice ? {...SS01,spawn,practice:true} : SS01);
   const system = app.systems.rigidbody;
   const updateTick = app.update.bind(app);
   // Detect an oversized delta before the engine silently clips it. Only an
@@ -39,25 +42,35 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
   createSongxiTerrain(pc, app, highlands);
   const { rockEntity, fades } = createSongxiScenery(pc, app, outdoorProps, {directionSigns:false, chase:true});
   highlands.enabled = true;
-  const markers = createStageMarkers(pc, app, highlands, SS01);
-  const vehicle = createVehicle(pc, app, SS01.spawn, {
+  const markers = practice ? null : createStageMarkers(pc, app, highlands, SS01);
+  const vehicle = createVehicle(pc, app, spawn, {
     rallySpeed: speed, captureTelemetry: testEnabled, surfaceAt: songxiSurfaceAt,
     getRockMesh: () => rockEntity?.enabled ? rockEntity : null,
     canUseKeyboardKey: code => held.has(code), inputAdapter: readDrive
   });
   await vehicle.ready;
   const audio = attachAudio({app, vehicle, query, model:'A', storage, diagnostics:testEnabled, legacy:false});
-  const exitUrl = audioLink('./?mode=park',query);
-  const hud = createRallyHud(stageElement, { exitUrl, start, retry, toggleMenu });
-  canvas.setAttribute('aria-label',SS01.title);
+  const exitUrl = practice ? audioLink('?mode=rally',query) : audioLink('?mode=park',query);
+  const alternate = audioLink(practice ? '?mode=rally' : '?mode=rally&stunt=jump',query);
+  const preferences=readPreferences(storage);
+  const actionView=createActionView(preferences);
+  function toggleView(key) {
+    preferences[key]=!preferences[key];
+    hud.showPreferences();
+    try { storage?.setItem(viewKey,JSON.stringify(preferences)); } catch { /* session only */ }
+  }
+  const hud = createRallyHud(stageElement, { exitUrl, start, retry, toggleMenu,
+    practice, alternate, preferences, toggleView });
+  canvas.setAttribute('aria-label',practice?'松溪 · 三浪飞坡':SS01.title);
   cameras.configureField(SONGXI.camera, SONGXI.sky, songxiHeightAt, false, fades);
   cameras.select('chase',vehicle.getState());
-  function checkSight() { markers.updateSight(cameras.getShot().position,vehicle.getState()); }
+  function checkSight() { markers?.updateSight(cameras.getShot().position,vehicle.getState()); }
   app.on('prerender',checkSight);
   let supported = false;
   let locked = false;
   const releaseClock = observePhysicsSubsteps(system, sample => {
     if (locked) supported = sample.wheels.every(wheel=>wheel.inContact);
+    if (!locked) actionView.observe(sample);
     clock.step(sample);
   });
 
@@ -97,7 +110,7 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
   }
   function paint() {
     const race = clock.getState();
-    markers.setNext(race.nextId);
+    markers?.setNext(race.nextId);
     hud.update(race,vehicle.getState());
   }
   function start() {
@@ -111,7 +124,7 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
   function grid() {
     clearControls();
     lockGrid(true);
-    vehicle.reset(SS01.spawn);
+    vehicle.reset(spawn);
     supported = false;
     // Settling is outside both the race clock and the audio timeline. Feeding
     // 60 warm-up substeps into a single audio flush would overflow the queue.
@@ -122,9 +135,9 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
       audio.setPaused('staging',false);
     }
     const pose = vehicle.getState();
-    if (!supported || Math.hypot(pose.x-SS01.spawn.x,pose.z-SS01.spawn.z)>.005 || pose.planarSpeed>.02 ||
-        Math.cos((pose.heading-SS01.spawn.yaw)*Math.PI/180)<.999) throw new Error('发车位未稳定'+JSON.stringify([pose.x,pose.y,pose.z,pose.heading,pose.planarSpeed]));
-    cameras.resetChase(pose);
+    if (!supported || Math.hypot(pose.x-spawn.x,pose.z-spawn.z)>.005 || pose.planarSpeed>.02 ||
+        Math.cos((pose.heading-spawn.yaw)*Math.PI/180)<.999) throw new Error('发车位未稳定'+JSON.stringify([pose.x,pose.y,pose.z,pose.heading,pose.planarSpeed]));
+    cameras.resetChase(pose,actionView);
     paint();
     app.renderNextFrame = true;
   }
@@ -137,7 +150,7 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
   }
   function toggleMenu() {
     menuOpen = !menuOpen;
-    if (menuOpen) clock.invalidate('中途暂停');
+    if (menuOpen && !practice) clock.invalidate('中途暂停');
     clearControls();
     audio.setPaused('menu',menuOpen);
     cameras.setInputEnabled(!menuOpen && !suspended);
@@ -163,7 +176,7 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
     // so held throttle first acts on the substep immediately following GO.
     updateTick(tickDuration);
     tick++;
-    cameras.follow(vehicle.getState(),tickDuration);
+    cameras.follow(vehicle.getState(),tickDuration,actionView);
     audio.flush();
     paint();
   }
@@ -192,6 +205,11 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
       return;
     }
     if (menuOpen || suspended || e.target.closest?.('button,a,input,summary')) return;
+    if (e.code==='KeyC' || e.code==='KeyJ') {
+      if (!e.repeat) toggleView(e.code==='KeyC'?'turn':'jump');
+      e.preventDefault();
+      return;
+    }
     if (e.code==='KeyR') {
       if (!e.repeat) retry();
       e.preventDefault();
@@ -221,7 +239,7 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
     releaseClock();
     app.off('prerender',checkSight);
     player.destroy();
-    markers.destroy();
+    markers?.destroy();
     abort.abort();
   });
   on(window,'pageshow',resume);
@@ -230,7 +248,7 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
   window.rcPark = {
     getState:()=>({
       courseId:'rally', map:'songxi', tick, camera:cameras.getState(), vehicle:vehicle.getState(),
-      rally:{...clock.getState(), stage:SS01.id, speed, menuOpen}, device:player.getState()
+      rally:{...clock.getState(), stage:practice?'songxi-jump':SS01.id, speed, menuOpen, practice}, device:player.getState()
     }),
     ...(testEnabled && {qa:{
       pause() {app.timeScale=0;app.autoRender=false;remainder=0;},
@@ -254,7 +272,7 @@ export async function startRally({ pc, app, highlands, outdoorProps, cameras, ca
         audio.reset('qa-place');
         lockGrid(false);
         vehicle.reset({x,z,yaw,y:.082+songxiHeightAt(x,z)});
-        cameras.resetChase(vehicle.getState());
+        cameras.resetChase(vehicle.getState(),actionView);
         paint();
       },
       renderFrame:()=>app.render(), render(){app.renderNextFrame=true;},

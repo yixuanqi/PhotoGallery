@@ -12,10 +12,10 @@ export function createRaceClock(stage) {
     lockedSteps = splitStart = 0;
     next = 1; // START is the standing grid, not a timing gate.
     state = {
-      status: 'ready', runId: ++runId, nextId: stage.gates[next].id,
+      status: 'ready', runId: ++runId, nextId: stage.practice ? null : stage.gates[next].id,
       n0: null, countdown: 0, elapsedSeconds: 0, elapsedMs: 0,
       progressM: 0, stationM: 0, offTrack: false, warning: false,
-      reason: null, gates: [], segmentsMs: [], events: []
+      reason: null, missedGate: null, missedTurn: false, gates: [], segmentsMs: [], events: []
     };
   }
 
@@ -36,6 +36,8 @@ export function createRaceClock(stage) {
     state.status = 'invalid';
     state.countdown = 0;
     state.reason = reason;
+    state.missedTurn = state.offTrack = state.warning = false;
+    state.missedGate = null;
     return [emit('invalid', { reason })];
   }
 
@@ -46,6 +48,7 @@ export function createRaceClock(stage) {
     const entry = Object.freeze({ id: gate.id, atMs });
     state.gates.push(entry);
     state.nextId = stage.gates[next]?.id ?? null;
+    state.progressM = Math.max(state.progressM, gate.s);
     const hit = { ...entry, atSeconds, alpha };
     const events = [emit('gate', hit)];
     if (gate.kind === 'split' || gate.kind === 'finish') {
@@ -92,13 +95,22 @@ export function createRaceClock(stage) {
     const ticks = substep - state.n0;
     state.elapsedSeconds = ticks / RULES.hz;
     state.elapsedMs = milliseconds(state.elapsedSeconds);
+    // The jump lane shares the grid and elapsed clock, but has no SS01 gates or result.
+    if (stage.practice) return none;
     const result = judge.advance(previous, position, q, next);
     previous = position;
     if (result.reason) return invalidate(result.reason);
     state.offTrack = result.offTrack;
     state.warning = result.warning;
     state.stationM = result.stationM;
-    state.progressM = Math.max(state.progressM, Math.min(result.stationM, stage.gates[next].s));
+    state.missedGate = result.missedGate;
+    // Do not jump the progress bar onto the return lane or beyond a missed gate.
+    // A genuine crossing anchors it at the marker. The clock always runs.
+    state.missedTurn = result.missedTurn;
+    if (!result.offTrack && !result.missedGate && !result.missedTurn) {
+      const limit = Math.min(stage.gates[next].s, state.progressM + 2 * result.travel);
+      state.progressM = Math.max(state.progressM, Math.min(result.stationM, limit));
+    }
     const events = result.alpha != null ? record(result.alpha) : none;
     if (ticks >= RULES.timeoutSteps && state.status === 'running') {
       return [...events, ...invalidate('超过 300 秒')];

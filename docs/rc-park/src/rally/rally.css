@@ -91,3 +91,19 @@
   #rally-hud #ss-start { height:2.5em; }
   #ss-drawer { bottom:44px; max-height:calc(100% - 55px); }
 }
+
+/* The extra destination disappears as soon as the countdown begins. */
+#ss-choose-jump {
+  position:absolute; left:var(--hud-inset); top:calc(var(--hud-inset) + 3.4em);
+  display:flex; gap:.68em; align-items:center; padding:.54em .96em;
+  pointer-events:auto; background:var(--shell); color:var(--light);
+  text-decoration:none; border-radius:3px; font-size:.95em; transform:skewX(-9deg);
+}
+#ss-choose-jump svg { width:1.8em; height:1.16em; color:#ffbe3b; }
+#ss-choose-jump:hover { background:var(--ink); color:#ffbe3b; }
+.ss-views { border:0; border-top:1px solid #79663e35; padding:4px 0; margin:0;
+  display:flex; align-items:center; justify-content:space-between; gap:.35em; color:#254f44; font-size:12px; }
+.ss-views legend { font-weight:700; padding:0 .6em 0 0; }
+.ss-views label { cursor:pointer; display:flex; align-items:center; gap:.32em; }
+.ss-views input { cursor:pointer; accent-color:#2f6255; margin:0; }
+.ss-views kbd { padding:0 .32em; background:#e7dfcc; border:1px solid #c9bfa8; border-radius:3px; font-weight:700; }

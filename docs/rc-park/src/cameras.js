@@ -240,9 +240,9 @@ export function createCameras(pc, parent, canvas, requestRender, physics) {
     orbit.lookAt(target);
   }
 
-  function follow(pose, dt = 1 / 60) {
+  function follow(pose, dt = 1 / 60, actionView) {
     if (active === 'chase') {
-      chase.update(pose, dt, elevation, Boolean(drag));
+      chase.update(pose, dt, elevation, Boolean(drag), actionView);
       return;
     }
     if (active === 'walk') {
@@ -391,10 +391,10 @@ export function createCameras(pc, parent, canvas, requestRender, physics) {
       canvas.toggleAttribute('data-orbit', inputEnabled && enabled && interactive());
       follow(pose, 0);
     },
-    resetChase(pose) {
+    resetChase(pose,actionView) {
       if (active !== 'chase') return;
       finishDrag();
-      follow(pose, 0);
+      follow(pose, 0, actionView);
       requestRender();
     },
     follow,

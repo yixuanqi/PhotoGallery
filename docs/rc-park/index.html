@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="./src/outing.css">
   <link rel="stylesheet" href="./src/driving-hud.css">
   <link rel="stylesheet" href="./src/tire-use.css">
-  <link rel="stylesheet" href="./src/rally/rally.css">
+  <link rel="stylesheet" href="./src/rally/rally.css?r805">
   <link rel="stylesheet" href="./src/traction-review.css">
 </head>
 <body>
@@ -87,6 +87,7 @@
         <fieldset id="audio-controls">
           <label>总音量 <input id="audio-master" type="range" min="0" max="100" value="80"><output id="audio-master-value">80%</output></label>
           <label>机械声 <input id="audio-mechanical" type="range" min="0" max="100" value="80"><output id="audio-mechanical-value">80%</output></label>
+          <label>路面声 <input id="audio-ground" type="range" min="0" max="100" value="80"><output id="audio-ground-value">80%</output></label>
           <label><input type="checkbox" id="audio-mute"> 静音</label>
         </fieldset>
       </details>
@@ -231,7 +232,7 @@
     }
     if (new URLSearchParams(location.search).get('mode') === 'rally') {
       document.getElementById('stage').dataset.mode = 'rally';
-      document.title = 'SS01 风旗上山 · 松溪拉力';
+      document.title = new URLSearchParams(location.search).get('stunt') === 'jump' ? '三浪飞坡 · 松溪拉力' : 'SS01 风旗上山 · 松溪拉力';
     }
     if (location.protocol === 'file:') {
       document.getElementById('status').textContent = '请解压后双击 Start-RC-Park.cmd，或运行 python start-local.py。';
@@ -246,6 +247,27 @@
     }
   </script>
   <script src="./vendor/playcanvas.min.js"></script>
-  <script type="module" src="./src/main.js?r803"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "./src/audio/config.js": "./src/audio/config.js?r805",
+      "./src/audio/ground.js": "./src/audio/ground.js?r805",
+      "./src/audio/mixer.js": "./src/audio/mixer.js?r805",
+      "./src/audio/powertrain.js": "./src/audio/powertrain.js?r805",
+      "./src/audio/runtime.js": "./src/audio/runtime.js?r805",
+      "./src/audio/ui.js": "./src/audio/ui.js?r805",
+      "./src/cameras.js": "./src/cameras.js?r805",
+      "./src/rally/action-view.js": "./src/rally/action-view.js?r805",
+      "./src/rally/chase.js": "./src/rally/chase.js?r805",
+      "./src/rally/hud.js": "./src/rally/hud.js?r805",
+      "./src/rally/markers.js": "./src/rally/markers.js?r805",
+      "./src/rally/rules.js": "./src/rally/rules.js?r805",
+      "./src/rally/session.js": "./src/rally/session.js?r805",
+      "./src/rally/stage.js": "./src/rally/stage.js?r805",
+      "./src/rally/timing.js": "./src/rally/timing.js?r805"
+    }
+  }
+  </script>
+  <script type="module" src="./src/main.js?r805"></script>
 </body>
 </html>

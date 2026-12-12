@@ -45,7 +45,7 @@ export function createPowertrain(ctx, outputs) {
     // Slow, irregular common pitch fluctuations keep the steady-speed whine
     // from sounding like a test tone. No oscillator is retriggered per step.
     const flutter = ctx.createGain();
-    flutter.gain.value = 740 * Math.sqrt(ctx.sampleRate / 48000);
+    flutter.gain.value = 540 * Math.sqrt(ctx.sampleRate / 48000);
     nodes.push(flutter);
     filter(flutter, 'lowpass', 28, -3);
     function voice(output, harmonics, resonance, q, attack, release, inertia = attack) {
@@ -86,10 +86,10 @@ export function createPowertrain(ctx, outputs) {
         params.set(param, value);
     }
 
-    const motor = voice(outputs.motor, [1, 0.54, 0.32, 0.07, 0.13, 0.04], 2.35, 2.1, 0.012, 0.022);
-    const gear = voice(outputs.gear, [1, 0.29, 0.17], 1.17, 4.8, 0.009, 0.017);
-    const servo = voice(outputs.servo, [1, 0.76, 0.46, 0.42, 0.16, 0.17, 0.15], 2.08, 2.7, 0.004, 0.011, 0.024);
-    const brake = voice(outputs.brake, [1, 0.25, 0.29, 0.15], 1.86, 1.8, 0.005, 0.015);
+    const motor = voice(outputs.motor, [1, 0.46, 0.21, 0.08, 0.04, 0.02], 1.64, 1.9, 0.039, 0.069, 0.037);
+    const gear = voice(outputs.gear, [1, 0.18, 0.06], 1.06, 3.1, 0.028, 0.058, 0.029);
+    const servo = voice(outputs.servo, [1, 0.45, 0.19, 0.06], 1.54, 2.1, 0.012, 0.024, 0.019);
+    const brake = voice(outputs.brake, [1, 0.19, 0.09, 0.04], 1.48, 1.4, 0.029, 0.034);
     const start = ctx.currentTime;
     for (const source of sources) source.start(start);
 
@@ -132,22 +132,25 @@ export function createPowertrain(ctx, outputs) {
         const moving = rollGate * unit((spin - 0.45) / 3.2);
         const speed01 = unit(spin / 44);
         const steer01 = unit((steerRateRadS - 0.025) / 3);
-        const motorHz = 87 + 9.4 * spin;
-        const gearHz = 270 + 28.8 * spin;
+        const motorHz = 76 + 4.6 * spin;
+        const gearHz = 173 + 11.1 * spin;
         // The small servo spins up from rest and briefly winds down under
         // the release envelope. Its amplitude only follows actual rack travel.
-        const servoHz = 215 + 448 * steer01;
-        const brakeHz = 142 + 158 * Math.min(speed, 4);
+        const servoHz = 195 + 235 * steer01;
+        const brakeHz = 106 + 88 * Math.min(speed, 4);
+        // At cruise, torque can approach zero even under power. ESC state
+        // distinguishes a driven rotor from a coasting shaft at the same speed.
+        const powered = driving && coupled;
         const levels = {
-            motor: moving * (0.34 + 0.4 * speed01) + 0.26 * load01,
-            gear: moving * (0.44 + 0.33 * speed01 + 0.23 * load01),
+            motor: moving * (powered ? 0.38 + 0.25 * speed01 : 0.12) + 0.35 * load01,
+            gear: moving * (powered ? 0.46 + 0.22 * speed01 + 0.20 * load01 : 0.36),
             servo: Math.sqrt(steer01),
             brake: Math.sqrt(brake01)
         };
-        motor(atS, motorHz, levels.motor, 0.132, 0.32 + 0.26 * load01);
-        gear(atS, gearHz, levels.gear, 0.043, 0.36 + 0.23 * loadEdge);
-        servo(atS, servoHz, levels.servo, 0.052, 0.535);
-        brake(atS, brakeHz, levels.brake, 0.075, 0.56);
+        motor(atS, motorHz, levels.motor, 0.071, 0.24 + 0.16 * load01);
+        gear(atS, gearHz, levels.gear, 0.019, 0.21 + 0.14 * loadEdge);
+        servo(atS, servoHz, levels.servo, 0.026, 0.29);
+        brake(atS, brakeHz, levels.brake, 0.042, 0.32);
         state = { model, step: step.step, speedProxyMps: spin * left.radiusM, shaftProxyRadS, load01,
             steerRateRadS, brake01, motorHz, gearHz, servoHz, brakeHz, levels };
     }

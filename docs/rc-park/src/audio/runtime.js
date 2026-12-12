@@ -1,7 +1,7 @@
 import { defaultEnabled, lookAheadS, maxQueuedSteps, readMix } from './config.js';
 import { createMixer } from './mixer.js';
 
-// Retain only the powertrain projection in normal play. The full four-wheel
+// Retain only the powertrain and ground fields in normal play. The full four-wheel
 // snapshot belongs to the solver for the duration of captureStep only.
 function retain(dst, src) {
   dst.epoch = src.epoch;
@@ -18,6 +18,10 @@ function retain(dst, src) {
     const wheel = src.wheels[i], out = dst.wheels[i];
     out.inContact = wheel.inContact;
     out.radiusM = wheel.radiusM;
+    out.soundKey = wheel.soundKey;
+    out.loadN = wheel.loadN;
+    out.longitudinalSpeedMps = wheel.longitudinalSpeedMps;
+    out.lateralSlipMps = wheel.lateralSlipMps;
     out.driveNm = wheel.driveNm;
     out.relativeOmegaRadS = wheel.relativeOmegaRadS;
   }
@@ -70,7 +74,7 @@ export function createAudioRuntime({ model, audioOverride, mix, borrowContext, d
     depth = 0;
     lastAt = 0;
     prevSim = lastStep = lastClosedStep = lastScheduleDelayMs = null;
-    try { graph?.powertrain.clear(ctx.currentTime); }
+    try { graph?.clear(ctx.currentTime); }
     catch { fail(); }
   }
   function setPaused(reason, active) {
@@ -159,7 +163,7 @@ export function createAudioRuntime({ model, audioOverride, mix, borrowContext, d
           // Preserve substep spacing, with bounded lead even in accelerated QA.
           const next = prevSim === null ? now + lookAheadS : lastAt + (s.simS - prevSim);
           lastAt = Math.max(now, lastAt, Math.min(now+0.033, next < now-0.02 ? now+lookAheadS : next));
-          graph.powertrain.update(s,lastAt);
+          graph.update(s,lastAt);
           lastScheduleDelayMs = (lastAt-now)*1000;
           prevSim = s.simS;
         }
@@ -174,7 +178,7 @@ export function createAudioRuntime({ model, audioOverride, mix, borrowContext, d
     return {model, state:state(), muted:mix.master.muted, epoch, ...counts,
       activeNodes:graph?.nodeCount ?? 0, queueDepth:depth, lastClosedStep, lastScheduleDelayMs,
       pausedReasons:[...pauses], lastStep:structuredClone(lastStep),
-      powertrain:structuredClone(graph?.powertrain.read() ?? null)};
+      ground:structuredClone(graph?.ground.read() ?? null), powertrain:structuredClone(graph?.powertrain.read() ?? null)};
   }
   function dispose() {
     if (disposed) return;
