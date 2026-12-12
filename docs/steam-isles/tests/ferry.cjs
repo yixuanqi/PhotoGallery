@@ -8,7 +8,7 @@ run(async ({browser,url,evidence})=>{
   page.on('pageerror',e=>errors.push(e.stack));
   page.on('response',r=>{if (r.status()>=400) errors.push(r.url());});
   target.searchParams.set('inspect','');
-  target.searchParams.set('seed','1');
+  target.searchParams.set('seed','18');
   target.searchParams.set('map','ferry');
   target.searchParams.delete('weather');
   // Advance the release game via its RAF loop, without altering any units.
@@ -93,16 +93,16 @@ run(async ({browser,url,evidence})=>{
   assert.deepEqual(start.renderedDecks,[0,2]);
   assert.equal(start.cover.filter(r=>r.kind==='mill').length,4);
   await snap('spawn');
-  // Drive from the duck team's quay, turn onto the NE span and stop.
+  // From the expanded quay approach the NE span diagonally, then stop.
   await key.down('d');
-  await frames(5);
+  await frames(4);
   await key.up('d');
   await key.down('w');
-  await frames(18);
+  await frames(17);
   await key.down('a');
   await frames(2);
   await key.up('a');
-  const crossing=await frames(5);
+  const crossing=await frames(7);
   await key.up('w');
   assert.equal(crossing.elapsed,3);
   assert.ok(crossing.units[0].z<-10);

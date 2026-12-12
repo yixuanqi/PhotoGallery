@@ -8,8 +8,9 @@ run(async ({browser,url,evidence})=>{
   target.searchParams.set('inspect','');
   target.searchParams.set('cup','1');
   target.searchParams.set('map','ferry');
-  // The final round of this series eliminates the player early.
-  target.searchParams.set('seed','1');
+  // With the enlarged maps, driving into the closing contest in round one
+  // exercises the spectator handoff and both fast-forward transitions.
+  target.searchParams.set('seed','4');
   page.on('pageerror',e=>errors.push(e.stack));
   page.on('response',r=>{if (r.status()>=400) errors.push(r.url());});
   // Drive only the animation clock. All starts, returns, resumptions,
@@ -87,7 +88,7 @@ run(async ({browser,url,evidence})=>{
   const first=start.festival.active;
   assert.deepEqual([start.screen,start.team,start.cupRound,start.mapId,start.model],['play','rabbit',0,'ferry','swift']);
   assert.deepEqual(first.rounds.map(r=>r.mapId),['ferry','isles','ferry']);
-  assert.equal(first.seed,1);
+  assert.equal(first.seed,4);
   assert.ok(first.rounds.every(r=>r.result===null));
   await frames(30);
   assert.deepEqual((await lobby(true)).active,first);
@@ -121,10 +122,15 @@ run(async ({browser,url,evidence})=>{
     assert.equal(s.festival.active.rounds[i].seed,first.rounds[i].seed);
     assert.deepEqual(s.festival.active.rounds.slice(0,i).map(r=>r.result),results);
     assert.ok(!s.practice && !s.winner && !s.spectating && !s.echo);
-    await frames(22);
+    s=await frames(22);
     await snap('round-'+(i+1));
-    let fast=false;
+    let fast=false, driving=false;
     for (let batch=0;batch<64 && s.screen==='play';batch++) {
+      if (!driving && !s.spectating && s.elapsed>=284 && s.elapsed<290) {
+        s=await frames(Math.round((290-s.elapsed)*10));
+        await page.keyboard.down('w');
+        driving=true;
+      }
       if (s.spectating && !fast) {
         fast=true;
         skipped++;
@@ -138,6 +144,7 @@ run(async ({browser,url,evidence})=>{
         }
       } else s=await frames(60);
     }
+    if (driving) await page.keyboard.up('w');
     assert.equal(s.screen,'result');
     assert.ok(s.winner && s.elapsed<=360);
     const cup=i===2 ? s.festival.complete : s.festival.active;

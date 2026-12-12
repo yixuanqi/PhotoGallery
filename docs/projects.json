@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 59,
+  "catalogVersion": 60,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-13",
@@ -1273,11 +1273,13 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "testing",
-      "summary": "带领一支动物车队参加三局邀请赛。雨中抢过风车渡口的浮桥，入夜在风铃群岛追逐灯塔金光，靠三局总分赢得纪念车旗。",
+      "summary": "四支动物车队在丘陵、农舍和浮桥间争夺灯塔。沿环岛车道绕行，抢下技能包，指挥队友包抄或回援移动城堡。",
       "tags": [
         "风铃湾",
         "四阵营混战",
         "风车渡口",
+          "地形与车道",
+          "随机技能包",
           "三局邀请赛",
           "昼夜与阵雨",
         "阵营技能",
@@ -1302,8 +1304,8 @@
       "galaxy": {
         "icon": "🦆",
         "category": "online",
-          "description": "四队 12 辆坦克同场。阵雨预告涨潮，桥灯指引夜路。可单局争灯塔，或在风车渡口和风铃群岛连赛三局，每局换车，按阵营名次累计积分。",
-          "note": "v0.12.0 单人试玩。左右选队，回车开赛。T 邀请赛或续赛，P 纪念册，B 切换天气，C 选图，Z 选规则，X 换车。WASD 驾驶，鼠标左键或方向键射击，空格短冲，Q 分身，E 指挥。",
+          "description": "四队 12 辆坦克同场。风铃群岛的环道和风车渡口的岔路都能提速，泥洼会减速。驶过技能包获得加速、连射、强攻或城堡保护。可单局争灯塔，也可参加三局邀请赛。",
+          "note": "v0.13.0 单人试玩。左右选队，回车出发。C 选图，Z 选规则，X 换车，T 邀请赛，P 纪念册，B 天气。WASD 驾驶，鼠标左键或方向键射击，空格短冲，Q 分身，E 指挥，Tab 看分工和增益。",
         "linkText": "↗ 选择队伍",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/steam-isles",
         "palette": [

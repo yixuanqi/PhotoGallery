@@ -1,6 +1,7 @@
-import { sides, factions } from './expedition.js?v=0.12.0';
-import { convergenceStart, landfall } from './tides.js?v=0.12.0';
-import { land } from './traits.js?v=0.12.0';
+import { sides, factions, campDepth } from './expedition.js?v=0.13.0';
+import { packTypes } from './packs.js?v=0.13.0';
+import { convergenceStart, landfall } from './tides.js?v=0.13.0';
+import { land } from './traits.js?v=0.13.0';
 
 // Patrols and supplies run on gameplay time in both castle modes.
 const teams = ['duck','bear'];
@@ -31,7 +32,7 @@ function converge(c,elapsed) {
     c.startLane ??= c[c.axis];
     c[c.axis]=c.startLane*(1-age/10);
   } else {
-    const distance=19.5-12.85*Math.min(1,(age-10)/45);
+    const distance=campDepth-(campDepth-6.65)*Math.min(1,(age-10)/45);
     const angle=Math.PI/4*Math.max(0,Math.min(1,(elapsed-landfall+15)/15));
     c.x=distance*(x*Math.cos(angle)-z*Math.sin(angle));
     c.z=distance*(x*Math.sin(angle)+z*Math.cos(angle));
@@ -64,7 +65,7 @@ export function damageFort(g,ball,damage) {
   const fort = g.forts.find(f => f.hp && f.team !== ball.team &&
     Math.hypot(ball.x-f.x,ball.z-f.z)<=f.r+.21);
   if (!fort) return false;
-  const lost = Math.min(fort.hp,damage);
+  const lost = Math.min(fort.hp,fort.ward ? Math.ceil(damage*packTypes.shield.factor) : damage);
   fort.hp -= lost;
   fort.hit = .2;
   fort.lastDamage = lost;

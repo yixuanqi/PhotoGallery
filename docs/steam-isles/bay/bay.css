@@ -308,6 +308,20 @@ tr.rabbit,tr.squirrel { color:var(--color) }
   max-width:93%; font-size:min(1em,3.3vw);
 }
 #play:has(#watch:not(:empty)) :is(#tactics,#status) { display:none }
+#conditions { display:none }
+[data-mode=brawl] #play:not(:has(#watch:not(:empty))) #conditions {
+  display:flex; gap:.5em; position:absolute; bottom:calc(2.6% + 7.3em); left:1.5%;
+  font-size:.8em; color:#fff9df; white-space:nowrap;
+}
+#conditions span { background:#163f38eb; border-radius:1.2em; padding:.38em .77em; border:.12em solid var(--tint,#f9da88) }
+#conditions span:empty { display:none }
+#conditions #ward { --tint:#8dc8ff }
+#conditions #road.mud { background:#693a24eb }
+[data-mode=brawl][data-screen=pause] #modal section { font-size:min(var(--s),2.08vh,3.2vw) }
+[data-mode=brawl][data-screen=play] #modal section { font-size:min(var(--s),2.06vh,2.98vw); width:min(96vw,36em) }
+@media(max-width:710px) {
+  [data-mode=brawl] #play:not(:has(#watch:not(:empty))) #conditions { left:50%; transform:translateX(-50%); font-size:min(2.55vw,2.4vh); bottom:calc(2.6% + 8em) }
+}
 @media(max-width:1100px) {
   [data-mode=brawl] #drive-sound { display:none }
 }

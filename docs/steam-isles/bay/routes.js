@@ -1,9 +1,12 @@
-import { river, passable, surface, bankMargin } from './tides.js?v=0.12.0';
-import { factions, isles } from './expedition.js?v=0.12.0';
-import { ferry, lanes, onCrossing, ferryPassable, clearance as ferryClearance, toLocal, toWorld } from './ferry.js?v=0.12.0';
+import { river, passable, surface, bankMargin } from './tides.js?v=0.13.0';
+import { factions, isles } from './expedition.js?v=0.13.0';
+import { terrainAt } from './terrain.js?v=0.13.0';
+import { ferry, lanes, onCrossing, ferryPassable, clearance as ferryClearance, toLocal, toWorld } from './ferry.js?v=0.13.0';
 
-function landing(lane,sign) {
-  return {...toWorld(lane,ferry.center+sign*1.12,sign*(ferry.span+1.65)),patrol:true,waypoint:true};
+function landing(lane,sign,approach=false) {
+  // +v runs clockwise. Its right lane lies on the -u side of the deck.
+  const v=approach ? 1.2-ferry.span : ferry.span+1.65;
+  return {...toWorld(lane,ferry.center-sign*1.2,sign*v),patrol:true,waypoint:true,deck:lane.id,sign};
 }
 
 // Send the wing on the open side to the neighbouring shore. Opposite
@@ -21,7 +24,8 @@ export function flankGoal(g,u) {
   // Don't recall a distant wing from the island just as the warning starts.
   const approach=Math.hypot(pos.u-ferry.center,pos.v+sign*ferry.span);
   if (approach>18 || g.ferry.seconds-ferry.warning < approach/4) return;
-  return landing(lane,sign);
+  // Line up before entering, not after meeting the opposite wing mid-span.
+  return landing(lane,sign,sign*pos.v<-ferry.span);
 }
 
 // Treat a warning as closed when planning new approaches. The physical
@@ -32,6 +36,7 @@ function finishCrossing(g,u,goal) {
   const id=onCrossing(u.x,u.z);
   if (id<0 || id%2!==g.ferry.pair) return;
   const lane=lanes[id];
+  if (goal?.deck===id) return landing(lane,goal.sign);
   const heading=u.course ?? u.yaw ?? (goal && Math.atan2(goal.z-u.z,goal.x-u.x));
   const drift=Math.sin(heading-lane.angle);
   const side=Math.abs(drift)>.3 ? drift : toLocal(lane,u.x,u.z).v;
@@ -42,6 +47,10 @@ function finishCrossing(g,u,goal) {
 // Only the topology is permanent. Each decision checks the current water
 // level and castle positions; other drivers use the local steering loop.
 const stride=1.5, margin=1.1;
+const roadCost=(id,x,z)=>{
+  const kind=terrainAt(id,x,z);
+  return kind==='mud' ? 1/.68 : kind==='trail' ? 1/1.22 : 1;
+};
 const half=Math.floor((isles.bounds.x-1.5)/stride), width=2*half+1;
 const grid=Array.from({length:width*width},(_,i)=>{
   const x=(i%width-half)*stride, z=(Math.floor(i/width)-half)*stride;
@@ -51,7 +60,10 @@ const grid=Array.from({length:width*width},(_,i)=>{
     if (!(j||k) || Math.abs(x/stride+j)>half || Math.abs(z/stride+k)>half) continue;
     edges.push({to:i+j+k*width,dx:j,dz:k*width,length:stride*(j&&k ? Math.SQRT2 : 1)});
   }
-  return {x,z,edges,cost:shallow ? 1/.6 : 1};
+  // Sample static surfaces once. Water, bridge closures and moving forts
+  // still use the live state during each search.
+  return {x,z,edges,isles:shallow ? 1/.6 : roadCost('isles',x,z),
+    ferry:shallow ? 1/.6 : roadCost('ferry',x,z)};
 });
 
 // Trim the grid path against full segments so a diagonal shortcut cannot
@@ -119,6 +131,7 @@ export function route(g,u,goal) {
     const p={x:3.45*Math.cos(bearing),z:3.45*Math.sin(bearing)};
     if (Math.hypot(p.x-u.x,p.z-u.z)>.3 && clear(g,u,p)) return {...p,patrol:true,waypoint:true};
   }
+  const map=g.ferry ? 'ferry' : 'isles';
   const start=Math.round(u.x/stride)+half+(Math.round(u.z/stride)+half)*width;
   const distance=i=>Math.hypot(grid[i].x-goal.x,grid[i].z-goal.z);
   free.fill(0);
@@ -140,7 +153,7 @@ export function route(g,u,goal) {
     const gap=distance(i)-(goal.r||0);
     if (gap<1.8 || (gap<2*stride && clear(g,grid[i],goal))) { best=i; break; }
     for (const {to,dx,dz,length} of grid[i].edges) {
-      const score=cost[i]+length*grid[to].cost;
+      const score=cost[i]+length*grid[to][map];
       if (score>=cost[to] || !walkable(g,to)) continue;
       if (i!==start && dx && dz && (!walkable(g,i+dx) || !walkable(g,i+dz))) continue;
       if (i===start && !clear(g,u,grid[to])) continue;

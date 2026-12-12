@@ -29,7 +29,7 @@ test('four compass formations, 12 real vehicles and 4 separate patrols for each 
     assert.equal(g.active,3*i);
     assert.equal(g.units.length,12);
     assert.equal(g.forts.length,4);
-    assert.deepEqual(g.bases.map(b=>[b.x,b.z]),[[24,0],[-24,0],[0,24],[0,-24]]);
+    assert.deepEqual(g.bases.map(b=>[b.x,b.z]),[[31,0],[-31,0],[0,31],[0,-31]]);
     for (const u of g.units) {
       assert.ok(clearHull(u.x,u.z,u.yaw,g.solids,isles.bounds));
       assert.equal(u.model,u.id%3?'standard':model);

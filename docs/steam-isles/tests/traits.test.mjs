@@ -22,8 +22,17 @@ function hit(g,u) {
 }
 
 test('captains at equal distance choose the incoming wing on all four shores',()=>{
-  const [g]=setup('duck');
-  for(const u of g.units.filter(u=>u.id%3===0)) {
+  for(const team of sides) {
+    const [g,u]=setup(team);
+    // Hill cover now breaks the symmetry of the old starting positions.
+    // Place two equally visible rivals on either side of the home road.
+    const opposing=g.units.filter(v=>v.team!==team);
+    for(const [i,v] of opposing.slice(1,3).entries()) {
+      const offset=(i?1:-1)*3;
+      v.x=u.x*.85-offset*Math.sin(u.yaw);
+      v.z=u.z*.85+offset*Math.cos(u.yaw);
+      assert.ok(!g.blocks(u,v));
+    }
     const {target}=assignment(g,u);
     assert.equal(target.id%3,1);
     assert.notEqual(target.team,u.team);

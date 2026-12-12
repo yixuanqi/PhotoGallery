@@ -26,17 +26,25 @@ export const factions = {
 };
 export const sides = Object.keys(factions);
 export const modes = {brawl:'四阵营混战',castle:'移动城堡战',relay:'经典接力赛',survival:'生存挑战'};
-const around = (x,z,r) => [{x,z,r},{x:-z,z:x,r},{x:-x,z:-z,r},{x:z,z:-x,r}];
+export const campDepth=25.5;
+const around = (x,z,r,kind) => [[x,z],[-z,x],[-x,-z],[z,-x]].map(([x,z])=>({x,z,r,kind}));
 export const isles = {
-  name:'风铃群岛',bounds:{x:28.5,z:28.5},
-  cover:[{x:0,z:0,r:2.1,kind:'light'},...around(10.1,13.8,1.35),
-    ...around(15.4,12.5,1.5),...around(22,-16.4,1.31),...around(24.6,10.9,1.16)],
+  name:'风铃群岛',bounds:{x:36,z:36},
+  // Two passes between neighbouring camps, plus a fast loop behind the hills.
+  cover:[{x:0,z:0,r:2.1,kind:'light'},
+    ...around(15.5,9.8,1.8,'bluff'),...around(9.8,15.5,1.8,'grove'),
+    ...around(21.5,14.2,1.8,'grove'),...around(14.2,21.5,1.8,'bluff'),
+    ...around(24.5,24.5,1.65,'bluff'),
+    ...around(30.8,18.5,1.6,'orchard'),...around(18.5,30.8,1.6,'orchard')],
 };
 export const ferryField = {
   name:'风车渡口',bounds:isles.bounds,
   cover:[{x:0,z:0,r:2.1,kind:'light'},
-    ...around(22.6,12.4,1.65).map(p=>({...p,kind:'mill'})),
-    ...around(11.3,22.8,1.35),...around(24.8,-7.6,1.25)],
+    // Mill and cliff foundations sit flush against opposite banks. No narrow
+    // gap between a bank and solid scenery can strand a driver on the edge.
+    ...around(20.2,13.3,1.7,'mill'),...around(13.3,20.2,1.7,'bluff'),
+    ...around(30.7,19.1,1.8,'farm'),...around(19.1,30.7,1.8,'grove'),
+    ...around(31.3,8.5,1.4,'orchard'),...around(8.5,31.3,1.4,'orchard')],
 };
 export const islands = {isles,ferry:ferryField};
 export const fields = {...arenas,...islands};

@@ -1,4 +1,4 @@
-import { factions } from './expedition.js?v=0.12.0';
+import { factions } from './expedition.js?v=0.13.0';
 
 const paper='#fff9dc', gold='#ffc640', ink='#864121', shine='#fff2a4';
 const accent=team=>Object.hasOwn(factions,team) ? factions[team].color : factions.duck.color;

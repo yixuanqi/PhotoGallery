@@ -36,7 +36,10 @@ test('all bridge decks stay dry, permit a vehicle at high tide, and line up with
   for(const team of sides) {
     const g=quiet(36,team),p=g.units[g.active];
     let frames=0;
-    for(let i=0;i<100;i++){
+    // The new shore starts 5.5 units further back. Test ordinary driving
+    // without a speed pickup shortening the time spent over the planks.
+    g.packs=[];
+    for(let i=0;i<155;i++){
       play(g,{throttle:1});
       if(surface(p.x,p.z)==='bridge') frames++;
       assert.ok(passable(p.x,p.z,g.tide.deep,bankMargin(g.tide.deep)));

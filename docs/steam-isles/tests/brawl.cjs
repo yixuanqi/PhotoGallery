@@ -35,8 +35,8 @@ run(async ({browser,url,evidence})=>{
   };
   const target = new URL(url);
   target.searchParams.set('inspect','');
-  // Seed 8 contains both a spectator handoff and a full 12-second claim.
-  target.searchParams.set('seed',process.env.STEAM_ISLES_FULL ? '8' : '123');
+  // This series exercises the spectator handoff and a full 12-second claim.
+  target.searchParams.set('seed',process.env.STEAM_ISLES_FULL ? '10' : '123');
   await page.goto(target.href);
   await page.waitForFunction(()=>typeof window.bayState==='function',null,{polling:50});
   const home = await frames(2);

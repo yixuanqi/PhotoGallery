@@ -1,9 +1,11 @@
 import { seed } from './paint.js';
-import { river } from '../bay/tides.js?v=0.12.0';
-import { ferry, lanes, toWorld } from '../bay/ferry.js?v=0.12.0';
+import { river } from '../bay/tides.js?v=0.13.0';
+import { ferry, lanes, toWorld } from '../bay/ferry.js?v=0.13.0';
+import { isles } from '../bay/expedition.js?v=0.13.0';
 
 const {PI,cos,sin}=Math;
 const tau=2*PI;
+const edge=isles.bounds.x;
 const flat=-PI/2, facing=-Math.asin(.70);
 const mix=(a,b,x)=>a+(b-a)*x;
 
@@ -98,7 +100,7 @@ function showers(root,rnd) {
     circles(.42*rain,paint=>{
       for (const d of drops) {
         const f=(d.speed*t+d.offset)%1;
-        if (f>.22 || Math.hypot(d.x,d.z)>27) continue;
+        if (f>.22 || Math.max(Math.abs(d.x),Math.abs(d.z))>edge-.26) continue;
         const r=.07+.95*f;
         paint(d.x,.14,d.z,r,r,flat);
       }
@@ -116,13 +118,13 @@ function shoreline(root,rnd,quad,spark) {
     if (Math.min(Math.abs(x),Math.abs(z))>river.deck+.25) glints.push({x,z});
   }
   const ringCount=glints.length;
-  for (const lane of lanes) for (let j=0;j<22;j++) {
-    const u=j<6 ? 11.7+2.5*rnd() : 21.4+13*rnd();
+  for (const lane of lanes) for (let j=0;j<31;j++) {
+    const u=j<6 ? 11.7+2.5*rnd() : 21.4+(edge*Math.SQRT2-ferry.half-22)*rnd();
     glints.push(toWorld(lane,u,(rnd()-.5)*5.6));
   }
   const shine=layer(root,'water-glints',quad,glints.length,0xffe4a4,spark);
-  const fireflies=Array.from({length:88},(_,i)=>{
-    const a=tau*rnd(), r=(i%3 ? 14 : 21)+rnd()*5;
+  const fireflies=Array.from({length:120},(_,i)=>{
+    const a=tau*rnd(), r=(i>=88 ? edge-7 : i%3 ? 14 : 21)+rnd()*5;
     return {x:r*cos(a),z:r*sin(a),s:rnd()+.5};
   });
   const lights=layer(root,'fireflies',quad,fireflies.length,0xffef79,spark);

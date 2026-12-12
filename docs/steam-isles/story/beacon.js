@@ -1,5 +1,5 @@
-import { factions } from '../bay/expedition.js?v=0.12.0';
-import { beaconRadius, captureSeconds, beamWidth } from '../bay/tides.js?v=0.12.0';
+import { factions } from '../bay/expedition.js?v=0.13.0';
+import { beaconRadius, captureSeconds, beamWidth } from '../bay/tides.js?v=0.13.0';
 
 const tau = 2*Math.PI, slices = 180;
 

@@ -1,6 +1,26 @@
-import { factions } from './expedition.js?v=0.12.0';
-import { river, beaconRadius, captureSeconds, beamWidth } from './tides.js?v=0.12.0';
-import { ferry, lanes } from './ferry.js?v=0.12.0';
+import { factions } from './expedition.js?v=0.13.0';
+import { river, beaconRadius, captureSeconds, beamWidth } from './tides.js?v=0.13.0';
+import { ferry, lanes } from './ferry.js?v=0.13.0';
+import { terrainAt } from './terrain.js?v=0.13.0';
+import { packTypes } from './packs.js?v=0.13.0';
+
+// Sample once per map, using exactly the road and mud contours the cars use.
+const terrainLayers=new Map();
+function routes(g) {
+  if (terrainLayers.has(g.mapId)) return terrainLayers.get(g.mapId);
+  const canvas=document.createElement('canvas');
+  canvas.width=g.bounds.x*6;
+  canvas.height=g.bounds.z*6;
+  const ink=canvas.getContext('2d');
+  for(let z=0;z<canvas.height;z++) for(let x=0;x<canvas.width;x++) {
+    const ground=terrainAt(g.mapId,(x+.5)/3-g.bounds.x,(z+.5)/3-g.bounds.z);
+    if (ground==='grass') continue;
+    ink.fillStyle=ground==='trail'?'#ffdc826e':'#6e3924a0';
+    ink.fillRect(x,z,1,1);
+  }
+  terrainLayers.set(g.mapId,canvas);
+  return canvas;
+}
 
 // Share the silhouettes with the overhead labels. On a small radar keep
 // just the gold disc and teal square rather than squeezing in tiny text.
@@ -155,11 +175,12 @@ export function radar(c,g,focus,cx,cz,halfX,halfZ,w,h) {
   for (const {x,z,color} of Object.values(factions)) {
     c.beginPath();
     c.moveTo(0,0);
-    c.lineTo((x-z)*29,(z+x)*29);
-    c.lineTo((x+z)*29,(z-x)*29);
+    c.lineTo((x-z)*g.bounds.x,(z+x)*g.bounds.z);
+    c.lineTo((x+z)*g.bounds.x,(z-x)*g.bounds.z);
     c.fillStyle = color+'55';
     c.fill();
   }
+  c.drawImage(routes(g),-g.bounds.x,-g.bounds.z,2*g.bounds.x,2*g.bounds.z);
   channels(c,g);
   c.fillStyle = '#fffcbe26';
   c.strokeStyle = '#fffcdada';
@@ -181,7 +202,7 @@ export function radar(c,g,focus,cx,cz,halfX,halfZ,w,h) {
     }
     c.beginPath();
     c.arc(r.x,r.z,r.r,0,2*Math.PI);
-    c.fillStyle = r.kind ? '#fff6bd' : '#203f37a6';
+    c.fillStyle = r.kind==='light' ? '#fff6bd' : '#203f37a6';
     c.fill();
     if (r.kind==='light' && g.beacon.chase && g.beacon.scorer) {
       c.beginPath();
@@ -189,6 +210,18 @@ export function radar(c,g,focus,cx,cz,halfX,halfZ,w,h) {
       c.fillStyle=factions[g.beacon.scorer].color;
       c.fill();
     }
+  }
+  for (const item of g.packs) {
+    const type=packTypes[item.kind];
+    c.save();
+    c.translate(item.x,item.z);
+    c.rotate(Math.PI/4);
+    c.fillStyle=type.color;
+    c.strokeStyle='#fffde0';
+    c.lineWidth=.58;
+    c.fillRect(-1.55,-1.55,3.1,3.1);
+    c.strokeRect(-1.55,-1.55,3.1,3.1);
+    c.restore();
   }
   for (const b of g.bases) if (b.online) {
     c.fillStyle = '#fff9d8';
@@ -200,7 +233,7 @@ export function radar(c,g,focus,cx,cz,halfX,halfZ,w,h) {
     c.fillStyle = factions[f.team].color;
     c.fillRect(f.x-2,f.z-2,4,4);
     c.lineWidth = f===g.focus ? 1.2 : .65;
-    c.strokeStyle = f===g.focus ? '#ffda46' : '#fff8de';
+    c.strokeStyle = f.ward ? '#a6edff' : f===g.focus ? '#ffda46' : '#fff8de';
     c.strokeRect(f.x-2,f.z-2,4,4);
   }
   function mark(u,active) {

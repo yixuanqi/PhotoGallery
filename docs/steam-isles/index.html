@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#a2d974">
   <title>豆豆号 · 移动城堡大作战</title>
   <link rel="icon" href="./bay/duck.svg">
-  <link rel="stylesheet" href="./bay/bay.css?v=0.12.0">
-  <link rel="stylesheet" href="./bay/festival.css?v=0.12.0">
+  <link rel="stylesheet" href="./bay/bay.css?v=0.13.0">
+  <link rel="stylesheet" href="./bay/festival.css?v=0.13.0">
 </head>
 <body data-screen="loading" data-team="duck">
   <canvas id="scene" aria-label="移动城堡大作战"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="team">
-    <span id="build">v0.12.0</span>
+    <span id="build">v0.13.0</span>
     <div id="invites">
       <button data-pick="cup"><svg viewBox="0 0 40 40" aria-hidden="true">
         <g stroke="#874217" stroke-width="2.2" stroke-linejoin="round">
@@ -96,6 +96,7 @@
     <div id="objective"><b></b><div id="claims"></div></div>
     <div id="watch"></div>
     <div id="race" hidden></div>
+    <div id="conditions"><span id="road"></span><span id="perk"></span><span id="ward"></span></div>
     <div id="tactics">
       <div id="echo"><i></i><kbd>Q</kbd><b>回声分身</b></div>
       <div id="order"><kbd>E</kbd><b>自主战术</b></div>
@@ -116,6 +117,6 @@
   <aside id="festival" hidden role="dialog" aria-modal="true" aria-labelledby="event-title"></aside>
   <div id="splash" role="status">正在驶入风铃群岛…</div>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./bay/main.js?v=0.12.0"></script>
+  <script type="module" src="./bay/main.js?v=0.13.0"></script>
 </body>
 </html>

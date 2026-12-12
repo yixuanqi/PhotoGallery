@@ -1,13 +1,15 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.12.0';
-import { record, replay, command, reconcile, directive } from './tactics.js?v=0.12.0';
-import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.12.0';
-import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface, beaconOpens, previewTime } from './tides.js?v=0.12.0';
-import { route } from './routes.js?v=0.12.0';
-import { fields, models, sides } from './expedition.js?v=0.12.0';
-import { startSurvival, survivalStep } from './survival.js?v=0.12.0';
-import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.12.0';
-import { planCrew } from './crew-plan.js?v=0.12.0';
-import { clearance, ferryState, ferryPassable, ferryPoint, exitLane, exitGoal, releaseDecks } from './ferry.js?v=0.12.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.13.0';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.13.0';
+import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.13.0';
+import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface, beaconOpens, previewTime } from './tides.js?v=0.13.0';
+import { route } from './routes.js?v=0.13.0';
+import { fields, models, sides } from './expedition.js?v=0.13.0';
+import { startSurvival, survivalStep } from './survival.js?v=0.13.0';
+import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.13.0';
+import { planCrew } from './crew-plan.js?v=0.13.0';
+import { initPacks, stepPacks, packTypes } from './packs.js?v=0.13.0';
+import { terrainAt } from './terrain.js?v=0.13.0';
+import { clearance, ferryState, ferryPassable, ferryPoint, exitLane, exitGoal, releaseDecks } from './ferry.js?v=0.13.0';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
@@ -75,6 +77,7 @@ export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', mo
       battlefield(g,g.offset);
       patrol(g,0);
     }
+    initPacks(g);
   }
   return g;
 }
@@ -157,24 +160,60 @@ function freeSpawn(g,p) {
   return true;
 }
 
+// Resolve only the remaining penetration against the free side. A wall,
+// bridge lip or passing castle can reject part of the first correction.
+// Yield laterally in a head-on jam, without changing either vehicle's yaw.
+function splitContact(g,a,b,nx,nz,depth) {
+  const first=a.id===g.active ? .22 : b.id===g.active ? .78 : .5;
+  const ax=a.x,az=a.z,bx=b.x,bz=b.z;
+  move(g,a,nx*depth*first,nz*depth*first);
+  const rest=depth-((a.x-ax)*nx+(a.z-az)*nz);
+  if (rest>.00001) move(g,b,-nx*rest,-nz*rest);
+  const left=rest+(b.x-bx)*nx+(b.z-bz)*nz;
+  if (left>.00001) move(g,a,nx*left,nz*left);
+}
+
+function yieldToDriver(g,a,b) {
+  const p=a.id===g.active?a:b.id===g.active?b:null;
+  if (!p || Math.abs(p.speed)<1.5) return;
+  const other=p===a?b:a;
+  const dx=cos(p.yaw)*Math.sign(p.speed),dz=sin(p.yaw)*Math.sign(p.speed);
+  const x=other.x-p.x,z=other.z-p.z;
+  if (dx*x+dz*z<=0) return;
+  const cross=dx*z-dz*x;
+  // Move the AI a little towards the nearer passing lane. If its side
+  // is blocked, try the opposite side before the next steering decision.
+  const shift=(cross<0?-1:1)*step*Math.min(3.8,abs(p.speed));
+  move(g,other,-dz*shift,dx*shift);
+  if (abs(cross)<.35 && abs(other.x-p.x-x)+abs(other.z-p.z-z)<.005)
+    move(g,other,dz*shift,-dx*shift);
+}
+
 function separate(g, a, b) {
   if (abs(a.x - b.x) > 3 || abs(a.z - b.z) > 3) return;
+  let touching=false;
   for (const l of ends) for (const r of ends) {
     const x = a.x + l * cos(a.yaw) - b.x - r * cos(b.yaw);
     const z = a.z + l * sin(a.yaw) - b.z - r * sin(b.yaw);
     const d = hypot(x, z);
     if (d >= radius * 2) continue;
+    if (g.tide) {
+      splitContact(g,a,b,d?x/d:-sin(a.yaw),d?z/d:cos(a.yaw),radius*2-d);
+      touching=true;
+      continue;
+    }
     const k = (radius * 2 - d) / (d || 1) / 2;
     move(g, a, x * k, z * k);
     move(g, b, -x * k, -z * k);
   }
+  if (touching) yieldToDriver(g,a,b);
 }
 
 function blocks(terrain,a,b) {
   const x = b.x - a.x, z = b.z - a.z;
   return terrain.some(r => {
     const t = clamp(((r.x-a.x)*x + (r.z-a.z)*z) / (x*x + z*z || 1), 0, 1);
-    return hypot(a.x + x*t - r.x, a.z + z*t - r.z) < r.r + .21;
+    return (a.x + x*t - r.x)**2 + (a.z + z*t - r.z)**2 < (r.r + .21)**2;
   });
 }
 
@@ -217,6 +256,8 @@ function think(g, u) {
   // This prevents both teams constantly driving back into the centre lane.
   const stream = goal.shot > 0 && !blocked;
   const cross = (a,b) => Math.abs((b-goal.z)*cos(goal.aim) - (a-goal.x)*sin(goal.aim));
+  const traffic=g.tide && g.units.filter(v=>v!==u && v.hp && abs(v.x-u.x)<10 && abs(v.z-u.z)<10)
+    .map(v=>({x:v.x,z:v.z,vx:v.speed*cos(v.yaw),vz:v.speed*sin(v.yaw),driver:v.id===g.active}));
   let high = -Infinity;
   for (let i = 0; i < 16; i++) {
     const dir = i * PI / 8, dx = cos(dir), dz = sin(dir);
@@ -231,7 +272,16 @@ function think(g, u) {
         const dt = t / 4.8;
         if (hypot(orb.x + orb.dx*orbSpeed*dt - a, orb.z + orb.dz*orbSpeed*dt - b) < 2) score -= 3.7;
       }
-      for (const other of g.units) {
+      if (traffic) for (const v of traffic) {
+        const dt=t/6,rx=v.x-a+v.vx*dt,rz=v.z-b+v.vz*dt;
+        const gap=rx*rx+rz*rz;
+        if (gap>20) continue;
+        // Compare future positions. When oncoming cars converge, each
+        // prefers its right side of the road instead of mirroring the other.
+        score-=Math.max(0,(v.driver?4.2:3.55)-Math.sqrt(gap))*(v.driver?1.65:1.08);
+        if (dx*v.vx+dz*v.vz<-1 && dx*rz-dz*rx>0) score-=.62;
+      }
+      else for (const other of g.units) {
         if (other === u || !other.hp) continue;
         score -= Math.max(0, 3.1 - hypot(other.x - a, other.z - b)) * .55;
       }
@@ -247,11 +297,12 @@ function botShot(g,u,target) {
   if (target && !u.wait && !g.blocks(u,target) && hypot(target.x-u.x,target.z-u.z) < 17) {
     const pace = g.wave ? Math.max(.65,1.24-.06*g.wave) : 1;
     u.aim = atan2(target.z-u.z,target.x-u.x) + (g.random() - .5) * .54 * pace;
-    u.wait = (1.14 + g.random() * 1.04) * pace * models[u.model].delay / models.standard.delay;
+    u.wait = (1.14 + g.random() * 1.04) * pace * shotDelay(u) / models.standard.delay;
     toss(g, u);
   }
 }
 
+const shotDelay=u=>models[u.model].delay/(u.buff?.kind==='rapid'?packTypes.rapid.factor:1);
 function toss(g, u, echo = false) {
   const dx = cos(u.aim), dz = sin(u.aim);
   // Trace from the centre too, so a flower bed touching the nose still blocks.
@@ -262,7 +313,8 @@ function toss(g, u, echo = false) {
     if (u.enhanced) ball.enhanced = true;
   }
   else {
-    u.shot = models[u.model].delay;
+    u.shot = shotDelay(u);
+    if (u.buff?.kind==='power') ball.powered=true;
     u.shield = 0;
     if (u.id === g.active) g.shots++;
   }
@@ -296,7 +348,7 @@ function drive(g, u, keys) {
     if (!u.think) think(g, u);
     if (g.botTapes.length && u.id%3===0) {
       const state = g.botTapes.find(t=>t.id===u.id);
-      if (state) record(state,u,u.shot===spec.delay,step);
+      if (state) record(state,u,u.shot===shotDelay(u),step);
     }
     const delta = angle(u.course - u.yaw);
     turn = clamp(delta / (spec.turn * step * (u.drift ? 1.5 : 1)), -1, 1);
@@ -305,7 +357,10 @@ function drive(g, u, keys) {
   const yaw = u.yaw + turn * step * spec.turn * (u.drift ? 1.5 : 1);
   u.speed = towards(u.speed, gas * (gas < 0 ? spec.speed*.75 : spec.speed), (gas ? 22 : 28)*step);
   const travel = u.drift ? glide(u,yaw,step) : yaw;
-  const distance = (u.boost ? u.burst : u.speed) * step * (u.wading && !u.drift ? .6 : 1);
+  const ground=g.tide && !u.wading ? terrainAt(g.mapId,u.x,u.z) : 'grass';
+  if (g.tide) u.ground=ground;
+  const road=u.wading && !u.drift ? .6 : ground==='trail' ? 1.22 : ground==='mud' ? .68 : 1;
+  const distance = (u.boost ? u.burst : u.speed*(u.buff?.kind==='speed'?packTypes.speed.factor:1)) * step * road;
   const ox = u.x, oz = u.z;
   move(g, u, cos(travel)*distance, sin(travel)*distance, yaw);
   u.distance += (u.x - ox)*cos(yaw) + (u.z - oz)*sin(yaw);
@@ -322,11 +377,11 @@ function advance(g, ball) {
   ball.x += ball.dx * orbSpeed * step;
   ball.z += ball.dz * orbSpeed * step;
   if (abs(ball.x) > g.bounds.x || abs(ball.z) > g.bounds.z ||
-      g.cover.some(r => hypot(ball.x-r.x, ball.z-r.z) < r.r + .21)) {
+      g.cover.some(r => (ball.x-r.x)**2+(ball.z-r.z)**2 < (r.r+.21)**2)) {
     g.emit('pop', ball);
     return false;
   }
-  const power = models[g.units[ball.owner].model].power * (ball.echo && !ball.enhanced ? .5 : 1);
+  const power = models[g.units[ball.owner].model].power * (ball.echo && !ball.enhanced ? .5 : ball.powered ? packTypes.power.factor : 1);
   if (damageFort(g,ball,power)) return false;
   for (const v of g.units) {
     if (!v.hp || v.team === ball.team || v.lift>=.65) continue;
@@ -412,6 +467,7 @@ export function play(g, cmd = {}) {
     for (let j = i+1; j < live.length; j++) separate(g, live[i], live[j]);
   g.orbs = g.orbs.filter(b => advance(g, b));
   if (g.bases.length) supplies(g,step,freeSpawn);
+  if (g.packs) stepPacks(g,step);
   if (g.mode==='survival') survivalStep(g,step);
   else resolve(g);
   if (g.crewPlan && !g.winner) planCrew(g);

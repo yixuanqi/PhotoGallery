@@ -1,5 +1,5 @@
 // The river and both edges of each crossing share the simulation's world units.
-import { river } from '../bay/tides.js?v=0.12.0';
+import { river } from '../bay/tides.js?v=0.13.0';
 import { add, batch, group, mat as M } from './kit.js';
 import { createPaintedBrushTexture, makeStorybookMat, seed } from './paint.js';
 

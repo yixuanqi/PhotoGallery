@@ -1,17 +1,19 @@
-import { makeBase } from './base.js?v=0.12.0';
-import { makeCastle } from './castle.js?v=0.12.0';
-import { makeArena } from '../story/meadow.js?v=0.12.0';
-import { makeEcho } from './echo-art.js?v=0.12.0';
-import { fleck, leaves, skill } from './skill-art.js?v=0.12.0';
-import { makeRider } from './crew.js?v=0.12.0';
-import { clamp, damage, castleReach } from './match.js?v=0.12.0';
-import { makeIsles } from '../story/isles.js?v=0.12.0';
-import { radar, dutyBadge } from './radar.js?v=0.12.0';
-import { deckHeight } from './tides.js?v=0.12.0';
-import { ferryHeight } from './ferry.js?v=0.12.0';
-import { fields, sides, factions } from './expedition.js?v=0.12.0';
-import { makeCupFlag } from './cup-art.js?v=0.12.0';
-import { makeWeather } from '../story/weather.js?v=0.12.0';
+import { makeBase } from './base.js?v=0.13.0';
+import { makeCastle } from './castle.js?v=0.13.0';
+import { makeArena } from '../story/meadow.js?v=0.13.0';
+import { makeEcho } from './echo-art.js?v=0.13.0';
+import { fleck, leaves, skill } from './skill-art.js?v=0.13.0';
+import { makeRider } from './crew.js?v=0.13.0';
+import { clamp, damage, castleReach } from './match.js?v=0.13.0';
+import { makeIsles } from '../story/isles.js?v=0.13.0';
+import { radar, dutyBadge } from './radar.js?v=0.13.0';
+import { deckHeight } from './tides.js?v=0.13.0';
+import { ferryHeight } from './ferry.js?v=0.13.0';
+import { fields, sides, factions } from './expedition.js?v=0.13.0';
+import { makeCupFlag } from './cup-art.js?v=0.13.0';
+import { makeWeather } from '../story/weather.js?v=0.13.0';
+import { makePackArt } from '../story/pack-art.js?v=0.13.0';
+import { packTypes,canCollect } from './packs.js?v=0.13.0';
 
 const heightAt=(g,u)=>deckHeight(u.x,u.z) || ferryHeight(g.ferry,u.x,u.z);
 const colors = Object.fromEntries(sides.map(team=>[team,factions[team].color]));
@@ -39,6 +41,7 @@ export function makeView() {
   const hemi=new THREE.HemisphereLight(0xfffdf2,0xffdeb6,.56);
   scene.add(sun,sun.target,hemi);
   const atmosphere=makeWeather(scene,sun,hemi);
+  const drawPacks=makePackArt(scene);
   // Build each island only when visited. Terrain and seasonal effects stay
   // in a single group so no previous field remains in the selected view.
   const islands = new Map();
@@ -142,14 +145,14 @@ export function makeView() {
     const live = g.units.filter(u => u.hp);
     const spread = Math.max(0,...live.map(u => Math.abs(u.x-p.x)));
     // At the ferry both bridgeheads should be visible from the starting quay.
-    const target = g.ferry ? Math.max(22,Math.min(46,24.4*aspect)) :
-      brawl ? Math.max(20,Math.min(44,19.5*aspect)) : g.mode!=='relay' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
+    const target = brawl ? Math.max(23,Math.min(49,(g.ferry?26.2:25)*aspect)) :
+      g.mode!=='relay' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
       Math.max(16,18.5*aspect,Math.min(22.4*aspect,25+spread*.49));
     const snap = active.id !== follow || (active.shield && active.shield>1.96);
     const ease = snap ? 1 : 1 - Math.exp(-dt*4);
     scale = snap ? w/target : scale + (w/target-scale)*ease;
     const halfX = w/(2*scale), halfY = h/(2*scale);
-    const side = Math.max(0,(brawl?33:20)-halfX), back = Math.max(0,(brawl?34:15.4)-halfY/tilt);
+    const side = Math.max(0,(brawl?g.bounds.x+4.5:20)-halfX), back = Math.max(0,(brawl?g.bounds.z+5.5:15.4)-halfY/tilt);
     const x = clamp(p.x*(brawl?1:.68),-side,side);
     const z = clamp(p.z*(brawl?1:.65)-1.1,-back,back);
     cx = snap ? x : cx + (x-cx)*ease;
@@ -238,6 +241,28 @@ export function makeView() {
     ring.position.set(p.x,brawl ? .125+heightAt(g,p) : .025,p.z);
     ring.scale.setScalar(1+.035*Math.sin(clock*6));
     renderer.render(scene,cam);
+    if (brawl && p.hp && !g.spectating) for (const pack of g.packs) {
+      if (Math.hypot(pack.x-p.x,pack.z-p.z)>10) continue;
+      const type=packTypes[pack.kind], can=canCollect(g,p,pack);
+      const x=X(pack.x), y=Y(pack.z,2.48);
+      const text=can ? type.tip : pack.kind==='shield'?'暂不可护堡':'增益生效中';
+      c.save();
+      const size=clamp(scale*.39,11,17);
+      c.font='900 '+size+'px Microsoft YaHei,sans-serif';
+      c.textAlign='center';
+      c.textBaseline='middle';
+      const half=c.measureText(text).width/2+size*.76;
+      c.fillStyle=can ? '#193934ee' : '#413831ba';
+      c.beginPath();
+      c.roundRect(x-half,y-size*.86,half*2,size*1.72,size);
+      c.fill();
+      c.lineWidth=1.8;
+      c.strokeStyle=can?type.color:'#fff4cd80';
+      c.stroke();
+      c.fillStyle='#fffada';
+      c.fillText(text,x,y);
+      c.restore();
+    }
     if (brawl) for (const u of live) {
       if (u.drift || u.guard || u.lift) skill(c,u,X(u.x),Y(u.z,heightAt(g,u)),scale,tilt,clock);
     }
@@ -429,7 +454,7 @@ export function makeView() {
   }
   function orb(b) {
     const x = X(b.x), y = Y(b.z,orbHeight), r = Math.max(5,.24*scale);
-    const color = b.echo ? '#139fad' : colors[b.team];
+    const color = b.echo ? '#139fad' : b.powered ? packTypes.power.color : colors[b.team];
     disk(x,Y(b.z),r*.72,'#58362244');
     c.lineCap = 'round';
     for (let i=0;i<2;i++) {
@@ -497,9 +522,15 @@ export function makeView() {
       const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
       const pennant=riders.filter(r=>r.root.visible).map(r=>r.root.getObjectByName('cup-flag')).find(f=>f?.visible);
       const sky=scene.getObjectByName('island-weather');
+      const packs=scene.getObjectByName('skill-packs');
+      const renderedPacks=[];
+      packs?.traverseVisible(o=>{
+        if (o.name.startsWith('pack-') && Number.isInteger(o.userData.id)) renderedPacks.push(o.userData.id);
+      });
       return {gpu,draws:renderer.info.render.calls,renderedEcho:echoes[0].visible,renderedMap:island?.id,
         sunColor:sun.color.getHex(),renderedWeather:sky.visible ? sky.children.filter(m=>m.visible).map(m=>m.name) : [],
         renderedFlag:pennant?.userData.type??null,
+        renderedPacks,
         renderedEchoes:echoes.filter(e=>e.visible).length,renderedBeam:renderedBeam(),
         renderedDecks:g?.ferry && [0,1,2,3].filter(i=>island.root.getObjectByName('ferry-deck-'+i)?.visible),
         minimap:minimap && {...minimap},camera:g && {cx,cz,scale},
@@ -533,6 +564,7 @@ export function makeView() {
       c.clearRect(0,0,w,h);
       visit(mapId);
       atmosphere(g);
+      drawPacks(g);
       island.animate(clock,!g,g);
       if (g) field(g,dt,point,flag);
       else title(team,mode,dt,model,flag);

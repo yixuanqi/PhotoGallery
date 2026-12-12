@@ -1,7 +1,7 @@
-import {islands,factions,models,cycle} from './expedition.js?v=0.12.0';
-import {createCup,nextRound,recordRound,standings,loadCup,saveCup,clearCup} from './cup.js?v=0.12.0';
-import {awards,loadAlbum,saveAlbum,souvenir,unlocked} from './album.js?v=0.12.0';
-import {flagArt} from './cup-art.js?v=0.12.0';
+import {islands,factions,models,cycle} from './expedition.js?v=0.13.0';
+import {createCup,nextRound,recordRound,standings,loadCup,saveCup,clearCup} from './cup.js?v=0.13.0';
+import {awards,loadAlbum,saveAlbum,souvenir,unlocked} from './album.js?v=0.13.0';
+import {flagArt} from './cup-art.js?v=0.13.0';
 
 const medalTypes=Object.keys(awards);
 const teamIcon=id=>`<img src="./bay/${id}.svg" alt="">${factions[id].name}`;

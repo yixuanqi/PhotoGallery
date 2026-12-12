@@ -1,5 +1,5 @@
-import { models, sides } from './expedition.js?v=0.12.0';
-import { beaconRadius, beamSpeed, beamWidth, inBeam, landfall, river, surface } from './tides.js?v=0.12.0';
+import { models, sides } from './expedition.js?v=0.13.0';
+import { beaconRadius, beamSpeed, beamWidth, inBeam, landfall, river, surface } from './tides.js?v=0.13.0';
 
 const { abs, atan2, cos, hypot, max, min, sign, sin } = Math;
 const inner=river.radius-river.half, outer=river.radius+river.half;
