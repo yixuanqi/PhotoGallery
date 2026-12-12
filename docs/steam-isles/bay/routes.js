@@ -1,5 +1,5 @@
-import { river, passable, surface, bankMargin } from './tides.js?v=0.7.0';
-import { isles } from './expedition.js?v=0.7.0';
+import { river, passable, surface, bankMargin } from './tides.js?v=0.8.0';
+import { isles } from './expedition.js?v=0.8.0';
 
 // The grid is centred on the lighthouse so each bridge has a centre lane.
 // Only the topology is permanent. Each decision checks the current water

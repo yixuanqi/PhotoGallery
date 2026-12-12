@@ -1,13 +1,14 @@
-import { makeBase } from './base.js?v=0.7.0';
-import { makeCastle } from './castle.js?v=0.7.0';
-import { makeArena } from '../story/meadow.js?v=0.7.0';
-import { makeEcho } from './echo-art.js?v=0.7.0';
-import { makeRider } from './crew.js?v=0.7.0';
-import { clamp, damage, castleReach } from './match.js?v=0.7.0';
-import { makeIsles } from '../story/isles.js?v=0.7.0';
-import { radar } from './radar.js?v=0.7.0';
-import { deckHeight } from './tides.js?v=0.7.0';
-import { fields, sides, factions } from './expedition.js?v=0.7.0';
+import { makeBase } from './base.js?v=0.8.0';
+import { makeCastle } from './castle.js?v=0.8.0';
+import { makeArena } from '../story/meadow.js?v=0.8.0';
+import { makeEcho } from './echo-art.js?v=0.8.0';
+import { fleck, leaves, skill } from './skill-art.js?v=0.8.0';
+import { makeRider } from './crew.js?v=0.8.0';
+import { clamp, damage, castleReach } from './match.js?v=0.8.0';
+import { makeIsles } from '../story/isles.js?v=0.8.0';
+import { radar } from './radar.js?v=0.8.0';
+import { deckHeight } from './tides.js?v=0.8.0';
+import { fields, sides, factions } from './expedition.js?v=0.8.0';
 
 const colors = Object.fromEntries(sides.map(team=>[team,factions[team].color]));
 const tau = 2 * Math.PI, orbHeight = 1.13;
@@ -217,7 +218,7 @@ export function makeView() {
       rider.root.scale.setScalar(rider.baseScale);
       if (u.hp) {
         rider.update(u,clock,dt);
-        rider.root.position.y=brawl ? deckHeight(u.x,u.z) : 0;
+        rider.root.position.y=brawl ? deckHeight(u.x,u.z)+(u.lift || 0) : 0;
       }
     }
     const replays = [g.echo,...g.botTapes.map(t=>t.echo)];
@@ -226,7 +227,14 @@ export function makeView() {
     ring.position.set(p.x,brawl ? .125+deckHeight(p.x,p.z) : .025,p.z);
     ring.scale.setScalar(1+.035*Math.sin(clock*6));
     renderer.render(scene,cam);
-    replays.forEach((e,i)=>{if (e) echoes[i].marks(e,clock,scale,tilt,brawl);});
+    if (brawl) for (const u of live) {
+      if (u.drift || u.guard || u.lift) skill(c,u,X(u.x),Y(u.z,deckHeight(u.x,u.z)),scale,tilt,clock);
+    }
+    replays.forEach((e,i)=>{
+      if (!e) return;
+      if (e.enhanced) leaves(c,e,X,Y,scale,clock);
+      echoes[i].marks(e,clock,scale,tilt,brawl);
+    });
     for (const f of g.forts) if (f.hp) {
       if (brawl && (g.finale || X(f.x)<0 || X(f.x)>w || Y(f.z)<0 || Y(f.z)>h+scale*3)) continue;
       const marked = f.team===g.team ? g.order==='defend' : g.order==='attack' && (!brawl || f===g.focus);
@@ -369,7 +377,7 @@ export function makeView() {
       chevron(X(u.x+2.08*Math.cos(a)),Y(u.z+2.08*Math.sin(a)),
         Math.atan2(Math.sin(a)*tilt,Math.cos(a)),size*.235,'#8a5423');
     }
-    if (u.boost) {
+    if (u.boost && !u.drift && !u.leap) {
       for (let i=-1;i<=1;i++) {
         const a = u.yaw+i*.38, dir = -Math.sign(u.burst);
         c.beginPath();
@@ -381,7 +389,7 @@ export function makeView() {
       }
     }
     const width = size*(active ? 1.51 : 1.21), height = Math.max(4,size*.15);
-    const by = Math.max(14,y - scale*(u.team==='rabbit'?2.22:1.93));
+    const by = Math.max(14,Y(u.z,riders[u.id].root.position.y) - scale*(u.team==='rabbit'?2.22:1.93));
     c.fillStyle = active ? '#ffdb4a' : '#fff4cd';
     c.beginPath();
     c.roundRect(x-width/2-2,by-2,width+4,height+4,height);
@@ -424,17 +432,23 @@ export function makeView() {
   function splash(e,age) {
     const big = e.type === 'out' || e.type === 'collapse', hit = e.type === 'hit' || e.type === 'impact';
     const spirit = e.type === 'echo' || e.type === 'fade';
-    const t = age / (big ? .86 : hit ? .56 : spirit ? .46 : .25);
+    const block = e.type==='block';
+    const t = age / (big ? .86 : hit ? .56 : spirit || block ? .46 : .25);
     if (t >= 1) return false;
-    const x = X(e.x), y = Y(e.z,e.type==='impact'?3.4:1.2);
+    const x = X(e.x), y = Y(e.z,e.type==='impact' ? 3.4 : (block ? .5 : 1.2)+e.lift);
     const mint = spirit || e.echo;
     const color = mint ? '#25c9d7' : colors[e.team];
     c.save();
     c.globalAlpha = 1-t*t;
-    for (let i=0;i<(big?19:7);i++) {
+    if (block) for (let i=0;i<12;i++) {
+      const a = i*tau/12, r = scale*(1.9+Math.sqrt(t)*(1+i%3*.38));
+      fleck(c,'bear',x+r*Math.cos(a),y+r*.74*Math.sin(a),scale*(.26-.18*t),a+t*4);
+    }
+    else for (let i=0;i<(big?19:7);i++) {
       const a = i*2.4, r = Math.sqrt(t)*(1+i%4*.32)*scale*(big?1.45:.67);
       const xx = x+Math.cos(a)*r, yy = y+Math.sin(a)*r-4*t*(1-t)*scale*.64;
-      disk(xx,yy,scale*(big?.22:.09)*(1-t*.68),[color,'#fff7dc',mint?'#89ffec':'#ffcf36'][i%3]);
+      if (big && e.brawl && i%2) fleck(c,e.team,xx,yy,scale*.3*(1-t*.68),a+t*5);
+      else disk(xx,yy,scale*(big?.22:.09)*(1-t*.68),[color,'#fff7dc',mint?'#89ffec':'#ffcf36'][i%3]);
     }
     if (hit) {
       c.font = '900 '+Math.max(14,scale*.53)+'px Arial';
@@ -469,8 +483,8 @@ export function makeView() {
     },
     reset() { events = []; follow = null; ring.visible = true; },
     effect(type,u,g) {
-      if (!['hit','out','pop','impact','collapse','echo','fade'].includes(type)) return;
-      const event = {type,x:u.x,z:u.z,team:u.team,start:g.time,echo:u.echo};
+      if (!['hit','out','pop','impact','collapse','echo','fade','block'].includes(type)) return;
+      const event = {type,x:u.x,z:u.z,team:u.team,start:g.time,echo:u.echo,brawl:g.mode==='brawl',lift:u.lift || 0};
       if (type==='hit' || type==='impact') {
         event.damage = u.lastDamage ?? damage;
         event.echo = u.lastEcho;

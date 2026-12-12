@@ -23,7 +23,7 @@ run(async ({browser,url,evidence})=>{
     };
   });
   const frames = (n=1)=>page.evaluate(n=>window.advanceIsles(n),n);
-  const snap = name=>page.screenshot({path:path.join(evidence,'v07-'+name+'.png')});
+  const snap = name=>page.screenshot({path:path.join(evidence,'v08-'+name+'.png')});
   const press = async (...names)=>{
     for(const k of names) await key.press(k);
     return frames();
@@ -35,7 +35,8 @@ run(async ({browser,url,evidence})=>{
   };
   const target = new URL(url);
   target.searchParams.set('inspect','');
-  target.searchParams.set('seed',process.env.STEAM_ISLES_FULL ? '34' : '123');
+  // Seed 8 contains both a spectator handoff and a full 12-second claim.
+  target.searchParams.set('seed',process.env.STEAM_ISLES_FULL ? '8' : '123');
   await page.goto(target.href);
   await page.waitForFunction(()=>typeof window.bayState==='function',null,{polling:50});
   const home = await frames(2);
@@ -45,9 +46,22 @@ run(async ({browser,url,evidence})=>{
   assert.equal(await page.locator('[data-pick=map]').isDisabled(),true);
   await snap('teams');
   const squads=['duck','bear','rabbit','squirrel'];
+  const abilities=['踏浪漂行','蜂蜜护盾','弹跳冲刺','松果回声'];
+  assert.deepEqual(await page.locator('.badge small:visible').allTextContents(),abilities);
+  for(const [width,height] of [[390,844],[844,390],[1366,768]]){
+    await page.setViewportSize({width,height});
+    await frames(2);
+    const gap=await page.evaluate(()=>document.querySelector('.launch').getBoundingClientRect().top-
+      Math.max(...Array.from(document.querySelectorAll('.badge small'),el=>el.getBoundingClientRect().bottom)));
+    await snap('title-'+width);
+    assert.ok(gap>=0,'Ability labels overlapped the launcher at '+width+' by '+(-gap)+'px');
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await frames(2);
   for (const [i,side] of squads.entries()) {
     if (i===2) await click('rabbit');
     else if (i) await press('ArrowRight');
+    assert.ok((await page.locator('.lesson').innerText()).includes(abilities[i]));
     const start = i===2 ? await click('start') : await press('Enter');
     assert.equal(start.screen,'play');
     assert.equal(start.team,side);
@@ -63,6 +77,18 @@ run(async ({browser,url,evidence})=>{
     await snap(side);
     await frames(20);
     if (i===3) break;
+    if (i===0) await key.down('a');
+    await press('Space');
+    const skill=await frames();
+    if (i===0) await key.up('a');
+    assert.ok(skill.units[skill.active][['drift','guard','lift'][i]]>0);
+    assert.equal(skill.dashes,1);
+    assert.equal(await page.locator('#dash.acting').count(),1);
+    await snap(side+'-action');
+    await press('Space');
+    const expired=await frames(14);
+    assert.equal(expired.dashes,1);
+    assert.ok((await page.locator('#dash b').innerText()).includes(abilities[i]));
     const back = await press('Escape','ArrowUp','Enter');
     assert.equal(back.screen,'team');
   }
@@ -83,6 +109,8 @@ run(async ({browser,url,evidence})=>{
   assert.ok(moving.focus && moving.focus!==moving.team);
   const echo=await press('q');
   assert.ok(echo.renderedEcho && echo.echo.team==='squirrel');
+  assert.ok(echo.echo.enhanced && echo.echoCooldown>9 && echo.echoCooldown<=10);
+  assert.match(await page.locator('#echo b').innerText(),/强化回放/);
   await snap('echo');
   await key.down('Tab');
   await frames();
@@ -91,6 +119,7 @@ run(async ({browser,url,evidence})=>{
   await key.up('Tab');
   const pause=await press('Escape');
   assert.equal(pause.screen,'pause');
+  assert.match(await page.locator('#info').innerText(),/松果回声/);
   assert.equal((await frames(3)).time,pause.time);
   await press('Escape');
   const fight=await frames(25);
@@ -103,6 +132,7 @@ run(async ({browser,url,evidence})=>{
   await press('Escape','ArrowUp','Enter');
   await click('castle');
   assert.equal(await page.locator('.badge:visible').count(),2);
+  assert.equal(await page.locator('.badge small:visible').count(),0);
   const legacy=await press('Enter');
   assert.equal(await page.locator('#score div:visible').count(),2);
   assert.equal(legacy.minimap,null);
@@ -173,12 +203,15 @@ run(async ({browser,url,evidence})=>{
     assert.equal(state.reason,'beacon');
     assert.equal(state.beacon.scores[state.winner],12);
     assert.equal(state.screen,'result');
+    assert.equal(await page.locator('#victor img').getAttribute('src'),'./bay/'+state.winner+'.svg');
     assert.equal(await page.locator('#info tr').count(),5);
+    await page.locator('#victor').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)));
     await snap('result');
     console.log('Full clock',state.time,state.winner,'spectator',watched);
     const again=await press('Enter');
     assert.ok(!again.winner && !again.spectating && again.units.every(u=>u.hp));
     assert.ok(!again.beacon.open && !again.converging && !again.tide.deep);
+    assert.equal(await page.locator('#victor img').count(),0);
     assert.equal(await page.locator('#claims span').count(),0);
   }
   assert.deepEqual(errors,[]);

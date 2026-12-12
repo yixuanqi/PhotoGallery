@@ -144,6 +144,7 @@ function battlements({add,box,oval,post,disk}, duck, roof, shadow, trim, mastZ) 
     post(cream,0,2.891,-.44,.718,.094,.619,24);
     post(roof,0,3.121,-.44,.653,.403,.269,24);
     post(trim,0,3.357,-.44,.272,.172,.067,24);
+    oval(oak,.486,3.068,-.231,.288,.133,.162,.51);
     for (let i=-2;i<=2;i++) {
       const a = i*.478;
       oval(gold,Math.sin(a)*.887,2.755,Math.cos(a)*.887-.44,.06,.076,.062);
@@ -303,7 +304,6 @@ function pineHouse({box,oval,post,disk}, roof, shadow, trim, mastZ) {
     }
   }
   oval(gold,0,3.669,-.229,.277,.187,.277);
-  for (const s of sides) oval(s<0 ? trim : roof,s*.316,3.784,-.229,.399,.151,.179,s*.378);
   post(bark,0,3.738,mastZ,.043,.884);
   oval(gold,0,4.18,mastZ,.089,.091,.09);
 }
@@ -343,6 +343,79 @@ function badge({disk,oval}, team, shadow) {
   }
 }
 
+// Each roof has one animated assembly. Its clock follows the view, with a
+// little extra energy from the wheels during patrols and bridge crossings.
+function rooftop(team,house,piece) {
+  if (team==='duck') {
+    const sails = piece(house,'windmill',({box,disk})=>{
+      for (let i=0;i<4;i++) {
+        const a = i*pi/2;
+        const blade = (color,r,w,h,z=0)=>box(color,r*Math.cos(a),r*Math.sin(a),z,w,h,.052,a);
+        blade(bark,.434,.855,.086);
+        blade(cream,.562,.624,.257,.044);
+        blade(0xf26545,.754,.076,.261,.051);
+      }
+      disk(oak,0,0,.086,.196,.14);
+      disk(gold,0,0,.175,.129,.069);
+    });
+    sails.position.set(.64,3.197,-.035);
+    sails.rotation.x=-.72;
+    return t=>{ sails.rotation.z=-.94*t; };
+  }
+  if (team==='bear') {
+    const bee = piece(house,'honeybee',({oval})=>{
+      oval(ink,0,0,0,.24,.193,.252);
+      oval(0xffc022,0,0,.14,.228,.192,.177);
+      oval(gold,0,0,-.162,.184,.151,.166);
+      for (const s of sides) {
+        oval(white,.206*s,.138,-.03,.192,.095,.115,.44*s);
+        oval(ink,.092*s,.046,.302,.032,.046,.023);
+      }
+    });
+    return t=>{
+      const x = Math.sin(1.28*t);
+      bee.position.set(1.277*x,3.964-.452*x*x+.088*Math.sin(8*t),.166+.4*Math.sin(2.56*t));
+      bee.rotation.set(-.48,.669*Math.cos(1.28*t),.23*Math.sin(5*t));
+    };
+  }
+  if (team==='rabbit') {
+    const steam = piece(house,'steam',({oval})=>{
+      oval(white,0,0,0,.192,.18,.174);
+      oval(cream,.134,-.048,0,.144,.115,.127);
+      oval(white,-.118,.04,.038,.152,.123,.138);
+    },3);
+    steam.castShadow = false;
+    const pose = new THREE.Object3D();
+    return t=>{
+      for (let i=0;i<steam.count;i++) {
+        const age = (.392*t+i/steam.count)%1;
+        pose.position.set(1.075+.448*age*age,2.98+1.425*age,-.169*age);
+        pose.scale.setScalar(Math.sin(pi*age));
+        pose.rotation.z = age*2+i;
+        pose.updateMatrix();
+        steam.setMatrixAt(i,pose.matrix);
+      }
+      steam.instanceMatrix.needsUpdate = true;
+    };
+  }
+  const sprig = piece(house,'acorn-bells',({oval,post})=>{
+    for (const s of sides) {
+      oval(0x94db54,.434*s,.219,0,.524,.148,.241,.362*s);
+      oval(0x37af5c,.262*s,.114,.227,.292,.116,.201,.283*s);
+      const x = .79*s;
+      post(oak,x,.149,0,.027,.398);
+      oval(gold,x,-.133,0,.147,.199,.151);
+      oval(bark,x,-.016,0,.176,.091,.169);
+      oval(cream,x,-.315,0,.064,.062,.061);
+    }
+  });
+  sprig.position.set(0,3.668,-.229);
+  return t=>{
+    sprig.rotation.z=.186*Math.sin(2.51*t);
+    sprig.rotation.y=.493*Math.sin(1.84*t);
+  };
+}
+
 export function makeCastle(team) {
   const duck = team==='duck', rabbit = team==='rabbit', squirrel = team==='squirrel';
   const [roof,shadow,trim,mastZ,phase] = {
@@ -357,8 +430,10 @@ export function makeCastle(team) {
   root.name = team+'-castle';
   const roll = wheels(root,paint,rabbit || squirrel,rabbit);
   const house = group(root);
-  function piece(parent,name,build) {
-    const mesh = new THREE.Mesh(mold(team+'-'+name,build),paint);
+  function piece(parent,name,build,count=0) {
+    const geo = mold(team+'-'+name,build);
+    const mesh = count ? new THREE.InstancedMesh(geo,paint,count) : new THREE.Mesh(geo,paint);
+    if (count) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = true;
     parent.add(mesh);
@@ -393,11 +468,14 @@ export function makeCastle(team) {
   });
   flag.position.set(0,4.094,mastZ);
 
-  let previous;
-  function update(fort,time,dt) {
+  const animateRoof = rooftop(team,house,piece);
+  let previous, travel = 0;
+  function update(fort,time,dt=0) {
     const distance = fort.distance ?? 0;
     const moving = previous===undefined || !dt ? 0 : Math.min(1,Math.abs(distance-previous)/dt);
     previous=distance;
+    travel += moving*dt;
+    animateRoof(time+travel+phase);
     root.position.set(fort.x,0,fort.z);
     roll(distance);
     const hit = Math.sin(pi*THREE.MathUtils.clamp((fort.hit || 0)/.2,0,1));

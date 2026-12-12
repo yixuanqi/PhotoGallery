@@ -1,10 +1,11 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.7.0';
-import { record, replay, command, reconcile, directive } from './tactics.js?v=0.7.0';
-import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.7.0';
-import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface } from './tides.js?v=0.7.0';
-import { route } from './routes.js?v=0.7.0';
-import { fields, models, sides } from './expedition.js?v=0.7.0';
-import { startSurvival, survivalStep } from './survival.js?v=0.7.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.8.0';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.8.0';
+import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.8.0';
+import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface } from './tides.js?v=0.8.0';
+import { route } from './routes.js?v=0.8.0';
+import { fields, models, sides } from './expedition.js?v=0.8.0';
+import { startSurvival, survivalStep } from './survival.js?v=0.8.0';
+import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.8.0';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
@@ -53,7 +54,15 @@ export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', mo
     random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296),
   };
   if (mode==='survival') startSurvival(g);
-  if (brawl) Object.assign(g,{tide:tideAt(0),beacon:newBeacon(sides),elapsed:0,converging:false});
+  if (brawl) {
+    for (const u of units) {
+      land(u);
+      // Vary the initial circling direction. A fixed side used to lead
+      // the same pairs into each other before either saw the lighthouse.
+      u.side=g.random()<.5 ? -1 : 1;
+    }
+    Object.assign(g,{tide:tideAt(0),beacon:newBeacon(sides),elapsed:0,converging:false});
+  }
   return g;
 }
 
@@ -182,7 +191,8 @@ function think(g, u) {
   }
   const bearing = atan2(z, x), blocked = g.blocks(u, goal);
   if (g.random() < .035) u.side *= -1;
-  const orbit = goal.patrol ? 0 : blocked ? .5 : clamp((12 - dist) * .26, 0, 2.26);
+  const spacing = g.tide ? orbitDistance(u) : 12;
+  const orbit = goal.patrol ? 0 : blocked ? .5 : clamp((spacing - dist) * .26, 0, 2.26);
   const heading = bearing + u.side * orbit;
   const hazards = g.orbs.filter(b => b.team !== u.team && hypot(b.x-u.x, b.z-u.z) < 11);
   // Remember a stream of balls even when there is a short gap between them.
@@ -210,6 +220,7 @@ function think(g, u) {
     if (score > high) { high = score; u.course = dir; }
   }
   u.gas = dist > 10 ? .84 : .65;
+  if (g.tide) tryBurst(g,u,goal,dist,hazards,models[u.model].dash);
   botShot(g,u,target);
 }
 
@@ -227,7 +238,10 @@ function toss(g, u, echo = false) {
   // Trace from the centre too, so a flower bed touching the nose still blocks.
   const ball = { x: u.x + dx*1.65, z: u.z + dz*1.65, dx, dz, owner: u.id, team: u.team };
   if (g.mode !== 'relay') ball.travel = 1.65;
-  if (echo) ball.echo = true;
+  if (echo) {
+    ball.echo = true;
+    if (u.enhanced) ball.enhanced = true;
+  }
   else {
     u.shot = models[u.model].delay;
     u.shield = 0;
@@ -241,17 +255,15 @@ function drive(g, u, keys) {
   const spec = models[u.model];
   for (const key of ['hit','shot','boost','dash','think','wait','shield'])
     u[key] = Math.max(0, u[key] - step - 1e-10);
+  if (g.tide) {
+    tickTrait(u,step);
+    u.wading=surface(u.x,u.z)==='shallows';
+  }
   let gas, turn;
   if (u.id === g.active) {
     gas = keys.throttle || 0;
     turn = keys.turn || 0;
-    if (keys.dash && !u.dash) {
-      u.dash = spec.dash;
-      u.boost = .19;
-      u.burst = gas < 0 ? -17 : 17;
-      g.dashes++;
-      g.emit('boost', u);
-    }
+    if (keys.dash && !u.dash) burst(g,u,gas,spec.dash);
     const keyboard = keys.fireX || keys.fireZ || keys.forward;
     if (keyboard) {
       u.aim = keys.fireX || keys.fireZ ? atan2(keys.fireZ || 0, keys.fireX || 0) : u.yaw;
@@ -268,15 +280,15 @@ function drive(g, u, keys) {
       if (state) record(state,u,u.shot===spec.delay,step);
     }
     const delta = angle(u.course - u.yaw);
-    turn = clamp(delta / (spec.turn * step), -1, 1);
+    turn = clamp(delta / (spec.turn * step * (u.drift ? 1.5 : 1)), -1, 1);
     gas = u.gas * clamp(1.6 - abs(delta), .05, 1);
   }
-  const yaw = u.yaw + turn * step * spec.turn;
+  const yaw = u.yaw + turn * step * spec.turn * (u.drift ? 1.5 : 1);
   u.speed = towards(u.speed, gas * (gas < 0 ? spec.speed*.75 : spec.speed), (gas ? 22 : 28)*step);
-  const wading = g.tide && surface(u.x,u.z)==='shallows';
-  const distance = (u.boost ? u.burst : u.speed) * step * (wading ? .6 : 1);
+  const travel = u.drift ? glide(u,yaw,step) : yaw;
+  const distance = (u.boost ? u.burst : u.speed) * step * (u.wading && !u.drift ? .6 : 1);
   const ox = u.x, oz = u.z;
-  move(g, u, cos(yaw)*distance, sin(yaw)*distance, yaw);
+  move(g, u, cos(travel)*distance, sin(travel)*distance, yaw);
   u.distance += (u.x - ox)*cos(yaw) + (u.z - oz)*sin(yaw);
 }
 
@@ -295,12 +307,17 @@ function advance(g, ball) {
     g.emit('pop', ball);
     return false;
   }
-  const power = models[g.units[ball.owner].model].power * (ball.echo ? .5 : 1);
+  const power = models[g.units[ball.owner].model].power * (ball.echo && !ball.enhanced ? .5 : 1);
   if (damageFort(g,ball,power)) return false;
   for (const v of g.units) {
-    if (!v.hp || v.team === ball.team) continue;
+    if (!v.hp || v.team === ball.team || v.lift>=.65) continue;
     if (!ends.some(s => hypot(ball.x-v.x-s*cos(v.yaw), ball.z-v.z-s*sin(v.yaw)) < radius + .21)) continue;
     if (v.shield > 0) { g.emit('pop',ball); return false; }
+    if (v.guard>0) {
+      v.guard=0;
+      g.emit('block',v);
+      return false;
+    }
     const owner = g.units[ball.owner];
     v.lastDamage = Math.min(power,v.hp);
     v.lastEcho = !!ball.echo;
@@ -309,7 +326,11 @@ function advance(g, ball) {
     v.hit = .2;
     owner.hits++;
     g.emit('hit', v);
-    if (!v.hp) { owner.points++; g.emit('out', v); }
+    if (!v.hp) {
+      if (g.tide) land(v);
+      owner.points++;
+      g.emit('out',v);
+    }
     return false;
   }
   return true;

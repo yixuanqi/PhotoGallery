@@ -1,5 +1,5 @@
-import { makeRider } from './crew.js?v=0.7.0';
-import { factions } from './expedition.js?v=0.7.0';
+import { makeRider } from './crew.js?v=0.8.0';
+import { factions } from './expedition.js?v=0.8.0';
 
 // A replay keeps its pilot, joint animation and moving tracks. The moulds and
 // painted textures can be shared with the real cars, the translucent ink cannot.
@@ -37,7 +37,7 @@ export function makeEcho(scene,c,X,Y) {
     current = spirits.get(e.id);
     current.root.visible = true;
     current.update(e,clock,dt);
-    current.root.position.y = .19 + .055*Math.sin(clock*6);
+    current.root.position.y = .19 + e.lift + .055*Math.sin(clock*6);
     // When replaying a stationary burst, keep the real car readable.
     const gap = player.hp ? Math.hypot(player.x-e.x,player.z-e.z) : 3;
     const opacity = Math.min(.77,.24+gap*.31) * Math.min(1,e.remaining/.26);

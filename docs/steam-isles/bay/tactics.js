@@ -1,10 +1,13 @@
+import { leafDelay } from './traits.js?v=0.8.0';
+
 // The live tape keeps recording during a replay. Frames are
 // immutable so the replay keeps its original timing as the window moves on.
 export const echoLimit = 4, echoMinimum = 1, echoDelay = 12;
+export const cooldown=(mode,team)=>mode==='brawl' && team==='squirrel' ? leafDelay : echoDelay;
 
 export function record(g,u,fired,dt) {
   g.tape.push({x:u.x,z:u.z,yaw:u.yaw,aim:u.aim,speed:u.speed,
-    distance:u.distance,shot:u.shot,fired});
+    distance:u.distance,shot:u.shot,lift:u.lift||0,fired});
   if (g.tape.length > Math.round(echoLimit/dt)) g.tape.shift();
 }
 
@@ -21,7 +24,8 @@ export function replay(g,cast,dt,toss,state=g,driver=g.units[g.active]) {
     state.replay = state.tape.slice();
     state.echo = {id:driver.id,team:driver.team,model:driver.model,hit:0,trail:[],
       cursor:0,duration:state.replay.length*dt};
-    state.echoCooldown = echoDelay;
+    state.echoCooldown = cooldown(g.mode,driver.team);
+    if (g.mode==='brawl' && driver.team==='squirrel') state.echo.enhanced=true;
     driver.casts++;
   }
   const e = state.echo;

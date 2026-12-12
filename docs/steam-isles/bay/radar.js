@@ -1,5 +1,5 @@
-import { factions } from './expedition.js?v=0.7.0';
-import { river, beaconRadius, captureSeconds } from './tides.js?v=0.7.0';
+import { factions } from './expedition.js?v=0.8.0';
+import { river, beaconRadius, captureSeconds } from './tides.js?v=0.8.0';
 
 // The canvas is already in world units. Use the same water width, bridge
 // footprints and scoring radius as the simulation, including mid-tide.

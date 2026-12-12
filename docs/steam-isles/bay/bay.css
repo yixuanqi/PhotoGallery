@@ -376,3 +376,60 @@ tr.rabbit,tr.squirrel { color:var(--color) }
   [data-mode=brawl] #objective { font-size:min(2.8vh,1.48vw) }
   [data-mode=brawl] #call { top:21%; font-size:2.8vh }
 }
+
+/* Keep the four specialties readable before the first selection. */
+.badge small { display:none }
+[data-mode=brawl] .badge small {
+  display:block; position:absolute; top:calc(100% + .58em); left:50%;
+  transform:translateX(-50%); padding:.22em 1.08em .28em; border-radius:2em;
+  font-size:.62em; letter-spacing:.04em; color:#4d321d; text-shadow:none;
+  background:#fff9dfeb; box-shadow:0 .14em #57391744;
+}
+[data-mode=brawl] .badge[aria-pressed=true] small { background:#ffdf68 }
+[data-mode=brawl] .lesson {
+  padding:.33em 1em .38em .56em; border-radius:2em;
+  background:#fff9e5f5; box-shadow:0 .16em #78432544;
+}
+.lesson kbd { background:#ffdf68 }
+.lesson b { color:#984423 }
+#dash.acting { background:#ffda68; color:#512f22 }
+#dash.acting i { background:#ffc443 }
+#victor:empty { display:none }
+#victor { display:flex; align-items:center; justify-content:center; gap:.65em; margin:.6em auto .35em }
+#victor img {
+  width:3.35em; padding:.16em; border-radius:50%; border:.16em solid var(--gold);
+  background:var(--paper); box-shadow:0 0 0 .18em var(--color),0 .4em .3em #673c2822;
+}
+#victor i { color:#efa72c; font:1.36em Georgia,serif; text-shadow:0 .08em #c76c28 }
+#victor:not(:empty)+h2 { font-size:1.8em }
+@media(prefers-reduced-motion:no-preference) {
+  #victor img { animation:medal .62s ease-out both }
+  #victor i { animation:twinkle .85s ease-out both }
+}
+@keyframes medal {
+  0% { opacity:0; transform:translateY(-1em) rotate(-24deg) scale(.56) }
+  60% { opacity:1; transform:translateY(.2em) rotate(10deg) scale(1.13) }
+  85% { transform:rotate(-5deg) }
+}
+@keyframes twinkle {
+  0%,25% { opacity:0; transform:scale(.12) }
+  65% { opacity:1; transform:scale(1.45) rotate(90deg) }
+  100% { transform:rotate(180deg) }
+}
+@media(max-width:710px) {
+  [data-mode=brawl] .lesson { font-size:min(1em,2.87vw) }
+  [data-mode=brawl] .badge small { font-size:.78em; padding-inline:.72em }
+  [data-mode=brawl] .launch small { font-size:.71em }
+}
+@media(max-aspect-ratio:1/1) {
+  [data-mode=brawl] .badge small { font-size:max(.75em,2.48vw) }
+}
+@media(max-height:550px) and (min-aspect-ratio:1/1) {
+  [data-mode=brawl] #team .badge { top:70% }
+  [data-mode=brawl] .badge small { font-size:2.48vh; top:calc(100% + .4em) }
+  [data-mode=brawl] .launch { font-size:min(1em,2.65vh); bottom:3.5% }
+  [data-mode=brawl] .lesson { font-size:min(.83em,2.75vh) }
+}
+@media(max-height:650px) {
+  [data-mode=brawl] #modal section { font-size:min(3.2vw,2.08vh) }
+}

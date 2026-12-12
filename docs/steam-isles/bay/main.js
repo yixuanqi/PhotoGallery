@@ -1,11 +1,12 @@
-import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.7.0';
-import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.7.0';
-import { nextView } from './brawl.js?v=0.7.0';
-import { arenas, fields, models, modes, cycle, factions, sides } from './expedition.js?v=0.7.0';
-import { bestRun, saveRun } from './survival.js?v=0.7.0';
-import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.7.0';
-import { makeView } from './view.js?v=0.7.0';
-import { createAudio } from '../src/audio.js?v=0.7.0';
+import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.8.0';
+import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.8.0';
+import { nextView } from './brawl.js?v=0.8.0';
+import { arenas, fields, models, modes, cycle, factions, sides } from './expedition.js?v=0.8.0';
+import { bestRun, saveRun } from './survival.js?v=0.8.0';
+import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.8.0';
+import { traits } from './traits.js?v=0.8.0';
+import { makeView } from './view.js?v=0.8.0';
+import { createAudio } from '../src/audio.js?v=0.8.0';
 
 const $ = s => document.querySelector(s);
 const names = Object.fromEntries(sides.map(side=>[side,factions[side].name]));
@@ -29,6 +30,12 @@ catch (err) {
 }
 const menus = { pause:['继续比赛','重新开始','重新选队'], result:['再来一局','重新选队'] };
 const modal = $('#modal');
+for (const button of document.querySelectorAll('.badge')) {
+  const ability=document.createElement('small');
+  ability.textContent=traits[button.dataset.pick].name;
+  button.append(ability);
+}
+const skillHint=side=>'<kbd>'+traits[side].key+'</kbd> <b>'+traits[side].name+'</b>　'+traits[side].note;
 const tab = () => screen === 'play' && held.has('Tab');
 const total = key => game.units.reduce((n,u)=>n+u[key],0);
 const roster = () => game.units.map(u => [u.hp,u.points,u.hits,u.siege,Math.ceil(u.respawn)]).join('|') +
@@ -113,6 +120,7 @@ function change(next) {
   selected = 0;
   screen = next;
   document.body.dataset.screen = next;
+  $('#victor').replaceChildren();
   modal.hidden = !menus[next];
   if (next !== 'play') audio.update(0,false);
   if (next === 'team') {
@@ -125,17 +133,23 @@ function change(next) {
   if (next === 'pause') {
     $('#modal h2').textContent = '比赛暂停';
     const rules = mode==='brawl' ?
-      '浅滩减速，深水封路。涨潮时走木桥。<br>2 分钟后城堡汇聚，城堡尚在可修车和复活。<br>3 分 30 秒开放灯塔，独占累计 '+captureSeconds+' 秒或淘汰其余队伍获胜。<br>多队进圈暂停计分，分身不计。<br>5 分钟停止复活，6 分钟比较存活队的占领时间。<hr>'+
-      '<b>Q 分身</b>　重演最近 4 秒，伤害减半<br><b>E 指挥</b>　自主争塔 → 集火敌堡 → 回防' : castle ?
+      skillHint(team)+'<hr>涨潮走木桥，退潮可过浅滩。城堡尚在可修车和复活。<br>2 分钟城堡汇聚，3 分 30 秒开放灯塔。<br>独占累计 '+captureSeconds+' 秒或淘汰其余队伍获胜。<br>多队进圈暂停计分，分身不计。<br>5 分钟停止复活，6 分钟比较存活队的占领时间。<hr>'+
+      '<b>Q 分身</b>　重演最近 4 秒，'+(team==='squirrel'?'保留全部威力':'威力减半')+'，冷却 '+cooldown(mode,team)+' 秒<br><b>E 指挥</b>　自主争塔 → 集火敌堡 → 回防' : castle ?
       '击破敌堡，再击退剩余车辆。限时 90 秒。<br>城堡尚在时，回营可修车，出局 4 秒后复活。<br>时间到，依次比城堡耐久、车数和总车况。<hr>'+
       '<b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。<br>'+
       '<b>E 指挥队友</b>　自主 → 集火 → 回防<br>集火时分身越过中线，队友优先合击敌堡。' :
       game.wave ? '每波击退所有对手，挑战更高波次。<br>只有一辆车，出局即结束，没有复活。<br>过关恢复至多 30 点耐久，可移动修整 3 秒。<br>留意下一波的入场标记。<hr><b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。' :
       '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。';
-    $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　Tab 战况　M 声音　V 行驶声';
+    const dash=mode==='brawl' && traits[team].key==='空格' ? traits[team].name : '短冲';
+    $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格 '+dash+'　Tab 战况　M 声音　V 行驶声';
   } else if (mode==='brawl') {
     const reason = {draw:'同时出局',eliminated:'最后幸存',beacon:'灯塔占领达成',control:'时间到 · 比较存活队占领时间'};
     $('#modal h2').textContent = game.winner==='draw' ? '平局' : names[game.winner]+'获胜！';
+    if (game.winner!=='draw') {
+      const victor=$('#victor');
+      victor.className=game.winner;
+      victor.innerHTML='<i>✦</i><img alt="" src="./bay/'+game.winner+'.svg"><i>✦</i>';
+    }
     const scores = game.beacon.scores;
     const ranked = [...game.bases].sort((a,b)=>
       (b.out||Infinity)-(a.out||Infinity) || scores[b.team]-scores[a.team]);
@@ -190,16 +204,16 @@ function choose(side) {
   document.body.dataset.map = mapId;
   const spec = models[model], map = fields[mapId];
   $('#map-name').textContent = map.name;
-  $('#map-note').textContent = brawl ? factions[team].region : '地图 · '+map.note;
+  $('#map-note').textContent = brawl ? factions[team].region+' · '+factions[team].fort : '地图 · '+map.note;
   $('#model-name').textContent = spec.name;
   $('#model-note').textContent = spec.note+' · 耐久 '+spec.hp;
   for (const button of document.querySelectorAll('.mode')) {
     button.setAttribute('aria-pressed',button.dataset.pick===mode);
   }
-  $('.lesson').innerHTML = brawl ? factions[team].fort+'　·　穿过潮汐，争夺灯塔' : mode==='survival' ? '<kbd>Q</kbd> 分身　单车一命　最佳 '+bestRun(mapId,model).cleared+' 波' :
+  $('.lesson').innerHTML = brawl ? skillHint(team) : mode==='survival' ? '<kbd>Q</kbd> 分身　单车一命　最佳 '+bestRun(mapId,model).cleared+' 波' :
     mode==='castle' ? '<kbd>Q</kbd> 回声分身　<kbd>E</kbd> 指挥队友' : '';
   $('#modal small').textContent = [map.name,modes[mode],spec.name].join(' · ');
-  $('#choice').textContent = [map.name,modes[mode],names[team],spec.name,'按回车开始'].join('，');
+  $('#choice').textContent = [map.name,modes[mode],names[team],spec.name,brawl?$('.lesson').textContent:'','按回车开始'].filter(Boolean).join('，');
   $('#scene').setAttribute('aria-label',map.name+' · '+modes[mode]);
 }
 
@@ -252,6 +266,8 @@ function start() {
       notice = {auto:'队友自主行动',attack:'队友'+orderName(),defend:'队友回防己堡'}[game.order];
       expires = game.time+1.2;
       audio.play('switch');
+    } else if (event==='block' && u.id===game.active) {
+      audio.play('block');
     } else if (event==='echo' && u.team===team) {
       audio.play('echo');
     } else if (event==='collapse' && !game.finale) {
@@ -275,7 +291,7 @@ function start() {
       expires = game.time+1.1;
     }
     else if (event==='shoot' && u.owner === game.active && !u.echo) audio.play('shoot');
-    else if (event==='boost') audio.play('boost');
+    else if (event==='boost' && u.id===game.active) audio.play(u.drift?'drift':u.guard?'guard':u.leap?'leap':'boost');
     else if (event==='hit' && u.id===game.active) audio.play('hit');
     else if (event==='end') audio.play(game.winner===team?'win':game.winner==='draw'?'ready':'down');
   };
@@ -288,9 +304,10 @@ function tacticsHud(u) {
   const echo = $('#echo'), order = $('#order');
   const seconds = game.tape.length*step;
   const active = game.echo, cd = game.echoCooldown;
-  const label = !u.hp ? (game.wave ? '出局' : '等待复活') : game.intermission ? '修整中' : active ? '回放 '+active.remaining.toFixed(1)+'s' :
-    cd ? '冷却 '+Math.ceil(cd)+'s' : seconds < echoMinimum ? '记录中' : '分身 '+seconds.toFixed(1)+'s';
-  const fill = active ? active.remaining/active.duration : cd ? 1-cd/echoDelay : seconds/echoLimit;
+  const name=mode==='brawl' && team==='squirrel' ? traits[team].name : '分身';
+  const label = !u.hp ? (game.wave ? '出局' : '等待复活') : game.intermission ? '修整中' : active ? (active.enhanced?'强化回放':'回放')+' '+active.remaining.toFixed(1)+'s' :
+    cd ? '冷却 '+Math.ceil(cd)+'s' : seconds < echoMinimum ? '记录中' : name+' '+seconds.toFixed(1)+'s';
+  const fill = active ? active.remaining/active.duration : cd ? 1-cd/cooldown(mode,team) : seconds/echoLimit;
   echo.querySelector('i').style.transform = 'scaleX('+fill+')';
   echo.classList.toggle('ready',!!u.hp && !cd && seconds >= echoMinimum);
   if (echo.querySelector('b').textContent!==label) echo.querySelector('b').textContent = label;
@@ -309,7 +326,8 @@ function islandHud() {
   water.classList.toggle('deep',!!tide.deep || closing);
   water.querySelector('b').textContent = phaseNames[tide.phase] + (tide.changes ?
     ' · '+tide.changes+' 秒后'+(tide.deep?'可涉水':'封滩') : ' · 畅通');
-  water.querySelector('small').textContent = tide.deep || closing ? '请走四座木桥' : '浅滩减速 40%';
+  water.querySelector('small').textContent = tide.deep || closing ? '请走四座木桥' :
+    game.units[game.follow??game.active]?.drift ? '漂行不减速' : '浅滩减速 40%';
   const next = elapsed<convergenceStart ? convergenceStart : elapsed<landfall ? landfall : beaconOpens;
   const label = next===convergenceStart ? '城堡汇聚' : next===landfall ? '城堡抵达' : '灯塔开放';
   const who = beacon.contested ? '争夺中 · 暂停计分' : beacon.team ? names[beacon.team]+'独占' : '进入灯塔光圈';
@@ -380,7 +398,11 @@ function hud() {
   $('#who').textContent = models[u.model].name+(u.respawn?' · 复活中':u.shield?' · 保护中':nearby && camp.healing?' · 修复中':wading?' · 涉水中':' · 耐久');
   $('#hp').textContent = u.hp;
   $('#dash i').style.transform = 'scaleX('+(1-u.dash/models[u.model].dash)+')';
-  $('#dash b').textContent = u.dash ? '短冲 '+u.dash.toFixed(1)+'s' : '空格 短冲';
+  const dash=brawl && traits[team].key==='空格' ? traits[team].name : '短冲';
+  const action=u.guard?'护盾中':u.drift?'漂行中':u.leap?'腾空中':'';
+  $('#dash').classList.toggle('acting',!!action && !!u.hp);
+  $('#dash b').textContent = action && u.hp ? action+' '+(u.guard||u.drift||u.leap).toFixed(1)+'s' :
+    u.dash ? dash+' '+u.dash.toFixed(1)+'s' : '空格 '+dash;
   const intro = brawl?'守住城堡，争夺灯塔':camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
   const tip = !nearby || game.finale ? '' : !camp.online ? '城堡失守 · 营地停用' :
     u.hp<u.maxHp && !camp.healing ? '停火片刻即可修复' : '';

@@ -1,6 +1,6 @@
-import { factions, sides } from './expedition.js?v=0.7.0';
-import { fortHealth, sideOf } from './siege.js?v=0.7.0';
-import { tideAt, claim, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.7.0';
+import { factions, sides } from './expedition.js?v=0.8.0';
+import { fortHealth, sideOf } from './siege.js?v=0.8.0';
+import { tideAt, claim, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.8.0';
 
 export const brawlDuration = withdrawal;
 // Three opposing squads can pressure one castle simultaneously.
@@ -50,7 +50,10 @@ export function assignment(g,u) {
   const visible = v=>!g.blocks(u,v);
   const near = v=>dist(u,v);
   const rivals = g.units.filter(v=>v.hp && v.team!==u.team);
-  const rival = nearest(rivals,v=>near(v)+(v.shield?5:0)+(visible(v)?0:6)+v.hp*.018);
+  // At every spawn two neighbours are equidistant. Break near-ties in
+  // favour of the incoming wing, not the first team in the roster.
+  const rival = nearest(rivals,v=>near(v)+(v.shield?5:0)+(v.guard?3:0)+
+    (visible(v)?0:6)+v.hp*.018-(v.id%3===1 ? .25 : 0));
   const forts = g.finale ? [] : g.forts.filter(f=>f.hp && f.team!==u.team);
   const focus = u.task==='attack' && g.focus;
   const fort = focus || nearest(forts,f=>near(f)+f.hp*.018+(visible(f)?0:2));
@@ -81,7 +84,7 @@ export function assignment(g,u) {
   if (!fort) return direct(rival);
   const canHit = near(fort)<17 && visible(fort);
   if (focus && g.echo && dist(g.echo,fort)<16 && canHit) return direct(fort);
-  if (rival && near(rival)<5 && visible(rival)) return direct(rival);
+  if (rival && near(rival)<(g.converging && !focus ? 6.8 : 5) && visible(rival)) return direct(rival);
   if (focus || slot===1 || !rival || canHit && near(fort)<near(rival)+4) {
     return {goal:fort,target:canHit ? fort : rival};
   }

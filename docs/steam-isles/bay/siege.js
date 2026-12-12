@@ -1,5 +1,6 @@
-import { sides, factions } from './expedition.js?v=0.7.0';
-import { convergenceStart, landfall } from './tides.js?v=0.7.0';
+import { sides, factions } from './expedition.js?v=0.8.0';
+import { convergenceStart, landfall } from './tides.js?v=0.8.0';
+import { land } from './traits.js?v=0.8.0';
 
 // Patrols and supplies run on gameplay time in both castle modes.
 const teams = ['duck','bear'];
@@ -87,6 +88,7 @@ function revive(g,u,base,free) {
       aim:yaw,speed:0,hit:0,shot:0,dash:0,boost:0,burst:0,
       think:0,wait:.75,course:yaw,gas:0,repair:0,quiet:0,
     });
+    if (g.tide) land(u);
     g.emit('revive',u);
     return true;
   }

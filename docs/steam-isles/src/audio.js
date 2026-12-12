@@ -3,6 +3,7 @@
 const hz = 24000, tau = 2 * Math.PI;
 const lengths = {
   start: .85, shoot: .23, echo: .94, boost: .42, hit: .32, break: .59,
+  drift: .61, guard: .46, block: .35, leap: .47,
   ready: .89, warn: .51, switch: .18, win: 1.7, down: 1.28, roll: 1, tracks: 4.5,
 };
 
@@ -83,6 +84,24 @@ function synth(context, type) {
         tone(at, 330, gain, .47, 665);
         bell(at + .07, 659, gain * .75, .5);
       });
+      break;
+    case 'drift':
+      steam(.57,.17);
+      tone(.03,360,.06,.28,580);
+      tone(.22,470,.07,.21,830);
+      break;
+    case 'guard':
+      bell(0,330,.13,.4);
+      bell(.08,494,.13,.34);
+      break;
+    case 'block':
+      bell(0,880,.15,.31);
+      bell(.05,660,.1,.26);
+      break;
+    case 'leap':
+      tone(0,280,.12,.2,760);
+      tone(.19,760,.09,.18,415);
+      steam(.09,.09);
       break;
     case 'boost':
       steam(.41, .32);

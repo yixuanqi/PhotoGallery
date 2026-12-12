@@ -3,9 +3,9 @@
 import { add, batch, group, mat as M } from './kit.js';
 import { seed } from './paint.js';
 import { makeChimes } from './chimes.js';
-import { makeArena } from './meadow.js?v=0.7.0';
-import { makeTideArt } from './tide-art.js?v=0.7.0';
-import { makeBeacon } from './beacon.js?v=0.7.0';
+import { makeArena } from './meadow.js?v=0.8.0';
+import { makeTideArt } from './tide-art.js?v=0.8.0';
+import { makeBeacon } from './beacon.js?v=0.8.0';
 
 const tau = 2*Math.PI, water = -.58, edge = 28.5;
 const { sin, cos, abs, hypot } = Math;
