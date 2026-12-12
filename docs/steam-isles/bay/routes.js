@@ -1,5 +1,42 @@
-import { river, passable, surface, bankMargin } from './tides.js?v=0.9.0';
-import { isles } from './expedition.js?v=0.9.0';
+import { river, passable, surface, bankMargin } from './tides.js?v=0.10.0';
+import { factions, isles } from './expedition.js?v=0.10.0';
+import { ferry, lanes, onCrossing, ferryPassable, clearance as ferryClearance, toLocal, toWorld } from './ferry.js?v=0.10.0';
+
+function landing(lane,sign) {
+  return {...toWorld(lane,ferry.center+sign*1.12,sign*(ferry.span+1.65)),patrol:true,waypoint:true};
+}
+
+// Send the wing on the open side to the neighbouring shore. Opposite
+// flows keep right of one another. The driver can override this with E.
+export function flankGoal(g,u) {
+  if (!g.ferry || g.converging || g.ferry.warning || u.task!=='auto' || u.id%3===0) return;
+  const {x,z}=factions[u.team];
+  const lane=lanes.find(l=>l.id%2===g.ferry.pair && l.sx*x+l.sz*z===1);
+  const sign=x*lane.sz-z*lane.sx;
+  if (u.id%3!==(sign<0 ? 1 : 2)) return;
+  const neighbour=g.forts.find(f=>factions[f.team].x===lane.sx-x && factions[f.team].z===lane.sz-z);
+  if (!neighbour?.hp) return;
+  const pos=toLocal(lane,u.x,u.z);
+  if (sign*pos.v>ferry.span+.7) return neighbour;
+  // Don't recall a distant wing from the island just as the warning starts.
+  const approach=Math.hypot(pos.u-ferry.center,pos.v+sign*ferry.span);
+  if (approach>18 || g.ferry.seconds-ferry.warning < approach/4) return;
+  return landing(lane,sign);
+}
+
+// Treat a warning as closed when planning new approaches. The physical
+// bridge remains open for players until the actual switch.
+const closing={pair:-1};
+const access=g=>g.ferry.warning ? closing : g.ferry;
+function finishCrossing(g,u,goal) {
+  const id=onCrossing(u.x,u.z);
+  if (id<0 || id%2!==g.ferry.pair) return;
+  const lane=lanes[id];
+  const heading=u.course ?? u.yaw ?? (goal && Math.atan2(goal.z-u.z,goal.x-u.x));
+  const drift=Math.sin(heading-lane.angle);
+  const side=Math.abs(drift)>.3 ? drift : toLocal(lane,u.x,u.z).v;
+  return landing(lane,Math.sign(side) || 1);
+}
 
 // The grid is centred on the lighthouse so each bridge has a centre lane.
 // Only the topology is permanent. Each decision checks the current water
@@ -29,14 +66,20 @@ function clear(g,a,b) {
     if (t<=0) continue; // Always allow moving away from a touching obstacle.
     if ((x-t*dx)**2+(z-t*dz)**2 < (rock.r+margin)**2) return false;
   }
-  if (g.tide.deep) {
+  if (g.tide.deep || g.ferry) {
     // A rising tide can put a driver precisely on the bank. Let the safe
     // clearance grow along the escape path instead of stranding it there.
     const steps=Math.ceil(Math.sqrt(length2)/.32);
     const initial=passable(a.x,a.z,g.tide.deep,margin) ? margin : bankMargin(g.tide.deep);
+    const gates=g.ferry && access(g);
+    // Leave more than half a sample of clearance around the squared-off
+    // inlet corners, with an escape allowance for cars touching a bank.
+    const bank=gates && !ferryPassable(gates,a.x,a.z,margin) ? ferryClearance : margin;
     for (let i=1;i<=steps;i++) {
       const clearance=Math.min(margin,Math.max(initial,.18*i));
-      if (!passable(a.x+dx*i/steps,a.z+dz*i/steps,g.tide.deep,clearance)) return false;
+      const x=a.x+dx*i/steps,z=a.z+dz*i/steps;
+      if (!passable(x,z,g.tide.deep,clearance) ||
+          (gates && !ferryPassable(gates,x,z,Math.min(margin,Math.max(bank,.18*i))))) return false;
     }
   }
   return true;
@@ -52,6 +95,7 @@ function walkable(g,i) {
   const {x,z}=grid[i];
   free[i]=-1;
   if (!passable(x,z,g.tide.deep,margin)) return false;
+  if (g.ferry && !ferryPassable(access(g),x,z,margin)) return false;
   for (const rock of g.solids) {
     if (rock.hp!==0 && (rock.x-x)**2+(rock.z-z)**2 < (rock.r+margin)**2) return false;
   }
@@ -60,6 +104,10 @@ function walkable(g,i) {
 }
 
 export function route(g,u,goal) {
+  if (g.ferry) {
+    const exit=finishCrossing(g,u,goal);
+    if (exit) return exit;
+  }
   if (!goal || !g.tide || clear(g,u,goal)) return goal;
   // After landfall the gap between tower and castle is just wide enough
   // for one car. Follow a short chord through it instead of steering back

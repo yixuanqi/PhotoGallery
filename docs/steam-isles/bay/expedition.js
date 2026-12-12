@@ -32,7 +32,14 @@ export const isles = {
   cover:[{x:0,z:0,r:2.1,kind:'light'},...around(10.1,13.8,1.35),
     ...around(15.4,12.5,1.5),...around(22,-16.4,1.31),...around(24.6,10.9,1.16)],
 };
-export const fields = {...arenas,isles};
+export const ferryField = {
+  name:'风车渡口',bounds:isles.bounds,
+  cover:[{x:0,z:0,r:2.1,kind:'light'},
+    ...around(22.6,12.4,1.65).map(p=>({...p,kind:'mill'})),
+    ...around(11.3,22.8,1.35),...around(24.8,-7.6,1.25)],
+};
+export const islands = {isles,ferry:ferryField};
+export const fields = {...arenas,...islands};
 export function cycle(list,value,direction=1) {
   const choices = Object.keys(list);
   return choices[(choices.indexOf(value)+direction+choices.length)%choices.length];

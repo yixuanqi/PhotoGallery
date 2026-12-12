@@ -1,7 +1,9 @@
-import { factions, sides } from './expedition.js?v=0.9.0';
-import { fortHealth, sideOf } from './siege.js?v=0.9.0';
-import { tideAt, claim, pointBeam, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.9.0';
-import { dutyGoal } from './crew-plan.js?v=0.9.0';
+import { factions, sides } from './expedition.js?v=0.10.0';
+import { fortHealth, sideOf } from './siege.js?v=0.10.0';
+import { tideAt, claim, pointBeam, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.10.0';
+import { dutyGoal } from './crew-plan.js?v=0.10.0';
+import { turnBridges } from './ferry.js?v=0.10.0';
+import { flankGoal } from './routes.js?v=0.10.0';
 
 export const brawlDuration = withdrawal;
 // Three opposing squads can pressure one castle simultaneously.
@@ -22,8 +24,11 @@ function at(team,depth,lateral) {
   const {x,z} = factions[team];
   return {x:x*depth-z*lateral,z:z*depth+x*lateral};
 }
-export function formation(team,slot) {
+export function formation(team,slot,ferry=false) {
   const {x,z} = factions[team];
+  // At the ferry a wide formation starts both wings in range across the
+  // inlet. Stage them by the main approach so they must first pick a road.
+  if (ferry && slot) return {...at(team,15.8,slot===1 ? -3.7 : 3.7),yaw:Math.atan2(-z,-x)};
   return {...at(team,slot ? 15.2 : 14.5,[0,-6.5,6.5][slot]),yaw:Math.atan2(-z,-x)};
 }
 export function islandCamps() {
@@ -59,6 +64,10 @@ export function assignment(g,u) {
   const focus = u.task==='attack' && g.focus;
   const fort = focus || nearest(forts,f=>near(f)+f.hp*.018+(visible(f)?0:2));
   const direct = target=>({goal:target,target});
+  if (g.ferry) {
+    const goal=flankGoal(g,u);
+    if (goal) return {goal,target:goal.team && near(goal)<17 && visible(goal) ? goal : rival};
+  }
 
   // A surviving driver must always be able to contest the light. Spare
   // wingmen keep the pressure on enemy castles while returns are possible.
@@ -99,6 +108,7 @@ export function assignment(g,u) {
 
 export function battlefield(g,elapsed) {
   g.elapsed=elapsed;
+  if (g.ferry) turnBridges(g);
   pointBeam(g.beacon,elapsed);
   const before=g.tide;
   g.tide=tideAt(elapsed);

@@ -1,12 +1,13 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.9.0';
-import { record, replay, command, reconcile, directive } from './tactics.js?v=0.9.0';
-import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.9.0';
-import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface, beaconOpens, previewTime } from './tides.js?v=0.9.0';
-import { route } from './routes.js?v=0.9.0';
-import { fields, models, sides } from './expedition.js?v=0.9.0';
-import { startSurvival, survivalStep } from './survival.js?v=0.9.0';
-import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.9.0';
-import { planCrew } from './crew-plan.js?v=0.9.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.10.0';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.10.0';
+import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.10.0';
+import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface, beaconOpens, previewTime } from './tides.js?v=0.10.0';
+import { route } from './routes.js?v=0.10.0';
+import { fields, models, sides } from './expedition.js?v=0.10.0';
+import { startSurvival, survivalStep } from './survival.js?v=0.10.0';
+import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.10.0';
+import { planCrew } from './crew-plan.js?v=0.10.0';
+import { clearance, ferryState, ferryPassable, ferryPoint, exitLane, exitGoal, releaseDecks } from './ferry.js?v=0.10.0';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
@@ -23,13 +24,14 @@ const towards = (n, goal, d) => n + clamp(goal - n, -d, d);
 
 export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', model = 'standard', rule='chase', practice=false) {
   const castle = mode === 'castle', brawl = mode === 'brawl';
-  if (brawl) mapId='isles';
+  if (brawl && mapId!=='ferry') mapId='isles';
+  if (!brawl && (mapId==='isles' || mapId==='ferry')) mapId='bay';
   const {cover:terrain,bounds=small} = fields[mapId];
   const {forts,bases} = brawl ? islandCamps() : castle ? strongholds() : {forts:[],bases:[]};
   const units = Array.from({ length: brawl ? 12 : 6 }, (_, id) => {
     const duck = id < 3, slot = id % 3, side = sides[Math.floor(id/3)];
     const startX = castle ? (slot ? 8.45 : 8.8) : (slot ? 13 : 11);
-    const {x,z,yaw} = brawl ? formation(side,slot) : {
+    const {x,z,yaw} = brawl ? formation(side,slot,mapId==='ferry') : {
       x:(duck ? -1 : 1)*startX,z:(castle ? [0,-7.45,7.45] : [0,-6.7,6.7])[slot],yaw:duck ? 0 : PI,
     };
     // Mirror the lead vehicles. A handoff keeps the teammate's own model.
@@ -56,6 +58,7 @@ export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', mo
   };
   if (mode==='survival') startSurvival(g);
   if (brawl) {
+    if (mapId==='ferry') g.ferry=ferryState(seed);
     // Read the opening bearing before bot choices advance the random seed.
     Object.assign(g,{tide:tideAt(0),beacon:newBeacon(sides,seed,rule!=='classic'),
       coordinated:rule==='chase',elapsed:0,converging:false,offset:practice ? beaconOpens-previewTime : 0});
@@ -118,16 +121,19 @@ export function clearHull(x, z, yaw, solids = cover, bounds = small) {
 function move(g, u, dx, dz, yaw = u.yaw) {
   const deep = g.tide?.deep;
   const margin = deep ? bankMargin(deep) : 0;
-  const point = deep ? bankPoint(u,u.x+dx,u.z+dz,deep) : {x:u.x+dx,z:u.z+dz};
+  let point = deep ? bankPoint(u,u.x+dx,u.z+dz,deep) : {x:u.x+dx,z:u.z+dz};
+  const permit=g.ferry ? exitLane(g.ferry,u) : -1;
+  if (g.ferry) point=ferryPoint(g.ferry,u,point,permit);
   let p = fit(point.x,point.z,yaw,true,g.solids,g.bounds);
-  if (!p || (deep && !passable(p.x,p.z,deep,margin))) {
+  if (!p || (deep && !passable(p.x,p.z,deep,margin)) ||
+      (g.ferry && !ferryPassable(g.ferry,p.x,p.z,clearance,permit))) {
     // Do not let a castle push a car through the water or squeeze it
     // into the tower. Search only if the stationary pose became invalid.
     if (!g.tide || (passable(u.x,u.z,deep,margin) && clearHull(u.x,u.z,u.yaw,g.solids,g.bounds))) return;
     p = null;
     for (let r=.1;r<=4 && !p;r+=.16) for (let j=0;j<24;j++) {
       const x=u.x+r*cos(j*PI/12), z=u.z+r*sin(j*PI/12);
-      if (passable(x,z,deep,margin) && clearHull(x,z,yaw,g.solids,g.bounds)) {
+      if (passable(x,z,deep,margin) && ferryPassable(g.ferry,x,z,clearance,permit) && clearHull(x,z,yaw,g.solids,g.bounds)) {
         p={x,z};
         break;
       }
@@ -140,6 +146,7 @@ function move(g, u, dx, dz, yaw = u.yaw) {
 }
 
 function freeSpawn(g,p) {
+  if (g.ferry && !ferryPassable(g.ferry,p.x,p.z,1)) return false;
   if (!clearHull(p.x,p.z,p.yaw,g.solids,g.bounds)) return false;
   for (const v of g.units) if (v.hp) {
     for (const a of ends) for (const b of ends) {
@@ -191,7 +198,8 @@ function assignment(g, u) {
 function think(g, u) {
   u.think = .17 + g.random() * .11;
   const {goal:destination,target} = assignment(g,u);
-  const goal = g.tide ? route(g,u,destination) : destination;
+  const permit=g.ferry ? exitLane(g.ferry,u) : -1;
+  const goal = permit>=0 ? exitGoal(permit,u) : g.tide ? route(g,u,destination) : destination;
   if (!goal) { u.gas = 0; return; }
   const x = goal.x - u.x, z = goal.z - u.z, dist = hypot(x, z);
   if (goal.patrol && !goal.waypoint && dist < (g.beacon?.open ? .55 : 1.2)) {
@@ -216,6 +224,7 @@ function think(g, u) {
     for (const t of [1, 2.2, 3.5]) {
       const a = u.x + dx*t, b = u.z + dz*t;
       if ((g.tide?.deep && !passable(a,b,g.tide.deep,1)) ||
+          (g.ferry && !ferryPassable(g.ferry,a,b,1,permit)) ||
           !clearHull(a, b, dir, g.solids,g.bounds)) { score -= 6 / t; break; }
       if (stream && cross(a,b) < 1.95) score -= 1.6;
       for (const orb of hazards) {
@@ -406,6 +415,7 @@ export function play(g, cmd = {}) {
   if (g.mode==='survival') survivalStep(g,step);
   else resolve(g);
   if (g.crewPlan && !g.winner) planCrew(g);
+  if (g.ferry?.held.length) releaseDecks(g);
   // Only the driver's own travel after collision resolution makes sound.
   // Ignore lateral bumps, respawn jumps, and momentum left on a disabled car.
   const speed = driver.boost ? driver.burst : driver.speed;

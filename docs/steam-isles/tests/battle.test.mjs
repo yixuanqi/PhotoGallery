@@ -189,6 +189,8 @@ test('the release loads a consistent set of input, simulation and view assets',(
     ['bay/view.js','../story/isles.js'],['story/isles.js','./meadow.js'],['bay/view.js','./radar.js'],
     ['story/isles.js','./tide-art.js'],['story/isles.js','./beacon.js'],
     ['story/tide-art.js','../bay/tides.js'],['story/beacon.js','../bay/tides.js'],
+      ['story/isles.js','./ferry-art.js'],['story/ferry-art.js','../bay/ferry.js'],
+      ...['main','match','view','radar','routes','brawl'].map(file=>['bay/'+file+'.js','./ferry.js']),
     ['bay/match.js','./routes.js'],['bay/routes.js','./expedition.js'],
     ...['main','view','brawl','siege','match','routes','radar'].map(file=>['bay/'+file+'.js','./tides.js']),
     ['bay/main.js','./brawl.js'],['bay/match.js','./brawl.js'],['bay/brawl.js','./siege.js'],

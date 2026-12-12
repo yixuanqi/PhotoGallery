@@ -1,4 +1,4 @@
-// Wind Chime Isles only. Space shares the vehicle's normal dash clock.
+// Four-team maps only. Space shares the vehicle's normal dash clock.
 // Q still uses a single tape and a single active replay for the whole team.
 export const driftTime=.60, guardTime=1.35, leapTime=.40, leafDelay=10;
 export const traits={

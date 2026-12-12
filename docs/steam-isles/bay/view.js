@@ -1,15 +1,17 @@
-import { makeBase } from './base.js?v=0.9.0';
-import { makeCastle } from './castle.js?v=0.9.0';
-import { makeArena } from '../story/meadow.js?v=0.9.0';
-import { makeEcho } from './echo-art.js?v=0.9.0';
-import { fleck, leaves, skill } from './skill-art.js?v=0.9.0';
-import { makeRider } from './crew.js?v=0.9.0';
-import { clamp, damage, castleReach } from './match.js?v=0.9.0';
-import { makeIsles } from '../story/isles.js?v=0.9.0';
-import { radar, dutyBadge } from './radar.js?v=0.9.0';
-import { deckHeight } from './tides.js?v=0.9.0';
-import { fields, sides, factions } from './expedition.js?v=0.9.0';
+import { makeBase } from './base.js?v=0.10.0';
+import { makeCastle } from './castle.js?v=0.10.0';
+import { makeArena } from '../story/meadow.js?v=0.10.0';
+import { makeEcho } from './echo-art.js?v=0.10.0';
+import { fleck, leaves, skill } from './skill-art.js?v=0.10.0';
+import { makeRider } from './crew.js?v=0.10.0';
+import { clamp, damage, castleReach } from './match.js?v=0.10.0';
+import { makeIsles } from '../story/isles.js?v=0.10.0';
+import { radar, dutyBadge } from './radar.js?v=0.10.0';
+import { deckHeight } from './tides.js?v=0.10.0';
+import { ferryHeight } from './ferry.js?v=0.10.0';
+import { fields, sides, factions } from './expedition.js?v=0.10.0';
 
+const heightAt=(g,u)=>deckHeight(u.x,u.z) || ferryHeight(g.ferry,u.x,u.z);
 const colors = Object.fromEntries(sides.map(team=>[team,factions[team].color]));
 const tau = 2 * Math.PI, orbHeight = 1.13;
 const tilt = .70, rise = Math.sqrt(1-tilt*tilt);
@@ -43,11 +45,11 @@ export function makeView() {
     if (!islands.has(mapId)) {
       const root = new THREE.Group();
       scene.add(root);
-      islands.set(mapId,{id:mapId,root,animate:(mapId==='isles'?makeIsles:makeArena)(root,fields[mapId].cover,mapId)});
+      islands.set(mapId,{id:mapId,root,animate:(mapId==='isles'||mapId==='ferry'?makeIsles:makeArena)(root,fields[mapId].cover,mapId)});
     }
     island = islands.get(mapId);
     island.root.visible = true;
-    scene.background.setHex({isles:0xd8eff6,bay:0xd8eff6,orchard:0xffebc6,snow:0xd1edfc}[mapId]);
+    scene.background.setHex({isles:0xd8eff6,ferry:0xffedc9,bay:0xd8eff6,orchard:0xffebc6,snow:0xd1edfc}[mapId]);
   }
   const castles = sides.map(makeCastle), camps = sides.map(makeBase);
   for (const part of [...castles,...camps]) scene.add(part.root);
@@ -133,7 +135,9 @@ export function makeView() {
     const p = active.respawn ? g.bases[sides.indexOf(active.team)] : active;
     const live = g.units.filter(u => u.hp);
     const spread = Math.max(0,...live.map(u => Math.abs(u.x-p.x)));
-    const target = brawl ? Math.max(20,Math.min(44,19.5*aspect)) : g.mode!=='relay' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
+    // At the ferry both bridgeheads should be visible from the starting quay.
+    const target = g.ferry ? Math.max(22,Math.min(46,24.4*aspect)) :
+      brawl ? Math.max(20,Math.min(44,19.5*aspect)) : g.mode!=='relay' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
       Math.max(16,18.5*aspect,Math.min(22.4*aspect,25+spread*.49));
     const snap = active.id !== follow || (active.shield && active.shield>1.96);
     const ease = snap ? 1 : 1 - Math.exp(-dt*4);
@@ -218,17 +222,17 @@ export function makeView() {
       rider.root.scale.setScalar(rider.baseScale);
       if (u.hp) {
         rider.update(u,clock,dt);
-        rider.root.position.y=brawl ? deckHeight(u.x,u.z)+(u.lift || 0) : 0;
+        rider.root.position.y=brawl ? heightAt(g,u)+(u.lift || 0) : 0;
       }
     }
     const replays = [g.echo,...g.botTapes.map(t=>t.echo)];
     echoes.forEach((echo,i)=>echo.update(replays[i],p,clock,dt));
     ring.visible = p.hp > 0;
-    ring.position.set(p.x,brawl ? .125+deckHeight(p.x,p.z) : .025,p.z);
+    ring.position.set(p.x,brawl ? .125+heightAt(g,p) : .025,p.z);
     ring.scale.setScalar(1+.035*Math.sin(clock*6));
     renderer.render(scene,cam);
     if (brawl) for (const u of live) {
-      if (u.drift || u.guard || u.lift) skill(c,u,X(u.x),Y(u.z,deckHeight(u.x,u.z)),scale,tilt,clock);
+      if (u.drift || u.guard || u.lift) skill(c,u,X(u.x),Y(u.z,heightAt(g,u)),scale,tilt,clock);
     }
     replays.forEach((e,i)=>{
       if (!e) return;
@@ -471,7 +475,7 @@ export function makeView() {
   // Read the drawn fan's central vertex in world space, independently of
   // the simulation angle. Only the optional inspection API calls this.
   function renderedBeam() {
-    const beam=scene.getObjectByName('lighthouse-capture')?.getObjectByName('lighthouse-beam');
+    const beam=island?.root.getObjectByName('lighthouse-capture')?.getObjectByName('lighthouse-beam');
     if (!beam) return null;
     for (let p=beam;p;p=p.parent) if (!p.visible) return null;
     const fan=beam.geometry;
@@ -486,6 +490,7 @@ export function makeView() {
       const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
       return {gpu,draws:renderer.info.render.calls,renderedEcho:echoes[0].visible,renderedMap:island?.id,
         renderedEchoes:echoes.filter(e=>e.visible).length,renderedBeam:renderedBeam(),
+        renderedDecks:g?.ferry && [0,1,2,3].filter(i=>island.root.getObjectByName('ferry-deck-'+i)?.visible),
         minimap:minimap && {...minimap},camera:g && {cx,cz,scale},
         renderedAim:world && Math.atan2(world[2],world[0])};
     },

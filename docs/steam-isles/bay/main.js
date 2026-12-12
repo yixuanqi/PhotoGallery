@@ -1,12 +1,13 @@
-import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.9.0';
-import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.9.0';
-import { nextView } from './brawl.js?v=0.9.0';
-import { arenas, fields, models, modes, cycle, factions, sides } from './expedition.js?v=0.9.0';
-import { bestRun, saveRun } from './survival.js?v=0.9.0';
-import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.9.0';
-import { traits } from './traits.js?v=0.9.0';
-import { makeView } from './view.js?v=0.9.0';
-import { createAudio } from '../src/audio.js?v=0.9.0';
+import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.10.0';
+import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.10.0';
+import { nextView } from './brawl.js?v=0.10.0';
+import { arenas, fields, islands, models, modes, cycle, factions, sides } from './expedition.js?v=0.10.0';
+import { exitLane } from './ferry.js?v=0.10.0';
+import { bestRun, saveRun } from './survival.js?v=0.10.0';
+import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.10.0';
+import { traits } from './traits.js?v=0.10.0';
+import { makeView } from './view.js?v=0.10.0';
+import { createAudio } from '../src/audio.js?v=0.10.0';
 
 const $ = s => document.querySelector(s);
 const names = Object.fromEntries(sides.map(side=>[side,factions[side].name]));
@@ -15,6 +16,7 @@ const audio = createAudio({driveSpeed}), held = new Set();
 const params = new URLSearchParams(location.search);
 const inspect = params.has('inspect');
 const practice=params.get('practice')==='beacon';
+let bigMap=params.get('map')==='ferry' ? 'ferry' : 'isles';
 let rule=params.get('rule')==='classic' ? 'classic' : 'chase';
 const ruleNames={chase:'灯塔追光',classic:'经典占塔'};
 let smallMap = 'bay', lastSquad = 'duck', duelTeam = 'duck', mapId = 'isles', model = 'standard', best;
@@ -142,7 +144,9 @@ function change(next) {
     $('#modal h2').textContent = '比赛暂停';
     const chase=game.beacon?.chase;
     const rules = mode==='brawl' ?
-      skillHint(team)+'<hr>涨潮走木桥，退潮可过浅滩。城堡尚在可修车和复活。<br>2 分钟城堡汇聚，3 分 30 秒开塔。累计 '+captureSeconds+' 秒胜。<br>'+
+      skillHint(team)+'<hr>'+(game.ferry ?
+        '<b>浮桥每 30 秒换向。绿灯通行，黄灯预告，红灯停。</b><br>旧桥等车离开再收起。四座主桥一直可走。<br>' : '')+
+      '涨潮走木桥，退潮可过浅滩。城堡尚在可修车和复活。<br>2 分钟城堡汇聚，3 分 30 秒开塔。累计 '+captureSeconds+' 秒胜。<br>'+
       (chase ? '<b>独占整圈 ×1　争圈时独占金光 ×¼</b><br>多队同在金光内暂停计分，分身不计。' :
         '独占整圈才能计分。多队进圈暂停，分身不计。')+
       '<br>5 分钟撤堡，6 分钟比较存活队的灯塔进度。<hr>'+
@@ -207,7 +211,7 @@ function change(next) {
 
 function choose(side) {
   const brawl = mode==='brawl';
-  mapId = brawl ? 'isles' : smallMap;
+  mapId = brawl ? bigMap : smallMap;
   team = side;
   if (brawl) lastSquad = team;
   else duelTeam = team;
@@ -215,13 +219,16 @@ function choose(side) {
     badge.setAttribute('aria-pressed',badge.dataset.pick===team);
   }
   const mapButton = $('[data-pick=map]');
-  mapButton.setAttribute('aria-label',brawl?'切换风铃群岛规则，当前'+ruleNames[rule]:'切换地图');
+  mapButton.setAttribute('aria-label',brawl?'切换灯塔规则，当前'+ruleNames[rule]:'切换地图');
+  $('[data-pick=island]').setAttribute('aria-label','切换混战地图，当前'+islands[bigMap].name);
   document.body.dataset.team = team;
   document.body.dataset.mode = mode;
   document.body.dataset.map = mapId;
   const spec = models[model], map = fields[mapId];
+  $('#island-name').textContent = islands[bigMap].name;
+  $('#island-note').textContent = bigMap==='ferry' ? '浮桥轮换 · 跨岸' : '潮汐浅滩 · 四桥';
   $('#map-name').textContent = brawl ? ruleNames[rule] : map.name;
-  $('#map-note').textContent = brawl ? (practice?'开塔前 5 秒练习':map.name+' · '+factions[team].fort) : '地图 · '+map.note;
+  $('#map-note').textContent = brawl ? (practice?'开塔前 5 秒练习':rule==='chase'?'独占金光也计分':'独占整圈计分') : '地图 · '+map.note;
   $('#model-name').textContent = spec.name;
   $('#model-note').textContent = spec.note+' · 耐久 '+spec.hp;
   for (const button of document.querySelectorAll('.mode')) {
@@ -242,6 +249,7 @@ function pick(action,direction=1) {
   const brawl = mode==='brawl';
   if (action==='map' && !brawl) smallMap=cycle(arenas,smallMap,direction);
   if (action==='map' && brawl) rule=cycle(ruleNames,rule,direction);
+  if (action==='island' && brawl) bigMap=cycle(islands,bigMap,direction);
   if (action==='model') model=cycle(models,model,direction);
   if (action==='team') action=brawl ? cycle(factions,team,direction) : team==='duck'?'bear':'duck';
   if (brawl !== (old==='brawl')) choose(brawl ? lastSquad : duelTeam);
@@ -339,8 +347,18 @@ function tacticsHud(u) {
 
 const clockLabel = seconds=>String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
 const phaseNames = {low:'低潮',rising:'涨潮',high:'满潮',falling:'退潮'};
+const bridgeNames=['东北 · 西南','东南 · 西北'];
+function crossingHud(state) {
+  const label=$('#crossings'), player=game.units[game.active];
+  const exit=!game.spectating && player.hp && exitLane(state,player)>=0;
+  label.classList.toggle('warning',state.warning || !!exit);
+  label.querySelector('strong').textContent=exit?'旧桥 · 只出不进':bridgeNames[state.pair]+' 通行';
+  label.querySelector('small').textContent=exit?'请沿桥面驶离':
+    state.warning ? state.seconds+' 秒换至'+bridgeNames[1-state.pair] : '浮桥 '+state.seconds+' 秒后换向';
+}
 function islandHud() {
   const {tide,beacon,elapsed} = game;
+  if (game.ferry) crossingHud(game.ferry);
   const water = $('#waters'), claims = $('#claims');
   const closing = !tide.deep && tide.changes>0 && tide.changes<=5;
   water.classList.toggle('deep',!!tide.deep || closing);
@@ -433,7 +451,7 @@ function hud() {
   $('#dash b').textContent = action && u.hp ? action+' '+(u.guard||u.drift||u.leap).toFixed(1)+'s' :
     u.dash ? dash+' '+u.dash.toFixed(1)+'s' : '空格 '+dash;
   const intro = game.offset ? (game.coordinated?'追光练习 · 按 E 切换抢灯':'占塔练习') :
-    brawl?'守住城堡，争夺灯塔':camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
+    game.ferry?'风车渡口 · 绿灯浮桥可跨岸':brawl?'守住城堡，争夺灯塔':camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
   const tip = !nearby || game.finale ? '' : !camp.online ? '城堡失守 · 营地停用' :
     u.hp<u.maxHp && !camp.healing ? '停火片刻即可修复' : '';
   $('#call').textContent = game.time<ready ? intro+'　'+Math.ceil(ready-game.time) :
@@ -444,7 +462,7 @@ function hud() {
 }
 
 const keys = new Set(['Enter','NumpadEnter','KeyW','KeyS','KeyA','KeyD','KeyF','KeyM','KeyV','KeyQ','KeyE',
-  'KeyZ','KeyX','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
+  'KeyZ','KeyX','KeyC','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
 window.addEventListener('keydown',e => {
   const key = e.code;
   if (!keys.has(key) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -469,6 +487,7 @@ window.addEventListener('keydown',e => {
   if (screen==='team') {
     if (enter) start();
     else if (key==='KeyZ') pick('map');
+    else if (key==='KeyC' && mode==='brawl') pick('island');
     else if (key==='KeyX') pick('model');
     else if (key==='ArrowUp'||key==='KeyW') pick('mode',-1);
     else if (key==='ArrowDown'||key==='KeyS') pick('mode');
@@ -559,6 +578,7 @@ if (inspect) {
     mapId,model,wave:game?.wave||0,cleared:game?.cleared||0,intermission:game?.intermission||0,
     tide:game?.tide && {...game.tide},converging:!!game?.converging,elapsed:game?.elapsed,
     rule,practice:!!game?.offset,
+    ferry:game?.ferry && {...game.ferry,held:[...game.ferry.held]},
     beacon:game?.beacon && {...game.beacon,scores:{...game.beacon.scores},lightScores:{...game.beacon.lightScores}},
     spectating:!!game?.spectating,follow:game?.follow,finale:!!game?.finale,focus:game?.focus?.team,
     incoming:game?.incoming?.map(p=>({...p}))||[],cover:fields[mapId].cover.map(p=>({...p})),

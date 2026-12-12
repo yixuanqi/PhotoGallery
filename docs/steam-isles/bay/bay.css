@@ -83,7 +83,7 @@ h1 b+b { color:var(--blue); transform:rotate(4deg) }
   font-size:1.09em; gap:.95em; box-shadow:0 .25em #a55f30,0 .4em .5em #55301933;
 }
 .launch small { display:block; margin-top:.16em; font-size:.68em; color:#8a5330 }
-#team .launch :is([data-pick=map],[data-pick=model]) {
+#team .launch :is([data-pick=map],[data-pick=model],[data-pick=island]) {
   padding-left:.95em; border-left:1px dashed #cb9a5d; min-width:8em;
 }
 #team .launch button:hover { color:#bc4519 }
@@ -444,4 +444,30 @@ tr.rabbit,tr.squirrel { color:var(--color) }
 }
 @media(max-height:650px) {
   [data-mode=brawl] #modal section { font-size:min(3.2vw,2.08vh) }
+}
+
+body:not([data-mode=brawl]) [data-pick=island],#crossings { display:none }
+[data-map=ferry] #team { background:linear-gradient(transparent 75%,#d887343b 100%) }
+[data-map=ferry] #crossings {
+  display:flex; position:absolute; top:calc(100% + .55em); left:0;
+  gap:.48em; align-items:center; padding:.33em .98em .36em .4em;
+  background:#214639ed; border-radius:1.6em; box-shadow:0 .16em #47361d50;
+}
+#crossings svg { transform:rotate(-18deg) }
+#crossings strong { color:#bcffe1 }
+#waters #crossings small { color:#fff9dc }
+[data-map=ferry] #crossings.warning { background:#793d1fee }
+#crossings.warning :is(strong,svg) { color:#ffea94 }
+#crossings.warning svg>circle { fill:#d27513 }
+[data-map=ferry][data-screen=pause] #info { line-height:1.42 }
+@media(min-width:546px) and (max-width:720px) {
+  [data-mode=brawl] .launch { font-size:min(1em,2.06vw); gap:.5em; padding-left:.7em }
+}
+@media(max-width:545px) {
+  [data-mode=brawl] .launch [data-pick=team] { display:none }
+  [data-mode=brawl] #team .launch [data-pick=island] { border:0; padding:0; min-width:0 }
+  [data-mode=brawl] #team .launch [data-pick=model] { grid-row:2; border:0 }
+  [data-mode=brawl] #team .launch [data-pick=map] { grid-column:2; border-left:1px dashed #cb9a5d }
+  [data-map=ferry] #crossings { font-size:.86em; padding:.5em .7em }
+  [data-map=ferry] #call { top:calc(2.5% + 28vw) }
 }

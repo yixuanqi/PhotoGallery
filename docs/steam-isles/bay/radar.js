@@ -1,5 +1,6 @@
-import { factions } from './expedition.js?v=0.9.0';
-import { river, beaconRadius, captureSeconds, beamWidth } from './tides.js?v=0.9.0';
+import { factions } from './expedition.js?v=0.10.0';
+import { river, beaconRadius, captureSeconds, beamWidth } from './tides.js?v=0.10.0';
+import { ferry, lanes } from './ferry.js?v=0.10.0';
 
 // Share the silhouettes with the overhead labels. On a small radar keep
 // just the gold disc and teal square rather than squeezing in tiny text.
@@ -25,6 +26,68 @@ export function dutyBadge(c,x,y,duty,size,letter=true) {
   c.restore();
 }
 
+// Paint the diagonal channels in their local frame. A solid plank deck
+// means a bridge is physically present. Dashed rails predict the next pair.
+function pontoons(c,g) {
+  const {start,half,center,width,span}=ferry;
+  const {pair,warning,held}=g.ferry;
+  const length=Math.hypot(g.bounds.x,g.bounds.z)-start;
+  const pulse=.72+.27*Math.cos(g.elapsed*Math.PI*2);
+  for (const {id,angle} of lanes) {
+    const open=id%2===pair, leaving=held.includes(id);
+    c.save();
+    c.rotate(angle);
+    c.fillStyle='#83dacb';
+    c.fillRect(start,-half,length,2*half);
+    c.fillStyle='#105779';
+    c.fillRect(start,.4-half,length,2*half-.8);
+    c.fillStyle='#70cecf';
+    c.fillRect(center+8,-1.8,1.9,.44);
+    c.fillRect(center+11,.55,2.7,.44);
+    c.translate(center,0);
+    if (open || leaving) {
+      const amber=leaving || warning;
+      c.fillStyle=amber ? '#f6932a' : '#27d9b3';
+      c.fillRect(-width,-span,2*width,2*span);
+      c.fillStyle=amber ? '#934620' : '#095f59';
+      c.fillRect(.64-width,-span,2*width-1.28,2*span);
+      c.fillStyle=amber ? '#ffcd59' : '#fff1b2';
+      for (let i=-2;i<=2;i++) c.fillRect(1-width,(2*i-1)*span/5,2*width-2,2*span/5-.23);
+      if (amber) {
+        // Flash cream lights before the switch. After it, red entry
+        // bars remain visible at both ends until the last car is clear.
+        if (!leaving) c.globalAlpha*=pulse;
+        c.fillStyle=leaving ? '#f13f20' : '#fff5cf';
+        for (const sign of [-1,1]) c.fillRect(-width,sign*(span-.56)-.56,2*width,1.12);
+      }
+    } else {
+      if (warning) {
+        c.save();
+        c.globalAlpha*=pulse;
+        c.strokeStyle='#a0ffec';
+        c.lineWidth=.76;
+        c.setLineDash([1.45,.8]);
+        c.strokeRect(-width,-span,2*width,2*span);
+        c.restore();
+      }
+      c.rotate(-angle);
+      c.beginPath();
+      for (const sign of [-1,1]) {
+        c.moveTo(-1.18,sign*1.18);
+        c.lineTo(1.18,-sign*1.18);
+      }
+      c.lineCap='round';
+      c.strokeStyle='#fff5db';
+      c.lineWidth=1.52;
+      c.stroke();
+      c.strokeStyle='#df4531';
+      c.lineWidth=.83;
+      c.stroke();
+    }
+    c.restore();
+  }
+}
+
 // The canvas is already in world units. Use the same water width, bridge
 // footprints and scoring radius as the simulation, including mid-tide.
 function channels(c,g) {
@@ -38,6 +101,7 @@ function channels(c,g) {
   }
   arc(radius,half*2,'#79d8ce');
   if (g.tide.deep>0) arc(radius,g.tide.deep*2,'#125d90');
+  if (g.ferry) pontoons(c,g);
   c.save();
   for (let i=0;i<4;i++) {
     c.fillStyle = '#9a5c33';
@@ -103,6 +167,18 @@ export function radar(c,g,focus,cx,cz,halfX,halfZ,w,h) {
   c.fillRect(cx-halfX,cz-halfZ,2*halfX,2*halfZ);
   c.strokeRect(cx-halfX,cz-halfZ,2*halfX,2*halfZ);
   for (const r of g.cover) {
+    if (g.ferry && r.kind==='mill') {
+      c.save();
+      c.translate(r.x,r.z);
+      c.rotate(-.46);
+      c.fillStyle='#ffebbb';
+      c.fillRect(-r.r,-.42,2*r.r,.84);
+      c.fillRect(-.42,-r.r,.84,2*r.r);
+      c.fillStyle='#ed8056';
+      c.fillRect(-.5,-.5,1,1);
+      c.restore();
+      continue;
+    }
     c.beginPath();
     c.arc(r.x,r.z,r.r,0,2*Math.PI);
     c.fillStyle = r.kind ? '#fff6bd' : '#203f37a6';

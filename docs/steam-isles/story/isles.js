@@ -3,9 +3,10 @@
 import { add, batch, group, mat as M } from './kit.js';
 import { seed } from './paint.js';
 import { makeChimes } from './chimes.js';
-import { makeArena } from './meadow.js?v=0.9.0';
-import { makeTideArt } from './tide-art.js?v=0.9.0';
-import { makeBeacon } from './beacon.js?v=0.9.0';
+import { makeFerryArt, wheat } from './ferry-art.js?v=0.10.0';
+import { makeArena } from './meadow.js?v=0.10.0';
+import { makeTideArt } from './tide-art.js?v=0.10.0';
+import { makeBeacon } from './beacon.js?v=0.10.0';
 
 const tau = 2*Math.PI, water = -.58, edge = 28.5;
 const { sin, cos, abs, hypot } = Math;
@@ -13,7 +14,7 @@ const smooth = THREE.MathUtils.smoothstep;
 const east = [1,1.04,1.25], west = [1.78,.96,.83];
 const south = [1.81,.91,1.63], north = [.78,.89,1.27];
 
-function meadow(scene) {
+function meadow(scene,ferry) {
   const lawn = new THREE.PlaneGeometry(2*edge,2*edge,114,114).rotateX(-Math.PI/2);
   const {position,uv} = lawn.attributes, colors = new Float32Array(position.count*3);
   for (let i=0;i<position.count;i++) {
@@ -31,10 +32,20 @@ function meadow(scene) {
     colors[i*3] += .045*ripple+.24*worn+.52*shore;
     colors[i*3+1] += .018*ripple+.075*worn-.075*shore;
     colors[i*3+2] += .12*worn+.11*shore;
+    if (ferry) {
+      // Sunlit furrows run along each riverbank. Leave the central lawn
+      // and lighthouse noticeably greener, as on the original island.
+      const field=weight*(1-smooth(trail,0,3)*.3);
+      const furrow=.5+.5*cos(5.25*(abs(x)-abs(z))+.45*ripple);
+      colors[i*3] += field*(.22+.085*furrow);
+      colors[i*3+1] += .075*field;
+      colors[i*3+2] -= .12*field;
+    }
     uv.setXY(i,x/7.7,-z/7.7);
   }
   lawn.setAttribute('color',new THREE.BufferAttribute(colors,3));
   const grass = M.meadowGrass.clone();
+  if (ferry) grass.map=wheat();
   grass.vertexColors = true;
   const ground = new THREE.Mesh(lawn,grass);
   ground.name = 'wind-chime-isles';
@@ -259,20 +270,23 @@ function seaside(scene,rnd) {
   };
 }
 
-export function makeIsles(root,cover) {
+export function makeIsles(root,cover,mapId='isles') {
+  const ferry=mapId==='ferry';
   const menu = group(root), play = group(root);
   // Use the original bay as a close-up stage. Its sea and landmarks must
   // disappear completely when the camera switches to the full-size field.
   const preview = makeArena(menu,[],'bay');
+  if (ferry) menu.getObjectByName('coastal-meadow').material.map=wheat();
   const rnd = seed(619);
-  meadow(play);
+  meadow(play,ferry);
   compass(play);
   sprinkles(play,rnd);
   const props = group(play);
-  for (const block of cover) coverArt(props,block);
+  for (const block of cover) if (block.kind!=='mill') coverArt(props,block);
   batch(props);
   const animate = seaside(play,rnd);
   const tides = makeTideArt(play), beacon = makeBeacon(play);
+  const ferries = ferry && makeFerryArt(play,cover,edge);
   return (clock,title,g)=>{
     menu.visible = title;
     play.visible = !title;
@@ -280,6 +294,7 @@ export function makeIsles(root,cover) {
     else {
       animate(clock);
       tides(g);
+      if (ferries) ferries(g);
       beacon(g);
     }
   };
