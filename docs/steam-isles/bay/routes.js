@@ -1,0 +1,110 @@
+import { river, passable, surface, bankMargin } from './tides.js?v=0.7.0';
+import { isles } from './expedition.js?v=0.7.0';
+
+// The grid is centred on the lighthouse so each bridge has a centre lane.
+// Only the topology is permanent. Each decision checks the current water
+// level and castle positions; other drivers use the local steering loop.
+const stride=1.5, margin=1.1;
+const half=Math.floor((isles.bounds.x-1.5)/stride), width=2*half+1;
+const grid=Array.from({length:width*width},(_,i)=>{
+  const x=(i%width-half)*stride, z=(Math.floor(i/width)-half)*stride;
+  const shallow=surface(x,z)==='shallows';
+  const edges=[];
+  for (let j=-1;j<=1;j++) for (let k=-1;k<=1;k++) {
+    if (!(j||k) || Math.abs(x/stride+j)>half || Math.abs(z/stride+k)>half) continue;
+    edges.push({to:i+j+k*width,dx:j,dz:k*width,length:stride*(j&&k ? Math.SQRT2 : 1)});
+  }
+  return {x,z,edges,cost:shallow ? 1/.6 : 1};
+});
+
+// Trim the grid path against full segments so a diagonal shortcut cannot
+// cut through the flooded ring or the corner of a moving castle.
+function clear(g,a,b) {
+  const dx=b.x-a.x, dz=b.z-a.z, length2=dx*dx+dz*dz;
+  if (!length2) return true;
+  for (const rock of g.solids) {
+    if (rock.hp===0 || rock===b) continue;
+    const x=rock.x-a.x, z=rock.z-a.z;
+    const t=Math.min(1,(x*dx+z*dz)/length2);
+    if (t<=0) continue; // Always allow moving away from a touching obstacle.
+    if ((x-t*dx)**2+(z-t*dz)**2 < (rock.r+margin)**2) return false;
+  }
+  if (g.tide.deep) {
+    // A rising tide can put a driver precisely on the bank. Let the safe
+    // clearance grow along the escape path instead of stranding it there.
+    const steps=Math.ceil(Math.sqrt(length2)/.32);
+    const initial=passable(a.x,a.z,g.tide.deep,margin) ? margin : bankMargin(g.tide.deep);
+    for (let i=1;i<=steps;i++) {
+      const clearance=Math.min(margin,Math.max(initial,.18*i));
+      if (!passable(a.x+dx*i/steps,a.z+dz*i/steps,g.tide.deep,clearance)) return false;
+    }
+  }
+  return true;
+}
+
+// Scratch storage is reused between synchronous A* searches. An unobstructed
+// goal keeps its own identity, including its attack or guard behaviour.
+const free=new Int8Array(grid.length), prev=new Int16Array(grid.length);
+const cost=new Float64Array(grid.length), rank=new Float64Array(grid.length);
+const open=[];
+function walkable(g,i) {
+  if (free[i]) return free[i]>0;
+  const {x,z}=grid[i];
+  free[i]=-1;
+  if (!passable(x,z,g.tide.deep,margin)) return false;
+  for (const rock of g.solids) {
+    if (rock.hp!==0 && (rock.x-x)**2+(rock.z-z)**2 < (rock.r+margin)**2) return false;
+  }
+  free[i]=1;
+  return true;
+}
+
+export function route(g,u,goal) {
+  if (!goal || !g.tide || clear(g,u,goal)) return goal;
+  // After landfall the gap between tower and castle is just wide enough
+  // for one car. Follow a short chord through it instead of steering back
+  // outside the capture circle to find a wider path on the coarse grid.
+  const inner=river.radius-river.half;
+  if (Math.hypot(u.x,u.z)<inner && Math.hypot(goal.x,goal.z)<inner) {
+    const turn=Math.atan2(u.x*goal.z-u.z*goal.x,u.x*goal.x+u.z*goal.z);
+    const bearing=Math.atan2(u.z,u.x)+Math.max(-.6,Math.min(.6,turn));
+    const p={x:3.45*Math.cos(bearing),z:3.45*Math.sin(bearing)};
+    if (Math.hypot(p.x-u.x,p.z-u.z)>.3 && clear(g,u,p)) return {...p,patrol:true,waypoint:true};
+  }
+  const start=Math.round(u.x/stride)+half+(Math.round(u.z/stride)+half)*width;
+  const distance=i=>Math.hypot(grid[i].x-goal.x,grid[i].z-goal.z);
+  free.fill(0);
+  cost.fill(Infinity);
+  open.length=0;
+  open.push(start);
+  cost[start]=0;
+  rank[start]=distance(start);
+  // Inputs change several times per second. If a target is wedged between
+  // a castle and the bank, advance towards the best reachable cell now.
+  let best=start;
+  for (let n=0;open.length && n<384;n++) {
+    let k=0;
+    for (let j=1;j<open.length;j++) if (rank[open[j]]<rank[open[k]]) k=j;
+    const i=open[k];
+    open[k]=open[open.length-1];
+    open.pop();
+    if (distance(i)<distance(best)) best=i;
+    const gap=distance(i)-(goal.r||0);
+    if (gap<1.8 || (gap<2*stride && clear(g,grid[i],goal))) { best=i; break; }
+    for (const {to,dx,dz,length} of grid[i].edges) {
+      const score=cost[i]+length*grid[to].cost;
+      if (score>=cost[to] || !walkable(g,to)) continue;
+      if (i!==start && dx && dz && (!walkable(g,i+dx) || !walkable(g,i+dz))) continue;
+      if (i===start && !clear(g,u,grid[to])) continue;
+      if (!Number.isFinite(cost[to])) open.push(to);
+      cost[to]=score;
+      rank[to]=score+distance(to);
+      prev[to]=i;
+    }
+  }
+  for (let i=best;i!==start;i=prev[i]) {
+    const p=grid[i];
+    if (clear(g,u,p)) return {x:p.x,z:p.z,patrol:true,waypoint:true};
+  }
+  return goal;
+}

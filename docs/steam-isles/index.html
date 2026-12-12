@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#a2d974">
   <title>豆豆号 · 移动城堡大作战</title>
   <link rel="icon" href="./bay/duck.svg">
-  <link rel="stylesheet" href="./bay/bay.css?v=0.6.0">
+  <link rel="stylesheet" href="./bay/bay.css?v=0.7.0">
 </head>
 <body data-screen="loading" data-team="duck">
   <canvas id="scene" aria-label="移动城堡大作战"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="team">
-    <span id="build">v0.6.0</span>
+    <span id="build">v0.7.0</span>
     <header>
       <div class="pennant">豆 豆 号</div>
       <h1><b>移动</b><b>城堡</b>大作战</h1>
@@ -53,6 +53,15 @@
       <div class="squirrel"><img src="./bay/squirrel.svg" alt="松鼠队"><b></b><span></span></div>
     </div>
     <div id="call" aria-live="polite"></div>
+    <div id="waters">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="17" fill="#257589"/>
+        <circle cx="23" cy="11" r="5" fill="#ffdc6d"/>
+        <path d="M5 18q3 4 7 0t7 0t7 0t6 0M6 24q3 4 7 0t7 0t7 0t4 0" fill="none" stroke="#e3fff4" stroke-width="2.3" stroke-linecap="round"/>
+      </svg>
+      <div><b></b><small></small></div>
+    </div>
+    <div id="objective"><b></b><div id="claims"></div></div>
     <div id="watch"></div>
     <div id="tactics">
       <div id="echo"><i></i><kbd>Q</kbd><b>回声分身</b></div>
@@ -72,6 +81,6 @@
   </aside>
   <div id="splash" role="status">正在驶入风铃群岛…</div>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./bay/main.js?v=0.6.0"></script>
+  <script type="module" src="./bay/main.js?v=0.7.0"></script>
 </body>
 </html>

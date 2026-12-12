@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 54,
+  "catalogVersion": 55,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-12",
@@ -1273,10 +1273,11 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "testing",
-      "summary": "加入鸭鸭队、熊熊队、兔兔队或松鼠队，在风铃群岛驾驶坦克，保护移动城堡，争夺最后的胜利。",
+      "summary": "在风铃群岛驾驶坦克，退潮穿浅滩，涨潮走木桥，跟随移动城堡争夺中央灯塔。",
       "tags": [
         "风铃湾",
         "四阵营混战",
+        "潮汐与灯塔",
         "3v3 城堡战",
         "生存挑战",
         "回声分身",
@@ -1296,8 +1297,8 @@
       "galaxy": {
         "icon": "🦆",
         "category": "online",
-        "description": "四座移动城堡从风铃群岛的四岸出发。12 辆坦克同场混战，重演自己的驾驶轨迹，指挥队友攻守。还可切换双队城堡战、接力赛和单车生存挑战。",
-        "note": "v0.6.0 单人试玩。左右选队，上下选模式，X 换车型，回车开赛。WASD 驾驶，鼠标左键或方向键射击，Q 分身，E 指挥，Tab 看战况。",
+        "description": "四队 12 辆坦克随潮汐变换路线。保护移动城堡驶过木桥，进入中央灯塔光圈，累计独占 12 秒即可获胜。也可切换双队城堡战、接力赛和单车生存挑战。",
+        "note": "v0.7.0 单人试玩。左右选队，上下选模式，X 换车型，回车开赛。WASD 驾驶，鼠标左键或方向键射击，Q 分身，E 指挥，Tab 看战况。",
         "linkText": "↗ 选择队伍",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/steam-isles",
         "palette": [

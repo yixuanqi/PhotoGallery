@@ -3,7 +3,7 @@
 import { add, batch, group, mat } from './kit.js';
 import { seed } from './paint.js';
 import { makeChimes } from './chimes.js';
-import { makeSeason } from './seasons.js?v=0.6.0';
+import { makeSeason } from './seasons.js?v=0.7.0';
 
 const turn = 2 * Math.PI, water = -.59;
 const smooth = THREE.MathUtils.smoothstep;

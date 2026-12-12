@@ -1,4 +1,5 @@
-import { sides } from './expedition.js?v=0.6.0';
+import { sides, factions } from './expedition.js?v=0.7.0';
+import { convergenceStart, landfall } from './tides.js?v=0.7.0';
 
 // Patrols and supplies run on gameplay time in both castle modes.
 const teams = ['duck','bear'];
@@ -19,11 +20,33 @@ export function strongholds() {
   return {forts,bases};
 }
 
+// Centre on each approach, cross the decks at low tide, then turn off
+// onto the four diagonal berths. All four bridge exits must stay clear.
+function converge(c,elapsed) {
+  const oldX=c.x, oldZ=c.z;
+  const {x,z} = factions[c.team];
+  const age=elapsed-convergenceStart;
+  if (age<10) {
+    c.startLane ??= c[c.axis];
+    c[c.axis]=c.startLane*(1-age/10);
+  } else {
+    const distance=19.5-12.85*Math.min(1,(age-10)/45);
+    const angle=Math.PI/4*Math.max(0,Math.min(1,(elapsed-landfall+15)/15));
+    c.x=distance*(x*Math.cos(angle)-z*Math.sin(angle));
+    c.z=distance*(x*Math.sin(angle)+z*Math.cos(angle));
+  }
+  c.distance+=Math.hypot(c.x-oldX,c.z-oldZ);
+}
+
 export function patrol(g,dt) {
   if (g.finale) return;
   for (const c of g.forts) {
     if (!c.hp) continue;
     c.hit = Math.max(0,c.hit-dt);
+    if (g.converging) {
+      converge(c,g.elapsed);
+      continue;
+    }
     const axis = c.axis || 'z', limit = c.brawl ? 7 : lane;
     const old = c[axis];
     c[axis] += c.direction*speed*dt;

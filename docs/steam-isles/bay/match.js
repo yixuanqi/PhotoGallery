@@ -1,8 +1,10 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.6.0';
-import { record, replay, command, reconcile, directive } from './tactics.js?v=0.6.0';
-import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, finalPhase, rallyPoint } from './brawl.js?v=0.6.0';
-import { fields, models, sides } from './expedition.js?v=0.6.0';
-import { startSurvival, survivalStep } from './survival.js?v=0.6.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.7.0';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.7.0';
+import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.7.0';
+import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface } from './tides.js?v=0.7.0';
+import { route } from './routes.js?v=0.7.0';
+import { fields, models, sides } from './expedition.js?v=0.7.0';
+import { startSurvival, survivalStep } from './survival.js?v=0.7.0';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
@@ -51,6 +53,7 @@ export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', mo
     random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296),
   };
   if (mode==='survival') startSurvival(g);
+  if (brawl) Object.assign(g,{tide:tideAt(0),beacon:newBeacon(sides),elapsed:0,converging:false});
   return g;
 }
 
@@ -94,8 +97,24 @@ export function clearHull(x, z, yaw, solids = cover, bounds = small) {
 }
 
 function move(g, u, dx, dz, yaw = u.yaw) {
-  const p = fit(u.x + dx, u.z + dz, yaw, true, g.solids,g.bounds);
-  if (!p) return;
+  const deep = g.tide?.deep;
+  const margin = deep ? bankMargin(deep) : 0;
+  const point = deep ? bankPoint(u,u.x+dx,u.z+dz,deep) : {x:u.x+dx,z:u.z+dz};
+  let p = fit(point.x,point.z,yaw,true,g.solids,g.bounds);
+  if (!p || (deep && !passable(p.x,p.z,deep,margin))) {
+    // Do not let a castle push a car through the water or squeeze it
+    // into the tower. Search only if the stationary pose became invalid.
+    if (!g.tide || (passable(u.x,u.z,deep,margin) && clearHull(u.x,u.z,u.yaw,g.solids,g.bounds))) return;
+    p = null;
+    for (let r=.1;r<=4 && !p;r+=.16) for (let j=0;j<24;j++) {
+      const x=u.x+r*cos(j*PI/12), z=u.z+r*sin(j*PI/12);
+      if (passable(x,z,deep,margin) && clearHull(x,z,yaw,g.solids,g.bounds)) {
+        p={x,z};
+        break;
+      }
+    }
+    if (!p) return;
+  }
   u.x = p.x;
   u.z = p.z;
   u.yaw = yaw;
@@ -152,10 +171,15 @@ function assignment(g, u) {
 // separation so the other drivers do not all queue on the same path.
 function think(g, u) {
   u.think = .17 + g.random() * .11;
-  const {goal,target} = assignment(g,u);
+  const {goal:destination,target} = assignment(g,u);
+  const goal = g.tide ? route(g,u,destination) : destination;
   if (!goal) { u.gas = 0; return; }
   const x = goal.x - u.x, z = goal.z - u.z, dist = hypot(x, z);
-  if (goal.patrol && dist < 1.2) { u.gas = 0; botShot(g,u,target); return; }
+  if (goal.patrol && !goal.waypoint && dist < (g.beacon?.open ? .55 : 1.2)) {
+    u.gas = 0;
+    botShot(g,u,target);
+    return;
+  }
   const bearing = atan2(z, x), blocked = g.blocks(u, goal);
   if (g.random() < .035) u.side *= -1;
   const orbit = goal.patrol ? 0 : blocked ? .5 : clamp((12 - dist) * .26, 0, 2.26);
@@ -168,10 +192,11 @@ function think(g, u) {
   let high = -Infinity;
   for (let i = 0; i < 16; i++) {
     const dir = i * PI / 8, dx = cos(dir), dz = sin(dir);
-    let score = 2.6*cos(heading - dir) + .67*cos(dir - u.course) + .4*cos(dir - u.yaw);
+    let score = (goal.waypoint || g.beacon?.open ? 5 : 2.6)*cos(heading - dir) + .67*cos(dir - u.course) + .4*cos(dir - u.yaw);
     for (const t of [1, 2.2, 3.5]) {
       const a = u.x + dx*t, b = u.z + dz*t;
-      if (!clearHull(a, b, dir, g.solids,g.bounds)) { score -= 6 / t; break; }
+      if ((g.tide?.deep && !passable(a,b,g.tide.deep,1)) ||
+          !clearHull(a, b, dir, g.solids,g.bounds)) { score -= 6 / t; break; }
       if (stream && cross(a,b) < 1.95) score -= 1.6;
       for (const orb of hazards) {
         const dt = t / 4.8;
@@ -248,7 +273,8 @@ function drive(g, u, keys) {
   }
   const yaw = u.yaw + turn * step * spec.turn;
   u.speed = towards(u.speed, gas * (gas < 0 ? spec.speed*.75 : spec.speed), (gas ? 22 : 28)*step);
-  const distance = (u.boost ? u.burst : u.speed) * step;
+  const wading = g.tide && surface(u.x,u.z)==='shallows';
+  const distance = (u.boost ? u.burst : u.speed) * step * (wading ? .6 : 1);
   const ox = u.x, oz = u.z;
   move(g, u, cos(yaw)*distance, sin(yaw)*distance, yaw);
   u.distance += (u.x - ox)*cos(yaw) + (u.z - oz)*sin(yaw);
@@ -290,7 +316,7 @@ function advance(g, ball) {
 }
 
 function resolve(g) {
-  if (g.mode==='brawl') standings(g);
+  if (g.mode==='brawl') standings(g,step);
   else resolveDuel(g);
   if (g.winner || g.spectating) return;
   const active = g.units[g.active];
@@ -325,7 +351,7 @@ export function play(g, cmd = {}) {
     return;
   }
   const driver = g.units[g.active], x = driver.x, z = driver.z;
-  if (g.mode==='brawl') finalPhase(g,g.time-ready);
+  if (g.mode==='brawl') battlefield(g,g.time-ready);
   if (g.mode !== 'relay') {
     if (cmd.order && g.bases.length && !g.finale && !g.spectating) command(g,cmd.order);
     replay(g,cmd.echo && !g.intermission,step,toss);

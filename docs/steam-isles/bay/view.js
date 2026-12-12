@@ -1,12 +1,13 @@
-import { makeBase } from './base.js?v=0.6.0';
-import { makeCastle } from './castle.js?v=0.6.0';
-import { makeArena } from '../story/meadow.js?v=0.6.0';
-import { makeEcho } from './echo-art.js?v=0.6.0';
-import { makeRider } from './crew.js?v=0.6.0';
-import { clamp, damage, castleReach } from './match.js?v=0.6.0';
-import { makeIsles } from '../story/isles.js?v=0.6.0';
-import { radar } from './radar.js?v=0.6.0';
-import { fields, sides, factions } from './expedition.js?v=0.6.0';
+import { makeBase } from './base.js?v=0.7.0';
+import { makeCastle } from './castle.js?v=0.7.0';
+import { makeArena } from '../story/meadow.js?v=0.7.0';
+import { makeEcho } from './echo-art.js?v=0.7.0';
+import { makeRider } from './crew.js?v=0.7.0';
+import { clamp, damage, castleReach } from './match.js?v=0.7.0';
+import { makeIsles } from '../story/isles.js?v=0.7.0';
+import { radar } from './radar.js?v=0.7.0';
+import { deckHeight } from './tides.js?v=0.7.0';
+import { fields, sides, factions } from './expedition.js?v=0.7.0';
 
 const colors = Object.fromEntries(sides.map(team=>[team,factions[team].color]));
 const tau = 2 * Math.PI, orbHeight = 1.13;
@@ -206,6 +207,7 @@ export function makeView() {
       if (c.root.visible) {
         c.root.scale.setScalar(1);
         c.update(fort,clock,dt);
+        if (brawl) c.root.position.y=deckHeight(fort.x,fort.z);
       }
     }
     for (let i=g.units.length;i<riders.length;i++) riders[i].root.visible = false;
@@ -213,12 +215,15 @@ export function makeView() {
       const rider = riders[u.id];
       rider.root.visible = u.hp > 0;
       rider.root.scale.setScalar(rider.baseScale);
-      if (u.hp) rider.update(u,clock,dt);
+      if (u.hp) {
+        rider.update(u,clock,dt);
+        rider.root.position.y=brawl ? deckHeight(u.x,u.z) : 0;
+      }
     }
     const replays = [g.echo,...g.botTapes.map(t=>t.echo)];
     echoes.forEach((echo,i)=>echo.update(replays[i],p,clock,dt));
     ring.visible = p.hp > 0;
-    ring.position.set(p.x,.025,p.z);
+    ring.position.set(p.x,brawl ? .125+deckHeight(p.x,p.z) : .025,p.z);
     ring.scale.setScalar(1+.035*Math.sin(clock*6));
     renderer.render(scene,cam);
     replays.forEach((e,i)=>{if (e) echoes[i].marks(e,clock,scale,tilt,brawl);});
@@ -481,7 +486,7 @@ export function makeView() {
       clock += dt;
       c.clearRect(0,0,w,h);
       visit(mapId);
-      island.animate(clock,!g);
+      island.animate(clock,!g,g);
       if (g) field(g,dt,point);
       else title(team,mode,dt,model);
     },

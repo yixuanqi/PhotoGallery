@@ -3,7 +3,9 @@
 import { add, batch, group, mat as M } from './kit.js';
 import { seed } from './paint.js';
 import { makeChimes } from './chimes.js';
-import { makeArena } from './meadow.js?v=0.6.0';
+import { makeArena } from './meadow.js?v=0.7.0';
+import { makeTideArt } from './tide-art.js?v=0.7.0';
+import { makeBeacon } from './beacon.js?v=0.7.0';
 
 const tau = 2*Math.PI, water = -.58, edge = 28.5;
 const { sin, cos, abs, hypot } = Math;
@@ -270,10 +272,15 @@ export function makeIsles(root,cover) {
   for (const block of cover) coverArt(props,block);
   batch(props);
   const animate = seaside(play,rnd);
-  return (clock,title)=>{
+  const tides = makeTideArt(play), beacon = makeBeacon(play);
+  return (clock,title,g)=>{
     menu.visible = title;
     play.visible = !title;
     if (title) preview(clock,true);
-    else animate(clock);
+    else {
+      animate(clock);
+      tides(g);
+      beacon(g);
+    }
   };
 }

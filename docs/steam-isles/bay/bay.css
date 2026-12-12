@@ -331,3 +331,48 @@ tr.rabbit,tr.squirrel { color:var(--color) }
   [data-mode=brawl] .lesson { margin-top:.35em; font-size:.8em }
   [data-mode=brawl] #call { top:17% }
 }
+
+#waters,#objective { display:none }
+[data-mode=brawl] :is(#waters,#objective) {
+  position:absolute; display:flex; align-items:center; gap:.48em;
+  background:#244339ed; color:#fffbe6; border-radius:1.6em;
+  font-size:.86em; white-space:nowrap; box-shadow:0 .16em #47361d50;
+}
+[data-mode=brawl] #waters { left:1.5%; top:2.5%; padding:.33em .98em .36em .4em }
+#waters svg { width:2.42em; height:2.42em }
+#waters small { display:block; font-size:.86em; color:#affae1; margin-top:.1em }
+#waters.deep small { color:#ffdc69 }
+[data-mode=brawl] #objective {
+  left:50%; transform:translateX(-50%); top:calc(2.5% + 3.64em);
+  padding:.46em .96em; font-size:min(.89em,1.49vw);
+}
+#objective b { color:#ffe690 }
+#claims:not(:empty) { display:flex; gap:.32em }
+#claims span {
+  min-width:3.75em; background:var(--color); text-align:center;
+  border:1px solid #fff2c0; padding:.1em .37em; border-radius:1em;
+  font-size:.94em; text-shadow:0 .05em .18em #4922086e;
+}
+#claims span.out { color:#ead9b6; background:#66554b }
+[data-mode=brawl] #call { top:calc(2.5% + 5.8em); font-size:1em }
+@media(max-width:790px) {
+  [data-mode=brawl] #waters { font-size:1.6vw }
+  [data-mode=brawl] #objective { font-size:1.6vw }
+}
+@media(max-width:710px) {
+  [data-mode=brawl] #waters { top:calc(2.5% + 3.6em); font-size:2.08vw; padding:.3em .48em }
+  #waters svg { display:none }
+  [data-mode=brawl] #objective { font-size:1.92vw; top:calc(2.5% + 4.1em); flex-direction:column }
+  [data-mode=brawl] #call { top:calc(2.5% + 15.5vw); font-size:2.38vw }
+  #claims span { min-width:3.35em; padding-inline:.2em }
+}
+@media(max-width:545px) {
+  [data-mode=brawl] #waters { top:calc(2.5% + 3.6em); font-size:2.65vw }
+  [data-mode=brawl] #objective { top:calc(2.5% + 4.1em); font-size:2.4vw; flex-direction:column }
+  [data-mode=brawl] #call { top:calc(2.5% + 24vw); font-size:3vw }
+}
+@media(max-height:490px) {
+  [data-mode=brawl] #waters { font-size:min(2.7vh,1.52vw) }
+  [data-mode=brawl] #objective { font-size:min(2.8vh,1.48vw) }
+  [data-mode=brawl] #call { top:21%; font-size:2.8vh }
+}

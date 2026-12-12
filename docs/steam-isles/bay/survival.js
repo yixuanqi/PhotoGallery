@@ -1,5 +1,5 @@
-import { models } from './expedition.js?v=0.6.0';
-import { clearReplay } from './tactics.js?v=0.6.0';
+import { models } from './expedition.js?v=0.7.0';
+import { clearReplay } from './tactics.js?v=0.7.0';
 
 const rest = 3, repair = 30;
 function lineup(wave) {

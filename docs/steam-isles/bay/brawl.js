@@ -1,8 +1,8 @@
-import { factions, sides } from './expedition.js?v=0.6.0';
-import { fortHealth, sideOf } from './siege.js?v=0.6.0';
+import { factions, sides } from './expedition.js?v=0.7.0';
+import { fortHealth, sideOf } from './siege.js?v=0.7.0';
+import { tideAt, claim, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.7.0';
 
-export const brawlDuration = 300;
-export const fatigueAfter = 60;
+export const brawlDuration = withdrawal;
 // Three opposing squads can pressure one castle simultaneously.
 const durability = 3*fortHealth;
 const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -56,14 +56,26 @@ export function assignment(g,u) {
   const fort = focus || nearest(forts,f=>near(f)+f.hp*.018+(visible(f)?0:2));
   const direct = target=>({goal:target,target});
 
-  // Once returns cease, chase the remaining drivers even if all four
-  // castles are still standing. Guards must leave their posts too.
-  if (g.finale || !fort && !rival) return direct(rival);
+  // A surviving driver must always be able to contest the light. Spare
+  // wingmen keep the pressure on enemy castles while returns are possible.
+  const runner = g.beacon.open && g.units.find(v=>v.team===u.team && v.hp && v.id!==g.active);
+  if (g.beacon.open && (g.finale || u.task==='auto' && (u===runner || !fort))) {
+    const range = Math.hypot(u.x,u.z);
+    const bearing = Math.atan2(u.z,u.x)+u.side*.62;
+    const p = range<=beaconRadius+.4 ?
+      {x:3.45*Math.cos(bearing),z:3.45*Math.sin(bearing)} : Math.abs(u.x)>Math.abs(u.z)
+      ? {x:Math.sign(u.x)*4.5,z:0} : {x:0,z:Math.sign(u.z)*4.5};
+    const inside = nearest(rivals.filter(v=>Math.hypot(v.x,v.z)<=beaconRadius && visible(v)),near);
+    return {goal:{...p,patrol:true},target:inside || rival};
+  }
+  if (!fort && !rival) return direct(rival);
   if (own.hp && (u.task==='defend' || (u.task==='auto' && slot===2 && fort))) {
     const threat = nearest(rivals.filter(v=>dist(v,own)<15),v=>dist(v,own)+near(v)*.35+(visible(v)?0:4));
     if (threat) return direct(threat);
     const wing = u.task==='defend' && g.units.find(v=>v.team===u.team && v.hp && v.id!==g.active)===u ? -1 : 1;
-    const post = {...at(u.team,13.5,wing*4.8),patrol:true};
+    const post = g.converging ?
+      {x:own.x-wing*own.z*3.7/Math.hypot(own.x,own.z),z:own.z+wing*own.x*3.7/Math.hypot(own.x,own.z),patrol:true} :
+      {...at(u.team,14.5,wing*4.8),patrol:true};
     return {goal:post,target:rival};
   }
   if (!fort) return direct(rival);
@@ -76,7 +88,22 @@ export function assignment(g,u) {
   return direct(rival);
 }
 
-export function finalPhase(g,elapsed) {
+export function battlefield(g,elapsed) {
+  g.elapsed=elapsed;
+  const before=g.tide;
+  g.tide=tideAt(elapsed);
+  if (before.phase!=='rising' && g.tide.phase==='rising') g.emit('rising');
+  if (before.deep && !g.tide.deep && elapsed!==beaconOpens) g.emit('low');
+  if (!g.converging && elapsed>=convergenceStart) {
+    g.converging=true;
+    g.emit('converge');
+  }
+  if (elapsed===landfall) g.emit('landfall');
+  if (!g.beacon.open && elapsed>=beaconOpens) {
+    g.beacon.open=true;
+    for (const u of g.units) u.think=0;
+    g.emit('beacon');
+  }
   if (elapsed < brawlDuration) return;
   if (!g.finale) {
     g.finale = true;
@@ -86,22 +113,11 @@ export function finalPhase(g,elapsed) {
     for (const u of g.units) { u.task='auto'; u.think=0; }
     g.emit('finale',g.units[g.active]);
   }
-  // Keep a stalemate between distant survivors finite, even if the
-  // player is parked behind cover. Apply wear simultaneously.
-  if (elapsed < brawlDuration+fatigueAfter || !Number.isInteger(elapsed)) return;
-  if (!g.fatigue) {
-    g.fatigue = true;
-    g.emit('fatigue',g.units[g.active]);
-  }
-  for (const u of g.units) if (u.hp) {
-    u.hp = Math.max(0,u.hp-2);
-    if (!u.hp) g.emit('out',u);
-  }
 }
 
 // Resolve all losses at the end of the tick. Waiting for a return counts
 // as still competing. Neither a replay nor an empty fort in overtime does.
-export function standings(g) {
+export function standings(g,dt) {
   for (const base of g.bases) {
     if (base.online || base.out || g.units.some(u=>u.hp && u.team===base.team)) continue;
     base.out = g.ticks;
@@ -111,6 +127,8 @@ export function standings(g) {
   if (left.length<=1) {
     g.reason = left.length ? 'eliminated' : 'draw';
     g.winner = left[0]?.team || 'draw';
+  } else claim(g,dt,g.elapsed);
+  if (g.winner) {
     g.emit('end',g.units[g.active]);
   } else if (g.bases[sides.indexOf(g.team)].out) {
     // Spectating changes only the camera. Never give the player's inputs

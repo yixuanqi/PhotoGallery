@@ -1,10 +1,11 @@
-import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.6.0';
-import { nextView } from './brawl.js?v=0.6.0';
-import { arenas, fields, models, modes, cycle, factions, sides } from './expedition.js?v=0.6.0';
-import { bestRun, saveRun } from './survival.js?v=0.6.0';
-import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.6.0';
-import { makeView } from './view.js?v=0.6.0';
-import { createAudio } from '../src/audio.js?v=0.6.0';
+import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.7.0';
+import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.7.0';
+import { nextView } from './brawl.js?v=0.7.0';
+import { arenas, fields, models, modes, cycle, factions, sides } from './expedition.js?v=0.7.0';
+import { bestRun, saveRun } from './survival.js?v=0.7.0';
+import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.7.0';
+import { makeView } from './view.js?v=0.7.0';
+import { createAudio } from '../src/audio.js?v=0.7.0';
 
 const $ = s => document.querySelector(s);
 const names = Object.fromEntries(sides.map(side=>[side,factions[side].name]));
@@ -19,7 +20,7 @@ let last, rest = 0, burst = false, tapped = null, notice = '', expires = 0;
 let cast = false, orders = 0;
 const orderName = () => game.focus?.hp && game.order==='attack' ?
   (jointAttack(game)?'合击':'集火')+names[game.focus.team].slice(0,-1)+'堡' : jointAttack(game) ? '合击敌堡' : game.order === 'defend' ? '回防己堡' :
-  game.order === 'auto' ? '自主战术' : game.forts.some(f=>f.team!==team && f.hp) ? '集火敌堡' : '追击敌车';
+  game.order === 'auto' ? (game.beacon?.open?'争夺灯塔':'自主战术') : game.forts.some(f=>f.team!==team && f.hp) ? '集火敌堡' : '追击敌车';
 let view;
 try { view = makeView(); }
 catch (err) {
@@ -124,8 +125,8 @@ function change(next) {
   if (next === 'pause') {
     $('#modal h2').textContent = '比赛暂停';
     const rules = mode==='brawl' ?
-      '守住移动城堡，击退其余三队。<br>城堡在场时，回营修车，出局 4 秒后复活。<br>城堡失守后接管队友，最后幸存的队伍获胜。<br>5 分钟后停止复活和维修，6 分钟起每秒减 2 耐久。<hr>'+
-      '小地图　方块是城堡，十字是营地，金箭头是你<br><b>Q 分身</b>　回放最近 4 秒，伤害减半<br><b>E 指挥</b>　自主 → 集火最近的敌堡 → 回防' : castle ?
+      '浅滩减速，深水封路。涨潮时走木桥。<br>2 分钟后城堡汇聚，城堡尚在可修车和复活。<br>3 分 30 秒开放灯塔，独占累计 '+captureSeconds+' 秒或淘汰其余队伍获胜。<br>多队进圈暂停计分，分身不计。<br>5 分钟停止复活，6 分钟比较存活队的占领时间。<hr>'+
+      '<b>Q 分身</b>　重演最近 4 秒，伤害减半<br><b>E 指挥</b>　自主争塔 → 集火敌堡 → 回防' : castle ?
       '击破敌堡，再击退剩余车辆。限时 90 秒。<br>城堡尚在时，回营可修车，出局 4 秒后复活。<br>时间到，依次比城堡耐久、车数和总车况。<hr>'+
       '<b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。<br>'+
       '<b>E 指挥队友</b>　自主 → 集火 → 回防<br>集火时分身越过中线，队友优先合击敌堡。' :
@@ -133,16 +134,19 @@ function change(next) {
       '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。';
     $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　Tab 战况　M 声音　V 行驶声';
   } else if (mode==='brawl') {
-    $('#modal h2').textContent = game.winner==='draw' ? '同时出局 · 平局' : names[game.winner]+'获胜！';
-    const ranked = [...game.bases].sort((a,b)=>(b.out||Infinity)-(a.out||Infinity));
+    const reason = {draw:'同时出局',eliminated:'最后幸存',beacon:'灯塔占领达成',control:'时间到 · 比较存活队占领时间'};
+    $('#modal h2').textContent = game.winner==='draw' ? '平局' : names[game.winner]+'获胜！';
+    const scores = game.beacon.scores;
+    const ranked = [...game.bases].sort((a,b)=>
+      (b.out||Infinity)-(a.out||Infinity) || scores[b.team]-scores[a.team]);
     const rows = ranked.map(b=>{
-      const score = teamStats(game,b.team);
       const kills = game.units.filter(u=>u.team===b.team).reduce((n,u)=>n+u.points,0);
+      const status = b.out ? Math.ceil(b.out*step-ready)+' 秒出局' : b.team===game.winner ? '胜出' : '在场';
       return '<tr class="'+b.team+(b.team===team?' me':'')+'"><td>'+names[b.team]+'</td><td>'+
-        (b.out?Math.ceil(b.out*step-ready)+' 秒':'胜出')+'</td><td>'+score.alive+'</td><td>'+kills+'</td></tr>';
+        status+'</td><td>'+scores[b.team].toFixed(2)+' 秒</td><td>'+kills+'</td></tr>';
     });
-    $('#info').innerHTML = (game.finale?'终局决胜':'阵营淘汰')+'　·　用时 '+Math.ceil(game.time-ready)+' 秒'+
-      '<table><tr><th>阵营</th><th>出局时间</th><th>在场</th><th>击退</th></tr>'+rows.join('')+'</table>'+
+    $('#info').innerHTML = reason[game.reason]+'　·　用时 '+Math.ceil(game.elapsed)+' 秒'+
+      '<table><tr><th>阵营</th><th>状态</th><th>独占灯塔</th><th>击退</th></tr>'+rows.join('')+'</table>'+
       '你的队伍 · '+names[team]+'　'+factions[team].fort;
   } else if (game.wave) {
     const p = game.units[game.active], record = saveRun(game);
@@ -192,7 +196,7 @@ function choose(side) {
   for (const button of document.querySelectorAll('.mode')) {
     button.setAttribute('aria-pressed',button.dataset.pick===mode);
   }
-  $('.lesson').innerHTML = brawl ? factions[team].fort+'　·　守住城堡，活到最后' : mode==='survival' ? '<kbd>Q</kbd> 分身　单车一命　最佳 '+bestRun(mapId,model).cleared+' 波' :
+  $('.lesson').innerHTML = brawl ? factions[team].fort+'　·　穿过潮汐，争夺灯塔' : mode==='survival' ? '<kbd>Q</kbd> 分身　单车一命　最佳 '+bestRun(mapId,model).cleared+' 波' :
     mode==='castle' ? '<kbd>Q</kbd> 回声分身　<kbd>E</kbd> 指挥队友' : '';
   $('#modal small').textContent = [map.name,modes[mode],spec.name].join(' · ');
   $('#choice').textContent = [map.name,modes[mode],names[team],spec.name,'按回车开始'].join('，');
@@ -220,6 +224,12 @@ $('#team').addEventListener('click',e=>{
   pick(button.dataset.pick);
 });
 
+const alerts = {
+  rising:'潮水上涨 · 5 秒后请走木桥', low:'浅滩重开 · 涉水减速',
+  converge:'移动城堡开始向灯塔汇聚',landfall:'城堡就位 · 准备争夺灯塔',
+  beacon:'灯塔开放 · 累计独占 '+captureSeconds+' 秒获胜',finale:'城堡撤离 · 停止复活',
+};
+
 function start() {
   const seed = inspect && params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random()*4294967296);
   game = match(team,seed,mode,mapId,model);
@@ -228,9 +238,8 @@ function start() {
   expires = 0;
   game.emit = (event,u) => {
     view.effect(event,u,game);
-    if (event==='eliminated' || event==='finale' || event==='fatigue') {
-      notice = event==='eliminated' ? names[u.team]+'已淘汰' : event==='finale' ?
-        '城堡撤离 · 全场停止复活' : '持久战 · 每秒减少 2 点耐久';
+    if (event==='eliminated' || alerts[event]) {
+      notice = event==='eliminated' ? names[u.team]+'已淘汰' : alerts[event];
       expires = game.time+2.6;
       audio.play('warn');
     } else if (event==='clear') {
@@ -291,13 +300,41 @@ function tacticsHud(u) {
   if (order.querySelector('b').textContent!==orderName()) order.querySelector('b').textContent = orderName();
 }
 
+const clockLabel = seconds=>String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+const phaseNames = {low:'低潮',rising:'涨潮',high:'满潮',falling:'退潮'};
+function islandHud() {
+  const {tide,beacon,elapsed} = game;
+  const water = $('#waters'), claims = $('#claims');
+  const closing = !tide.deep && tide.changes>0 && tide.changes<=5;
+  water.classList.toggle('deep',!!tide.deep || closing);
+  water.querySelector('b').textContent = phaseNames[tide.phase] + (tide.changes ?
+    ' · '+tide.changes+' 秒后'+(tide.deep?'可涉水':'封滩') : ' · 畅通');
+  water.querySelector('small').textContent = tide.deep || closing ? '请走四座木桥' : '浅滩减速 40%';
+  const next = elapsed<convergenceStart ? convergenceStart : elapsed<landfall ? landfall : beaconOpens;
+  const label = next===convergenceStart ? '城堡汇聚' : next===landfall ? '城堡抵达' : '灯塔开放';
+  const who = beacon.contested ? '争夺中 · 暂停计分' : beacon.team ? names[beacon.team]+'独占' : '进入灯塔光圈';
+  $('#objective b').textContent = beacon.open ? who+' · 累计 '+captureSeconds+' 秒胜' :
+    clockLabel(Math.ceil(next-elapsed))+' 后'+label;
+  if (!beacon.open) {
+    if (claims.childElementCount) claims.replaceChildren();
+    return;
+  }
+  if (!claims.childElementCount) claims.innerHTML=sides.map(t=>'<span class="'+t+'"></span>').join('');
+  for (const [i,b] of game.bases.entries()) {
+    const tag=claims.children[i];
+    tag.classList.toggle('out',!!b.out);
+    const seconds=Math.floor((beacon.scores[b.team]+1e-8)*10)/10;
+    tag.textContent=names[b.team][0]+' '+(b.out?'×':seconds.toFixed(1));
+  }
+}
+
 function hud() {
   const u = game.units[game.active];
-  const left = Math.ceil(game.duration - Math.max(0,game.time-ready));
+  const left = Math.ceil((game.finale ? deadline : game.duration) - Math.max(0,game.time-ready));
   const time = $('time');
   const brawl = mode==='brawl';
-  const label = game.fatigue ? '−2/s' : game.finale ? '决胜' : game.wave ? '第 '+game.wave+' 波' :
-    String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+  if (brawl) islandHud();
+  const label = game.wave ? '第 '+game.wave+' 波' : clockLabel(Math.max(0,left));
   if (time.textContent !== label) {
     time.textContent = label;
     time.classList.toggle('late',!game.wave && left<=10);
@@ -339,11 +376,12 @@ function hud() {
   const camp = game.bases.find(b => b.team===team);
   if (camp || game.wave) tacticsHud(u);
   const nearby = camp && Math.hypot(u.x-camp.x,u.z-camp.z) <= camp.r;
-  $('#who').textContent = models[u.model].name+(u.respawn?' · 复活中':u.shield?' · 保护中':nearby && camp.healing?' · 修复中':' · 耐久');
+  const wading = brawl && surface(u.x,u.z)==='shallows';
+  $('#who').textContent = models[u.model].name+(u.respawn?' · 复活中':u.shield?' · 保护中':nearby && camp.healing?' · 修复中':wading?' · 涉水中':' · 耐久');
   $('#hp').textContent = u.hp;
   $('#dash i').style.transform = 'scaleX('+(1-u.dash/models[u.model].dash)+')';
   $('#dash b').textContent = u.dash ? '短冲 '+u.dash.toFixed(1)+'s' : '空格 短冲';
-  const intro = brawl?'四队混战，活到最后':camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
+  const intro = brawl?'守住城堡，争夺灯塔':camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
   const tip = !nearby || game.finale ? '' : !camp.online ? '城堡失守 · 营地停用' :
     u.hp<u.maxHp && !camp.healing ? '停火片刻即可修复' : '';
   $('#call').textContent = game.time<ready ? intro+'　'+Math.ceil(ready-game.time) :
@@ -467,6 +505,8 @@ change('team');
 if (inspect) {
   window.bayState = () => ({
     mapId,model,wave:game?.wave||0,cleared:game?.cleared||0,intermission:game?.intermission||0,
+    tide:game?.tide && {...game.tide},converging:!!game?.converging,elapsed:game?.elapsed,
+    beacon:game?.beacon && {...game.beacon,scores:{...game.beacon.scores}},
     spectating:!!game?.spectating,follow:game?.follow,finale:!!game?.finale,focus:game?.focus?.team,
     incoming:game?.incoming?.map(p=>({...p}))||[],cover:fields[mapId].cover.map(p=>({...p})),
     screen,team,mode,tab:tab(),muted,driveSound,time:game?.time||0,active:game?.active,rolling:game?.rolling||0,

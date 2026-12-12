@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {match,step,play,teamStats,ready,clearHull} from '../bay/match.js';
 import {sides,models,isles} from '../bay/expedition.js';
-import {assignment,nextView,brawlDuration,fatigueAfter} from '../bay/brawl.js';
+import {assignment,nextView,brawlDuration} from '../bay/brawl.js';
+import {deadline,passable,captureSeconds} from '../bay/tides.js';
 
 function ticks(g,count,cmd={}) {
   for(let i=0;i<count;i++) play(g,cmd);
@@ -150,7 +151,7 @@ test('orders affect only two allies and refocus on the next live castle',()=>{
   assert.deepEqual(g.units.filter(u=>u.task==='defend').map(u=>u.id),[7,8]);
 });
 
-test('no revivals or remaining solid castles on the final tick, stalemate resolves simultaneously',()=>{
+test('no revivals on the final tick, ties resolve by surviving teams’ beacon time without global damage',()=>{
   const g=opening();
   knockOut(g,'rabbit');
   g.units[0].hp=0;
@@ -166,10 +167,13 @@ test('no revivals or remaining solid castles on the final tick, stalemate resolv
   assert.deepEqual(g.solids,g.cover);
   for(const u of g.units) {u.think=99;u.hp=u.hp?2:0;}
   g.units[9].hp=3;
-  g.ticks=(ready+brawlDuration+fatigueAfter)/step-1;
+  g.beacon.scores.squirrel=5;
+  g.beacon.scores.rabbit=10;
+  g.ticks=(ready+deadline)/step-1;
   play(g);
   assert.equal(g.winner,'squirrel');
-  assert.equal(g.units[9].hp,1);
+  assert.equal(g.reason,'control');
+  assert.equal(g.units[9].hp,3);
 });
 
 test('all four teams use independent echoes and real AI captains drive against one another',()=>{
@@ -191,7 +195,7 @@ test('all four teams use independent echoes and real AI captains drive against o
   assert.ok(g.units.slice(3).some(u=>u.siege>0));
 });
 
-test('seeded full brawl stays inside the shoreline and produces an independent last team',()=>{
+test('seeded full brawl stays inside shorelines and resolves by elimination or beacon control',()=>{
   const g=match('rabbit',125,'brawl','isles','heavy');
   const opponents=new Set();
   let prior=0;
@@ -201,9 +205,15 @@ test('seeded full brawl stays inside the shoreline and produces an independent l
   for(let j=0;j<26500 && !g.winner;j++) {
     prior=g.units[g.active].siege;
     play(g,{throttle:j%360<230?1:-1,turn:j%450<180?.85:0,forward:j%350<180,dash:j%180===0,echo:j%800===0});
-    for(const u of g.units) if(u.hp) assert.ok(clearHull(u.x,u.z,u.yaw,g.solids,g.bounds));
+    for(const u of g.units) if(u.hp) {
+      assert.ok(clearHull(u.x,u.z,u.yaw,g.solids,g.bounds));
+      assert.ok(passable(u.x,u.z,g.tide.deep));
+    }
   }
   assert.ok(opponents.size>=2);
   assert.ok(sides.includes(g.winner));
-  assert.deepEqual(g.bases.filter(b=>!b.out).map(b=>b.team),[g.winner]);
+  assert.ok(!g.bases.find(b=>b.team===g.winner).out);
+  if (g.reason==='eliminated') assert.deepEqual(g.bases.filter(b=>!b.out).map(b=>b.team),[g.winner]);
+  else if (g.reason==='beacon') assert.equal(g.beacon.scores[g.winner],captureSeconds);
+  else assert.equal(g.elapsed,deadline);
 });

@@ -23,7 +23,7 @@ run(async ({browser,url,evidence})=>{
     };
   });
   const frames = (n=1)=>page.evaluate(n=>window.advanceIsles(n),n);
-  const snap = name=>page.screenshot({path:path.join(evidence,'v06-'+name+'.png')});
+  const snap = name=>page.screenshot({path:path.join(evidence,'v07-'+name+'.png')});
   const press = async (...names)=>{
     for(const k of names) await key.press(k);
     return frames();
@@ -35,12 +35,13 @@ run(async ({browser,url,evidence})=>{
   };
   const target = new URL(url);
   target.searchParams.set('inspect','');
-  target.searchParams.set('seed',process.env.STEAM_ISLES_FULL ? '901' : '123');
+  target.searchParams.set('seed',process.env.STEAM_ISLES_FULL ? '34' : '123');
   await page.goto(target.href);
   await page.waitForFunction(()=>typeof window.bayState==='function',null,{polling:50});
   const home = await frames(2);
   assert.deepEqual([home.screen,home.mode,home.mapId,home.renderedMap],['team','brawl','isles','isles']);
   assert.equal(await page.locator('.badge:visible').count(),4);
+  assert.equal(await page.locator('#build').textContent(),'v'+require('../package.json').version);
   assert.equal(await page.locator('[data-pick=map]').isDisabled(),true);
   await snap('teams');
   const squads=['duck','bear','rabbit','squirrel'];
@@ -52,6 +53,8 @@ run(async ({browser,url,evidence})=>{
     assert.equal(start.team,side);
     assert.equal(start.active,i*3);
     assert.equal(start.units.length,12);
+    assert.equal(start.tide.phase,'low');
+    assert.ok(!start.beacon.open && !start.converging);
     assert.deepEqual(start.bases.map(b=>b.team),squads);
     assert.deepEqual(start.forts.map(f=>f.team),squads);
     assert.ok(start.minimap.side>0 && !start.winner && !start.spectating && !start.shots);
@@ -105,6 +108,8 @@ run(async ({browser,url,evidence})=>{
   assert.equal(legacy.minimap,null);
   assert.equal(legacy.units.length,6);
   assert.equal(legacy.renderedMap,'bay');
+  assert.equal(await page.locator('#waters').isVisible(),false);
+  assert.equal(await page.locator('#objective').isVisible(),false);
   await press('Escape','ArrowUp','Enter','ArrowUp');
   const back=await press('Enter');
   assert.equal(back.team,'squirrel');
@@ -112,8 +117,49 @@ run(async ({browser,url,evidence})=>{
   console.log('Brawl passed: four playable teams, 12 drivers, 4 moving castles, map, live AI, orders, echoes, mouse aim, restart and legacy modes.',fight.draws,'draw calls');
   if (process.env.STEAM_ISLES_FULL) {
     let state=back, watched=false;
+    const at=async elapsed=>{
+      const scheduled=Math.round((elapsed+2-state.time)*10);
+      for(let i=0;i<scheduled;i+=40) state=await frames(Math.min(40,scheduled-i));
+      assert.ok(Math.abs(state.elapsed-elapsed)<.01);
+    };
+    await at(27);
+    assert.equal(state.tide.phase,'rising');
+    await snap('rising');
+    await at(40);
+    assert.equal(state.tide.deep,1.85);
+    await snap('high');
+    const waterPause=await press('Escape');
+    assert.deepEqual((await frames(8)).tide,waterPause.tide);
+    state=await press('Escape');
+    await at(66);
+    assert.equal(state.tide.deep,0);
+    await at(122);
+    assert.ok(state.converging);
+    await at(160);
+    assert.ok(state.forts.every(f=>f.hp && Math.hypot(f.x,f.z)<13));
+    await snap('crossing');
+    await at(196);
+    assert.ok(state.forts.filter(f=>f.hp).every(f=>Math.hypot(f.x,f.z)<7));
+    await key.down('w');
+    await at(200);
+    await key.up('w');
+    await snap('gather');
+    await at(210);
+    assert.ok(state.beacon.open);
+    assert.equal(await page.locator('#claims span').count(),4);
+    await at(216);
+    await snap('beacon');
+    const siege=await press('Escape');
+    assert.deepEqual((await frames(4)).beacon,siege.beacon);
+    state=await press('Escape');
+    let contest=state.beacon.contested, captured=false;
     for(let i=0;i<220 && state.screen==='play';i++){
       state=await frames(20);
+      contest ||= state.beacon.contested;
+      if (!captured && state.beacon.team && state.beacon.scores[state.beacon.team]>2 && !state.winner) {
+        await snap('claim');
+        captured=true;
+      }
       if (state.screen==='play' && state.spectating && !watched) {
         watched=true;
         await snap('watch');
@@ -123,13 +169,17 @@ run(async ({browser,url,evidence})=>{
       }
     }
     assert.ok(state.winner);
-    assert.ok(watched);
+    assert.ok(watched && captured && contest);
+    assert.equal(state.reason,'beacon');
+    assert.equal(state.beacon.scores[state.winner],12);
     assert.equal(state.screen,'result');
     assert.equal(await page.locator('#info tr').count(),5);
     await snap('result');
     console.log('Full clock',state.time,state.winner,'spectator',watched);
     const again=await press('Enter');
     assert.ok(!again.winner && !again.spectating && again.units.every(u=>u.hp));
+    assert.ok(!again.beacon.open && !again.converging && !again.tide.deep);
+    assert.equal(await page.locator('#claims span').count(),0);
   }
   assert.deepEqual(errors,[]);
 }).catch(e=>{console.error(e);process.exitCode=1;});

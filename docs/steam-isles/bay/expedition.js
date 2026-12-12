@@ -29,8 +29,8 @@ export const modes = {brawl:'四阵营混战',castle:'移动城堡战',relay:'�
 const around = (x,z,r) => [{x,z,r},{x:-z,z:x,r},{x:-x,z:-z,r},{x:z,z:-x,r}];
 export const isles = {
   name:'风铃群岛',bounds:{x:28.5,z:28.5},
-  cover:[{x:0,z:0,r:2.1,kind:'light'},...around(6.2,6.2,1.42),
-    ...around(10.8,-3.9,1.23),...around(14.8,13.1,1.65),...around(22,-16.4,1.31)],
+  cover:[{x:0,z:0,r:2.1,kind:'light'},...around(10.1,13.8,1.35),
+    ...around(15.4,12.5,1.5),...around(22,-16.4,1.31),...around(24.6,10.9,1.16)],
 };
 export const fields = {...arenas,isles};
 export function cycle(list,value,direction=1) {

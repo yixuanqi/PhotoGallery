@@ -1,8 +1,8 @@
 import { makeStorybookMat } from '../story/paint.js';
 import { group } from '../story/kit.js';
 import { part } from '../story/friends.js';
-import { makeCarriage } from './carriage.js?v=0.6.0';
-import { models } from './expedition.js?v=0.6.0';
+import { makeCarriage } from './carriage.js?v=0.7.0';
+import { models } from './expedition.js?v=0.7.0';
 
 const sides = [-1, 1], ink = 0x39251d, cream = 0xfff5d8, lemon = 0xffdd58;
 const leather = 0x8d4930;
