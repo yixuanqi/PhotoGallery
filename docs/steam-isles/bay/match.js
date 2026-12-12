@@ -1,11 +1,12 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.8.0';
-import { record, replay, command, reconcile, directive } from './tactics.js?v=0.8.0';
-import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.8.0';
-import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface } from './tides.js?v=0.8.0';
-import { route } from './routes.js?v=0.8.0';
-import { fields, models, sides } from './expedition.js?v=0.8.0';
-import { startSurvival, survivalStep } from './survival.js?v=0.8.0';
-import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.8.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.9.0';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.9.0';
+import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.9.0';
+import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface, beaconOpens, previewTime } from './tides.js?v=0.9.0';
+import { route } from './routes.js?v=0.9.0';
+import { fields, models, sides } from './expedition.js?v=0.9.0';
+import { startSurvival, survivalStep } from './survival.js?v=0.9.0';
+import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.9.0';
+import { planCrew } from './crew-plan.js?v=0.9.0';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
@@ -20,7 +21,7 @@ export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const angle = a => atan2(sin(a), cos(a));
 const towards = (n, goal, d) => n + clamp(goal - n, -d, d);
 
-export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', model = 'standard') {
+export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', model = 'standard', rule='chase', practice=false) {
   const castle = mode === 'castle', brawl = mode === 'brawl';
   if (brawl) mapId='isles';
   const {cover:terrain,bounds=small} = fields[mapId];
@@ -55,13 +56,22 @@ export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', mo
   };
   if (mode==='survival') startSurvival(g);
   if (brawl) {
+    // Read the opening bearing before bot choices advance the random seed.
+    Object.assign(g,{tide:tideAt(0),beacon:newBeacon(sides,seed,rule!=='classic'),
+      coordinated:rule==='chase',elapsed:0,converging:false,offset:practice ? beaconOpens-previewTime : 0});
     for (const u of units) {
       land(u);
+      u.duty=null;
       // Vary the initial circling direction. A fixed side used to lead
       // the same pairs into each other before either saw the lighthouse.
       u.side=g.random()<.5 ? -1 : 1;
     }
-    Object.assign(g,{tide:tideAt(0),beacon:newBeacon(sides),elapsed:0,converging:false});
+    // A practice link starts with fresh rosters, camps and empty replays.
+    // Only the island clock advances, never the driver's cooldown clock.
+    if (g.offset) {
+      battlefield(g,g.offset);
+      patrol(g,0);
+    }
   }
   return g;
 }
@@ -372,9 +382,9 @@ export function play(g, cmd = {}) {
     return;
   }
   const driver = g.units[g.active], x = driver.x, z = driver.z;
-  if (g.mode==='brawl') battlefield(g,g.time-ready);
+  if (g.mode==='brawl') battlefield(g,g.time-ready+g.offset);
   if (g.mode !== 'relay') {
-    if (cmd.order && g.bases.length && !g.finale && !g.spectating) command(g,cmd.order);
+    if (cmd.order && g.bases.length && (!g.finale || g.coordinated) && !g.spectating) command(g,cmd.order);
     replay(g,cmd.echo && !g.intermission,step,toss);
     if (g.mode==='brawl') {
       g.focus = rallyPoint(g);
@@ -386,6 +396,7 @@ export function play(g, cmd = {}) {
     }
   }
   patrol(g,step);
+  if (g.coordinated) planCrew(g);
   for (const u of g.units) if (u.hp) drive(g, u, cmd);
   const live = g.units.filter(u => u.hp);
   for (let i = 0; i < live.length; i++)
@@ -394,6 +405,7 @@ export function play(g, cmd = {}) {
   if (g.bases.length) supplies(g,step,freeSpawn);
   if (g.mode==='survival') survivalStep(g,step);
   else resolve(g);
+  if (g.crewPlan && !g.winner) planCrew(g);
   // Only the driver's own travel after collision resolution makes sound.
   // Ignore lateral bumps, respawn jumps, and momentum left on a disabled car.
   const speed = driver.boost ? driver.burst : driver.speed;

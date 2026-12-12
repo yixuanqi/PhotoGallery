@@ -160,7 +160,7 @@ test('no revivals on the final tick, ties resolve by surviving teams’ beacon t
   play(g,{order:1});
   assert.ok(g.finale);
   assert.equal(g.active,1);
-  assert.equal(g.order,'auto');
+  assert.equal(g.order,'chase');
   assert.equal(g.units[0].hp,0);
   assert.ok(g.bases.every(b=>!b.online));
   assert.ok(g.bases[2].out);

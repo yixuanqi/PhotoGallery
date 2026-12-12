@@ -1,6 +1,7 @@
-import { factions, sides } from './expedition.js?v=0.8.0';
-import { fortHealth, sideOf } from './siege.js?v=0.8.0';
-import { tideAt, claim, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.8.0';
+import { factions, sides } from './expedition.js?v=0.9.0';
+import { fortHealth, sideOf } from './siege.js?v=0.9.0';
+import { tideAt, claim, pointBeam, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.9.0';
+import { dutyGoal } from './crew-plan.js?v=0.9.0';
 
 export const brawlDuration = withdrawal;
 // Three opposing squads can pressure one castle simultaneously.
@@ -61,8 +62,13 @@ export function assignment(g,u) {
 
   // A surviving driver must always be able to contest the light. Spare
   // wingmen keep the pressure on enemy castles while returns are possible.
-  const runner = g.beacon.open && g.units.find(v=>v.team===u.team && v.hp && v.id!==g.active);
-  if (g.beacon.open && (g.finale || u.task==='auto' && (u===runner || !fort))) {
+  if (u.duty) {
+    const goal=dutyGoal(g,u);
+    const inside=nearest(rivals.filter(v=>Math.hypot(v.x,v.z)<=beaconRadius && visible(v)),near);
+    if (goal) return {goal,target:inside || rival};
+  }
+  const runner = !g.coordinated && g.beacon.open && g.units.find(v=>v.team===u.team && v.hp && v.id!==g.active);
+  if (!g.coordinated && g.beacon.open && (g.finale || u.task==='auto' && (u===runner || !fort))) {
     const range = Math.hypot(u.x,u.z);
     const bearing = Math.atan2(u.z,u.x)+u.side*.62;
     const p = range<=beaconRadius+.4 ?
@@ -93,6 +99,7 @@ export function assignment(g,u) {
 
 export function battlefield(g,elapsed) {
   g.elapsed=elapsed;
+  pointBeam(g.beacon,elapsed);
   const before=g.tide;
   g.tide=tideAt(elapsed);
   if (before.phase!=='rising' && g.tide.phase==='rising') g.emit('rising');
@@ -111,9 +118,12 @@ export function battlefield(g,elapsed) {
   if (!g.finale) {
     g.finale = true;
     g.solids = g.cover;
-    g.order = 'auto';
+    if (g.order!=='chase') g.order = 'auto';
     g.focus = null;
-    for (const u of g.units) { u.task='auto'; u.think=0; }
+    for (const u of g.units) {
+      u.task=u.hp && u.team===g.team && u.id!==g.active ? g.order : 'auto';
+      u.think=0;
+    }
     g.emit('finale',g.units[g.active]);
   }
 }

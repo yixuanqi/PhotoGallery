@@ -3,6 +3,8 @@ export const river = {radius:10.5,half:2.8,deck:2.9,span:3.45};
 export const convergenceStart = 120, landfall = 190, beaconOpens = 210;
 export const withdrawal = 300;
 export const beaconRadius = 6.2, captureSeconds = 12, deadline = 360;
+export const beamWidth=Math.PI/2, beamSpeed=Math.PI/6, previewTime=5;
+const beamEdge=Math.cos(beamWidth/2);
 const {abs,hypot,min,max,sign} = Math;
 const unit = n => min(1,max(0,n));
 
@@ -55,8 +57,23 @@ export function bankPoint(p,x,z,deep) {
   return {x:x*k,z:z*k};
 }
 
-export function newBeacon(sides) {
-  return {open:false,contested:false,team:null,scores:Object.fromEntries(sides.map(side=>[side,0]))};
+export function newBeacon(sides,seed=0,chase=true) {
+  const scores=Object.fromEntries(sides.map(side=>[side,0]));
+  const start=(seed>>>0)%4*Math.PI/2;
+  return {open:false,contested:false,team:null,scores,chase,
+    start,angle:start,preview:false,litCount:0,scorer:null,rate:0,lightScores:{...scores}};
+}
+
+// World angles run clockwise from east. The five-second preview stays
+// on the opening bearing, even when rendering is slower than simulation.
+export function pointBeam(b,elapsed) {
+  b.preview=b.chase && elapsed>=beaconOpens-previewTime && elapsed<beaconOpens;
+  b.angle=b.start+max(0,elapsed-beaconOpens)*beamSpeed;
+}
+
+export function inBeam(u,angle) {
+  const d=hypot(u.x,u.z);
+  return d<=beaconRadius && u.x*Math.cos(angle)+u.z*Math.sin(angle)>=d*beamEdge-1e-9;
 }
 
 // Count just one tick per team, after all simultaneous hits and returns.
@@ -64,18 +81,27 @@ export function newBeacon(sides) {
 export function claim(g,dt,elapsed) {
   const b = g.beacon;
   if (!b.open) return;
-  const present = new Set();
+  const present = new Set(), lit = new Set();
   for (const u of g.units) {
-    if (u.hp && hypot(u.x,u.z)<=beaconRadius) present.add(u.team);
+    if (!u.hp || hypot(u.x,u.z)>beaconRadius) continue;
+    present.add(u.team);
+    if (b.chase && inBeam(u,b.angle)) lit.add(u.team);
   }
+  b.litCount=lit.size;
   b.contested = present.size>1;
   b.team = present.size===1 ? present.values().next().value : null;
-  if (b.team) {
-    b.scores[b.team]+=dt;
-    if (b.scores[b.team]>=captureSeconds-1e-8) {
-      b.scores[b.team]=captureSeconds;
+  b.scorer = b.team || (b.contested && lit.size===1 ? lit.values().next().value : null);
+  b.rate = b.team ? 1 : b.scorer ? .25 : 0;
+  if (b.scorer) {
+    // Quantise to quarter-ticks. A normal tick and a beam tick never stack.
+    const team=b.scorer, scale=4/dt;
+    const before=Math.round(b.scores[team]*scale);
+    const after=min(captureSeconds*scale,before+b.rate*4);
+    b.scores[team]=after/scale;
+    if (b.contested) b.lightScores[team]=(Math.round(b.lightScores[team]*scale)+after-before)/scale;
+    if (after>=captureSeconds*scale) {
       g.reason='beacon';
-      g.winner=b.team;
+      g.winner=team;
       return;
     }
   }

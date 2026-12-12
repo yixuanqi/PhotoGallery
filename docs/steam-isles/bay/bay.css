@@ -347,6 +347,13 @@ tr.rabbit,tr.squirrel { color:var(--color) }
   padding:.46em .96em; font-size:min(.89em,1.49vw);
 }
 #objective b { color:#ffe690 }
+#objective b.sweep { display:flex; gap:.45em; align-items:center }
+#objective b.sweep::before {
+  content:''; width:1.35em; height:1.35em; border:1px solid #fff4c9; border-radius:50%;
+  background:radial-gradient(circle,#fff9dc 18%,transparent 20%),
+    conic-gradient(from 45deg,#ffd347 90deg,#133c35 90deg);
+  transform:rotate(var(--angle));
+}
 #claims:not(:empty) { display:flex; gap:.32em }
 #claims span {
   min-width:3.75em; background:var(--color); text-align:center;
@@ -354,6 +361,11 @@ tr.rabbit,tr.squirrel { color:var(--color) }
   font-size:.94em; text-shadow:0 .05em .18em #4922086e;
 }
 #claims span.out { color:#ead9b6; background:#66554b }
+#claims span.earning { outline:2px solid #ffdc52; outline-offset:1px; color:#fff8c0 }
+#order[data-task=chase] kbd { background:#ffe670; box-shadow:inset 0 -.13em #eaaa2a }
+[data-mode=brawl][data-screen=result] #info table { font-size:.91em }
+[data-mode=brawl][data-screen=result] #info :is(th,td) { white-space:nowrap; padding-inline:.23em }
+[data-mode=brawl][data-screen=pause] #info { line-height:1.64 }
 [data-mode=brawl] #call { top:calc(2.5% + 5.8em); font-size:1em }
 @media(max-width:790px) {
   [data-mode=brawl] #waters { font-size:1.6vw }

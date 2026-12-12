@@ -1,4 +1,5 @@
-import { leafDelay } from './traits.js?v=0.8.0';
+import { leafDelay } from './traits.js?v=0.9.0';
+import { landfall } from './tides.js?v=0.9.0';
 
 // The live tape keeps recording during a replay. Frames are
 // immutable so the replay keeps its original timing as the window moves on.
@@ -44,7 +45,12 @@ export function replay(g,cast,dt,toss,state=g,driver=g.units[g.active]) {
 // and never let a change of driver carry the previous driver's path across.
 export function command(g,taps = 0) {
   const home = g.forts.find(f=>f.team===g.team);
-  const orders = home.hp ? ['auto','attack','defend'] : ['auto','attack'];
+  const orders = ['auto'];
+  if (g.coordinated && g.elapsed>=landfall) orders.push('chase');
+  if (!g.finale) {
+    orders.push('attack');
+    if (home.hp) orders.push('defend');
+  }
   const before = g.order;
   const index = Math.max(0,orders.indexOf(before));
   g.order = orders[(index+Number(taps))%orders.length];

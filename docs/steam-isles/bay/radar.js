@@ -1,5 +1,29 @@
-import { factions } from './expedition.js?v=0.8.0';
-import { river, beaconRadius, captureSeconds } from './tides.js?v=0.8.0';
+import { factions } from './expedition.js?v=0.9.0';
+import { river, beaconRadius, captureSeconds, beamWidth } from './tides.js?v=0.9.0';
+
+// Share the silhouettes with the overhead labels. On a small radar keep
+// just the gold disc and teal square rather than squeezing in tiny text.
+export function dutyBadge(c,x,y,duty,size,letter=true) {
+  const run=duty==='runner';
+  c.save();
+  c.translate(x,y);
+  c.beginPath();
+  c.roundRect(-size/2,-size/2,size,size,size*(run ? .5 : .21));
+  c.lineWidth=size*.1;
+  c.strokeStyle='#fff9df';
+  c.fillStyle=run ? '#ffd149' : '#06695d';
+  c.fill();
+  c.stroke();
+  if (letter) {
+    c.scale(size/100,size/100);
+    c.font='900 72px Microsoft YaHei,sans-serif';
+    c.fillStyle=run ? '#673518' : '#fff9df';
+    c.textAlign='center';
+    c.textBaseline='middle';
+    c.fillText(run ? '追' : '援',0,-3);
+  }
+  c.restore();
+}
 
 // The canvas is already in world units. Use the same water width, bridge
 // footprints and scoring radius as the simulation, including mid-tide.
@@ -24,10 +48,26 @@ function channels(c,g) {
   }
   c.restore();
   const b = g.beacon;
+  if (b.chase && (b.preview || b.open)) {
+    c.save();
+    // The minimap's downward axis is +Z, so the sweep is clockwise here.
+    c.beginPath();
+    c.moveTo(0,0);
+    c.arc(0,0,beaconRadius,b.angle-beamWidth/2,b.angle+beamWidth/2);
+    c.closePath();
+    c.fillStyle=b.open ? '#ffcd32e0' : '#ffdc6188';
+    c.fill();
+    if (!b.open) c.setLineDash([1,.65]);
+    c.strokeStyle='#fff6bd';
+    c.lineWidth=.42;
+    c.stroke();
+    c.restore();
+  }
   if (!b.open) return;
   arc(beaconRadius,1.05,b.contested ? '#ffba39' : '#fff3b4');
-  if (b.team && !b.contested) {
-    arc(beaconRadius,.75,factions[b.team].color,Math.min(1,b.scores[b.team]/captureSeconds));
+  const owner=b.chase ? b.scorer : b.team;
+  if (owner) {
+    arc(beaconRadius,.75,factions[owner].color,Math.min(1,b.scores[owner]/captureSeconds));
   }
 }
 
@@ -67,6 +107,12 @@ export function radar(c,g,focus,cx,cz,halfX,halfZ,w,h) {
     c.arc(r.x,r.z,r.r,0,2*Math.PI);
     c.fillStyle = r.kind ? '#fff6bd' : '#203f37a6';
     c.fill();
+    if (r.kind==='light' && g.beacon.chase && g.beacon.scorer) {
+      c.beginPath();
+      c.arc(r.x,r.z,r.r*.75,0,2*Math.PI);
+      c.fillStyle=factions[g.beacon.scorer].color;
+      c.fill();
+    }
   }
   for (const b of g.bases) if (b.online) {
     c.fillStyle = '#fff9d8';
@@ -82,6 +128,11 @@ export function radar(c,g,focus,cx,cz,halfX,halfZ,w,h) {
     c.strokeRect(f.x-2,f.z-2,4,4);
   }
   function mark(u,active) {
+    if (!active && u.duty && u.team===g.team && !g.spectating && g.beacon.chase) {
+      const large=side>=190;
+      dutyBadge(c,u.x,u.z,u.duty,large ? 4.35 : 3.15,large);
+      return;
+    }
     c.fillStyle = factions[u.team].color;
     c.strokeStyle = active ? '#ffdf47' : '#fff8de';
     c.lineWidth = active ? 1 : .45;

@@ -1,12 +1,12 @@
-import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.8.0';
-import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.8.0';
-import { nextView } from './brawl.js?v=0.8.0';
-import { arenas, fields, models, modes, cycle, factions, sides } from './expedition.js?v=0.8.0';
-import { bestRun, saveRun } from './survival.js?v=0.8.0';
-import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.8.0';
-import { traits } from './traits.js?v=0.8.0';
-import { makeView } from './view.js?v=0.8.0';
-import { createAudio } from '../src/audio.js?v=0.8.0';
+import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.9.0';
+import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.9.0';
+import { nextView } from './brawl.js?v=0.9.0';
+import { arenas, fields, models, modes, cycle, factions, sides } from './expedition.js?v=0.9.0';
+import { bestRun, saveRun } from './survival.js?v=0.9.0';
+import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.9.0';
+import { traits } from './traits.js?v=0.9.0';
+import { makeView } from './view.js?v=0.9.0';
+import { createAudio } from '../src/audio.js?v=0.9.0';
 
 const $ = s => document.querySelector(s);
 const names = Object.fromEntries(sides.map(side=>[side,factions[side].name]));
@@ -14,14 +14,21 @@ const pilot = u => factions[u.team].crew[u.id%3];
 const audio = createAudio({driveSpeed}), held = new Set();
 const params = new URLSearchParams(location.search);
 const inspect = params.has('inspect');
+const practice=params.get('practice')==='beacon';
+let rule=params.get('rule')==='classic' ? 'classic' : 'chase';
+const ruleNames={chase:'灯塔追光',classic:'经典占塔'};
 let smallMap = 'bay', lastSquad = 'duck', duelTeam = 'duck', mapId = 'isles', model = 'standard', best;
 let screen, mode = 'brawl', team = 'duck', game = null, selected, muted = false;
 let driveSound = true;
 let last, rest = 0, burst = false, tapped = null, notice = '', expires = 0;
 let cast = false, orders = 0;
-const orderName = () => game.focus?.hp && game.order==='attack' ?
+function chaseName() {
+  const crew=game.units.filter(u=>u.team===game.team && u.hp && u.id!==game.active);
+  return crew.length>1 ? '抢灯 · 追光接应' : crew.length ? '抢灯 · 追光' : '抢灯 · 暂无队友';
+}
+const orderName = () => game.order==='chase' ? chaseName() : game.focus?.hp && game.order==='attack' ?
   (jointAttack(game)?'合击':'集火')+names[game.focus.team].slice(0,-1)+'堡' : jointAttack(game) ? '合击敌堡' : game.order === 'defend' ? '回防己堡' :
-  game.order === 'auto' ? (game.beacon?.open?'争夺灯塔':'自主战术') : game.forts.some(f=>f.team!==team && f.hp) ? '集火敌堡' : '追击敌车';
+  game.order === 'auto' ? (game.beacon?.open?'自主争塔':'自主战术') : game.forts.some(f=>f.team!==team && f.hp) ? '集火敌堡' : '追击敌车';
 let view;
 try { view = makeView(); }
 catch (err) {
@@ -38,7 +45,7 @@ for (const button of document.querySelectorAll('.badge')) {
 const skillHint=side=>'<kbd>'+traits[side].key+'</kbd> <b>'+traits[side].name+'</b>　'+traits[side].note;
 const tab = () => screen === 'play' && held.has('Tab');
 const total = key => game.units.reduce((n,u)=>n+u[key],0);
-const roster = () => game.units.map(u => [u.hp,u.points,u.hits,u.siege,Math.ceil(u.respawn)]).join('|') +
+const roster = () => game.units.map(u => [u.hp,u.points,u.hits,u.siege,Math.ceil(u.respawn),u.duty]).join('|') +
   game.active + '/' + game.forts.map(f=>f.hp).join('/') + '/' + orderName() +
   '/' + total('echoDamage') + '/' + (game.wave ? Math.floor(game.time) : !!game.finale);
 let stamp;
@@ -57,7 +64,8 @@ function showTable() {
   $('#info').innerHTML = fortLine + '<table><thead><tr><th>车手</th><th>耐久</th><th>命中</th><th>击退</th>'+
     (castle?'<th>攻城</th>':'')+'</tr></thead><tbody>'+
     game.units.filter(u=>u.present).map(u => '<tr class="'+u.team+(u.id===game.active?' me':'')+'"><td>'+
-      (game.wave ? models[u.model].name : pilot(u))+(u.id===game.active?'（你）':'')+'</td><td>'+(u.hp || (u.respawn ? Math.ceil(u.respawn)+' 秒' : '出局'))+
+      (game.wave ? models[u.model].name : pilot(u))+(u.id===game.active?'（你）':
+        u.team===game.team && u.hp && u.duty ? (u.duty==='runner'?' · 追光':' · 接应'):'')+'</td><td>'+(u.hp || (u.respawn ? Math.ceil(u.respawn)+' 秒' : '出局'))+
       '</td><td>'+u.hits+'</td><td>'+u.points+'</td>'+(castle?'<td>'+u.siege+'</td>':'')+'</tr>').join('') +
     '</tbody></table>';
   $('nav').replaceChildren();
@@ -132,9 +140,16 @@ function change(next) {
   const castle = mode==='castle';
   if (next === 'pause') {
     $('#modal h2').textContent = '比赛暂停';
+    const chase=game.beacon?.chase;
     const rules = mode==='brawl' ?
-      skillHint(team)+'<hr>涨潮走木桥，退潮可过浅滩。城堡尚在可修车和复活。<br>2 分钟城堡汇聚，3 分 30 秒开放灯塔。<br>独占累计 '+captureSeconds+' 秒或淘汰其余队伍获胜。<br>多队进圈暂停计分，分身不计。<br>5 分钟停止复活，6 分钟比较存活队的占领时间。<hr>'+
-      '<b>Q 分身</b>　重演最近 4 秒，'+(team==='squirrel'?'保留全部威力':'威力减半')+'，冷却 '+cooldown(mode,team)+' 秒<br><b>E 指挥</b>　自主争塔 → 集火敌堡 → 回防' : castle ?
+      skillHint(team)+'<hr>涨潮走木桥，退潮可过浅滩。城堡尚在可修车和复活。<br>2 分钟城堡汇聚，3 分 30 秒开塔。累计 '+captureSeconds+' 秒胜。<br>'+
+      (chase ? '<b>独占整圈 ×1　争圈时独占金光 ×¼</b><br>多队同在金光内暂停计分，分身不计。' :
+        '独占整圈才能计分。多队进圈暂停，分身不计。')+
+      '<br>5 分钟撤堡，6 分钟比较存活队的灯塔进度。<hr>'+
+      '<b>Q 分身</b>　重演最近 4 秒，'+(team==='squirrel'?'保留全部威力':'威力减半')+'，冷却 '+cooldown(mode,team)+' 秒<br><b>E 指挥</b>　'+
+      (game.finale ? (chase?'自主争塔 → 抢灯':'已撤堡，队友自主争塔') :
+        '自主 → '+(chase && game.elapsed>=landfall ? '抢灯 → ':'')+'集火 → 回防')+
+      (chase?'<br>3 分 10 秒起可选抢灯。追 · 追光　援 · 接应':'') : castle ?
       '击破敌堡，再击退剩余车辆。限时 90 秒。<br>城堡尚在时，回营可修车，出局 4 秒后复活。<br>时间到，依次比城堡耐久、车数和总车况。<hr>'+
       '<b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。<br>'+
       '<b>E 指挥队友</b>　自主 → 集火 → 回防<br>集火时分身越过中线，队友优先合击敌堡。' :
@@ -143,24 +158,27 @@ function change(next) {
     const dash=mode==='brawl' && traits[team].key==='空格' ? traits[team].name : '短冲';
     $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格 '+dash+'　Tab 战况　M 声音　V 行驶声';
   } else if (mode==='brawl') {
-    const reason = {draw:'同时出局',eliminated:'最后幸存',beacon:'灯塔占领达成',control:'时间到 · 比较存活队占领时间'};
+    const reason = {draw:'同时出局',eliminated:'最后幸存',beacon:game.beacon.rate===.25?'追光制胜':'灯塔占领达成',control:'时间到 · 比较存活队灯塔进度'};
     $('#modal h2').textContent = game.winner==='draw' ? '平局' : names[game.winner]+'获胜！';
     if (game.winner!=='draw') {
       const victor=$('#victor');
       victor.className=game.winner;
       victor.innerHTML='<i>✦</i><img alt="" src="./bay/'+game.winner+'.svg"><i>✦</i>';
     }
-    const scores = game.beacon.scores;
+    const {scores,lightScores,chase}=game.beacon;
+    // One quarter tick short of victory must never render as 12.00.
+    const credit=n=>(Math.floor(n*100+1e-8)/100).toFixed(2);
     const ranked = [...game.bases].sort((a,b)=>
       (b.out||Infinity)-(a.out||Infinity) || scores[b.team]-scores[a.team]);
     const rows = ranked.map(b=>{
       const kills = game.units.filter(u=>u.team===b.team).reduce((n,u)=>n+u.points,0);
       const status = b.out ? Math.ceil(b.out*step-ready)+' 秒出局' : b.team===game.winner ? '胜出' : '在场';
       return '<tr class="'+b.team+(b.team===team?' me':'')+'"><td>'+names[b.team]+'</td><td>'+
-        status+'</td><td>'+scores[b.team].toFixed(2)+' 秒</td><td>'+kills+'</td></tr>';
+        status+'</td><td>'+credit(scores[b.team])+' 秒</td>'+
+        (chase?'<td>'+credit(lightScores[b.team])+' 秒</td>':'')+'<td>'+kills+'</td></tr>';
     });
-    $('#info').innerHTML = reason[game.reason]+'　·　用时 '+Math.ceil(game.elapsed)+' 秒'+
-      '<table><tr><th>阵营</th><th>状态</th><th>独占灯塔</th><th>击退</th></tr>'+rows.join('')+'</table>'+
+    $('#info').innerHTML = reason[game.reason]+'　·　用时 '+Math.ceil(game.time-ready)+' 秒'+
+      '<table><tr><th>阵营</th><th>状态</th><th>灯塔总计</th>'+(chase?'<th>其中追光</th>':'')+'<th>击退</th></tr>'+rows.join('')+'</table>'+
       '你的队伍 · '+names[team]+'　'+factions[team].fort;
   } else if (game.wave) {
     const p = game.units[game.active], record = saveRun(game);
@@ -197,14 +215,13 @@ function choose(side) {
     badge.setAttribute('aria-pressed',badge.dataset.pick===team);
   }
   const mapButton = $('[data-pick=map]');
-  mapButton.disabled = brawl;
-  mapButton.setAttribute('aria-label',brawl?'混战专属地图 · 风铃群岛':'切换地图');
+  mapButton.setAttribute('aria-label',brawl?'切换风铃群岛规则，当前'+ruleNames[rule]:'切换地图');
   document.body.dataset.team = team;
   document.body.dataset.mode = mode;
   document.body.dataset.map = mapId;
   const spec = models[model], map = fields[mapId];
-  $('#map-name').textContent = map.name;
-  $('#map-note').textContent = brawl ? factions[team].region+' · '+factions[team].fort : '地图 · '+map.note;
+  $('#map-name').textContent = brawl ? ruleNames[rule] : map.name;
+  $('#map-note').textContent = brawl ? (practice?'开塔前 5 秒练习':map.name+' · '+factions[team].fort) : '地图 · '+map.note;
   $('#model-name').textContent = spec.name;
   $('#model-note').textContent = spec.note+' · 耐久 '+spec.hp;
   for (const button of document.querySelectorAll('.mode')) {
@@ -212,8 +229,8 @@ function choose(side) {
   }
   $('.lesson').innerHTML = brawl ? skillHint(team) : mode==='survival' ? '<kbd>Q</kbd> 分身　单车一命　最佳 '+bestRun(mapId,model).cleared+' 波' :
     mode==='castle' ? '<kbd>Q</kbd> 回声分身　<kbd>E</kbd> 指挥队友' : '';
-  $('#modal small').textContent = [map.name,modes[mode],spec.name].join(' · ');
-  $('#choice').textContent = [map.name,modes[mode],names[team],spec.name,brawl?$('.lesson').textContent:'','按回车开始'].filter(Boolean).join('，');
+  $('#modal small').textContent = [map.name,brawl?ruleNames[rule]+(practice?'练习':''):modes[mode],spec.name].join(' · ');
+  $('#choice').textContent = [map.name,modes[mode],brawl?ruleNames[rule]:'',names[team],spec.name,brawl?$('.lesson').textContent:'','按回车开始'].filter(Boolean).join('，');
   $('#scene').setAttribute('aria-label',map.name+' · '+modes[mode]);
 }
 
@@ -224,6 +241,7 @@ function pick(action,direction=1) {
   if (Object.hasOwn(modes,action)) mode=action;
   const brawl = mode==='brawl';
   if (action==='map' && !brawl) smallMap=cycle(arenas,smallMap,direction);
+  if (action==='map' && brawl) rule=cycle(ruleNames,rule,direction);
   if (action==='model') model=cycle(models,model,direction);
   if (action==='team') action=brawl ? cycle(factions,team,direction) : team==='duck'?'bear':'duck';
   if (brawl !== (old==='brawl')) choose(brawl ? lastSquad : duelTeam);
@@ -246,14 +264,16 @@ const alerts = {
 
 function start() {
   const seed = inspect && params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random()*4294967296);
-  game = match(team,seed,mode,mapId,model);
+  game = match(team,seed,mode,mapId,model,rule,practice);
   best = game.wave ? bestRun(mapId,model) : null;
   view.reset();
   expires = 0;
   game.emit = (event,u) => {
     view.effect(event,u,game);
     if (event==='eliminated' || alerts[event]) {
-      notice = event==='eliminated' ? names[u.team]+'已淘汰' : alerts[event];
+      notice = event==='eliminated' ? names[u.team]+'已淘汰' :
+        game.coordinated && event==='landfall' ? '城堡就位 · 按 E 切换抢灯' :
+        game.coordinated && event==='beacon' ? '独占全圈 ×1　独占金光 ×¼' : alerts[event];
       expires = game.time+2.6;
       audio.play('warn');
     } else if (event==='clear') {
@@ -263,7 +283,7 @@ function start() {
       expires = game.time+1.15;
       audio.play('warn');
     } else if (event==='order') {
-      notice = {auto:'队友自主行动',attack:'队友'+orderName(),defend:'队友回防己堡'}[game.order];
+      notice = {auto:'队友自主行动',attack:'队友'+orderName(),defend:'队友回防己堡',chase:chaseName()}[game.order];
       expires = game.time+1.2;
       audio.play('switch');
     } else if (event==='block' && u.id===game.active) {
@@ -330,8 +350,16 @@ function islandHud() {
     game.units[game.follow??game.active]?.drift ? '漂行不减速' : '浅滩减速 40%';
   const next = elapsed<convergenceStart ? convergenceStart : elapsed<landfall ? landfall : beaconOpens;
   const label = next===convergenceStart ? '城堡汇聚' : next===landfall ? '城堡抵达' : '灯塔开放';
-  const who = beacon.contested ? '争夺中 · 暂停计分' : beacon.team ? names[beacon.team]+'独占' : '进入灯塔光圈';
-  $('#objective b').textContent = beacon.open ? who+' · 累计 '+captureSeconds+' 秒胜' :
+  const who = beacon.team ? names[beacon.team]+'独占 ×1' : beacon.scorer ? names[beacon.scorer]+'追光 ×¼' :
+    !beacon.contested ? '进入灯塔光圈' : !beacon.chase ? '争夺中 · 暂停计分' :
+    beacon.litCount>1 ? '光束争夺中' : '争圈中 · 追金光';
+  const objective=$('#objective b');
+  // The tiny radar sector can be covered by drivers, especially at landfall.
+  const showBeam=beacon.chase && (beacon.open || beacon.preview);
+  objective.classList.toggle('sweep',showBeam);
+  if (showBeam) objective.style.setProperty('--angle',beacon.angle+'rad');
+  objective.textContent = beacon.open ? who+' · '+captureSeconds+' 秒胜' :
+    beacon.preview ? '首束金光在'+['东','南','西','北'][Math.round(beacon.start/(Math.PI/2))]+'侧 · '+Math.ceil(beaconOpens-elapsed)+' 秒开塔' :
     clockLabel(Math.ceil(next-elapsed))+' 后'+label;
   if (!beacon.open) {
     if (claims.childElementCount) claims.replaceChildren();
@@ -341,6 +369,7 @@ function islandHud() {
   for (const [i,b] of game.bases.entries()) {
     const tag=claims.children[i];
     tag.classList.toggle('out',!!b.out);
+    tag.classList.toggle('earning',beacon.scorer===b.team);
     const seconds=Math.floor((beacon.scores[b.team]+1e-8)*10)/10;
     tag.textContent=names[b.team][0]+' '+(b.out?'×':seconds.toFixed(1));
   }
@@ -348,7 +377,7 @@ function islandHud() {
 
 function hud() {
   const u = game.units[game.active];
-  const left = Math.ceil((game.finale ? deadline : game.duration) - Math.max(0,game.time-ready));
+  const left = Math.ceil((game.finale ? deadline : game.duration) - (game.elapsed ?? Math.max(0,game.time-ready)));
   const time = $('time');
   const brawl = mode==='brawl';
   if (brawl) islandHud();
@@ -383,7 +412,7 @@ function hud() {
     pips.setAttribute('aria-label',count+' 辆在场');
   }
   $('#hints').classList.toggle('quiet',game.time>9 || !!game.spectating);
-  $('#order').hidden = !!game.finale;
+  $('#order').hidden = !!game.finale && !game.coordinated;
   const watch = $('#watch');
   if (game.spectating) {
     const subject = game.units[game.follow];
@@ -403,7 +432,8 @@ function hud() {
   $('#dash').classList.toggle('acting',!!action && !!u.hp);
   $('#dash b').textContent = action && u.hp ? action+' '+(u.guard||u.drift||u.leap).toFixed(1)+'s' :
     u.dash ? dash+' '+u.dash.toFixed(1)+'s' : '空格 '+dash;
-  const intro = brawl?'守住城堡，争夺灯塔':camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
+  const intro = game.offset ? (game.coordinated?'追光练习 · 按 E 切换抢灯':'占塔练习') :
+    brawl?'守住城堡，争夺灯塔':camp?'击破敌堡，阻止复活':game.wave?'单车一命，迎接第一波':'击退对方全队';
   const tip = !nearby || game.finale ? '' : !camp.online ? '城堡失守 · 营地停用' :
     u.hp<u.maxHp && !camp.healing ? '停火片刻即可修复' : '';
   $('#call').textContent = game.time<ready ? intro+'　'+Math.ceil(ready-game.time) :
@@ -528,7 +558,8 @@ if (inspect) {
   window.bayState = () => ({
     mapId,model,wave:game?.wave||0,cleared:game?.cleared||0,intermission:game?.intermission||0,
     tide:game?.tide && {...game.tide},converging:!!game?.converging,elapsed:game?.elapsed,
-    beacon:game?.beacon && {...game.beacon,scores:{...game.beacon.scores}},
+    rule,practice:!!game?.offset,
+    beacon:game?.beacon && {...game.beacon,scores:{...game.beacon.scores},lightScores:{...game.beacon.lightScores}},
     spectating:!!game?.spectating,follow:game?.follow,finale:!!game?.finale,focus:game?.focus?.team,
     incoming:game?.incoming?.map(p=>({...p}))||[],cover:fields[mapId].cover.map(p=>({...p})),
     screen,team,mode,tab:tab(),muted,driveSound,time:game?.time||0,active:game?.active,rolling:game?.rolling||0,

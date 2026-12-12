@@ -1,14 +1,14 @@
-import { makeBase } from './base.js?v=0.8.0';
-import { makeCastle } from './castle.js?v=0.8.0';
-import { makeArena } from '../story/meadow.js?v=0.8.0';
-import { makeEcho } from './echo-art.js?v=0.8.0';
-import { fleck, leaves, skill } from './skill-art.js?v=0.8.0';
-import { makeRider } from './crew.js?v=0.8.0';
-import { clamp, damage, castleReach } from './match.js?v=0.8.0';
-import { makeIsles } from '../story/isles.js?v=0.8.0';
-import { radar } from './radar.js?v=0.8.0';
-import { deckHeight } from './tides.js?v=0.8.0';
-import { fields, sides, factions } from './expedition.js?v=0.8.0';
+import { makeBase } from './base.js?v=0.9.0';
+import { makeCastle } from './castle.js?v=0.9.0';
+import { makeArena } from '../story/meadow.js?v=0.9.0';
+import { makeEcho } from './echo-art.js?v=0.9.0';
+import { fleck, leaves, skill } from './skill-art.js?v=0.9.0';
+import { makeRider } from './crew.js?v=0.9.0';
+import { clamp, damage, castleReach } from './match.js?v=0.9.0';
+import { makeIsles } from '../story/isles.js?v=0.9.0';
+import { radar, dutyBadge } from './radar.js?v=0.9.0';
+import { deckHeight } from './tides.js?v=0.9.0';
+import { fields, sides, factions } from './expedition.js?v=0.9.0';
 
 const colors = Object.fromEntries(sides.map(team=>[team,factions[team].color]));
 const tau = 2 * Math.PI, orbHeight = 1.13;
@@ -246,7 +246,8 @@ export function makeView() {
     }
     for (const u of live) {
       if (brawl && (X(u.x)<0 || X(u.x)>w || Y(u.z)<0 || Y(u.z)>h+scale)) continue;
-      tags(u,u===p,u.team===g.team && u.task,g.spectating);
+      const duty=brawl && g.beacon.chase && !g.spectating && u.duty;
+      tags(u,u===p,u.team===g.team && (duty || u.task),g.spectating);
     }
     if (g.intermission) for (const pos of g.incoming) {
       const x = clamp(X(pos.x),20,w-20), y = Y(pos.z);
@@ -406,10 +407,13 @@ export function makeView() {
       c.textAlign = 'center';
       c.strokeText(watch?'观战':'你',x,by-7);
       c.fillText(watch?'观战':'你',x,by-7);
-    } else if (task==='attack' || task==='defend') {
+    } else if (task==='attack' || task==='defend' || task==='runner' || task==='support') {
       const side = x < width/2+30 ? 1 : -1;
-      const mark = clamp(size*.49,15,22);
-      badge(x+side*(width/2+.78*mark),by+height/2,task,mark);
+      const duty=task==='runner' || task==='support';
+      const mark = duty ? clamp(size*.54,18,25) : clamp(size*.49,15,22);
+      const bx=x+side*(width/2+.78*mark), byMid=by+height/2;
+      if (duty) dutyBadge(c,bx,byMid,task,mark);
+      else badge(bx,byMid,task,mark);
     }
   }
   function orb(b) {
@@ -464,12 +468,24 @@ export function makeView() {
     return true;
   }
 
+  // Read the drawn fan's central vertex in world space, independently of
+  // the simulation angle. Only the optional inspection API calls this.
+  function renderedBeam() {
+    const beam=scene.getObjectByName('lighthouse-capture')?.getObjectByName('lighthouse-beam');
+    if (!beam) return null;
+    for (let p=beam;p;p=p.parent) if (!p.visible) return null;
+    const fan=beam.geometry;
+    const ray=new THREE.Vector3().fromBufferAttribute(fan.attributes.position,fan.parameters.thetaSegments/2);
+    ray.transformDirection(beam.matrixWorld);
+    return Math.atan2(ray.z,ray.x);
+  }
+
   return {
     info(g) {
       // Inspect the rendered mesh's local +X axis, independently of simulation aim.
       const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
       return {gpu,draws:renderer.info.render.calls,renderedEcho:echoes[0].visible,renderedMap:island?.id,
-        renderedEchoes:echoes.filter(e=>e.visible).length,
+        renderedEchoes:echoes.filter(e=>e.visible).length,renderedBeam:renderedBeam(),
         minimap:minimap && {...minimap},camera:g && {cx,cz,scale},
         renderedAim:world && Math.atan2(world[2],world[0])};
     },

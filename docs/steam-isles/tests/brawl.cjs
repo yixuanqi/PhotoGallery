@@ -23,7 +23,7 @@ run(async ({browser,url,evidence})=>{
     };
   });
   const frames = (n=1)=>page.evaluate(n=>window.advanceIsles(n),n);
-  const snap = name=>page.screenshot({path:path.join(evidence,'v08-'+name+'.png')});
+  const snap = name=>page.screenshot({path:path.join(evidence,'v09-'+name+'.png')});
   const press = async (...names)=>{
     for(const k of names) await key.press(k);
     return frames();
@@ -43,7 +43,11 @@ run(async ({browser,url,evidence})=>{
   assert.deepEqual([home.screen,home.mode,home.mapId,home.renderedMap],['team','brawl','isles','isles']);
   assert.equal(await page.locator('.badge:visible').count(),4);
   assert.equal(await page.locator('#build').textContent(),'v'+require('../package.json').version);
-  assert.equal(await page.locator('[data-pick=map]').isDisabled(),true);
+  assert.equal(await page.locator('[data-pick=map]').isDisabled(),false);
+  assert.equal(home.rule,'chase');
+  assert.equal((await press('z')).rule,'classic');
+  assert.equal(await page.locator('#map-name').innerText(),'经典占塔');
+  assert.equal((await click('map')).rule,'chase');
   await snap('teams');
   const squads=['duck','bear','rabbit','squirrel'];
   const abilities=['踏浪漂行','蜂蜜护盾','弹跳冲刺','松果回声'];
@@ -186,7 +190,7 @@ run(async ({browser,url,evidence})=>{
     for(let i=0;i<220 && state.screen==='play';i++){
       state=await frames(20);
       contest ||= state.beacon.contested;
-      if (!captured && state.beacon.team && state.beacon.scores[state.beacon.team]>2 && !state.winner) {
+      if (!captured && state.beacon.scorer && state.beacon.scores[state.beacon.scorer]>2 && !state.winner) {
         await snap('claim');
         captured=true;
       }
@@ -205,6 +209,7 @@ run(async ({browser,url,evidence})=>{
     assert.equal(state.screen,'result');
     assert.equal(await page.locator('#victor img').getAttribute('src'),'./bay/'+state.winner+'.svg');
     assert.equal(await page.locator('#info tr').count(),5);
+    assert.match(await page.locator('#info').innerText(),/其中追光/);
     await page.locator('#victor').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)));
     await snap('result');
     console.log('Full clock',state.time,state.winner,'spectator',watched);
@@ -214,5 +219,62 @@ run(async ({browser,url,evidence})=>{
     assert.equal(await page.locator('#victor img').count(),0);
     assert.equal(await page.locator('#claims span').count(),0);
   }
+  // Launch the public practice link through the same team screen as a normal game.
+  target.searchParams.set('practice','beacon');
+  target.searchParams.set('seed','4');
+  await page.goto(target.href);
+  await page.waitForFunction(()=>typeof window.bayState==='function',null,{polling:50});
+  await frames(2);
+  await press('Enter');
+  const preview=await frames(20);
+  assert.ok(preview.practice && preview.beacon.preview && !preview.beacon.open);
+  assert.equal(preview.beacon.start,0);
+  assert.ok(preview.renderedBeam!==null && Math.cos(preview.renderedBeam)>.999);
+  assert.match(await page.locator('#objective b').innerText(),/东侧/);
+  assert.equal(await page.locator('#objective .sweep').count(),1);
+  const rally=await press('e');
+  assert.equal(rally.order,'chase');
+  assert.deepEqual(rally.units.slice(1,3).map(u=>u.duty).sort(),['runner','support']);
+  await snap('preview');
+  await key.down('Tab');
+  await frames();
+  for (const role of ['追光','接应']) assert.ok((await page.locator('#info tbody').innerText()).includes(role));
+  await key.up('Tab');
+  await key.down('w');
+  await frames(14);
+  await key.up('w');
+  const opened=await frames(33);
+  assert.ok(opened.beacon.open && !opened.beacon.preview);
+  const paused=await press('Escape');
+  const still=await frames(5);
+  assert.deepEqual(still.beacon,paused.beacon);
+  assert.equal(still.renderedBeam,paused.renderedBeam);
+  await snap('instructions');
+  await press('Escape');
+  let scored=false;
+  for (let n=0;n<80;n++){
+    const s=await frames(2);
+    assert.ok(s.renderedBeam!==null && Math.cos(s.renderedBeam-s.beacon.angle)>.999);
+    if (s.beacon.rate!==.25 || s.beacon.lightScores[s.beacon.scorer]<.1) continue;
+    const {scorer,lightScores}=s.beacon;
+    assert.ok(s.beacon.contested && lightScores[scorer]>0);
+    assert.match(await page.locator('#objective b').innerText(),/追光 ×¼/);
+    assert.equal(await page.locator('#claims span.earning').count(),1);
+    await snap('light');
+    scored=true;
+    break;
+  }
+  assert.ok(scored,'No contested light score in practice');
+  await press('Escape','ArrowUp','Enter','z');
+  const oldRule=await press('Enter');
+  assert.equal(oldRule.rule,'classic');
+  assert.ok(oldRule.practice && !oldRule.beacon.preview && !oldRule.beacon.chase);
+  await frames(20);
+  assert.equal((await press('e')).order,'attack');
+  const classic=await frames(53);
+  assert.ok(classic.beacon.open && classic.renderedBeam===null && !classic.units.some(u=>u.duty));
+  assert.equal(await page.locator('#objective .sweep').count(),0);
+  await snap('classic');
+  console.log('Practice passed: preview, crew orders, live beam alignment, contested scoring and classic rules.');
   assert.deepEqual(errors,[]);
 }).catch(e=>{console.error(e);process.exitCode=1;});
