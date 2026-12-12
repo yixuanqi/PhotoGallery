@@ -1,14 +1,15 @@
-import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.11.0';
-import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.11.0';
-import { nextView } from './brawl.js?v=0.11.0';
-import { arenas, fields, islands, models, modes, cycle, factions, sides } from './expedition.js?v=0.11.0';
-import { exitLane } from './ferry.js?v=0.11.0';
-import { bestRun, saveRun } from './survival.js?v=0.11.0';
-import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.11.0';
-import { traits } from './traits.js?v=0.11.0';
-import { makeView } from './view.js?v=0.11.0';
-import { createAudio } from '../src/audio.js?v=0.11.0';
-import { makeFestival } from './festival.js?v=0.11.0';
+import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.12.0';
+import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.12.0';
+import { nextView } from './brawl.js?v=0.12.0';
+import { arenas, fields, islands, models, modes, cycle, factions, sides } from './expedition.js?v=0.12.0';
+import { exitLane } from './ferry.js?v=0.12.0';
+import { bestRun, saveRun } from './survival.js?v=0.12.0';
+import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.12.0';
+import { traits } from './traits.js?v=0.12.0';
+import { makeView } from './view.js?v=0.12.0';
+import { createAudio } from '../src/audio.js?v=0.12.0';
+import { makeFestival } from './festival.js?v=0.12.0';
+import { weatherAt } from './weather.js?v=0.12.0';
 
 const $ = s => document.querySelector(s);
 const names = Object.fromEntries(sides.map(side=>[side,factions[side].name]));
@@ -16,6 +17,28 @@ const pilot = u => factions[u.team].crew[u.id%3];
 const audio = createAudio({driveSpeed}), held = new Set();
 const params = new URLSearchParams(location.search);
 const inspect = params.has('inspect');
+const skyKey='steam-isles.sky.v1';
+let dynamicWeather=true;
+try { dynamicWeather=localStorage.getItem(skyKey)!=='clear'; } catch {}
+if (params.has('weather')) dynamicWeather=params.get('weather')!=='clear';
+function skyLabel() {
+  $('#sky').textContent=dynamicWeather?'动态天气':'固定晴天';
+  $('[data-pick=sky]').setAttribute('aria-pressed',dynamicWeather);
+  $('#sky-pref').textContent=' · B '+$('#sky').textContent;
+}
+// The sky follows the match clock, including the practice offset.
+// Neither changing the setting nor pausing consumes a simulation step.
+function updateWeather() {
+  game.weather=game.beacon && dynamicWeather ? weatherAt(game.elapsed) : null;
+}
+function toggleSky() {
+  dynamicWeather=!dynamicWeather;
+  try { localStorage.setItem(skyKey,dynamicWeather?'auto':'clear'); } catch {}
+  skyLabel();
+  if (game?.beacon) { updateWeather(); islandHud(); }
+  audio.play('switch');
+}
+skyLabel();
 const practice=params.get('practice')==='beacon';
 let bigMap=params.get('map')==='ferry' ? 'ferry' : 'isles';
 let rule=params.get('rule')==='classic' ? 'classic' : 'chase';
@@ -280,6 +303,7 @@ function choose(side) {
 }
 
 function pick(action,direction=1) {
+  if (action==='sky') return toggleSky();
   if (action==='start') return start();
   if (action==='cup' || action==='album') return invitation(action==='cup'?'lobby':'album');
   const old = mode;
@@ -419,8 +443,10 @@ function islandHud() {
   water.classList.toggle('deep',!!tide.deep || closing);
   water.querySelector('b').textContent = phaseNames[tide.phase] + (tide.changes ?
     ' · '+tide.changes+' 秒后'+(tide.deep?'可涉水':'封滩') : ' · 畅通');
-  water.querySelector('small').textContent = tide.deep || closing ? '请走四座木桥' :
-    game.units[game.follow??game.active]?.drift ? '漂行不减速' : '浅滩减速 40%';
+  const sky=game.weather?.phase??'sun';
+  if (water.dataset.sky!==sky) water.dataset.sky=sky;
+  water.querySelector('small').textContent = (game.weather?.name??'晴天')+' · '+(tide.deep || closing ? '请走四座木桥' :
+    game.units[game.follow??game.active]?.drift ? '漂行不减速' : '浅滩减速 40%');
   const next = elapsed<convergenceStart ? convergenceStart : elapsed<landfall ? landfall : beaconOpens;
   const label = next===convergenceStart ? '城堡汇聚' : next===landfall ? '城堡抵达' : '灯塔开放';
   const who = beacon.team ? names[beacon.team]+'独占 ×1' : beacon.scorer ? names[beacon.scorer]+'追光 ×¼' :
@@ -453,7 +479,7 @@ function hud() {
   const left = Math.ceil((game.finale ? deadline : game.duration) - (game.elapsed ?? Math.max(0,game.time-ready)));
   const time = $('time');
   const brawl = mode==='brawl';
-  if (brawl) islandHud();
+  if (brawl) { updateWeather(); islandHud(); }
   const label = game.wave ? '第 '+game.wave+' 波' : clockLabel(Math.max(0,left));
   if (time.textContent !== label) {
     time.textContent = label;
@@ -517,7 +543,7 @@ function hud() {
 }
 
 const keys = new Set(['Enter','NumpadEnter','KeyW','KeyS','KeyA','KeyD','KeyF','KeyM','KeyV','KeyQ','KeyE',
-  'KeyZ','KeyX','KeyC','KeyT','KeyP','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
+  'KeyZ','KeyX','KeyC','KeyT','KeyP','KeyR','KeyB','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
 window.addEventListener('keydown',e => {
   const key = e.code;
   if (!keys.has(key) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -525,6 +551,7 @@ window.addEventListener('keydown',e => {
   if (e.repeat) return;
   audio.unlock();
   const enter = key==='Enter'||key==='NumpadEnter';
+  if (key==='KeyB' && mode==='brawl') return toggleSky();
   if (key==='KeyM') {
     audio.mute(muted = !muted);
     $('#sound').classList.toggle('muted',muted);
@@ -632,6 +659,7 @@ if (params.get('cup')==='1') invitation('lobby');
 else if (params.get('album')==='1') invitation('album');
 if (inspect) {
   window.bayState = () => ({
+    dynamicWeather,weather:game?.weather??null,
     mapId,model,wave:game?.wave||0,cleared:game?.cleared||0,intermission:game?.intermission||0,
     tide:game?.tide && {...game.tide},converging:!!game?.converging,elapsed:game?.elapsed,
     rule,practice:!!game?.offset,cupRound:game?.cupRound,festival:festival.info(),fast:!!game?.fast,

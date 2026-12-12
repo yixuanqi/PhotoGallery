@@ -1,18 +1,26 @@
 # 豆豆号 · 移动城堡大作战
 
-[风车渡口](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&map=ferry) · [风铃群岛](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0) · [风车渡口开塔练习](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&map=ferry&practice=beacon) · [铜哨港试车场](https://yixuanqi.github.io/PhotoGallery/steam-isles/trial.html)
+[风车渡口](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.12.0&map=ferry) · [风铃群岛](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.12.0) · [风车渡口开塔练习](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.12.0&map=ferry&practice=beacon) · [铜哨港试车场](https://yixuanqi.github.io/PhotoGallery/steam-isles/trial.html)
 
-**v0.11.0 单人试玩**。左右键选队，上下键选模式。混战中 C 换地图，Z 换灯塔规则。X 换车型，Enter 开赛。也可以直接点击选队页上的按钮。你驾驶有黄色光圈的车，其他车手由电脑控制。原作《豆豆号，等等我！》和番外的入口及存档保持独立。
+**v0.12.0 单人试玩**。左右键选队，上下键选模式。混战中 C 换地图，Z 换灯塔规则。X 换车型，Enter 开赛。也可以直接点击选队页上的按钮。你驾驶有黄色光圈的车，其他车手由电脑控制。原作《豆豆号，等等我！》和番外的入口及存档保持独立。
+
+## v0.12 潮雨与萤火夜
+
+风铃群岛与风车渡口默认开启动态天气，包括邀请赛。按 **B** 切换动态天气和固定晴天，选队、比赛和暂停时都能切换，偏好存在本机。也可以从[固定晴天入口](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.12.0&weather=clear)临时试玩，不写入偏好。
+
+- **阵雨**与涨潮预警同步，约 5 秒后浅滩封闭。雨停后水位还在回落，看左上角的可涉水倒计时再下水。四座主桥始终可走。浮桥换向仍看风车和红黄绿浮标。
+- 城堡汇聚时进入**夕照**，抵达后转入**萤火夜**。雨中和夜间桥头亮灯，风车渡口开放的浮桥额外亮起青绿浮标。用[夜景练习](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.12.0&map=ferry&practice=beacon&weather=auto)直接进入开塔前 5 秒，按 Enter 出发。
+- 天气只改变光线、特效和提示。开关不影响视野判定、操控、车辆属性、积分、潮汐和换桥时间。两队模式和生存挑战保留原场地光照。
 
 ## v0.11 三局邀请赛
 
-混战选队页按 **T** 或直接打开[三局邀请赛](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&cup=1&map=ferry)。左右键选队，C 选首图，Z 选规则，Enter 开赛。三局固定同一阵营和规则，两张地图交替，决赛回到首图。每局开始前可以按 X 换车。队伍出局后可按 Enter 加速观战。
+混战选队页按 **T** 或直接打开[三局邀请赛](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.12.0&cup=1&map=ferry)。左右键选队，C 选首图，Z 选规则，Enter 开赛。三局固定同一阵营和规则，两张地图交替，决赛回到首图。每局开始前可以按 X 换车。队伍出局后可按 Enter 加速观战。
 
 每局按队伍名次得 5、3、2、1 分。仍在场的队伍按占塔时间排序，出局越晚越靠前。同帧出局或存活队伍同分时并列，后面的名次顺延。例如两队并列第二各得 3 分，下一队第四得 1 分。三局总分相同也并列。
 
 浏览器本地保存已完成的局次和下一局的开局信息。中途离开可按 T 续赛，未打完的一局从头开始。单局、练习与邀请赛互不计分。要换队重来，在赛程页按 R 再确认。无法写入本地存储时，进度只在当前页面保留。
 
-按 **P** 打开[纪念册](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&album=1)，查看最近三届成绩、最佳名次和纪念车旗。完赛获航迹旗，前三获风帆旗，冠军获星冠旗。左右选择，Enter 装备或卸下。车旗只改变外观。
+按 **P** 打开[纪念册](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.12.0&album=1)，查看最近三届成绩、最佳名次和纪念车旗。完赛获航迹旗，前三获风帆旗，冠军获星冠旗。左右选择，Enter 装备或卸下。车旗只改变外观。
 
 ## 四阵营混战 · 风铃群岛与风车渡口
 
@@ -41,7 +49,7 @@
 
 ### v0.9 灯塔追光与战术协同
 
-选队页默认「灯塔追光」。按 Z 或点规则名可切换为[经典占塔](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&map=ferry&rule=classic)。练习链接保留选队和车型，直接从开塔前 5 秒开始。四队满员、城堡完好，分身从你的第一段驾驶开始记录。
+选队页默认「灯塔追光」。按 Z 或点规则名可切换为[经典占塔](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.12.0&map=ferry&rule=classic)。练习链接保留选队和车型，直接从开塔前 5 秒开始。四队满员、城堡完好，分身从你的第一段驾驶开始记录。
 
 **独占整圈最快，多队争圈时，独占金光也能得分。** 金色扇区宽 90°，顺时针 12 秒转一圈。看计分条左侧的小扇形，即使车辆挡住地面，也能看清光束方向。
 
@@ -197,7 +205,8 @@ npm start
 - `tests/tactics.test.mjs` 验证逐帧回放、独立瞄准、半伤、接管、两队的指令与合击范围。`tests/echo.cjs` 通过浏览器键盘操作完成越线、撤回、合击和重开，验证接力赛不接受 Q 和 E。
 - `npm test` 运行对战和旧版试车场的逻辑测试。对战覆盖城堡巡游、停用营地、修复、复活中断、保护期、双队整局模拟、转向、贴岸、圆形障碍、连射、友军、接力、终局判定和固定种子的整局模拟。
 - `npm run browser` 用真实键鼠事件跑城堡战和接力赛，检查原驾驶员复活与营地停用、页面覆盖时的准星位置、模型朝向、彩弹方向、点射、连射、对战、暂停、换队、战况、结算、重开和窗口尺寸回归，还会通过 `trial.html` 运行旧版键鼠和模拟触控测试。可以将 `STEAM_ISLES_URL` 设为以斜杠结尾的线上入口。
-- `npm run check` 顺序执行以上测试。截图和状态快照写入本地 `test-results/`。仅在查询参数含 `inspect` 时提供状态副本。真实时钟测试采样 1920×1080 下 64 个相邻帧间隔，不代表其他硬件或移动设备性能。
+- `tests/cup.cjs` 检查续赛、单局隔离和清档确认。完整模式跑完三局，包括提前出局、快进、积分榜、领奖、换旗和刷新后恢复。`tests/ferry.cjs` 检查四种窗口尺寸的点击、天气开关、桥灯、暂停和还原，完整模式额外采集阵雨、夕照、夜雨、萤火夜和固定晴天。
+- `npm run check` 顺序执行以上测试。PowerShell 中先设置 `$env:STEAM_ISLES_FULL='1'` 即可完整回归。截图和状态快照写入本地 `test-results/`。仅在查询参数含 `inspect` 时提供状态副本。真实时钟测试采样 1920×1080 下 64 个相邻帧间隔，不代表其他硬件或移动设备性能。
 
 ## 实现与素材
 

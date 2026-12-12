@@ -149,7 +149,9 @@ time.late { color:var(--red) }
   border-radius:2em; box-shadow:0 .4em #c57f43,0 .85em 2em #39211855;
   outline:.12em dashed #e5a05b; outline-offset:-.55em;
 }
-#modal small { color:#97603e; letter-spacing:.09em }
+#modal small,#sky-pref { color:#97603e; letter-spacing:.09em }
+#sky-pref { font-size:smaller }
+body:not([data-mode=brawl][data-screen=pause]) #sky-pref { display:none }
 h2 { font-weight:1000; font-size:2.1em; margin:.16em 0 .32em }
 #info { font-size:.91em; line-height:1.8 }
 nav { margin:1em auto .7em; width:78%; display:grid; gap:.42em }
@@ -340,6 +342,10 @@ tr.rabbit,tr.squirrel { color:var(--color) }
 }
 [data-mode=brawl] #waters { left:1.5%; top:2.5%; padding:.33em .98em .36em .4em }
 #waters svg { width:2.42em; height:2.42em }
+#moon,#rain,#waters:is([data-sky=rain],[data-sky=night]) #day { display:none }
+#waters[data-sky=rain] #rain,#waters[data-sky=night] #moon { display:inline }
+#waters[data-sky=night]>svg circle:first-child { fill:#444081 }
+#waters[data-sky=sunset]>svg circle:first-child { fill:#ae5529 }
 #waters small { display:block; font-size:.86em; color:#affae1; margin-top:.1em }
 #waters.deep small { color:#ffdc69 }
 [data-mode=brawl] #objective {

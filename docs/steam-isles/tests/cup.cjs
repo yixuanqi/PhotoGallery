@@ -8,7 +8,8 @@ run(async ({browser,url,evidence})=>{
   target.searchParams.set('inspect','');
   target.searchParams.set('cup','1');
   target.searchParams.set('map','ferry');
-  target.searchParams.set('seed','47');
+  // The final round of this series eliminates the player early.
+  target.searchParams.set('seed','1');
   page.on('pageerror',e=>errors.push(e.stack));
   page.on('response',r=>{if (r.status()>=400) errors.push(r.url());});
   // Drive only the animation clock. All starts, returns, resumptions,
@@ -86,7 +87,7 @@ run(async ({browser,url,evidence})=>{
   const first=start.festival.active;
   assert.deepEqual([start.screen,start.team,start.cupRound,start.mapId,start.model],['play','rabbit',0,'ferry','swift']);
   assert.deepEqual(first.rounds.map(r=>r.mapId),['ferry','isles','ferry']);
-  assert.equal(first.seed,47);
+  assert.equal(first.seed,1);
   assert.ok(first.rounds.every(r=>r.result===null));
   await frames(30);
   assert.deepEqual((await lobby(true)).active,first);
@@ -127,7 +128,14 @@ run(async ({browser,url,evidence})=>{
       if (s.spectating && !fast) {
         fast=true;
         skipped++;
+        const elapsed=s.elapsed;
         s=await press('Enter');
+        if (s.screen==='play') {
+          assert.ok(s.fast && s.elapsed>elapsed+1);
+          const slow=await press('Enter');
+          assert.ok(!slow.fast && slow.elapsed-s.elapsed<.11);
+          s=await press('Enter');
+        }
       } else s=await frames(60);
     }
     assert.equal(s.screen,'result');
@@ -160,6 +168,7 @@ run(async ({browser,url,evidence})=>{
     }
   }
 
+  assert.ok(skipped>0,'Exercise fast-forward in spectator mode');
   assert.equal(podium.active,null);
   assert.deepEqual(podium.complete.rounds.map(r=>r.result),results);
   const points=team=>results.map(r=>r.rows.find(row=>row.team===team).points);
@@ -179,6 +188,7 @@ run(async ({browser,url,evidence})=>{
   assert.deepEqual(saved.book,received.festival.book);
   panel(await press('Escape','p'),'album');
   assert.equal(await page.locator('#festival .cards li').count(),1);
+  assert.ok((await page.locator('#festival .strap').innerText()).includes('最佳第 '+rank+' 名'));
   const picked=()=>page.locator('#festival .medals [aria-pressed=true]').getAttribute('data-event');
   const before=await picked();
   await snap('album');

@@ -1,6 +1,6 @@
-import { islands, models, sides } from './expedition.js?v=0.11.0';
-import { ready, step } from './match.js?v=0.11.0';
-import { beaconOpens, captureSeconds, deadline } from './tides.js?v=0.11.0';
+import { islands, models, sides } from './expedition.js?v=0.12.0';
+import { ready, step } from './match.js?v=0.12.0';
+import { beaconOpens, captureSeconds, deadline } from './tides.js?v=0.12.0';
 
 const points=[5,3,2,1];
 const startTick=Math.round(ready/step), lastTick=Math.round((ready+deadline)/step);

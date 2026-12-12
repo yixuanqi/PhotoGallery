@@ -1,5 +1,5 @@
-import { makeRider } from './crew.js?v=0.11.0';
-import { factions } from './expedition.js?v=0.11.0';
+import { makeRider } from './crew.js?v=0.12.0';
+import { factions } from './expedition.js?v=0.12.0';
 
 // A replay keeps its pilot, joint animation and moving tracks. The moulds and
 // painted textures can be shared with the real cars, the translucent ink cannot.

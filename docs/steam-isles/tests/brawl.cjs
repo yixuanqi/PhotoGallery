@@ -142,6 +142,9 @@ run(async ({browser,url,evidence})=>{
   assert.equal(legacy.minimap,null);
   assert.equal(legacy.units.length,6);
   assert.equal(legacy.renderedMap,'bay');
+  assert.equal(legacy.weather,null);
+  assert.deepEqual(legacy.renderedWeather,[]);
+  assert.equal(legacy.sunColor,home.sunColor);
   assert.equal(await page.locator('#waters').isVisible(),false);
   assert.equal(await page.locator('#objective').isVisible(),false);
   await press('Escape','ArrowUp','Enter','ArrowUp');
@@ -228,6 +231,10 @@ run(async ({browser,url,evidence})=>{
   await press('Enter');
   const preview=await frames(20);
   assert.ok(preview.practice && preview.beacon.preview && !preview.beacon.open);
+  assert.equal(preview.weather.phase,'night');
+  assert.ok(preview.renderedWeather.includes('bridge-lanterns'));
+  assert.ok(!preview.renderedWeather.includes('open-ferry-buoys'));
+  assert.notEqual(preview.sunColor,home.sunColor);
   assert.equal(preview.beacon.start,0);
   assert.ok(preview.renderedBeam!==null && Math.cos(preview.renderedBeam)>.999);
   assert.match(await page.locator('#objective b').innerText(),/东侧/);

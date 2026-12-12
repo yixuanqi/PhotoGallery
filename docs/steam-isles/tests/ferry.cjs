@@ -10,6 +10,7 @@ run(async ({browser,url,evidence})=>{
   target.searchParams.set('inspect','');
   target.searchParams.set('seed','1');
   target.searchParams.set('map','ferry');
+  target.searchParams.delete('weather');
   // Advance the release game via its RAF loop, without altering any units.
   await page.addInitScript(()=>{
     let id=0, t=performance.now();
@@ -38,6 +39,26 @@ run(async ({browser,url,evidence})=>{
     return frames(2);
   }
   const home=await enter();
+  const skySetting=()=>page.evaluate(()=>localStorage.getItem('steam-isles.sky.v1'));
+  const initialSetting=await skySetting();
+  assert.equal(home.dynamicWeather,true);
+  assert.ok(Number.isInteger(home.sunColor));
+  assert.deepEqual(home.renderedWeather,[]);
+  function checkSky(state,phase,name,...layers) {
+    assert.equal(state.dynamicWeather,true);
+    assert.equal(state.weather.phase,phase);
+    assert.equal(state.weather.name,name);
+    for (const layer of layers) {
+      assert.ok(state.renderedWeather.includes(layer),name+' at '+state.elapsed+'s missing '+layer);
+    }
+    assert.equal(state.sunColor===home.sunColor,phase==='sun');
+  }
+  function checkClear(state) {
+    assert.equal(state.dynamicWeather,false);
+    assert.equal(state.weather,null);
+    assert.deepEqual(state.renderedWeather,[]);
+    assert.equal(state.sunColor,home.sunColor);
+  }
   assert.equal(home.mapId,'ferry');
   assert.equal(home.renderedMap,'ferry');
   assert.equal(await page.locator('#island-name').textContent(),'风车渡口');
@@ -56,10 +77,19 @@ run(async ({browser,url,evidence})=>{
     });
     if (width!==1440) await snap('title-'+width);
     assert.ok(layout,'Selection overlaps at '+width+'x'+height);
+    // Hit-test the visible buttons. The transparent heading spans the page.
+    checkClear(await click('sky'));
+    assert.equal((await press('b')).dynamicWeather,true);
+    for (const [button,expected] of [['cup','lobby'],['album','album']]) {
+      assert.equal((await click(button)).festival.page,expected);
+      assert.equal((await press('Escape')).screen,'team');
+    }
   }
   await press('Enter');
   const start=await frames(19);
   assert.ok(start.time===2 && start.units.length===12 && start.ferry && start.minimap);
+  checkSky(start,'sun','晴昼');
+  assert.deepEqual(start.renderedWeather,[]);
   assert.deepEqual(start.renderedDecks,[0,2]);
   assert.equal(start.cover.filter(r=>r.kind==='mill').length,4);
   await snap('spawn');
@@ -105,12 +135,26 @@ run(async ({browser,url,evidence})=>{
   assert.ok(clear.units[0].hp && clear.units[0].z<-16);
   assert.deepEqual(clear.ferry.held,[]);
   assert.deepEqual(clear.renderedDecks,[1,3]);
+  checkSky(clear,'rain','阵雨','rain-strokes','rain-ripples','bridge-lanterns','open-ferry-buoys');
   await snap('closed');
   if (process.env.STEAM_ISLES_FULL) {
     let state=clear, transfers=1, sawBeacon=false;
+    // Sample the same play-through. The night shower starts at landfall,
+    // before a team can end the match by winning the beacon.
+    const skies=[
+      [35,'rain','rain','阵雨','rain-strokes','rain-ripples'],
+      [150,'sunset','sunset','夕照','water-glints'],
+      [195,'night-rain','rain','夜雨','rain-strokes','fireflies','bridge-lanterns'],
+      [206,'night','night','萤火夜','fireflies','water-glints','lantern-pools'],
+    ];
     for (let i=0;i<85 && state.screen==='play';i++) {
       const previous=state.ferry.pair;
       state=await frames(40);
+      if (skies.length && state.elapsed>=skies[0][0]) {
+        const [,file,...expected]=skies.shift();
+        checkSky(state,...expected);
+        await snap(file);
+      }
       if (state.ferry.pair!==previous) transfers++;
       assert.deepEqual(state.renderedDecks,[0,1,2,3].filter(id=>
         id%2===state.ferry.pair || state.ferry.held.includes(id)));
@@ -120,6 +164,7 @@ run(async ({browser,url,evidence})=>{
         await snap('finale');
       }
     }
+    assert.deepEqual(skies,[]);
     assert.ok(sawBeacon && state.winner && state.elapsed<=360 && transfers>=7);
     assert.equal(state.screen,'result');
     assert.match(await page.locator('#modal small').textContent(),/风车渡口/);
@@ -127,6 +172,8 @@ run(async ({browser,url,evidence})=>{
     console.log('Ferry full clock',state.elapsed,state.winner,state.reason,'switches',transfers);
   }
   const retry=process.env.STEAM_ISLES_FULL ? await press('Enter') : await press('Escape','ArrowDown','Enter');
+  checkSky(retry,'sun','晴昼');
+  assert.deepEqual(retry.renderedWeather,[]);
   assert.equal(retry.ferry.seconds,30);
   assert.deepEqual(retry.renderedDecks,[0,2]);
   const small=await press('Escape','ArrowUp','Enter','ArrowDown');
@@ -143,11 +190,46 @@ run(async ({browser,url,evidence})=>{
   await frames(20);
   const crew=await press('e');
   assert.ok(crew.practice && crew.ferry.warning && crew.beacon.preview && crew.order==='chase');
+  checkSky(crew,'night','萤火夜','bridge-lanterns','fireflies');
+  assert.ok(!crew.renderedWeather.includes('open-ferry-buoys'));
   const opened=await frames(50);
   assert.ok(opened.beacon.open && opened.renderedBeam!==null && Math.cos(opened.beacon.angle-opened.renderedBeam)>.999);
   assert.equal(opened.ferry.pair,1);
   assert.deepEqual(opened.renderedDecks,[1,3]);
+  checkSky(opened,'night','萤火夜','open-ferry-buoys');
   await snap('beacon');
+  const frozen=await press('Escape');
+  checkClear(await press('b'));
+  assert.equal(await skySetting(),'clear');
+  const restored=await press('b');
+  assert.equal(restored.dynamicWeather,true);
+  assert.equal(await skySetting(),'auto');
+  assert.equal(restored.screen,'pause');
+  for (const key of ['elapsed','weather','renderedWeather','sunColor','beacon','ferry']) {
+    assert.deepEqual(restored[key],frozen[key],key+' changed during pause');
+  }
+  if (process.env.STEAM_ISLES_FULL) {
+    // A saved preference survives a reload, whereas a practice link can
+    // override that preference without changing the next ordinary match.
+    checkClear(await press('b'));
+    assert.equal((await enter()).dynamicWeather,false);
+    await press('Enter','Escape');
+    assert.equal((await press('b')).dynamicWeather,true);
+    assert.equal(await skySetting(),'auto');
+    target.searchParams.set('weather','clear');
+    await enter();
+    await press('Enter');
+    const fixed=await frames(20);
+    assert.ok(fixed.practice && fixed.beacon.preview);
+    checkClear(fixed);
+    assert.equal(await skySetting(),'auto');
+    await snap('clear');
+  }
+  await page.evaluate(value=>{
+    if (value===null) localStorage.removeItem('steam-isles.sky.v1');
+    else localStorage.setItem('steam-isles.sky.v1',value);
+  },initialSetting);
+  assert.equal(await skySetting(),initialSetting);
   assert.deepEqual(errors,[]);
-  console.log('Ferry passed: keyboard and click selection, crew, real bridge crossing, warning, hold, exit, fold, pause, restart, map isolation and beacon.');
+  console.log('Ferry passed: keyboard and click selection, crew, bridge crossing, warning, hold, exit, fold, rain, night lights, weather toggle, restart, map isolation and beacon.');
 }).catch(e=>{console.error(e);process.exitCode=1;});

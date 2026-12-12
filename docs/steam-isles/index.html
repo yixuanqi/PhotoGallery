@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#a2d974">
   <title>豆豆号 · 移动城堡大作战</title>
   <link rel="icon" href="./bay/duck.svg">
-  <link rel="stylesheet" href="./bay/bay.css?v=0.11.0">
-  <link rel="stylesheet" href="./bay/festival.css?v=0.11.0">
+  <link rel="stylesheet" href="./bay/bay.css?v=0.12.0">
+  <link rel="stylesheet" href="./bay/festival.css?v=0.12.0">
 </head>
 <body data-screen="loading" data-team="duck">
   <canvas id="scene" aria-label="移动城堡大作战"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="team">
-    <span id="build">v0.11.0</span>
+    <span id="build">v0.12.0</span>
     <div id="invites">
       <button data-pick="cup"><svg viewBox="0 0 40 40" aria-hidden="true">
         <g stroke="#874217" stroke-width="2.2" stroke-linejoin="round">
@@ -24,6 +24,13 @@
         <path d="m20 7 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z" fill="#fffce6"/>
       </svg><span id="cup-name">三局邀请赛</span> <kbd>T</kbd></button>
       <button data-pick="album">纪念册 <kbd>P</kbd></button>
+      <button data-pick="sky" title="切换动态天气与固定晴天，只影响画面">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <path fill="none" stroke="#eb8b20" stroke-width="3" stroke-linecap="round" d="M14 3v3M6 6l2 2M3 14h3M6 22l2-2M22 6l-2 2"/>
+          <circle cx="14" cy="14" r="7" fill="#ffc938" stroke="#eb8b20" stroke-width="1.7"/>
+          <path fill="#e9faff" stroke="#417f93" stroke-width="2" d="M12 30a5.4 5.4 0 1 1 1.8-10.5A8 8 0 0 1 29 21a4.5 4.5 0 0 1 0 9Z"/>
+        </svg><span id="sky">动态天气</span> <kbd>B</kbd>
+      </button>
     </div>
     <header>
       <div class="pennant">豆 豆 号</div>
@@ -69,7 +76,9 @@
     <div id="waters">
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="18" cy="18" r="17" fill="#257589"/>
-        <circle cx="23" cy="11" r="5" fill="#ffdc6d"/>
+          <circle id="day" cx="23" cy="11" r="5" fill="#ffdc6d"/>
+          <path id="moon" d="M25 5a6 6 0 1 0 5 8q-8 1-5-8" fill="#fff4aa"/>
+          <path id="rain" d="M12 9l-2 5m9-7-2 5m9-3-2 5" stroke="#cdf8ff" stroke-width="2.4" stroke-linecap="round"/>
         <path d="M5 18q3 4 7 0t7 0t7 0t6 0M6 24q3 4 7 0t7 0t7 0t4 0" fill="none" stroke="#e3fff4" stroke-width="2.3" stroke-linecap="round"/>
       </svg>
       <div><b></b><small></small></div>
@@ -96,7 +105,7 @@
   </section>
   <aside id="modal" hidden>
     <section>
-      <small>风铃湾　•　移动城堡战</small>
+      <small>风铃湾　•　移动城堡战</small><span id="sky-pref"></span>
       <div id="victor" aria-hidden="true"></div>
       <h2></h2>
       <div id="info"></div>
@@ -107,6 +116,6 @@
   <aside id="festival" hidden role="dialog" aria-modal="true" aria-labelledby="event-title"></aside>
   <div id="splash" role="status">正在驶入风铃群岛…</div>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./bay/main.js?v=0.11.0"></script>
+  <script type="module" src="./bay/main.js?v=0.12.0"></script>
 </body>
 </html>

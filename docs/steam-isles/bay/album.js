@@ -1,5 +1,5 @@
-import {sides,islands} from './expedition.js?v=0.11.0';
-import {standings,nextRound} from './cup.js?v=0.11.0';
+import {sides,islands} from './expedition.js?v=0.12.0';
+import {standings,nextRound} from './cup.js?v=0.12.0';
 
 const key='steam-isles.album.v1';
 export const awards={

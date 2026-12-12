@@ -1,7 +1,7 @@
-import {islands,factions,models,cycle} from './expedition.js?v=0.11.0';
-import {createCup,nextRound,recordRound,standings,loadCup,saveCup,clearCup} from './cup.js?v=0.11.0';
-import {awards,loadAlbum,saveAlbum,souvenir,unlocked} from './album.js?v=0.11.0';
-import {flagArt} from './cup-art.js?v=0.11.0';
+import {islands,factions,models,cycle} from './expedition.js?v=0.12.0';
+import {createCup,nextRound,recordRound,standings,loadCup,saveCup,clearCup} from './cup.js?v=0.12.0';
+import {awards,loadAlbum,saveAlbum,souvenir,unlocked} from './album.js?v=0.12.0';
+import {flagArt} from './cup-art.js?v=0.12.0';
 
 const medalTypes=Object.keys(awards);
 const teamIcon=id=>`<img src="./bay/${id}.svg" alt="">${factions[id].name}`;
@@ -81,7 +81,8 @@ export function makeFestival({launch,leave,switchSound,seed}) {
     }).join('');
     const cards=book.cards.map(c=>`<li class="${c.team}"><strong>${teamIcon(c.team)}</strong>
       <span>${mapName(c.mapId)}出发</span><span>${c.points.join(' + ')} 分</span><b>第 ${c.rank} 名</b></li>`).join('');
-    return `<div class="strap">三局邀请赛 · 完赛 ${book.played} 次</div>
+    const best=book.played?' · 最佳第 '+book.best+' 名':'';
+    return `<div class="strap">三局邀请赛 · 完赛 ${book.played} 次${best}</div>
       <h2 id="event-title">航海纪念册</h2><div class="medals">${badges}</div>
       ${cards?'<ul class="cards">'+cards+'</ul>':'<p>完成三局邀请赛，收下第一枚纪念章。<br>纪念册会保留最近三次赛程的成绩。</p>'}
       <p class="note">${albumSaved?'← → 挑选车旗 · 仅改变外观':'存储不可用，装备仅在本页有效。'}</p>

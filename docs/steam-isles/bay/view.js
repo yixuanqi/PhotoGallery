@@ -1,16 +1,17 @@
-import { makeBase } from './base.js?v=0.11.0';
-import { makeCastle } from './castle.js?v=0.11.0';
-import { makeArena } from '../story/meadow.js?v=0.11.0';
-import { makeEcho } from './echo-art.js?v=0.11.0';
-import { fleck, leaves, skill } from './skill-art.js?v=0.11.0';
-import { makeRider } from './crew.js?v=0.11.0';
-import { clamp, damage, castleReach } from './match.js?v=0.11.0';
-import { makeIsles } from '../story/isles.js?v=0.11.0';
-import { radar, dutyBadge } from './radar.js?v=0.11.0';
-import { deckHeight } from './tides.js?v=0.11.0';
-import { ferryHeight } from './ferry.js?v=0.11.0';
-import { fields, sides, factions } from './expedition.js?v=0.11.0';
-import { makeCupFlag } from './cup-art.js?v=0.11.0';
+import { makeBase } from './base.js?v=0.12.0';
+import { makeCastle } from './castle.js?v=0.12.0';
+import { makeArena } from '../story/meadow.js?v=0.12.0';
+import { makeEcho } from './echo-art.js?v=0.12.0';
+import { fleck, leaves, skill } from './skill-art.js?v=0.12.0';
+import { makeRider } from './crew.js?v=0.12.0';
+import { clamp, damage, castleReach } from './match.js?v=0.12.0';
+import { makeIsles } from '../story/isles.js?v=0.12.0';
+import { radar, dutyBadge } from './radar.js?v=0.12.0';
+import { deckHeight } from './tides.js?v=0.12.0';
+import { ferryHeight } from './ferry.js?v=0.12.0';
+import { fields, sides, factions } from './expedition.js?v=0.12.0';
+import { makeCupFlag } from './cup-art.js?v=0.12.0';
+import { makeWeather } from '../story/weather.js?v=0.12.0';
 
 const heightAt=(g,u)=>deckHeight(u.x,u.z) || ferryHeight(g.ferry,u.x,u.z);
 const colors = Object.fromEntries(sides.map(team=>[team,factions[team].color]));
@@ -35,7 +36,9 @@ export function makeView() {
   Object.assign(sun.shadow.camera,{near:3,far:85,left:-24,right:24,top:19,bottom:-19});
   sun.shadow.bias = -.00055;
   sun.shadow.normalBias = .038;
-  scene.add(sun,sun.target,new THREE.HemisphereLight(0xfffdf2,0xffdeb6,.56));
+  const hemi=new THREE.HemisphereLight(0xfffdf2,0xffdeb6,.56);
+  scene.add(sun,sun.target,hemi);
+  const atmosphere=makeWeather(scene,sun,hemi);
   // Build each island only when visited. Terrain and seasonal effects stay
   // in a single group so no previous field remains in the selected view.
   const islands = new Map();
@@ -493,7 +496,9 @@ export function makeView() {
       // Inspect the rendered mesh's local +X axis, independently of simulation aim.
       const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
       const pennant=riders.filter(r=>r.root.visible).map(r=>r.root.getObjectByName('cup-flag')).find(f=>f?.visible);
+      const sky=scene.getObjectByName('island-weather');
       return {gpu,draws:renderer.info.render.calls,renderedEcho:echoes[0].visible,renderedMap:island?.id,
+        sunColor:sun.color.getHex(),renderedWeather:sky.visible ? sky.children.filter(m=>m.visible).map(m=>m.name) : [],
         renderedFlag:pennant?.userData.type??null,
         renderedEchoes:echoes.filter(e=>e.visible).length,renderedBeam:renderedBeam(),
         renderedDecks:g?.ferry && [0,1,2,3].filter(i=>island.root.getObjectByName('ferry-deck-'+i)?.visible),
@@ -527,6 +532,7 @@ export function makeView() {
       clock += dt;
       c.clearRect(0,0,w,h);
       visit(mapId);
+      atmosphere(g);
       island.animate(clock,!g,g);
       if (g) field(g,dt,point,flag);
       else title(team,mode,dt,model,flag);

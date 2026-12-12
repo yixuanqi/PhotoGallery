@@ -1,7 +1,7 @@
 /* The invitation and the logbook share a stitched paper cover. */
 body:not([data-mode=brawl]) #invites,[data-screen=festival] :is(#play,#sound),
 #festival[hidden],#race[hidden] { display:none }
-#invites { position:absolute; top:calc(2.5% + 2.25em); left:1.5%; display:grid; gap:.58em; justify-items:start }
+#invites { position:absolute; z-index:1; top:calc(2.5% + 2.25em); left:1.5%; display:grid; gap:.58em; justify-items:start }
 #team #invites button,#festival button {
   color:var(--ink); border:0; border-radius:1.6em; padding:.44em .85em;
   background:#fff9e6; box-shadow:0 .16em #a5623b; cursor:pointer;
