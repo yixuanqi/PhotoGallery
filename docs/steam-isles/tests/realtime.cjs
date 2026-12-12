@@ -9,7 +9,7 @@ run(async ({browser,url,evidence})=>{
   page.on('pageerror',e=>faults.push(e.message));
   page.on('requestfailed',r=>faults.push(r.url()));
   page.on('response',r=>{if(!r.ok()&&r.status()!==304)faults.push(r.url());});
-  await page.goto(url+'?inspect');
+  await page.goto(url+'trial.html?inspect');
   await page.waitForSelector('#start');
   const snap=()=>page.evaluate(()=>window.trialState());
   await page.click('#guide');

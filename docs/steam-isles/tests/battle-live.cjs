@@ -1,0 +1,57 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {run} = require('./browser.cjs');
+
+// Exercise the game's own animation clock as well as the stepped browser test.
+run(async ({browser,url,evidence}) => {
+  const page = await browser.newPage({viewport:{width:1920,height:1080}});
+  const errors = [];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('response',r=>{ if (r.status()>=400) errors.push(r.url()); });
+  await page.goto(url + (url.includes('?') ? '&' : '?') + 'inspect');
+  await page.waitForFunction(()=>window.bayState?.().draws > 0);
+  const read = () => page.evaluate(()=>window.bayState());
+  const key = page.keyboard;
+  await key.press('m');
+  assert.equal((await read()).muted,true);
+  await key.press('m');
+  assert.equal((await read()).muted,false);
+  await key.press('Enter');
+  await page.waitForFunction(()=>window.bayState().time > 2.1);
+  await key.press('f');
+  await page.waitForFunction(()=>window.bayState().shots === 1);
+  await key.down('w');
+  await key.down('ArrowRight');
+  const times = await page.evaluate(async()=>{
+    const list=[];
+    for (let i=0; i<65; i++) list.push(await new Promise(resolve=>requestAnimationFrame(resolve)));
+    return list.slice(1).map((t,i)=>t-list[i]).sort((a,b)=>a-b);
+  });
+  console.log('3v3 1920x1080 64 live RAF intervals (ms) p50/p95',times[31].toFixed(1),times[60].toFixed(1));
+  assert.ok((await read()).shots>=2);
+  await page.screenshot({path:path.join(evidence,'v02-live.png')});
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  const pause=await read();
+  assert.equal(pause.screen,'pause');
+  await key.up('ArrowRight');
+  await key.up('w');
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForFunction(()=>document.querySelector('#scene').width===844);
+  assert.equal((await read()).time,pause.time);
+  await page.screenshot({path:path.join(evidence,'v02-small-pause.png')});
+  await key.press('Escape');
+  await page.waitForFunction(t=>window.bayState().time > t+.64,pause.time);
+  assert.equal((await read()).shots,pause.shots);
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>document.querySelector('#scene').width===390);
+  await key.down('Tab');
+  await page.waitForSelector('#modal table');
+  await page.screenshot({path:path.join(evidence,'v02-small-score.png')});
+  await key.up('Tab');
+  await page.waitForSelector('#modal',{state:'hidden'});
+  await page.goto(url);
+  await page.waitForSelector('body[data-screen=team] #team');
+  assert.equal(await page.evaluate(()=>typeof window.bayState),'undefined');
+  assert.deepEqual(errors,[]);
+  console.log('Live 3v3 keyboard, blur, resize, mute, HUD, release and public entry passed.');
+}).catch(e=>{console.error(e);process.exitCode=1;});

@@ -62,7 +62,7 @@ run(async ({ browser, url, evidence }) => {
       }, id);
       return frames();
     }
-    await page.goto(url + '?inspect', { waitUntil: 'load' });
+    await page.goto(url + 'trial.html?inspect', { waitUntil: 'load' });
     await ready();
     return { page, context, frames, ready, shot, click };
   }

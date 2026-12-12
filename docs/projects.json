@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 44,
+  "catalogVersion": 45,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-12",
@@ -1268,17 +1268,17 @@
     },
     {
       "id": "steam-isles",
-      "name": "雾海铁旅",
-      "nameEn": "Steam Isles",
+      "name": "豆豆号 · 鸭熊大作战",
+      "nameEn": "Doudou · Ducks vs. Bears",
       "kind": "interactive-web",
       "category": "game",
       "status": "testing",
-      "summary": "驾驶蒸汽坦克穿行铜哨港的机械试车场，借助有重量的蒸汽回声触发机关，与发条机械展开即时战斗。",
+      "summary": "在风铃湾加入鸭鸭队或熊熊队，用键盘参加 75 秒的 3v3 接力赛。自己的车出局后，接手仍在场的队友继续比赛。",
       "tags": [
-        "蒸汽幻想",
-        "坦克驾驶",
-        "动作 RPG",
-        "蒸汽回声"
+        "风铃湾",
+        "3v3 接力",
+        "全键盘操作",
+        "立体绘本"
       ],
       "techStack": [
         "Three.js r128",
@@ -1286,21 +1286,21 @@
         "Web Audio API"
       ],
       "primaryUrl": "https://yixuanqi.github.io/PhotoGallery/steam-isles/",
-      "primaryAction": "进入试车场",
+      "primaryAction": "选择队伍",
       "repositoryUrl": "https://github.com/yixuanqi/PhotoGallery",
       "sourcePath": "docs/steam-isles/index.html",
       "sortOrder": 25,
       "galaxy": {
-        "icon": "⚙️",
+        "icon": "🦆",
         "category": "online",
-        "description": "驾驶蒸汽坦克穿行铜哨港的机械试车场，借助有重量的蒸汽回声触发机关，与发条机械展开即时战斗。",
-        "note": "v0.1 试玩。驻留回声能替你压住机关，巡行回声会重走你刚开过的路线。",
-        "linkText": "↗ 进入试车场",
+        "description": "风铃湾开赛了！加入鸭鸭队或熊熊队，来一场 75 秒的 3v3 接力赛。自己的车出局后，接手仍在场的队友继续比赛。",
+        "note": "v0.2 试玩。全程用键盘操作，左右键选队，回车开赛，按住 Tab 查看战况。",
+        "linkText": "↗ 选择队伍",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/steam-isles",
         "palette": [
-          "#207479",
-          "#D99B51",
-          "#243E4C"
+          "#65BDAB",
+          "#FFCE54",
+          "#A86D46"
         ],
         "atmo": "#A9E1D6",
         "ring": "#E0B271",

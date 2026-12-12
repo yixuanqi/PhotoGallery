@@ -1,6 +1,57 @@
-# 雾海铁旅 · Steam Isles
+# 豆豆号 · 鸭熊大作战
 
-[进入铜哨港试车场](https://yixuanqi.github.io/PhotoGallery/steam-isles/) · [策划案](../../planning/steam-isles/README.md) · [开发方案](../../planning/steam-isles/DEVELOPMENT.md)
+[进入风铃湾](https://yixuanqi.github.io/PhotoGallery/steam-isles/) · [上一版铜哨港试车场](https://yixuanqi.github.io/PhotoGallery/steam-isles/trial.html)
+
+**v0.2 单人试玩**。用左右键选择鸭鸭队或熊熊队，按 Enter 出发。你驾驶带黄色光圈的车，另外五辆车由电脑驾驶。风铃、帆船、灯塔和风车是风铃湾的风景。原作《豆豆号，等等我！》和番外的入口及存档保持独立。
+
+## 风铃湾 3 对 3 接力赛
+
+两秒准备后开赛。击退对方三辆车立即获胜。75 秒结束时先比在场车数，再比全队剩余耐久，两项相同为平局。双方最后一辆车同时出局也算平局。
+
+- 每辆车有 100 点耐久。彩弹每次命中扣 10 点，穿过队友，在树桩和石堆处消失。
+- 车手出局后，你会接手队内剩余耐久最高的车，保留它的朝向和剩余耐久。每队总共只有三辆车。
+- 两队性能相同。队色和围巾区分阵营，驾驶员的头饰区分队员。
+- 这版专注驾驶、交火和接力。移动城堡、复活、回声小队和多人联机均未加入。
+
+| 键盘 | 动作 |
+| --- | --- |
+| ← / →、Enter | 选队、开始 |
+| W / S | 前进、制动和倒车 |
+| A / D | 转动车身，可以原地转向。松开后保留朝向 |
+| 方向键 | 按屏幕方向连续射击，同时按两个方向可斜射，车头保持独立 |
+| F | 朝车头方向连续射击。按住方向键时优先使用方向键 |
+| 空格或 Shift | 朝车头短冲，按住 S 时向后短冲，冷却 2.5 秒 |
+| Tab | 按住查看六名车手的耐久、命中和击退数，比赛继续 |
+| Esc、↑ / ↓、Enter | 暂停或继续、选择操作、确认。离开窗口自动暂停 |
+| M | 声音开关 |
+
+全程使用实体键盘，无鼠标瞄准或触屏摇杆。键盘同时按键受硬件限制。暂停菜单中可以重开或换队，刷新回到选队画面。对战不读取或改写此前的存档。
+
+## 本地运行和验证
+
+本目录使用 Node.js 20 或更高版本。运行时无需构建。浏览器测试使用本机 Chrome 或 Chromium，可设置 `CHROME_BIN` 指定可执行文件。
+
+```sh
+npm ci
+npm start
+```
+
+在支持 WebGL 的浏览器里打开 [本地入口](http://127.0.0.1:4178/PhotoGallery/steam-isles/)。从仓库根目录运行 `node scripts/validate-project-catalog.mjs` 和 `node scripts/check-galaxy-arrival.mjs` 检查入口登记。
+
+- `npm test` 运行对战和旧版试车场的逻辑测试。对战覆盖转向、贴岸、圆形障碍、连射、友军、接力、终局判定和固定种子的整局模拟。
+- `npm run browser` 用真实键盘事件跑对战、暂停、换队、战况、结算、重开和窗口尺寸回归，还会通过 `trial.html` 运行旧版键鼠和模拟触控测试。可以将 `STEAM_ISLES_URL` 设为以斜杠结尾的线上入口。
+- `npm run check` 顺序执行以上测试。截图和状态快照写入本地 `test-results/`。仅在查询参数含 `inspect` 时提供状态副本。真实时钟测试采样 1920×1080 下 64 个相邻帧间隔，不代表其他硬件或移动设备性能。
+
+## 实现与素材
+
+- `bay/match.js` 以每秒 60 步模拟驾驶、车身碰撞、彩弹、AI 和胜负。障碍位置与可见模型共用同一份数据。
+- `bay/main.js` 管理键盘、菜单和比赛切换。单独的 `bay/view.js` 负责选队镜头、跟随镜头、标识和特效。
+- `story/` 从同仓豆豆号的笔刷材质、履带曲线、岸边景物和风铃小样适配而来。`bay/carriage.js` 和 `bay/crew.js` 负责车辆与六名驾驶员。沿用 `src/audio.js` 本地合成音效。Three.js r128 与 [MIT 许可](assets/THREE-LICENSE.txt) 随本目录提供。
+
+<details>
+<summary>v0.1 雾海铁旅 · 铜哨港试车场存档说明</summary>
+
+[进入铜哨港试车场](https://yixuanqi.github.io/PhotoGallery/steam-isles/trial.html) · [策划案](../../planning/steam-isles/README.md) · [开发方案](../../planning/steam-isles/DEVELOPMENT.md)
 
 v0.1 是单人即时驾驶和战斗试玩。你驾驶邮差号，借助能压住机关的蒸汽回声完成四段公会试车。城镇委托、车库成长、航线选择和后续岛屿留待后续版本。策划稿里的数值是原型假设，以下以当前实现为准。
 
@@ -21,25 +72,4 @@ v0.1 是单人即时驾驶和战斗试玩。你驾驶邮差号，借助能压住
 
 行驶累计 2.5 个车长恢复一格汽压。静止四秒恢复一格，至多恢复到两格。短冲耗一格，回声耗两格。重试当前段保留累计用时。暂停不会增加用时。只有个人最佳用时写入本机 `steam-isles.trial.v1`。刷新后从封面开始，禁用存储仍可游玩。
 
-## 本地运行和回归
-
-在本目录用 Node.js 20 或更高版本执行。游戏不需要构建。开发测试使用固定版本的 playwright-core 和本机 Chrome 或 Chromium，可以用 CHROME_BIN 指定可执行文件。
-
-```sh
-npm ci
-npm start
-```
-
-打开 [本地固定入口](http://127.0.0.1:4178/PhotoGallery/steam-isles/)。浏览器需支持 WebGL，直接双击 HTML 时 ES 模块可能无法加载。Web Audio 在手势后开启。首选横屏，兼容窄屏竖向操作。
-
-- `npm test` 验证方向保持、边界、汽压、两种回声、倒地重试、首领走位、键盘通关和存档隔离。
-- `npm run browser` 在 Chrome 内经实际键盘事件通关，模拟横竖屏双指，验证刷新和个人纪录。再用真实帧时检查手册、手动定向、右键、暂停、失焦和窗口缩放。可设置 STEAM_ISLES_URL 指向待测完整入口，末尾保留斜杠。
-- `npm run check` 依次运行以上两组。截图和快照写在本地 test-results/，不随页面发布。`?inspect` 只提供状态副本，测试使用浏览器输入推进游戏。
-- 仓库根目录另执行 `node scripts/validate-project-catalog.mjs` 与 `node scripts/check-galaxy-arrival.mjs`。
-
-## 工程与来源
-
-- src/sim.js 使用每秒 120 步固定模拟。drive.js 使用随车身转动的矩形检测码头和系缆柱，输入与施法独立。combat.js 管理敌人、预警、雾圈和失衡。临时回声轨迹保留 361 个采样边界，重试和换段清空。
-- src/view/、src/world/ 在浏览器生成车体、港口、地面和机械角色。音效由 src/audio.js 在本机合成。无运行时跨作品脚本引用、外部资源服务或账号要求。
-- 以同仓 doudou-tank 的 5f855a5 为参考，移植履带曲线、轮组、地面接触原点、手绘漆面与固定时步方法，浏览器服务器由其 tests/browser.cjs 适配。运行依赖 Three.js r128 及对应 [MIT 许可](assets/THREE-LICENSE.txt) 随本目录提供。
-- 浏览器模拟触控无法覆盖实体设备的多指冲突、发热与音频策略。真实帧时测试打印 1920×1080 下 64 个相邻帧间隔的中位数与第 95 百分位，只用于当前测试设备的局部观察。
+</details>
