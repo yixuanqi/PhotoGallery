@@ -150,16 +150,47 @@ run(async ({ browser, url, evidence }) => {
       await shot('action', 'play');
       await key.up('ArrowUp');
       await key.up('ArrowRight');
-      // Moving/clicking on the field must neither fire nor change the heading.
-      const released = await frames(2);
-      await page.mouse.move(330, 540);
-      await page.mouse.down();
-      await page.mouse.move(990, 235);
-      const pointer = await frames(7);
-      await page.mouse.up();
-      assert.equal(pointer.shots, released.shots);
-      assert.equal(player(pointer).yaw, player(released).yaw);
-      assert.equal(pointer.screen, 'play');
+      // Start fresh so a relay or cooldown from keyboard play cannot mask mouse input.
+      await press('Escape');
+      kickoff(await press('ArrowDown', 'Enter'), 'duck');
+      const fresh = await kickoffClock();
+      const mouse = page.mouse;
+      function aimed(s, x, y) {
+        const angle = Math.atan2((y - s.aimOrigin.y) / .7, x - s.aimOrigin.x);
+        assert.equal(s.active, fresh.active);
+        assert.equal(player(s).yaw, player(fresh).yaw, 'Pointer turned the vehicle');
+        assert.ok(Math.cos(player(s).aim - angle) > .999, 'Aim missed the projected pointer');
+      }
+      await mouse.move(720, 550);
+      const hover = await frames();
+      aimed(hover, 720, 550);
+      assert.equal(hover.shots, 0);
+      await mouse.click(720, 550); // Press and release before the next frame.
+      assert.equal((await frames(6)).shots, 1);
+      await mouse.down();
+      aimed(await frames(2), 720, 550);
+      await mouse.move(440, 170);
+      const stream = await frames(5);
+      aimed(stream, 440, 170);
+      assert.ok(stream.shots >= 3, 'Held left button must repeat fire');
+      await shot('mouse-aim','play');
+      await key.down('ArrowDown');
+      assert.ok(Math.sin(player(await frames()).aim) > .999, 'Arrow key must override mouse');
+      await key.up('ArrowDown');
+      await key.down('f');
+      const front = player(await frames());
+      assert.ok(Math.cos(front.aim - front.yaw) > .999, 'F must override mouse');
+      await key.up('f');
+      await mouse.up();
+      const released = await frames(0);
+      assert.equal((await frames(6)).shots, released.shots, 'Release must stop fire');
+      await mouse.down();
+      const held = await frames();
+      assert.equal(held.shots, released.shots + 1);
+      assert.equal((await press('Escape')).screen, 'pause');
+      assert.equal((await press('Escape')).screen, 'play');
+      assert.equal((await frames(6)).shots, held.shots, 'Resume kept a stale left button');
+      await mouse.up();
       await key.down('Tab');
       assert.equal((await frames()).tab, true);
       await shot('score', 'play');

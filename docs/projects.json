@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 45,
+  "catalogVersion": 46,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-12",
@@ -1273,7 +1273,7 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "testing",
-      "summary": "在风铃湾加入鸭鸭队或熊熊队，用键盘参加 75 秒的 3v3 接力赛。自己的车出局后，接手仍在场的队友继续比赛。",
+      "summary": "在风铃湾加入鸭鸭队或熊熊队，参加 75 秒的 3v3 接力赛，支持鼠标瞄准和全键盘操作。自己的车出局后，接手仍在场的队友继续比赛。",
       "tags": [
         "风铃湾",
         "3v3 接力",
@@ -1294,7 +1294,7 @@
         "icon": "🦆",
         "category": "online",
         "description": "风铃湾开赛了！加入鸭鸭队或熊熊队，来一场 75 秒的 3v3 接力赛。自己的车出局后，接手仍在场的队友继续比赛。",
-        "note": "v0.2 试玩。全程用键盘操作，左右键选队，回车开赛，按住 Tab 查看战况。",
+        "note": "v0.2.1 试玩。左右键选队，回车开赛。WASD 驾驶，鼠标瞄准，按住左键连射，也可用方向键射击。",
         "linkText": "↗ 选择队伍",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/steam-isles",
         "palette": [

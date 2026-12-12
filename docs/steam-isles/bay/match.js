@@ -166,9 +166,14 @@ function drive(g, u, keys) {
       g.dashes++;
       g.emit('boost', u);
     }
-    if (keys.fireX || keys.fireZ || keys.forward) {
+    const keyboard = keys.fireX || keys.fireZ || keys.forward;
+    if (keyboard) {
       u.aim = keys.fireX || keys.fireZ ? atan2(keys.fireZ || 0, keys.fireX || 0) : u.yaw;
-      if (!u.shot) toss(g, u);
+    } else if (Number.isFinite(keys.mouseAim)) {
+      u.aim = keys.mouseAim;
+    }
+    if (!u.shot && (keyboard || keys.mouseFire)) {
+      toss(g, u);
     }
   } else {
     if (!u.think) think(g, u);

@@ -4,7 +4,7 @@ import { clamp, cover, damage } from './match.js';
 
 const colors = { duck: '#e9472e', bear: '#206dbc' };
 const sides = ['duck', 'bear'];
-const tau = 2 * Math.PI;
+const tau = 2 * Math.PI, orbHeight = 1.13;
 const tilt = .70, rise = Math.sqrt(1-tilt*tilt);
 
 export function makeView() {
@@ -86,7 +86,7 @@ export function makeView() {
 
   // Follow the driver without rotating the camera. The controls stay aligned
   // to the screen, even on a relay handoff or when reversing along a shore.
-  function field(g,dt) {
+  function track(g,dt) {
     const p = g.units[g.active];
     const live = g.units.filter(u => u.hp);
     const spread = Math.max(0,...live.map(u => Math.abs(u.x-p.x)));
@@ -101,6 +101,21 @@ export function makeView() {
     cx = snap ? x : cx + (x-cx)*ease;
     cz = snap ? z : cz + (z-cz)*ease;
     follow = g.active;
+    return live;
+  }
+
+  // Screen positions and pointer coordinates are both in CSS pixels.
+  // Use the same plane as the coloured balls, including its foreshortening.
+  function aimOrigin(g) {
+    if (follow !== g.active) return null;
+    const p = g.units[g.active];
+    return {x:X(p.x),y:Y(p.z,orbHeight)};
+  }
+
+  function field(g,dt) {
+    const live = track(g,dt);
+    const p = g.units[g.active];
+    const halfX = w/(2*scale), halfY = h/(2*scale);
     cam.position.set(cx,40*tilt,cz+40*rise);
     cam.lookAt(cx,0,cz);
     Object.assign(cam,{left:-halfX,right:halfX,top:halfY,bottom:-halfY});
@@ -188,7 +203,7 @@ export function makeView() {
     }
   }
   function orb(b) {
-    const x = X(b.x), y = Y(b.z,1.13), r = Math.max(5,.24*scale);
+    const x = X(b.x), y = Y(b.z,orbHeight), r = Math.max(5,.24*scale);
     const color = colors[b.team];
     disk(x,Y(b.z),r*.72,'#58362244');
     c.lineCap = 'round';
@@ -231,6 +246,14 @@ export function makeView() {
 
   return {
     info: () => ({gpu,draws:renderer.info.render.calls}),
+    aimOrigin,
+    pointerAngle(g,point) {
+      if (follow !== g.active) track(g,0);
+      const origin = aimOrigin(g);
+      const dx = point.x-origin.x, dy = point.y-origin.y;
+      if (dx*dx + dy*dy < 9) return g.units[g.active].aim;
+      return Math.atan2(dy/tilt,dx);
+    },
     reset() { events = []; follow = null; ring.visible = true; },
     effect(type,u,g) {
       if (['hit','out','pop'].includes(type))

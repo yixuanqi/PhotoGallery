@@ -38,7 +38,37 @@ function menu() {
     '<div aria-current="'+(i===selected)+'">'+item+'</div>').join('');
 }
 
+// Retain a click that starts and ends between two fixed simulation ticks.
+const canvas = $('#scene'), reticle = $('#aim');
+let pointer = null, click = null, firing = false;
+function clearPointer() {
+  pointer = click = null;
+  firing = false;
+  canvas.classList.remove('aiming');
+}
+function point(e) {
+  if (e.pointerType !== 'mouse' || screen !== 'play' || tab()) return;
+  pointer = {x:e.clientX,y:e.clientY};
+  reticle.style.transform = 'translate('+pointer.x+'px,'+pointer.y+'px)';
+  canvas.classList.add('aiming');
+  if (!(e.buttons & 1)) firing = false;
+}
+canvas.addEventListener('pointermove',point);
+canvas.addEventListener('pointerdown',e => {
+  if (e.button !== 0 || e.pointerType !== 'mouse' || screen !== 'play' || tab()) return;
+  e.preventDefault();
+  point(e);
+  click = pointer;
+  firing = true;
+});
+window.addEventListener('pointerup',e => {
+  if (e.pointerType === 'mouse' && !(e.buttons & 1)) firing = false;
+});
+canvas.addEventListener('pointerleave',clearPointer);
+canvas.addEventListener('pointercancel',clearPointer);
+
 function change(next) {
+  clearPointer();
   held.clear();
   burst = false;
   tapped = null;
@@ -56,7 +86,7 @@ function change(next) {
   if (modal.hidden) return;
   if (next === 'pause') {
     $('#modal h2').textContent = '比赛暂停';
-    $('#info').innerHTML = '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。<br><br>W / S 前进倒车　 A / D 转向<br>方向键八向连射　 F 朝车头射击<br>空格短冲　 Tab 战况　 M 声音';
+    $('#info').innerHTML = '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。<br><br>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　 Tab 战况　 M 声音';
   } else {
     const d = teamStats(game,'duck'), b = teamStats(game,'bear');
     $('#modal h2').textContent = game.winner === 'draw' ? '双方打平' : names[game.winner]+'获胜！';
@@ -153,7 +183,11 @@ window.addEventListener('keydown',e => {
     if (key==='Escape') change('pause');
     else {
       held.add(key);
-      if (key.startsWith('Arrow') || key==='KeyF') tapped = aimKeys();
+      if (key==='Tab') clearPointer();
+      if (key.startsWith('Arrow') || key==='KeyF') {
+        tapped = aimKeys();
+        if (!firing) clearPointer();
+      }
       if (['Space','ShiftLeft','ShiftRight'].includes(key)) burst = true;
     }
   } else {
@@ -200,6 +234,10 @@ function frame(now) {
     };
     while (rest + 1e-9 >= step) {
       rest -= step;
+      const target = click || pointer;
+      cmd.mouseAim = target ? view.pointerAngle(game,target) : undefined;
+      cmd.mouseFire = firing || !!click;
+      click = null;
       play(game,cmd);
       cmd.dash = burst = false;
       if (tapped) { tapped = null; Object.assign(cmd,aimKeys()); }
@@ -215,6 +253,7 @@ change('team');
 if (new URLSearchParams(location.search).has('inspect')) {
   window.bayState = () => ({
     screen,team,tab:tab(),muted,time:game?.time||0,active:game?.active,
+    aimOrigin:game && view.aimOrigin(game),
     units:game?.units.map(u=>({...u})) || [], shots:game?.shots||0,
     dashes:game?.dashes||0, winner:game?.winner||null, ...view.info(),
   });

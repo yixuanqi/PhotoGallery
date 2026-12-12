@@ -152,3 +152,25 @@ test('both last players can exit on one tick',()=>{
   play(g);
   assert.equal(g.winner,'draw');
 });
+
+test('hover aims freely, a held mouse fires along the aim and keyboard fire takes priority',()=>{
+  const g=start(),p=g.units[g.active];
+  for (const u of g.units) u.think=120;
+  const yaw = p.yaw;
+  play(g,{mouseAim:.37});
+  assert.equal(p.aim,.37);
+  assert.equal(g.shots,0);
+  play(g,{mouseAim:.37,mouseFire:true});
+  const ball=g.orbs.find(b=>b.owner===p.id);
+  assert.ok(Math.abs(Math.atan2(ball.dz,ball.dx)-.37)<1e-8);
+  ticks(g,28,{mouseAim:0,mouseFire:true,throttle:1});
+  assert.equal(p.aim,0);
+  assert.equal(g.shots,2);
+  play(g,{mouseAim:-1,fireZ:1});
+  assert.equal(p.aim,Math.PI/2);
+  play(g,{mouseAim:-1,forward:true});
+  assert.equal(p.aim,yaw);
+  ticks(g,40,{mouseAim:.7});
+  assert.equal(p.yaw,yaw);
+  assert.equal(g.shots,2);
+});

@@ -76,6 +76,14 @@ h1 b+b { color:var(--blue); transform:rotate(4deg) }
   color:var(--paper); background:#2f332be0; border-radius:2em;
   padding:.52em .9em; gap:.8em; position:fixed; font-size:.86em;
 }
+#fx,#play,#sound { pointer-events:none }
+#scene.aiming { cursor:none }
+#aim {
+  position:absolute; left:0; top:0; width:32px; height:32px; margin:-16px;
+  filter:drop-shadow(0 0 1px #4d2d1e) drop-shadow(0 1px 1px #4d2d1e);
+  display:none; z-index:1;
+}
+#scene.aiming ~ #play #aim { display:block }
 #sound { right:1.5%; top:2.5%; gap:.3em; font-size:.78em }
 #score {
   position:absolute; top:2.5%; left:50%; transform:translateX(-50%);
@@ -123,8 +131,8 @@ table { border-collapse:collapse; width:100%; margin:.7em auto; font-size:.95em 
 td,th { padding:.23em .35em; border-bottom:1px dashed #cfa47388 }
 tr.duck,tr.bear { color:var(--color) }
 tr.me { background:#ffe8a0 }
-@media (max-width:970px) {
-  #hints span:nth-child(4),#hints span:nth-child(5) { display:none }
+@media (max-width:1100px) {
+  #hints span:nth-child(4),#hints span:nth-child(5),#hints span:nth-child(6) { display:none }
 }
 @media (max-width:710px) {
   #hints { display:none }
