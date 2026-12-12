@@ -2,6 +2,22 @@
 
 2026-12-12 · Windows · Node 24.14.0 · playwright-core 1.62.1 · Chrome 158.0.8127.107，Headless 模式。WebGL 2 报告 ANGLE、Intel Arc 140V、Direct3D 11。测试服务只监听 127.0.0.1，使用 `/PhotoGallery/doudou-tank/`。使用独立测试资料，未部署或写入线上进度。
 
+## 花篱前有空隙却开不过去
+
+第一关清除草捆后沿 Z 约 −4.47 直行。[旧版 92e9853](../../evidence/doudou-tank/hedge/before/hedge.json) 总是在 X 约 −59.88 停下。碰撞圆以转身所需的半径判断直行，车身尚未接触花篱就被拦住。[旧版模型重放](../../evidence/doudou-tank/hedge/before/models.json)记录到 249 个卡停步，穿入量同时为零。现在用两个随车转动的矩形分别检查履带和近侧车背，花篱的位置和大小保持不变。
+
+| 复现操作 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 键盘 1366 × 768 | [卡在花篱左边](../../evidence/doudou-tank/hedge/before/alongside-1366.jpg) | [沿原路通过](../../evidence/doudou-tank/hedge/alongside-1366.jpg) |
+| 模拟触摸 390 × 844 | [卡停](../../evidence/doudou-tank/hedge/before/alongside-390.jpg) | [通过](../../evidence/doudou-tank/hedge/alongside-390.jpg) |
+| 模拟触摸 844 × 390 | [卡停](../../evidence/doudou-tank/hedge/before/alongside-844.jpg) | [通过](../../evidence/doudou-tank/hedge/alongside-844.jpg) |
+
+[三个视口](../../evidence/doudou-tank/hedge/hedge.json)经过花篱时车速均为 4.4，驶离后保存路段 2。[模型接触](../../evidence/doudou-tank/hedge/contacts.json)共 19 条路线、53,107 步，全部通过。新增路线含往返与贴边转向，卡停步数和最大穿入量均为零。
+
+另做两组边界抽查。第一组在[同一路段](../../evidence/doudou-tank/hedge/lanes.json)改变转弯后直行的时长，从 60 步到 110 步，触屏另留 49 步转向。每种输入中 Z 小于 −3.91 的 42 条路线，旧版通过 7 条，新版全部通过。其余 9 条仍有实体阻挡。第二组按 10° 间隔改变车头朝向和靠近花篱的方向，在两种花篱的碰撞边界上检查履带、齿块及车背共 177 个部件。[3,808 个姿态样本](../../evidence/doudou-tank/hedge/angles.json)均无穿入。这些抽查不涵盖任意角度或手机真机。
+
+[32 项 Node 测试](../../evidence/doudou-tank/hedge/unit.txt)、模型与交互检查均通过。首次四视口并发回归中，第二关截图耗时导致倒车指令发出前已获胜。将截图移到第二次过桥后，保留提前倒车、回桥心和再次通关的断言。重跑 `npm run browser`，[1366](../../evidence/doudou-tank/hedge/run-1366.json)、[1920](../../evidence/doudou-tank/hedge/run-1920.json)、[390](../../evidence/doudou-tank/hedge/run-390.json)、[844](../../evidence/doudou-tank/hedge/run-844.json) 四种宽度均通过三关。
+
 ## 退桥、重玩与花丛野餐（3022d62）
 
 基线 `dec7103`。本地 `npm run check` 通过。[28 项逻辑测试](../../evidence/doudou-tank/journey/unit.txt)和 [18 条场景路线](../../evidence/doudou-tank/journey/contacts.json)均通过。18 条路线共 50,595 个物理步，其中 5,880 步专查退桥和重新接近。不同路线的检查对象见[测试计划](TEST_PLAN.md)。

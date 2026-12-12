@@ -48,8 +48,8 @@ module.exports = async ({ drive, wait, read, photo, recover, whistle, refresh, s
   assert.ok(reset.ducks.every((d) => Math.abs(d.x) < 1.4));
   await parkOn(1);
   await wait(() => readGame().tilt < -0.92 && readGame().ducks[1].x > 2.5);
-  await photo('out');
-  // Release too early, return to the island and try again.
+  // Release immediately. On a busy GPU taking a screenshot here can let
+  // all three ducks finish before the reverse input reaches the browser.
   await drive('back', () => readGame().player.x < 0.85);
   await stop();
   await wait(() => readGame().ducks[2].x < 0);
@@ -57,6 +57,8 @@ module.exports = async ({ drive, wait, read, photo, recover, whistle, refresh, s
   await recover();
   assert.equal((await read()).player.x, 0);
   await parkOn(1);
+  await wait(() => readGame().tilt < -0.92 && readGame().ducks[1].x > 2.5);
+  await photo('out');
   await wait(() => readGame().mode === 'finished');
   assert.equal((await read()).save.unlocked, 3);
 };

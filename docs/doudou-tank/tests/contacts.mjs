@@ -6,6 +6,7 @@ import { makeCamera } from '../src/camera.js';
 import { dt } from '../src/physics.js';
 import { bridgeStart as createGame, step, whistle } from '../src/simulation.js';
 import { approachBridge } from './trail-drive.mjs';
+import { hedgePass } from './hedge-route.mjs';
 import { gateArt } from '../src/gate-art.js';
 import { mat } from '../src/kit.js';
 import { retreatRun, retreats } from './retreat.mjs';
@@ -269,7 +270,8 @@ function run([id, level, keys]) {
   for (const k in r.pairs) r.pairs[k] = round(r.pairs[k]);
   return r;
 }
-function trailRun(level, scenic = false) {
+function trailRun(level, scenic = false, route = approachBridge) {
+  const hedge = route === hedgePass;
   const tank = createTank(),
     root = new THREE.Group();
   const parts = [box(tank.root.getObjectByName('duck-deck'))];
@@ -279,7 +281,7 @@ function trailRun(level, scenic = false) {
   }
   let animate, gates;
   const r = {
-    id: (scenic ? 'detour-' : 'trail-') + level,
+    id: (hedge ? 'hedge-pass-' : scenic ? 'detour-' : 'trail-') + level,
     level,
     ticks: 0,
     depth: 0,
@@ -289,7 +291,7 @@ function trailRun(level, scenic = false) {
   // Include individual rendered leaves, ribbons and mill blades. Ignore the
   // flat painted arrows, gate slots and ground markings beneath the vehicle.
   const cache = new Map();
-  approachBridge(
+  const result = route(
     level,
     (g) => {
       if (!animate) {
@@ -348,8 +350,13 @@ function trailRun(level, scenic = false) {
     },
     scenic
   );
+  if (hedge) {
+    r.pass = result;
+    if (!result.passed) r.coverageError = 'The flower hedge blocked a clear lane';
+  }
   requireProbe(
-    gates.every((_, i) => r.observed[i] > 0),
+    // The opening bubble has already removed the hay before this approach.
+    hedge ? r.observed[1] > 0 : gates.every((_, i) => r.observed[i] > 0),
     'road gate missed in ' + level
   );
   r.depth = round(r.depth);
@@ -380,6 +387,7 @@ export function audit() {
   const runs = [
     ...plans.map(run),
     ...retreats.map(retreatRun),
+    trailRun(1, false, hedgePass),
     ...[1, 2, 3].flatMap((level) => [trailRun(level), trailRun(level, true)]),
   ];
   return {

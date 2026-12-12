@@ -1,0 +1,26 @@
+[
+  {
+    "index": 1,
+    "road": [
+      -2.2,
+      0.85
+    ],
+    "parts": 177,
+    "foliage": 175,
+    "count": 1216,
+    "touched": 0,
+    "maxDepth": 0
+  },
+  {
+    "index": 3,
+    "road": [
+      -7.35,
+      -4.85
+    ],
+    "parts": 177,
+    "foliage": 140,
+    "count": 2592,
+    "touched": 0,
+    "maxDepth": 0
+  }
+]

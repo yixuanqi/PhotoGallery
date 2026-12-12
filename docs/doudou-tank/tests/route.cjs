@@ -8,8 +8,7 @@ module.exports = async function route({ read, wait, drive, stop, bubble, whistle
   assert.equal(player.x, level.origin);
   const goTo = (x) => drive('forward', (goal) => readGame().player.x >= goal, x);
   async function changeLane(far) {
-    // Clear the hedge even if a screenshot has allowed the car to stop.
-    // Its edges at -2.2 / -4.85 plus the 2.98 radius need -5.18 / -1.87.
+    // Centre the car in the marked lane even if a screenshot let it stop.
     if (far) await drive('far', () => readGame().player.z <= -5.34);
     else await drive('near', () => readGame().player.z >= -1.77);
     await stop();

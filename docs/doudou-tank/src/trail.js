@@ -13,16 +13,38 @@ export function bounds(gate) {
   return gate.targets[0] ? [-7.35, -4.85] : [-2.2, 0.85];
 }
 
-// The rounded footprint covers corners during a full pivot. The same obstacle
-// still occupies the grass after a detour and can be approached from either side.
-export function obstructed(g, x, z) {
+// A hedge can be passed closely on either side. Test the tracks and the
+// overhanging duck deck separately, on both world axes and both vehicle axes.
+function touchesHedge(gate, x, z, yaw) {
+  const [low, high] = bounds(gate);
+  const halfX = 0.83, halfZ = (high - low) / 2;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const cos = Math.abs(c), sin = Math.abs(s);
+  function overlaps(halfLength, halfWidth, side) {
+    const dx = x - gate.x + side * s;
+    const dz = z - (low + high) / 2 + side * c;
+    return (
+      Math.abs(dx) < halfX + halfLength * cos + halfWidth * sin &&
+      Math.abs(dz) < halfZ + halfLength * sin + halfWidth * cos &&
+      Math.abs(dx * c - dz * s) < halfLength + halfX * cos + halfZ * sin &&
+      Math.abs(dx * s + dz * c) < halfWidth + halfX * sin + halfZ * cos
+    );
+  }
+  // Half sizes include the moving cleats, deck bevel and slight body roll.
+  return overlaps(2.52, 1.4, 0) || overlaps(2.36, 0.48, 1.22);
+}
+
+export function obstructed(g, x, z, yaw = g.player.yaw) {
   for (const [i, gate] of g.level.gates.entries()) {
     const gap = Math.abs(x - gate.x);
     if (gap > stopDistance || g.gates[i].open >= 1) continue;
-    const hedge = gate.kind === 'hedge';
+    if (gate.kind === 'hedge') {
+      if (touchesHedge(gate, x, z, yaw)) return true;
+      continue;
+    }
     const [left, right] = bounds(gate);
     const dz = Math.max(0, left - z, z - right);
-    const dx = Math.max(0, gap - (gate.kind === 'mill' ? 1.46 : hedge ? 0.95 : 0.96));
+    const dx = Math.max(0, gap - (gate.kind === 'mill' ? 1.46 : 0.96));
     if (dx * dx + dz * dz < 2.98 ** 2) return true;
   }
   return false;

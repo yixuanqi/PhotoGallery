@@ -97,7 +97,24 @@ export function steer(g, x, z, dt, relative) {
       if (Math.abs(target - parallel) < 0.32) target = parallel;
     }
   }
-  const turn = clamp(angle(target - before), -rate * dt, rate * dt);
+  let turn = clamp(angle(target - before), -rate * dt, rate * dt);
+  // A corner can hit the flowers during a pivot even with zero travel.
+  // If the stick cannot turn, still accept motion along the current tracks
+  // so pulling away from a hedge can back out of an angled stop.
+  if (turn && !g.onBridge && obstructed(g, p.x, p.z, before + turn)) {
+    turn = 0;
+    p.straightening = null;
+    const c = Math.cos(before), s = Math.sin(before);
+    const pivot = !throttle && (x !== 0 || z !== 0);
+    if (!relative) throttle = clamp(x * c - z * s, -1, 1);
+    // When the nose or tail is flush against the hedge, a pivot needs a
+    // little room. Ease away along the tracks only while actively turning.
+    if (pivot) {
+      const blocked = (distance) => obstructed(g, p.x + c * distance, p.z - s * distance);
+      if (blocked(0.1)) throttle = -0.35;
+      else if (blocked(-0.1)) throttle = 0.35;
+    }
+  }
   p.yaw = angle(before + turn);
   if (Math.abs(p.yaw) < 1e-10) p.yaw = 0;
   p.turnRate = turn / dt;

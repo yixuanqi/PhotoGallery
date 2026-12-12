@@ -1,0 +1,45 @@
+✔ thin boards distinguish touching, penetration and hover (3.5566ms)
+✔ overlapping world bounds need not imply a collision on a tilted board (1.8221ms)
+✔ a foreground plank can hide a wheel without hitting it (1.4108ms)
+✔ moving one instanced plank into a tread is detected after parent transforms (1.3126ms)
+✔ neither the unloaded deck, a whistle nor driving straight through solves it (23.5518ms)
+✔ lever changes sign, refuge stays safe and both stops give a complete crossing (14.9413ms)
+✔ the reported line beside the flowers is clear in both directions (31.3138ms)
+✔ all six hedges allow close passes and stop the tracks and overhanging deck (2.3441ms)
+✔ keys: stop at foliage, turn away and drive on (9.4283ms)
+✔ stick: stop at foliage, turn away and drive on (6.6948ms)
+✔ reverse and early exits cannot split, overlap or strand the queue (699.3229ms)
+✔ ditch approach stays on grass and entering the narrow lift stops steering (0.5945ms)
+✔ blocked storage and malformed progress gracefully fall back (0.7105ms)
+✔ the garden board rises on release, then settles under either track (20.1644ms)
+✔ a low ditch is reachable from the side and the deck supports all three (53.9008ms)
+✔ a daisy leads the three ducks to the rug once per visit without opening the hay (35.19ms)
+✔ the driver can recall the flock, leave or reset midway through the picnic (20.0789ms)
+✔ direct and scenic paths rejoin at the duck gate and the same garden bridge (58.6516ms)
+{ level: 1, returns: 491, split: 78 }
+{ level: 2, returns: 546, split: 366 }
+✔ retreat 1: keep the party on its own side, rejoin and finish (49.3307ms)
+✔ retreat 2: keep the party on its own side, rejoin and finish (26.9831ms)
+✔ island checkpoint survives a trip back through the orchard (9.7864ms)
+✔ two banks: the hint counts the island and the far bank separately (14.4105ms)
+✔ 1,092 retreats: every duck stays supported, even when some have crossed (1168.0244ms)
+✔ chapter selection, retry and win cannot replace a saved detour (2.072ms)
+✔ legacy checkpoints are protected and completed journeys can start a saved chapter (0.385ms)
+✔ denied storage keeps an independent in-page journey while replaying (0.3301ms)
+Chapter 1 approach 24.55 win 32.15
+Chapter 2 approach 34.47 win 47.51
+Chapter 3 approach 43.60 win 57.32
+✔ W and S follow the nose, A and D pivot through a full circle or carve a curve (14.9ms)
+✔ all marked detours retain skipped obstacles, including after a restore (106.5839ms)
+✔ a thumbstick right-angle turn pivots before moving, reverse moves along the tracks (3.3345ms)
+✔ neither throttle, whistle nor an off-axis bubble bypasses the first obstacle (16.0535ms)
+✔ both treads drive end to end with working safe points, no lateral motion and a complete ferry trip (76.1791ms)
+✔ steering changes never slide along a barrier even under mixed analogue inputs (149.6876ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1515.6521
