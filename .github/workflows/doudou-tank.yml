@@ -26,8 +26,8 @@ jobs:
       run:
         working-directory: docs/doudou-tank
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
       - name: Install locked test dependency
@@ -48,7 +48,7 @@ jobs:
           node tests/touch.cjs
       - name: Keep measurements and screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: doudou-tank-${{ github.run_attempt }}
           path: docs/doudou-tank/test-results/
