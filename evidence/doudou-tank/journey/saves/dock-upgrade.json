@@ -1,0 +1,39 @@
+{
+  "from": "dec7103",
+  "to": "3022d62",
+  "prior": {
+    "save": {
+      "level": 3,
+      "unlocked": 3,
+      "checkpoint": 1,
+      "progress": 8,
+      "skipped": [],
+      "finished": false
+    },
+    "old": true
+  },
+  "after": {
+    "save": {
+      "level": 3,
+      "unlocked": 3,
+      "checkpoint": 1,
+      "progress": 8,
+      "skipped": [],
+      "finished": false
+    },
+    "replay": false,
+    "check": true
+  },
+  "continued": {
+    "save": {
+      "level": 3,
+      "unlocked": 3,
+      "checkpoint": 1,
+      "progress": 8,
+      "skipped": [],
+      "finished": false
+    },
+    "skipped": [],
+    "docked": true
+  }
+}

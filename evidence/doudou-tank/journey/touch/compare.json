@@ -1,0 +1,78 @@
+{
+  "browser": "158.0.8127.107",
+  "scenario": "Only src/input.js varies. Hold W and drag for 24 physics ticks, cancel touch, keep W for 120 ticks.",
+  "variants": [
+    {
+      "input": "dec7103",
+      "rotation": {
+        "captured": true,
+        "axis": [
+          0,
+          0,
+          false
+        ],
+        "speed": 0,
+        "x": -84,
+        "mode": "playing"
+      },
+      "pressed": {
+        "captured": true,
+        "axis": [
+          1,
+          0,
+          true
+        ],
+        "speed": 1.9999999999999991,
+        "x": -83.79166666666666,
+        "mode": "playing"
+      },
+      "cancelled": {
+        "captured": false,
+        "axis": [
+          0,
+          0,
+          false
+        ],
+        "speed": 0,
+        "x": -83.69458333333331,
+        "mode": "playing"
+      }
+    },
+    {
+      "input": "current",
+      "rotation": {
+        "captured": false,
+        "axis": [
+          0,
+          0,
+          false
+        ],
+        "speed": 0,
+        "x": -84,
+        "mode": "playing"
+      },
+      "pressed": {
+        "captured": true,
+        "axis": [
+          1,
+          0,
+          true
+        ],
+        "speed": 1.9999999999999991,
+        "x": -83.79166666666666,
+        "mode": "playing"
+      },
+      "cancelled": {
+        "captured": false,
+        "axis": [
+          1,
+          0,
+          true
+        ],
+        "speed": 4.4,
+        "x": -79.70638888888934,
+        "mode": "playing"
+      }
+    }
+  ]
+}

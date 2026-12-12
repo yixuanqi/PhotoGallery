@@ -2,8 +2,8 @@
 
 一辆玩具车、三只小黄鸭、三段过河的路。朝木牌指的方向走，听见身后安静下来，就回头看看小鸭停在哪里。
 
-- 项目 ID 为 `doudou-tank`，类型为交互式网页游戏。此分支处于本地测试阶段。
-- [仓库](https://github.com/yixuanqi/PhotoGallery) 内的入口为 `docs/doudou-tank/index.html`。保留[原 Pages 地址](https://yixuanqi.github.io/PhotoGallery/doudou-tank/)，本地分支不会改变线上内容。
+- 项目 ID 为 `doudou-tank`，类型为交互式网页游戏。开发分支 `codex/doudou-storybook` 处于测试阶段。
+- [仓库](https://github.com/yixuanqi/PhotoGallery) 内的入口为 `docs/doudou-tank/index.html`。开发分支与[线上 Pages](https://yixuanqi.github.io/PhotoGallery/doudou-tank/) 分开，试玩本版请按下方步骤运行。
 - [旧版实验室](lab.html) 保留原来的相机、调参、巡航和辅助线，仍依赖原 CDN。已知问题见 [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md)。
 - 游戏使用原生 ES 模块、WebGL、Three.js r128、Web Audio 和 localStorage。运行资源随游戏提供，三维模型与贴图在本地生成。无需打包。
 
@@ -31,9 +31,13 @@ npm start
 
 每过一个路障并驶出安全距离都会保存。回头探索会保留最远安全点，绕开的草捆和风车门也仍在原地。暂停可重试本关或回封面。通过前一关后，封面会出现已解锁章节。继续从最近一次安全节点开始。进度仅保存在当前浏览器、设备和站点来源内，禁用存储时只在本次页面内有效。
 
+**选关重玩**　主旅程还没结束时，从封面选关会临时重玩。重玩里能回安全点和重试。回到封面点“继续旅程”，或重玩过关后点继续，就能接回原来的进度。跑完全程后再选关，则从所选章节重新存档。
+
+**可以试试**　绕到第一处草捆后面，沿小白花慢慢开，看看小鸭会在哪里停下来。桥上没等齐也可以倒回草地，已到桥心或对岸的小鸭会留下来等你。触屏驾驶时可以用另一根手指吹泡泡或吹哨。
+
 ## 开发与验收
 
-场景自检运行 `npm run check`，依次执行逻辑与检测器测试、三维接触和视线检查、驾驶与绕行、音频检查、四种视口的 Chrome 通关回归。单独复测桥边穿模可用 `npm run contacts`。输出保存在 `test-results/`。验收步骤见 [Agent 自检](AGENTS.md)。
+场景自检运行 `npm run check`，覆盖逻辑、支撑面与视线、驾驶与绕行、滚动声、重玩存档、野餐、双指触控和四种视口的 Chrome 通关。单独复测桥边穿模可用 `npm run contacts`。候选版执行 `npm run candidate`，额外复测平台回退、三种动画节奏及连续运行。输出保存在 `test-results/`。见 [Agent 自检](AGENTS.md) 和[真人与真机试玩表](PLAYTEST.md)。
 
 - [玩法](GAME_DESIGN.md) · [关卡与解法](LEVEL_DESIGN.md) · [美术方向](ART_DIRECTION.md)
 - [架构](ARCHITECTURE.md) · [开发与旧版审查](DEVELOPMENT_PLAN.md)

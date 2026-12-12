@@ -1,0 +1,41 @@
+✔ thin boards distinguish touching, penetration and hover (2.0437ms)
+✔ overlapping world bounds need not imply a collision on a tilted board (0.4092ms)
+✔ a foreground plank can hide a wheel without hitting it (0.5055ms)
+✔ moving one instanced plank into a tread is detected after parent transforms (0.532ms)
+✔ neither the unloaded deck, a whistle nor driving straight through solves it (34.3374ms)
+✔ lever changes sign, refuge stays safe and both stops give a complete crossing (19.6015ms)
+✔ reverse and early exits cannot split, overlap or strand the queue (704.7262ms)
+✔ ditch approach stays on grass and entering the narrow lift stops steering (0.5881ms)
+✔ blocked storage and malformed progress gracefully fall back (0.6387ms)
+✔ the garden board rises on release, then settles under either track (38.718ms)
+✔ a low ditch is reachable from the side and the deck supports all three (24.432ms)
+✔ a daisy leads the three ducks to the rug once per visit without opening the hay (35.4673ms)
+✔ the driver can recall the flock, leave or reset midway through the picnic (17.7857ms)
+✔ direct and scenic paths rejoin at the duck gate and the same garden bridge (48.4301ms)
+{ level: 1, returns: 491, split: 78 }
+{ level: 2, returns: 546, split: 366 }
+✔ retreat 1: keep the party on its own side, rejoin and finish (37.4792ms)
+✔ retreat 2: keep the party on its own side, rejoin and finish (25.8478ms)
+✔ island checkpoint survives a trip back through the orchard (11.4254ms)
+✔ two banks: the hint counts the island and the far bank separately (13.5298ms)
+✔ 1,092 retreats: every duck stays supported, even when some have crossed (1163.2281ms)
+✔ chapter selection, retry and win cannot replace a saved detour (9.1817ms)
+✔ legacy checkpoints are protected and completed journeys can start a saved chapter (1.2013ms)
+✔ denied storage keeps an independent in-page journey while replaying (0.6706ms)
+Chapter 1 approach 24.55 win 32.15
+Chapter 2 approach 34.47 win 47.51
+Chapter 3 approach 43.60 win 57.32
+✔ W and S follow the nose, A and D pivot through a full circle or carve a curve (19.0809ms)
+✔ all marked detours retain skipped obstacles, including after a restore (114.8187ms)
+✔ a thumbstick right-angle turn pivots before moving, reverse moves along the tracks (2.334ms)
+✔ neither throttle, whistle nor an off-axis bubble bypasses the first obstacle (17.7282ms)
+✔ both treads drive end to end with working safe points, no lateral motion and a complete ferry trip (82.67ms)
+✔ steering changes never slide along a barrier even under mixed analogue inputs (156.269ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1508.2726

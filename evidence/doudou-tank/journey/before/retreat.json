@@ -1,0 +1,45 @@
+[
+  {
+    "id": "retreat-1",
+    "level": 1,
+    "ticks": 3328,
+    "failedTicks": 1706,
+    "duckSamples": 9984,
+    "boardSamples": 1852,
+    "splitTicks": 0,
+    "maxBodyGap": 1.192948029511515,
+    "maxFootGap": 1.1951828864897447,
+    "firstFailure": {
+      "tick": 920,
+      "duck": 1,
+      "x": -2.070666666666649,
+      "y": 0.3025903537430374,
+      "z": 2.2000893266149393,
+      "stage": 1,
+      "support": 0.28143501831533585,
+      "foot": 0.01320734796509615
+    },
+    "coverageError": "No separated group observed"
+  },
+  {
+    "id": "retreat-2",
+    "level": 2,
+    "ticks": 2552,
+    "failedTicks": 579,
+    "duckSamples": 7656,
+    "boardSamples": 459,
+    "splitTicks": 637,
+    "maxBodyGap": 1.051106780057046,
+    "maxFootGap": 1.053399400733328,
+    "firstFailure": {
+      "tick": 500,
+      "duck": 1,
+      "x": -6.51266666666683,
+      "y": 1.051106780057046,
+      "z": 1.9214364952888299,
+      "stage": 1,
+      "support": 0,
+      "foot": 1.0527423779188751
+    }
+  }
+]

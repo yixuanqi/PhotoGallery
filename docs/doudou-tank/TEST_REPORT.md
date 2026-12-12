@@ -1,8 +1,30 @@
 # 本地验收记录
 
-2026-12-12 · Windows · Node 24.14.0 · playwright-core 1.62.1 · Chrome 158.0.8127.107，Headless 模式。WebGL 2 报告 ANGLE、Intel Arc 140V、Direct3D 11。测试服务只监听 127.0.0.1，使用 `/PhotoGallery/doudou-tank/`。没有部署、推送或写入线上进度。
+2026-12-12 · Windows · Node 24.14.0 · playwright-core 1.62.1 · Chrome 158.0.8127.107，Headless 模式。WebGL 2 报告 ANGLE、Intel Arc 140V、Direct3D 11。测试服务只监听 127.0.0.1，使用 `/PhotoGallery/doudou-tank/`。使用独立测试资料，未部署或写入线上进度。
 
-## 自由驾驶、折返与滚动声
+## 退桥、重玩与花丛野餐（3022d62）
+
+基线 `dec7103`。本地 `npm run check` 通过。[28 项逻辑测试](../../evidence/doudou-tank/journey/unit.txt)和 [18 条场景路线](../../evidence/doudou-tank/journey/contacts.json)均通过。18 条路线共 50,595 个物理步，其中 5,880 步专查退桥和重新接近。不同路线的检查对象见[测试计划](TEST_PLAN.md)。
+
+| 复现 | 旧逻辑 | 新版 |
+| --- | --- | --- |
+| 一关退桥后重新接近 | [退回草地](../../evidence/doudou-tank/journey/before/retreat-1.jpg)后仍标记到岸，重入后[独自过桥](../../evidence/doudou-tank/journey/before/reentry-11.jpg)。1,706 步失败 | [一只在对岸等](../../evidence/doudou-tank/journey/retreat-1-390.jpg)，另两只回队。[重入时](../../evidence/doudou-tank/journey/reentry-1.jpg)未压低木板就不能通过。0 步失败 |
+| 二关退桥后重新接近 | [两只悬在草地上](../../evidence/doudou-tank/journey/before/retreat-2.jpg)，579 步失败 | [两只在桥心等候](../../evidence/doudou-tank/journey/retreat-2-844.jpg)，第三只跟车。0 步失败 |
+| 沟底暂停后选第一关 | [选关即改写进度](../../evidence/doudou-tank/journey/before/replay.json) | [重试、刷新、同关重玩、完成重玩](../../evidence/doudou-tank/journey/saves/replay.json)都保留关卡 3、路段 8、安全点 1。[暂停页](../../evidence/doudou-tank/journey/saves/replay.jpg)说明如何继续 |
+
+**退桥检测**　[旧逻辑对照](../../evidence/doudou-tank/journey/before/retreat.json)沿用新版检测器与脚部标记，加载旧的跟随、驾驶和镜头模块。同一操作下共采集 17,640 个鸭子位置，异常物理步从 2,285 降至 0。新版非跳跃时最低脚点最大绝对误差 0.02222。另扫 1,092 组操作，第一关 55 组已通关、491 组退回，其中 78 组分队。第二关 546 组退回，其中 366 组分队。已检查[回弹](../../evidence/doudou-tank/journey/exit-424.jpg)、[驶离](../../evidence/doudou-tank/journey/exit-460.jpg)和两关横竖屏画面。远离桥时相机会收回到车附近。
+
+**旧档升级**　在同一浏览器资料、同一回环地址先加载旧版，用按键玩到安全点。保持本地存储不变，移除旧资源替换，刷新加载新版。[第一关绕路](../../evidence/doudou-tank/journey/saves/upgrade-explore.json)保留未打开的草捆，折返清障后再读档也正确。[第三关沟底](../../evidence/doudou-tank/journey/saves/dock-upgrade.json)升级后保持驻车，[重玩完成](../../evidence/doudou-tank/journey/saves/upgrade-replay.json)仍可回沟底。使用旧版的真实写入路径，全程没有直接设置通关或传送。
+
+**野餐与触控**　[绕行前](../../evidence/doudou-tank/journey/before/picnic-1366.jpg)与[同位置新版](../../evidence/doudou-tank/journey/picnic/picnic-1366.jpg)对照。[三种尺寸的键盘重放](../../evidence/doudou-tank/journey/picnic/picnic.json)覆盖探头、集合、回应和折返。检查[竖屏](../../evidence/doudou-tank/journey/picnic/picnic-390.jpg)及[横屏](../../evidence/doudou-tank/journey/picnic/picnic-844.jpg)队尾与按钮。[双指重放](../../evidence/doudou-tank/journey/touch/touch.json)另用 Chrome 触摸事件核验斜向驾驶、同时吹泡泡或呼唤、转屏、后台暂停及再次读档。[混合输入对照](../../evidence/doudou-tank/journey/touch/compare.json)确认旋转释放捕获，取消触摸时仍保留按住的 W。
+
+**整关与平台**　[1366×768](../../evidence/doudou-tank/journey/run-1366.json)和 [1920×1080](../../evidence/doudou-tank/journey/run-1920.json)用键盘，[390×844](../../evidence/doudou-tank/journey/run-390.json)和 [844×390](../../evidence/doudou-tank/journey/run-844.json)用触摸模拟。各自连续通过三关，每组 16 次取景，页面、资源和控制台错误均为 0。并行回归曾在花篱旁撞停，修正测试路线的换道目标后用两个窗口并行复测，游戏的碰撞和转向参数未放宽。接触与重玩脚本用修正后的路线再次通过。[平台回退](../../evidence/doudou-tank/journey/platform.json)、四视口冒烟和门户检查均通过。[连续运行](../../evidence/doudou-tank/journey/soak.json)24 轮共 120.96 秒，采样时几何体维持 120 个、纹理 14 张。
+
+**节奏与入口**　[30、60、120 Hz 动画时钟](../../evidence/doudou-tank/journey/cadence.json)下，三关的终点、进度、解锁和安全点一致。60 Hz 时熟练路线分别在 32.8、46.6、58.0 模拟秒完成。目录校验通过 25 条记录。星海相机检查覆盖 6 种入口、1,200 次聚焦复位和 8 个异常状态。Windows 下调整测试服务的 Python 启动命令和截图路径后，星海浏览器检查通过 24 个星球和 12 条日志。
+
+**未验证**　见[真实设备与试玩清单](PLAYTEST.md)。触屏模拟和受控时间重放不能说明真机热负载、外放听感或新手能否发现花径。
+
+## 自由驾驶、折返与滚动声（dec7103 存档）
 
 在分支 2e4ddb3 上迭代。本轮 `npm run check` 通过，包含 17 项 Node 测试、模型接触、键位、绕行、行驶声音与四视口整关测试。
 

@@ -1,0 +1,21 @@
+{
+  "browser": "158.0.8127.107",
+  "audio": [
+    {
+      "peak": 0.2920229732990265,
+      "duration": 0.66,
+      "state": "running"
+    },
+    {
+      "peak": 0.1610615998506546,
+      "duration": 1.02,
+      "state": "running"
+    }
+  ],
+  "rotation": "390x844 to 844x390 and back",
+  "deviceScaleFactor": 2,
+  "corruptSave": "new game",
+  "storageDenied": "memory only",
+  "noWebGL": "绘本未能打开，请检查浏览器是否支持 WebGL，并重新加载。",
+  "errors": []
+}
