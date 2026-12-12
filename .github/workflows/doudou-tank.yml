@@ -1,0 +1,51 @@
+name: Doudou storybook regression
+on:
+  push:
+    paths:
+      - "docs/doudou-tank/**"
+      - "!docs/doudou-tank/**/*.md"
+      - ".github/workflows/doudou-tank.yml"
+  pull_request:
+    paths:
+      - "docs/doudou-tank/**"
+      - "!docs/doudou-tank/**/*.md"
+      - ".github/workflows/doudou-tank.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: doudou-tank-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Journey, bridge contact and controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: docs/doudou-tank
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install locked test dependency
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check physics, chapters and saved journeys
+        run: npm test
+      - name: Replay both retreats and inspect transformed models
+        run: npm run contacts
+      - name: Check chapter replay, picnic routes and two-finger controls
+        run: |
+          node tests/replay.cjs
+          node tests/picnic.cjs
+          node tests/touch.cjs
+      - name: Keep measurements and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: doudou-tank-${{ github.run_attempt }}
+          path: docs/doudou-tank/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
