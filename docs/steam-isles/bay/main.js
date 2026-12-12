@@ -1,13 +1,14 @@
-import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.10.0';
-import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.10.0';
-import { nextView } from './brawl.js?v=0.10.0';
-import { arenas, fields, islands, models, modes, cycle, factions, sides } from './expedition.js?v=0.10.0';
-import { exitLane } from './ferry.js?v=0.10.0';
-import { bestRun, saveRun } from './survival.js?v=0.10.0';
-import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.10.0';
-import { traits } from './traits.js?v=0.10.0';
-import { makeView } from './view.js?v=0.10.0';
-import { createAudio } from '../src/audio.js?v=0.10.0';
+import { match, step, play, ready, teamStats, driveSpeed } from './match.js?v=0.11.0';
+import { surface, convergenceStart, beaconOpens, landfall, captureSeconds, deadline } from './tides.js?v=0.11.0';
+import { nextView } from './brawl.js?v=0.11.0';
+import { arenas, fields, islands, models, modes, cycle, factions, sides } from './expedition.js?v=0.11.0';
+import { exitLane } from './ferry.js?v=0.11.0';
+import { bestRun, saveRun } from './survival.js?v=0.11.0';
+import { echoLimit, echoMinimum, cooldown, jointAttack } from './tactics.js?v=0.11.0';
+import { traits } from './traits.js?v=0.11.0';
+import { makeView } from './view.js?v=0.11.0';
+import { createAudio } from '../src/audio.js?v=0.11.0';
+import { makeFestival } from './festival.js?v=0.11.0';
 
 const $ = s => document.querySelector(s);
 const names = Object.fromEntries(sides.map(side=>[side,factions[side].name]));
@@ -39,6 +40,12 @@ catch (err) {
 }
 const menus = { pause:['继续比赛','重新开始','重新选队'], result:['再来一局','重新选队'] };
 const modal = $('#modal');
+const newSeed=()=>inspect && params.has('seed') ? Number(params.get('seed'))>>>0 : Math.floor(Math.random()*4294967296);
+const festival=makeFestival({seed:newSeed,launch:start,leave:()=>change('team'),switchSound:()=>audio.play('switch')});
+function invitation(page) {
+  change('festival');
+  festival.open(page,{team,mapId,model,rule});
+}
 for (const button of document.querySelectorAll('.badge')) {
   const ability=document.createElement('small');
   ability.textContent=traits[button.dataset.pick].name;
@@ -74,10 +81,29 @@ function showTable() {
   $('footer').textContent = '比赛继续中　松开 Tab 返回';
 }
 
-function menu() {
-  $('nav').innerHTML = menus[screen].map((item,i) =>
-    '<div aria-current="'+(i===selected)+'">'+item+'</div>').join('');
+function options() {
+  if (game?.cupRound==null) return menus[screen];
+  if (screen==='pause') return ['继续比赛','重开本局','保留赛程并返回'];
+  return [game.cupRound===2?'查看总榜与纪念章':'下局选车与积分榜','返回选队'];
 }
+function menu() {
+  $('nav').innerHTML = options().map((item,i) =>
+    '<div data-menu="'+i+'" aria-current="'+(i===selected)+'">'+item+'</div>').join('');
+}
+function confirmMenu(i) {
+  if (screen==='pause') {
+    if (i===0) return change('play');
+    if (i===1) return start(game.cupRound==null ? null : game.series,game.cupRound);
+  } else if (screen==='result' && i===0) {
+    if (game.cupRound!=null) return invitation(game.cupRound===2?'podium':'lobby');
+    return start();
+  }
+  change('team');
+}
+$('nav').addEventListener('click',event=>{
+  const button=event.target.closest('[data-menu]');
+  if (button && menus[screen]) confirmMenu(Number(button.dataset.menu));
+});
 
 // Retain a click that starts and ends between two fixed simulation ticks.
 const reticle = $('#aim');
@@ -121,6 +147,7 @@ window.addEventListener('pointercancel',clearPointer,true);
 
 function change(next) {
   clearPointer();
+  festival.hide();
   held.clear();
   burst = false;
   cast = false;
@@ -130,18 +157,21 @@ function change(next) {
   selected = 0;
   screen = next;
   document.body.dataset.screen = next;
+  if (next==='team' || next==='festival') {
+    delete document.body.dataset.cup;
+    game=null;
+    view.reset();
+  }
   $('#victor').replaceChildren();
   modal.hidden = !menus[next];
   if (next !== 'play') audio.update(0,false);
   if (next === 'team') {
-    game = null;
-    view.reset();
     choose(team);
   }
   if (modal.hidden) return;
   const castle = mode==='castle';
   if (next === 'pause') {
-    $('#modal h2').textContent = '比赛暂停';
+    $('#modal h2').textContent = game.cupRound!=null ? '邀请赛 · 第 '+(game.cupRound+1)+' 局暂停' : '比赛暂停';
     const chase=game.beacon?.chase;
     const rules = mode==='brawl' ?
       skillHint(team)+'<hr>'+(game.ferry ?
@@ -184,6 +214,14 @@ function change(next) {
     $('#info').innerHTML = reason[game.reason]+'　·　用时 '+Math.ceil(game.time-ready)+' 秒'+
       '<table><tr><th>阵营</th><th>状态</th><th>灯塔总计</th>'+(chase?'<th>其中追光</th>':'')+'<th>击退</th></tr>'+rows.join('')+'</table>'+
       '你的队伍 · '+names[team]+'　'+factions[team].fort;
+    if (game.cupRound!=null) {
+      const {rows,total,rank}=festival.settle(game);
+      const cols=rows.map(row=>'<tr class="'+row.team+(row.team===team?' me':'')+'"><td>'+row.rank+'</td><td>'+
+        names[row.team]+'</td><td>'+credit(row.score)+' 秒</td><td>+'+row.points+'</td></tr>');
+      $('#info').innerHTML='邀请赛 · 第 '+(game.cupRound+1)+' 局　'+reason[game.reason]+
+        '<table><tr><th>名次</th><th>阵营</th><th>灯塔总计</th><th>本局积分</th></tr>'+cols.join('')+'</table>'+
+        names[team]+' · 累计 '+total+' 分　总排名第 '+rank+' 名'+(festival.saved?'':'<br>进度仅保留在当前页面');
+    }
   } else if (game.wave) {
     const p = game.units[game.active], record = saveRun(game);
     const improved = record && (record.cleared>best.cleared || record.kills>best.kills);
@@ -243,6 +281,7 @@ function choose(side) {
 
 function pick(action,direction=1) {
   if (action==='start') return start();
+  if (action==='cup' || action==='album') return invitation(action==='cup'?'lobby':'album');
   const old = mode;
   if (action==='mode') mode=cycle(modes,mode,direction);
   if (Object.hasOwn(modes,action)) mode=action;
@@ -270,13 +309,29 @@ const alerts = {
   beacon:'灯塔开放 · 累计独占 '+captureSeconds+' 秒获胜',finale:'城堡撤离 · 停止复活',
 };
 
-function start() {
-  const seed = inspect && params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random()*4294967296);
-  game = match(team,seed,mode,mapId,model,rule,practice);
+function start(series=null,index) {
+  const round=series?.rounds[index];
+  if (round) {
+    mode='brawl';
+    bigMap=round.mapId;
+    model=round.model;
+    rule=series.rule;
+    choose(series.team);
+    $('#modal small').textContent='三局邀请赛 · '+islands[mapId].name+' · '+models[model].name;
+  }
+  game = match(team,round?.seed??newSeed(),mode,mapId,model,rule,practice && !round);
+  if (round) {
+    game.cupRound=index;
+    game.series=series;
+    document.body.dataset.cup='yes';
+  }
+  $('#race').hidden=!round;
+  $('#race').textContent=round?'邀请赛　'+(index+1)+' / 3　'+islands[mapId].name+(festival.saved?'':' · 仅本页'):'';
   best = game.wave ? bestRun(mapId,model) : null;
   view.reset();
   expires = 0;
   game.emit = (event,u) => {
+    if (game.fast && event!=='end') return;
     view.effect(event,u,game);
     if (event==='eliminated' || alerts[event]) {
       notice = event==='eliminated' ? names[u.team]+'已淘汰' :
@@ -436,7 +491,7 @@ function hud() {
     const subject = game.units[game.follow];
     if (!watch.textContent) clearPointer();
     watch.textContent = '本队已淘汰　'+(subject ? '观战 '+names[subject.team]+' · '+pilot(subject) : '等待复活')+
-      '　空格 换车　Enter 重开　Esc 菜单';
+      '　空格 换车　Enter '+(game.cupRound==null?'重开':game.fast?'恢复观战':'快进结算')+'　Esc 菜单';
   } else watch.textContent = '';
   const camp = game.bases.find(b => b.team===team);
   if (camp || game.wave) tacticsHud(u);
@@ -462,7 +517,7 @@ function hud() {
 }
 
 const keys = new Set(['Enter','NumpadEnter','KeyW','KeyS','KeyA','KeyD','KeyF','KeyM','KeyV','KeyQ','KeyE',
-  'KeyZ','KeyX','KeyC','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
+  'KeyZ','KeyX','KeyC','KeyT','KeyP','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
 window.addEventListener('keydown',e => {
   const key = e.code;
   if (!keys.has(key) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -484,8 +539,11 @@ window.addEventListener('keydown',e => {
     if (!muted) audio.play('switch');
     return;
   }
+  if (screen==='festival') return festival.keydown(key);
   if (screen==='team') {
     if (enter) start();
+    else if (mode==='brawl' && key==='KeyT') invitation('lobby');
+    else if (mode==='brawl' && key==='KeyP') invitation('album');
     else if (key==='KeyZ') pick('map');
     else if (key==='KeyC' && mode==='brawl') pick('island');
     else if (key==='KeyX') pick('model');
@@ -495,7 +553,10 @@ window.addEventListener('keydown',e => {
     else if (key==='ArrowRight'||key==='KeyD') pick(mode==='brawl'?'team':'bear');
   } else if (screen==='play') {
     if (key==='Escape') change('pause');
-    else if (game.spectating && enter) start();
+    else if (game.spectating && enter) {
+      if (game.cupRound!=null) game.fast=!game.fast;
+      else start();
+    }
     else if (game.spectating && key==='Space') nextView(game);
     else {
       held.add(key);
@@ -512,14 +573,8 @@ window.addEventListener('keydown',e => {
     }
   } else {
     if (key==='Escape') return change(screen==='pause'?'play':'team');
-    if (enter) {
-      const action = menus[screen][selected];
-      if (action==='继续比赛') change('play');
-      else if (action==='重新选队') change('team');
-      else start();
-      return;
-    }
-    const n = menus[screen].length;
+    if (enter) return confirmMenu(selected);
+    const n = options().length;
     const direction = key==='ArrowUp'||key==='KeyW' ? -1 : key==='ArrowDown'||key==='KeyS' ? 1 : 0;
     if (direction) {
       selected = (selected+direction+n)%n;
@@ -546,7 +601,7 @@ function frame(now) {
   const dt = last===undefined ? 0 : Math.max(0,Math.min(.1,(now-last)/1000));
   last = now;
   if (screen==='play') {
-    rest += dt;
+    rest += game.fast ? step*120 : dt;
     const cmd = {
       throttle:axis('KeyW','KeyS'), turn:axis('KeyD','KeyA'),
       ...(tapped || aimKeys()),
@@ -569,15 +624,17 @@ function frame(now) {
     hud();
   }
   const aiming = screen==='play' && !held.has('KeyF') && ![...held].some(key=>key.startsWith('Arrow'));
-  view.draw(game,team,mode,screen==='play'||screen==='team'?dt:0,aiming ? pointer : null,mapId,model);
+  view.draw(game,team,mode,screen==='play'||screen==='team'?dt:0,aiming ? pointer : null,mapId,model,festival.flag);
   requestAnimationFrame(frame);
 }
 change('team');
+if (params.get('cup')==='1') invitation('lobby');
+else if (params.get('album')==='1') invitation('album');
 if (inspect) {
   window.bayState = () => ({
     mapId,model,wave:game?.wave||0,cleared:game?.cleared||0,intermission:game?.intermission||0,
     tide:game?.tide && {...game.tide},converging:!!game?.converging,elapsed:game?.elapsed,
-    rule,practice:!!game?.offset,
+    rule,practice:!!game?.offset,cupRound:game?.cupRound,festival:festival.info(),fast:!!game?.fast,
     ferry:game?.ferry && {...game.ferry,held:[...game.ferry.held]},
     beacon:game?.beacon && {...game.beacon,scores:{...game.beacon.scores},lightScores:{...game.beacon.lightScores}},
     spectating:!!game?.spectating,follow:game?.follow,finale:!!game?.finale,focus:game?.focus?.team,

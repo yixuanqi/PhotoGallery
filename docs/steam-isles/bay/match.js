@@ -1,13 +1,13 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.10.0';
-import { record, replay, command, reconcile, directive } from './tactics.js?v=0.10.0';
-import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.10.0';
-import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface, beaconOpens, previewTime } from './tides.js?v=0.10.0';
-import { route } from './routes.js?v=0.10.0';
-import { fields, models, sides } from './expedition.js?v=0.10.0';
-import { startSurvival, survivalStep } from './survival.js?v=0.10.0';
-import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.10.0';
-import { planCrew } from './crew-plan.js?v=0.10.0';
-import { clearance, ferryState, ferryPassable, ferryPoint, exitLane, exitGoal, releaseDecks } from './ferry.js?v=0.10.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective } from './siege.js?v=0.11.0';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.11.0';
+import { islandCamps, formation, brawlDuration, assignment as islandGoal, standings, battlefield, rallyPoint } from './brawl.js?v=0.11.0';
+import { tideAt, newBeacon, bankPoint, bankMargin, passable, surface, beaconOpens, previewTime } from './tides.js?v=0.11.0';
+import { route } from './routes.js?v=0.11.0';
+import { fields, models, sides } from './expedition.js?v=0.11.0';
+import { startSurvival, survivalStep } from './survival.js?v=0.11.0';
+import { burst, glide, land, tickTrait, orbitDistance, tryBurst } from './traits.js?v=0.11.0';
+import { planCrew } from './crew-plan.js?v=0.11.0';
+import { clearance, ferryState, ferryPassable, ferryPoint, exitLane, exitGoal, releaseDecks } from './ferry.js?v=0.11.0';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
@@ -47,7 +47,7 @@ export function match(team = 'duck', seed = 1, mode = 'relay', mapId = 'bay', mo
     };
   });
   const g = {
-    mode, mapId, model, bounds, forts, bases, cover:terrain, solids:[...terrain,...forts],
+    mode, mapId, model, seed:seed>>>0, bounds, forts, bases, cover:terrain, solids:[...terrain,...forts],
     blocks:(a,b)=>blocks(terrain,a,b), duration:brawl ? brawlDuration : castle ? castleDuration : mode==='relay' ? duration : null,
     reason:null, team, active: sides.indexOf(team)*3, units, orbs: [], shots: 0, dashes: 0,
     order:'auto', echo:null, echoCooldown:0, tape:[], replay:[],

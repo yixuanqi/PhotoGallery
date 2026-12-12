@@ -1,6 +1,6 @@
-import { sides, factions } from './expedition.js?v=0.10.0';
-import { convergenceStart, landfall } from './tides.js?v=0.10.0';
-import { land } from './traits.js?v=0.10.0';
+import { sides, factions } from './expedition.js?v=0.11.0';
+import { convergenceStart, landfall } from './tides.js?v=0.11.0';
+import { land } from './traits.js?v=0.11.0';
 
 // Patrols and supplies run on gameplay time in both castle modes.
 const teams = ['duck','bear'];

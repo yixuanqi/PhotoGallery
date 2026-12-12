@@ -1,6 +1,6 @@
-import { factions } from './expedition.js?v=0.10.0';
-import { river, beaconRadius, captureSeconds, beamWidth } from './tides.js?v=0.10.0';
-import { ferry, lanes } from './ferry.js?v=0.10.0';
+import { factions } from './expedition.js?v=0.11.0';
+import { river, beaconRadius, captureSeconds, beamWidth } from './tides.js?v=0.11.0';
+import { ferry, lanes } from './ferry.js?v=0.11.0';
 
 // Share the silhouettes with the overhead labels. On a small radar keep
 // just the gold disc and teal square rather than squeezing in tiny text.

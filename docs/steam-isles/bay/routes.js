@@ -1,6 +1,6 @@
-import { river, passable, surface, bankMargin } from './tides.js?v=0.10.0';
-import { factions, isles } from './expedition.js?v=0.10.0';
-import { ferry, lanes, onCrossing, ferryPassable, clearance as ferryClearance, toLocal, toWorld } from './ferry.js?v=0.10.0';
+import { river, passable, surface, bankMargin } from './tides.js?v=0.11.0';
+import { factions, isles } from './expedition.js?v=0.11.0';
+import { ferry, lanes, onCrossing, ferryPassable, clearance as ferryClearance, toLocal, toWorld } from './ferry.js?v=0.11.0';
 
 function landing(lane,sign) {
   return {...toWorld(lane,ferry.center+sign*1.12,sign*(ferry.span+1.65)),patrol:true,waypoint:true};

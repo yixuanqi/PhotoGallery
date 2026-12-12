@@ -1,15 +1,16 @@
-import { makeBase } from './base.js?v=0.10.0';
-import { makeCastle } from './castle.js?v=0.10.0';
-import { makeArena } from '../story/meadow.js?v=0.10.0';
-import { makeEcho } from './echo-art.js?v=0.10.0';
-import { fleck, leaves, skill } from './skill-art.js?v=0.10.0';
-import { makeRider } from './crew.js?v=0.10.0';
-import { clamp, damage, castleReach } from './match.js?v=0.10.0';
-import { makeIsles } from '../story/isles.js?v=0.10.0';
-import { radar, dutyBadge } from './radar.js?v=0.10.0';
-import { deckHeight } from './tides.js?v=0.10.0';
-import { ferryHeight } from './ferry.js?v=0.10.0';
-import { fields, sides, factions } from './expedition.js?v=0.10.0';
+import { makeBase } from './base.js?v=0.11.0';
+import { makeCastle } from './castle.js?v=0.11.0';
+import { makeArena } from '../story/meadow.js?v=0.11.0';
+import { makeEcho } from './echo-art.js?v=0.11.0';
+import { fleck, leaves, skill } from './skill-art.js?v=0.11.0';
+import { makeRider } from './crew.js?v=0.11.0';
+import { clamp, damage, castleReach } from './match.js?v=0.11.0';
+import { makeIsles } from '../story/isles.js?v=0.11.0';
+import { radar, dutyBadge } from './radar.js?v=0.11.0';
+import { deckHeight } from './tides.js?v=0.11.0';
+import { ferryHeight } from './ferry.js?v=0.11.0';
+import { fields, sides, factions } from './expedition.js?v=0.11.0';
+import { makeCupFlag } from './cup-art.js?v=0.11.0';
 
 const heightAt=(g,u)=>deckHeight(u.x,u.z) || ferryHeight(g.ferry,u.x,u.z);
 const colors = Object.fromEntries(sides.map(team=>[team,factions[team].color]));
@@ -55,6 +56,7 @@ export function makeView() {
   for (const part of [...castles,...camps]) scene.add(part.root);
   const riders = Array.from({length:sides.length*3},(_,id) => {
     const rider = makeRider(sides[Math.floor(id/3)],id%3);
+    rider.applyFlag=makeCupFlag(rider);
     rider.baseScale = rider.root.scale.x;
     scene.add(rider.root);
     return rider;
@@ -92,7 +94,7 @@ export function makeView() {
   window.addEventListener('resize',resize);
   resize();
 
-  function title(team,mode,dt,model) {
+  function title(team,mode,dt,model,flag) {
     for (const echo of echoes) echo.update(null);
     minimap = null;
     sun.position.set(-15,32,14);
@@ -120,6 +122,7 @@ export function makeView() {
       const tz = brawl ? 1.33 : 1.36;
       rider.root.scale.setScalar(rider.baseScale*factor);
       rider.update({ x:tx,z:tz,yaw,aim,speed:0,distance:0,hit:0,shot:0,model },clock,dt);
+      rider.applyFlag(active && brawl ? flag : null,team,clock);
       if (active) {
         ring.position.set(tx,.025,tz);
         ring.scale.setScalar(factor*(1.03+.02*Math.cos(clock*3)));
@@ -193,7 +196,7 @@ export function makeView() {
     c.restore();
   }
 
-  function field(g,dt,point) {
+  function field(g,dt,point,flag) {
     const live = track(g,dt), brawl = g.mode==='brawl';
     const p = cameraUnit(g);
     sun.position.set(cx-15,32,cz+14);
@@ -219,6 +222,7 @@ export function makeView() {
     for (const u of g.units) {
       const rider = riders[u.id];
       rider.root.visible = u.hp > 0;
+      rider.applyFlag(brawl && u.id===g.active && u.hp ? flag : null,u.team,clock);
       rider.root.scale.setScalar(rider.baseScale);
       if (u.hp) {
         rider.update(u,clock,dt);
@@ -488,7 +492,9 @@ export function makeView() {
     info(g) {
       // Inspect the rendered mesh's local +X axis, independently of simulation aim.
       const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
+      const pennant=riders.filter(r=>r.root.visible).map(r=>r.root.getObjectByName('cup-flag')).find(f=>f?.visible);
       return {gpu,draws:renderer.info.render.calls,renderedEcho:echoes[0].visible,renderedMap:island?.id,
+        renderedFlag:pennant?.userData.type??null,
         renderedEchoes:echoes.filter(e=>e.visible).length,renderedBeam:renderedBeam(),
         renderedDecks:g?.ferry && [0,1,2,3].filter(i=>island.root.getObjectByName('ferry-deck-'+i)?.visible),
         minimap:minimap && {...minimap},camera:g && {cx,cz,scale},
@@ -517,13 +523,13 @@ export function makeView() {
       }
       events.push(event);
     },
-    draw(g,team,mode,dt,point,mapId,model) {
+    draw(g,team,mode,dt,point,mapId,model,flag) {
       clock += dt;
       c.clearRect(0,0,w,h);
       visit(mapId);
       island.animate(clock,!g,g);
-      if (g) field(g,dt,point);
-      else title(team,mode,dt,model);
+      if (g) field(g,dt,point,flag);
+      else title(team,mode,dt,model,flag);
     },
   };
 }

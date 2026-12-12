@@ -1,9 +1,9 @@
-import { factions, sides } from './expedition.js?v=0.10.0';
-import { fortHealth, sideOf } from './siege.js?v=0.10.0';
-import { tideAt, claim, pointBeam, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.10.0';
-import { dutyGoal } from './crew-plan.js?v=0.10.0';
-import { turnBridges } from './ferry.js?v=0.10.0';
-import { flankGoal } from './routes.js?v=0.10.0';
+import { factions, sides } from './expedition.js?v=0.11.0';
+import { fortHealth, sideOf } from './siege.js?v=0.11.0';
+import { tideAt, claim, pointBeam, convergenceStart, beaconOpens, landfall, beaconRadius, withdrawal } from './tides.js?v=0.11.0';
+import { dutyGoal } from './crew-plan.js?v=0.11.0';
+import { turnBridges } from './ferry.js?v=0.11.0';
+import { flankGoal } from './routes.js?v=0.11.0';
 
 export const brawlDuration = withdrawal;
 // Three opposing squads can pressure one castle simultaneously.

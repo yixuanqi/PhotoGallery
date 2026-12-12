@@ -1,0 +1,110 @@
+/* The invitation and the logbook share a stitched paper cover. */
+body:not([data-mode=brawl]) #invites,[data-screen=festival] :is(#play,#sound),
+#festival[hidden],#race[hidden] { display:none }
+#invites { position:absolute; top:calc(2.5% + 2.25em); left:1.5%; display:grid; gap:.58em; justify-items:start }
+#team #invites button,#festival button {
+  color:var(--ink); border:0; border-radius:1.6em; padding:.44em .85em;
+  background:#fff9e6; box-shadow:0 .16em #a5623b; cursor:pointer;
+  font:inherit; white-space:nowrap; display:inline-flex; align-items:center; gap:.32em;
+}
+#team #invites button { font-size:.83em; gap:.55em; box-shadow:0 .17em #85482288 }
+#team #invites [data-pick=cup] { background:#ffdf73; padding-left:.52em }
+#team #invites svg { width:1.63em; height:1.63em; transform:rotate(-9deg) }
+#team #invites kbd { margin:0 }
+#race {
+  position:absolute; top:calc(2.5% + 4.3em); right:1.5%; background:#fff4c4;
+  color:#713613; border-radius:2em; font-size:min(.77em,1.17vw); padding:.34em .87em;
+  box-shadow:0 .15em #603b25a1;
+}
+[data-cup] #race { top:auto; bottom:calc(2.6% + 3.9em) }
+[data-cup] #watch:not(:empty) ~ #race { display:none }
+#modal nav div { cursor:pointer }
+#modal nav div:hover { outline:2px solid #e49a37 }
+#festival {
+  position:fixed; inset:0; background:#2c473869; backdrop-filter:blur(5px);
+  display:grid; place-items:center; text-align:center; overflow:auto; padding:3vh .5em;
+  font-size:min(2.32vh,2.35vw,22px);
+}
+#festival section {
+  width:min(94vw,35em); padding:1.55em 2.1em 1.65em; line-height:1.45;
+  border:.2em solid #fffef2; background:linear-gradient(#fffdf1,#fff5d8);
+  border-radius:2em; outline:2px dashed #dd9d54; outline-offset:-.65em;
+  box-shadow:0 .4em #b86438,0 1em 2.1em #2f301f30;
+}
+#festival .strap { color:#1c765d; letter-spacing:.06em; font-size:.83em }
+#festival h2 { font-size:2.15em; color:#a04621; letter-spacing:.045em; text-shadow:0 .065em #ffc85f }
+#festival p { margin:1em 0 .5em; font-size:.92em; line-height:1.74 }
+#festival p b { color:#a93622 }
+#festival .note { font-size:.78em; color:#865132; margin:.64em 0 }
+#festival img { width:1.72em; height:1.72em; border-radius:100%; vertical-align:middle; background:var(--paper) }
+#festival button:hover:not(:disabled) { filter:brightness(1.06); outline:.11em solid #e59a34 }
+#festival button:active:not(:disabled) { transform:translateY(.08em) }
+#festival :is(.squads,.options,.actions,.medals,.prize) {
+  display:flex; align-items:center; gap:.65em; justify-content:center;
+}
+#festival .squads { margin:1em auto; gap:.5em }
+#festival .squads button { font-size:.92em; padding:.3em .6em .3em .32em; color:#fff; background:var(--color); opacity:.76 }
+#festival .squads button:disabled { cursor:default }
+#festival .squads button[aria-pressed=true] {
+  outline:.19em solid #ffca35; outline-offset:.13em; opacity:1; transform:rotate(-3deg);
+}
+#festival .stages {
+  list-style:none; display:grid; grid-template-columns:repeat(3,1fr); gap:1.15em;
+  margin:1.18em 0 .8em; padding:0;
+}
+#festival .stages li {
+  position:relative; border-radius:.85em; background:#f2e5c1; color:#835e41; padding:.52em .18em;
+  border:.12em solid #e4cb9f;
+}
+#festival .stages li+li::before {
+  content:'›'; color:#bf7439; position:absolute; left:-.68em; top:50%; font-size:1.55em; transform:translateY(-54%);
+}
+#festival .stages span { display:block; font-size:.78em }
+#festival .stages .current { color:#fff; background:#14775e; border-color:#0b6951 }
+#festival .current span { color:#fff4ae }
+#festival .stages .finished { color:#73501f; background:#ffdf80; border-color:#ffc340 }
+#festival .options { gap:1em; font-size:.91em }
+#festival .options button { font-size:.92em; padding:.3em .58em; background:#f9e8b8; box-shadow:0 .13em #daa15f }
+#festival .actions { margin-top:1.15em; font-size:.95em }
+#festival .actions button { background:#f6e6bc }
+#festival .actions .primary { background:linear-gradient(#ffdf61,#ffba34); box-shadow:0 .18em #dc7829 }
+#festival .actions .plain { background:transparent; color:#91401a; padding-inline:.24em; font-size:.8em; box-shadow:none }
+#festival .cup-table { margin:.86em 0; font-size:.87em; border-spacing:0 }
+.cup-table thead { color:#98603b; font-size:.9em }
+.cup-table tbody tr { color:var(--color) }
+.cup-table .mine { background:#ffeaaa }
+.cup-table th,.cup-table td { padding:.39em .15em }
+.cup-table tbody th img { margin-right:.45em }
+.cup-table tbody td:last-child { font-size:1.23em }
+#festival .prize { margin:.6em 0; padding:.28em .65em; background:#e5efd5; border-radius:1.4em; color:#225b45 }
+#festival .prize svg { width:4.7em; height:4.7em }
+#festival .prize small { display:block; font-size:.77em; margin:.32em 0 }
+#festival .medals button {
+  flex-direction:column; width:31%; padding:.75em .2em; margin:.4em 0; border-radius:1.2em;
+  background:#f4e6c0; box-shadow:none;
+}
+#festival .medals button[aria-pressed=true] { outline:.16em solid #ea9226; background:#ffedab }
+#festival .medals small { font-size:.77em }
+#festival .medals svg { height:6.6em; width:6.6em }
+#festival .locked svg { filter:grayscale(.96); opacity:.55 }
+#festival .cards { padding:0; list-style:none; margin:1em 0; font-size:.86em }
+#festival .cards li { display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed #ddb276; padding:.5em }
+#festival .cards strong { color:var(--color) }
+#festival .cards img { margin-right:.32em }
+@media(max-width:720px) {
+  #invites { font-size:2.17vw }
+  #team #invites button { font-size:1em }
+  #invites kbd { display:none }
+  #race { font-size:min(1.75vw,2.65vh) }
+  [data-cup] #race { bottom:calc(2.6% + 7.7em) }
+}
+@media(max-aspect-ratio:1/1) {
+  #invites { display:flex; font-size:2.7vw; top:7%; left:50%; transform:translateX(-50%); white-space:nowrap }
+  #festival { font-size:clamp(9px,2.66vw,18px) }
+  #festival section { padding-inline:1.4em }
+  [data-cup] #race { font-size:2.6vw; bottom:calc(3% + 8.2em) }
+}
+@media(max-height:540px) and (min-aspect-ratio:1/1) {
+  #invites { font-size:2.55vh }
+  #festival { font-size:max(9px,2.48vh) }
+}

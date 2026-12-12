@@ -1,8 +1,18 @@
 # 豆豆号 · 移动城堡大作战
 
-[风车渡口](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.10.0&map=ferry) · [风铃群岛](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.10.0) · [风车渡口开塔练习](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.10.0&map=ferry&practice=beacon) · [铜哨港试车场](https://yixuanqi.github.io/PhotoGallery/steam-isles/trial.html)
+[风车渡口](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&map=ferry) · [风铃群岛](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0) · [风车渡口开塔练习](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&map=ferry&practice=beacon) · [铜哨港试车场](https://yixuanqi.github.io/PhotoGallery/steam-isles/trial.html)
 
-**v0.10.0 单人试玩**。左右键选队，上下键选模式。混战中 C 换地图，Z 换灯塔规则。X 换车型，Enter 开赛。也可以直接点击选队页上的按钮。你驾驶有黄色光圈的车，其他车手由电脑控制。原作《豆豆号，等等我！》和番外的入口及存档保持独立。
+**v0.11.0 单人试玩**。左右键选队，上下键选模式。混战中 C 换地图，Z 换灯塔规则。X 换车型，Enter 开赛。也可以直接点击选队页上的按钮。你驾驶有黄色光圈的车，其他车手由电脑控制。原作《豆豆号，等等我！》和番外的入口及存档保持独立。
+
+## v0.11 三局邀请赛
+
+混战选队页按 **T** 或直接打开[三局邀请赛](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&cup=1&map=ferry)。左右键选队，C 选首图，Z 选规则，Enter 开赛。三局固定同一阵营和规则，两张地图交替，决赛回到首图。每局开始前可以按 X 换车。队伍出局后可按 Enter 加速观战。
+
+每局按队伍名次得 5、3、2、1 分。仍在场的队伍按占塔时间排序，出局越晚越靠前。同帧出局或存活队伍同分时并列，后面的名次顺延。例如两队并列第二各得 3 分，下一队第四得 1 分。三局总分相同也并列。
+
+浏览器本地保存已完成的局次和下一局的开局信息。中途离开可按 T 续赛，未打完的一局从头开始。单局、练习与邀请赛互不计分。要换队重来，在赛程页按 R 再确认。无法写入本地存储时，进度只在当前页面保留。
+
+按 **P** 打开[纪念册](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&album=1)，查看最近三届成绩、最佳名次和纪念车旗。完赛获航迹旗，前三获风帆旗，冠军获星冠旗。左右选择，Enter 装备或卸下。车旗只改变外观。
 
 ## 四阵营混战 · 风铃群岛与风车渡口
 
@@ -31,7 +41,7 @@
 
 ### v0.9 灯塔追光与战术协同
 
-选队页默认「灯塔追光」。按 Z 或点规则名可切换为[经典占塔](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.10.0&map=ferry&rule=classic)。练习链接保留选队和车型，直接从开塔前 5 秒开始。四队满员、城堡完好，分身从你的第一段驾驶开始记录。
+选队页默认「灯塔追光」。按 Z 或点规则名可切换为[经典占塔](https://yixuanqi.github.io/PhotoGallery/steam-isles/?v=0.11.0&map=ferry&rule=classic)。练习链接保留选队和车型，直接从开塔前 5 秒开始。四队满员、城堡完好，分身从你的第一段驾驶开始记录。
 
 **独占整圈最快，多队争圈时，独占金光也能得分。** 金色扇区宽 90°，顺时针 12 秒转一圈。看计分条左侧的小扇形，即使车辆挡住地面，也能看清光束方向。
 

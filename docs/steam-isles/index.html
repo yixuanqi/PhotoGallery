@@ -6,13 +6,25 @@
   <meta name="theme-color" content="#a2d974">
   <title>豆豆号 · 移动城堡大作战</title>
   <link rel="icon" href="./bay/duck.svg">
-  <link rel="stylesheet" href="./bay/bay.css?v=0.10.0">
+  <link rel="stylesheet" href="./bay/bay.css?v=0.11.0">
+  <link rel="stylesheet" href="./bay/festival.css?v=0.11.0">
 </head>
 <body data-screen="loading" data-team="duck">
   <canvas id="scene" aria-label="移动城堡大作战"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="team">
-    <span id="build">v0.10.0</span>
+    <span id="build">v0.11.0</span>
+    <div id="invites">
+      <button data-pick="cup"><svg viewBox="0 0 40 40" aria-hidden="true">
+        <g stroke="#874217" stroke-width="2.2" stroke-linejoin="round">
+          <path d="M12 8H3q0 14 14 14m11-14h9q0 14-14 14" fill="none"/>
+          <path d="M17 21h6v10l6 2v3H11v-3l6-2z" fill="#ffa92f"/>
+          <path d="M9 4h22q0 21-11 21T9 4Z" fill="#ffce45"/>
+        </g>
+        <path d="m20 7 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z" fill="#fffce6"/>
+      </svg><span id="cup-name">三局邀请赛</span> <kbd>T</kbd></button>
+      <button data-pick="album">纪念册 <kbd>P</kbd></button>
+    </div>
     <header>
       <div class="pennant">豆 豆 号</div>
       <h1><b>移动</b><b>城堡</b>大作战</h1>
@@ -74,6 +86,7 @@
     </div>
     <div id="objective"><b></b><div id="claims"></div></div>
     <div id="watch"></div>
+    <div id="race" hidden></div>
     <div id="tactics">
       <div id="echo"><i></i><kbd>Q</kbd><b>回声分身</b></div>
       <div id="order"><kbd>E</kbd><b>自主战术</b></div>
@@ -91,8 +104,9 @@
       <footer></footer>
     </section>
   </aside>
+  <aside id="festival" hidden role="dialog" aria-modal="true" aria-labelledby="event-title"></aside>
   <div id="splash" role="status">正在驶入风铃群岛…</div>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./bay/main.js?v=0.10.0"></script>
+  <script type="module" src="./bay/main.js?v=0.11.0"></script>
 </body>
 </html>

@@ -183,6 +183,9 @@ test('the release loads a consistent set of input, simulation and view assets',(
   assert.ok(index.includes('id="build">v'+version+'<'));
   for (const [source,asset] of [
     ['index.html','./bay/bay.css'],['index.html','./bay/main.js'],
+    ['index.html','./bay/festival.css'],['bay/main.js','./festival.js'],['bay/view.js','./cup-art.js'],
+    ['bay/festival.js','./cup.js'],['bay/festival.js','./album.js'],['bay/festival.js','./cup-art.js'],
+    ['bay/album.js','./cup.js'],['bay/cup.js','./expedition.js'],
     ['bay/main.js','./view.js'],['bay/main.js','./match.js'],['bay/view.js','./match.js'],
     ['bay/view.js','./base.js'],['bay/view.js','./castle.js'],['bay/match.js','./siege.js'],
     ['bay/view.js','../story/meadow.js'],
