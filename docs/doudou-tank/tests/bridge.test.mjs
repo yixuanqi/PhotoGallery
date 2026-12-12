@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, whistle, recover } from '../src/simulation.js';
+import { bridgeStart as createGame, step, whistle, recover } from '../src/simulation.js';
 
 import { drive, park } from './drive.mjs';
 test('neither the unloaded deck, a whistle nor driving straight through solves it', () => {

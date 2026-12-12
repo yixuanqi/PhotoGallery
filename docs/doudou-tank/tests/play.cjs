@@ -9,10 +9,22 @@ const sizes = [
   [1920, 1080],
 ];
 run(async ({ browser, url, evidence }) => {
-  for (const [width, height] of sizes) {
-    if (process.argv.length > 2 && !process.argv.includes(String(width))) continue;
+  const pending = sizes.filter(([w]) => process.argv.length === 2 || process.argv.includes(String(w)));
+  assert.ok(pending.length > 0, 'select at least one supported viewport');
+  const workers = Math.min(pending.length, Number(process.env.DOUDOU_WORKERS || 1));
+  assert.ok(Number.isInteger(workers) && workers >= 1);
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      while (pending.length) await visit(...pending.shift());
+    })
+  );
+  async function visit(width, height) {
     const touch = width < 1000;
-    const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const page = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: touch,
+      isMobile: touch,
+    });
     const errors = [],
       metrics = [],
       resources = new Set();
@@ -31,7 +43,7 @@ run(async ({ browser, url, evidence }) => {
     page.on('requestfailed', (r) => errors.push(r.url()));
     const cdp = await page.context().newCDPSession(page);
     const read = () => page.evaluate(() => readGame());
-    const wait = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 13500 });
+    const wait = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 18000 });
     const delay = (t) => page.waitForTimeout(t);
     const input = (id) => (touch ? page.tap('#' + id) : page.click('#' + id));
     async function photo(name) {
@@ -50,6 +62,12 @@ run(async ({ browser, url, evidence }) => {
         level: g.level.id,
         x: g.player.x,
         z: g.player.z,
+        yaw: g.player.yaw,
+        progress: g.progress,
+        time: g.time,
+        bubble: g.bubble,
+        burst: g.burst,
+        gates: g.gates.map(({ open, lit, pressure }) => ({ open, lit, pressure })),
         tilt: g.tilt,
         ducks: g.ducks.map((d) => d.x),
         checkpoint: g.checkpoint,
@@ -72,13 +90,13 @@ run(async ({ browser, url, evidence }) => {
           );
       }
     }
-    async function drive(key, until) {
+    async function drive(key, until, arg) {
       if (!touch) {
         const k =
           width === 1920 ? { d: 'ArrowRight', a: 'ArrowLeft', w: 'ArrowUp', s: 'ArrowDown' }[key] : key;
         await page.keyboard.down(k);
         try {
-          await wait(until);
+          await wait(until, arg);
         } finally {
           await page.keyboard.up(k);
         }
@@ -92,7 +110,7 @@ run(async ({ browser, url, evidence }) => {
         await send('touchStart', 95, height - 102);
         await send('touchMove', 95 + dx, height - 102 + dy);
         try {
-          await wait(until);
+          await wait(until, arg);
         } finally {
           await send('touchEnd');
         }
@@ -116,7 +134,7 @@ run(async ({ browser, url, evidence }) => {
         const gl = document.querySelector('canvas').getContext('webgl2');
         return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
       });
-      await journey({
+      const chapters = await journey({
         input,
         read,
         wait,
@@ -127,6 +145,7 @@ run(async ({ browser, url, evidence }) => {
         refresh,
         photo,
         stop: () => wait(() => readGame().player.speed === 0),
+        bubble: () => (touch ? input('bubble') : page.keyboard.press(width === 1920 ? 'j' : 'f')),
         whistle: () => (touch ? input('whistle') : page.keyboard.press('Space')),
         recover: async () => {
           if (touch) {
@@ -150,6 +169,7 @@ run(async ({ browser, url, evidence }) => {
             resources: [...resources].sort(),
             errors,
             metrics,
+            chapters,
             completed: 3,
           },
           null,

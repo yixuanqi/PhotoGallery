@@ -1,3 +1,6 @@
+import { trailArt } from './trail-art.js';
+import { gateArt } from './gate-art.js';
+import { bubbles } from './bubbles.js';
 import { createTank } from './tank.js';
 import { createDuck } from './ducks.js';
 import { breeze } from './breeze.js';
@@ -27,15 +30,20 @@ export function createView(canvas) {
   const tank = createTank(),
     ducks = [0, 1, 2].map(createDuck);
   scene.add(tank.root, ...ducks.map((d) => d.root));
+  const updateBubbles = bubbles(scene);
   const worlds = new Map();
   let current,
     reset = true;
   function build(level) {
-    const root = new THREE.Group();
-    const animate = meadow(root, level);
-    const mechanism = level.id === 3 ? creek(root, level) : bridge(root, level);
-    const grass = level.id === 1 ? garden(root, level) : null;
-    return { root, animate, mechanism, grass, level, wind: breeze(root, level) };
+    const root = new THREE.Group(),
+      last = new THREE.Group();
+    root.add(last);
+    const trail = trailArt(root, level),
+      gates = gateArt(root, level);
+    const animate = meadow(last, level);
+    const mechanism = level.id === 3 ? creek(last, level) : bridge(last, level);
+    const grass = level.id === 1 ? garden(last, level) : null;
+    return { root, last, trail, gates, animate, mechanism, grass, level, wind: breeze(last, level) };
   }
   function resize() {
     const w = innerWidth,
@@ -56,10 +64,19 @@ export function createView(canvas) {
       scene.add(current.root);
       reset = true;
     }
-    current.animate(g.time);
-    current.mechanism(g, dt);
-    current.wind(g);
-    current.grass?.(g, dt);
+    current.last.visible = g.player.x > -59;
+    if (current.last.visible) {
+      current.animate(g.time);
+      current.mechanism(g, dt);
+      current.wind(g);
+      current.grass?.(g, dt);
+    }
+    current.trail(g, dt);
+    current.gates(g, dt);
+    updateBubbles(g, dt);
+    const offset = Math.min(0, g.player.x + 10);
+    sun.position.x = offset - 15;
+    sun.target.position.x = offset;
     tank.update(g.player, g.time, dt);
     ducks.forEach((d, i) => d.update(g.ducks[i], g.time, dt));
     const distance = frame(g, dt, reset, mode);

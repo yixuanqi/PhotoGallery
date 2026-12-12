@@ -22,7 +22,18 @@ function fence(root, x, z, n) {
     add(root, 'box', M.hullCream, x + i * 1.46, 1.0, z, 0.235, 0.16, 0.25);
     if (i < n)
       for (const y of [0.34, 0.76])
-        add(root, 'box', M.boards, x + 0.73 + i * 1.46, y, z + 0.03, 1.48, 0.14, 0.13, 0.02 * Math.sin(i));
+        add(
+          root,
+          'box',
+          M.boards,
+          x + 0.73 + i * 1.46,
+          y,
+          z + 0.03,
+          1.48,
+          0.14,
+          0.13,
+          0.02 * Math.sin(i)
+        );
   }
 }
 
@@ -74,7 +85,17 @@ export function meadow(scene, l) {
   add(far, 'box', M.meadowGrass, 0, -1.72, -25, 78, 2.6, 26);
   for (let i = 0; i < 16; i++) {
     const x = -44 + i * 5.6;
-    add(far, 'oval', i % 2 ? M.pine : M.leaf, x, -1, -31 - rnd() * 7, 6 + rnd() * 5, 2.2 + rnd() * 2.7, 6);
+    add(
+      far,
+      'oval',
+      i % 2 ? M.pine : M.leaf,
+      x,
+      -1,
+      -31 - rnd() * 7,
+      6 + rnd() * 5,
+      2.2 + rnd() * 2.7,
+      6
+    );
     add(
       far,
       'oval',
@@ -162,7 +183,7 @@ export function meadow(scene, l) {
     }
     for (let j = 0; j < 14; j++) {
       const x = side * (e + 1 + rnd() * 17);
-      const z = (ditch ? -7.3 : -5.7) - rnd() * 7.6;
+      const z = (x < -12 ? -11 : ditch ? -7.3 : -5.7) - rnd() * 7.6;
       if (side > 0 && x < e + 6) continue;
       tree(
         world,
@@ -175,7 +196,7 @@ export function meadow(scene, l) {
     }
     for (let i = 0; i < 65; i++) {
       const x = side * (e + 0.37 + rnd() * 12);
-      const z = i % 2 ? (ditch ? -6.6 : -4.7) - rnd() * 2.4 : 3.76 + rnd() * 2.1;
+      const z = i % 2 ? (x < -12 ? -9.4 : ditch ? -6.6 : -4.7) - rnd() * 2.4 : 3.76 + rnd() * 2.1;
       flowers(world, x, z, [M.bright, M.accentYellow, M.blush, M.hullCream][i % 4], 0.56 + rnd() * 0.82);
       add(world, 'bud', i % 2 ? M.leaf : M.lime, x + 0.22, 0.1, z, 0.1, 0.24, 0.11, 0.44);
       if (i % 6 === 0) add(world, 'oval', M.treeFoliage1, x + 0.38, 0.16, z + 0.31, 0.48, 0.35, 0.42);
@@ -201,7 +222,7 @@ export function meadow(scene, l) {
         0.12 + rnd() * 0.14
       );
     }
-    fence(world, side < 0 ? -e - 10 : e + 0.78, ditch ? -6.5 : -4.86, 6);
+    fence(world, side < 0 ? -e - 10 : e + 0.78, ditch ? -7.2 : side < 0 ? -5.48 : -4.86, 6);
   }
   sign(world, ditch ? -8.1 : -e - 1.5, ditch ? -6.27 : -4.55);
   // A wind-tossed string of little cloth triangles.

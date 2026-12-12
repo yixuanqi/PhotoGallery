@@ -1,4 +1,5 @@
-import { createGame, step, recover, whistle } from './simulation.js';
+import { blow, cue } from './trail.js';
+import { bridgeStart, createGame, step, recover, whistle } from './simulation.js';
 import { dt } from './physics.js';
 import { createView } from './view.js';
 import { controls } from './input.js';
@@ -13,7 +14,7 @@ const input = controls(action);
 const ui = makeUI(action);
 let mode = 'title',
   save = readSave(),
-  g = createGame(1);
+  g = bridgeStart(1);
 let last = performance.now(),
   acc = 0,
   storageOK = true,
@@ -32,12 +33,13 @@ function remember() {
     level,
     unlocked: Math.max(save?.unlocked || 1, level),
     checkpoint: g.won ? 0 : g.checkpoint,
+    progress: g.won ? 0 : g.progress,
     finished: g.won && g.level.id === 3,
   };
   storageOK = writeSave(save);
 }
-function enter(id, checkpoint = 0) {
-  g = createGame(id, audio.sound);
+function enter(id, checkpoint = 0, progress = 0) {
+  g = createGame(id, audio.sound, progress);
   if (checkpoint) {
     g.checkpoint = 1;
     recover(g);
@@ -53,7 +55,7 @@ function action(id, n) {
     if (id === 'select' && n <= save?.unlocked) enter(n);
     if (id === 'start' || id === 'confirm') {
       if (!save || save.finished) enter(1);
-      else enter(save.level, save.checkpoint);
+      else enter(save.level, save.checkpoint, save.progress);
     }
   } else if (mode === 'finished') {
     if (id === 'next' || id === 'confirm') {
@@ -63,6 +65,7 @@ function action(id, n) {
   } else if (mode === 'paused' || mode === 'playing') {
     if (id === 'pause' || id === 'resume' || (mode === 'paused' && id === 'confirm'))
       change(mode === 'paused' ? 'playing' : 'paused');
+    else if (id === 'bubble' && mode === 'playing') blow(g);
     else if (id === 'whistle' && mode === 'playing') whistle(g);
     else if (id === 'recover') {
       recover(g);
@@ -73,7 +76,7 @@ function action(id, n) {
   }
 }
 function cover() {
-  g = createGame(1);
+  g = bridgeStart(1);
   change('title');
 }
 function background() {
@@ -98,6 +101,22 @@ canvas.addEventListener('webglcontextlost', (e) => {
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 window.addEventListener('resize', () => (dirty = true));
 
+const cueText = document.createElement('p');
+cueText.id = 'road-cue';
+cueText.hidden = true;
+document.querySelector('#controls').append(cueText);
+const touch = matchMedia('(pointer:coarse)').matches;
+let lastPrompt = '',
+  waiting = 0;
+function promptRoad(text, dt) {
+  if (text !== lastPrompt || g.player.speed > 0.1) waiting = 0;
+  lastPrompt = text;
+  waiting += dt;
+  const visible = text && waiting > 1.45 && waiting < 7 && document.getElementById('chapter').hidden;
+  if (visible && cueText.textContent !== text) cueText.textContent = text;
+  cueText.hidden = !visible;
+}
+
 function tick(now) {
   const elapsed = Math.max(0, Math.min(0.25, (now - last) / 1000));
   last = now;
@@ -106,6 +125,7 @@ function tick(now) {
     if (mode === 'playing' || mode === 'celebrating' || mode === 'finished') {
       const [x, z] = input.axis();
       const checkpoint = g.checkpoint,
+        progress = g.progress,
         won = g.won;
       acc += elapsed;
       while (acc >= dt) {
@@ -113,11 +133,12 @@ function tick(now) {
         acc -= dt;
       }
       audio.update(g, elapsed);
-      if (checkpoint !== g.checkpoint || won !== g.won) remember();
+      if (progress !== g.progress || checkpoint !== g.checkpoint || won !== g.won) remember();
       if (!won && g.won) change('celebrating');
       if (mode === 'celebrating' && g.after > (g.level.id === 3 ? 3.25 : 1.65)) change('finished');
     }
     document.body.classList.toggle('crossing', g.crossing && !g.won);
+    promptRoad(mode === 'playing' ? cue(g, touch) : '', elapsed);
     view.render(g, mode === 'paused' ? 0 : elapsed, mode);
     dirty = false;
   }
@@ -127,7 +148,15 @@ function tick(now) {
 // Only a copied snapshot is available to automated readers. No game commands.
 if (new URLSearchParams(location.search).has('inspect')) {
   window.readGame = () =>
-    structuredClone({ ...g, sound: null, stats: view.stats(), mode, save, storageOK, axis: input.axis() });
+    structuredClone({
+      ...g,
+      sound: null,
+      stats: view.stats(),
+      mode,
+      save,
+      storageOK,
+      axis: input.axis(),
+    });
 }
 change('title');
 requestAnimationFrame(tick);

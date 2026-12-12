@@ -1,4 +1,5 @@
-import { constrain, slope } from './ditch.js';
+import { steer } from './steering.js';
+import { slope } from './ditch.js';
 
 export const dt = 1 / 120;
 export const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(n, b));
@@ -17,6 +18,7 @@ export function vehicle(level, x) {
     pitch: 0,
     roll: 0,
     distance: 0,
+    travel: 0,
     speed: 0,
     lean: 0,
   };
@@ -88,51 +90,8 @@ function support(g) {
 
 export function drive(g, x, z) {
   const { level: l, player: p } = g;
-  if (g.crossing) return;
-  const mag = Math.max(1, Math.hypot(x, z));
-  const lastX = p.x,
-    lastZ = p.z,
-    old = p.vx;
-  p.vx = approach(p.vx, (4.4 * x) / mag, dt * (x ? 10 : 19));
-  p.vz = approach(p.vz, (3.4 * z) / mag, dt * (z ? 10 : 18));
-  p.x = clamp(p.x + p.vx * dt, l.start - 1.6, l.end);
-  p.z += p.vz * dt;
-  if (l.id === 3) constrain(p, lastX, lastZ, dt);
-  else p.z = clamp(p.z, l.base - 0.68, l.base + 0.42);
-  if (p.x === lastX) p.vx = 0;
-  if (p.z === lastZ) p.vz = 0;
-  p.speed = Math.hypot(p.vx, p.vz);
-  p.distance += Math.sign(p.vx || p.vz) * p.speed * dt;
-  const turn = l.id === 3 ? 0.22 * clamp((-p.x - 1.8) / 2) : 0.29;
-  p.yaw += (((-turn * p.vz) / 3.4) * Math.sign(p.vx || 1) - p.yaw) * dt * 8;
-  if (l.id !== 3) {
-    // Keep the outer cream strip, not just the center, inside the vehicle lane.
-    // 2.8 bounds the projected half-length including pitch, 1.4/1.72 the sides.
-    const room = Math.min(p.z - (l.base - 2.34) - 1.4, 0.75 - p.z - 1.72);
-    const limit = Math.max(0, room / 2.8);
-    p.yaw = clamp(p.yaw, -limit, limit);
-  }
-  p.lean += (clamp(p.vx - old, -0.2, 0.2) * 0.42 - p.lean) * dt * 9;
-  if (l.id === 3) {
-    if (p.x > -0.7) g.checkpoint = 1;
-    if (Math.abs(p.x) < 0.13 && p.z > -0.03 && Math.abs(p.yaw) < 0.025 && p.speed < 0.1) {
-      g.crossing = true;
-      Object.assign(p, {
-        x: 0,
-        y: -l.height,
-        z: 0,
-        pitch: 0,
-        yaw: 0,
-        roll: 0,
-        lean: 0,
-        vx: 0,
-        vz: 0,
-        speed: 0,
-      });
-      g.sound('wood');
-      return;
-    }
-  }
+  if (g.crossing || g.docked) return;
+  steer(g, x, z, dt);
   const torque = l.id === 3 ? 0 : load(g);
   g.omega += ((torque - g.tilt) * 60 - g.omega * 13) * dt;
   g.tilt = clamp(g.tilt + g.omega * dt, -1, 1);

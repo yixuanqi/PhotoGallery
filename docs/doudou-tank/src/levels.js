@@ -1,7 +1,10 @@
+const gate = (kind, x, ...targets) => ({ kind, x, targets });
 export const levels = {
   1: {
     id: 1,
     title: '等一下，桥又抬起来了',
+    origin: -84,
+    gates: [gate('hay', -75), gate('hedge', -57, 0), gate('mill', -42, -5.35), gate('call', -26)],
     start: -10.8,
     edge: 3.9,
     end: 9.5,
@@ -14,6 +17,15 @@ export const levels = {
   2: {
     id: 2,
     title: '桥要走两次',
+    origin: -110,
+    gates: [
+      gate('mill', -101, -1.9, -5.35),
+      gate('hedge', -85, 0),
+      gate('hay', -69),
+      gate('hedge', -54, 1),
+      gate('call', -39),
+      gate('mill', -25, -1.9),
+    ],
     start: -11,
     edge: 6.5,
     end: 11.8,
@@ -25,6 +37,16 @@ export const levels = {
   3: {
     id: 3,
     title: '缺的那一块',
+    origin: -128,
+    gates: [
+      gate('call', -119),
+      gate('hedge', -103, 0),
+      gate('mill', -88, -5.35, -1.9),
+      gate('hedge', -73, 1),
+      gate('hay', -58),
+      gate('hedge', -43, 0),
+      gate('mill', -28, -5.35, -1.9),
+    ],
     start: -11.2,
     edge: 2.48,
     end: 0.06,

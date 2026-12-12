@@ -40,10 +40,35 @@ run(async ({ browser, url, evidence }) => {
   };
   const shots = [];
   await page.keyboard.press('Enter');
+  // Reach the bridge checkpoint through the meadow using ordinary controls.
+  const read = () => page.evaluate(() => readGame());
+  const wait = async (fn, arg) => {
+    for (let n = 0; n < 120; n++) {
+      if (await page.evaluate(fn, arg)) return;
+      await advance(8);
+    }
+    throw Error('Route timed out at ' + JSON.stringify((await read()).player));
+  };
+  await require('./route.cjs')({
+    read,
+    wait,
+    drive: async (key, until, arg) => {
+      await page.keyboard.down(key);
+      try {
+        await wait(until, arg);
+      } finally {
+        await page.keyboard.up(key);
+      }
+    },
+    stop: () => wait(() => readGame().player.speed === 0),
+    bubble: () => page.keyboard.press('f'),
+    whistle: () => page.keyboard.press('Space'),
+  });
   for (const ticks of [424, 460]) {
     await page.keyboard.press('r');
     await hold('s', 90);
-    await hold('d', ticks);
+    // Three pivot steps first, then the original driving interval.
+    await hold('d', ticks + 3);
     await advance(180);
     const { level, mode, player, tilt } = await page.evaluate(() => readGame());
     assert.equal(mode, 'playing');

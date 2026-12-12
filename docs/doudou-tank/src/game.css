@@ -213,9 +213,16 @@ body[data-mode='title']:has(nav:not([hidden])) #start {
   display: flex;
   gap: clamp(18px, 3.6vw, 36px);
 }
-#keys {
+#keys,
+#touch-keys {
+  width: min(96vw, 760px);
   font-weight: 600;
   font-size: 14px;
+  text-align: center;
+  text-wrap: balance;
+}
+#touch-keys {
+  display: none;
 }
 .round {
   display: flex;
@@ -249,10 +256,36 @@ body[data-mode='title']:has(nav:not([hidden])) #start {
   right: calc(var(--safe-r) + 13px);
   bottom: calc(var(--safe-b) + 18px);
 }
+#bubble {
+  width: 54px;
+  height: 54px;
+  bottom: calc(var(--safe-b) + 8px);
+  right: calc(var(--safe-r) + 8px);
+  padding: 5px;
+}
+#bubble svg {
+  width: 100%;
+  pointer-events: none;
+}
+#bubble kbd {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 21px;
+  height: 21px;
+  font: 800 14px/18px sans-serif;
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+#bubble:hover {
+  background: #fffbe9;
+}
 #controls {
   transition: opacity 0.45s;
 }
 body.crossing #steer,
+body.crossing #bubble,
 body.crossing #whistle {
   display: none;
 }
@@ -309,9 +342,26 @@ body.crossing #whistle {
   #whistle {
     display: flex;
   }
+  #bubble {
+    height: 68px;
+    width: 68px;
+    bottom: calc(var(--safe-b) + 18px);
+    right: calc(var(--safe-r) + 95px);
+    padding: 7px;
+  }
+  #touch-keys {
+    display: block;
+  }
+  #bubble kbd,
   #keys,
   #hint {
     display: none;
+  }
+}
+@media (max-width: 374px) and (min-height: 501px) {
+  #bubble {
+    bottom: calc(var(--safe-b) + 100px);
+    right: calc(var(--safe-r) + 13px);
   }
 }
 @media (max-aspect-ratio: 4/5) {
@@ -353,10 +403,25 @@ body.crossing #whistle {
   body[data-mode='title']:has(nav:not([hidden])) #start {
     bottom: 53px;
   }
+  #bubble,
   #whistle {
     bottom: var(--safe-b);
   }
   #break {
     gap: 3vh;
   }
+}
+#road-cue {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 13px;
+  background: #fff7dce8;
+  border-radius: 15px;
+  color: var(--ink);
+  font-size: clamp(13px, 2.2vh, 17px);
+  white-space: nowrap;
+  pointer-events: none;
 }

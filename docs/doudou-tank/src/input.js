@@ -45,7 +45,14 @@ export function controls(action) {
       return;
     }
     if (e.target.closest?.('button') && ['Enter', 'Space'].includes(e.code)) return;
-    const command = { Space: 'whistle', Escape: 'pause', KeyR: 'recover', Enter: 'confirm' }[e.code];
+    const command = {
+      KeyF: 'bubble',
+      KeyJ: 'bubble',
+      Space: 'whistle',
+      Escape: 'pause',
+      KeyR: 'recover',
+      Enter: 'confirm',
+    }[e.code];
     if (!command) return;
     e.preventDefault();
     if (!e.repeat) action(command);

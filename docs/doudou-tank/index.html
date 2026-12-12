@@ -16,13 +16,36 @@
     <section id="cover" hidden>
       <h1 aria-label="豆豆号，等等我！"><span>豆豆号，</span><span>等等我！</span></h1>
       <button id="start" class="primary">开始旅程</button>
-      <p id="hint">方向键驾驶　空格吹哨</p>
+      <p id="hint">方向键驾驶　F 吹泡泡　空格吹哨</p>
     </section>
 
     <p id="chapter" role="status" hidden></p>
     <div id="controls" hidden>
       <button id="pause" class="round" aria-label="暂停"><i></i><i></i></button>
       <div id="steer" aria-hidden="true"><div id="stick"><i></i></div></div>
+      <button id="bubble" class="round" aria-label="吹泡泡开路" aria-keyshortcuts="F J">
+        <svg viewBox="0 0 56 56" aria-hidden="true" fill="none">
+          <defs>
+            <radialGradient id="soap" cx="33%" cy="28%" r="74%">
+              <stop stop-color="#e3ffff"/>
+              <stop offset=".66" stop-color="#83dfed"/>
+              <stop offset="1" stop-color="#68cce9"/>
+            </radialGradient>
+          </defs>
+          <g stroke="#26768a" fill="url(#soap)" stroke-width="2.4">
+            <path d="M41 33c0 10-7.8 18.5-18.9 18.5S3.6 43.2 3.6 33.3c0-10 8.3-19 18.7-19S41 22 41 33Z"/>
+            <circle cx="43.4" cy="12" r="8.5"/>
+            <circle cx="15.5" cy="6" r="3.8" stroke-width="1.8"/>
+          </g>
+          <g stroke-linecap="round">
+            <path d="M20 47c7.6 1.4 14.6-3.4 16.3-10" stroke="#eca4cb" stroke-width="4"/>
+            <path d="M10 31c.8-4.7 3.5-8.1 7.8-10" stroke="white" stroke-width="4.2"/>
+            <path d="M40 11q.5-2 3-3" stroke="white" stroke-width="2.6"/>
+          </g>
+          <circle cx="24" cy="20" r="2.25" fill="white"/>
+        </svg>
+        <kbd>F</kbd>
+      </button>
       <button id="whistle" class="round" aria-label="吹鸭哨"><img src="./assets/duck.svg" alt=""></button>
     </div>
 
@@ -34,7 +57,8 @@
         <button id="retry">重新挑战</button>
         <button id="coverBtn">回封面</button>
       </div>
-      <p id="keys">WASD 或方向键驾驶　空格呼唤　R 回安全点　Esc 继续</p>
+      <p id="keys">WASD 或方向键驾驶　反向倒车　F 或 J 吹泡泡　空格呼唤　R 回安全点　Esc 继续</p>
+      <p id="touch-keys">左手拖动驾驶　点泡泡开路　点小鸭呼唤</p>
     </section>
     <section id="finish" hidden>
       <h2 id="ending"></h2>

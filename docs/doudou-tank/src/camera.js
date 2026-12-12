@@ -13,23 +13,34 @@ export function makeCamera() {
     const portrait = aspect < 0.9;
     const title = mode === 'title';
     const p = g.player;
+    // A restart, chapter cover or checkpoint can move the party across the
+    // whole map. Reframe immediately instead of flying through the scenery.
+    if (Math.abs(p.x - x) > 18) snap = true;
     const left = Math.min(g.ducks[2].x - 0.86, p.x - 3.05);
     const right = Math.max(g.ducks[0].x + 0.9, p.x + 3.2);
     const span = right - left;
+    const road = title ? 0 : clamp((g.level.start - p.x) / 7);
     const ditch = g.level.id === 3;
     const close = ditch && g.crossing && !g.won;
     // Look over the returning footboard before the nearest wheels reach its hinge.
     const approachExit = g.level.id === 1 && !title ? clamp((p.x + 0.8) / 3.4) : 0;
     const minWidth = title ? 15.8 : close ? 12.5 : ditch ? 18 : g.level.id === 1 ? 19.1 : 22.1;
-    const lead = portrait ? 0.18 : ditch ? 0.72 : 1.18;
-    const aim = clamp((right + left) / 2 + lead, -13, 13);
+    const lead = portrait ? 0.18 + road * 0.92 : (ditch ? 0.72 : 1.18) + road * 1.43;
+    const aim = clamp((right + left) / 2 + lead, g.level.origin - 3, 13);
     const k = snap ? 1 : 1 - Math.exp(-dt * (close ? 2.4 : 4.8));
     x += ((title ? -10.7 : close ? 0.35 : g.won && ditch ? 2.21 : aim) - x) * k;
-    y += ((title ? 2.09 : close ? 0.34 : ditch ? 1.16 : 1.65 + g.level.height * 0.34) - y) * k;
-    z += ((ditch && !g.crossing ? -1.55 : 0) - z) * k;
-    const target = portrait ? (close ? 10.9 : 11.4) : minWidth * Math.max(1, aspect / 2);
+    y +=
+      ((title ? 2.09 : close ? 0.34 : ditch ? 1.16 : 1.65 + g.level.height * 0.34 - road * 0.79) - y) *
+      k;
+    z += ((ditch && !g.crossing ? -1.55 : -road * 1.03) - z) * k;
+    const target = portrait
+      ? close
+        ? 10.9
+        : 11.4 + road * 4.2
+      : (minWidth + (21.4 - minWidth) * road) * Math.max(1, aspect / 2);
     width += (Math.max(target, span + (portrait ? 2.12 : 3.3)) - width) * k;
-    angle += ((title ? 0.34 : close ? 0.08 : ditch ? -0.14 : 0.18) - angle) * k;
+    angle +=
+      ((title ? 0.34 : close ? 0.08 : (ditch ? -0.14 : 0.18) * (1 - road) - 0.24 * road) - angle) * k;
     elevation +=
       ((title
         ? portrait
@@ -38,10 +49,10 @@ export function makeCamera() {
         : close
           ? 0.2
           : ditch && !g.won
-            ? 0.51
+            ? 0.51 + road * 0.1
             : portrait
-              ? 0.46 + approachExit * 0.11
-              : 0.297 + approachExit * 0.23) -
+              ? 0.46 + approachExit * 0.11 + road * 0.2
+              : 0.297 + approachExit * 0.23 + road * 0.29) -
         elevation) *
       k;
     const distance = width / (2 * Math.tan((Math.PI * camera.fov) / 360) * aspect);

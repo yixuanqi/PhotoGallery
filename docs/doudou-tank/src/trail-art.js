@@ -1,0 +1,426 @@
+import { add, batch, color, group, mat as M } from './kit.js';
+import { flowers } from './meadow.js';
+import { seed } from './paint.js';
+import { windmill } from './windmill.js';
+
+const white = color(0xffffff);
+const parasol = new THREE.SphereGeometry(1, 5, 5, 0, Math.PI / 4, 0, Math.PI / 2);
+const handle = new THREE.TorusGeometry(0.38, 0.048, 6, 14, Math.PI);
+
+// A flower bed has hundreds of strokes but only a few shapes. Preserve the
+// original painted materials and combine matte colours with per-instance tint.
+function finish(node) {
+  const byShape = new Map();
+  for (const o of node.children) {
+    if (!o.isMesh || !o.material.isMeshToonMaterial || o.material.map) continue;
+    if (!byShape.has(o.geometry)) byShape.set(o.geometry, []);
+    byShape.get(o.geometry).push(o);
+  }
+  for (const [geometry, parts] of byShape) {
+    const mesh = new THREE.InstancedMesh(geometry, white, parts.length);
+    parts.forEach((part, i) => {
+      part.updateMatrix();
+      mesh.setMatrixAt(i, part.matrix);
+      mesh.setColorAt(i, part.material.color);
+      node.remove(part);
+    });
+    mesh.receiveShadow = mesh.castShadow = true;
+    node.add(mesh);
+  }
+  return batch(node);
+}
+
+function apple(root, x, y, z, r) {
+  add(root, 'bud', M.berry, x, y, z, r, r * 1.06, r);
+  add(root, 'bud', M.lime, x + r * 0.42, y + r, z, r * 0.55, r * 0.19, r * 0.31, 0.57);
+  add(root, 'bud', M.peach, x - r * 0.29, y + r * 0.42, z + r * 0.79, 0.17 * r, 0.22 * r, 0.15 * r);
+}
+
+function tree(root, x, z, s, crown, orchard = false) {
+  add(root, 'post', M.woodWarm, x, 0.8 * s, z, 0.23 * s, 1.65 * s, 0.23 * s);
+  add(root, 'oval', M.brown, x, 0, z, 0.4 * s, 0.24 * s, 0.38 * s);
+  for (const [a, b, c, r] of [
+    [0, 2.3, 0, 1],
+    [-0.6, 1.76, 0.23, 0.8],
+    [0.62, 1.78, -0.1, 0.84],
+    [0.2, 1.86, 0.59, 0.76],
+  ]) {
+    add(root, 'oval', crown, x + a * s, b * s, z + c * s, r * s, r * s * 1.08, r * s);
+  }
+  if (orchard) {
+    for (const [a, b, c] of [
+      [0.66, 1.58, 1.21],
+      [-0.69, 1.98, 1.02],
+      [0.22, 2.39, 1.18],
+      [0.94, 2.18, 0.64],
+      [-0.18, 2.87, 0.84],
+    ]) {
+      apple(root, x + a * s, b * s, z + c * s, 0.17 * s);
+    }
+  }
+}
+
+function picnic(node, x) {
+  const z = -10.94;
+  add(node, 'box', M.blush, x, 0.018, z, 3.65, 0.04, 2.5);
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 9; j++) {
+      add(
+        node,
+        'box',
+        i % 2 && j % 2 ? M.berry : (i + j) % 2 ? M.blush : M.bright,
+        x + (j - 4) * 0.39,
+        0.04,
+        z + (i - 2) * 0.46,
+        0.39,
+        0.016,
+        0.46
+      );
+    }
+  add(node, 'post', M.woodWarm, x - 1.05, 1.1, z - 0.5, 0.061, 2.2, 0.061);
+  for (let n = 0; n < 8; n++)
+    add(
+      node,
+      parasol,
+      n % 2 ? M.bright : M.blush,
+      x - 1.05,
+      2.06,
+      z - 0.5,
+      1.64,
+      0.86,
+      1.64,
+      0,
+      0,
+      (n * Math.PI) / 4
+    );
+  add(node, 'bud', M.berry, x - 1.05, 2.93, z - 0.5, 0.11, 0.11, 0.11);
+  add(node, 'box', M.boards, x + 0.54, 0.3, z, 1.12, 0.55, 0.82);
+  add(node, 'box', M.brown, x + 0.54, 0.52, z, 1.18, 0.1, 0.88);
+  add(node, handle, M.woodWarm, x + 0.54, 0.53, z, 1.25, 1.38, 1);
+  for (let j = -1; j < 2; j++) apple(node, x + 0.53 + j * 0.33, 0.66, z + 0.18, 0.19);
+  add(node, 'post', M.teal, x - 0.45, 0.39, z + 0.5, 0.18, 0.68, 0.18);
+  add(node, 'post', M.bright, x - 0.45, 0.73, z + 0.5, 0.17, 0.14, 0.17);
+}
+
+function orchardCart(node, x) {
+  const z = -10.54;
+  for (const y of [0.52, 0.83, 1.14]) add(node, 'box', M.boards, x, y, z, 2.63, 0.26, 1.26);
+  for (const side of [-1, 1]) {
+    add(node, 'box', M.brown, x + side * 1.12, 0.86, z + 0.64, 0.16, 0.92, 0.11);
+    for (const dz of [-0.7, 0.7]) {
+      add(node, 'post', M.brown, x + side * 0.85, 0.43, z + dz, 0.44, 0.18, 0.44, 0, Math.PI / 2);
+      add(node, 'post', M.sand, x + side * 0.85, 0.43, z + dz * 1.09, 0.19, 0.23, 0.19, 0, Math.PI / 2);
+    }
+  }
+  for (let i = -2; i <= 2; i++) {
+    apple(node, x + i * 0.47, 1.39, z + 0.23, 0.25);
+    if (Math.abs(i) < 2) apple(node, x + i * 0.47 - 0.06, 1.71, z - 0.09, 0.26);
+  }
+  add(node, 'box', M.woodWarm, x + 1.77, 0.82, z, 1.26, 0.16, 0.18, 0.42);
+  for (const dx of [-1.93, -1.55, 1.63]) apple(node, x + dx, 0.2, z + 0.79, 0.21);
+}
+
+function lotus(node, x, y, z, r, bloom) {
+  add(node, 'post', M.pad, x, y, z, r, 0.044, r * 0.84);
+  if (!bloom) return;
+  for (let i = 0; i < 7; i++) {
+    const a = (i * 2 * Math.PI) / 7;
+    add(
+      node,
+      'bud',
+      M.treeFoliageSakura,
+      x + Math.sin(a) * r * 0.22,
+      y + r * 0.32,
+      z + Math.cos(a) * r * 0.22,
+      r * 0.18,
+      r * 0.36,
+      r * 0.18,
+      -0.74 * Math.sin(a),
+      0.74 * Math.cos(a)
+    );
+  }
+  add(node, 'bud', M.bright, x, y + r * 0.45, z, r * 0.19, r * 0.21, r * 0.19);
+}
+
+function pool(node, x, rnd) {
+  const z = -11.93;
+  add(node, 'oval', M.sand, x, -0.022, z, 4.19, 0.075, 2.61);
+  add(node, 'oval', M.river, x, 0.047, z, 3.96, 0.056, 2.43);
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.4;
+    if (i < 6)
+      lotus(
+        node,
+        x + Math.sin(a) * 2.53,
+        0.112,
+        z + Math.cos(a) * 1.45,
+        0.38 + rnd() * 0.2,
+        i % 2 === 0
+      );
+    const rx = x + Math.sin(a) * 4,
+      rz = z + Math.cos(a) * 2.46;
+    add(node, 'oval', M.stone, rx, 0.035, rz, 0.44, 0.28, 0.38);
+    if (i % 3) continue;
+    for (let j = -1; j < 2; j++) {
+      const height = 0.53 + rnd() * 0.53;
+      add(node, 'bud', M.leaf, rx + 0.21 * j, height / 2, rz, 0.075, height * 0.59, 0.075, -j * 0.16);
+      add(node, 'bud', M.brown, rx + 0.31 * j, height, rz, 0.071, 0.21, 0.071, -j * 0.16);
+    }
+  }
+}
+
+function cottage(node, x) {
+  const z = -13.54;
+  add(node, 'box', M.hullCream, x, 1.21, z, 3.54, 2.42, 2.44);
+  add(node, 'box', M.woodWarm, x, 0.89, z + 1.23, 0.79, 1.78, 0.09);
+  add(node, 'box', M.brown, x - 1.23, 3.14, z, 0.44, 1.56, 0.46);
+  for (const s of [-1, 1]) {
+    add(node, 'box', M.accentCoral, x + s, 2.74, z, 2.46, 0.35, 2.98, -s * 0.51);
+    add(node, 'box', M.teal, x + s * 1.1, 1.35, z + 1.25, 0.81, 0.91, 0.05);
+    add(node, 'box', M.sand, x + s * 1.1, 1.35, z + 1.29, 0.055, 0.91, 0.05);
+    add(node, 'box', M.sand, x + s * 1.1, 1.35, z + 1.29, 0.81, 0.055, 0.05);
+  }
+  add(node, 'box', M.hullCream, x, 2.22, z, 1.53, 1.53, 2.41, Math.PI / 4);
+}
+
+function bank(scene, level, start) {
+  // Match the bank, water and far meadow edges in meadow.js exactly.
+  const lip = group(scene);
+  for (let j = 0; j < 19; j++) {
+    const z = 5.36 - 1.05 * j;
+    add(lip, 'oval', M.treeFoliage2, start + 0.08, -0.39, z, 1.02, 0.45, 1.16);
+    add(
+      lip,
+      'oval',
+      j % 3 === 0 ? M.pad : M.leaf,
+      start - 0.72,
+      -0.83,
+      z,
+      1.17 + 0.46 * Math.sin(j),
+      0.74,
+      1.33
+    );
+    add(lip, 'oval', M.stairMoss, start - 0.19, -1.9, z, 0.84, 0.75, 0.66);
+    if (z < -9.4) {
+      add(lip, 'oval', M.leaf, start + 0.17, 0.37, z, 1.16, 1.08, 1.18);
+      flowers(lip, start + 0.9, z, M.peach, 1.2);
+    }
+  }
+  finish(lip);
+  const end = -level.edge - 20,
+    width = end - start,
+    x = (end + start) / 2;
+  add(scene, 'box', M.earthCliff, x, -1.6, -4.7, width, 2.9, 21);
+  const strips = Math.ceil(width / 16),
+    dx = width / strips;
+  for (let i = 0; i < strips; i++)
+    add(scene, 'box', M.meadowGrass, start + (i + 0.5) * dx, -0.14, -4.7, dx, 0.28, 21.2);
+  const horizon = start - 35;
+  add(scene, 'box', M.river, (horizon - 45) / 2, -2.45, 0, -45 - horizon, 0.6, 58).castShadow = false;
+  add(scene, 'box', M.meadowGrass, (horizon - 39) / 2, -1.72, -25, -39 - horizon, 2.6, 26).castShadow =
+    false;
+  return lip;
+}
+
+// Keep the middle of the lawn clear. The little prints are flush with the
+// grass, leaving the duck path readable even when the party turns around.
+function verge(node, level, w, rnd) {
+  for (let i = 0; i < w; i++) {
+    const x = i - w / 2;
+    add(node, 'oval', M.treeFoliage2, x, -0.39, 5.79 + rnd() * 0.24, 1.04, 0.48, 0.76);
+    add(node, 'oval', M.stairMoss, x, -2.21, 5.82 + rnd() * 0.46, 0.51, 0.61, 0.57);
+    const z = level.lane + Math.sin(i * 2.2) * 0.22;
+    add(node, 'bud', M.sand, x, -0.003, z, 0.164, 0.012, 0.116);
+    for (const s of [-1, 1])
+      add(node, 'bud', M.sand, x + 0.14, -0.002, z + s * 0.099, 0.065, 0.01, 0.054);
+    for (let j = 0; j < 5; j++)
+      add(
+        node,
+        'bud',
+        j % 2 ? M.lime : M.treeFoliage1,
+        x + rnd(),
+        -0.003,
+        rnd() * 11.3 - 8.2,
+        0.07 + rnd() * 0.21,
+        0.011,
+        0.04 + rnd() * 0.055
+      );
+    if (i % 4 === 0) {
+      const shift = 0.41 * Math.sin(i + level.id);
+      const m = [M.blush, M.bright, M.peach][Math.floor(rnd() * 3)];
+      for (let j = 0; j < 6; j++) {
+        flowers(
+          node,
+          x + shift + j * 0.31,
+          4.34 + rnd() * 1.09,
+          j % 3 === 1 ? M.bright : m,
+          0.69 + rnd() * 0.55
+        );
+        flowers(node, x - shift + j * 0.33, -9.12 - rnd() * 0.41, m, 0.9 + rnd() * 0.72);
+      }
+      add(node, 'oval', M.leaf, x + 1.92, 0.067, 5.14, 0.68, 0.34, 0.6);
+      add(node, 'oval', M.treeFoliage1, x + 2.4 + shift, 0.09, 5.48, 0.5, 0.47 + shift * 0.25, 0.32);
+      for (let j = -1; j <= 1; j++) {
+        add(
+          node,
+          'bud',
+          M.lime,
+          x + 2.17 + j * 0.083,
+          0.24,
+          4.74,
+          0.068,
+          0.27 + 0.094 * j,
+          0.052,
+          -j * 0.42
+        );
+      }
+      if (level.id === 2) apple(node, x + 1.63, 0.19, 4.51, 0.19);
+    }
+  }
+}
+
+function butterfly(root, pigment) {
+  const body = group(root);
+  add(body, 'oval', M.brown, 0, 0, 0, 0.035, 0.14, 0.035);
+  const wings = [-1, 1].map((s) => {
+    const wing = group(body);
+    add(wing, 'bud', pigment, s * 0.168, 0.093, 0, 0.22, 0.137, 0.035, s * 0.57);
+    add(wing, 'bud', M.peach, s * 0.122, -0.081, 0, 0.138, 0.097, 0.042, -s * 0.4);
+    add(wing, 'bud', M.bright, s * 0.226, 0.133, 0.033, 0.062, 0.047, 0.019);
+    return finish(wing);
+  });
+  return (t) => {
+    body.position.set(
+      4.32 * Math.sin(t * 0.76),
+      1.54 + 0.57 * Math.cos(1.63 * t),
+      -9.42 + 0.4 * Math.sin(t)
+    );
+    body.rotation.set(-0.49, 0.17, -0.55 * Math.cos(t * 0.76));
+    wings[0].rotation.y = 0.43 + 0.8 * Math.sin(t * 18);
+    wings[1].rotation.y = -wings[0].rotation.y;
+  };
+}
+
+function section(scene, x, width, i, count, level, rnd) {
+  const node = group(scene, x, 0, 0),
+    id = level.id;
+  const banks = group(node),
+    water = group(node),
+    far = group(node),
+    sky = group(node);
+  const offset = (rnd() - 0.5) * 2;
+  let blades;
+  const flutter = butterfly(node, id === 1 ? M.teal : M.blush);
+  verge(banks, level, width, rnd);
+  if (id === 1) {
+    if (i % 2 === 0) picnic(banks, offset);
+    else {
+      tree(banks, offset, -12.6, 1.94, M.treeFoliageSakura);
+      for (let j = 0; j < 28; j++)
+        flowers(banks, rnd() * 6 - 3, -9.6 - rnd() * 1.8, j % 4 === 0 ? M.blush : M.bright, 1.6 + rnd());
+    }
+  } else if (id === 2) {
+    if (i % 3 === 0) {
+      const mill = group(node, offset, 0, -12.13);
+      mill.scale.setScalar(0.92);
+      blades = windmill(mill, 0, 0.89, 0);
+    } else orchardCart(banks, offset);
+  } else if (i === count - 1) cottage(banks, offset);
+  else if (i % 2 === 0) pool(banks, offset, rnd);
+  else {
+    tree(banks, offset, -12.41, 1.96, M.treeFoliageSakura);
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 6; j++) {
+        const px = offset + s * (0.86 + 0.32 * j);
+        const h = 0.74 + 0.49 * rnd();
+        add(banks, 'bud', M.leaf, px, h * 0.45, -10.45, 0.073, h * 0.59, 0.083);
+        add(banks, 'bud', M.brown, px, h, -10.45, 0.11, 0.28, 0.11);
+        add(banks, 'oval', M.stairMoss, px, 0.056, -10.48 + rnd() * 0.33, 0.29, 0.21, 0.22);
+      }
+    }
+  }
+
+  for (const s of [-1, 1]) {
+    const side = width * 0.35 * s;
+    tree(
+      banks,
+      side,
+      -12.12 + rnd(),
+      1.05 + rnd() * 0.53,
+      id !== 2 && (i + s) % 3 === 0 ? M.treeFoliageSakura : M.treeFoliage1,
+      id === 2
+    );
+    tree(banks, side * 0.74, -14.3, 1.08 + rnd() * 0.66, i % 2 ? M.pine : M.treeFoliage2, id === 2);
+    for (let j = 0; j < 3; j++)
+      add(
+        banks,
+        'oval',
+        j % 2 ? M.treeFoliage2 : M.leaf,
+        side + j - 1,
+        0.29,
+        -9.89 - rnd() * 0.2,
+        0.67,
+        0.46 + rnd() * 0.39,
+        0.68
+      );
+    for (let j = 0; j < 2; j++)
+      add(
+        far,
+        'oval',
+        j ? M.pine : M.lime,
+        side * 0.8 + rnd() * 2,
+        -1.4,
+        -22 - j * 10 - rnd() * 3,
+        6 + rnd() * 4,
+        3.1 + rnd() * 3,
+        6.55
+      );
+  }
+  const cloudHeight = 5.8 + rnd() * 2.1;
+  for (const [cx, cy, r] of [
+    [-1.53, 0, 0.93],
+    [0, 0.52, 1.45],
+    [1.51, 0.22, 1.09],
+    [2.61, 0, 0.62],
+  ])
+    add(sky, 'oval', M.cloudWhite, cx * 1.44, cloudHeight + cy, -26, r * 1.48, r, r);
+  for (let j = 0; j < width * 2; j++) {
+    const px = (rnd() - 0.5) * width;
+    add(water, 'bud', M.foam, px, -2.141, 6.28 + rnd() * 6.94, 0.11 + rnd() * 0.5, 0.013, 0.033);
+    if (j % (id === 3 ? 3 : 7) === 0)
+      lotus(water, px, -2.113, 7.09 + rnd() * 3.8, 0.36 + rnd() * 0.42, j % 3 === 0);
+  }
+  finish(banks);
+  for (const layer of [far, sky, water]) finish(layer).traverse((o) => (o.castShadow = false));
+  return (g) => {
+    // r128 doesn't frustum-cull individual instances.
+    const distance = Math.abs(g.player.x - x) - width / 2;
+    node.visible = distance < 31;
+    if (!node.visible) return;
+    banks.visible = distance < 19;
+    water.visible = distance < 15;
+    flutter(g.time + i * 1.9);
+    sky.position.x = 3.5 * Math.sin(g.time * 0.072 + i);
+    water.position.z = 0.19 * Math.sin(g.time * 0.84 + i);
+    water.position.x = 0.26 * Math.sin(g.time * 0.5 + i * 0.31);
+    if (blades) blades.rotation.z = -g.time * 0.77;
+  };
+}
+
+export function trailArt(scene, level) {
+  const start = level.origin - 9;
+  if (!(start < -level.edge - 20)) return () => {};
+  const rnd = seed(1937 + level.id);
+  const root = group(scene);
+  const lip = bank(root, level, start);
+  const length = -22 - start;
+  const count = Math.max(1, Math.round(length / 18)),
+    width = length / count;
+  const sections = Array.from({ length: count }, (_, i) =>
+    section(root, start + width * (i + 0.5), width, i, count, level, rnd)
+  );
+  return (g) => {
+    lip.visible = g.player.x - start < 21;
+    for (const step of sections) step(g);
+  };
+}

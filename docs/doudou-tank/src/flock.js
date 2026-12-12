@@ -1,10 +1,10 @@
 import { approach, clamp, deck, dt } from './physics.js';
 
-export function makeFlock(l) {
+export function makeFlock(l, start = l.start) {
   return [0, 1, 2].map((i) => ({
-    x: l.start - 1.15 - i * 1.14,
+    x: start - 1.15 - i * 1.14,
     y: 0,
-    z: l.lane,
+    z: start < l.start ? Math.max(2.1, l.lane) : l.lane,
     yaw: 0,
     speed: 0,
     waiting: false,
@@ -24,6 +24,21 @@ function walk(d, x, speed) {
 }
 export function follow(g) {
   const { level: l, player: p, ducks: flock } = g;
+  if (g.progress <= l.gates.length) {
+    const gate = l.gates[g.progress];
+    const gather = gate?.kind === 'call' && g.gates[g.progress].called && p.x < gate.x - 0.12;
+    const lane = l.lane + Math.max(0, 2.1 - l.lane) * clamp((l.start - p.x) / 8);
+    for (const [i, d] of flock.entries()) {
+      d.call = Math.max(0, d.call - dt);
+      d.cheer = Math.max(0, d.cheer - dt);
+      const aim = (gather ? gate.x - 1.25 : p.x - (d.call ? 0.45 : 1.12)) - 1.14 * i;
+      const limit = i ? flock[i - 1].x - 1.1 : Infinity;
+      walk(d, Math.min(limit, aim), clamp(2.56 + Math.abs(aim - d.x) * 1.8, 2.6, 5.5));
+      if (i) d.x = Math.min(limit, d.x);
+      d.z = lane + Math.sin(g.time * 2 + i * 2) * 0.06;
+    }
+    return;
+  }
   if (l.id !== 2) return singleSpan(g);
   const near = deck(g, -l.edge, true) < 0.09;
   const far = deck(g, l.edge, true) < 0.09;

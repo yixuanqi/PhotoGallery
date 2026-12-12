@@ -1,13 +1,29 @@
+import { turnout, gateStates, updateTrail, callGate } from './trail.js';
 import { levels } from './levels.js';
 import { dt, drive, vehicle } from './physics.js';
 import { makeFlock, follow } from './flock.js';
 
-export function createGame(id, sound = () => {}) {
+export function bridgeStart(id) {
+  return createGame(id, undefined, levels[id].gates.length + 1);
+}
+
+export function createGame(id, sound = () => {}, progress = 0) {
   const level = levels[id];
+  const [x, z] = turnout(level, progress);
   return {
     level,
-    player: vehicle(level, level.start),
-    ducks: makeFlock(level),
+    player: { ...vehicle(level, x), z },
+    ducks: makeFlock(level, x),
+    progress,
+    gates: gateStates(level, progress),
+    bubble: null,
+    burst: null,
+    cooldown: 0,
+    aiming: false,
+    docked: false,
+    ferry: 0,
+    pulling: false,
+    pullTime: 0,
     time: 0,
     tilt: 0,
     omega: 0,
@@ -21,7 +37,7 @@ export function createGame(id, sound = () => {}) {
 }
 
 export function recover(g) {
-  const fresh = createGame(g.level.id, g.sound);
+  const fresh = createGame(g.level.id, g.sound, g.checkpoint ? g.level.gates.length + 1 : g.progress);
   if (g.checkpoint) {
     const middle = g.level.id === 2;
     Object.assign(fresh.player, {
@@ -38,12 +54,18 @@ export function recover(g) {
       )
     );
     fresh.checkpoint = 1;
+    fresh.docked = !middle;
   }
   Object.assign(g, fresh);
 }
 
 export function whistle(g) {
   for (const d of g.ducks) d.call = 1;
+  callGate(g);
+  if (g.docked && !g.pulling && !g.crossing) {
+    g.pulling = true;
+    g.sound('wood');
+  }
   g.sound('call');
 }
 
@@ -65,11 +87,30 @@ export function step(g, x = 0, z = 0) {
   }
   g.time += dt;
   const previous = g.tilt;
+  updateTrail(g, dt);
   drive(g, x, z);
+  if (g.docked && !g.crossing) {
+    const p = g.player;
+    p.pitch *= 0.89;
+    p.lean *= 0.89;
+    p.roll *= 0.89;
+    p.yaw *= 0.89;
+    p.y = -g.level.height;
+    if (g.pulling) {
+      const t = Math.min(1, (g.pullTime += dt) / 1.65);
+      g.ferry = t * t * (3 - 2 * t);
+      p.z = -3.38 * (1 - g.ferry);
+      if (t === 1) {
+        p.pitch = p.lean = p.roll = p.yaw = 0;
+        g.crossing = true;
+        g.sound('wood');
+      }
+    }
+  }
   if (Math.abs(previous) < 0.92 && Math.abs(g.tilt) >= 0.92) g.sound('wood');
   follow(g);
   if (g.won) {
-    Object.assign(g.player, { speed: 0, vx: 0, vz: 0, lean: 0 });
+    Object.assign(g.player, { speed: 0, travel: 0, vx: 0, vz: 0, lean: 0 });
     g.sound('win', g.level.id);
   }
 }

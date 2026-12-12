@@ -1,10 +1,14 @@
 const assert = require('node:assert/strict');
+const route = require('./route.cjs');
 const seesaw = require('./prototype.cjs');
 module.exports = async (api) => {
   const { input, read, drive, stop, wait, whistle, pause, resume, photo, refresh } = api;
   await input('start');
   await wait(() => readGame().time > 0.5);
-  await drive('d', () => readGame().player.x > -7.5);
+  await drive('d', () => {
+    const g = readGame();
+    return g.player.x >= g.level.origin + 3;
+  });
   await stop();
   const parked = await read();
   assert.equal(parked.player.speed, 0);
@@ -20,7 +24,14 @@ module.exports = async (api) => {
   await pause();
   await input('retry');
   const retry = await read();
-  assert.equal(retry.player.x, retry.level.start);
+  assert.equal(retry.player.x, retry.level.origin);
+  const chapters = [];
+  let start = Date.now();
+  function finish(level) {
+    // Real wall time includes pictures, wrong paths, retries and checkpoint loads.
+    chapters.push({ level, scenarioSeconds: (Date.now() - start) / 1000 });
+  }
+  await route(api);
   await drive('d', () => readGame().player.x > 6);
   await stop();
   await wait(() => readGame().tilt < 0.025);
@@ -31,21 +42,31 @@ module.exports = async (api) => {
   await photo('garden');
   await wait(() => readGame().mode === 'finished');
   assert.equal((await read()).save.unlocked, 2);
+  finish(1);
   await input('next');
+  start = Date.now();
+  await route(api);
   await seesaw(api);
+  finish(2);
   await input('next');
   await wait(() => readGame().level.id === 3 && readGame().time > 0.42);
-  await drive('d', () => readGame().player.x >= -8.46);
+  start = Date.now();
+  await route(api);
+  await drive('d', () => readGame().player.x >= -10.41);
   await stop();
-  assert.ok((await read()).player.x < -8.3);
-  await drive('w', () => readGame().player.z < -3.18);
-  await drive('d', () => readGame().player.x > -0.25);
+  assert.ok((await read()).player.x < -10.39);
+  await drive('w', () => readGame().player.z <= -3.8);
+  await drive('d', () => readGame().docked);
   await stop();
   await wait(() => readGame().ducks[2].x > -5.55);
   await photo('ditch');
   await refresh();
   assert.equal((await read()).checkpoint, 1);
-  await drive('s', () => readGame().player.z > -0.025);
+  const dock = await read();
+  assert.ok(dock.docked && !dock.crossing && !dock.pulling);
+  await whistle();
+  await wait(() => readGame().pulling || readGame().crossing);
+  await photo('pull');
   await wait(() => readGame().crossing && readGame().ducks[1].x > -0.29);
   const deck = await read();
   assert.ok(deck.ducks.every((d) => Math.abs(d.x) < 2.3 && Math.abs(d.y - deck.player.y - 1.42) < 0.03));
@@ -55,6 +76,7 @@ module.exports = async (api) => {
   await wait(() => readGame().mode === 'finished');
   const result = await read();
   assert.ok(result.won && result.save.finished && result.player.y === 0);
+  finish(3);
   await photo('home');
   await input('next');
   await wait(() => readGame().mode === 'title');
@@ -65,4 +87,5 @@ module.exports = async (api) => {
   await input('coverBtn');
   await refresh();
   assert.equal((await read()).level.id, 2);
+  return chapters;
 };

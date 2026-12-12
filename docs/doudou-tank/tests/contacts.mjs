@@ -4,7 +4,9 @@ import { bridge } from '../src/bridge.js';
 import { creek } from '../src/creek.js';
 import { makeCamera } from '../src/camera.js';
 import { dt } from '../src/physics.js';
-import { createGame, step } from '../src/simulation.js';
+import { bridgeStart as createGame, step, whistle } from '../src/simulation.js';
+import { approachBridge } from './trail-drive.mjs';
+import { gateArt } from '../src/gate-art.js';
 import { mat } from '../src/kit.js';
 
 const screens = [
@@ -101,9 +103,10 @@ const plans = [
     3,
     [
       ['d', 104],
-      ['w', 97],
-      ['d', 321],
-      ['s', 160],
+      ['w', 190],
+      ['d', 440],
+      ['call', 1],
+      ['s', 220],
       ['', 1150],
     ],
   ],
@@ -111,9 +114,10 @@ const plans = [
     'ramp-lift',
     3,
     [
-      ['w', 110],
-      ['d', 360],
-      ['s', 190],
+      ['w', 190],
+      ['d', 440],
+      ['call', 1],
+      ['s', 220],
       ['', 1070],
     ],
   ],
@@ -188,6 +192,7 @@ function run([id, level, keys]) {
   const eyePoint = new THREE.Vector3();
   for (const [input, n] of keys)
     for (let i = 0; i < n; i++) {
+      if (input === 'call') whistle(g);
       step(
         g,
         Number(input.includes('d')) - Number(input.includes('a')),
@@ -263,7 +268,106 @@ function run([id, level, keys]) {
   for (const k in r.pairs) r.pairs[k] = round(r.pairs[k]);
   return r;
 }
+function trailRun(level) {
+  const tank = createTank(),
+    root = new THREE.Group();
+  const parts = [box(tank.root.getObjectByName('duck-deck'))];
+  for (const name of ['track-shoe', 'track-cleat']) {
+    const mesh = tank.root.getObjectByName(name);
+    for (let i = 0; i < mesh.count; i++) parts.push(box(mesh, i));
+  }
+  let animate, gates;
+  const r = { id: 'trail-' + level, level, ticks: 0, depth: 0, failedTicks: 0, observed: [] };
+  // Include individual rendered leaves, ribbons and mill blades. Ignore the
+  // flat painted arrows, gate slots and ground markings beneath the vehicle.
+  const cache = new Map();
+  approachBridge(level, (g) => {
+    if (!animate) {
+      animate = gateArt(root, g.level);
+      gates = root.children;
+      requireProbe(gates.length === g.level.gates.length, 'road gates');
+    }
+    r.ticks++;
+    const gate = gates[g.progress],
+      p = g.player;
+    if (!gate || Math.abs(gate.position.x - p.x) > 5.1) return;
+    animate(g, dt);
+    root.updateMatrixWorld(true);
+    tank.update(p, g.time, dt);
+    tank.root.updateMatrixWorld(true);
+    for (const part of parts) part.update();
+    let worst = 0;
+    gate.traverseVisible((mesh) => {
+      if (!mesh.isMesh) return;
+      if (!cache.has(mesh))
+        cache.set(
+          mesh,
+          mesh.isInstancedMesh ? Array.from({ length: mesh.count }, (_, i) => box(mesh, i)) : [box(mesh)]
+        );
+      for (const obj of cache.get(mesh)) {
+        obj.update();
+        if (obj.center.y + obj.ext.y < 0.055) continue;
+        r.observed[g.progress] = (r.observed[g.progress] || 0) + 1;
+        if (
+          Math.abs(obj.center.x - p.x) > obj.ext.x + 3.1 ||
+          Math.abs(obj.center.z - p.z) > obj.ext.z + 3.1
+        )
+          continue;
+        for (const part of parts) {
+          const d = penetration(part, obj);
+          worst = Math.max(worst, d);
+          if (d > r.depth) {
+            r.depth = d;
+            r.deepest = {
+              tick: r.ticks,
+              x: p.x,
+              z: p.z,
+              yaw: p.yaw,
+              gate: g.progress,
+              object: gate.name,
+              part: part.name,
+            };
+          }
+        }
+      }
+    });
+    if (worst > limits.forbidden) r.failedTicks++;
+  });
+  requireProbe(
+    gates.every((_, i) => r.observed[i] > 0),
+    'road gate missed in ' + level
+  );
+  r.depth = round(r.depth);
+  return r;
+}
+
+// A turn followed by a chapter reset can leave a fractional tread offset
+// smaller than one ULP of the complete path. Exercise both sides of the seam.
+function checkTreadSeam() {
+  const tank = createTank();
+  const p = createGame(1).player;
+  const deltas = [0, 1e-16, -1e-16, 2e-16, -2e-16, 1e-12, -1e-12, 0];
+  for (const distance of deltas) {
+    tank.update({ ...p, distance }, 0, dt);
+    for (const name of ['track-shoe', 'track-cleat']) {
+      const parts = tank.root.getObjectByName(name);
+      requireProbe(
+        parts.count === 88 && parts.instanceMatrix.array.every(Number.isFinite),
+        name + ' seam'
+      );
+    }
+  }
+  return deltas.length;
+}
+
 export function audit() {
-  const runs = plans.map(run);
-  return { screens, limits, runs, failures: runs.filter((r) => r.failedTicks).map((r) => r.id) };
+  const seamSamples = checkTreadSeam();
+  const runs = [...plans.map(run), ...[1, 2, 3].map(trailRun)];
+  return {
+    screens,
+    limits,
+    seamSamples,
+    runs,
+    failures: runs.filter((r) => r.failedTicks).map((r) => r.id),
+  };
 }

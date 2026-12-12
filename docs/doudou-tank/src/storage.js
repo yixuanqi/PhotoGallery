@@ -1,3 +1,4 @@
+import { levels } from './levels.js';
 const key = 'doudou.journey.v1';
 export function readSave() {
   try {
@@ -8,6 +9,11 @@ export function readSave() {
       level: s.level,
       unlocked: s.unlocked,
       checkpoint: Number(s.level > 1 && s.checkpoint === 1),
+      ...(Number.isInteger(s.progress) &&
+      s.progress >= 0 &&
+      s.progress <= levels[s.level].gates.length + 1
+        ? { progress: s.progress }
+        : {}),
       finished: s.finished === true && s.unlocked === 3,
     };
   } catch {

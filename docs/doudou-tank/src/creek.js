@@ -78,6 +78,23 @@ export function creek(scene, l) {
   const step = planks(scene, 4.69, 0.12, 1.22, 3.32, 1.23, 6);
   const lift = planks(scene, 0, -1.4, 0, 4.89, 3.96, 9);
   lift.name = 'lift';
+  // A little trolley, with brass runners and two embedded rails.
+  const rails = group(scene);
+  for (const sign of [-1, 1]) {
+    add(rails, 'box', M.brown, sign * 1.72, -1.413, -1.7, 0.18, 0.026, 7.5);
+    add(rails, 'box', M.accentYellow, sign * 1.72, -1.395, -1.7, 0.064, 0.015, 7.5);
+    for (const end of [-1, 1])
+      add(lift, 'post', M.accentYellow, sign * 2.18, 0.026, end * 1.72, 0.105, 0.04, 0.105);
+  }
+  batch(rails);
+  // A duck emblem on the front edge answers the whistle as the trolley moves.
+  const bell = group(lift, 0, -0.18, 2.02);
+  add(bell, 'post', M.brown, 0, 0, 0, 0.34, 0.08, 0.34, 0, Math.PI / 2);
+  add(bell, 'post', M.hullCream, 0, 0, 0.055, 0.29, 0.04, 0.29, 0, Math.PI / 2);
+  add(bell, 'oval', M.accentYellow, -0.04, -0.045, 0.107, 0.16, 0.11, 0.04);
+  add(bell, 'oval', M.accentYellow, 0.068, 0.06, 0.11, 0.11, 0.115, 0.045);
+  add(bell, 'oval', M.accentCoral, 0.172, 0.045, 0.13, 0.08, 0.035, 0.025);
+  add(bell, 'oval', M.brown, 0.091, 0.093, 0.156, 0.022, 0.022, 0.012);
   const riser = group(scene, 0, -1.82, 0);
   for (const s of [-1, 1])
     for (const r of [-1, 1]) add(riser, 'post', M.accentYellow, s * 1.9, 0.5, r * 1.63, 0.16, 1, 0.16);
@@ -87,6 +104,8 @@ export function creek(scene, l) {
     const arrived = g.ducks.filter((d) => d.x > l.edge + 0.42).length;
     lowering += (arrived / 3 - lowering) * (1 - Math.exp(-dt * 4));
     step.position.y = 0.115 - 0.082 * lowering;
+    bell.rotation.z = g.docked && !g.crossing ? Math.sin(g.time * 5) * 0.22 : 0;
+    lift.position.z = riser.position.z = -3.38 * (1 - g.ferry);
     lift.position.y = -l.height + g.lift;
     riser.scale.y = 0.4 + g.lift;
     light(g, dt);

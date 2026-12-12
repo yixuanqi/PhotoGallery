@@ -9,6 +9,9 @@ function sample(context, event, index) {
     return: 0.49,
     call: 1.02,
     wood: 0.64,
+    bubble: 0.33,
+    pop: 0.29,
+    open: 0.84,
     grass: 0.16,
     step: 0.56,
     safe: 0.45,
@@ -61,6 +64,20 @@ function sample(context, event, index) {
   }
 
   switch (event) {
+    case 'bubble':
+      brush(0, 0.13, 0.07);
+      layer(0, 0.29, (t, u) => 0.18 * Math.sin(tau * t * (252 + 247 * u)) * Math.sin(Math.PI * u));
+      chirp(0.065, 624, 0.16, 0.06);
+      break;
+    case 'pop':
+      brush(0, 0.065, 0.15);
+      layer(0, 0.088, (t, u) => 0.27 * Math.sin(tau * t * (850 - 356 * u)) * Math.exp(-4 * u));
+      bar(0.05, 1046, 0.085, 0.21);
+      break;
+    case 'open':
+      bar(0, 196, 0.23, 0.34);
+      [523, 659, 784, 1046].forEach((hz, i) => bar(i * 0.102, hz, 0.13, 0.52));
+      break;
     case 'grass':
       brush(0, 0.15, 0.14);
       bar(0.012, 114 + index * 9, 0.038, 0.11);

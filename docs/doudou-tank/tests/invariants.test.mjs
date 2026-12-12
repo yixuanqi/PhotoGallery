@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, whistle, recover } from '../src/simulation.js';
+import { bridgeStart as createGame, step, whistle, recover } from '../src/simulation.js';
 import { drive, park } from './drive.mjs';
 import { readSave, writeSave } from '../src/storage.js';
 
@@ -41,6 +41,7 @@ test('reverse and early exits cannot split, overlap or strand the queue', () => 
       } else {
         drive(g, 2, 0, -1);
         drive(g, 5, 1);
+        whistle(g);
         drive(g, 2, 0, 1);
       }
       drive(g, 10);
@@ -57,7 +58,9 @@ test('ditch approach stays on grass and entering the narrow lift stops steering'
   drive(g, 3, 1);
   drive(g, 0.75, 0, 1);
   assert.ok(Math.abs(g.player.yaw) < 0.01);
-  drive(g, 1, 0, 1);
+  assert.ok(g.docked && !g.crossing);
+  whistle(g);
+  drive(g, 2, 0, 1);
   assert.equal(g.player.pitch, 0);
   assert.ok(g.crossing);
 });

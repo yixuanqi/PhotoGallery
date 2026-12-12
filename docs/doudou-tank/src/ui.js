@@ -3,7 +3,19 @@ const number = ['', '一', '二', '三'];
 const endings = ['', '一只、两只、三只！', '都过来啦！', '豆豆号，我们到家啦！'];
 
 export function makeUI(action) {
-  for (const id of ['start', 'pause', 'resume', 'retry', 'recover', 'coverBtn', 'next', 'whistle']) {
+  // A second finger on a touch screen may never dispatch a click while
+  // the joystick holds the primary pointer. Handle presses independently.
+  for (const id of ['bubble', 'whistle']) {
+    get(id).addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      action(id);
+    });
+    get(id).addEventListener('click', (e) => {
+      if (e.detail === 0) action(id); // Keyboard and assistive technology.
+    });
+  }
+  for (const id of ['start', 'pause', 'resume', 'retry', 'recover', 'coverBtn', 'next']) {
     get(id).addEventListener('click', (e) => {
       e.currentTarget.blur();
       action(id);

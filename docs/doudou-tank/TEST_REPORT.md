@@ -2,7 +2,26 @@
 
 2026-12-12 · Windows · Node 24.14.0 · playwright-core 1.62.1 · Chrome 158.0.8127.107，Headless 模式。WebGL 2 报告 ANGLE、Intel Arc 140V、Direct3D 11。测试服务只监听 127.0.0.1，使用 `/PhotoGallery/doudou-tank/`。没有部署、推送或写入线上进度。
 
-## 桥边穿模专项复测
+## 转向与沿途机关
+
+本次保留三个过河谜题和 4.4 的最高车速。在桥前增加草捆、花篱、风车门和鸭掌踏板。开阔处可以原地转身，窄桥自动沿车道回正，第三关沟底由托盘带动车体。下表是 [Chrome 30 Hz 键盘路线](../../evidence/doudou-tank/trail/cadence.json)的模拟用时。旧数据取自[初版记录](../../evidence/doudou-tank/cadence.json)，比较前后时请使用含演出的两列。
+
+| 关卡 | 新增障碍数 | 初版含演出 | 本次到桥前 | 本次达成胜利 | 本次含演出 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 等一下，桥又抬起来了 | 4 | 9.29 秒 | 24.22 秒 | 31.79 秒 | 33.46 秒 |
+| 桥要走两次 | 6 | 12.65 秒 | 33.77 秒 | 44.82 秒 | 46.49 秒 |
+| 缺的那一块 | 7 | 14.16 秒 | 42.82 秒 | 54.91 秒 | 58.19 秒 |
+
+- 从各版第一关起点按住 W 约 0.9 秒。[旧版](../../evidence/doudou-tank/trail/steering-5eab34b.jpg)可看见车头仍朝右。[新版](../../evidence/doudou-tank/trail/steering-current.jpg)已原地转向 90° 并开始向上行驶。[测量记录](../../evidence/doudou-tank/trail/steering.json)中垂直履带的最大速度从 约 3.38 降到 1e−9 以下。另测 60,384 个混合轴输入物理步，垂直履带的单步位移均在 1e−9 以内。
+- `npm run check` 包含 15 项 Node 测试和 [13 条几何路线](../../evidence/doudou-tank/trail/contacts.json)。合计 24,470 步，失败步数为 0。三条沿途路线覆盖全部 17 处机关，受测履带、齿块、车背与路障的最大穿入量为 0。十条桥面路线最大接触深度 0.006682，低于 0.01。两处出口[回弹](../../evidence/doudou-tank/trail/exit-424.jpg)与[停车](../../evidence/doudou-tank/trail/exit-460.jpg)均未发现鸭道板遮住近侧轮毂中心。
+- [1920×1080 方向键](../../evidence/doudou-tank/trail/run-1920.json)、[1366×768 WASD](../../evidence/doudou-tank/trail/run-1366.json)、[390×844 竖屏触摸](../../evidence/doudou-tank/trail/run-390.json)、[844×390 横屏触摸](../../evidence/doudou-tank/trail/run-844.json)从新档完成三关，各采集 16 个画面。无控制台、页面或资源错误。另测误吹鸭掌门、只转动一只风车、错过桥面、前后倒车、暂停、重试、过首障和桥区存档刷新。通关路径仅通过页面输入，未写入胜利状态。
+- 初次并行模拟触摸时松手过晚，车越过跷跷板的入口受力区。测试加入停车后观察及按键或摇杆修正，保留原过桥条件。120 Hz 测试还发现切到第二关时，残余转角可令最后一节履带的距离大于路径长度约 1.78e−15，导致取点越界。用 1e−16 的里程复现同一异常，修正了闭合路径的取模接缝，并纳入 8 组固定输入检查。
+- 修正后按 30、60、120 Hz 分别运行 `tests/cadence.cjs`，三次均完成三关，逐关比较三只鸭的终点、路段进度、检查点和解锁结果均相同。各关胜利用时的最大差值分别为 0.22、0.25、1.02 秒。脚本控制帧时间戳并根据状态发送按键，输入到达时机有差异，这些数字不能用来推算设备的实际帧率。
+- [连续操作](../../evidence/doudou-tank/trail/soak.json)在履带接缝修正前于第一关桥区完成 24 轮前进、吹哨、倒车与复位。观测 120.98 秒，几何体 120 个、纹理 14 张，首尾相同。[平台检查](../../evidence/doudou-tank/trail/platform.json)覆盖横竖屏切换、损坏存档、禁止存储、无 WebGL 回退及音频播放。仓库项目目录和星海入口脚本通过。
+
+已看过[吹泡泡](../../evidence/doudou-tank/trail/bubble-1366.jpg)、[绕行](../../evidence/doudou-tank/trail/turn-844.jpg)、[双风车](../../evidence/doudou-tank/trail/mill-1366.jpg)、[三只鸭踩踏板](../../evidence/doudou-tank/trail/call-390.jpg)、[沟底托盘](../../evidence/doudou-tank/trail/pull-844.jpg)和[车背过河](../../evidence/doudou-tank/trail/deck-844.jpg)。这些路线覆盖指定部件和取样时刻，未穷举全部输入、装饰物和轮缘局部遮挡。时长基于已知解法，不含首次观察和思考。移动端使用 Chrome 模拟触控，仍需真机和新玩家验证转向手感、连续机关是否重复、提示出现的时机以及后两关的节奏。
+
+## 桥边穿模专项复测（5eab34b 存档）
 
 用户报告第一关出口的木板盖住履带。初次验收在车已完全离开木板后拍照，且仅检查角色中心投影，因而漏掉回弹过程。按同一套输入在 Chrome 中测试开发分支的 36baf1d 和修复版。基线加载该提交的六个原始模块，额外只给被测网格加名称。两次都使用当前的检测器和阈值，保留[失败记录](../../evidence/doudou-tank/contacts/before-contacts.json)及[复测记录](../../evidence/doudou-tank/contacts/after-contacts.json)。
 

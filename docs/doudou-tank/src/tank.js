@@ -333,7 +333,10 @@ function makeRunningGear(parent) {
         );
       }
       const spacing = length / links;
-      const offset = ((-travel % spacing) + spacing) % spacing;
+      const phase = ((-travel % spacing) + spacing) % spacing;
+      // Near a full link the last sample can round beyond the closed path.
+      // Use its equivalent first sample at the seam, including after resets.
+      const offset = spacing - phase < Number.EPSILON * length ? 0 : phase;
       let segment = 0;
       for (let i = 0; i < links; i++) {
         const s = offset + i * spacing;
