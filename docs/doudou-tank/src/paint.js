@@ -11,7 +11,7 @@ const PALETTE = {
   cocoaInk: 0x4a3728,
 };
 
-function createPaintedBrushTexture(baseHex, warmTintHex,highlightHex) {
+function createPaintedBrushTexture(baseHex, warmTintHex, highlightHex) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
@@ -70,19 +70,19 @@ const TEXTURES = {
   woodWarm: createPaintedBrushTexture('#b87c4c', '#9e6437', '#ce9363'),
   stoneWarm: createPaintedBrushTexture('#e5dccb', '#d1c5b0', '#f5efe4'),
   stoneMoss: createPaintedBrushTexture('#cbbfa9', '#9ab57a', '#dfd6c5'),
-  trackCocoa: createPaintedBrushTexture('#594639', '#45352a', '#6e5849')
+  trackCocoa: createPaintedBrushTexture('#594639', '#45352a', '#6e5849'),
 };
 
 function makeStorybookMat(mapOrColor, isColor) {
   if (isColor) {
     return new THREE.MeshToonMaterial({
       color: mapOrColor,
-      gradientMap: TOON_GRADIENT
+      gradientMap: TOON_GRADIENT,
     });
   }
   return new THREE.MeshToonMaterial({
     map: mapOrColor,
-    gradientMap: TOON_GRADIENT
+    gradientMap: TOON_GRADIENT,
   });
 }
 
@@ -104,7 +104,11 @@ const MATERIALS = {
   treeFoliage1: makeStorybookMat(0x63ad53, true),
   treeFoliage2: makeStorybookMat(0x82c464, true),
   treeFoliageSakura: makeStorybookMat(0xf7a8b8, true),
-  cloudWhite: new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xfff8ee, emissiveIntensity: 0.25 }),
+  cloudWhite: new THREE.MeshLambertMaterial({
+    color: 0xffffff,
+    emissive: 0xfff8ee,
+    emissiveIntensity: 0.25,
+  }),
   headlightGlow: new THREE.MeshBasicMaterial({ color: 0xfff099 }),
   inkLine: new THREE.LineBasicMaterial({ color: PALETTE.cocoaInk, transparent: true, opacity: 0.36 }),
 };

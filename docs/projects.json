@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 42,
+  "catalogVersion": 43,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "projects": [
     {
       "id": "galaxy",
@@ -378,17 +378,17 @@
     },
     {
       "id": "doudou-tank",
-      "name": "豆豆号坦克实验室",
-      "nameEn": "Doudou Tank · Storybook Terrain Lab",
+      "name": "豆豆号，等等我！",
+      "nameEn": "Doudou, Wait for Me!",
       "kind": "interactive-web",
-      "category": "simulation",
-      "status": "published",
-      "summary": "驾驶可爱的豆豆号小坦克，在不同地形间探索，观察履带贴地、车身俯仰与负重轮行程，并调整弹簧、阻尼和驱动参数。",
+      "category": "game",
+      "status": "testing",
+      "summary": "驾驶沉甸甸的玩具豆豆号，穿过蒲公英草地和跷跷板桥，帮三只小鸭找到回家的路。",
       "tags": [
         "Three.js",
-        "履带与悬挂",
-        "楼梯斜坡",
-        "3D 交互"
+        "物理解谜",
+        "立体绘本",
+        "治愈冒险"
       ],
       "techStack": [
         "Three.js",
@@ -402,8 +402,8 @@
       "galaxy": {
         "icon": "⚙",
         "category": "online",
-        "description": "驾驶可爱的豆豆号小坦克，在青石阶梯、木梯跳台、风车山丘与波浪路之间自由切换。观察履带贴地、车身俯仰与负重轮行程，亲手调整弹簧、阻尼和驱动参数。",
-        "note": "采用交互式地形接触与悬挂近似模型，适合探索物理现象，并非工程级高精度求解器；后续更新仍会直接进入这个页面。",
+        "description": "三只小鸭在桥边停下了。开着豆豆号压弯青草，听一听木板的响声，想办法让大家一起过河。",
+        "note": "电脑用方向键或 WASD 驾驶，空格吹哨。手机在屏幕左侧拖动，轻点右下角的小鸭就能呼唤伙伴。",
         "linkText": "↗ 驾驶豆豆号",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/doudou-tank/index.html",
         "palette": [
@@ -422,13 +422,13 @@
         "radius": 1.48,
         "journal": {
           "id": "doudou-tank-note",
-          "no": "06 · 坦克物理手记",
-          "title": "让一辆圆滚滚的小坦克翻过台阶",
-          "summary": "把履带、悬挂和地形接触变成一座可以亲手驾驶的绘本实验场。",
+          "no": "06 · 豆豆号旅行手记",
+          "title": "桥心的三双小脚",
+          "summary": "豆豆号一停，身后的脚步声反而响了起来。",
           "paragraphs": [
-            "豆豆号坦克实验室是一页可以直接在浏览器打开的 3D 互动实验：同一辆小坦克，会遇到庭院石阶、高阶木梯、风车斜坡与交错原木。",
-            "除了手动驾驶和自动巡航，我还为它做了车身姿态、轮组行程和受力辅助显示。玩家可以改变悬挂刚度、阻尼、履带张力和驱动扭矩，观察不同地形下的响应。",
-            "这是一套为了探索和学习而设计的近似仿真，并不把网页演示等同于工程级履带动力学验证。第八颗星通往独立页面，以后还能继续打磨物理细节与关卡。"
+            "以前开着豆豆号，我总喜欢盯着小轮子爬台阶。这一回，最让我挂心的是车后面那只脑袋上长着绿芽的小鸭。",
+            "它走得比同伴慢一点。木桥一翘，它就会停下来歪着头看。回头等等它，三只鸭才会在桥心排成一排。",
+            "过了风车，红屋顶已经看得见了。最后这段路，豆豆号和小鸭子还得互相搭把手。"
           ],
           "order": 6
         }

@@ -5,7 +5,10 @@
   "scripts": {
     "start": "node tests/browser.cjs",
     "test": "node --test tests/*.test.mjs",
-    "browser": "node tests/play.cjs"
+    "browser": "node tests/play.cjs",
+    "smoke": "node tests/smoke.cjs",
+    "soak": "node tests/soak.cjs",
+    "cadence": "node tests/cadence.cjs"
   },
   "devDependencies": { "playwright-core": "1.62.1" }
 }

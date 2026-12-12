@@ -3,13 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7edcf">
   <title>豆豆号，等等我！</title>
-  <link rel="icon" href="data:,">
-  <style>*{margin:0}body{overflow:hidden;background:#d8eff6}</style>
+  <link rel="icon" href="./assets/duck.svg">
+  <link rel="stylesheet" href="./src/game.css">
 </head>
-<body>
-  <canvas id="world"></canvas>
+<body data-mode="loading">
+  <canvas id="world" aria-label="驾驶豆豆号，陪三只小鸭过桥回家"></canvas>
+  <div id="paper"></div>
+  <main>
+    <p id="loading" role="status">翻开绘本…</p>
+    <section id="cover" hidden>
+      <h1 aria-label="豆豆号，等等我！"><span>豆豆号，</span><span>等等我！</span></h1>
+      <button id="start" class="primary">开始旅程</button>
+      <p id="hint">方向键驾驶　空格吹哨</p>
+    </section>
+
+    <p id="chapter" role="status" hidden></p>
+    <div id="controls" hidden>
+      <button id="pause" class="round" aria-label="暂停"><i></i><i></i></button>
+      <div id="steer" aria-hidden="true"><div id="stick"><i></i></div></div>
+      <button id="whistle" class="round" aria-label="吹鸭哨"><img src="./assets/duck.svg" alt=""></button>
+    </div>
+
+    <section id="break" hidden aria-label="暂停菜单">
+      <h2 id="place"></h2>
+      <button class="primary" id="resume">继续</button>
+      <div class="options">
+        <button id="recover">回安全点</button>
+        <button id="retry">重新挑战</button>
+        <button id="coverBtn">回封面</button>
+      </div>
+      <p id="keys">WASD 或方向键驾驶　空格呼唤　R 回安全点　Esc 继续</p>
+    </section>
+    <section id="finish" hidden>
+      <h2 id="ending"></h2>
+      <button class="primary" id="next">下一关</button>
+    </section>
+    <nav id="chapters" aria-label="已解锁的关卡" hidden></nav>
+    <p id="error" role="alert" hidden></p>
+  </main>
+  <noscript>请启用 JavaScript 以打开这本立体绘本。</noscript>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module">
+    import('./src/main.js').catch(error=>{
+      console.error(error);
+      document.querySelector('#loading').textContent='绘本未能打开，请检查浏览器是否支持 WebGL，并重新加载。';
+    });
+  </script>
 </body>
 </html>

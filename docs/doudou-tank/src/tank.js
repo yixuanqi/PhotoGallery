@@ -2,14 +2,16 @@
 // Keep the origin at tread contact so the deck and the duck path share coordinates.
 import { MATERIALS, createSketchedMesh, makeStorybookMat } from './paint.js';
 
-const CHASSIS = 0.80;
+const CHASSIS = 0.8;
 const HALF_TRACK = 1.14;
 const TAU = 2 * Math.PI;
 
 function makeDeck(parent) {
   // A broad, unobstructed strip of cream enamel, including the bevel in its size.
   const shape = new THREE.Shape();
-  const x = 2.28, z = 0.445, r = 0.15;
+  const x = 2.28,
+    z = 0.445,
+    r = 0.15;
   shape.moveTo(-x + r, -z);
   shape.lineTo(x - r, -z);
   shape.quadraticCurveTo(x, -z, x, -z + r);
@@ -20,7 +22,11 @@ function makeDeck(parent) {
   shape.lineTo(-x, -z + r);
   shape.quadraticCurveTo(-x, -z, -x + r, -z);
   const board = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.095, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3, curveSegments: 6
+    depth: 0.095,
+    bevelThickness: 0.02,
+    bevelSize: 0.02,
+    bevelSegments: 3,
+    curveSegments: 6,
   });
   board.rotateX(-Math.PI / 2);
   const deck = createSketchedMesh(board, MATERIALS.hullCream, 50);
@@ -46,8 +52,8 @@ function makeBody(parent) {
 
   // 1. Plump, Rounded Storybook Hull (with beveled ExtrudeGeometry for soft toy-like edges!)
   const hullShape = new THREE.Shape();
-  hullShape.moveTo(-1.95, -0.20);
-  hullShape.lineTo(1.52, -0.20);
+  hullShape.moveTo(-1.95, -0.2);
+  hullShape.lineTo(1.52, -0.2);
   hullShape.quadraticCurveTo(2.24, -0.05, 2.18, 0.24);
   hullShape.quadraticCurveTo(2.05, 0.48, 1.45, 0.48);
   hullShape.lineTo(-1.78, 0.48);
@@ -60,30 +66,25 @@ function makeBody(parent) {
     bevelEnabled: true,
     bevelThickness: 0.09,
     bevelSize: 0.08,
-    bevelSegments: 4
+    bevelSegments: 4,
   });
   hullGeo.translate(0, 0, -(1.78 - 0.16) * 0.5);
   hullVisualGroup.add(createSketchedMesh(hullGeo, MATERIALS.hullSage, 52));
 
   // Cream decorative stripe & top deck
-  const deckPlate = createSketchedMesh(
-    new THREE.BoxGeometry(3.0, 0.09, 1.56),
-    MATERIALS.hullCream,
-    45
-  );
+  const deckPlate = createSketchedMesh(new THREE.BoxGeometry(3.0, 0.09, 1.56), MATERIALS.hullCream, 45);
   deckPlate.position.set(-0.12, 0.48, 0);
   hullVisualGroup.add(deckPlate);
 
   makeDeck(parent);
-  const fender = createSketchedMesh(
-    new THREE.BoxGeometry(4.32, 0.075, 0.44), MATERIALS.hullCream, 45
-  );
+  const fender = createSketchedMesh(new THREE.BoxGeometry(4.32, 0.075, 0.44), MATERIALS.hullCream, 45);
   fender.position.set(0, 0.39, -1.12);
   hullVisualGroup.add(fender);
   for (const side of [-1, 1]) {
     const cap = createSketchedMesh(
       new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16).rotateZ(Math.PI / 2),
-      MATERIALS.accentCoral, 85
+      MATERIALS.accentCoral,
+      85
     );
     cap.position.set(2.16, 0.32, side * 1.12);
     hullVisualGroup.add(cap);
@@ -91,11 +92,7 @@ function makeBody(parent) {
 
   // 2. Cute Oversized Frog-Eye Glowing Headlights
   [-0.58, 0.58].forEach(function (zLamp) {
-    const housing = createSketchedMesh(
-      new THREE.SphereGeometry(0.15, 14, 12),
-      MATERIALS.accentYellow,
-      90
-    );
+    const housing = createSketchedMesh(new THREE.SphereGeometry(0.15, 14, 12), MATERIALS.accentYellow, 90);
     housing.position.set(1.98, 0.36, zLamp);
     hullVisualGroup.add(housing);
 
@@ -105,11 +102,7 @@ function makeBody(parent) {
   });
 
   // 3. Rear Adventure Gear: Wooden Supply Crate, Rolled Blanket & Brass Exhaust Pipe
-  const crateMesh = createSketchedMesh(
-    new THREE.BoxGeometry(0.55, 0.42, 0.88),
-    MATERIALS.woodWarm,
-    40
-  );
+  const crateMesh = createSketchedMesh(new THREE.BoxGeometry(0.55, 0.42, 0.88), MATERIALS.woodWarm, 40);
   crateMesh.position.set(-1.62, 0.68, 0.22);
   hullVisualGroup.add(crateMesh);
 
@@ -164,12 +157,20 @@ function makeBody(parent) {
   duckHead.position.set(0.08, 0.14, 0);
   duckMascotGroup.add(duckHead);
 
-  const duckBeak = createSketchedMesh(new THREE.ConeGeometry(0.045, 0.10, 8).rotateZ(-Math.PI / 2), MATERIALS.duckBeak, 90);
-  duckBeak.position.set(0.20, 0.14, 0);
+  const duckBeak = createSketchedMesh(
+    new THREE.ConeGeometry(0.045, 0.1, 8).rotateZ(-Math.PI / 2),
+    MATERIALS.duckBeak,
+    90
+  );
+  duckBeak.position.set(0.2, 0.14, 0);
   duckMascotGroup.add(duckBeak);
 
   // Tiny aviator helmet on the duck!
-  const duckHelmet = createSketchedMesh(new THREE.SphereGeometry(0.118, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), MATERIALS.woodWarm, 90);
+  const duckHelmet = createSketchedMesh(
+    new THREE.SphereGeometry(0.118, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.48),
+    MATERIALS.woodWarm,
+    90
+  );
   duckHelmet.position.set(0.07, 0.167, 0);
   duckMascotGroup.add(duckHelmet);
   turretGroup.add(duckMascotGroup);
@@ -236,7 +237,7 @@ function treadPath() {
   }
   function arc(x, y, radius, start, end) {
     for (let i = 0; i <= 14; i++) {
-      const a = start + (end - start) * i / 14;
+      const a = start + ((end - start) * i) / 14;
       point(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
     }
   }
@@ -268,8 +269,9 @@ function makeRunningGear(parent) {
     mesh.setMatrixAt(index, temp.matrix);
   }
   const wheels = [
-    ...[-1.38, -0.83, -0.28, 0.28, 0.83, 1.38].map(x => [x, 0.387, 0.31]),
-    [2.08, 0.72, 0.29], [-2.06, 0.76, 0.33]
+    ...[-1.38, -0.83, -0.28, 0.28, 0.83, 1.38].map((x) => [x, 0.387, 0.31]),
+    [2.08, 0.72, 0.29],
+    [-2.06, 0.76, 0.33],
   ];
   const cylinder = new THREE.CylinderGeometry(1, 1, 1, 20).rotateX(Math.PI / 2);
   const tire = batch(cylinder, MATERIALS.wheelRubber, 16);
@@ -298,7 +300,9 @@ function makeRunningGear(parent) {
     }
   }
 
-  let prevDistance, prevYaw, turn = 0;
+  let prevDistance,
+    prevYaw,
+    turn = 0;
   return (distance, yaw) => {
     if (prevYaw === yaw && prevDistance === distance) return;
     if (prevYaw !== undefined) {
@@ -315,8 +319,15 @@ function makeRunningGear(parent) {
         place(bar, side * wheels.length + i, x, y, z, -travel / r);
       }
       for (let i = 0; i < 10; i++) {
-        const a = i * TAU / 10 - travel / 0.33;
-        place(teeth, side * 10 + i, -2.06 + Math.cos(a) * 0.30, 0.76 + Math.sin(a) * 0.30, z, a + Math.PI / 2);
+        const a = (i * TAU) / 10 - travel / 0.33;
+        place(
+          teeth,
+          side * 10 + i,
+          -2.06 + Math.cos(a) * 0.3,
+          0.76 + Math.sin(a) * 0.3,
+          z,
+          a + Math.PI / 2
+        );
       }
       const spacing = length / links;
       const offset = ((-travel % spacing) + spacing) % spacing;
@@ -324,12 +335,20 @@ function makeRunningGear(parent) {
       for (let i = 0; i < links; i++) {
         const s = offset + i * spacing;
         while (path[segment + 1].at < s) segment++;
-        const a = path[segment], b = path[segment + 1];
+        const a = path[segment],
+          b = path[segment + 1];
         const t = (s - a.at) / (b.at - a.at);
         const x = a.x + t * (b.x - a.x);
         const y = a.y + t * (b.y - a.y);
         place(shoe, side * links + i, x, y, z, a.angle);
-        place(cleat, side * links + i, x + 0.034 * Math.sin(a.angle), y - 0.034 * Math.cos(a.angle), z, a.angle);
+        place(
+          cleat,
+          side * links + i,
+          x + 0.034 * Math.sin(a.angle),
+          y - 0.034 * Math.cos(a.angle),
+          z,
+          a.angle
+        );
       }
     }
     for (const mesh of movingParts) mesh.instanceMatrix.needsUpdate = true;
@@ -348,13 +367,17 @@ function makeSteam(parent) {
     return { mesh, origin: new THREE.Vector3(), age: 1 };
   });
   const inverse = new THREE.Quaternion();
-  let cooldown = 0, next = 0;
+  let cooldown = 0,
+    next = 0;
   return (speed, dt) => {
     cooldown -= dt;
     if (speed > 0.25 && cooldown <= 0) {
       const puff = steam[next];
       next = (next + 1) % steam.length;
-      puff.origin.set(-1.92, CHASSIS + 0.96, -0.56).applyQuaternion(parent.quaternion).add(parent.position);
+      puff.origin
+        .set(-1.92, CHASSIS + 0.96, -0.56)
+        .applyQuaternion(parent.quaternion)
+        .add(parent.position);
       puff.age = 0;
       cooldown = 0.14;
     }

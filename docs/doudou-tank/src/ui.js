@@ -1,0 +1,54 @@
+const get = (id) => document.getElementById(id);
+const number = ['', '一', '二', '三'];
+const endings = ['', '一只、两只、三只！', '都过来啦！', '豆豆号，我们到家啦！'];
+
+export function makeUI(action) {
+  for (const id of ['start', 'pause', 'resume', 'retry', 'recover', 'coverBtn', 'next', 'whistle']) {
+    get(id).addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      action(id);
+    });
+  }
+  get('loading').hidden = true;
+  let timer;
+  function caption(level) {
+    const chapter = get('chapter');
+    chapter.hidden = false;
+    chapter.textContent = '第' + number[level.id] + '关　' + level.title;
+    clearTimeout(timer);
+    timer = setTimeout(() => (chapter.hidden = true), 3500);
+  }
+  function show(mode, level, save) {
+    document.body.dataset.mode = mode;
+    for (const [id, state] of Object.entries({
+      cover: 'title',
+      controls: 'playing',
+      break: 'paused',
+      finish: 'finished',
+    })) {
+      get(id).hidden = mode !== state;
+    }
+    get('chapter').hidden = true;
+    const chapters = get('chapters');
+    chapters.hidden = true;
+    if (mode === 'title') {
+      get('start').textContent = !save ? '开始旅程' : save.finished ? '再走一遍' : '继续旅程';
+      if (save?.unlocked > 1) {
+        chapters.hidden = false;
+        chapters.replaceChildren();
+        for (let i = 1; i <= save.unlocked; i++) {
+          const btn = document.createElement('button');
+          btn.textContent = '第' + number[i] + '关';
+          btn.onclick = () => action('select', i);
+          chapters.append(btn);
+        }
+      }
+    }
+    if (mode === 'paused') get('place').textContent = level.title;
+    if (mode === 'finished') {
+      get('ending').textContent = endings[level.id];
+      get('next').textContent = level.id < 3 ? '下一关' : '回封面';
+    }
+  }
+  return { show, caption };
+}
