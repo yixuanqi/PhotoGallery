@@ -116,6 +116,7 @@ run(async ({ browser, url, evidence }) => {
         return;
       }
 
+      assert.equal((await press('ArrowDown')).mode,'relay');
       if (initial.team === 'bear') await press('ArrowLeft');
       assert.equal((await press('ArrowRight')).team, 'bear');
       assert.equal((await press('ArrowLeft')).team, 'duck');

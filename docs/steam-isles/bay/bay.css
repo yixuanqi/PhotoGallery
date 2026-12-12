@@ -164,3 +164,26 @@ tr.me { background:#ffe8a0 }
   #modal nav { margin:.4em auto }
   td,th { padding:.1em .25em }
 }
+#score b {
+  font-size:.76em; padding:.12em .35em .28em; white-space:nowrap;
+  border-radius:.28em; min-width:4.9em; text-align:center;
+  text-shadow:0 1px 2px #603b2688;
+  background:linear-gradient(to right,#ffe47c var(--health),#683e36aa var(--health)) bottom / 100% .18em no-repeat;
+}
+#score .fallen { color:#fff1bd; background:#56312280 }
+[data-mode=relay] #score b { display:none }
+[data-mode=castle] #score span { gap:.17em }
+[data-mode=castle] #score i { width:.34em; height:.62em; border-radius:.25em }
+#mode { color:#ae4125 }
+#info hr { border:0; border-top:1px dashed #cc9a65; margin:.55em .2em }
+@media (max-width:640px) {
+  .launch { font-size:1em; gap:.65em; padding-left:.8em }
+  .launch strong { padding-inline:.75em }
+  [data-mode=castle] #score { font-size:.8em }
+  #call { font-size:1em }
+}
+@media (max-height:480px) {
+  #modal section { font-size:clamp(9px,2.75vh,14px) }
+  #modal h2 { font-size:1.75em }
+  .launch { font-size:.93em }
+}

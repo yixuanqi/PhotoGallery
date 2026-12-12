@@ -1,27 +1,34 @@
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective, sideOf } from './siege.js?v=0.3.0';
+
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
 export const step = 1 / 60;
 export const ready = 2, duration = 75, dashDelay = 2.5;
 export const cover = [-5.7, 5.7].flatMap(x => [-4.25, 4.25].map(z => ({ x, z, r: 1.45 })));
 const ends = [-.51, .51], radius = .98, orbSpeed = 14;
-export const damage = 10;
+export const damage = 10, castleReach = 16;
 const { sin, cos, atan2, hypot, abs, PI } = Math;
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const angle = a => atan2(sin(a), cos(a));
 const towards = (n, goal, d) => n + clamp(goal - n, -d, d);
 
-export function match(team = 'duck', seed = 1) {
+export function match(team = 'duck', seed = 1, mode = 'relay') {
+  const castle = mode === 'castle';
+  const {forts,bases} = castle ? strongholds() : {forts:[],bases:[]};
   const units = Array.from({ length: 6 }, (_, id) => {
     const duck = id < 3, slot = id % 3, yaw = duck ? 0 : PI;
+    const startX = castle ? (slot ? 8.45 : 8.8) : (slot ? 13 : 11);
     return {
-      id, team: duck ? 'duck' : 'bear', x: (duck ? -1 : 1) * (slot ? 13 : 11),
-      z: [0, -6.7, 6.7][slot], yaw, aim: yaw, hp: 100, points: 0, hits: 0,
+      id, team: duck ? 'duck' : 'bear', x: (duck ? -1 : 1) * startX,
+      z: (castle ? [0,-7.45,7.45] : [0,-6.7,6.7])[slot], yaw, aim: yaw, hp: 100, points: 0, hits: 0,
+      respawn:0, returns:0, shield:0, siege:0, quiet:0, repair:0,
       speed: 0, distance: 0, hit: 0, shot: 0, dash: 0, boost: 0, burst: 0,
       wait: 0, think: 0, course: yaw, gas: 0, side: slot === 1 ? -1 : 1,
     };
   });
   return {
-    team, active: team === 'duck' ? 0 : 3, units, orbs: [], shots: 0, dashes: 0,
+    mode, forts, bases, solids:[...cover,...forts], duration:castle ? castleDuration : duration,
+    reason:null, team, active: team === 'duck' ? 0 : 3, units, orbs: [], shots: 0, dashes: 0,
     ticks: 0, time: 0, winner: null, emit() {},
     random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296),
   };
@@ -34,7 +41,7 @@ export function teamStats(g, team) {
 
 // Use the actual oriented footprint, including when turning against a bank.
 // A small normal displacement frees the pivot without straightening the hull.
-function fit(x, z, yaw, adjust) {
+function fit(x, z, yaw, adjust, solids) {
   const dx = cos(yaw), dz = sin(yaw);
   let corrected = false;
   for (const end of ends) {
@@ -45,7 +52,8 @@ function fit(x, z, yaw, adjust) {
       z += clamp(b, -10.0199, 10.0199) - b;
       corrected = true;
     }
-    for (const rock of cover) {
+    for (const rock of solids) {
+      if (rock.hp === 0) continue;
       const vx = a - rock.x, vz = b - rock.z, r = rock.r + radius;
       if (vx * vx + vz * vz >= r * r) continue;
       if (!adjust) return false;
@@ -56,23 +64,34 @@ function fit(x, z, yaw, adjust) {
     }
   }
   if (!adjust) return true;
-  if (corrected && !clearHull(x, z, yaw)) return null;
+  if (corrected && !clearHull(x, z, yaw, solids)) return null;
   return { x, z };
 }
 
-export function clearHull(x, z, yaw) {
-  return fit(x, z, yaw, false);
+export function clearHull(x, z, yaw, solids = cover) {
+  return fit(x, z, yaw, false, solids);
 }
 
-function move(u, dx, dz, yaw = u.yaw) {
-  const p = fit(u.x + dx, u.z + dz, yaw, true);
+function move(g, u, dx, dz, yaw = u.yaw) {
+  const p = fit(u.x + dx, u.z + dz, yaw, true, g.solids);
   if (!p) return;
   u.x = p.x;
   u.z = p.z;
   u.yaw = yaw;
 }
 
-function separate(a, b) {
+function freeSpawn(g,p) {
+  if (!clearHull(p.x,p.z,p.yaw,g.solids)) return false;
+  for (const v of g.units) if (v.hp) {
+    for (const a of ends) for (const b of ends) {
+      if (hypot(p.x+a*cos(p.yaw)-v.x-b*cos(v.yaw),
+        p.z+a*sin(p.yaw)-v.z-b*sin(v.yaw)) < 2*radius) return false;
+    }
+  }
+  return true;
+}
+
+function separate(g, a, b) {
   if (abs(a.x - b.x) > 3 || abs(a.z - b.z) > 3) return;
   for (const l of ends) for (const r of ends) {
     const x = a.x + l * cos(a.yaw) - b.x - r * cos(b.yaw);
@@ -80,8 +99,8 @@ function separate(a, b) {
     const d = hypot(x, z);
     if (d >= radius * 2) continue;
     const k = (radius * 2 - d) / (d || 1) / 2;
-    move(a, x * k, z * k);
-    move(b, -x * k, -z * k);
+    move(g, a, x * k, z * k);
+    move(g, b, -x * k, -z * k);
   }
 }
 
@@ -104,11 +123,13 @@ function think(g, u) {
       (v.id % 3 === u.id % 3 ? -2 : 0);
     if (cost < best) { best = cost; goal = v; }
   }
+  if (g.forts.length) goal = objective(g,u,goal,blocks);
   if (!goal) { u.gas = 0; return; }
   const x = goal.x - u.x, z = goal.z - u.z, dist = hypot(x, z);
+  if (goal.patrol && dist < 1.2) { u.gas = 0; return; }
   const bearing = atan2(z, x), blocked = blocks(u, goal);
   if (g.random() < .035) u.side *= -1;
-  const orbit = blocked ? .5 : clamp((12 - dist) * .26, 0, 2.26);
+  const orbit = goal.patrol ? 0 : blocked ? .5 : clamp((12 - dist) * .26, 0, 2.26);
   const heading = bearing + u.side * orbit;
   const hazards = g.orbs.filter(b => b.team !== u.team && hypot(b.x-u.x, b.z-u.z) < 11);
   // Remember a stream of balls even when there is a short gap between them.
@@ -121,7 +142,7 @@ function think(g, u) {
     let score = 2.6*cos(heading - dir) + .67*cos(dir - u.course) + .4*cos(dir - u.yaw);
     for (const t of [1, 2.2, 3.5]) {
       const a = u.x + dx*t, b = u.z + dz*t;
-      if (!clearHull(a, b, dir)) { score -= 6 / t; break; }
+      if (!clearHull(a, b, dir, g.solids)) { score -= 6 / t; break; }
       if (stream && cross(a,b) < 1.95) score -= 1.6;
       for (const orb of hazards) {
         const dt = t / 4.8;
@@ -135,7 +156,7 @@ function think(g, u) {
     if (score > high) { high = score; u.course = dir; }
   }
   u.gas = dist > 10 ? .84 : .65;
-  if (!u.wait && !blocked && dist < 17) {
+  if (!goal.patrol && !u.wait && !blocked && dist < 17) {
     u.aim = bearing + (g.random() - .5) * .54;
     u.wait = 1.14 + g.random() * 1.04;
     toss(g, u);
@@ -146,14 +167,16 @@ function toss(g, u) {
   const dx = cos(u.aim), dz = sin(u.aim);
   // Trace from the centre too, so a flower bed touching the nose still blocks.
   const ball = { x: u.x + dx*1.65, z: u.z + dz*1.65, dx, dz, owner: u.id, team: u.team };
+  if (g.mode === 'castle') ball.travel = 1.65;
   u.shot = .45;
+  u.shield = 0;
   if (u.id === g.active) g.shots++;
   if (blocks(u, ball)) g.emit('pop', ball);
   else { g.orbs.push(ball); g.emit('shoot', ball); }
 }
 
 function drive(g, u, keys) {
-  for (const key of ['hit','shot','boost','dash','think','wait'])
+  for (const key of ['hit','shot','boost','dash','think','wait','shield'])
     u[key] = Math.max(0, u[key] - step - 1e-10);
   let gas, turn;
   if (u.id === g.active) {
@@ -185,11 +208,18 @@ function drive(g, u, keys) {
   u.speed = towards(u.speed, gas * (gas < 0 ? 4.8 : 6.4), (gas ? 22 : 28)*step);
   const distance = (u.boost ? u.burst : u.speed) * step;
   const ox = u.x, oz = u.z;
-  move(u, cos(yaw)*distance, sin(yaw)*distance, yaw);
+  move(g, u, cos(yaw)*distance, sin(yaw)*distance, yaw);
   u.distance += (u.x - ox)*cos(yaw) + (u.z - oz)*sin(yaw);
 }
 
 function advance(g, ball) {
+  if (g.mode === 'castle') {
+    ball.travel = (ball.travel || 0) + orbSpeed * step;
+    if (ball.travel > castleReach) {
+      g.emit('pop',ball);
+      return false;
+    }
+  }
   ball.x += ball.dx * orbSpeed * step;
   ball.z += ball.dz * orbSpeed * step;
   if (abs(ball.x) > 18 || abs(ball.z) > 11 ||
@@ -197,9 +227,11 @@ function advance(g, ball) {
     g.emit('pop', ball);
     return false;
   }
+  if (damageFort(g,ball,damage)) return false;
   for (const v of g.units) {
     if (!v.hp || v.team === ball.team) continue;
     if (!ends.some(s => hypot(ball.x-v.x-s*cos(v.yaw), ball.z-v.z-s*sin(v.yaw)) < radius + .21)) continue;
+    if (v.shield > 0) { g.emit('pop',ball); return false; }
     const owner = g.units[ball.owner];
     v.hp = Math.max(0, v.hp - damage);
     v.hit = .2;
@@ -213,13 +245,20 @@ function advance(g, ball) {
 
 function resolve(g) {
   const duck = teamStats(g, 'duck'), bear = teamStats(g, 'bear');
-  if (!duck.alive || !bear.alive || g.ticks >= (duration + ready) / step) {
-    const score = duck.alive - bear.alive || duck.hp - bear.hp;
+  const castle = g.mode === 'castle';
+  const eliminated = (!duck.alive && (!castle || !g.forts[0].hp)) ||
+    (!bear.alive && (!castle || !g.forts[1].hp));
+  if (eliminated || g.ticks >= (g.duration + ready) / step) {
+    const fort = castle ? g.forts[0].hp - g.forts[1].hp : 0;
+    const drivers = duck.alive - bear.alive;
+    const score = fort || drivers || duck.hp - bear.hp;
+    g.reason = eliminated ? 'eliminated' : fort ? 'castle' : drivers ? 'alive' : score ? 'hp' : 'draw';
     g.winner = score === 0 ? 'draw' : score > 0 ? 'duck' : 'bear';
     g.emit('end', g.units[g.active]);
     return;
   }
-  if (g.units[g.active].hp) return;
+  const active = g.units[g.active];
+  if (active.hp || (castle && g.forts[sideOf(active)].hp)) return;
   const next = g.units.filter(u => u.team === g.team && u.hp)
     .sort((a,b) => b.hp - a.hp)[0];
   g.active = next.id;
@@ -234,10 +273,12 @@ export function play(g, cmd = {}) {
     if (Number.isFinite(cmd.mouseAim)) g.units[g.active].aim = cmd.mouseAim;
     return;
   }
+  patrol(g,step);
   for (const u of g.units) if (u.hp) drive(g, u, cmd);
   const live = g.units.filter(u => u.hp);
   for (let i = 0; i < live.length; i++)
-    for (let j = i+1; j < live.length; j++) separate(live[i], live[j]);
+    for (let j = i+1; j < live.length; j++) separate(g, live[i], live[j]);
   g.orbs = g.orbs.filter(b => advance(g, b));
+  if (g.bases.length) supplies(g,step,freeSpawn);
   resolve(g);
 }

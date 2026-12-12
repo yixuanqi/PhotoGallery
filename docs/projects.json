@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 48,
+  "catalogVersion": 49,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-12",
@@ -1273,10 +1273,10 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "testing",
-      "summary": "在风铃湾加入鸭鸭队或熊熊队，参加 75 秒的 3v3 接力赛，支持鼠标瞄准和全键盘操作。自己的车出局后，接手仍在场的队友继续比赛。",
+      "summary": "加入鸭鸭队或熊熊队，在风铃湾守护巡游城堡。回营修车，击破敌堡切断复活。可选 90 秒城堡战或 75 秒经典接力赛。",
       "tags": [
         "风铃湾",
-        "3v3 接力",
+        "3v3 城堡战",
         "全键盘操作",
         "立体绘本"
       ],
@@ -1293,8 +1293,8 @@
       "galaxy": {
         "icon": "🦆",
         "category": "online",
-        "description": "风铃湾开赛了！加入鸭鸭队或熊熊队，来一场 75 秒的 3v3 接力赛。自己的车出局后，接手仍在场的队友继续比赛。",
-        "note": "v0.2.2 试玩。左右键选队，回车开赛。WASD 驾驶，鼠标瞄准，按住左键连射，也可用方向键射击。",
+        "description": "鸭堡和熊堡沿岸巡游。城堡还在，出局 4 秒后就能回营复活。率先击破敌堡并击退剩余车辆即可获胜。",
+        "note": "v0.3.0 试玩。左右键选队，上下键切换城堡战和接力赛，回车开赛。WASD 驾驶，鼠标左键或方向键射击。",
         "linkText": "↗ 选择队伍",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/steam-isles",
         "palette": [

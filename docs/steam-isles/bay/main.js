@@ -1,12 +1,15 @@
-import { match, step, play, ready, duration, dashDelay, teamStats } from './match.js?v=0.2.2';
-import { makeView } from './view.js?v=0.2.2';
+import { match, step, play, ready, dashDelay, teamStats } from './match.js?v=0.3.0';
+import { makeView } from './view.js?v=0.3.0';
 import { createAudio } from '../src/audio.js';
 
 const $ = s => document.querySelector(s);
 const names = { duck:'鸭鸭队', bear:'熊熊队' };
 const pilot = u => (u.team === 'duck' ? ['豆豆','花花','芽芽'] : ['栗栗','蜜蜜','松松'])[u.id%3];
 const audio = createAudio(), held = new Set();
-let screen, team = 'duck', game = null, selected, muted = false;
+const params = new URLSearchParams(location.search);
+const inspect = params.has('inspect');
+const modeNames = {castle:'移动城堡战',relay:'经典接力赛'};
+let screen, mode = 'castle', team = 'duck', game = null, selected, muted = false;
 let last, rest = 0, burst = false, tapped = null, notice = '', expires = 0;
 let view;
 try { view = makeView(); }
@@ -17,7 +20,8 @@ catch (err) {
 const menus = { pause:['继续比赛','重新开始','重新选队'], result:['再来一局','重新选队'] };
 const modal = $('#modal');
 const tab = () => screen === 'play' && held.has('Tab');
-const roster = () => game.units.map(u => [u.id,u.hp,u.points,u.hits]).join('|') + game.active;
+const roster = () => game.units.map(u => [u.hp,u.points,u.hits,u.siege,Math.ceil(u.respawn)]).join('|') +
+  game.active + '/' + game.forts.map(f=>f.hp).join('/');
 let stamp;
 function showTable() {
   if (!tab()) return;
@@ -25,9 +29,13 @@ function showTable() {
   stamp = roster();
   modal.hidden = false;
   $('#modal h2').textContent = '实时战况';
-  $('#info').innerHTML = '<table><thead><tr><th>车手</th><th>耐久</th><th>命中</th><th>击退</th></tr></thead><tbody>' +
+  const castle = mode==='castle';
+  const fortLine = castle ? '鸭堡 '+game.forts[0].hp+'　·　熊堡 '+game.forts[1].hp : '';
+  $('#info').innerHTML = fortLine + '<table><thead><tr><th>车手</th><th>耐久</th><th>命中</th><th>击退</th>'+
+    (castle?'<th>攻城</th>':'')+'</tr></thead><tbody>'+
     game.units.map(u => '<tr class="'+u.team+(u.id===game.active?' me':'')+'"><td>'+
-      pilot(u)+(u.id===game.active?'（你）':'')+'</td><td>'+(u.hp || '出局')+'</td><td>'+u.hits+'</td><td>'+u.points+'</td></tr>').join('') +
+      pilot(u)+(u.id===game.active?'（你）':'')+'</td><td>'+(u.hp || (u.respawn ? Math.ceil(u.respawn)+' 秒' : '出局'))+
+      '</td><td>'+u.hits+'</td><td>'+u.points+'</td>'+(castle?'<td>'+u.siege+'</td>':'')+'</tr>').join('') +
     '</tbody></table>';
   $('nav').replaceChildren();
   $('footer').textContent = '比赛继续中　松开 Tab 返回';
@@ -95,17 +103,23 @@ function change(next) {
     choose(team);
   }
   if (modal.hidden) return;
+  const castle = mode==='castle';
   if (next === 'pause') {
     $('#modal h2').textContent = '比赛暂停';
-    $('#info').innerHTML = '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。<br><br>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　 Tab 战况　 M 声音';
+    const rules = castle ?
+      '击破敌堡，再击退剩余车辆。限时 90 秒。<br>城堡守住时，出局 4 秒后回营复活。<br>停火回营可修车，开火会解除复活保护。<br>时间到，依次比城堡耐久、车数和总车况。' :
+      '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。';
+    $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　 Tab 战况　 M 声音';
   } else {
     const d = teamStats(game,'duck'), b = teamStats(game,'bear');
     $('#modal h2').textContent = game.winner === 'draw' ? '双方打平' : names[game.winner]+'获胜！';
-    const reason = !d.alive || !b.alive ? (!d.alive && !b.alive ? '同时出局' : (!b.alive ? '熊熊队' : '鸭鸭队')+'全部出局') : d.alive===b.alive ? '时间到 · 比总耐久' : '时间到 · 比在场车数';
-    $('#info').innerHTML = reason+'　用时 '+ Math.ceil(game.time-ready)+' 秒' +
-      '<table><tr><th>队伍</th><th>在场</th><th>总耐久</th></tr>'+
-      '<tr class="duck"><td>鸭鸭队</td><td>'+d.alive+'</td><td>'+d.hp+'</td></tr>'+
-      '<tr class="bear"><td>熊熊队</td><td>'+b.alive+'</td><td>'+b.hp+'</td></tr></table>';
+    const reasons = {eliminated:game.winner==='draw'?'双方同时出局':(game.winner==='duck'?'熊熊队':'鸭鸭队')+(castle?'城破，全员出局':'全员出局'),
+      castle:'时间到 · 比城堡耐久',alive:'时间到 · 比在场车数',hp:'时间到 · 比总车况',draw:'时间到 · 双方平分'};
+    const row = (side,stats,i) => '<tr class="'+side+'"><td>'+names[side]+'</td>'+
+      (castle?'<td>'+game.forts[i].hp+'</td>':'')+'<td>'+stats.alive+'</td><td>'+stats.hp+'</td></tr>';
+    $('#info').innerHTML = reasons[game.reason]+'　'+ Math.ceil(game.time-ready)+' 秒' +
+      '<table><tr><th>队伍</th>'+(castle?'<th>城堡</th>':'')+'<th>在场</th><th>总车况</th></tr>'+
+      row('duck',d,0)+row('bear',b,1)+'</table>';
   }
   menu();
   $('footer').textContent = '↑ ↓ 选择　 Enter 确认';
@@ -114,21 +128,37 @@ function change(next) {
 function choose(side) {
   team = side;
   document.body.dataset.team = team;
-  $('#choice').textContent = '已选'+names[team]+'，按回车开始';
+  document.body.dataset.mode = mode;
+  $('#mode').textContent = modeNames[mode];
+  $('#length').textContent = mode === 'castle' ? '90 秒' : '75 秒';
+  $('#modal small').textContent = '风铃湾　•　'+modeNames[mode];
+  $('#choice').textContent = modeNames[mode]+'，已选'+names[team]+'，按回车开始';
 }
 
 function start() {
-  game = match(team, Math.floor(Math.random()*4294967296));
+  const seed = inspect && params.has('seed') ? Number(params.get('seed')) : Math.floor(Math.random()*4294967296);
+  game = match(team,seed,mode);
   view.reset();
   expires = 0;
   game.emit = (event,u) => {
     view.effect(event,u,game);
-    if (event==='relay') {
+    if (event==='collapse') {
+      notice = names[u.team]+'城堡失守 · 停止复活';
+      expires = game.time+2.5;
+      audio.play('break');
+    } else if (event==='impact') {
+      if (u.team===team && u.hp===80) audio.play('warn');
+    } else if (event==='revive' && u.id===game.active) {
+      notice = '已回营 · 开火解除保护';
+      expires = game.time+1.45;
+      audio.play('ready');
+    } else if (event==='relay') {
       notice = '接手了'+pilot(u)+'的车';
       expires = game.time+1.5;
       audio.play('switch');
     } else if (event==='out') {
       audio.play('break');
+      if (mode==='castle' && game.time<expires) return;
       notice = names[u.team]+'的'+pilot(u)+'出局';
       expires = game.time+1.1;
     }
@@ -144,12 +174,21 @@ function start() {
 
 function hud() {
   const u = game.units[game.active];
-  const left = Math.ceil(duration - Math.max(0,game.time-ready));
+  const left = Math.ceil(game.duration - Math.max(0,game.time-ready));
   const time = $('time');
   const label = (left>=60?'01':'00')+':'+String(left%60).padStart(2,'0');
   if (time.textContent !== label) {
     time.textContent = label;
     time.classList.toggle('late',left<=10);
+  }
+  for (const fort of game.forts) {
+    const badge = $('#score .'+fort.team+' b');
+    const label = fort.hp ? (fort.team==='duck'?'鸭堡 ':'熊堡 ')+fort.hp : '失守';
+    if (badge.textContent!==label) {
+      badge.textContent = label;
+      badge.style.setProperty('--health',(fort.hp/fort.maxHp*100)+'%');
+      badge.classList.toggle('fallen',!fort.hp);
+    }
   }
   for (const side of ['duck','bear']) {
     const pips = $('#score .'+side+' span');
@@ -160,12 +199,18 @@ function hud() {
     pips.setAttribute('aria-label',count+' 辆在场');
   }
   $('#hints').classList.toggle('quiet',game.time>9);
-  $('#who').textContent = pilot(u)+' · 耐久';
+  const camp = game.bases.find(b => b.team===team);
+  const nearby = camp && Math.hypot(u.x-camp.x,u.z-camp.z) <= camp.r;
+  $('#who').textContent = pilot(u)+(u.respawn?' · 复活中':u.shield?' · 保护中':nearby && camp.healing?' · 修复中':' · 耐久');
   $('#hp').textContent = u.hp;
   $('#dash i').style.transform = 'scaleX('+(1-u.dash/dashDelay)+')';
   $('#dash b').textContent = u.dash ? '短冲 '+u.dash.toFixed(1)+'s' : '空格 短冲';
-  $('#call').textContent = game.time<ready ? '击退对方全队　'+Math.ceil(ready-game.time) :
-    game.time<ready+.65 ? '出发！' : game.time<expires ? notice : '';
+  const intro = camp?'击破敌堡，阻止复活':'击退对方全队';
+  const tip = !nearby ? '' : !camp.online ? '城堡失守 · 营地停用' :
+    u.hp<100 && !camp.healing ? '停火片刻即可修复' : '';
+  $('#call').textContent = game.time<ready ? intro+'　'+Math.ceil(ready-game.time) :
+    game.time<ready+.65 ? '出发！' : u.respawn ? '回营复活　'+Math.ceil(u.respawn)+' 秒' :
+    game.time<expires ? notice : tip;
   showTable();
 }
 
@@ -186,6 +231,11 @@ window.addEventListener('keydown',e => {
   }
   if (screen==='team') {
     if (enter) start();
+    else if (['ArrowUp','ArrowDown','KeyW','KeyS'].includes(key)) {
+      mode = mode==='castle' ? 'relay' : 'castle';
+      choose(team);
+      audio.play('switch');
+    }
     else if (['ArrowLeft','KeyA','ArrowRight','KeyD'].includes(key)) {
       choose(key==='ArrowLeft'||key==='KeyA'?'duck':'bear');
       audio.play('switch');
@@ -257,15 +307,17 @@ function frame(now) {
     audio.update(game.units[game.active].speed,screen==='play');
     hud();
   }
-  view.draw(game,team,screen==='play'||screen==='team'?dt:0);
+  const aiming = screen==='play' && !held.has('KeyF') && ![...held].some(key=>key.startsWith('Arrow'));
+  view.draw(game,team,mode,screen==='play'||screen==='team'?dt:0,aiming ? pointer : null);
   requestAnimationFrame(frame);
 }
 change('team');
-if (new URLSearchParams(location.search).has('inspect')) {
+if (inspect) {
   window.bayState = () => ({
-    screen,team,tab:tab(),muted,time:game?.time||0,active:game?.active,
+    screen,team,mode,tab:tab(),muted,time:game?.time||0,active:game?.active,
     aimOrigin:game && view.aimOrigin(game),
-    units:game?.units.map(u=>({...u})) || [], shots:game?.shots||0,
+    forts:game?.forts.map(f=>({...f})) || [], bases:game?.bases.map(b=>({...b})) || [],
+    reason:game?.reason, units:game?.units.map(u=>({...u})) || [], shots:game?.shots||0,
     dashes:game?.dashes||0, winner:game?.winner||null, ...view.info(game),
     orbs:game?.orbs.map(b => ({...b})) || [],
   });

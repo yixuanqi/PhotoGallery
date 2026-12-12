@@ -1,0 +1,116 @@
+// Castle mode owns the patrols and supplies. All clocks use gameplay time.
+const teams = ['duck','bear'];
+const lane = 5.85, speed = 1.65, home = 15.73;
+export const returnDelay = 4, protection = 2, castleDuration = 90;
+export const fortHealth = 320;
+export const sideOf = u => u.team === 'duck' ? 0 : 1;
+const sign = index => index ? 1 : -1;
+
+export function strongholds() {
+  const forts = teams.map((team,i) => ({
+    team,x:sign(i)*12.17,z:sign(i)*4.6,r:1.96,direction:-sign(i),
+    distance:0,maxHp:fortHealth,hp:fortHealth,hit:0,
+  }));
+  const bases = teams.map((team,i) => ({
+    team,x:sign(i)*home,z:0,r:2.25,online:true,healing:false,
+  }));
+  return {forts,bases};
+}
+
+export function patrol(g,dt) {
+  for (const c of g.forts) {
+    if (!c.hp) continue;
+    c.hit = Math.max(0,c.hit-dt);
+    const old = c.z;
+    c.z += c.direction*speed*dt;
+    if (Math.abs(c.z) > lane) {
+      c.z = c.direction*(2*lane-Math.abs(c.z));
+      c.direction *= -1;
+    }
+    c.distance += c.z-old;
+  }
+}
+
+export function damageFort(g,ball,damage) {
+  const fort = g.forts[1-sideOf(ball)];
+  if (!fort?.hp || Math.hypot(ball.x-fort.x,ball.z-fort.z)>fort.r+.21) return false;
+  const lost = Math.min(fort.hp,damage);
+  fort.hp -= lost;
+  fort.hit = .2;
+  g.units[ball.owner].siege += lost;
+  g.emit('impact',fort);
+  if (!fort.hp) g.emit('collapse',fort);
+  return true;
+}
+
+// Find a free berth beside the camp if other drivers are already on it.
+// Test the whole oriented vehicle against live traffic, terrain and patrols.
+function revive(g,u,base,free) {
+  const yaw = sideOf(u) ? Math.PI : 0;
+  for (const offset of [0,-2.14,2.14,-4.28,4.28,-6.42,6.42,-8.56,8.56]) {
+    const point = {x:base.x,z:base.z+offset,yaw};
+    if (!free(g,point)) continue;
+    Object.assign(u,point,{
+      hp:100,shield:protection,returns:u.returns+1,respawn:0,
+      aim:yaw,speed:0,hit:0,shot:0,dash:0,boost:0,burst:0,
+      think:0,wait:.75,course:yaw,gas:0,repair:0,quiet:0,
+    });
+    g.emit('revive',u);
+    return true;
+  }
+  return false;
+}
+
+// Resolve only after every orb of the tick, including simultaneous losses.
+// If the camp goes offline, even a return due this tick must be cancelled.
+export function supplies(g,dt,free) {
+  for (const [i,b] of g.bases.entries()) {
+    b.online = g.forts[i].hp > 0;
+    b.healing = false;
+  }
+  for (const u of g.units) {
+    const base = g.bases[sideOf(u)];
+    if (!base.online) { u.respawn = 0; continue; }
+    if (!u.hp) {
+      if (!u.respawn) u.respawn = returnDelay;
+      else {
+        u.respawn -= dt;
+        if (u.respawn < 1e-8 && !revive(g,u,base,free)) u.respawn = dt;
+      }
+      continue;
+    }
+    if (u.hit || u.shot) u.quiet = 0;
+    else u.quiet += dt;
+    if (u.hp >= 100 || u.quiet < 1 || Math.hypot(u.x-base.x,u.z-base.z)>base.r) {
+      u.repair = 0;
+      continue;
+    }
+    base.healing = true;
+    u.repair += dt;
+    if (u.repair >= .25-1e-8) {
+      u.hp = Math.min(100,u.hp+5);
+      u.repair = 0;
+      g.emit('repair',u);
+    }
+  }
+}
+
+// A guard stays near its moving castle. Other drivers alternate between
+// contesting nearby cars and pressing the opposing castle.
+export function objective(g,u,rival,blocks) {
+  const own = g.forts[sideOf(u)], other = g.forts[1-sideOf(u)];
+  const near = p => Math.hypot(u.x-p.x,u.z-p.z);
+  if (!other.hp) return rival;
+  if (u.id%3===2 && own.hp) {
+    const intruders = g.units.filter(v=>v.hp && v.team!==u.team &&
+      Math.hypot(v.x-own.x,v.z-own.z)<12);
+    if (intruders.length) return intruders.sort((a,b)=>near(a)-near(b))[0];
+    if (near(own)>7 || !rival || near(rival)>11) {
+      return {x:own.x*.60,z:own.z*.68,patrol:true};
+    }
+  }
+  if (!rival) return other;
+  if (near(rival)<5.2 && !blocks(u,rival)) return rival;
+  if (u.id%3===1 || near(other)<near(rival)+3 || near(other)<11) return other;
+  return rival;
+}

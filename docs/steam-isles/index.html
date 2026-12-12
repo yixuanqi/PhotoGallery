@@ -6,22 +6,23 @@
   <meta name="theme-color" content="#a2d974">
   <title>豆豆号 · 鸭熊大作战</title>
   <link rel="icon" href="./bay/duck.svg">
-  <link rel="stylesheet" href="./bay/bay.css?v=0.2.2">
+  <link rel="stylesheet" href="./bay/bay.css?v=0.3.0">
 </head>
 <body data-screen="loading" data-team="duck">
   <canvas id="scene" aria-label="风铃湾草地上的鸭熊对战"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="team">
-    <span id="build">v0.2.2</span>
+    <span id="build">v0.3.0</span>
     <header>
       <div class="pennant">豆 豆 号</div>
       <h1><b>鸭</b><b>熊</b>大作战</h1>
-      <div class="subtitle">风铃湾　3 对 3 接力赛</div>
+      <div class="subtitle">风铃湾　<b id="mode">移动城堡战</b>　<span id="length">90 秒</span></div>
     </header>
     <div class="badge duck"><img src="./bay/duck.svg" alt="">鸭鸭队<span>✓</span></div>
     <div class="badge bear"><img src="./bay/bear.svg" alt="">熊熊队<span>✓</span></div>
     <div class="launch">
       <div><kbd>←</kbd><kbd>→</kbd> 选队</div>
+      <div><kbd>↑</kbd><kbd>↓</kbd> 模式</div>
       <strong><kbd>Enter</kbd> 出发</strong>
     </div>
     <div id="choice" class="sr" aria-live="polite"></div>
@@ -35,9 +36,9 @@
       <circle cx="16" cy="16" r="2.5" fill="#ffcf45" stroke="none"/>
     </svg>
     <div id="score">
-      <div class="duck"><img src="./bay/duck.svg" alt="鸭鸭队"><span></span></div>
-      <time>01:15</time>
-      <div class="bear"><span></span><img src="./bay/bear.svg" alt="熊熊队"></div>
+      <div class="duck"><img src="./bay/duck.svg" alt="鸭鸭队"><b></b><span></span></div>
+      <time>01:30</time>
+      <div class="bear"><span></span><b></b><img src="./bay/bear.svg" alt="熊熊队"></div>
     </div>
     <div id="call" aria-live="polite"></div>
     <div id="status"><strong id="who"></strong><span id="hp"></span><div id="dash"><i></i><b></b></div></div>
@@ -45,7 +46,7 @@
   </section>
   <aside id="modal" hidden>
     <section>
-      <small>风铃湾　•　3 对 3 接力赛</small>
+      <small>风铃湾　•　移动城堡战</small>
       <h2></h2>
       <div id="info"></div>
       <nav></nav>
@@ -54,6 +55,6 @@
   </aside>
   <div id="splash" role="status">正在驶入风铃湾…</div>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./bay/main.js?v=0.2.2"></script>
+  <script type="module" src="./bay/main.js?v=0.3.0"></script>
 </body>
 </html>

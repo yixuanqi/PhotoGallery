@@ -209,7 +209,7 @@ export function makeArena(scene, obstacles) {
         add(grove,'bud',i%2 ? M.stairStone : M.stairMoss,x+i*.58,water+.08,side*(11.6+.32*rnd()),r,r*.65,r*.77);
       }
     }
-    for (const z of [-7.56,-4.26,1.17,5.8,8.13])
+    for (const z of [-7.56,-4.26,3.25,5.8,8.13])
       patch(side*16.69,z,4,.86,M.bright);
     for (const [x,z] of [[3.13,-6.2],[7.14,1.86],[10.41,-3.4],[2.6,5.44],[8.45,5.67],[13.61,-1.36]])
       patch(x*side,z*side,3,.73,rnd()>.64 ? M.blush : M.bright);

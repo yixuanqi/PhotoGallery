@@ -1,6 +1,8 @@
-import { makeArena } from '../story/meadow.js';
+import { makeBase } from './base.js?v=0.3.0';
+import { makeCastle } from './castle.js?v=0.3.0';
+import { makeArena } from '../story/meadow.js?v=0.3.0';
 import { makeRider } from './crew.js';
-import { clamp, cover, damage } from './match.js?v=0.2.2';
+import { clamp, cover, damage, castleReach } from './match.js?v=0.3.0';
 
 const colors = { duck: '#e9472e', bear: '#206dbc' };
 const sides = ['duck', 'bear'];
@@ -27,6 +29,8 @@ export function makeView() {
   sun.shadow.normalBias = .038;
   scene.add(sun,sun.target,new THREE.HemisphereLight(0xfffdf2,0xffdeb6,.56));
   const animate = makeArena(scene,cover);
+  const castles = sides.map(makeCastle), camps = sides.map(makeBase);
+  for (const part of [...castles,...camps]) scene.add(part.root);
   const riders = Array.from({length:6},(_,id) => {
     const rider = makeRider(sides[Math.floor(id/3)],id%3);
     rider.baseScale = rider.root.scale.x;
@@ -63,10 +67,18 @@ export function makeView() {
   window.addEventListener('resize',resize);
   resize();
 
-  function title(team,dt) {
+  function title(team,mode,dt) {
     scene.fog.near = 21;
     const half = Math.tan(intro.fov*Math.PI/360) * aspect * 11.55;
     const x = half*(aspect < 1.52 ? .48 : .395);
+    for (const [i,c] of castles.entries()) {
+      camps[i].root.visible = false;
+      c.root.visible = mode==='castle';
+      if (!c.root.visible) continue;
+      const side = i ? 1 : -1, shift = Math.sin(clock*.56+i)*.34;
+      c.root.scale.setScalar(.68*Math.min(1,half/6.9));
+      c.update({x:side*half*1.095,z:-3.6+shift,distance:shift,hp:1,maxHp:1},clock,dt);
+    }
     for (const [id,rider] of riders.entries()) {
       const sign = id === 0 ? -1 : 1, active = sides[id/3] === team;
       rider.root.visible = id%3 === 0;
@@ -87,11 +99,13 @@ export function makeView() {
   // Follow the driver without rotating the camera. The controls stay aligned
   // to the screen, even on a relay handoff or when reversing along a shore.
   function track(g,dt) {
-    const p = g.units[g.active];
+    const active = g.units[g.active];
+    const p = active.respawn ? g.bases[active.team==='duck'?0:1] : active;
     const live = g.units.filter(u => u.hp);
     const spread = Math.max(0,...live.map(u => Math.abs(u.x-p.x)));
-    const target = Math.max(16,18.5*aspect,Math.min(22.4*aspect,25+spread*.49));
-    const snap = g.active !== follow;
+    const target = g.mode==='castle' ? Math.max(18,20*aspect,Math.min(39.5,aspect*24.8)) :
+      Math.max(16,18.5*aspect,Math.min(22.4*aspect,25+spread*.49));
+    const snap = g.active !== follow || (active.shield && active.shield>1.96);
     const ease = snap ? 1 : 1 - Math.exp(-dt*4);
     scale = snap ? w/target : scale + (w/target-scale)*ease;
     const halfX = w/(2*scale), halfY = h/(2*scale);
@@ -112,7 +126,40 @@ export function makeView() {
     return {x:X(p.x),y:Y(p.z,orbHeight)};
   }
 
-  function field(g,dt) {
+  // Project the exact travel limit only when the cursor is beyond it.
+  // A nearby target can still be hit at the front edge of its footprint.
+  function reach(p,point) {
+    const dx = (point.x-X(p.x))/scale;
+    const dz = (point.y-Y(p.z,orbHeight))/(scale*tilt);
+    const d = Math.hypot(dx,dz);
+    if (d < castleReach+.6) return;
+    const fraction = castleReach/d;
+    const x = X(p.x+dx*fraction), y = Y(p.z+dz*fraction,orbHeight);
+    c.save();
+    c.setLineDash([4,5]);
+    c.strokeStyle = '#fffad9bf';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x,y);
+    c.lineTo(point.x,point.y);
+    c.stroke();
+    disk(x,y,5,'#794926');
+    disk(x,y,3,'#ffe36b');
+    if (d > castleReach+2.2) {
+      const px = clamp(x,42,w-42), py = clamp(y-15,25,h-16);
+      c.font = 'bold 12px Microsoft YaHei,sans-serif';
+      c.textAlign = 'center';
+      c.fillStyle = '#583723d9';
+      c.beginPath();
+      c.roundRect(px-31,py-15,62,21,9);
+      c.fill();
+      c.fillStyle = '#fffadc';
+      c.fillText('射程边界',px,py);
+    }
+    c.restore();
+  }
+
+  function field(g,dt,point) {
     const live = track(g,dt);
     const p = g.units[g.active];
     const halfX = w/(2*scale), halfY = h/(2*scale);
@@ -121,6 +168,16 @@ export function makeView() {
     Object.assign(cam,{left:-halfX,right:halfX,top:halfY,bottom:-halfY});
     cam.updateProjectionMatrix();
     scene.fog.near = 51;
+    for (const [i,c] of castles.entries()) {
+      const fort = g.forts[i], base = g.bases[i];
+      camps[i].root.visible = !!base;
+      if (base) camps[i].update(base,clock,dt);
+      c.root.visible = !!fort?.hp;
+      if (c.root.visible) {
+        c.root.scale.setScalar(1);
+        c.update(fort,clock,dt);
+      }
+    }
     for (const u of g.units) {
       const rider = riders[u.id];
       rider.root.visible = u.hp > 0;
@@ -131,7 +188,13 @@ export function makeView() {
     ring.position.set(p.x,.025,p.z);
     ring.scale.setScalar(1+.035*Math.sin(clock*6));
     renderer.render(scene,cam);
+    for (const f of g.forts) if (f.hp) fortTag(f);
+    if (p.respawn) {
+      const b = g.bases[p.team==='duck'?0:1];
+      halo(b,'#ffed7d',2.1+.18*Math.cos(clock*6));
+    }
     for (const u of live) tags(u,u===p);
+    if (point && p.hp && g.forts.length) reach(p,point);
     for (const b of g.orbs) orb(b);
     events = events.filter(e => splash(e,g.time-e.start));
   }
@@ -159,7 +222,43 @@ export function makeView() {
     c.stroke();
     c.restore();
   }
+  function halo(u,color,r) {
+    c.save();
+    c.beginPath();
+    c.ellipse(X(u.x),Y(u.z,.35),scale*r,scale*r*tilt,0,0,tau);
+    c.lineWidth = Math.max(2,scale*.10);
+    c.strokeStyle = color;
+    c.fillStyle = color+'33';
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+  function fortTag(f) {
+    const x = X(f.x), y = Y(f.z), width = scale*2.7;
+    if (x < 0 || x > w) {
+      const sx = clamp(x,18,w-18), sy = clamp(y,25,h-25);
+      disk(sx,sy,15,'#fff9da');
+      disk(sx,sy,13,colors[f.team]);
+      c.font = 'bold 15px Microsoft YaHei,sans-serif';
+      c.fillStyle = '#fff9da';
+      c.textAlign = 'center';
+      c.fillText('堡',sx,sy+5);
+      return;
+    }
+    const by = Math.max(8,y-scale*4.02), bh = Math.max(4,scale*.19);
+    c.fillStyle = '#fff7c8';
+    c.beginPath();
+    c.roundRect(x-width/2-2,by-2,width+4,bh+4,5);
+    c.fill();
+    c.fillStyle = '#704531';
+    c.fillRect(x-width/2,by,width,bh);
+    c.fillStyle = f.hit>.13 ? '#ffdc68' : colors[f.team];
+    c.fillRect(x-width/2,by,width*f.hp/f.maxHp,bh);
+    c.fillStyle = '#fff9dc';
+    for (let i=1;i<=3;i++) c.fillRect(x-width/2+width*i/4,by,1,bh);
+  }
   function tags(u,active) {
+    if (u.shield) halo(u,'#9df8ff',1.81+.065*Math.sin(clock*9));
     const x = X(u.x), y = Y(u.z), color = colors[u.team];
     const size = clamp(scale,21,62);
     if (x < 8 || x > w-8 || y < 8 || y > h-8) {
@@ -220,10 +319,10 @@ export function makeView() {
     disk(x-r*.17,y-r*.21,r*.48,'#fffbe6');
   }
   function splash(e,age) {
-    const big = e.type === 'out', hit = e.type === 'hit';
+    const big = e.type === 'out' || e.type === 'collapse', hit = e.type === 'hit' || e.type === 'impact';
     const t = age / (big ? .86 : hit ? .56 : .25);
     if (t >= 1) return false;
-    const x = X(e.x), y = Y(e.z,1.2), color = colors[e.team];
+    const x = X(e.x), y = Y(e.z,e.type==='impact'?3.4:1.2), color = colors[e.team];
     c.save();
     c.globalAlpha = 1-t*t;
     for (let i=0;i<(big?19:7);i++) {
@@ -260,15 +359,15 @@ export function makeView() {
     },
     reset() { events = []; follow = null; ring.visible = true; },
     effect(type,u,g) {
-      if (['hit','out','pop'].includes(type))
+      if (['hit','out','pop','impact','collapse'].includes(type))
         events.push({type,x:u.x,z:u.z,team:u.team,start:g.time});
     },
-    draw(g,team,dt) {
+    draw(g,team,mode,dt,point) {
       clock += dt;
       c.clearRect(0,0,w,h);
       animate(clock,!g);
-      if (g) field(g,dt);
-      else title(team,dt);
+      if (g) field(g,dt,point);
+      else title(team,mode,dt);
     },
   };
 }
