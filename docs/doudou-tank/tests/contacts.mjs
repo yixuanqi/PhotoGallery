@@ -4,7 +4,7 @@ import { bridge } from '../src/bridge.js';
 import { creek } from '../src/creek.js';
 import { makeCamera } from '../src/camera.js';
 import { dt } from '../src/physics.js';
-import { bridgeStart as createGame, step, whistle } from '../src/simulation.js';
+import { bridgeStart as createGame, createGame as startGame, step, whistle } from '../src/simulation.js';
 import { approachBridge } from './trail-drive.mjs';
 import { hedgePass } from './hedge-route.mjs';
 import { edgePass } from './detour-edges.mjs';
@@ -19,6 +19,10 @@ import { trailArt } from '../src/trail-art.js';
 import { meadow } from '../src/meadow.js';
 import { ferry } from '../src/ferry.js';
 import { levels } from '../src/levels.js';
+import { bayScene } from '../src/bay-scene.js';
+import { bayBells } from '../src/bay-bells.js';
+import { baySurfaces } from './bay-surfaces.mjs';
+import { shore, hill } from './bay-route.mjs';
 
 const screens = [
   [1366, 768],
@@ -32,6 +36,8 @@ const limits = { lane: 0.01, forbidden: 0.002, hover: 0.04, blockedHubs: 0 };
 const keyboard = { A: [0, -1, true], D: [0, 1, true], W: [1, 0, true] };
 const exitTurn = [['D', 90], ['', 60], ['A', 90], ['', 60]];
 const plans = [
+  ['bay-shore', 'bay', shore],
+  ['bay-hill', 'bay', hill],
   [
     'exit-424',
     1,
@@ -176,16 +182,18 @@ function collect(root, tank, level) {
     else for (let i = 0; i < o.count; i++) boards.push(box(o, i));
   });
   const foreground = boards.filter((b) => b.name.startsWith('duck-'));
-  requireProbe(boards.length === [0, 28, 50, 20][level], 'planks in chapter ' + level);
-  requireProbe(foreground.length === [0, 14, 16, 0][level], 'foreground in chapter ' + level);
+  requireProbe(boards.length === (level === 'bay' ? 28 : [0, 28, 50, 20][level]), 'planks in chapter ' + level);
+  requireProbe(foreground.length === (level === 'bay' ? 14 : [0, 14, 16, 0][level]), 'foreground in chapter ' + level);
   return { boards, parts, hubs, foreground };
 }
 
 function run([id, level, keys]) {
-  const g = createGame(level),
+  const bonus = level === 'bay';
+  const g = bonus ? startGame(level) : createGame(level),
     tank = createTank(),
     root = new THREE.Group();
-  const animate = (level === 3 ? creek : bridge)(root, g.level);
+  const animate = (bonus ? bayScene : level === 3 ? creek : bridge)(root, g.level);
+  const bells = bonus && bayBells(root, g.level);
   const { boards, parts, hubs, foreground } = collect(root, tank, level);
   const cameras = screens.map(([width, height]) => {
     const rig = makeCamera();
@@ -207,6 +215,7 @@ function run([id, level, keys]) {
     maxGap: 0,
     longestFailure: 0,
   };
+  const checkBay = bonus && baySurfaces(root, g, r, parts, boards, foreground, limits);
   let consecutive = 0;
   const pose = () => ({
     tick: r.ticks,
@@ -235,6 +244,7 @@ function run([id, level, keys]) {
         requireProbe(p.z < -2.05 && p.x > -6.42, id + ' missed the outer lane');
       if (p.x > 3.6 && p.x < 6.5) inExit++;
       animate(g, dt);
+      if (bonus) bells(g);
       tank.update(p, g.time, dt);
       root.updateMatrixWorld(true);
       tank.root.updateMatrixWorld(true);
@@ -262,6 +272,7 @@ function run([id, level, keys]) {
           }
         }
       }
+      if (bonus && !checkBay()) failed = true;
       if (onBoard) {
         r.supportedTicks++;
         requireProbe(Number.isFinite(clearance), id + ' has no contact samples');
@@ -294,7 +305,12 @@ function run([id, level, keys]) {
       } else consecutive = 0;
     }
   }
-  if (level < 3) requireProbe(inExit >= 20, id + ' never visited the exit');
+  if (bonus) {
+    r.rings = g.puzzle.rings;
+    requireProbe(g.won && r.duckOnDeck.every((n) => n > 100), id + ' incomplete crossing');
+    requireProbe(r.rings.every((t) => (t >= 0) === (keys === hill)), id + ' bells');
+    requireProbe(keys === hill ? r.uphill > 250 : !r.uphill, id + ' hill');
+  } else if (level < 3) requireProbe(inExit >= 20, id + ' never visited the exit');
   else requireProbe(g.won && g.lift === g.level.height, 'lift did not finish');
   if (id.startsWith('exit-'))
     requireProbe(Math.abs(g.player.x - (id === 'exit-424' ? 4.29 : 5.61)) < 0.07, id + ' stopping point');

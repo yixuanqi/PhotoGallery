@@ -1,0 +1,1970 @@
+{
+  "browser": "158.0.8127.107",
+  "gpu": "ANGLE (Intel, Intel(R) Arc(TM) 140V GPU (8GB) (0x000064A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "width": 390,
+  "height": 844,
+  "input": "touch",
+  "resources": [
+    "",
+    "assets/duck.svg",
+    "assets/three.min.js",
+    "src/audio.js",
+    "src/bay-bells.js",
+    "src/bay-flock.js",
+    "src/bay-scene.js",
+    "src/bay.js",
+    "src/breeze.js",
+    "src/bridge.js",
+    "src/bubbles.js",
+    "src/camera.js",
+    "src/creek.js",
+    "src/crossings.js",
+    "src/ditch.js",
+    "src/ducks.js",
+    "src/ferry.js",
+    "src/flock.js",
+    "src/forest.js",
+    "src/game.css",
+    "src/garden.js",
+    "src/gate-art.js",
+    "src/home.js",
+    "src/input.js",
+    "src/kit.js",
+    "src/levels.js",
+    "src/main.js",
+    "src/meadow.js",
+    "src/paint.js",
+    "src/physics.js",
+    "src/river-art.js",
+    "src/river.js",
+    "src/simulation.js",
+    "src/steering.js",
+    "src/storage.js",
+    "src/tank.js",
+    "src/trail-art.js",
+    "src/trail.js",
+    "src/ui.js",
+    "src/view.js",
+    "src/waterworks.js",
+    "src/windmill.js"
+  ],
+  "errors": [],
+  "metrics": [
+    {
+      "name": "bubble",
+      "level": 1,
+      "x": -82.03847222222227,
+      "z": -1.85,
+      "yaw": 0,
+      "progress": 0,
+      "time": 1.0666666666666653,
+      "bubble": {
+        "x": -79.36847222222227,
+        "y": 1.6574866887847328,
+        "z": -1.85,
+        "dx": 1,
+        "dz": 0,
+        "age": 0
+      },
+      "burst": null,
+      "gates": [
+        {
+          "open": 0,
+          "lit": [],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [],
+          "pressure": 0
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        -83.15847222222227,
+        -84.29847222222227,
+        -85.43847222222227
+      ],
+      "checkpoint": 0,
+      "calls": 161,
+      "triangles": 182021,
+      "subjects": [
+        [
+          181.80637603692745,
+          416.0898638770465
+        ],
+        [
+          178.45322580068833,
+          495.4112378825449
+        ],
+        [
+          148.7828322359167,
+          498.3776831296772
+        ],
+        [
+          119.68961295247942,
+          503.7533647184085
+        ]
+      ],
+      "textures": 14,
+      "geometries": 102
+    },
+    {
+      "name": "hedge",
+      "level": 1,
+      "x": -61.925138888889514,
+      "z": -3.45,
+      "yaw": 0,
+      "progress": 1,
+      "time": 2.6499999999999932,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [],
+          "pressure": 0
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        -63.29458633072144,
+        -64.43458633072146,
+        -65.57458633072146
+      ],
+      "checkpoint": 0,
+      "calls": 167,
+      "triangles": 216957,
+      "subjects": [
+        [
+          182.9921419163485,
+          392.72300815580763
+        ],
+        [
+          183.38589554355906,
+          494.745586348182
+        ],
+        [
+          154.94200662623155,
+          501.2073867833395
+        ],
+        [
+          125.39187268294111,
+          505.2973795895393
+        ]
+      ],
+      "textures": 14,
+      "geometries": 102
+    },
+    {
+      "name": "turn",
+      "level": 1,
+      "x": -61.92476334899784,
+      "z": -4.773597991832166,
+      "yaw": 1.5707963267948966,
+      "progress": 1,
+      "time": 4.116666666666661,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [],
+          "pressure": 0
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        -63.04476334899784,
+        -64.18476334899783,
+        -65.32476334899783
+      ],
+      "checkpoint": 0,
+      "calls": 165,
+      "triangles": 216565,
+      "subjects": [
+        [
+          160.793905729129,
+          379.24799763545263
+        ],
+        [
+          176.0679721803987,
+          500.86686238141937
+        ],
+        [
+          146.32515203713467,
+          504.21245434786687
+        ],
+        [
+          117.09136414225907,
+          509.65944789608824
+        ]
+      ],
+      "textures": 14,
+      "geometries": 102
+    },
+    {
+      "name": "call",
+      "level": 1,
+      "x": -31.31748480160851,
+      "z": -5.26522353172383,
+      "yaw": 0,
+      "progress": 3,
+      "time": 15.90833333333307,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        -27.365037124344294,
+        -28.505037124344295,
+        -29.645037124344295
+      ],
+      "checkpoint": 0,
+      "calls": 224,
+      "triangles": 367461,
+      "subjects": [
+        [
+          132.03567550946372,
+          381.1123486531246
+        ],
+        [
+          277.8245015814456,
+          486.4864012818624
+        ],
+        [
+          249.74628958719558,
+          491.9491162123198
+        ],
+        [
+          220.5481480844365,
+          495.5704335568244
+        ]
+      ],
+      "textures": 14,
+      "geometries": 104
+    },
+    {
+      "name": "raised",
+      "level": 1,
+      "x": 6.788363730114948,
+      "z": -1.1399999999999966,
+      "yaw": 0,
+      "progress": 5,
+      "time": 29.30833333333231,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0.017947706654153163,
+      "puzzle": null,
+      "ducks": [
+        -4.56,
+        -5.699999999999999,
+        -6.84
+      ],
+      "checkpoint": 0,
+      "calls": 220,
+      "triangles": 260393,
+      "subjects": [
+        [
+          310.6341930703259,
+          437.25979459766097
+        ],
+        [
+          71.80828745128663,
+          462.463848185512
+        ],
+        [
+          49.80865014708083,
+          459.0836074289412
+        ],
+        [
+          27.264163100146096,
+          457.11915006295754
+        ]
+      ],
+      "textures": 14,
+      "geometries": 119
+    },
+    {
+      "name": "garden",
+      "level": 1,
+      "x": 0.28016928567048627,
+      "z": -1.1399999999999966,
+      "yaw": 0,
+      "progress": 5,
+      "time": 33.066666666665434,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 1,
+      "puzzle": null,
+      "ducks": [
+        0.867000000000011,
+        -0.39449999999999036,
+        -1.6559999999999684
+      ],
+      "checkpoint": 0,
+      "calls": 184,
+      "triangles": 254453,
+      "subjects": [
+        [
+          197.7863106429505,
+          434.7920254986827
+        ],
+        [
+          196.9331366704786,
+          509.00326047146876
+        ],
+        [
+          153.56391159125397,
+          504.1178640131202
+        ],
+        [
+          109.64924765926315,
+          501.62878965131887
+        ]
+      ],
+      "textures": 14,
+      "geometries": 119
+    },
+    {
+      "name": "mill",
+      "level": 2,
+      "x": -106.02180555555587,
+      "z": -1.85,
+      "yaw": 0,
+      "progress": 0,
+      "time": 2.2249999999999948,
+      "bubble": null,
+      "burst": {
+        "x": -102.05180555555594,
+        "y": 1.6736753527632342,
+        "z": -1.85,
+        "age": 0.40833333333333377,
+        "hit": true
+      },
+      "gates": [
+        {
+          "open": 0,
+          "lit": [
+            true,
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        -107.14180555555588,
+        -108.28180555555588,
+        -109.42180555555588
+      ],
+      "checkpoint": 0,
+      "calls": 184,
+      "triangles": 190029,
+      "subjects": [
+        [
+          177.02825732550824,
+          416.14291589672246
+        ],
+        [
+          171.80783512555243,
+          490.75569283407276
+        ],
+        [
+          143.11886934208653,
+          496.51217481620387
+        ],
+        [
+          113.99562992560202,
+          501.85187873667695
+        ]
+      ],
+      "textures": 14,
+      "geometries": 149
+    },
+    {
+      "name": "wrong",
+      "level": 2,
+      "x": 5.513294285665859,
+      "z": -1.9233333333333316,
+      "yaw": 0,
+      "progress": 7,
+      "time": 44.55833333333145,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 0
+        }
+      ],
+      "tilt": -1,
+      "puzzle": null,
+      "ducks": [
+        1.14,
+        -8.3,
+        -9.44
+      ],
+      "checkpoint": 0,
+      "calls": 194,
+      "triangles": 208029,
+      "subjects": [
+        [
+          310.93351029946353,
+          428.704101134632
+        ],
+        [
+          220.94710647495353,
+          448.68121909691916
+        ],
+        [
+          49.60876151518182,
+          450.8657069062052
+        ],
+        [
+          29.750953231663132,
+          448.5366965568782
+        ]
+      ],
+      "textures": 14,
+      "geometries": 209
+    },
+    {
+      "name": "in",
+      "level": 2,
+      "x": -4.125138888888834,
+      "z": -1.55,
+      "yaw": 0,
+      "progress": 7,
+      "time": 3.299999999999991,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 1
+        }
+      ],
+      "tilt": 1,
+      "puzzle": null,
+      "ducks": [
+        -3.527638888888914,
+        -4.877083333333466,
+        -6.227083333333402
+      ],
+      "checkpoint": 0,
+      "calls": 182,
+      "triangles": 257205,
+      "subjects": [
+        [
+          201.91087568641603,
+          417.9297466594857
+        ],
+        [
+          201.24012321887398,
+          479.8433866165233
+        ],
+        [
+          154.29906999843232,
+          485.71719233315
+        ],
+        [
+          109.45872995397467,
+          488.7158302357669
+        ]
+      ],
+      "textures": 14,
+      "geometries": 211
+    },
+    {
+      "name": "island",
+      "level": 2,
+      "x": -4.125138888888834,
+      "z": -1.55,
+      "yaw": 0,
+      "progress": 7,
+      "time": 5.400000000000058,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 1
+        }
+      ],
+      "tilt": 1,
+      "puzzle": null,
+      "ducks": [
+        1.14,
+        0,
+        -1.14
+      ],
+      "checkpoint": 1,
+      "calls": 182,
+      "triangles": 257205,
+      "subjects": [
+        [
+          149.71640982093973,
+          413.74154219404653
+        ],
+        [
+          309.7517942513171,
+          475.56812372677484
+        ],
+        [
+          268.59428641636987,
+          473.70155344794324
+        ],
+        [
+          227.9412254198758,
+          470.9656670682525
+        ]
+      ],
+      "textures": 14,
+      "geometries": 211
+    },
+    {
+      "name": "out",
+      "level": 2,
+      "x": 4.638194444444437,
+      "z": -1.55,
+      "yaw": 0,
+      "progress": 7,
+      "time": 2.149999999999995,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 1
+        }
+      ],
+      "tilt": -1,
+      "puzzle": null,
+      "ducks": [
+        3.7237499999999883,
+        2.5155000000000043,
+        1.3072500000000014
+      ],
+      "checkpoint": 1,
+      "calls": 194,
+      "triangles": 207741,
+      "subjects": [
+        [
+          222.21982207327972,
+          422.0041412013554
+        ],
+        [
+          171.1483162438267,
+          476.88568712490564
+        ],
+        [
+          128.8176969346948,
+          466.03244177775224
+        ],
+        [
+          86.68562401970703,
+          458.9368104574515
+        ]
+      ],
+      "textures": 14,
+      "geometries": 129
+    },
+    {
+      "name": "ditch",
+      "level": 3,
+      "x": 0,
+      "z": -3.380150742904207,
+      "yaw": -4.3362504602964146e-8,
+      "progress": 8,
+      "time": 54.108333333330904,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 0
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        -3.14,
+        -4.28,
+        -5.543057276512545
+      ],
+      "checkpoint": 1,
+      "calls": 191,
+      "triangles": 217133,
+      "subjects": [
+        [
+          238.05713639103803,
+          433.42910248035855
+        ],
+        [
+          160.0866020158367,
+          490.887313377351
+        ],
+        [
+          121.49154738581306,
+          492.5309713353817
+        ],
+        [
+          78.66141688186704,
+          495.21346931676453
+        ]
+      ],
+      "textures": 14,
+      "geometries": 167
+    },
+    {
+      "name": "pull",
+      "level": 3,
+      "x": 0,
+      "z": -3.3789723786173127,
+      "yaw": 0,
+      "progress": 8,
+      "time": 0.18333333333333332,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        -3.14,
+        -4.28,
+        -5.42
+      ],
+      "checkpoint": 1,
+      "calls": 186,
+      "triangles": 216641,
+      "subjects": [
+        [
+          229.57584272838167,
+          434.73980066388924
+        ],
+        [
+          146.08172154338217,
+          494.8741799169239
+        ],
+        [
+          105.60665412930396,
+          498.2687399215307
+        ],
+        [
+          64.57851455413355,
+          499.6086376452216
+        ]
+      ],
+      "textures": 14,
+      "geometries": 115
+    },
+    {
+      "name": "deck",
+      "level": 3,
+      "x": 0,
+      "z": 0,
+      "yaw": 0,
+      "progress": 8,
+      "time": 4.483333333333346,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        0.9666666666666739,
+        -0.266666666666705,
+        -1.5000000000000318
+      ],
+      "checkpoint": 1,
+      "calls": 191,
+      "triangles": 216741,
+      "subjects": [
+        [
+          182.66949633367386,
+          448.3913525894109
+        ],
+        [
+          214.18838813772427,
+          425.7728532599338
+        ],
+        [
+          169.0319968393656,
+          424.4552034972961
+        ],
+        [
+          123.54913874982351,
+          424.29284188630095
+        ]
+      ],
+      "textures": 14,
+      "geometries": 116
+    },
+    {
+      "name": "lift",
+      "level": 3,
+      "x": 0,
+      "z": 0,
+      "yaw": 0,
+      "progress": 8,
+      "time": 10.141666666666731,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        5.779999999999999,
+        4.64,
+        3.4999999999999996
+      ],
+      "checkpoint": 1,
+      "calls": 196,
+      "triangles": 219645,
+      "subjects": [
+        [
+          122.62424144614221,
+          431.26901229818327
+        ],
+        [
+          317.9765685108413,
+          451.0027017591987
+        ],
+        [
+          280.50703040000224,
+          452.76065300718255
+        ],
+        [
+          243.63620706322465,
+          456.64725542742315
+        ]
+      ],
+      "textures": 14,
+      "geometries": 118
+    },
+    {
+      "name": "acorn",
+      "level": 4,
+      "x": -10.719999999999999,
+      "z": -1.3000000000000003,
+      "yaw": 0,
+      "progress": 4,
+      "time": 27.508333333332413,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "box": -7.1,
+        "friend": -1,
+        "pressed": false,
+        "press": 0,
+        "open": 0
+      },
+      "ducks": [
+        -11.84,
+        -12.98,
+        -14.12
+      ],
+      "checkpoint": 0,
+      "calls": 214,
+      "triangles": 278961,
+      "subjects": [
+        [
+          149.6618126767022,
+          420.4534484286626
+        ],
+        [
+          125.78854293113739,
+          480.9907585009497
+        ],
+        [
+          95.49734871742507,
+          483.63298696836995
+        ],
+        [
+          65.01470304207866,
+          485.32073092910696
+        ]
+      ],
+      "textures": 14,
+      "geometries": 124
+    },
+    {
+      "name": "forest",
+      "level": 4,
+      "x": -10.719999999999999,
+      "z": -1.3000000000000003,
+      "yaw": 0,
+      "progress": 4,
+      "time": 29.708333333332288,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "box": -7.1,
+        "friend": -1,
+        "pressed": true,
+        "press": 1,
+        "open": 1
+      },
+      "ducks": [
+        -11.84,
+        -12.98,
+        -14.12
+      ],
+      "checkpoint": 1,
+      "calls": 191,
+      "triangles": 275853,
+      "subjects": [
+        [
+          141.80807387443312,
+          420.94162935566794
+        ],
+        [
+          117.57345714372784,
+          482.3989752959058
+        ],
+        [
+          87.11068740291236,
+          483.00194462364993
+        ],
+        [
+          56.62793703101829,
+          485.72505784139963
+        ]
+      ],
+      "textures": 14,
+      "geometries": 124
+    },
+    {
+      "name": "sluice",
+      "level": 5,
+      "x": -7.52,
+      "z": -1.4100000000000001,
+      "yaw": 0,
+      "progress": 4,
+      "time": 27.20833333333243,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "level": -1.45,
+        "target": -1.45,
+        "locked": false
+      },
+      "ducks": [
+        -8.64,
+        -9.780000000000001,
+        -10.92
+      ],
+      "checkpoint": 0,
+      "calls": 208,
+      "triangles": 260477,
+      "subjects": [
+        [
+          159.41439438036883,
+          418.4952021248202
+        ],
+        [
+          136.26581471202164,
+          480.57027596296194
+        ],
+        [
+          105.98321225147797,
+          482.6548546137108
+        ],
+        [
+          75.57202608673671,
+          485.0312135670564
+        ]
+      ],
+      "textures": 14,
+      "geometries": 127
+    },
+    {
+      "name": "green",
+      "level": 5,
+      "x": -7.52,
+      "z": -1.4100000000000001,
+      "yaw": 0,
+      "progress": 4,
+      "time": 29.058333333332325,
+      "bubble": {
+        "x": 3.9500000000000024,
+        "y": 1.6081249884063835,
+        "z": -1.4100000000000001,
+        "dx": 1,
+        "dz": 0,
+        "age": 0.7333333333333332
+      },
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "level": 0.14200000000000068,
+        "target": 0.15000000000000013,
+        "locked": false
+      },
+      "ducks": [
+        -8.04,
+        -9.18,
+        -10.319999999999999
+      ],
+      "checkpoint": 0,
+      "calls": 203,
+      "triangles": 261145,
+      "subjects": [
+        [
+          132.04810292953448,
+          419.7351464798803
+        ],
+        [
+          123.11786076763335,
+          484.9989346683716
+        ],
+        [
+          91.4022820061878,
+          485.50592699990324
+        ],
+        [
+          59.663657479305115,
+          486.93818413882065
+        ]
+      ],
+      "textures": 14,
+      "geometries": 127
+    },
+    {
+      "name": "pair",
+      "level": 6,
+      "x": -9.92,
+      "z": -1.9233333333333316,
+      "yaw": 0,
+      "progress": 5,
+      "time": 34.07499999999871,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 0
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "phase": "ready",
+        "raft": -4.4,
+        "delivered": 0
+      },
+      "ducks": [
+        -3.6000000000000005,
+        -5.2,
+        -13.319999999999999
+      ],
+      "checkpoint": 0,
+      "calls": 197,
+      "triangles": 329077,
+      "subjects": [
+        [
+          140.63844668491404,
+          412.6889781399235
+        ],
+        [
+          313.32759135534246,
+          471.651458253684
+        ],
+        [
+          271.81107198290755,
+          475.0325001404961
+        ],
+        [
+          56.23165250185628,
+          485.4738245808104
+        ]
+      ],
+      "textures": 14,
+      "geometries": 113
+    },
+    {
+      "name": "raft",
+      "level": 6,
+      "x": -9.92,
+      "z": -1.9233333333333316,
+      "yaw": 0,
+      "progress": 5,
+      "time": 35.20833333333198,
+      "bubble": null,
+      "burst": {
+        "x": 3.0499999999999927,
+        "y": 1.6306598080771408,
+        "z": -1.9233333333333316,
+        "age": 0.15833333333333333,
+        "hit": false
+      },
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 0
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "phase": "out",
+        "raft": -0.7400000000000091,
+        "delivered": 0
+      },
+      "ducks": [
+        0.05999999999999095,
+        -1.5400000000000091,
+        -13.319999999999999
+      ],
+      "checkpoint": 0,
+      "calls": 201,
+      "triangles": 334225,
+      "subjects": [
+        [
+          123.75482512867485,
+          414.9619150295529
+        ],
+        [
+          356.9379889644668,
+          463.393830321226
+        ],
+        [
+          320.4885221720998,
+          464.51506489809714
+        ],
+        [
+          49.33619386166167,
+          477.8067102225861
+        ]
+      ],
+      "textures": 14,
+      "geometries": 113
+    },
+    {
+      "name": "solo",
+      "level": 6,
+      "x": -9.92,
+      "z": -1.7,
+      "yaw": 0,
+      "progress": 5,
+      "time": 3.024999999999992,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "phase": "ready",
+        "raft": -4.4,
+        "delivered": 2
+      },
+      "ducks": [
+        10.95,
+        9.809999999999999,
+        -4.4
+      ],
+      "checkpoint": 1,
+      "calls": 215,
+      "triangles": 329741,
+      "subjects": [
+        [
+          60.97914763607672,
+          423.45195778611276
+        ],
+        [
+          358.4690168127583,
+          444.21627617488605
+        ],
+        [
+          342.51348798490244,
+          445.00792841559723
+        ],
+        [
+          141.18996252806738,
+          454.7652188707627
+        ]
+      ],
+      "textures": 14,
+      "geometries": 107
+    },
+    {
+      "name": "sailing",
+      "level": 6,
+      "x": -0.9500000000000093,
+      "z": -1.7,
+      "yaw": 0,
+      "progress": 5,
+      "time": 10.841666666666692,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "phase": "sailing",
+        "raft": -0.9500000000000093,
+        "delivered": 3
+      },
+      "ducks": [
+        10.95,
+        9.809999999999999,
+        8.67
+      ],
+      "checkpoint": 2,
+      "calls": 185,
+      "triangles": 269401,
+      "subjects": [
+        [
+          100.85205923845423,
+          419.48995915979316
+        ],
+        [
+          345.9933483423162,
+          457.8893788203272
+        ],
+        [
+          323.07108787619825,
+          459.0434087638328
+        ],
+        [
+          299.9332167813022,
+          459.6382959703983
+        ]
+      ],
+      "textures": 14,
+      "geometries": 108
+    },
+    {
+      "name": "home",
+      "level": 6,
+      "x": 9.94027777777783,
+      "z": -1.7,
+      "yaw": 0,
+      "progress": 5,
+      "time": 15.549999999999757,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true,
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": {
+        "phase": "landed",
+        "raft": 4.4,
+        "delivered": 3
+      },
+      "ducks": [
+        10.95,
+        9.809999999999999,
+        8.67
+      ],
+      "checkpoint": 2,
+      "calls": 179,
+      "triangles": 269033,
+      "subjects": [
+        [
+          183.63355567322844,
+          410.7432948760673
+        ],
+        [
+          230.37908533468539,
+          494.9780445575508
+        ],
+        [
+          190.39603845510797,
+          497.0603946127328
+        ],
+        [
+          150.12484260176902,
+          498.135344401117
+        ]
+      ],
+      "textures": 14,
+      "geometries": 108
+    },
+    {
+      "name": "map",
+      "level": 1,
+      "x": -10.8,
+      "z": -1.75,
+      "yaw": 0,
+      "progress": 5,
+      "time": 0,
+      "bubble": null,
+      "burst": null,
+      "gates": [
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        },
+        {
+          "open": 0,
+          "lit": [
+            false
+          ],
+          "pressure": 0
+        },
+        {
+          "open": 1,
+          "lit": [
+            true
+          ],
+          "pressure": 1
+        },
+        {
+          "open": 1,
+          "lit": [],
+          "pressure": 1
+        }
+      ],
+      "tilt": 0,
+      "puzzle": null,
+      "ducks": [
+        -11.950000000000001,
+        -13.090000000000002,
+        -14.23
+      ],
+      "checkpoint": 0,
+      "calls": 179,
+      "triangles": 269033,
+      "subjects": [
+        [
+          183.62843254528877,
+          410.74353412518667
+        ],
+        [
+          230.37360972273126,
+          494.9783500873928
+        ],
+        [
+          190.39052759060863,
+          497.06070202372814
+        ],
+        [
+          150.11930214374547,
+          498.13565278528563
+        ]
+      ],
+      "textures": 14,
+      "geometries": 108
+    }
+  ],
+  "chapters": [
+    {
+      "level": 1,
+      "scenarioSeconds": 48.111
+    },
+    {
+      "level": 2,
+      "scenarioSeconds": 62.426
+    },
+    {
+      "level": 3,
+      "scenarioSeconds": 65.43
+    },
+    {
+      "level": 4,
+      "scenarioSeconds": 36.278
+    },
+    {
+      "level": 5,
+      "scenarioSeconds": 36.897
+    },
+    {
+      "level": 6,
+      "scenarioSeconds": 55.797
+    }
+  ],
+  "completed": 6
+}

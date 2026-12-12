@@ -63,7 +63,7 @@ export function createJourney() {
       this.replay = false;
     },
     remember(g) {
-      if (this.replay) return;
+      if (this.replay || !validLevel(g.level.id)) return;
       const level = g.won ? Math.min(lastLevel, g.level.id + 1) : g.level.id;
       this.save = {
         level,

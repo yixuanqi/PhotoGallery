@@ -1,5 +1,23 @@
 # 本地验收记录
 
+## 2026-12-12 · 番外《风铃湾》
+
+[从海湾出发](https://yixuanqi.github.io/PhotoGallery/doudou-tank/?bay)或从主线封面进入。在 `dba6ee6` 基础上新增一段可重复试玩的分路。六关主线和已有存档格式保留。
+
+| Chrome 158 输入和路线 | 取景 | 结果记录 |
+| --- | --- | --- |
+| 1509×724 键盘，沿岸直行，重玩后从桥前折返，逆序找齐三串，吹哨结束合唱 | [岔路](../../evidence/doudou-tank/bay/fork-1509.jpg) · [沿岸到家](../../evidence/doudou-tank/bay/shore-end-1509.jpg) · [回头合唱](../../evidence/doudou-tank/bay/chorus-1509.jpg) | [键盘](../../evidence/doudou-tank/bay/run-1509.json) |
+| 844×390 模拟触控，第一串后重新挑战，重新上坡，等合唱结束 | [第一串](../../evidence/doudou-tank/bay/chime-844.jpg) · [合唱](../../evidence/doudou-tank/bay/chorus-844.jpg) · [到家](../../evidence/doudou-tank/bay/detour-end-844.jpg) | [横屏](../../evidence/doudou-tank/bay/run-844.json) |
+| 390×844 模拟触控，回安全点保留第一串，再响两串并从木桥回家 | [合唱](../../evidence/doudou-tank/bay/chorus-390.jpg) · [过桥](../../evidence/doudou-tank/bay/detour-bridge-390.jpg) · [封面](../../evidence/doudou-tank/bay/cover-390.jpg) | [竖屏](../../evidence/doudou-tank/bay/run-390.json) |
+
+**分路与存档**　`npm run bay` 使用临时存档，主线停在第六关首次摆渡结束后。番外进入、重试、结算和退出后存档原文未改变，继续主线时仍有两只小鸭已经上岸。另行用键盘方向与油门逐步模拟[六种响铃顺序](../../evidence/doudou-tank/bay/orders.json)，各触发一次合唱，最终落点一致。用空档和[禁用存储与声音的窄屏](../../evidence/doudou-tank/bay/new-cover-320.jpg)核对直达、暂停、重试、回封面和刷新，见[入口记录](../../evidence/doudou-tank/bay/new-journey.json)。
+
+**模型接触**　[52 条路线](../../evidence/doudou-tank/bay/contacts.json)共 140,162 步，失败步数、最长连续失败和被挡轮毂数均为 0。最大木板穿入 0.006684 出现在第三关托盘。番外沿岸和花坡两条路线共 5,168 步，独立测量两侧履带和 15,504 次鸭脚支撑。初测把倾斜齿块最低点和中心正下方的坡面比较，落在不同位置。改为每个顶点与同一位置的地形三角形比较，仍沿用穿入 0.01、离地 0.04 的限值。最大离地 0.035938 出现在花坡第 2,055 步。两条路线的最大穿入为 0.006646。
+
+**主线回归**　设置 `DOUDOU_WORKERS=2` 执行 `npm run check`。[85 项逻辑测试](../../evidence/doudou-tank/bay/unit.txt)覆盖主线、两条番外路线、鸣铃、合唱中断与续播。核对[直行](../../evidence/doudou-tank/bay/steering.json)和[读档折返](../../evidence/doudou-tank/bay/explore.json)，未测到横滑，未清除的草捆在刷新后仍会挡住车辆。复核第一关回弹[第 424 步](../../evidence/doudou-tank/bay/exit-424.jpg)和[第 460 步](../../evidence/doudou-tank/bay/exit-460.jpg)，车轮、鸭群和桥尾清晰。[1366×768](../../evidence/doudou-tank/bay/main-1366.json)、[1920×1080](../../evidence/doudou-tank/bay/main-1920.json)、[390×844](../../evidence/doudou-tank/bay/main-390.json)、[844×390](../../evidence/doudou-tank/bay/main-844.json)均完成主线六关，浏览器未报错。
+
+首次玩家是否会主动重玩、真机操作、外放听感和发热仍需[现场试玩](PLAYTEST.md)。
+
 ## 2026-12-12 · 六关桥前自由驾驶
 
 在 Chrome 158 的临时存档中，从各关最后一道障碍后的安全点起步。键盘按 A 43 步，松开 60 步，再按 W 192 步。模拟触控从正向开始，朝右上拖动摇杆（36, −52）像素，保持 220 步。两者都在松开 60 步后取样，每步 1/120 秒。[旧版 839cb37](../../evidence/doudou-tank/approach/839cb37/drive.json) 的 18 次重放只有第六关的 3 次通过。[本轮 18 次](../../evidence/doudou-tank/approach/after/drive.json)全部通过。第四关键盘出发角度 +55.43°，旧版终点 −9.36°，本轮终点 +55.43°。横竖屏摇杆达到 +55.30°。

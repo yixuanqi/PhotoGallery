@@ -2,6 +2,7 @@
 // answers uses a single source, and nothing loops while the player is idle.
 const rate = 24000;
 const tau = Math.PI * 2;
+const harmonyLength = 2.54;
 
 function sample(context, event, index) {
   const lengths = {
@@ -14,6 +15,8 @@ function sample(context, event, index) {
     open: 0.84,
     step: 0.56,
     safe: 0.45,
+    chime: 1.75,
+    harmony: harmonyLength,
     win: index === 3 ? 0.37 : 1.24,
     lift: 2.27,
   };
@@ -107,6 +110,32 @@ function sample(context, event, index) {
       bar(0, [587, 659, 880][index], 0.15);
       chirp(0.06, [444, 540, 630][index], 0.132, 0.088, true);
       break;
+    case 'chime': {
+      // Each little cup has two close resonances. The clapper touches
+      // the other side more softly as the paper sail swings back.
+      const hz = [1046.5, 1318.5, 1568][index];
+      // Re-strike on a whole cycle so the second tap reinforces the pitch.
+      const swing = Math.round(0.24 * hz) / hz;
+      for (const [at, strength] of [[0, 0.19], [swing, 0.061]]) {
+        layer(at, 1.5, (t) => {
+          const phase = tau * t * hz;
+          const ring = 0.74 * Math.sin(phase) + 0.26 * Math.sin(phase + tau * t * 3.4);
+          const strike = 0.22 * Math.sin(phase * 2.68) + 0.1 * Math.sin(phase * 4.32);
+          return strength * (ring * Math.exp(-3.8 * t) + strike * Math.exp(-13 * t));
+        });
+      }
+      break;
+    }
+    case 'harmony':
+      // Echo the bells one octave down in three duck voices, then sing together.
+      [523, 659, 784].forEach((hz, i) => {
+        chirp(0.25 * i, hz, 0.23, 0.128, true);
+        chirp(0.96 + i * 0.012, hz, 0.23, 0.079, true);
+        chirp(1.32 + i * 0.012, [587, 698, 880][i], 0.27, 0.073, true);
+        chirp(1.74 + i * 0.012, hz, 0.44, 0.085, true);
+      });
+      bar(1.81, 1046, 0.094, 0.7);
+      break;
     case 'win':
       if (index === 3) {
         bar(0.08, 392, 0.27, 0.27);
@@ -172,7 +201,9 @@ export function createAudio() {
     bus,
     muted = false,
     rollBuffer,
-    driveLoop;
+    driveLoop,
+    chorus,
+    resumeChorus = false;
 
   function unlock() {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -190,7 +221,19 @@ export function createAudio() {
     }
   }
 
-  function sound(event, index = 0) {
+  function sound(event, index = 0, offset = 0) {
+    if (event === 'start' || event === 'harmony' || event === 'hush') resumeChorus = false;
+    // Calling the ducks back cuts off their song, without silencing the
+    // whistle, the rolling loop or the last bell still ringing on the hill.
+    if (event === 'hush') {
+      if (chorus) {
+        const now = context.currentTime;
+        chorus.gain.gain.setTargetAtTime(0, now, 0.004);
+        chorus.source.stop(now + 0.022);
+        chorus = null;
+      }
+      return;
+    }
     if (!bus || muted || active.size >= 12 || context.state === 'closed') return;
     const key = event + index;
     const now = context.currentTime;
@@ -200,13 +243,25 @@ export function createAudio() {
     if (!samples.has(key)) samples.set(key, sample(context, event, index));
     const source = context.createBufferSource();
     source.buffer = samples.get(key);
-    source.connect(bus);
+    const gain = event === 'harmony' ? context.createGain() : null;
+    if (gain) {
+      if (offset > 0) {
+        gain.gain.value = 0;
+        gain.gain.setTargetAtTime(1, now, 0.004);
+      }
+      gain.connect(bus);
+      chorus = { source, gain };
+    }
+    source.connect(gain || bus);
     source.onended = () => {
+      if (chorus?.source === source) chorus = null;
+      gain?.disconnect();
       active.delete(source);
       source.disconnect();
     };
     active.add(source);
-    source.start();
+    if (offset) source.start(now, offset);
+    else source.start();
   }
 
   function mute(value) {
@@ -216,6 +271,8 @@ export function createAudio() {
     bus.gain.setTargetAtTime(value ? 0 : 0.54, now, 0.008);
     if (value) {
       for (const source of active) source.stop(now + 0.04);
+      if (chorus) resumeChorus = true;
+      chorus = null;
       last.clear();
       stopRoll(now);
     }
@@ -228,8 +285,17 @@ export function createAudio() {
     driveLoop = null;
   }
 
-  function update({ player }) {
+  function update({ player, puzzle, time }) {
     if (!bus || muted || context.state === 'closed') return;
+    // Resume only a song interrupted by pause, once the simulation has
+    // supplied its clock. A retry or a whistle may have cancelled it.
+    if (resumeChorus) {
+      resumeChorus = false;
+      if (puzzle?.singing) {
+        const elapsed = time - puzzle.chorus;
+        if (elapsed >= 0 && elapsed < harmonyLength) sound('harmony', 0, elapsed);
+      }
+    }
     const now = context.currentTime;
     const spin = Math.abs(player.turnRate || 0) * 0.5;
     const pace = Math.min(1, Math.max(player.speed, spin) / 4.4);

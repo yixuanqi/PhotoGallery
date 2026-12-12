@@ -8,6 +8,8 @@
 | --- | --- |
 | index.html、src/main.js | 加载、模式切换、固定步累积、焦点与上下文恢复 |
 | src/levels.js、simulation.js | 六关的数据、安全点重建、过关和回礼 |
+| src/bay.js、bay-flock.js | 番外配置、坡面支撑、响铃、鸭群回应和回家条件 |
+| src/bay-scene.js、bay-bells.js | 海湾地形、两条路径、木桥、摆动风铃与音符 |
 | src/crossings.js、river.js | 下篇机关状态、吹哨与泡泡的作用、行驶边界、分批登筏和上岸 |
 | src/forest.js、waterworks.js、ferry.js、river-art.js | 折桥、橡果木箱、松鼠、水闸、水尺、木筏、灯塔及河道绘制 |
 | src/steering.js、physics.js、ditch.js | 车头方向、纵向速度、重量采样、桥轴、坡道与沟底接触 |

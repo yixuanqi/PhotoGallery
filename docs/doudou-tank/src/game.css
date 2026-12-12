@@ -139,9 +139,83 @@ body:has(nav:not([hidden])) #hint {
   display: none;
 }
 #journey,
-#next {
+#choices {
   position: absolute;
   bottom: calc(var(--safe-b) + 7%);
+}
+.page-buttons,
+.side-story {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  gap: 14px;
+}
+.side-story {
+  gap: 6px;
+  padding: 4px 17px 4px 12px;
+  font-size: clamp(16px, 2.25vmin, 22px);
+  letter-spacing: 0.04em;
+  background: #e1f6db;
+  border: 2.5px solid var(--ink);
+  border-radius: 38px 43px 39px 42px;
+  box-shadow: 0 3px var(--ink), 0 6px 12px #52311c30;
+}
+.side-story:hover {
+  background: #fff1be;
+}
+.side-story span {
+  color: #fff9df;
+  font-size: 0.68em;
+  padding: 3px 5px;
+  border-radius: 8px;
+  background: #397563;
+}
+.side-story svg {
+  width: 1.47em;
+  color: #ff8766;
+  transform: rotate(9deg);
+}
+#bells {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  gap: 4px;
+  background: #fff8ddee;
+  border: 2px solid var(--ink);
+  border-radius: 40px 38px 34px 32px;
+  box-shadow: 0 2px var(--ink);
+  padding: 5px 9px;
+}
+#bells span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#bells svg {
+  width: clamp(20px, 3.8vmin, 31px);
+  color: #ff7859;
+  opacity: 0.42;
+  filter: grayscale(1);
+  transform-origin: 50% 0;
+}
+#bells svg:nth-child(2) {
+  color: #ff98b4;
+}
+#bells svg:nth-child(3) {
+  color: #70c885;
+}
+#bells svg.rung {
+  opacity: 1;
+  filter: none;
+  animation: ring 0.75s ease-out;
+}
+@keyframes ring {
+  25% { transform: rotate(18deg); }
+  55% { transform: rotate(-14deg); }
+  80% { transform: rotate(7deg); }
 }
 #journey {
   display: grid;
@@ -466,6 +540,24 @@ body.crossing #whistle {
   }
 }
 @media (max-width: 459px) {
+  .page-buttons {
+    gap: 9px;
+  }
+  .page-buttons .primary {
+    padding-inline: 13px;
+    font-size: 17px;
+  }
+  .side-story {
+    padding-inline: 9px;
+    gap: 4px;
+    font-size: 16px;
+  }
+  #bells:not([hidden]) ~ #road-cue {
+    top: calc(max(14px, env(safe-area-inset-top)) + 53px);
+  }
+  #ending {
+    font-size: min(5vw, 21px);
+  }
   nav {
     width: min(330px, 100vw - 2 * var(--margin));
     grid-template-columns: var(--page);
@@ -485,7 +577,7 @@ body.crossing #whistle {
     font-size: 10.8vh;
   }
   #journey,
-  #next {
+  #choices {
     bottom: calc(var(--safe-b) + 2%);
   }
   #journey {
@@ -523,4 +615,10 @@ body.crossing #whistle {
   font-size: clamp(13px, 2.2vh, 17px);
   white-space: nowrap;
   pointer-events: none;
+}
+@media (min-aspect-ratio: 5/4) {
+  #bells:not([hidden]) ~ #road-cue {
+    top: auto;
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
 }

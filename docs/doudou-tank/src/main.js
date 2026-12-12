@@ -23,7 +23,7 @@ function change(state) {
   mode = state;
   input.reset();
   audio.mute(mode === 'paused' || mode === 'title');
-  ui.show(mode, g.level, journey);
+  ui.show(mode, g.level, journey, g.puzzle);
   acc = 0;
   dirty = true;
 }
@@ -44,14 +44,25 @@ function enter(id, checkpoint = 0, progress = 0, skipped = []) {
   ui.caption(g.level, journey.replay);
   audio.sound('start');
 }
+function visitBay() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('bay')) {
+    url.searchParams.set('bay', '');
+    history.replaceState(null, '', url);
+  }
+  enter('bay');
+}
 function action(id, n) {
   audio.unlock();
   if (mode === 'title') {
+    if (id === 'bay') visitBay();
     if (id === 'select' && journey.select(n)) enter(n);
     if (id === 'start' || id === 'confirm') continueJourney();
   } else if (mode === 'finished') {
+    if (id === 'bay-again' && g.level.id === 'bay') visitBay();
     if (id === 'next' || id === 'confirm') {
-      if (journey.replay) continueJourney();
+      if (g.level.id === 'bay') cover();
+      else if (journey.replay) continueJourney();
       else if (g.level.id < lastLevel) enter(g.level.id + 1);
       else cover();
     }
@@ -69,6 +80,11 @@ function action(id, n) {
   }
 }
 function cover() {
+  if (g.level.id === 'bay') {
+    const url = new URL(location.href);
+    url.searchParams.delete('bay');
+    history.replaceState(null, '', url);
+  }
   journey.leaveReplay();
   g = bridgeStart(1);
   change('title');
@@ -106,7 +122,7 @@ function promptRoad(text, dt) {
   if (text !== lastPrompt || g.player.speed > 0.1) waiting = 0;
   lastPrompt = text;
   waiting += dt;
-  const crossing = g.onBridge && g.puzzle;
+  const crossing = g.level.id === 'bay' ? g.puzzle.singing : g.onBridge && g.puzzle;
   const visible = text && (crossing || (waiting > 1.45 && waiting < 7)) &&
     document.getElementById('chapter').hidden;
   if (visible && cueText.textContent !== text) cueText.textContent = text;
@@ -130,6 +146,7 @@ function tick(now) {
         acc -= dt;
       }
       audio.update(g, elapsed);
+      if (g.level.id === 'bay' && mode === 'playing') ui.chimes(g.puzzle);
       if (
         progress !== g.progress ||
         skipped !== g.skipped.length ||
@@ -162,5 +179,11 @@ if (new URLSearchParams(location.search).has('inspect')) {
       axis: input.axis(),
     });
 }
-change('title');
+if (new URLSearchParams(location.search).has('bay')) {
+  // A shared link skips the start button. Unlock Web Audio on the first
+  // driving gesture, including a key or a drag that invokes no menu action.
+  window.addEventListener('keydown', audio.unlock, { once: true });
+  window.addEventListener('pointerdown', audio.unlock, { once: true });
+  visitBay();
+} else change('title');
 requestAnimationFrame(tick);

@@ -1,4 +1,5 @@
 import { bubbleCrossing, riverCue, canEnter, canPush, laneEdge } from './crossings.js';
+import { bayCue } from './bay.js';
 
 // Each obstacle has a safe turnout in front of it. Crossing the far edge
 // commits a checkpoint, so calling the flock back never closes a gate on it.
@@ -234,6 +235,7 @@ export function updateTrail(g, dt) {
 
 // Short, diegetic cues appear only after stopping at a closed passage.
 export function cue(g, touch) {
+  if (g.level.puzzle === 'bay') return bayCue(g, touch);
   if (g.onBridge && g.puzzle) return riverCue(g, touch);
   if (g.level.bank && g.progress >= g.level.gates.length && !g.docked) {
     const { level: l, player: p } = g;

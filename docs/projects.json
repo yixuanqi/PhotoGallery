@@ -383,7 +383,7 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "testing",
-      "summary": "开着豆豆号，陪三只小鸭走过六关。在松林推木箱，到溪谷调水位，最后坐木筏回家。",
+      "summary": "开着豆豆号，陪三只小鸭走过六关。也可以从封面直达番外《风铃湾》，绕上花坡听小鸭合唱。",
       "tags": [
         "Three.js",
         "物理解谜",
@@ -402,7 +402,7 @@
       "galaxy": {
         "icon": "⚙",
         "category": "online",
-        "description": "三只小鸭在桥边停下了。陪它们走过花田、果园和莲塘，再去松鼠森林、水车溪谷和芦苇渡口，想办法让大家一起过河。",
+        "description": "陪三只小鸭过桥、推木箱、调水位，最后坐上回家的木筏。封面还有一段番外《风铃湾》，海岸和花坡两条路，你会选哪一条？",
         "note": "电脑用方向键或 WASD 驾驶，F 吹泡泡，空格吹哨。手机在左侧拖动，轻点右下角的泡泡或小鸭。",
         "linkText": "↗ 驾驶豆豆号",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/doudou-tank/index.html",

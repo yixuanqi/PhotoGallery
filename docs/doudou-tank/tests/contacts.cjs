@@ -176,7 +176,7 @@ async function measure(page, browser, evidence, errors, shots, split) {
     }))
   );
   assert.deepEqual(errors, []);
-  for (const id of ['retreat-1', 'retreat-2', 'river-4', 'river-5', 'river-6']) {
+  for (const id of ['retreat-1', 'retreat-2', 'river-4', 'river-5', 'river-6', 'bay-shore', 'bay-hill']) {
     const route = report.runs.find((r) => r.id === id);
     assert.ok(route?.ticks > 0 && route.duckSamples === route.ticks * 3, id + ' coverage');
   }

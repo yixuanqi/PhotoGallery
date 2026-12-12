@@ -12,6 +12,8 @@ import { makeCamera } from './camera.js';
 import { forest } from './forest.js';
 import { waterworks } from './waterworks.js';
 import { ferry } from './ferry.js';
+import { bayScene } from './bay-scene.js';
+import { bayBells } from './bay-bells.js';
 
 const crossings = { forest, canal: waterworks, ferry };
 
@@ -42,6 +44,11 @@ export function createView(canvas) {
   function build(level) {
     const root = new THREE.Group(),
       last = new THREE.Group();
+    if (level.puzzle === 'bay') {
+      const scene = bayScene(root, level);
+      const chimes = bayBells(root, level);
+      return { root, level, bay(g, dt) { scene(g, dt); chimes(g, dt); } };
+    }
     root.add(last);
     const trail = trailArt(root, level),
       gates = gateArt(root, level);
@@ -69,15 +76,18 @@ export function createView(canvas) {
       scene.add(current.root);
       reset = true;
     }
-    current.last.visible = g.player.x > -59;
-    if (current.last.visible) {
-      current.animate(g.time);
-      current.mechanism(g, dt);
-      current.wind(g);
-      current.grass?.(g, dt);
+    if (current.bay) current.bay(g, dt);
+    else {
+      current.last.visible = g.player.x > -59;
+      if (current.last.visible) {
+        current.animate(g.time);
+        current.mechanism(g, dt);
+        current.wind(g);
+        current.grass?.(g, dt);
+      }
+      current.trail(g, dt);
+      current.gates(g, dt);
     }
-    current.trail(g, dt);
-    current.gates(g, dt);
     updateBubbles(g, dt);
     const offset = Math.min(0, g.player.x + 10);
     sun.position.x = offset - 15;

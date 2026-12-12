@@ -1,0 +1,16 @@
+[
+  {
+    "width": 1366,
+    "height": 768,
+    "denied": false,
+    "matched": 16,
+    "errors": []
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "denied": true,
+    "matched": 16,
+    "errors": []
+  }
+]

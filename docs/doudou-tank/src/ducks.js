@@ -142,7 +142,11 @@ export function createDuck(i) {
     head.position.x = 0.14 + Math.abs(curious) * 0.063;
     eyes.scale.y = 1 - 0.89 * Math.pow(Math.max(0, Math.cos(idle * 0.74 + 1.73)), i === 2 ? 83 : 157);
     jaw.rotation.z = -0.48 * (reply + joy * 0.55) * (0.5 + 0.5 * Math.cos(time * 26 + i));
-    const flutter = (reply * 0.73 + joy) * (0.72 + 0.28 * Math.sin(time * 25 + i));
+    const song = duck.sing || 0;
+    const note = song * (0.7 + 0.3 * Math.sin(time * 16 - i));
+    head.rotation.z += 0.27 * note;
+    jaw.rotation.z -= 0.72 * note;
+    const flutter = (reply * 0.73 + joy + song * 1.08) * (0.72 + 0.28 * Math.sin(time * 25 + i));
     for (let n = 0; n < 2; n++) {
       const s = sides[n];
       wings[n].rotation.x = -s * (flutter + walking * 0.124 + 0.054 * Math.sin(idle));

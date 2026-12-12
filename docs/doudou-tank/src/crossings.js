@@ -23,7 +23,7 @@ export function canEnter(g, z, yaw) {
     return z >= g.level.bank.lane && z <= g.level.bank.near && Math.abs(yaw) <= 0.03;
   if (!aligned(g, z, yaw)) return false;
   if (g.level.dock) return g.puzzle.phase === 'drive';
-  return !g.puzzle || !!g.checkpoint;
+  return g.level.puzzle === 'bay' || !g.puzzle || !!g.checkpoint;
 }
 const inReach = (g) => g.onBridge && g.player.x >= -g.level.edge - 4.3 &&
   g.player.z >= laneEdge(g.level);
@@ -59,7 +59,7 @@ export function limits(g) {
   if (l.puzzle === 'ferry') {
     if (q.phase === 'landed') return [mooring(l), l.end];
     if (q.phase === 'drive') return [l.origin - 5, -mooring(l)];
-  } else if (g.checkpoint) return [l.origin - 5, l.end];
+  } else if (g.checkpoint || l.puzzle === 'bay') return [l.origin - 5, l.end];
   return [l.origin - 5, -l.edge - 2.52];
 }
 

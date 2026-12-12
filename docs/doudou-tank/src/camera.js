@@ -17,6 +17,24 @@ export function makeCamera() {
     // A restart, chapter cover or checkpoint can move the party across the
     // whole map. Reframe immediately instead of flying through the scenery.
     if (Math.abs(p.x - x) > 18) snap = true;
+    if (g.level.puzzle === 'bay') {
+      // Show the ribbons on the hill and the waterside path together.
+      // The company may spread out while listening or turning back.
+      const hill = Math.max(clamp((-p.x - 6) / 10), clamp((-p.z - 3.5) / 6));
+      const left = Math.min(p.x - 3.1, g.ducks[2].x - 0.9);
+      const right = Math.max(p.x + 3.1, g.ducks[0].x + 0.9);
+      const lead = (portrait ? 1.15 : 2.7) * clamp((12 - (right - left)) / 5) *
+        (1 - 2 * clamp(-p.vx / 3)) * (g.won ? 0 : 1);
+      const k = snap ? 1 : 1 - Math.exp(-dt * 5);
+      x += ((right + left) * 0.5 + lead - x) * k;
+      y += (1.25 + hill * 1.11 - y) * k;
+      z += (-hill * 3.8 - z) * k;
+      const frameWidth = Math.max(13 + 2.7 * hill, (10.7 + hill * 7.1) * aspect, right - left + 5);
+      width += (frameWidth - width) * k;
+      angle += (0.14 - hill * 0.27 - angle) * k;
+      elevation += (0.39 + hill * 0.16 + (portrait ? 0.08 : 0) - elevation) * k;
+      return aimCamera(aspect);
+    }
     const left = Math.min(g.ducks[2].x - 0.86, p.x - 3.05);
     // Keep a waiting group in view near the bridge. On a long detour frame
     // the car and nearby ducks instead of zooming out across the whole level.
@@ -73,6 +91,9 @@ export function makeCamera() {
               : 0.297 + approachExit * 0.23 + road * 0.29 - extra * 0.015) -
         elevation) *
       k;
+    return aimCamera(aspect);
+  }
+  function aimCamera(aspect) {
     const distance = width / (2 * Math.tan((Math.PI * camera.fov) / 360) * aspect);
     camera.position.set(
       x + distance * Math.cos(elevation) * Math.sin(angle),

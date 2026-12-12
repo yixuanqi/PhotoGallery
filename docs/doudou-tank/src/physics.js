@@ -1,6 +1,7 @@
 import { steer } from './steering.js';
 import { slope } from './ditch.js';
 import { besideApron } from './crossings.js';
+import { supportHill } from './bay.js';
 
 export const dt = 1 / 120;
 export const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(n, b));
@@ -101,5 +102,6 @@ export function drive(g, x, z, relative) {
   g.omega += ((torque - g.tilt) * 60 - g.omega * 13) * dt;
   g.tilt = clamp(g.tilt + g.omega * dt, -1, 1);
   if (Math.abs(g.tilt) === 1) g.omega = 0;
-  support(g);
+  if (l.puzzle === 'bay') supportHill(p);
+  else support(g);
 }

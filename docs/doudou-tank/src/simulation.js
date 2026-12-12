@@ -4,17 +4,21 @@ import { dt, drive, vehicle } from './physics.js';
 import { makeFlock, follow } from './flock.js';
 import { createPuzzle, restorePuzzle, callCrossing } from './crossings.js';
 import { crossRiver } from './river.js';
+import { bay } from './bay.js';
+import { followBay, gatherBay } from './bay-flock.js';
 
 export function bridgeStart(id) {
   return createGame(id, undefined, levels[id].gates.length + 1);
 }
 
 export function createGame(id, sound = () => {}, progress = 0, skipped = []) {
-  const level = levels[id];
-  const [x, z] = turnout(level, progress);
+  const level = id === bay.id ? bay : levels[id];
+  const [x, z] = level === bay && !progress ? [level.origin, level.base] : turnout(level, progress);
   return {
     level,
-    puzzle: createPuzzle(level),
+    puzzle: level === bay
+      ? { rings: level.bells.map(() => -1), chorus: -1, singing: false, called: -1 }
+      : createPuzzle(level),
     player: { ...vehicle(level, x), z },
     ducks: makeFlock(level, x),
     progress,
@@ -47,7 +51,11 @@ export function recover(g) {
     g.checkpoint ? g.level.gates.length + 1 : g.progress,
     g.skipped
   );
-  if (g.checkpoint && fresh.puzzle) restorePuzzle(fresh, g.checkpoint);
+  if (g.level === bay) {
+    gatherBay(g);
+    fresh.time = g.time;
+    fresh.puzzle = g.puzzle;
+  } else if (g.checkpoint && fresh.puzzle) restorePuzzle(fresh, g.checkpoint);
   else if (g.checkpoint) {
     const middle = g.level.id === 2;
     Object.assign(fresh.player, {
@@ -72,7 +80,8 @@ export function recover(g) {
 export function whistle(g) {
   for (const d of g.ducks) d.call = 1;
   callGate(g);
-  if (g.puzzle) callCrossing(g);
+  if (g.level === bay) gatherBay(g);
+  else if (g.puzzle) callCrossing(g);
   if (g.docked && !g.pulling && !g.crossing) {
     g.pulling = true;
     g.sound('wood');
@@ -119,7 +128,8 @@ export function step(g, x = 0, z = 0, relative = false) {
     }
   }
   if (Math.abs(previous) < 0.92 && Math.abs(g.tilt) >= 0.92) g.sound('wood');
-  if (g.puzzle) crossRiver(g, previousX);
+  if (g.level === bay) followBay(g);
+  else if (g.puzzle) crossRiver(g, previousX);
   else follow(g);
   if (g.won) {
     Object.assign(g.player, { speed: 0, travel: 0, turnRate: 0, vx: 0, vz: 0, lean: 0 });

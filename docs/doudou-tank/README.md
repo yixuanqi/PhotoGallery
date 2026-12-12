@@ -6,6 +6,12 @@
 - [旧版实验室](lab.html) 保留原来的相机、调参、巡航和辅助线，仍依赖原 CDN。已知问题见 [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md)。
 - 游戏使用原生 ES 模块、WebGL、Three.js r128、Web Audio 和 localStorage。运行资源随游戏提供，三维模型与贴图在本地生成。无需打包。
 
+## [番外 · 风铃湾](https://yixuanqi.github.io/PhotoGallery/doudou-tank/?bay)
+
+封面点「番外 风铃湾」即可出发，无需解锁。沿着海边一直向右开，或沿白色石印转上花坡。三串铃都响过时，小鸭会停下合唱。可以听完，也可以吹哨集合。在桥前可以倒车回去找漏掉的铃，两条路都通向同一座小木桥。
+
+按 R 回安全点会保留本次响过的风铃。重新挑战、刷新或离开番外会清空风铃记录。回封面点「继续旅程」即可接着走原来的主线。
+
 ## 两篇旅程
 
 | 篇章 | 地点 | 一路上会遇到什么 |
@@ -45,7 +51,7 @@ npm start
 
 ## 开发与验收
 
-场景自检运行 `npm run check`，覆盖逻辑、支撑面与视线、驾驶与绕行、滚动声、重玩存档、野餐、双指触控和四种视口的 Chrome 通关。单独检查六关斜行可用 `node tests/dock.cjs --approach`。复测桥边穿模可用 `npm run contacts`。候选版执行 `npm run candidate`，额外复测平台回退、三种动画节奏及连续运行。输出保存在 `test-results/`。见 [Agent 自检](AGENTS.md) 和[真人与真机试玩表](PLAYTEST.md)。
+场景自检运行 `npm run check`，覆盖逻辑、支撑面与视线、驾驶与绕行、滚动声、重玩存档、野餐、双指触控和四种视口的 Chrome 通关。单独检查番外可用 `npm run bay`。单独检查六关斜行可用 `node tests/dock.cjs --approach`。复测桥边穿模可用 `npm run contacts`。候选版执行 `npm run candidate`，额外复测平台回退、三种动画节奏及连续运行。输出保存在 `test-results/`。见 [Agent 自检](AGENTS.md) 和[真人与真机试玩表](PLAYTEST.md)。
 
 - [玩法](GAME_DESIGN.md) · [关卡与解法](LEVEL_DESIGN.md) · [美术方向](ART_DIRECTION.md)
 - [下一阶段开发计划与历史记录](DEVELOPMENT_PLAN.md) · [架构](ARCHITECTURE.md)
