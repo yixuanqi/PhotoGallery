@@ -1294,7 +1294,7 @@
         "icon": "🦆",
         "category": "online",
         "description": "风铃湾开赛了！加入鸭鸭队或熊熊队，来一场 75 秒的 3v3 接力赛。自己的车出局后，接手仍在场的队友继续比赛。",
-        "note": "v0.2.1 试玩。左右键选队，回车开赛。WASD 驾驶，鼠标瞄准，按住左键连射，也可用方向键射击。",
+        "note": "v0.2.2 试玩。左右键选队，回车开赛。WASD 驾驶，鼠标瞄准，按住左键连射，也可用方向键射击。",
         "linkText": "↗ 选择队伍",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/steam-isles",
         "palette": [

@@ -160,18 +160,44 @@ run(async ({ browser, url, evidence }) => {
         assert.equal(s.active, fresh.active);
         assert.equal(player(s).yaw, player(fresh).yaw, 'Pointer turned the vehicle');
         assert.ok(Math.cos(player(s).aim - angle) > .999, 'Aim missed the projected pointer');
+        assert.ok(Math.cos(s.renderedAim-angle) > .999, 'Rendered model did not turn with aim');
       }
+      async function reticle(x, y) {
+        const aim = page.locator('#aim');
+        assert.ok(await aim.isVisible(), 'Pointer moved but the reticle was hidden');
+        const box = await aim.boundingBox();
+        assert.ok(Math.abs(box.x + box.width / 2 - x) < 1 && Math.abs(box.y + box.height / 2 - y) < 1,
+          'Reticle did not follow the mouse in CSS pixels');
+      }
+      // Reproduce an overlay intercepting the event instead of the WebGL canvas.
+      async function hitLayer(id, x, y) {
+        const hit = await page.evaluate(([id,x,y]) =>
+          document.getElementById(id).contains(document.elementFromPoint(x,y)), [id,x,y]);
+        assert.ok(hit, 'Expected the mouse to hit #' + id);
+      }
+      const hud = await page.addStyleTag({ content: '#play { pointer-events: auto !important }' });
+      await hitLayer('play', 720, 550);
       await mouse.move(720, 550);
       const hover = await frames();
       aimed(hover, 720, 550);
+      await reticle(720, 550);
       assert.equal(hover.shots, 0);
       await mouse.click(720, 550); // Press and release before the next frame.
-      assert.equal((await frames(6)).shots, 1);
+      const single = await frames();
+      const ball = single.orbs.find(b => b.owner === single.active);
+      assert.ok(ball, 'Left click did not create a player ball');
+      assert.ok(Math.cos(Math.atan2(ball.dz,ball.dx)-single.renderedAim) > .999,
+        'Ball did not follow the visible model');
+      assert.equal((await frames(5)).shots, 1);
+      await hud.evaluate(el => el.remove());
+      const fx = await page.addStyleTag({ content: '#fx { pointer-events: auto !important }' });
+      await hitLayer('fx', 720, 550);
       await mouse.down();
       aimed(await frames(2), 720, 550);
       await mouse.move(440, 170);
       const stream = await frames(5);
       aimed(stream, 440, 170);
+      await reticle(440, 170);
       assert.ok(stream.shots >= 3, 'Held left button must repeat fire');
       await shot('mouse-aim','play');
       await key.down('ArrowDown');
@@ -184,9 +210,32 @@ run(async ({ browser, url, evidence }) => {
       await mouse.up();
       const released = await frames(0);
       assert.equal((await frames(6)).shots, released.shots, 'Release must stop fire');
+      await fx.evaluate(el => el.remove());
+      const overlay = await page.evaluateHandle(() => {
+        const layer = document.createElement('div');
+        layer.id = 'test-overlay';
+        layer.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:auto';
+        return document.body.appendChild(layer);
+      });
+      await hitLayer('test-overlay', 835, 475);
+      await mouse.move(835, 475);
+      await mouse.down();
+      const dragging = await frames();
+      aimed(dragging, 835, 475);
+      await reticle(835, 475);
+      assert.equal(dragging.shots, released.shots + 1);
+      await mouse.move(-20, 475);
+      assert.equal((await frames(6)).shots, dragging.shots, 'Leaving the window retained fire');
+      await mouse.up();
+      await overlay.evaluate(el => el.remove());
+      await mouse.move(640, 330);
+      const returned = await frames(6);
+      await reticle(640, 330);
+      aimed(returned, 640, 330);
+      assert.equal(returned.shots, dragging.shots, 'Re-entry without a new press fired again');
       await mouse.down();
       const held = await frames();
-      assert.equal(held.shots, released.shots + 1);
+      assert.equal(held.shots, returned.shots + 1);
       assert.equal((await press('Escape')).screen, 'pause');
       assert.equal((await press('Escape')).screen, 'play');
       assert.equal((await frames(6)).shots, held.shots, 'Resume kept a stale left button');

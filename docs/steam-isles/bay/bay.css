@@ -77,13 +77,17 @@ h1 b+b { color:var(--blue); transform:rotate(4deg) }
   padding:.52em .9em; gap:.8em; position:fixed; font-size:.86em;
 }
 #fx,#play,#sound { pointer-events:none }
-#scene.aiming { cursor:none }
+body.aiming { cursor:none }
+#build {
+  position:absolute; top:2.5%; left:1.5%; padding:.42em .85em;
+  border-radius:2em; background:#fff9dfd9; font-size:.8em;
+}
 #aim {
   position:absolute; left:0; top:0; width:32px; height:32px; margin:-16px;
   filter:drop-shadow(0 0 1px #4d2d1e) drop-shadow(0 1px 1px #4d2d1e);
-  display:none; z-index:1;
+  display:none; pointer-events:none; z-index:1;
 }
-#scene.aiming ~ #play #aim { display:block }
+body.aiming #play #aim { display:block }
 #sound { right:1.5%; top:2.5%; gap:.3em; font-size:.78em }
 #score {
   position:absolute; top:2.5%; left:50%; transform:translateX(-50%);

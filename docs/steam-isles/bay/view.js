@@ -1,6 +1,6 @@
 import { makeArena } from '../story/meadow.js';
 import { makeRider } from './crew.js';
-import { clamp, cover, damage } from './match.js';
+import { clamp, cover, damage } from './match.js?v=0.2.2';
 
 const colors = { duck: '#e9472e', bear: '#206dbc' };
 const sides = ['duck', 'bear'];
@@ -245,7 +245,11 @@ export function makeView() {
   }
 
   return {
-    info: () => ({gpu,draws:renderer.info.render.calls}),
+    info(g) {
+      // Inspect the rendered mesh's local +X axis, independently of simulation aim.
+      const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
+      return {gpu,draws:renderer.info.render.calls,renderedAim:world && Math.atan2(world[2],world[0])};
+    },
     aimOrigin,
     pointerAngle(g,point) {
       if (follow !== g.active) track(g,0);

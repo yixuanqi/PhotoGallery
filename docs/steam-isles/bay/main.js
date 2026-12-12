@@ -1,5 +1,5 @@
-import { match, step, play, ready, duration, dashDelay, teamStats } from './match.js';
-import { makeView } from './view.js';
+import { match, step, play, ready, duration, dashDelay, teamStats } from './match.js?v=0.2.2';
+import { makeView } from './view.js?v=0.2.2';
 import { createAudio } from '../src/audio.js';
 
 const $ = s => document.querySelector(s);
@@ -39,33 +39,44 @@ function menu() {
 }
 
 // Retain a click that starts and ends between two fixed simulation ticks.
-const canvas = $('#scene'), reticle = $('#aim');
+const reticle = $('#aim');
 let pointer = null, click = null, firing = false;
 function clearPointer() {
   pointer = click = null;
   firing = false;
-  canvas.classList.remove('aiming');
+  document.body.classList.remove('aiming');
 }
 function point(e) {
-  if (e.pointerType !== 'mouse' || screen !== 'play' || tab()) return;
+  if (screen !== 'play' || tab() || e.sourceCapabilities?.firesTouchEvents) return false;
+  if (e.clientX < 0 || e.clientX >= innerWidth || e.clientY < 0 || e.clientY >= innerHeight) {
+    clearPointer();
+    return false;
+  }
   pointer = {x:e.clientX,y:e.clientY};
-  reticle.style.transform = 'translate('+pointer.x+'px,'+pointer.y+'px)';
-  canvas.classList.add('aiming');
+  if (reticle) {
+    reticle.style.transform = 'translate('+pointer.x+'px,'+pointer.y+'px)';
+    document.body.classList.add('aiming');
+  }
   if (!(e.buttons & 1)) firing = false;
+  return true;
 }
-canvas.addEventListener('pointermove',point);
-canvas.addEventListener('pointerdown',e => {
-  if (e.button !== 0 || e.pointerType !== 'mouse' || screen !== 'play' || tab()) return;
+// Listen in capture phase. HUD, effects and other overlays may cover the canvas.
+// Moving between surfaces isn't the same as leaving the game window.
+window.addEventListener('mousemove',point,true);
+window.addEventListener('mousedown',e => {
+  if (e.button !== 0 || e.target.closest?.('button,a,input,select,textarea,[role="button"]')) return;
+  if (!point(e)) return;
   e.preventDefault();
-  point(e);
   click = pointer;
   firing = true;
-});
-window.addEventListener('pointerup',e => {
-  if (e.pointerType === 'mouse' && !(e.buttons & 1)) firing = false;
-});
-canvas.addEventListener('pointerleave',clearPointer);
-canvas.addEventListener('pointercancel',clearPointer);
+},true);
+window.addEventListener('mouseup',e => {
+  if (e.button === 0) firing = false;
+},true);
+window.addEventListener('mouseout',e => {
+  if (!e.relatedTarget) clearPointer();
+},true);
+window.addEventListener('pointercancel',clearPointer,true);
 
 function change(next) {
   clearPointer();
@@ -255,7 +266,8 @@ if (new URLSearchParams(location.search).has('inspect')) {
     screen,team,tab:tab(),muted,time:game?.time||0,active:game?.active,
     aimOrigin:game && view.aimOrigin(game),
     units:game?.units.map(u=>({...u})) || [], shots:game?.shots||0,
-    dashes:game?.dashes||0, winner:game?.winner||null, ...view.info(),
+    dashes:game?.dashes||0, winner:game?.winner||null, ...view.info(game),
+    orbs:game?.orbs.map(b => ({...b})) || [],
   });
 }
 requestAnimationFrame(frame);

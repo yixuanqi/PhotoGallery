@@ -230,7 +230,10 @@ function resolve(g) {
 export function play(g, cmd = {}) {
   if (g.winner) return;
   g.time = ++g.ticks * step;
-  if (g.ticks <= ready / step) return;
+  if (g.ticks <= ready / step) {
+    if (Number.isFinite(cmd.mouseAim)) g.units[g.active].aim = cmd.mouseAim;
+    return;
+  }
   for (const u of g.units) if (u.hp) drive(g, u, cmd);
   const live = g.units.filter(u => u.hp);
   for (let i = 0; i < live.length; i++)

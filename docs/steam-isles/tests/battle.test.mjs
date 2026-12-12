@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { match, play, cover, teamStats, step, clearHull } from '../bay/match.js';
 
@@ -173,4 +174,27 @@ test('hover aims freely, a held mouse fires along the aim and keyboard fire take
   ticks(g,40,{mouseAim:.7});
   assert.equal(p.yaw,yaw);
   assert.equal(g.shots,2);
+});
+
+test('the release loads a consistent set of input, simulation and view assets',()=>{
+  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  const {version}=JSON.parse(read('package.json'));
+  const index=read('index.html');
+  assert.ok(index.includes('id="build">v'+version+'<'));
+  for (const [source,asset] of [
+    ['index.html','./bay/bay.css'],['index.html','./bay/main.js'],
+    ['bay/main.js','./view.js'],['bay/main.js','./match.js'],['bay/view.js','./match.js'],
+  ]) {
+    assert.ok(read(source).includes(asset+'?v='+version),source+' must request '+asset+' at '+version);
+  }
+});
+
+test('mouse can point during the countdown but cannot score a shot early',()=>{
+  const g=match('bear');
+  const p=g.units[g.active],cmd={mouseAim:-1.2,mouseFire:true};
+  ticks(g,120,cmd);
+  assert.equal(p.aim,cmd.mouseAim);
+  assert.equal(g.shots,0);
+  play(g,cmd);
+  assert.equal(g.shots,1);
 });
