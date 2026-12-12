@@ -59,8 +59,9 @@ async function run(test) {
       args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling'],
     });
     fs.mkdirSync(evidence, { recursive: true });
-    console.log(browser.version(), url);
-    await test({ browser, url, evidence });
+    console.log(browser.version(), process.env.STEAM_ISLES_URL || url);
+    const target = process.env.STEAM_ISLES_URL || url;
+    await test({ browser, url: target, evidence });
   } finally {
     await browser?.close();
     server.close();

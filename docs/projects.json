@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 43,
+  "catalogVersion": 44,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-12",
@@ -1265,6 +1265,54 @@
         "radius": 1.85
       },
       "lastUpdated": "2026-12-11"
+    },
+    {
+      "id": "steam-isles",
+      "name": "雾海铁旅",
+      "nameEn": "Steam Isles",
+      "kind": "interactive-web",
+      "category": "game",
+      "status": "testing",
+      "summary": "驾驶蒸汽坦克穿行铜哨港的机械试车场，借助有重量的蒸汽回声触发机关，与发条机械展开即时战斗。",
+      "tags": [
+        "蒸汽幻想",
+        "坦克驾驶",
+        "动作 RPG",
+        "蒸汽回声"
+      ],
+      "techStack": [
+        "Three.js r128",
+        "WebGL",
+        "Web Audio API"
+      ],
+      "primaryUrl": "https://yixuanqi.github.io/PhotoGallery/steam-isles/",
+      "primaryAction": "进入试车场",
+      "repositoryUrl": "https://github.com/yixuanqi/PhotoGallery",
+      "sourcePath": "docs/steam-isles/index.html",
+      "sortOrder": 25,
+      "galaxy": {
+        "icon": "⚙️",
+        "category": "online",
+        "description": "驾驶蒸汽坦克穿行铜哨港的机械试车场，借助有重量的蒸汽回声触发机关，与发条机械展开即时战斗。",
+        "note": "v0.1 试玩。驻留回声能替你压住机关，巡行回声会重走你刚开过的路线。",
+        "linkText": "↗ 进入试车场",
+        "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/steam-isles",
+        "palette": [
+          "#207479",
+          "#D99B51",
+          "#243E4C"
+        ],
+        "atmo": "#A9E1D6",
+        "ring": "#E0B271",
+        "style": "archipelago",
+        "position": [
+          22,
+          1.6,
+          -55
+        ],
+        "radius": 1.9
+      },
+      "lastUpdated": "2026-12-12"
     }
   ]
 }
