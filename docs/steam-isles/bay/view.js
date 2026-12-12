@@ -1,9 +1,9 @@
-import { makeBase } from './base.js?v=0.4.0';
-import { makeCastle } from './castle.js?v=0.4.0';
-import { makeArena } from '../story/meadow.js?v=0.4.0';
-import { makeEcho } from './echo-art.js?v=0.4.0';
+import { makeBase } from './base.js?v=0.4.1';
+import { makeCastle } from './castle.js?v=0.4.1';
+import { makeArena } from '../story/meadow.js?v=0.4.1';
+import { makeEcho } from './echo-art.js?v=0.4.1';
 import { makeRider } from './crew.js';
-import { clamp, cover, damage, castleReach } from './match.js?v=0.4.0';
+import { clamp, cover, damage, castleReach } from './match.js?v=0.4.1';
 
 const colors = { duck: '#e9472e', bear: '#206dbc' };
 const sides = ['duck', 'bear'];

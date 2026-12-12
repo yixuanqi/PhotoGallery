@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#a2d974">
   <title>豆豆号 · 鸭熊大作战</title>
   <link rel="icon" href="./bay/duck.svg">
-  <link rel="stylesheet" href="./bay/bay.css?v=0.4.0">
+  <link rel="stylesheet" href="./bay/bay.css?v=0.4.1">
 </head>
 <body data-screen="loading" data-team="duck">
   <canvas id="scene" aria-label="风铃湾草地上的鸭熊对战"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <main id="team">
-    <span id="build">v0.4.0</span>
+    <span id="build">v0.4.1</span>
     <header>
       <div class="pennant">豆 豆 号</div>
       <h1><b>鸭</b><b>熊</b>大作战</h1>
@@ -29,7 +29,7 @@
     <div id="choice" class="sr" aria-live="polite"></div>
     <div class="keyboard">请使用实体键盘，横屏体验更佳</div>
   </main>
-  <div id="sound"><kbd>M</kbd><span>声音开</span></div>
+  <div id="sound"><kbd>M</kbd><span>声音开</span><span id="drive-sound"><kbd>V</kbd> <b>行驶声开</b></span></div>
   <section id="play">
     <svg id="aim" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#fffbe4" stroke-width="2.5">
       <circle cx="16" cy="16" r="10"/>
@@ -60,6 +60,6 @@
   </aside>
   <div id="splash" role="status">正在驶入风铃湾…</div>
   <script src="./assets/three.min.js"></script>
-  <script type="module" src="./bay/main.js?v=0.4.0"></script>
+  <script type="module" src="./bay/main.js?v=0.4.1"></script>
 </body>
 </html>

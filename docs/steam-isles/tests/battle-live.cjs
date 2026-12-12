@@ -8,10 +8,27 @@ run(async ({browser,url,evidence}) => {
   const errors = [];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{ if (r.status()>=400) errors.push(r.url()); });
+  // Observe actual Web Audio sources. A toggled label alone doesn't prove
+  // the old loop was stopped, or that one-shot cues are still available.
+  await page.addInitScript(()=>{
+    window.soundEvents={starts:0,stops:0,cues:0};
+    const proto=AudioBufferSourceNode.prototype;
+    const {start,stop}=proto;
+    proto.start=function(...args){
+      if (this.loop) window.soundEvents.starts++;
+      else window.soundEvents.cues++;
+      return start.apply(this,args);
+    };
+    proto.stop=function(...args){
+      if (this.loop) window.soundEvents.stops++;
+      return stop.apply(this,args);
+    };
+  });
   await page.goto(url + (url.includes('?') ? '&' : '?') + 'inspect');
   await page.waitForFunction(()=>window.bayState?.().draws > 0);
   const read = () => page.evaluate(()=>window.bayState());
   const key = page.keyboard;
+  const sound = () => page.evaluate(()=>window.soundEvents);
   await key.press('m');
   assert.equal((await read()).muted,true);
   await key.press('m');
@@ -21,6 +38,11 @@ run(async ({browser,url,evidence}) => {
   await key.press('f');
   await page.waitForFunction(()=>window.bayState().shots === 1);
   await key.down('w');
+  await page.waitForFunction(()=>window.soundEvents.starts>0);
+  await key.press('v');
+  const quiet=await read(), off=await sound();
+  assert.ok(!quiet.driveSound && !quiet.muted && quiet.rolling>0);
+  assert.equal(off.stops,off.starts);
   await key.down('ArrowRight');
   const times = await page.evaluate(async()=>{
     const list=[];
@@ -29,6 +51,12 @@ run(async ({browser,url,evidence}) => {
   });
   console.log('3v3 1920x1080 64 live RAF intervals (ms) p50/p95',times[31].toFixed(1),times[60].toFixed(1));
   assert.ok((await read()).shots>=2);
+  const driving=await sound();
+  assert.equal(driving.starts,off.starts);
+  assert.ok(driving.cues>off.cues);
+  await key.press('v');
+  await page.waitForFunction(()=>window.soundEvents.starts>window.soundEvents.stops);
+  assert.ok((await read()).driveSound);
   await page.screenshot({path:path.join(evidence,'v02-live.png')});
   await key.up('ArrowRight');
   const before = await read();
@@ -49,6 +77,9 @@ run(async ({browser,url,evidence}) => {
   await page.screenshot({path:path.join(evidence,'v02-mouse.png')});
   await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
   const pause=await read();
+  const pausedAudio=await sound();
+  assert.equal(pausedAudio.stops,pausedAudio.starts);
+  console.log('Drive-only mute, cues while driving, restart and blur stop passed.',pausedAudio);
   await page.mouse.up();
   assert.equal(await page.locator('#aim').isVisible(),false);
   assert.equal(pause.screen,'pause');

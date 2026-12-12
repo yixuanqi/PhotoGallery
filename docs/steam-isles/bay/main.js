@@ -1,16 +1,17 @@
-import { match, step, play, ready, dashDelay, teamStats } from './match.js?v=0.4.0';
-import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.4.0';
-import { makeView } from './view.js?v=0.4.0';
-import { createAudio } from '../src/audio.js';
+import { match, step, play, ready, dashDelay, teamStats, driveSpeed } from './match.js?v=0.4.1';
+import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.4.1';
+import { makeView } from './view.js?v=0.4.1';
+import { createAudio } from '../src/audio.js?v=0.4.1';
 
 const $ = s => document.querySelector(s);
 const names = { duck:'鸭鸭队', bear:'熊熊队' };
 const pilot = u => (u.team === 'duck' ? ['豆豆','花花','芽芽'] : ['栗栗','蜜蜜','松松'])[u.id%3];
-const audio = createAudio(), held = new Set();
+const audio = createAudio({driveSpeed}), held = new Set();
 const params = new URLSearchParams(location.search);
 const inspect = params.has('inspect');
 const modeNames = {castle:'移动城堡战',relay:'经典接力赛'};
 let screen, mode = 'castle', team = 'duck', game = null, selected, muted = false;
+let driveSound = true;
 let last, rest = 0, burst = false, tapped = null, notice = '', expires = 0;
 let cast = false, orders = 0;
 const orderName = () => jointAttack(game) ? '合击敌堡' : game.order === 'defend' ? '回防己堡' :
@@ -120,7 +121,7 @@ function change(next) {
       '<b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。<br>'+
       '<b>E 指挥队友</b>　自主 → 集火 → 回防<br>集火时分身越过中线，队友优先合击敌堡。' :
       '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。';
-    $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　 Tab 战况　 M 声音';
+    $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　Tab 战况　M 声音　V 行驶声';
   } else {
     const d = teamStats(game,'duck'), b = teamStats(game,'bear');
     $('#modal h2').textContent = game.winner === 'draw' ? '双方打平' : names[game.winner]+'获胜！';
@@ -250,7 +251,7 @@ function hud() {
   showTable();
 }
 
-const keys = new Set(['Enter','NumpadEnter','KeyW','KeyS','KeyA','KeyD','KeyF','KeyM','KeyQ','KeyE',
+const keys = new Set(['Enter','NumpadEnter','KeyW','KeyS','KeyA','KeyD','KeyF','KeyM','KeyV','KeyQ','KeyE',
   'ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
 window.addEventListener('keydown',e => {
   const key = e.code;
@@ -261,7 +262,15 @@ window.addEventListener('keydown',e => {
   const enter = key==='Enter'||key==='NumpadEnter';
   if (key==='KeyM') {
     audio.mute(muted = !muted);
+    $('#sound').classList.toggle('muted',muted);
     $('#sound span').textContent = muted?'声音关':'声音开';
+    if (!muted) audio.play('switch');
+    return;
+  }
+  if (key==='KeyV') {
+    driveSound = !driveSound;
+    if (!driveSound) audio.update(0,false);
+    $('#drive-sound b').textContent = driveSound?'行驶声开':'行驶声关';
     if (!muted) audio.play('switch');
     return;
   }
@@ -346,7 +355,7 @@ function frame(now) {
       if (tapped) { tapped = null; Object.assign(cmd,aimKeys()); }
       if (game.winner) { change('result'); break; }
     }
-    audio.update(game.units[game.active].speed,screen==='play');
+    audio.update(game.rolling,screen==='play' && driveSound);
     hud();
   }
   const aiming = screen==='play' && !held.has('KeyF') && ![...held].some(key=>key.startsWith('Arrow'));
@@ -356,7 +365,7 @@ function frame(now) {
 change('team');
 if (inspect) {
   window.bayState = () => ({
-    screen,team,mode,tab:tab(),muted,time:game?.time||0,active:game?.active,
+    screen,team,mode,tab:tab(),muted,driveSound,time:game?.time||0,active:game?.active,rolling:game?.rolling||0,
     aimOrigin:game && view.aimOrigin(game),
     order:game?.order || 'auto',echoCooldown:game?.echoCooldown || 0,
     joint:game ? jointAttack(game) : false,

@@ -3,8 +3,42 @@
 const hz = 24000, tau = 2 * Math.PI;
 const lengths = {
   start: .85, shoot: .23, echo: .94, boost: .42, hit: .32, break: .59,
-  ready: .89, warn: .51, switch: .18, win: 1.7, down: 1.28, roll: 1,
+  ready: .89, warn: .51, switch: .18, win: 1.7, down: 1.28, roll: 1, tracks: 4.5,
 };
+
+// Windbell Bay: soft contact with grass and short, unevenly spaced tread
+// sounds. Bake this once per session, independent of the match's random seed.
+function tracks(data) {
+  let seed = 1877;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  let bass = 0, mid = 0, brush = 0, accent = 0;
+  let age = 1, gap = 0, pitch, weight, index = 0;
+  const overlap = Math.round(.08 * hz);
+  for (let i = 0; i < data.length + overlap; i++) {
+    if (age >= gap) {
+      age = 0;
+      gap = .084 + random() * .089;
+      pitch = 158 + random() * 90;
+      weight = (.35 + random() * .65) * (index++ % 2 ? .68 : 1);
+    }
+    const noise = random() * 2 - 1;
+    bass += .014 * (noise - bass);
+    mid += .082 * (noise - mid);
+    brush += .115 * (mid - bass - brush);
+    accent += .34 * (noise - accent);
+    const tap = weight * Math.min(1, age / .0035) * Math.exp(-age * 67);
+    const phase = tau * pitch * age;
+    const knock = .148 * Math.sin(phase * (1 - 2.7 * age)) + .072 * Math.sin(phase * 2.43);
+    const value = brush * (.56 + tap * 1.6) + tap * (knock + .25 * (accent - mid));
+    // Crossfade the tail over the beginning so the loop has no audible seam.
+    if (i < data.length) data[i] = value;
+    else {
+      const j = i - data.length;
+      data[j] = value + (data[j] - value) * j / overlap;
+    }
+    age += 1 / hz;
+  }
+}
 
 function synth(context, type) {
   const buffer = context.createBuffer(1, Math.ceil(hz * lengths[type]), hz);
@@ -83,6 +117,9 @@ function synth(context, type) {
       [330, 247, 165].forEach((pitch, i) => bell(.215 * i, pitch, .2, .82));
       steam(.88, .15);
       break;
+    case 'tracks':
+      tracks(data);
+      break;
     case 'roll':
       // Integer cycles make the seam inaudible. Alternating pulses suggest tread links.
       for (let i = 0; i < data.length; i++) {
@@ -95,9 +132,13 @@ function synth(context, type) {
   return buffer;
 }
 
-export function createAudio() {
+export function createAudio({driveSpeed} = {}) {
   let context, master, roll, muted = false;
   const clips = new Map(), last = new Map(), voices = new Set();
+  // The earlier trial keeps its own speed scale and original engine cue.
+  const motion = driveSpeed
+    ? { cue:'tracks', speed:driveSpeed, limit:1, rate:.55, range:.45, gain:.22, attack:.08, release:.022 }
+    : { cue:'roll', speed:2.4, limit:1.4, rate:.72, range:.59, gain:.095, attack:.04, release:.014 };
 
   function unlock() {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -108,6 +149,8 @@ export function createAudio() {
         master = context.createGain();
         master.gain.value = muted ? 0 : .52;
         master.connect(context.destination);
+        // Prepare the longer loop before the first driving frame.
+        if (driveSpeed) clips.set('tracks', synth(context, 'tracks'));
       }
       if (context.state !== 'running') context.resume().catch(() => {});
     } catch {
@@ -124,7 +167,7 @@ export function createAudio() {
 
   function play(type) {
     if (!master || muted || context.state === 'closed' || voices.size >= 10) return;
-    if (!Object.hasOwn(lengths, type) || type === 'roll') return;
+    if (!Object.hasOwn(lengths, type) || type === 'roll' || type === 'tracks') return;
     const now = context.currentTime;
     if (now - (last.get(type) ?? -1) < (type === 'shoot' ? .16 : .07)) return;
     last.set(type, now);
@@ -137,8 +180,8 @@ export function createAudio() {
 
   function stopRoll(now) {
     if (!roll) return;
-    roll.level.setTargetAtTime(0, now, .014);
-    roll.source.stop(now + .075);
+    roll.level.setTargetAtTime(0, now, motion.release);
+    roll.source.stop(now + motion.release * 5.5);
     roll = null;
   }
 
@@ -157,25 +200,25 @@ export function createAudio() {
   function update(speed, active) {
     if (!master || muted || context.state === 'closed') return;
     const now = context.currentTime;
-    const pace = Math.min(1.4, Math.abs(speed) / 2.4);
+    const pace = Math.min(motion.limit, Math.abs(speed) / motion.speed);
     if (!active || !(pace > .025)) return stopRoll(now);
     if (roll && Math.abs(roll.pace - pace) < .01) return;
-    const pitch = .72 + .59 * pace;
+    const pitch = motion.rate + motion.range * pace;
     if (!roll) {
       if (pace < .05) return;
-      const source = sourceFor('roll'), gain = context.createGain();
+      const source = sourceFor(motion.cue), gain = context.createGain();
       source.loop = true;
       source.playbackRate.value = pitch;
       gain.gain.value = 0;
       source.connect(gain);
       gain.connect(master);
       source.onended = () => { source.disconnect(); gain.disconnect(); };
-      source.start();
+      source.start(0, driveSpeed ? now % lengths.tracks : 0);
       roll = { source, level: gain.gain };
     }
     roll.pace = pace;
     roll.source.playbackRate.setTargetAtTime(pitch, now, .055);
-    roll.level.setTargetAtTime(.095 * Math.sqrt(pace), now, .04);
+    roll.level.setTargetAtTime(motion.gain * Math.sqrt(pace), now, motion.attack);
   }
 
   return { unlock, mute, play, update };

@@ -187,6 +187,7 @@ test('the release loads a consistent set of input, simulation and view assets',(
     ['bay/view.js','./base.js'],['bay/view.js','./castle.js'],['bay/match.js','./siege.js'],
     ['bay/view.js','../story/meadow.js'],
     ['bay/view.js','./echo-art.js'],['bay/match.js','./tactics.js'],['bay/main.js','./tactics.js'],
+    ['bay/main.js','../src/audio.js'],
   ]) {
     assert.ok(read(source).includes(asset+'?v='+version),source+' must request '+asset+' at '+version);
   }
@@ -200,4 +201,41 @@ test('mouse can point during the countdown but cannot score a shot early',()=>{
   assert.equal(g.shots,0);
   play(g,cmd);
   assert.equal(g.shots,1);
+});
+
+test('rolling follows forward and reverse travel, then stops at the bank even with throttle held',()=>{
+  for (const mode of ['castle','relay']) {
+    const g=match('duck',123,mode), p=g.units[g.active];
+    for (const u of g.units) u.think=200;
+    ticks(g,120,{throttle:1});
+    assert.equal(g.rolling,0);
+    ticks(g,22,{throttle:1});
+    assert.ok(Math.abs(g.rolling-6.4)<.001);
+    ticks(g,42,{throttle:-1});
+    assert.ok(Math.abs(g.rolling-4.8)<.001);
+    ticks(g,200,{throttle:-1});
+    assert.ok(p.speed<0);
+    assert.ok(g.rolling<.01);
+    ticks(g,35,{turn:1});
+    assert.equal(g.rolling,0);
+  }
+});
+
+test('a disabled driver, the four-second wait and a respawn never play travel from the previous life',()=>{
+  const g=match('duck',123,'castle'), p=g.units[g.active];
+  for (const u of g.units) u.think=200;
+  ticks(g,145,{throttle:1});
+  assert.ok(g.rolling>0);
+  p.hp=10;
+  g.orbs.push({owner:3,team:'bear',x:p.x,z:p.z,dx:-1,dz:0});
+  play(g,{throttle:1});
+  assert.equal(p.hp,0);
+  assert.equal(g.rolling,0);
+  for(let i=0;i<240;i++){
+    play(g);
+    assert.equal(g.rolling,0);
+  }
+  assert.equal(p.returns,1);
+  ticks(g,6,{throttle:1});
+  assert.ok(g.rolling>0);
 });

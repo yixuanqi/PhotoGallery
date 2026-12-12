@@ -1,10 +1,10 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective, sideOf } from './siege.js?v=0.4.0';
-import { record, replay, command, reconcile, directive } from './tactics.js?v=0.4.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective, sideOf } from './siege.js?v=0.4.1';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.4.1';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
 export const step = 1 / 60;
-export const ready = 2, duration = 75, dashDelay = 2.5;
+export const ready = 2, duration = 75, dashDelay = 2.5, driveSpeed = 6.4;
 export const cover = [-5.7, 5.7].flatMap(x => [-4.25, 4.25].map(z => ({ x, z, r: 1.45 })));
 const ends = [-.51, .51], radius = .98, orbSpeed = 14;
 export const damage = 10, castleReach = 16;
@@ -32,7 +32,7 @@ export function match(team = 'duck', seed = 1, mode = 'relay') {
     mode, forts, bases, solids:[...cover,...forts], duration:castle ? castleDuration : duration,
     reason:null, team, active: team === 'duck' ? 0 : 3, units, orbs: [], shots: 0, dashes: 0,
     order:'auto', echo:null, echoCooldown:0, tape:[], replay:[],
-    ticks: 0, time: 0, winner: null, emit() {},
+    ticks: 0, time: 0, rolling: 0, winner: null, emit() {},
     random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296),
   };
 }
@@ -221,7 +221,7 @@ function drive(g, u, keys) {
     gas = u.gas * clamp(1.6 - abs(delta), .05, 1);
   }
   const yaw = u.yaw + turn * step * 2.8;
-  u.speed = towards(u.speed, gas * (gas < 0 ? 4.8 : 6.4), (gas ? 22 : 28)*step);
+  u.speed = towards(u.speed, gas * (gas < 0 ? 4.8 : driveSpeed), (gas ? 22 : 28)*step);
   const distance = (u.boost ? u.burst : u.speed) * step;
   const ox = u.x, oz = u.z;
   move(g, u, cos(yaw)*distance, sin(yaw)*distance, yaw);
@@ -293,7 +293,7 @@ export function play(g, cmd = {}) {
     if (Number.isFinite(cmd.mouseAim)) g.units[g.active].aim = cmd.mouseAim;
     return;
   }
-  const driver = g.units[g.active];
+  const driver = g.units[g.active], x = driver.x, z = driver.z;
   if (g.bases.length) {
     if (cmd.order) command(g,cmd.order);
     replay(g,cmd.echo,step,toss);
@@ -306,5 +306,11 @@ export function play(g, cmd = {}) {
   g.orbs = g.orbs.filter(b => advance(g, b));
   if (g.bases.length) supplies(g,step,freeSpawn);
   resolve(g);
+  // Only the driver's own travel after collision resolution makes sound.
+  // Ignore lateral bumps, respawn jumps, and momentum left on a disabled car.
+  const speed = driver.boost ? driver.burst : driver.speed;
+  const travel = (driver.x-x)*cos(driver.yaw) + (driver.z-z)*sin(driver.yaw);
+  g.rolling = driver.hp && !g.winner && driver.id === g.active
+    ? clamp(travel*Math.sign(speed)/step,0,Math.abs(speed)) : 0;
   if (g.bases.length) reconcile(g,driver);
 }

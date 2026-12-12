@@ -90,6 +90,11 @@ body.aiming { cursor:none }
 }
 body.aiming #play #aim { display:block }
 #sound { right:1.5%; top:2.5%; gap:.3em; font-size:.78em }
+#drive-sound { border-left:1px solid #fff9df66; padding-left:.65em; margin-left:.35em }
+#sound.muted #drive-sound { opacity:.55 }
+@media (max-width:920px), (max-aspect-ratio:5/4) {
+  #drive-sound { display:none }
+}
 #score {
   position:absolute; top:2.5%; left:50%; transform:translateX(-50%);
   color:white; padding:.14em; border-radius:3em;
