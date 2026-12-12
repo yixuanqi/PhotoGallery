@@ -1,3 +1,5 @@
+import { createConeFactory, setConesVisible } from './cones.js';
+
 export const FIELD = Object.freeze({ minX: -8.5, maxX: 8.5, minZ: -7.2, maxZ: 8 });
 export const COURSE = Object.freeze({
   spawn: { x: -5, z: 1, yaw: 90 },
@@ -85,12 +87,12 @@ export function buildCourse(pc, app, parent, { collisions = true } = {}) {
   const orange = makeMaterial(pc, [237, 116, 48]);
   const white = makeMaterial(pc, [249, 236, 205]);
 
-  function primitive(name, type, position, size, material, castShadows = true) {
+  function primitive(name, type, position, size, material, castShadows = true, target = parent) {
     const entity = new pc.Entity(name, app);
     entity.setLocalPosition(...position);
     entity.setLocalScale(...size);
     entity.addComponent('render', { type, material, castShadows });
-    parent.addChild(entity);
+    target.addChild(entity);
     return entity;
   }
 
@@ -119,6 +121,7 @@ export function buildCourse(pc, app, parent, { collisions = true } = {}) {
     }
     if (!collisions) return;
     const barrier = new pc.Entity(`${name} collider`, app);
+    barrier.tags.add('hard-obstacle');
     barrier.setPosition(...(alongX ? [(start + end) / 2, 0.05, fixed] : [fixed, 0.05, (start + end) / 2]));
     parent.addChild(barrier);
     // A triangle mesh gives the suspension rays the actual faces of this long, thin curb.
@@ -136,36 +139,16 @@ export function buildCourse(pc, app, parent, { collisions = true } = {}) {
   curbRun('Left curb', false, FIELD.minX, FIELD.minZ, FIELD.maxZ);
   curbRun('Near curb', true, FIELD.minZ, FIELD.minX, FIELD.maxX);
 
-  const bands = [
-    [0.009, 0.079, 0.084, 0.060, orange],
-    [0.079, 0.124, 0.060, 0.045, white],
-    [0.124, 0.233, 0.045, 0.017, orange]
-  ].map(([bottom, top, baseRadius, peakRadius, material]) => ({
-    y: (bottom + top) / 2,
-    mesh: pc.Mesh.fromGeometry(app.graphicsDevice, new pc.ConeGeometry({
-      baseRadius, peakRadius, height: top - bottom, capSegments: 10, heightSegments: 1
-    })),
-    material
-  }));
-
-  function cone(name, x, z) {
-    primitive(`${name} base`, 'box', [x, 0.012, z], [0.226, 0.023, 0.226], orange);
-    const marker = new pc.Entity(name, app);
-    marker.setPosition(x, 0.10, z);
-    parent.addChild(marker);
-    if (collisions) staticBox(marker, pc, [0.16, 0.20, 0.16]);
-    for (const band of bands) {
-      const part = new pc.Entity('Cone band', app);
-      part.setPosition(x, band.y, z);
-      part.addComponent('render', { meshInstances: [new pc.MeshInstance(band.mesh, band.material)] });
-      parent.addChild(part);
-    }
-    return marker;
+  const cone = createConeFactory(pc, app, parent, { orange, cream: white, collisions });
+  const nearGate = cone('Near gate post', 'nearGate', COURSE.gate.x, COURSE.gate.minZ);
+  const farGate = cone('Far gate post', 'farGate', COURSE.gate.x, COURSE.gate.maxZ);
+  const turnPole = cone('Turn post', 'turnPole', COURSE.turn.x, COURSE.turn.z);
+  const parking = new pc.Entity('Gate and parking marks', app);
+  parent.addChild(parking);
+  for (let i = 1; i < 6; i++) {
+    const z = COURSE.gate.minZ + (COURSE.gate.maxZ - COURSE.gate.minZ) * i / 6;
+    primitive('Fixed gate line', 'box', [COURSE.gate.x, .001, z], [.026, .002, .087], paint, false, parking);
   }
-
-  const nearGate = cone('Near gate post', COURSE.gate.x, COURSE.gate.minZ);
-  const farGate = cone('Far gate post', COURSE.gate.x, COURSE.gate.maxZ);
-  const turnPole = cone('Turn post', COURSE.turn.x, COURSE.turn.z);
   const bay = COURSE.parking;
   const across = (bay.minX + bay.maxX) / 2;
   const along = (bay.minZ + bay.maxZ) / 2;
@@ -173,13 +156,18 @@ export function buildCourse(pc, app, parent, { collisions = true } = {}) {
   const bayDepth = bay.maxZ - bay.minZ;
   const stripe = 0.050;
   for (const x of [bay.minX, bay.maxX]) {
-    primitive('Parking side line', 'box', [x, 0.002, along], [stripe, 0.004, bayDepth], paint, false);
+    primitive('Parking side line', 'box', [x, 0.002, along], [stripe, 0.004, bayDepth], paint, false, parking);
   }
   for (const z of [bay.minZ, bay.maxZ]) {
-    primitive('Parking end line', 'box', [across, 0.002, z], [bayWidth + stripe, 0.004, stripe], paint, false);
+    primitive('Parking end line', 'box', [across, 0.002, z], [bayWidth + stripe, 0.004, stripe], paint, false, parking);
   }
 
-  return { markers: { nearGate, farGate, turnPole }, curbs };
+  const markers = { nearGate, farGate, turnPole };
+  function setRouteActive(active) {
+    parking.enabled = active;
+    setConesVisible(Object.values(markers), active);
+  }
+  return { markers, curbs, parking, setRouteActive };
 }
 
 export function createRoute(vehicleLength, vehicleWidth) {

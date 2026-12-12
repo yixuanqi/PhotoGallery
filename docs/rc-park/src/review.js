@@ -4,6 +4,7 @@ const stride = physicsHz / sampleHz;
 const retainedTicks = 6 * 60 * physicsHz;
 const capacity = retainedTicks + 1;
 const labels = { route: '绕桩停车', brake: '直线刹停', slalom: '交替绕桩', sandbox: '地形试车',
+  explore:'松溪自由探索', reverseBay:'倒车入库', eight:'双向八字', circle:'顺逆定圆', escapePit:'坑底脱困', descent:'下坡控速',
   'hill-sand': '沙地爬坡', 'hill-mud': '泥地爬坡', crawl: '溪谷慢爬' };
 
 const finite = value => Number.isFinite(value) ? value : null;
@@ -15,6 +16,13 @@ function sampleFrom(tick, vehicle, training) {
     ![vehicle?.x, vehicle?.y, vehicle?.z, vehicle?.speed, vehicle?.heading].every(Number.isFinite)) return null;
   const control = vehicle.control;
   return {
+    ...(training?.cones && { cones:training.cones }),
+    ...(Number.isInteger(training?.coneTouches) && { coneTouches:training.coneTouches, hardContacts:training.hardContacts }),
+    ...(training?.interrupted && { interrupted:training.interrupted }),
+    ...(training?.metrics && { metrics:{ ...training.metrics } }),
+    ...(training?.feedback && { feedback:text(training.feedback) }),
+    ...(training?.reason && { reason:text(training.reason) }),
+    ...(training?.controller && { controller:training.controller, assisted:training.assisted, step:training.step }),
     tick, xM: vehicle.x, yM: vehicle.y, zM: vehicle.z,
     headingDeg: vehicle.heading, speedMps: vehicle.speed,
     planarSpeedMps: Number.isFinite(vehicle.planarSpeed) && vehicle.planarSpeed >= 0
@@ -32,7 +40,7 @@ export function createRunRecorder() {
   let mode = 'route';
   let session = null;
   let head = 0, length = 0, firstTick = null, latest = null, storedTick = null;
-  let peakSpeedMps = 0, archived = null, finished = false;
+  let peakSpeedMps = 0, archived = null, finished = false, endReason = null;
 
   function store(sample) {
     ring[(head + length) % capacity] = sample;
@@ -45,8 +53,18 @@ export function createRunRecorder() {
     const project = sample => ({ ...sample, timeSeconds: (sample.tick - firstTick) / physicsHz });
     const samples = Array.from({ length }, (_, i) => project(ring[(head + i) % capacity]));
     if (storedTick !== latest.tick) samples.push(project(latest));
+    const events = [];
+    for (let i = 1; i < samples.length; i++) {
+      const before = samples[i-1], sample = samples[i];
+      const log = (type,value) => events.push({type,value,tick:sample.tick,timeSeconds:sample.timeSeconds});
+      if (sample.contacts > before.contacts) log('contact',sample.contacts);
+      if (sample.step > before.step) log('gate',sample.step);
+      if (sample.reason && before.reason !== sample.reason) log('correction',sample.reason);
+      if (sample.trainingPhase !== before.trainingPhase) log('phase',sample.trainingPhase);
+    }
     return {
-      schemaVersion: 1, mode, physicsHz, sampleHz,
+      schemaVersion: 1, mode, physicsHz, sampleHz, events, ...(endReason && {endReason}),
+      ...(session?.courseId && { courseId:session.courseId, reverseMode:session.reverseMode, ruleVersion:3 }),
       truncated: samples[0].tick > firstTick,
       durationSeconds: (latest.tick - firstTick) / physicsHz,
       peakSpeedMps, samples, ...(session && { map: session.map, setup: { ...session.setup },
@@ -74,13 +92,16 @@ export function createRunRecorder() {
       length--;
     }
     const transition = previous && (sample.brake !== previous.brake || sample.escState !== previous.escState ||
-      sample.trainingPhase !== previous.trainingPhase || sample.contacts !== previous.contacts);
+      sample.trainingPhase !== previous.trainingPhase || sample.contacts !== previous.contacts || sample.step !== previous.step || sample.reason !== previous.reason);
     finished = sample.trainingPhase === 'complete' || sample.trainingPhase === 'failed';
     if (storedTick === null || tick - storedTick >= stride || transition || finished) store(sample);
   }
 
   return {
     record,
+    end(reason) {
+      if (firstTick !== null && !finished) endReason ??= reason;
+    },
     reset(nextMode, nextSession = null) {
       archived = current() ?? archived;
       mode = Object.hasOwn(labels, nextMode) ? nextMode : 'route';
@@ -89,6 +110,7 @@ export function createRunRecorder() {
       head = length = peakSpeedMps = 0;
       firstTick = latest = storedTick = null;
       finished = false;
+      endReason = null;
     },
     hasRun() { return firstTick !== null || archived !== null; },
     snapshot() {
@@ -119,6 +141,7 @@ function dialogForReview() {
       <div><dt>转向</dt><dd id="rc-review-steering">—</dd></div>
       <div><dt>制动</dt><dd id="rc-review-brake">—</dd></div>
     </dl>
+    <p id="rc-review-note"></p>
     <div class="review-timeline">
       <label for="rc-review-timeline">模拟时间</label><output id="rc-review-time" for="rc-review-timeline" aria-live="off"></output>
       <input id="rc-review-timeline" type="range" min="0" step="1" value="0">
@@ -182,6 +205,14 @@ function drawPlot(canvas, projection, samples, cursor) {
   path(cursor, '#ffca81', 4);
 
   const sample = samples[cursor];
+  for (const cone of sample.cones || []) {
+    ctx.fillStyle=cone.touches ? '#fc7652' : '#ffd889';
+    ctx.beginPath();
+    ctx.arc(x(cone.x),y(cone.z),5,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle='#342e23';
+    ctx.stroke();
+  }
   ctx.save();
   ctx.translate(x(sample.xM), y(sample.zM));
   ctx.rotate(sample.headingDeg * Math.PI / 180);
@@ -222,6 +253,12 @@ export function createReview({ onOpen, onClose } = {}) {
 
   function render() {
     const sample = run.samples[cursor];
+    parts.note.textContent = [({reset:'已复位',switch:'已换场',garage:'已进车库',hidden:'页面切到后台',blur:'窗口失焦',gamepad:'手柄断开'})[run.endReason] || '', sample.feedback || '', sample.contacts ? (sample.coneTouches != null
+      ? '触锥 ' + sample.coneTouches + ' · 硬碰撞 ' + sample.hardContacts
+      : '接触 ' + sample.contacts + ' 次') : '',
+      sample.interrupted ? '练习已中断，本次不记最佳' : '',
+      sample.assisted ? '辅助视角' : ''].filter(Boolean).join(' · ');
+    parts.note.hidden = !parts.note.textContent;
     parts.timeline.value = cursor;
     const elapsed = `${sample.timeSeconds.toFixed(2)} / ${run.durationSeconds.toFixed(2)} s`;
     parts.timeline.setAttribute('aria-valuetext', elapsed);
@@ -276,7 +313,7 @@ export function createReview({ onOpen, onClose } = {}) {
 
   function initialize() {
     dialog = dialogForReview();
-    const names = ['mode', 'close', 'map', 'speed', 'peak', 'throttle', 'steering', 'brake', 'timeline', 'time', 'play', 'export'];
+    const names = ['mode','note', 'close', 'map', 'speed', 'peak', 'throttle', 'steering', 'brake', 'timeline', 'time', 'play', 'export'];
     parts = Object.fromEntries(names.map(name => [name, dialog.querySelector(`#rc-review-${name}`)]));
     dialog.addEventListener('keydown', event => event.stopPropagation());
     dialog.addEventListener('close', () => {
@@ -297,6 +334,7 @@ export function createReview({ onOpen, onClose } = {}) {
 
   return {
     record: recorder.record,
+    end: recorder.end,
     reset: recorder.reset,
     hasRun: recorder.hasRun,
     open() {

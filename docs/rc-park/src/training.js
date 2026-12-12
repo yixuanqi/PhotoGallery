@@ -1,3 +1,5 @@
+import { createConeFactory } from './cones.js';
+
 export const TRAINING_MODES = Object.freeze({
   route: {
     title: '穿门停车',
@@ -53,7 +55,7 @@ export function createTraining(mode) {
 
   function reset() {
     state = { mode, status: 'ready', step: 0, elapsedSeconds: 0,
-      distanceM: 0, peakSpeedMps: 0, contacts: 0, brake: null, misses: 0, reason: null };
+      distanceM: 0, peakSpeedMps: 0, contacts: 0, coneTouches: 0, hardContacts: 0, brake: null, misses: 0, reason: null };
     previous = null;
     brakeStart = null;
     brakeWasDown = false;
@@ -142,7 +144,8 @@ export function createTraining(mode) {
       if (previous) state.distanceM += Math.hypot(pose.x - previous.x, pose.z - previous.z);
     }
     if (mode === 'route' && route) {
-      state.contacts = route.coneTouches;
+      state.coneTouches = route.coneTouches;
+      state.contacts = state.hardContacts + state.coneTouches;
       state.step = route.stage;
       if (route.parked) state.status = 'complete';
     } else if (mode === 'brake') {
@@ -155,9 +158,13 @@ export function createTraining(mode) {
     previous = { x: pose.x, z: pose.z };
   }
 
-  function touch() {
-    if (mode === 'route' || state.status === 'complete' || state.status === 'failed') return;
-    state.contacts++;
+  function touch(kind = 'hard') {
+    if (state.status === 'complete' || state.status === 'failed') return;
+    if (kind === 'cone') {
+      if (mode === 'route') return; // The fixed gate tracker owns route cone contacts.
+      state.coneTouches++;
+    } else state.hardContacts++;
+    state.contacts = state.hardContacts + state.coneTouches;
     if (mode === 'brake' && brakeStart) failBrake('brake-contact');
   }
 
@@ -195,7 +202,7 @@ export function createBrakeLane(pc, parent) {
   return { setActive(active) { group.enabled = active; } };
 }
 
-export function createSlalomMarkers(pc, app, parent) {
+export function createSlalomMarkers(pc, app, parent, { collisions = true } = {}) {
   const group = new pc.Entity('Slalom practice course');
   parent.addChild(group);
   group.enabled = false;
@@ -203,29 +210,10 @@ export function createSlalomMarkers(pc, app, parent) {
   const cream = color(pc, '#f0e3c5');
   const gold = color(pc, '#e6be65');
   const mint = color(pc, '#77baad');
-  const bands = [
-    { y: 0.055, height: 0.09, base: 0.09, peak: 0.06, material: orange },
-    { y: 0.121, height: 0.043, base: 0.06, peak: 0.046, material: cream },
-    { y: 0.188, height: 0.09, base: 0.046, peak: 0.016, material: orange },
-  ].map(band => ({ ...band, mesh: pc.Mesh.fromGeometry(app.graphicsDevice, new pc.ConeGeometry({
-    height: band.height, baseRadius: band.base, peakRadius: band.peak, capSegments: 10, heightSegments: 1,
-  })) }));
+  const createCone = createConeFactory(pc, app, group, { orange, cream, collisions });
   const centerZ = SLALOM.centerZ;
   const markers = SLALOM.gates.map(({ x, side }, index) => {
-    const cone = new pc.Entity(`Slalom cone ${index + 1}`);
-    cone.setPosition(x, 0.11, centerZ);
-    cone.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.082, 0.11, 0.082) });
-    cone.addComponent('rigidbody', { type: pc.BODYTYPE_STATIC, friction: 0.86, restitution: 0.02 });
-    group.addChild(cone);
-    for (const band of bands) {
-      const part = new pc.Entity('Cone band');
-      part.setLocalPosition(0, band.y - 0.11, 0);
-      part.addComponent('render', { meshInstances: [new pc.MeshInstance(band.mesh, band.material)] });
-      cone.addChild(part);
-    }
-    const foot = groundMark(pc, group, 'Cone foot', x, centerZ, 0.215, 0.215, orange);
-    foot.setPosition(x, .012, centerZ);
-    foot.setLocalScale(.215, .024, .215);
+    const cone = createCone(`Slalom cone ${index + 1}`, `slalom${index + 1}`, x, centerZ);
     const stripCenter = (SLALOM.minimumClearance + SLALOM.maximumClearance) / 2;
     groundMark(pc, group, 'Required side', x, centerZ + side * stripCenter,
       0.095, SLALOM.maximumClearance - SLALOM.minimumClearance, side > 0 ? gold : mint);

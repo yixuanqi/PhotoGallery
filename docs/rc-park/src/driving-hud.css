@@ -1,0 +1,84 @@
+/* The field keeps just two controls. The original course details live in the drawer. */
+#stage {
+  --hud-inset: clamp(12px,1.9vw,28px);
+  --hud-height: clamp(38px,3.45vw,50px);
+  --hud-bg: rgb(18 40 34 / 68%);
+}
+#stage :is(#hud-menu, .route, #drive-flash, #drive-goal) {
+  position: absolute;
+  margin: 0;
+  color: #fffaf0;
+  background: var(--hud-bg);
+  border: 1px solid rgb(255 251 225 / 24%);
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #172f2117;
+  font: 550 clamp(12px,1.12vw,16px)/1.4 var(--ui-font);
+}
+#stage[data-scene] > :is(#hud-menu,.route,#drive-flash,#drive-goal),
+#stage[data-clean] > :is(#hud-menu,.route,#drive-flash,#drive-goal),
+#stage > :is(#drive-flash,#drive-goal,.training-panel)[hidden],
+#stage #hud-menu:disabled, #stage:not([data-mode]) .route,
+#stage #hud-menu[aria-expanded=true] ~ :is(#drive-flash,#drive-goal),
+#stage #hud-menu[aria-expanded=true] .folded-map, #stage #hud-menu[aria-expanded=false] .close-drawer,
+#stage #route { display:none; }
+#stage #hud-menu {
+  width:var(--hud-height); height:var(--hud-height); bottom:var(--hud-inset); left:var(--hud-inset);
+  display:grid; place-items:center; padding:0; z-index:2;
+}
+#stage #hud-menu svg { width:58%; height:58%; }
+#stage #hud-menu:is(:hover,:focus-visible,[aria-expanded=true]) { background:#234d41; border-color:#fff4d5; }
+#stage .route { inset:auto var(--hud-inset) var(--hud-inset) auto; height:var(--hud-height); padding:0 13px; pointer-events:none; }
+#stage #speed { min-width:0; font:650 clamp(16px,1.6vw,24px)/1 var(--ui-font); font-variant-numeric:tabular-nums; padding:0; border:0; }
+#stage #speed small { color:#ecebdc; font:500 .66em var(--ui-font); }
+#drive-goal, #drive-flash { pointer-events:none; max-width:min(65%,32em); padding:7px 14px; left:var(--hud-inset); top:var(--hud-inset); }
+#stage[data-mode=training] #drive-flash { top:auto; bottom:var(--hud-inset); left:calc(var(--hud-height) + var(--hud-inset) + 8px); }
+#stage #drive-flash { animation:show-cue .18s ease-out; }
+@keyframes show-cue { from { opacity:0; transform: translateY(-3px); } }
+@media (prefers-reduced-motion:reduce) { #stage #drive-flash { animation:none; } }
+#stage .training-panel {
+  inset: auto auto calc(var(--hud-inset) + var(--hud-height) + 9px) var(--hud-inset);
+  width:min(322px,calc(100% - 2 * var(--hud-inset))); padding:14px; pointer-events:auto;
+  max-height:calc(100% - var(--hud-height) - 2 * var(--hud-inset) - 9px);
+  overscroll-behavior:contain; border-radius:15px; z-index:2; box-shadow:0 6px 24px #19271c2b;
+}
+#stage .training-panel .title {
+  display:flex; align-items:center; justify-content:space-between; gap:5px; color:#234d41;
+  background:none; position:static; border:none; box-shadow:none; transform:none;
+  padding:0 0 10px; pointer-events:auto;
+}
+#stage .title #field-name { margin:0; letter-spacing:.03em; font:700 18px var(--ui-font); }
+#stage #hud-close { padding:4px; background:none; border-color:transparent; color:var(--leaf); }
+#stage #hud-close:hover { background:#fff3d8; }
+#stage .controls { display:grid; grid-template-columns:100%; position:static; pointer-events:auto; margin-top:8px; gap:7px; }
+#stage .actions { flex-wrap:wrap; gap:5px; grid-row:1; }
+#stage .actions :is(button,a) { flex:1 0 auto; padding:5px 6px; font-size:11px; justify-content:center; }
+#stage .actions button[aria-pressed=true] { background:#315a4f;color:#fff6d9; }
+#stage .keys { padding:8px 0 0; border:0; border-top:1px dashed #78684d88; border-radius:0; gap:5px 12px; flex-wrap:wrap; box-shadow:none; background:none; }
+#stage .keys span, #stage #orbit-help { font-size:11px; color:var(--ink-muted); }
+#stage #orbit-help { position:static; margin:0; padding:0; border:none; box-shadow:none; }
+#stage .training-panel #practice-result:not([hidden]) { padding:7px 9px; border-radius:7px; color:#234d41; background:#fff5dc; }
+@media (max-height:600px) {
+  #stage .training-panel { padding:10px; font-size:11px; }
+  #stage .training-panel .title { padding-bottom:6px; }
+  #stage .title #field-name { font-size:16px; }
+}
+#stage[data-traction] :is(#traction-enter,#tire-use,#mark-stop,#area-hint,#go-explore) { display:none; }
+#stage[data-traction] .mode-choice { display:block; }
+#stage[data-traction] #go-training { width:100%; }
+#traction-trials { padding:10px 0 5px; }
+#traction-options { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
+#traction-options button { min-width:0; padding:6px 2px; font-size:12px; }
+#traction-options [aria-pressed=true] { background:#235044; color:#fff9df; }
+#traction-trials p { font-size:12px; line-height:1.55; margin:7px 0; }
+#stage :is(#traction-enter,#traction-exit) { font-weight:650; color:#255448; font-size:12px; text-underline-offset:3px; }
+#stage #traction-enter { margin-left:9px; }
+#stage[data-traction] #training-panel .training-footer #review-run { flex:1; justify-content:center; }
+
+#audio-settings { margin-top:9px; border-block:1px solid #79663e35; padding:7px 1px; color:#254f44; font-size:12px; }
+#audio-settings summary { cursor:pointer; font-weight:700; }
+#audio-state { float:right; font-weight:500; color:#54604d; }
+#audio-controls { display:grid; gap:6px; border:0; padding:9px 0 1px; margin:0; min-width:0; }
+#audio-controls label { display:flex; align-items:center; gap:8px; }
+#audio-controls input { accent-color:#2f6255; margin:0; cursor:pointer; }
+#audio-controls input[type=range] { min-width:0; flex:1; }
+#audio-controls output { min-width:4ch; font-variant-numeric:tabular-nums; text-align:right; }

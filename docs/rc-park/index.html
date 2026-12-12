@@ -4,25 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#30392e">
-  <title>周末玩车 · 公园 RC 练习场</title>
+  <title>周末玩车 · 松溪矿坑公园</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./src/review.css">
   <link rel="stylesheet" href="./src/expedition.css">
   <link rel="stylesheet" href="./src/garage.css">
+  <link rel="stylesheet" href="./src/outing.css">
+  <link rel="stylesheet" href="./src/driving-hud.css">
+  <link rel="stylesheet" href="./src/tire-use.css">
+  <link rel="stylesheet" href="./src/rally/rally.css">
+  <link rel="stylesheet" href="./src/traction-review.css">
 </head>
 <body>
-  <main id="stage" aria-label="公园 RC 练习场">
+  <main id="stage" aria-label="松溪矿坑公园">
     <canvas id="park" aria-label="三维遥控车练习场" tabindex="0"></canvas>
-    <header class="title">
-      <h1>周末玩车</h1>
-      <span id="field-name">公园 RC 练习场</span>
-    </header>
-    <section id="training-panel" class="training-panel" aria-label="驾驶练习">
+    <button id="hud-menu" aria-label="驾驶菜单" aria-controls="training-panel" aria-expanded="false" aria-keyshortcuts="H" title="驾驶菜单 (H)" type="button" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path class="folded-map" d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21z M9 3v15.5M15 5.5V21"/>
+        <path class="close-drawer" d="M5 5l14 14M5 19 19 5"/>
+      </svg>
+    </button>
+    <p id="drive-flash" role="status" hidden></p>
+    <p id="drive-goal" hidden></p>
+    <section id="training-panel" class="training-panel" aria-label="驾驶菜单" hidden>
+      <header class="title">
+        <h1 id="field-name">松溪矿坑公园</h1>
+        <button type="button" id="hud-close" aria-label="收起驾驶菜单"><kbd>H</kbd> 收起</button>
+      </header>
+      <div class="mode-choice" aria-label="驾驶模式">
+        <button id="go-explore" type="button" disabled>自由探索</button>
+        <button id="go-training" type="button" disabled>训练模式</button>
+      </div>
+      <a id="rally-enter" href="?mode=rally"><strong>SS01</strong> 松溪拉力 · 风旗上山 <span aria-hidden="true">↗</span></a>
       <div class="training-shortcuts">
-        <button id="world-menu" type="button" aria-keyshortcuts="M" disabled><kbd>M</kbd> 选择地图</button>
+        <button id="world-menu" type="button" aria-keyshortcuts="M" disabled><kbd>M</kbd> 地图与课程</button>
         <button id="enter-garage" type="button" aria-keyshortcuts="G" disabled><kbd>G</kbd> 进入车库</button>
       </div>
+      <section id="traction-trials" aria-label="轮胎试驾" hidden>
+        <div id="traction-options"></div>
+        <p id="traction-tip"></p>
+        <a id="traction-exit" href="?map=songxi">退出试驾</a>
+      </section>
       <div class="throttle-readout" aria-label="油门">
         <span>档位 <output id="throttle-limit" aria-label="键盘油门档位">100%</output></span>
         <output id="throttle-command" aria-label="实际油门指令" aria-live="off">中位 0%</output>
@@ -36,6 +59,12 @@
           <option value="sandbox">自由场地</option>
         </select>
       </div>
+      <div id="explore-tools" hidden>
+        <p id="area-hint"></p>
+        <button type="button" id="new-stand" aria-keyshortcuts="F"><kbd>F</kbd> 就近站位</button>
+        <button type="button" id="mark-stop">收藏车位</button>
+        <p id="outing-note" role="status" hidden></p>
+      </div>
       <p id="practice-instruction"></p>
       <p id="hill-progress" hidden></p>
       <p id="installed-setup" hidden></p>
@@ -47,9 +76,36 @@
       <p id="practice-result" role="status" hidden></p>
       <div class="training-footer">
         <button id="review-run" type="button" disabled>轨迹复盘</button>
+        <a id="traction-enter" href="?traction=1&amp;trial=sand">轮胎试驾</a>
         <span id="practice-device" hidden></span>
       </div>
       <p id="practice-best" hidden></p>
+      <p id="legacy-best" hidden></p>
+      <p id="score-group" hidden></p>
+      <details id="audio-settings">
+        <summary>驾驶音效 <span id="audio-state"></span></summary>
+        <fieldset id="audio-controls">
+          <label>总音量 <input id="audio-master" type="range" min="0" max="100" value="80"><output id="audio-master-value">80%</output></label>
+          <label>机械声 <input id="audio-mechanical" type="range" min="0" max="100" value="80"><output id="audio-mechanical-value">80%</output></label>
+          <label><input type="checkbox" id="audio-mute"> 静音</label>
+        </fieldset>
+      </details>
+      <footer class="controls" aria-label="键盘控制">
+        <div class="keys">
+          <span><kbd>Q</kbd><kbd>E</kbd> 调档</span><span><kbd>W</kbd> 该档油门</span><span><kbd>Shift</kbd> + <kbd>W</kbd> 半档油门</span>
+          <span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>S</kbd> <span id="reverse-help">减速 / 倒车</span></span>
+          <span><kbd>空格</kbd> 刹车</span>
+        </div>
+        <div class="actions">
+          <button id="walk-camera" type="button" aria-keyshortcuts="X"><kbd>X</kbd> 随行</button>
+          <button id="camera" type="button" aria-keyshortcuts="C" disabled><kbd>C</kbd> <span>机位 B</span></button>
+          <button id="orbit" type="button" aria-keyshortcuts="V" aria-pressed="false" disabled><kbd>V</kbd> 自由视角</button>
+          <button id="reset" type="button" disabled><kbd>R</kbd> 复位</button>
+          <button id="hide-drive-ui" type="button" aria-keyshortcuts="I" title="按 I 或 Esc 恢复"><kbd>I</kbd> 隐藏界面</button>
+          <a id="reverse-mode" href="?reverse=experiment">试用实验倒车</a>
+        </div>
+        <p id="orbit-help" hidden>拖动环绕 · 滚轮缩放 · Esc 返回</p>
+      </footer>
     </section>
     <aside class="route" aria-label="驾驶路线">
       <ol id="route">
@@ -60,7 +116,6 @@
       <output id="speed" aria-label="当前车速">0.0 <small>m/s</small></output>
     </aside>
     <p id="status" role="status">正在载入场地…</p>
-    <p id="orbit-help" hidden>拖动环绕 · 滚轮缩放 · Esc 返回</p>
     <section id="garage-panel" aria-label="三维车库" hidden>
       <header class="garage-heading">
         <h1>调校车库</h1>
@@ -86,11 +141,11 @@
             <label for="garage-gearing">齿比</label><select id="garage-gearing"></select>
           </div>
           <p id="garage-tire-note" class="garage-tire-note" aria-live="polite"></p>
+          <div id="tire-use"></div>
           <div class="garage-actions">
-            <button id="garage-press" type="button">下压并释放</button>
             <button id="garage-bay" type="button" aria-pressed="false">打开电池仓</button>
           </div>
-          <p id="garage-action-note" aria-live="polite">可用同一机位比较悬架回弹。</p>
+          <p id="garage-action-note" aria-live="polite">换件后可绕车查看。</p>
         </div>
         <div class="garage-navigation">
           <button id="garage-factory" type="button">恢复原厂</button>
@@ -102,38 +157,34 @@
         <div>
           <button type="button" data-garage-view="car" aria-pressed="true">整车</button>
           <button type="button" data-garage-view="tires" aria-pressed="false">轮胎</button>
-          <button type="button" data-garage-view="suspension" aria-pressed="false">减震器</button>
           <button type="button" data-garage-view="battery" aria-pressed="false">电池仓</button>
         </div>
         <p>方向键环绕 · + / − 缩放 · 也可拖动与滚轮</p>
       </footer>
     </section>
-    <footer class="controls" aria-label="键盘控制">
-      <div class="keys">
-        <span><kbd>Q</kbd><kbd>E</kbd> 调档</span><span><kbd>W</kbd> 该档油门</span><span><kbd>Shift</kbd> + <kbd>W</kbd> 半档油门</span>
-        <span><kbd>A</kbd><kbd>D</kbd> 转向</span><span><kbd>S</kbd> <span id="reverse-help">减速 / 倒车</span></span>
-        <span><kbd>空格</kbd> 刹车</span>
-      </div>
-      <div class="actions">
-        <button id="camera" type="button" aria-keyshortcuts="C" disabled><kbd>C</kbd> <span>机位 B</span></button>
-        <button id="orbit" type="button" aria-keyshortcuts="V" aria-pressed="false" disabled><kbd>V</kbd> 自由视角</button>
-        <button id="reset" type="button" disabled><kbd>R</kbd> 复位</button>
-        <a id="reverse-mode" href="?reverse=experiment">试用实验倒车</a>
-      </div>
-    </footer>
     <noscript>此练习场需要浏览器启用 JavaScript。</noscript>
   </main>
   <dialog id="expedition-dialog" aria-labelledby="expedition-heading">
     <form id="expedition-form">
       <header class="expedition-heading">
-        <h2 id="expedition-heading">选择地图</h2>
+        <h2 id="expedition-heading">出发手册</h2>
+        <div class="mode-choice">
+          <button type="button" id="tab-explore">自由探索</button>
+          <button type="button" id="tab-training">训练模式</button>
+        </div>
         <button type="button" id="close-expedition">返回驾驶</button>
       </header>
+      <div id="course-list" hidden></div>
       <div class="expedition-board">
+        <section id="atlas-page" hidden>
+          <canvas id="atlas" width="960" height="720" aria-label="松溪矿坑公园地形与行车路线"></canvas>
+          <p id="atlas-caption"></p>
+        </section>
         <section class="expedition-map" aria-labelledby="map-label">
           <label id="map-label" for="map-select">出发地图</label>
           <select id="map-select" name="map" autofocus></select>
           <div class="map-preview-frame">
+            <canvas id="course-atlas" width="960" height="720" hidden aria-label="山地训练位置"></canvas>
             <canvas id="map-preview" tabindex="0" aria-label="地图 3D 预览" aria-describedby="map-preview-help"></canvas>
             <button id="map-preview-reset" type="button">重置视角</button>
             <p id="map-preview-status" role="status" hidden></p>
@@ -147,6 +198,12 @@
           </details>
         </section>
         <section class="expedition-setup" aria-label="车辆配置">
+          <div id="outing-settings" hidden>
+            <label for="start-point">出发位置</label><select id="start-point"></select>
+            <p id="region-detail"></p>
+            <button type="button" id="try-local"></button>
+            <label id="bring-wrap"><input type="checkbox" id="bring-setup"> 带回训练用配置</label>
+          </div>
           <div class="garage-line">
             <label for="option-tires">轮胎</label><select id="option-tires" name="tires"></select>
             <p id="effect-tires"></p>
@@ -168,11 +225,27 @@
     </form>
   </dialog>
   <script>
+    // The blog links to this directory. Explicit modes and legacy links keep their own routing.
+    if (/^https?:$/.test(location.protocol) && !location.search && !location.hash) {
+      history.replaceState(history.state, '', '?mode=rally');
+    }
+    if (new URLSearchParams(location.search).get('mode') === 'rally') {
+      document.getElementById('stage').dataset.mode = 'rally';
+      document.title = 'SS01 风旗上山 · 松溪拉力';
+    }
     if (location.protocol === 'file:') {
-      document.getElementById('status').textContent = '请按 README.md 启动本地 HTTP 服务，再打开试玩页面。';
+      document.getElementById('status').textContent = '请解压后双击 Start-RC-Park.cmd，或运行 python start-local.py。';
+    } else {
+      // A failed module import prevents main.js from displaying its own error.
+      window.addEventListener('error', event => {
+        if (event.target instanceof HTMLScriptElement) {
+          document.getElementById('status').textContent =
+            '启动脚本加载失败。请关闭旧服务，双击新版 Start-RC-Park.cmd，打开新窗口显示的地址。';
+        }
+      }, true);
     }
   </script>
   <script src="./vendor/playcanvas.min.js"></script>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?r803"></script>
 </body>
 </html>

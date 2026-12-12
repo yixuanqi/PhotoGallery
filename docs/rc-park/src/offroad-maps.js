@@ -143,6 +143,7 @@ function addBoundary(pc, app, parent, name, position, size) {
   item.setPosition(...position);
   parent.addChild(item);
   item.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(...size.map(axis => axis / 2)) });
+  item.tags.add('hard-obstacle');
   item.addComponent('rigidbody', { type: pc.BODYTYPE_STATIC, friction: 0.62, restitution: 0.02 });
 }
 

@@ -1,0 +1,44 @@
+#expedition-dialog [hidden], .training-panel [hidden] { display:none; }
+.mode-choice { display:flex; gap:4px; padding:3px; border-radius:7px; background:#e7d9b9; }
+.mode-choice button, #expedition-dialog .mode-choice button {
+  flex:1; color:var(--ink); background:transparent; border:0; font-weight:700; border-radius:5px;
+}
+.mode-choice button[aria-pressed=true], #expedition-dialog .mode-choice button[aria-pressed=true] {
+  color:#fff5dc; background:#315a4f;
+}
+.training-panel .mode-choice { margin-bottom:7px; }
+#stage[data-mode=explore] :is(.training-metrics,#practice-instruction) { display:none; }
+#explore-tools:not([hidden]) { display:grid; grid-template-columns:auto auto; gap:6px; }
+#explore-tools p { grid-column:1/-1; margin:0 0 3px; color:#415645; }
+#explore-tools #outing-note { color:#994722; margin-top:5px; }
+#stage[data-mode=explore] #review-run:disabled { display:none; }
+.training-panel { max-height:calc(100% - 171px); overflow:auto; scrollbar-width:thin; }
+#score-group, #legacy-best { font-size:11px; margin-bottom:0; color:#755530; }
+#course-list { display:grid; grid-template-columns:1.2fr .7fr 1fr; gap:14px; margin:0 0 17px; }
+#course-list strong { display:block; color:#476046; font-size:13px; margin-bottom:5px; }
+#expedition-dialog #course-list button { padding:5px 9px; margin:0 4px 4px 0; min-height:30px; font-size:13px; }
+#expedition-dialog #course-list button[aria-pressed=true] { color:#fff8e8; background:#99512a; }
+#atlas-page { min-width:0; }
+#atlas, #course-atlas { width:100%; height:auto; box-shadow:1px 2px 0 #72563565; border-radius:5px; }
+#course-atlas { height:100%; object-fit:contain; background-color:#d4c7a4; }
+#atlas-caption, #region-detail { margin:8px 0 0; font-size:13px; color:var(--ink-muted); line-height:1.65; }
+#outing-settings { padding:12px 0; border-bottom:1px dashed var(--ink-line); }
+#expedition-dialog #try-local { margin-top:10px; color:#315a4f; font-size:13px; }
+#outing-settings label { font-weight:700; display:block; font-size:14px; margin-bottom:6px; }
+#bring-wrap { margin-top:10px; }
+#rc-review-note { color:var(--ink); font-size:13px; margin:4px 0; }
+@media (max-height:740px) {
+  #atlas { max-height:53vh; object-fit:contain; background:#d4c7a4; }
+  #expedition-dialog #course-list button { padding:4px 7px; }
+  #course-list { margin-bottom:8px; }
+}
+@media (max-width:950px) {
+  .training-panel { max-height:calc(100% - 139px); }
+  #course-list { grid-template-columns:1fr; gap:4px; }
+  #course-list strong { display:inline-block; min-width:85px; }
+}
+@media (max-width:650px) {
+  #expedition-form .expedition-heading { flex-wrap:wrap; }
+  .training-panel { max-height:calc(100% - 118px); }
+  .mode-choice { padding:1px; }
+}

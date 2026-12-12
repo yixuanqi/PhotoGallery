@@ -37,6 +37,10 @@ function carBasis({ x, y, z, w }) {
   };
 }
 
+// Preserve the established raw-force support test on both legacy and v2 recordings.
+// Explicit null on a new recording must invalidate the sample, not revive a stale alias.
+const supportReading = wheel => Object.hasOwn(wheel, 'springRawN') ? wheel.springRawN : wheel.suspensionForce;
+
 function axlePose(first, second) {
   return {
     x: (first.position.x + second.position.x) / 2,
@@ -44,7 +48,7 @@ function axlePose(first, second) {
     // A suspension ray can still reach the surface at full extension while
     // the tire carries no load. Use the solved support, not the ray alone.
     supported: [first, second].some(wheel =>
-      wheel.inContact && wheel.suspensionForce >= minimumSupportN && wheel.contactNormal.y > 0.05),
+      wheel.inContact && supportReading(wheel) >= minimumSupportN && wheel.contactNormal.y > 0.05),
   };
 }
 
@@ -55,7 +59,8 @@ function readPose(sample, car) {
         contact && typeof contact.actualContact === 'boolean' && Number.isFinite(contact.distanceM) &&
         Number.isFinite(contact.impulseNs) && validVector(contact.positionOnVehicle)) ||
       !Array.isArray(wheels) || wheels.length !== 4 || !wheels.every(wheel =>
-        validVector(wheel?.position) && Number.isFinite(wheel.suspensionForce) && typeof wheel.inContact === 'boolean' &&
+        validVector(wheel?.position) && (sample.schemaVersion !== 2 || Object.hasOwn(wheel, 'springRawN')) &&
+        Number.isFinite(supportReading(wheel)) && typeof wheel.inContact === 'boolean' &&
         (!wheel.inContact || validVector(wheel.contactPoint) && validVector(wheel.contactNormal)))) return null;
 
   const { x, y, z, w } = body.rotation;

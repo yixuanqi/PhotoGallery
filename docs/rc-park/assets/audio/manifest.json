@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "mixVersion": "m1.1",
+  "source": "src/audio/powertrain.js",
+  "sha256": "3f95193285e7e1db78a6a59b5e4b6d77717b0377f038d11b5230cffeeeaedc5e",
+  "assets": [
+    {
+      "kind": "synthesis",
+      "id": "motor",
+      "recipe": "loaded harmonic motor",
+      "recipeVersion": "m1.1",
+      "seed": 1380136754
+    },
+    {
+      "kind": "synthesis",
+      "id": "gear",
+      "recipe": "narrow band gear mesh",
+      "recipeVersion": "m1.1",
+      "seed": 1380136754
+    },
+    {
+      "kind": "synthesis",
+      "id": "servo",
+      "recipe": "steer rate servo",
+      "recipeVersion": "m1.1",
+      "seed": 1380136754
+    },
+    {
+      "kind": "synthesis",
+      "id": "brake",
+      "recipe": "ESC deceleration",
+      "recipeVersion": "m1.1",
+      "seed": 1380136754
+    }
+  ]
+}

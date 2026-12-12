@@ -109,6 +109,7 @@ export function createPlayerInput(view = window) {
 
   return {
     read,
+    startPressed: () => ready && selected?.buttons?.[0]?.pressed === true,
     getState: () => ({ source, connected: selected !== null, ready, id: selected?.id ?? null }),
     recenter,
     destroy() {

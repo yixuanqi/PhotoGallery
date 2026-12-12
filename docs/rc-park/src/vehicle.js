@@ -4,12 +4,15 @@
  * See vendor/THIRD_PARTY.md for the original source and the art.
  */
 
+import { readSpring } from './physics-substep.js';
 import { installTreadContact } from './wheel-ground.js';
 import { createRunningGear } from './running-gear.js';
 import { createContactShadows } from './contact-shadow.js';
 import { DEFAULT_SETUP, GARAGE_OPTIONS, normalizeSetup } from './garage-options.js';
 import { createVehicleGarageArt } from './vehicle-garage-art.js';
 import { createTireArt } from './tire-art.js';
+import { songxi01 } from './rally/car.js';
+import { createRallyShell } from './rally/car-art.js';
 
 export const carSpec = Object.freeze({
     length: 0.49,
@@ -102,8 +105,15 @@ function installArt(app, chassis, wheelEntities, model) {
 
 export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }, {
     model = 'quaternius', captureTelemetry = false, reverseMode = 'classic', surfaceAt, inputAdapter, curbs = [],
-    canUseKeyboardKey = () => true
+    traction = false, getRockMesh, canUseKeyboardKey = () => true, rallySpeed
 } = {}) {
+    const rally = rallySpeed === undefined ? null : songxi01(rallySpeed);
+    if (rally) {
+        model = rally.id;
+        traction = false;
+        reverseMode = 'classic';
+    }
+    const forwardSpeed = rally?.forwardSpeed ?? tuning.forwardSpeed;
     const legacy = model === 'kenney';
     const ammo = globalThis.Ammo;
     const rigidbodies = app.systems.rigidbody;
@@ -113,7 +123,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
     }
     rigidbodies.fixedTimeStep = 1 / 120;
 
-    const chassis = new pc.Entity('RC Pickup');
+    const chassis = new pc.Entity(rally?.name ?? 'RC Pickup');
     const collider = new pc.Entity('Chassis collision');
     chassis.setPosition(x, spawnHeight, z);
     chassis.setEulerAngles(0, yaw, 0);
@@ -163,14 +173,18 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
     ammo.destroy(axle);
     ammo.destroy(direction);
     ammo.destroy(mount);
+    let controlStep = 0;
     let treadContact;
     if (legacy) {
         world.addAction(vehicle);
     } else {
         treadContact = installTreadContact(pc, rigidbodies, chassis, vehicle, {
             mounts, radius: carSpec.wheelRadius, rest: tuning.suspensionRest, halfWidth: tuning.tireHalfWidth,
-            hardstandFrictionSlip: tuning.hardstandFrictionSlip, surfaceAt, curbs
+            hardstandFrictionSlip: tuning.hardstandFrictionSlip, surfaceAt, curbs, captureTelemetry, getRockMesh,
+            getCommandTick: () => control ? controlStep : null,
+            getAudioControl: () => control
         });
+        if (traction) treadContact.setTraction(true);
     }
 
     const zero = new pc.Vec3();
@@ -191,6 +205,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
     let setup = DEFAULT_SETUP;
     let gearing = GARAGE_OPTIONS.gearing.stock;
     let garageArt;
+    let rallyArt;
     let tireArt;
     let garageInspection = false;
     let batteryBayOpen = false;
@@ -198,6 +213,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
     function updateGarageArt() {
         garageArt?.update(setup, garageInspection, batteryBayOpen);
         tireArt?.update(setup.tires);
+        runningGear?.setKit(setup.suspension);
     }
 
     function setGarageInspection(active) {
@@ -234,6 +250,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
     }
 
     function setSetup(input) {
+        if (rally) return DEFAULT_SETUP;
         setup = normalizeSetup(input);
         const suspension = GARAGE_OPTIONS.suspension[setup.suspension];
         const tire = GARAGE_OPTIONS.tires[setup.tires];
@@ -275,10 +292,15 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
         };
     }
 
-    function writeDrive(force, brake) {
+    // Inputs to the next vehicle update. Bullet can deliver less traction than requested.
+    function writeDrive(driveRequestN, brakeRequestNs, maxSpeedMps = 0) {
+        // In the split path these registers remain requests only. The adapter
+        // applies one motor/brake torque per wheel at the physical substep.
+        if (traction) treadContact.setTractionInput({ driveN: driveRequestN, brakeNs: brakeRequestNs,
+            maxSpeedMps, throttle: control?.throttle ?? 0 });
         for (let index = 0; index < wheelEntities.length; index++) {
-            vehicle.applyEngineForce(index >= 2 ? force : 0, index);
-            vehicle.setBrake(brake, index);
+            vehicle.applyEngineForce(index >= 2 ? driveRequestN : 0, index);
+            vehicle.setBrake(brakeRequestNs, index);
         }
     }
 
@@ -308,6 +330,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
 
     function applyControl(dt) {
         if (dt <= 0) return;
+        controlStep++;
         const { throttle, steering: steeringInput, brake: handbrake } = replayInput ?? readPlayerInput();
         const accelerate = throttle > 0;
         const reverse = throttle < 0;
@@ -325,6 +348,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
             if (!accelerate && !reverse && !handbrake) reverseInhibited = false;
         }
         let force = 0;
+        let maxSpeedMps = 0;
         let brake = coastBrake;
         let escState = 'neutral';
         if (handbrake || (reverse && (reverseInhibited || speed > 0.12)) || (accelerate && speed < -0.12)) {
@@ -333,20 +357,22 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
             brake = (1 - brakeLevel) * brake + brakeLevel * tuning.serviceBrake;
             escState = reverseInhibited && !accelerate && !handbrake && speed <= 0.08 ? 'await-neutral' : 'braking';
         } else if (accelerate) {
-            const noLoadSpeed = tuning.forwardSpeed * gearing.speedScale * throttle;
+            const noLoadSpeed = forwardSpeed * gearing.speedScale * throttle;
             // Partial input lowers the zero-traction speed and caps available force.
             // At full input this is the original force curve.
+            maxSpeedMps = noLoadSpeed;
             force = tuning.motorForce * gearing.forceScale *
-                pc.math.clamp((noLoadSpeed - speed) * 1.9, 0, throttle);
+                (traction ? throttle : pc.math.clamp((noLoadSpeed - speed) * 1.9, 0, throttle));
             escState = 'forward';
         } else if (reverse) {
+            maxSpeedMps = tuning.reverseSpeed * gearing.speedScale;
             force = throttle * (tuning.reverseForce * gearing.forceScale) *
-                pc.math.clamp((tuning.reverseSpeed * gearing.speedScale + speed) * 2.4, 0, 1);
+                (traction ? 1 : pc.math.clamp((maxSpeedMps + speed) * 2.4, 0, 1));
             escState = 'reverse';
         }
         control = { throttle, steering: steeringInput, requestedSteeringRad: target, brake: handbrake,
-            brakeImpulse: brake, engineForceN: force, escState };
-        writeDrive(force, brake);
+            driveRequestN: force, brakeRequestNs: brake, brakeImpulse: brake, engineForceN: force, escState };
+        writeDrive(force, brake, maxSpeedMps);
     }
 
     function syncWheels(dt = 0) {
@@ -365,6 +391,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
             const info = vehicle.getWheelInfo(index);
             const raycast = info.get_m_raycastInfo();
             const inContact = dt > 0 && raycast.get_m_isInContact();
+            const patch = inContact ? treadContact?.getWheelPatch(index) : null;
             if (inContact) {
                 const point = raycast.get_m_contactPointWS();
                 const normal = raycast.get_m_contactNormalWS();
@@ -379,9 +406,12 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
                     name: wheelNames[index], inContact,
                     suspensionLength,
                     suspensionLimit: tuning.suspensionRest - tuning.suspensionTravelCm / 100,
-                    suspensionForce: info.get_m_wheelsSuspensionForce(),
+                    ...readSpring(info, inContact),
                     contactPoint: inContact ? { x: contactPoint.x, y: contactPoint.y, z: contactPoint.z } : null,
                     contactNormal: inContact ? { x: contactNormal.x, y: contactNormal.y, z: contactNormal.z } : null,
+                    supportPoint: patch ? { x: patch.point.x, y: patch.point.y, z: patch.point.z } : null,
+                    supportNormal: patch ? { x: patch.normal.x, y: patch.normal.y, z: patch.normal.z } : null,
+                    ...treadContact?.getKinematics(index),
                     physicalPosition: { x: hardPoint.x() + down.x() * suspensionLength,
                         y: hardPoint.y() + down.y() * suspensionLength, z: hardPoint.z() + down.z() * suspensionLength }
                 };
@@ -399,7 +429,8 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
             const q = transform.getRotation();
             wheel.setPosition(p.x(), p.y(), p.z());
             wheel.setRotation(q.x(), q.y(), q.z(), q.w());
-            contactShadows.update(index, wheel, inContact ? contactPoint : null, contactNormal);
+            contactShadows.update(index, wheel, patch?.point ?? (inContact ? contactPoint : null),
+                patch?.normal ?? contactNormal, patch?.entity?.tags.has('tread-rock'));
             if (samples) samples.push({ ...sample,
                 position: { x: p.x(), y: p.y(), z: p.z() },
                 quaternion: { x: q.x(), y: q.y(), z: q.z(), w: q.w() }
@@ -414,6 +445,8 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
             const up = rotation.transformVector(pc.Vec3.UP);
             const ahead = rotation.transformVector(localForward);
             telemetry = {
+                // Contact is from the last solved step. Control has already been latched for the next one.
+                phase: 'frame-after-command', commandTick: controlStep, physicsApplyTick: controlStep + 1,
                 body: {
                     position: { x, y, z },
                     rotation: { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w },
@@ -458,6 +491,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
         const velocity = chassis.rigidbody.linearVelocity;
         return {
             model,
+            ...(rally && { rally }),
             reverseMode,
             setup,
             massKg: chassis.rigidbody.mass,
@@ -491,6 +525,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
         else treadContact.destroy();
         runningGear?.destroy();
         garageArt?.destroy();
+        rallyArt?.destroy();
         tireArt?.destroy();
         contactShadows.destroy();
         ammo.destroy(vehicle);
@@ -503,16 +538,27 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
     app.on('update', syncWheels);
     syncWheels();
     const ready = installArt(app, chassis, wheelEntities, model).then(({ bodyArt, installedWheels }) => {
-        if (!legacy) {
+        const chassisDetail = bodyArt.findByName('ChassisDetail');
+        if (rally) {
+            // The four stock wheels have already moved to the live suspension.
+            if (chassisDetail) chassis.addChild(chassisDetail);
+            bodyArt.destroy();
+            rallyArt = createRallyShell(pc, app, chassis);
+        } else if (!legacy) {
             garageArt = createVehicleGarageArt(pc, app, chassis, bodyArt);
             tireArt = createTireArt(pc, app, wheelEntities, installedWheels,
                 { radius: carSpec.wheelRadius, halfWidth: tuning.tireHalfWidth });
             updateGarageArt();
         }
-        if (!bodyArt.findByName('ChassisDetail')) return;
+        if (!chassisDetail) return;
         runningGear = createRunningGear(pc, app, chassis, wheelEntities, mounts);
+        runningGear.setKit(setup.suspension);
         runningGear.update(steering);
     });
     return { entity: chassis, ready, reset, getState, setReplayInput, recenterInput, setSetup, setGarageInspection, setBatteryBayOpen, projectDeckShadows, lowestTreadY,
+        setWearSampler: listener => treadContact?.setWearSampler(listener),
+        setAudioSink: sink => treadContact?.setAudioSink(sink),
+        getTraction: () => traction ? treadContact.tractionState() : { active: false },
+        getAppliedControl: () => control,
         getTelemetry: () => telemetry, destroy };
 }

@@ -19,12 +19,16 @@
 
 ## B 车外观修订
 
-在选型 B 的 CC0 GLB 上编辑。新增几何由本项目生成，没有引入外部模型或贴图。`selection/candidate-b/vehicle.glb` 为改装底模。上一轮外观可从 `RC_Park_Playtest_B_Ground.zip` 提取，模型 SHA-256 为 `d54c1802fdaa5cc0ae0c49c91c7586f18fe83a24a76420c344fe44b18aeac0f8`。当前 `assets/vehicles/quaternius-pickup-b.glb` SHA-256 为 `a51edd7d1f4a8b49030fb6b32deb2ccfafa2bf37d3f6c7eb1b83dc92e5b669fd`。
+在选型 B 的 CC0 GLB 上编辑。新增几何由本项目生成，没有引入外部模型或贴图。`selection/candidate-b/vehicle.glb` 为改装底模。上一轮外观可从 `RC_Park_Playtest_B_Ground.zip` 提取，模型 SHA-256 为 `d54c1802fdaa5cc0ae0c49c91c7586f18fe83a24a76420c344fe44b18aeac0f8`。R012 版 SHA-256 为 `a51edd7d1f4a8b49030fb6b32deb2ccfafa2bf37d3f6c7eb1b83dc92e5b669fd`。
 
 - 车头采用分层格栅、独立灯罩、护杠和拖车耳。重新塑出轮拱，使轮眉包住轮胎肩部，增加侧裙、后视镜及后斗护边。浅顶、橙色车头和青绿开放后斗沿用参考图配色。
 - `ChassisDetail` 节点新增底盘托盘、两根纵梁、横梁、前护板、轮腔内衬和传动壳体。节点只包含渲染网格。可见控制臂和减振件由运行时跟随轮悬架姿态。
-- 每轮 956 个原始轮胎三角形、轮胎坐标和四个轮节点的安装中心逐点保留。轮面重做暖炭色胎块、五辐轮圈和紧固件，均位于原轮胎范围内。最大宽度 39 mm，名义半径 58 mm。
+- 保留每轮 956 个原始轮胎三角形的拓扑和四个轮节点的安装中心。轮面重做暖炭色胎块、五辐轮圈和紧固件。最大宽度 39 mm，名义半径 58 mm。
 - 对比脚本只在浏览器检查场景切换 GLB 或机位。近景按同一物理姿态拍摄，车辆水平占比约 520 px。远景用工程内置 B 机位，固定同一车位并分别转向车头及车尾。远端方向可读性属于画面观察，玩家辨认实验 `NOT RUN`。
+
+### R3 原厂胎肩
+
+R3 版 `assets/vehicles/quaternius-pickup-b.glb` SHA-256 为 `39fcbe589b667e98908bad1e2fa1e2d1a8de9bf81171be1a4f0a754706493c4e`。原胎块最外圈仅宽约 18.97 mm，横滚时与 39 mm 名义圆柱的支撑点偏离。将原胎块及外侧胎肩沿轮轴拓宽，外圈宽 31 mm，重算受影响面的法线。保留轮毂、径向坐标、纹理、轮心、轮距、碰撞半径和选装胎。尺寸是游戏内的几何配合，未做实车标定。
 
 从工程根目录用 Python、NumPy 和 Pillow 重建。
 

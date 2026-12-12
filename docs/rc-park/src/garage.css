@@ -53,8 +53,6 @@
 }
 .garage-tire-note { color: var(--ink-muted); margin: 9px 0 13px; padding-left: 8px; border-left: 2px solid var(--ochre); font: 11px/1.48 var(--ui-font); }
 .garage-actions, .garage-navigation, .garage-view-tools div { display: flex; flex-wrap: wrap; gap: 6px; }
-#garage-press { background-color: #e5e1bf; border-color: #6d7357; color: #344737; }
-#garage-press:hover:not(:disabled) { background-color: #d7d6ac; }
 #garage-action-note { color: var(--ink-muted); margin: 8px 0 0; min-height: 1.4em; font: 11px/1.45 var(--ui-font); }
 .garage-navigation { padding: 12px var(--page-pad); justify-content: space-between; align-items: center; background: url('../assets/ui/workshop-paper.webp') #e8d5ae; border-top: 1px solid #8c7750; }
 .garage-navigation button { flex: 1 0 auto; }

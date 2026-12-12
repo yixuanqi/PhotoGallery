@@ -1,0 +1,26 @@
+#tire-use {
+  margin: -3px 0 9px;
+  color: var(--ink-muted);
+  font: 11px/1.45 var(--ui-font);
+}
+#tire-use summary {
+  padding: 3px 0;
+  color: var(--leaf);
+  font-weight: 700;
+  cursor: pointer;
+}
+#tire-use table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#tire-use :is(td, th) { text-align: right; padding: 2px 0; overflow-wrap: anywhere; }
+#tire-use th:first-child { text-align: left; }
+#tire-use thead { color: var(--ink-muted); border-bottom: 1px dashed var(--ink-line); }
+#tire-use tbody tr:nth-child(even) { background: #8960240c; }
+#tire-use p { margin: 5px 0; }
+#tire-use .tire-surfaces { color: var(--leaf); }
+@media (max-width: 780px) {
+  #tire-use { font-size: 10px; }
+}

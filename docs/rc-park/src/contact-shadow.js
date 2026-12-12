@@ -48,7 +48,7 @@ export function createContactShadows(pc, app, wheelCount, { radius, halfWidth })
     const rotation = new pc.Quat();
     const normalClearance = 0.0007;
 
-    function update(index, wheel, point, normal) {
+    function update(index, wheel, point, normal, finitePatch = false) {
         const patch = patches[index];
         if (!point || normal.y < 0.55) {
             patch.enabled = false;
@@ -65,7 +65,12 @@ export function createContactShadows(pc, app, wheelCount, { radius, halfWidth })
         patch.enabled = strength > 0;
         if (!patch.enabled) return;
 
-        onSurface.copy(center).addScaled(normal, normalClearance - height);
+        // A rock edge can support one shoulder while the axle ray still sees
+        // soil. Keep the contact patch on the mesh, not above the lower soil.
+        if (finitePatch) onSurface.copy(point).addScaled(normal, normalClearance);
+        else onSurface.copy(center).addScaled(normal, normalClearance - height);
+        const size = finitePatch ? 0.52 : 1;
+        patch.setLocalScale(halfWidth * 5.2 * size, 1, radius * 2.5 * size);
         axle.addScaled(normal, -tilt).normalize();
         forward.cross(axle, normal);
         basis.set([

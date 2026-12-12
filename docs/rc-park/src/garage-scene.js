@@ -3,14 +3,10 @@ import { createGarageFloor } from './garage-floor.js';
 const views = {
   car: { target: [0, 0.13, 0.02], yaw: 0.65, pitch: 0.29, distance: 1.16 },
   tires: { target: [0.11, 0.089, 0.132], yaw: 1.14, pitch: 0.19, distance: 0.47 },
-  suspension: { target: [0.102, 0.084, 0.13], yaw: 0.63, pitch: 0.16, distance: 0.46 },
   battery: { target: [0, 0.155, -0.135], yaw: 2.49, pitch: 0.66, distance: 0.59 },
 };
-const pressDuration = 0.36;
-const recoveryDuration = 1.08;
-const pressForceNewtons = 18;
 
-export function createGarageScene(pc, app, parent, canvas, workbench, vehicle, requestRender) {
+export function createGarageScene(pc, app, parent, canvas, workbench, vehicle, requestRender, outdoorProps) {
   const root = new pc.Entity('Workshop');
   root.enabled = false;
   parent.addChild(root);
@@ -86,9 +82,8 @@ export function createGarageScene(pc, app, parent, canvas, workbench, vehicle, r
   const focusTarget = new pc.Vec3();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let drag = null;
-  let remainingPress = 0;
-  let remainingRecovery = 0;
   let bayOpen = false;
+  let propsSuspended = false;
   const aim = new pc.Vec3();
   const shotPosition = new pc.Vec3();
   const shotRotation = new pc.Quat();
@@ -205,6 +200,13 @@ export function createGarageScene(pc, app, parent, canvas, workbench, vehicle, r
       setFocus('car');
     },
     setLift(baseHeight, visible, enclosure, finish, span) {
+      // The outdoor canopy and foliage can physically overlap the raised deck.
+      // Remove their renderers AND colliders when the workshop starts enclosing
+      // the lift. Keep the shared terrain and the workshop's level slab intact.
+      if (enclosure > 0 && outdoorProps?.enabled && !propsSuspended) {
+        outdoorProps.enabled = false;
+        propsSuspended = true;
+      }
       const offset = baseHeight - root.getPosition().y;
       deck.enabled = visible;
       deck.setLocalPosition(0, offset, 0);
@@ -218,13 +220,18 @@ export function createGarageScene(pc, app, parent, canvas, workbench, vehicle, r
       slab.enabled = next;
       if (next) slab.rigidbody.teleport(slab.getPosition(), slab.getRotation());
       drag = null;
-      remainingPress = remainingRecovery = 0;
       if (next) return;
       focusMove = null;
       bayOpen = false;
       vehicle.setBatteryBayOpen(false);
     },
-    close() { root.enabled = false; },
+    close() {
+      root.enabled = false;
+      if (propsSuspended) {
+        outdoorProps.enabled = true;
+        propsSuspended = false;
+      }
+    },
     inspectionShot,
     applyShot,
     getShot() {
@@ -245,24 +252,11 @@ export function createGarageScene(pc, app, parent, canvas, workbench, vehicle, r
       vehicle.setBatteryBayOpen?.(next);
       if (next && inspect) setFocus('battery');
     },
-    press() {
-      if (remainingPress > 0 || remainingRecovery > 0) return;
-      remainingPress = pressDuration;
-      remainingRecovery = recoveryDuration;
-    },
-    beforeTick(dt) {
-      if (remainingPress > 1e-8) {
-        vehicle.entity.rigidbody.applyForce(0, -pressForceNewtons, 0);
-        remainingPress = Math.max(0, remainingPress - dt);
-      } else if (remainingRecovery > 1e-8) remainingRecovery = Math.max(0, remainingRecovery - dt);
-    },
     getState() {
       return { active, bayOpen, focus, yaw, pitch, distance,
         focusTransition: focusMove && { progress: focusMove.elapsed / focusMove.duration },
         floor: floor.getState(),
-        referenceHeightM: vehicle.entity.getPosition().y - root.getPosition().y,
-        phase: remainingPress > 1e-8 ? 'pressing' : remainingRecovery > 1e-8 ? 'recovering' : 'idle',
-        pressForceNewtons: remainingPress > 1e-8 ? pressForceNewtons : 0 };
+        referenceHeightM: vehicle.entity.getPosition().y - root.getPosition().y };
     }
   };
 }
