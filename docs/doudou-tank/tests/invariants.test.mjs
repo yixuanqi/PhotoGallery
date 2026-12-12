@@ -30,6 +30,15 @@ test('reverse and early exits cannot split, overlap or strand the queue', () => 
       if (g.won) continue;
       drive(g, 0.5);
       if (g.won) continue;
+      // An off-axis stop on grass no longer aims itself at a bridge. Make
+      // space for a pivot and steer back to the near lane before parking.
+      const p = g.player;
+      if (level < 3 && (p.z < -2 || Math.abs(p.yaw) > 0.14)) {
+        drive(g, 1.4, -1);
+        drive(g, 0.5);
+        for (let i = 0; i < 600 && p.z < -2; i++) step(g, 0, 1);
+        drive(g, 0.5);
+      }
       if (level === 1) {
         park(g, 0);
       } else if (level === 2) {
@@ -39,6 +48,12 @@ test('reverse and early exits cannot split, overlap or strand the queue', () => 
         }
         if (!g.won) park(g, 4.65);
       } else {
+        // Reach the pond's ramp entrance before requesting the far lane.
+        if (p.x < -10.4) {
+          if (p.z < -4.05) drive(g, 2, 0, 1);
+          drive(g, 2, 1);
+          drive(g, 0.5);
+        }
         drive(g, 2, 0, -1);
         drive(g, 5, 1);
         whistle(g);

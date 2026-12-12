@@ -1,4 +1,4 @@
-import { bubbleCrossing, riverCue, canBoard } from './crossings.js';
+import { bubbleCrossing, riverCue, canEnter, canPush, laneEdge } from './crossings.js';
 
 // Each obstacle has a safe turnout in front of it. Crossing the far edge
 // commits a checkpoint, so calling the flock back never closes a gate on it.
@@ -35,11 +35,42 @@ function touchesBox(cx, cz, halfX, halfZ, x, z, yaw) {
 }
 
 export function obstructed(g, x, z, yaw = g.player.yaw) {
-  const { dock, edge } = g.level;
+  const { dock, bank, edge } = g.level;
+  const hits = (cx, cz, hx, hz) => touchesBox(cx, cz, hx, hz, x, z, yaw);
+  if (x > -20 && x < 0) {
+    // A corner can leave the bank before the nose does in a sharp turn.
+    // The pond ramp has solid ground under the overhanging corners. Its
+    // crest is a pivot stop, not a drop into open water.
+    if (!bank?.ramp && !canEnter(g, z, yaw)) {
+      if (hits(0, 0, edge - 1e-8, 20)) return true;
+      if (bank?.apron && hits(-edge - bank.apron / 2, g.level.base, bank.apron / 2 - 1e-8, 2.34))
+        return true;
+    }
+    if (bank?.sign && hits(...bank.sign, 1.02, 0.19)) return true;
+    if (bank?.mill) {
+      // Round stone base of the pond windmill, against both track edges.
+      const dx = bank.mill[0] - x, dz = bank.mill[1] - z;
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      const along = Math.max(0, Math.abs(dx * c - dz * s) - 2.52);
+      const across = Math.max(0, Math.abs(dx * s + dz * c) - 1.4);
+      if (along * along + across * across < 2.85 ** 2) return true;
+    }
+    if (bank?.fence) {
+      const [left, center, count] = bank.fence;
+      if (hits(left + 0.73 * count, center, 0.73 * count + 0.12, 0.125)) return true;
+    }
+    if (bank?.pines) {
+      for (const [cx, cz, size] of bank.pines)
+        if (hits(cx, cz, size * 0.16, size * 0.16)) return true;
+    }
+    if (g.level.puzzle === 'forest' && g.puzzle.press < 1 &&
+        !canPush(g, x, z, yaw) && hits(g.puzzle.box, g.level.base, 1.1, 1.08)) return true;
+    if (bank?.gauge) {
+      const [gx, gz] = bank.gauge;
+      if (hits(gx - 0.49, gz + 0.1, 0.87, 0.29) || hits(gx + 0.84, gz, 0.41, 0.42)) return true;
+    }
+  }
   if (dock && x > -edge - 6 && x < 0) {
-    // An angled corner can overhang the water before the nose gets there.
-    // Only a waiting vehicle raft can extend the grass past the shoreline.
-    if (!canBoard(g, z, yaw) && touchesBox(0, 0, edge - 1e-8, 20, x, z, yaw)) return true;
     if (touchesBox(dock.sign[0], dock.sign[1] + 0.19, 0.85, 0.35, x, z, yaw)) return true;
     if (touchesBox(...dock.post, 0.25, 0.25, x, z, yaw)) return true;
     for (const [cx, cz, size] of dock.trees)
@@ -204,6 +235,13 @@ export function updateTrail(g, dt) {
 // Short, diegetic cues appear only after stopping at a closed passage.
 export function cue(g, touch) {
   if (g.onBridge && g.puzzle) return riverCue(g, touch);
+  if (g.level.bank && g.progress >= g.level.gates.length && !g.docked) {
+    const { level: l, player: p } = g;
+    if (p.z < laneEdge(l) && p.x < -l.edge)
+      return l.puzzle === 'forest' ? '往画面下方开，对准木箱 ↓' :
+        l.bank.ramp ? '往画面下方开，找木坡 ↓' : '往画面下方开，对准桥头 ↓';
+    if (l.bank.ramp && p.x >= l.start && p.z > l.bank.near) return '往画面上方开，找到白箭头 ↑';
+  }
   if (g.level.id < 3 && !g.onBridge && g.ducks[0].x - g.player.x > 15) {
     const across = g.ducks.filter((d) => d.stage >= 4).length;
     const middle = g.ducks.filter((d) => d.stage > 0 && d.stage < 4).length;

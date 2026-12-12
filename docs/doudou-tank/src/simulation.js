@@ -97,7 +97,7 @@ export function step(g, x = 0, z = 0, relative = false) {
     return;
   }
   g.time += dt;
-  const previous = g.tilt;
+  const previous = g.tilt, previousX = g.player.x;
   updateTrail(g, dt);
   drive(g, x, z, relative);
   if (g.docked && !g.crossing) {
@@ -119,7 +119,7 @@ export function step(g, x = 0, z = 0, relative = false) {
     }
   }
   if (Math.abs(previous) < 0.92 && Math.abs(g.tilt) >= 0.92) g.sound('wood');
-  if (g.puzzle) crossRiver(g);
+  if (g.puzzle) crossRiver(g, previousX);
   else follow(g);
   if (g.won) {
     Object.assign(g.player, { speed: 0, travel: 0, turnRate: 0, vx: 0, vz: 0, lean: 0 });

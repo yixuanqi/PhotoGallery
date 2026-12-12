@@ -1,0 +1,275 @@
+[
+  {
+    "fps": 30,
+    "chapters": [
+      {
+        "level": 1,
+        "approachTime": 27.658333333332404,
+        "winTime": 35.24999999999855,
+        "time": 36.92499999999855,
+        "progress": 5,
+        "ducks": [
+          7.199999999999999,
+          6.06,
+          4.92
+        ],
+        "unlocked": 2,
+        "checkpoint": 0
+      },
+      {
+        "level": 2,
+        "approachTime": 35.69999999999862,
+        "winTime": 46.73333333333123,
+        "time": 48.41666666666456,
+        "progress": 7,
+        "ducks": [
+          9.75,
+          8.61,
+          7.470000000000001
+        ],
+        "unlocked": 3,
+        "checkpoint": 1
+      },
+      {
+        "level": 3,
+        "approachTime": 45.224999999998076,
+        "winTime": 57.50833333333053,
+        "time": 60.79166666666386,
+        "progress": 8,
+        "ducks": [
+          5.779999999999999,
+          4.64,
+          3.4999999999999996
+        ],
+        "unlocked": 4,
+        "checkpoint": 1
+      },
+      {
+        "level": 4,
+        "approachTime": 23.29999999999932,
+        "winTime": 33.02499999999868,
+        "time": 34.699999999998674,
+        "progress": 4,
+        "ducks": [
+          7.75,
+          6.61,
+          5.470000000000001
+        ],
+        "unlocked": 5,
+        "checkpoint": 1
+      },
+      {
+        "level": 5,
+        "approachTime": 25.19999999999921,
+        "winTime": 32.54166666666537,
+        "time": 34.1999999999987,
+        "progress": 4,
+        "ducks": [
+          8.55,
+          7.410000000000001,
+          6.270000000000001
+        ],
+        "unlocked": 6,
+        "checkpoint": 1
+      },
+      {
+        "level": 6,
+        "approachTime": 30.933333333332218,
+        "winTime": 51.57499999999762,
+        "time": 53.25833333333095,
+        "progress": 5,
+        "ducks": [
+          10.95,
+          9.809999999999999,
+          8.67
+        ],
+        "unlocked": 6,
+        "checkpoint": 2
+      }
+    ],
+    "frames": 8053,
+    "errors": []
+  },
+  {
+    "fps": 60,
+    "chapters": [
+      {
+        "level": 1,
+        "approachTime": 27.53333333333241,
+        "winTime": 35.149999999998556,
+        "time": 36.80833333333189,
+        "progress": 5,
+        "ducks": [
+          7.199999999999999,
+          6.06,
+          4.92
+        ],
+        "unlocked": 2,
+        "checkpoint": 0
+      },
+      {
+        "level": 2,
+        "approachTime": 35.47499999999863,
+        "winTime": 46.508333333331244,
+        "time": 48.166666666664575,
+        "progress": 7,
+        "ducks": [
+          9.75,
+          8.61,
+          7.470000000000001
+        ],
+        "unlocked": 3,
+        "checkpoint": 1
+      },
+      {
+        "level": 3,
+        "approachTime": 45.06666666666475,
+        "winTime": 57.33333333333054,
+        "time": 60.59166666666387,
+        "progress": 8,
+        "ducks": [
+          5.779999999999999,
+          4.64,
+          3.4999999999999996
+        ],
+        "unlocked": 4,
+        "checkpoint": 1
+      },
+      {
+        "level": 4,
+        "approachTime": 23.208333333332657,
+        "winTime": 32.99999999999868,
+        "time": 34.66666666666534,
+        "progress": 4,
+        "ducks": [
+          7.75,
+          6.61,
+          5.470000000000001
+        ],
+        "unlocked": 5,
+        "checkpoint": 1
+      },
+      {
+        "level": 5,
+        "approachTime": 25.191666666665878,
+        "winTime": 32.53333333333204,
+        "time": 34.1999999999987,
+        "progress": 4,
+        "ducks": [
+          8.55,
+          7.410000000000001,
+          6.270000000000001
+        ],
+        "unlocked": 6,
+        "checkpoint": 1
+      },
+      {
+        "level": 6,
+        "approachTime": 32.65833333333212,
+        "winTime": 53.916666666664156,
+        "time": 55.59166666666415,
+        "progress": 5,
+        "ducks": [
+          10.95,
+          9.809999999999999,
+          8.67
+        ],
+        "unlocked": 6,
+        "checkpoint": 2
+      }
+    ],
+    "frames": 16209,
+    "errors": []
+  },
+  {
+    "fps": 120,
+    "chapters": [
+      {
+        "level": 1,
+        "approachTime": 27.64999999999907,
+        "winTime": 35.25833333333188,
+        "time": 36.92499999999855,
+        "progress": 5,
+        "ducks": [
+          7.199999999999999,
+          6.06,
+          4.92
+        ],
+        "unlocked": 2,
+        "checkpoint": 0
+      },
+      {
+        "level": 2,
+        "approachTime": 35.808333333331944,
+        "winTime": 46.84999999999789,
+        "time": 48.50833333333122,
+        "progress": 7,
+        "ducks": [
+          9.75,
+          8.61,
+          7.470000000000001
+        ],
+        "unlocked": 3,
+        "checkpoint": 1
+      },
+      {
+        "level": 3,
+        "approachTime": 44.7499999999981,
+        "winTime": 56.97499999999723,
+        "time": 60.233333333330556,
+        "progress": 8,
+        "ducks": [
+          5.779999999999999,
+          4.64,
+          3.4999999999999996
+        ],
+        "unlocked": 4,
+        "checkpoint": 1
+      },
+      {
+        "level": 4,
+        "approachTime": 23.166666666665993,
+        "winTime": 32.958333333332014,
+        "time": 34.62499999999868,
+        "progress": 4,
+        "ducks": [
+          7.75,
+          6.61,
+          5.470000000000001
+        ],
+        "unlocked": 5,
+        "checkpoint": 1
+      },
+      {
+        "level": 5,
+        "approachTime": 25.099999999999216,
+        "winTime": 32.42499999999871,
+        "time": 34.091666666665375,
+        "progress": 4,
+        "ducks": [
+          8.55,
+          7.410000000000001,
+          6.270000000000001
+        ],
+        "unlocked": 6,
+        "checkpoint": 1
+      },
+      {
+        "level": 6,
+        "approachTime": 30.79166666666556,
+        "winTime": 51.374999999997634,
+        "time": 53.033333333330965,
+        "progress": 5,
+        "ducks": [
+          10.95,
+          9.809999999999999,
+          8.67
+        ],
+        "unlocked": 6,
+        "checkpoint": 2
+      }
+    ],
+    "frames": 32105,
+    "errors": []
+  }
+]

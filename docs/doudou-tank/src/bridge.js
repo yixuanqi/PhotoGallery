@@ -29,7 +29,7 @@ export function bridge(scene, l) {
   const feet = [];
   for (const s of [-1, 1]) {
     const wing = planks(scene, (s * (e + r)) / 2, h, z, e - r, 2.16, 8);
-    const apron = planks(scene, s * (e + 1.75), 0, b, 3.5, 4.68, 6);
+    const apron = planks(scene, s * (e + l.bank.apron / 2), 0, b, l.bank.apron, 4.68, 6);
     wing.name = 'duck-wing';
     apron.name = 'apron';
     feet.push({ wing, apron, s });
@@ -64,7 +64,7 @@ export function bridge(scene, l) {
       wing.rotation.z = Math.atan(((tip - h) * s) / (e - r));
       wing.scale.x = 1 / Math.cos(wing.rotation.z);
       apron.position.y = tip / 2;
-      apron.rotation.z = -s * Math.atan(tip / 3.5);
+      apron.rotation.z = -s * Math.atan(tip / l.bank.apron);
       apron.scale.x = 1 / Math.cos(apron.rotation.z);
     }
   };

@@ -1,0 +1,2519 @@
+{
+  "browser": "158.0.8127.107",
+  "shots": [
+    {
+      "ticks": 424,
+      "pivot": -2.024999999999998,
+      "face": 0,
+      "player": {
+        "x": 4.288194444444496,
+        "y": 0.04871935662422901,
+        "z": -1.75,
+        "vx": 0,
+        "vz": 0,
+        "yaw": 0,
+        "pitch": -0.026841791510286338,
+        "roll": 0,
+        "distance": 15.088194444444573,
+        "travel": 0,
+        "turnRate": 0,
+        "straightening": null,
+        "sweep": 0,
+        "speed": 0,
+        "lean": -4.1364891615981155e-7
+      },
+      "tilt": 0.5368750056049074
+    },
+    {
+      "ticks": 460,
+      "pivot": -2.024999999999998,
+      "face": 0,
+      "player": {
+        "x": 5.608194444444507,
+        "y": 6.080639067549156e-7,
+        "z": -1.75,
+        "vx": 0,
+        "vz": 0,
+        "yaw": 0,
+        "pitch": -4.136489161598183e-7,
+        "roll": 0,
+        "distance": 16.408194444444543,
+        "travel": 0,
+        "turnRate": 0,
+        "straightening": null,
+        "sweep": 0,
+        "speed": 0,
+        "lean": -4.136489161598183e-7
+      },
+      "tilt": 0.048753932542575984
+    }
+  ],
+  "split": [
+    {
+      "level": 1,
+      "keys": [
+        [
+          "w",
+          300
+        ],
+        [
+          "",
+          288
+        ],
+        [
+          "s",
+          540
+        ],
+        [
+          "",
+          480
+        ]
+      ],
+      "returnTicks": 280,
+      "views": [
+        {
+          "width": 1366,
+          "height": 768,
+          "subjects": [
+            [
+              293.22061740827235,
+              378.1584790044451
+            ],
+            [
+              1229.4884510467384,
+              474.3077342328753
+            ],
+            [
+              177.40380115002841,
+              472.4243709546738
+            ],
+            [
+              136.23470791951942,
+              472.323473032437
+            ]
+          ]
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "subjects": [
+            [
+              78.65658046033887,
+              419.7195278621872
+            ],
+            [
+              347.89153849690604,
+              448.9423111585321
+            ],
+            [
+              53.331409503425924,
+              448.39698682884824
+            ],
+            [
+              41.78158891560189,
+              448.37869214557617
+            ]
+          ]
+        },
+        {
+          "width": 844,
+          "height": 390,
+          "subjects": [
+            [
+              182.19987334520167,
+              191.40617174359602
+            ],
+            [
+              764.7087850370061,
+              251.63026214092127
+            ],
+            [
+              105.10174020674458,
+              250.4013282325293
+            ],
+            [
+              79.27233166131705,
+              250.38442076717322
+            ]
+          ]
+        }
+      ],
+      "retreat": [
+        {
+          "x": 7.199999999999999,
+          "y": 0,
+          "z": 2.314744310770137,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 5
+        },
+        {
+          "x": -21.859999999999925,
+          "y": 0,
+          "z": 2.2298926419387777,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 0,
+          "lookFlowers": 0
+        },
+        {
+          "x": -22.999999999999925,
+          "y": 0,
+          "z": 2.2253370973332443,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 0
+        }
+      ],
+      "reentry": [
+        {
+          "x": 7.199999999999999,
+          "y": 0,
+          "z": 2.2123282234156068,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 5
+        },
+        {
+          "x": -5.699999999999999,
+          "y": 0,
+          "z": 2.304780434682904,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 0,
+          "lookFlowers": 0
+        },
+        {
+          "x": -6.84,
+          "y": 0,
+          "z": 2.2704013041193996,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 0
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "keys": [
+        [
+          "w",
+          192
+        ],
+        [
+          "s",
+          360
+        ],
+        [
+          "",
+          360
+        ]
+      ],
+      "returnTicks": 200,
+      "views": [
+        {
+          "width": 1366,
+          "height": 768,
+          "subjects": [
+            [
+              339.80568306315547,
+              389.01296644414305
+            ],
+            [
+              1177.6726448461966,
+              436.6890067321034
+            ],
+            [
+              1118.8588162466665,
+              434.58615391742467
+            ],
+            [
+              131.9172545216595,
+              503.86751529386805
+            ]
+          ]
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "subjects": [
+            [
+              96.08366835107277,
+              422.5195529071951
+            ],
+            [
+              338.4819825554576,
+              439.4590234385558
+            ],
+            [
+              322.2869639899933,
+              438.80692237585953
+            ],
+            [
+              47.10869836801604,
+              458.19159876042505
+            ]
+          ]
+        },
+        {
+          "width": 844,
+          "height": 390,
+          "subjects": [
+            [
+              211.06582305557532,
+              198.08106942250407
+            ],
+            [
+              733.3672517659816,
+              228.14656930255305
+            ],
+            [
+              696.1785219674001,
+              226.8198841241066
+            ],
+            [
+              74.4254548432122,
+              270.6168747529922
+            ]
+          ]
+        }
+      ],
+      "retreat": [
+        {
+          "x": 1.14,
+          "y": 1.05,
+          "z": 1.9389118951082804,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 2
+        },
+        {
+          "x": 0,
+          "y": 1.05,
+          "z": 1.82024799471667,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 2
+        },
+        {
+          "x": -19.54805555555561,
+          "y": 0,
+          "z": 2.049300284618103,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 0
+        }
+      ],
+      "reentry": [
+        {
+          "x": 1.14,
+          "y": 1.05,
+          "z": 1.8209611268562365,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 2
+        },
+        {
+          "x": 0,
+          "y": 1.05,
+          "z": 1.9441338904658032,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 2
+        },
+        {
+          "x": -9.44,
+          "y": 0,
+          "z": 1.942306515340039,
+          "yaw": 0,
+          "speed": 0,
+          "waiting": true,
+          "cheer": 0,
+          "call": 0,
+          "stage": 0
+        }
+      ]
+    }
+  ],
+  "screens": [
+    [
+      1366,
+      768
+    ],
+    [
+      1920,
+      1080
+    ],
+    [
+      390,
+      844
+    ],
+    [
+      844,
+      390
+    ]
+  ],
+  "limits": {
+    "lane": 0.01,
+    "forbidden": 0.002,
+    "hover": 0.04,
+    "blockedHubs": 0
+  },
+  "seamSamples": 8,
+  "runs": [
+    {
+      "id": "exit-424",
+      "level": 1,
+      "keys": [
+        [
+          "D",
+          90
+        ],
+        [
+          "",
+          60
+        ],
+        [
+          "A",
+          90
+        ],
+        [
+          "",
+          60
+        ],
+        [
+          "W",
+          424
+        ],
+        [
+          "",
+          180
+        ]
+      ],
+      "ticks": 904,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006529,
+        "track-shoe/pressure-pad": 0.005169
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 585,
+        "x": -1.299722,
+        "z": -1.75,
+        "y": 0.007021,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.989339,
+        "pair": "track-cleat/pressure-pad",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 633,
+        "x": 0.460278,
+        "z": -1.75,
+        "y": 0.012142,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "exit-460",
+      "level": 1,
+      "keys": [
+        [
+          "D",
+          90
+        ],
+        [
+          "",
+          60
+        ],
+        [
+          "A",
+          90
+        ],
+        [
+          "",
+          60
+        ],
+        [
+          "W",
+          460
+        ],
+        [
+          "",
+          180
+        ]
+      ],
+      "ticks": 940,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006529,
+        "track-shoe/pressure-pad": 0.005169
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 585,
+        "x": -1.299722,
+        "z": -1.75,
+        "y": 0.007021,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.989339,
+        "pair": "track-cleat/pressure-pad",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 633,
+        "x": 0.460278,
+        "z": -1.75,
+        "y": 0.012142,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "rebound",
+      "level": 1,
+      "keys": [
+        [
+          "d",
+          447
+        ],
+        [
+          "",
+          90
+        ],
+        [
+          "a",
+          60
+        ],
+        [
+          "s",
+          60
+        ],
+        [
+          "d",
+          91
+        ],
+        [
+          "",
+          130
+        ]
+      ],
+      "ticks": 878,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006529,
+        "track-shoe/pressure-pad": 0.005169
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 285,
+        "x": -1.299722,
+        "z": -1.75,
+        "y": 0.007021,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.989339,
+        "pair": "track-cleat/pressure-pad",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 333,
+        "x": 0.460278,
+        "z": -1.75,
+        "y": 0.012142,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "reverse",
+      "level": 1,
+      "keys": [
+        [
+          "d",
+          520
+        ],
+        [
+          "a",
+          204
+        ],
+        [
+          "s",
+          56
+        ],
+        [
+          "d",
+          162
+        ],
+        [
+          "",
+          160
+        ]
+      ],
+      "ticks": 1102,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006529,
+        "track-shoe/pressure-pad": 0.005169
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 285,
+        "x": -1.299722,
+        "z": -1.75,
+        "y": 0.007021,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.989339,
+        "pair": "track-cleat/pressure-pad",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 333,
+        "x": 0.460278,
+        "z": -1.75,
+        "y": 0.012142,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "diagonal",
+      "level": 1,
+      "keys": [
+        [
+          "d",
+          388
+        ],
+        [
+          "ds",
+          54
+        ],
+        [
+          "",
+          140
+        ],
+        [
+          "aw",
+          76
+        ],
+        [
+          "ds",
+          108
+        ],
+        [
+          "",
+          180
+        ]
+      ],
+      "ticks": 946,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006529,
+        "track-shoe/pressure-pad": 0.005169
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 76,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 285,
+        "x": -1.299722,
+        "z": -1.75,
+        "y": 0.007021,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 0.989339,
+        "pair": "track-cleat/pressure-pad",
+        "part": 63,
+        "plank": 4
+      },
+      "highest": {
+        "tick": 333,
+        "x": 0.460278,
+        "z": -1.75,
+        "y": 0.012142,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "far-edge",
+      "level": 1,
+      "keys": [
+        [
+          "A",
+          70
+        ],
+        [
+          "",
+          60
+        ],
+        [
+          "W",
+          26
+        ],
+        [
+          "",
+          60
+        ],
+        [
+          "D",
+          70
+        ],
+        [
+          "",
+          60
+        ],
+        [
+          "W",
+          146
+        ],
+        [
+          "dw",
+          680
+        ],
+        [
+          "a",
+          570
+        ]
+      ],
+      "ticks": 1742,
+      "depth": 0.006421,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/pressure-pad": 0.006421,
+        "track-shoe/pressure-pad": 0.00609,
+        "track-cleat/pressure-lip": 0.002335,
+        "track-shoe/pressure-lip": 0.0015
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 153,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 1440,
+        "x": 0.623056,
+        "z": -2.108403,
+        "y": 0.012144,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1,
+        "pair": "track-cleat/pressure-pad",
+        "part": 51,
+        "plank": 1
+      },
+      "highest": {
+        "tick": 655,
+        "x": -0.419722,
+        "z": -2.108403,
+        "y": 0.012139,
+        "yaw": 0,
+        "pitch": 0,
+        "tilt": 1
+      }
+    },
+    {
+      "id": "seesaw",
+      "level": 2,
+      "keys": [
+        [
+          "s",
+          75
+        ],
+        [
+          "d",
+          660
+        ],
+        [
+          "",
+          110
+        ],
+        [
+          "a",
+          550
+        ]
+      ],
+      "ticks": 1395,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/apron": 0.006205,
+        "track-shoe/apron": 0.005692,
+        "track-cleat/seesaw": 0.006529,
+        "track-shoe/seesaw": 0.006022
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 153,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 360,
+        "x": -1.499726,
+        "z": -1.549846,
+        "y": 0.875013,
+        "yaw": 0,
+        "pitch": 0.119674,
+        "tilt": 0.744396,
+        "pair": "track-cleat/seesaw",
+        "part": 63,
+        "plank": 3
+      },
+      "highest": {
+        "tick": 1200,
+        "x": -0.266944,
+        "z": -1.549846,
+        "y": 1.070961,
+        "yaw": 0,
+        "pitch": -0.032994,
+        "tilt": -0.204324
+      }
+    },
+    {
+      "id": "seesaw-turn",
+      "level": 2,
+      "keys": [
+        [
+          "dw",
+          264
+        ],
+        [
+          "ds",
+          196
+        ],
+        [
+          "dw",
+          320
+        ],
+        [
+          "as",
+          650
+        ]
+      ],
+      "ticks": 1430,
+      "depth": 0.006529,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/apron": 0.006422,
+        "track-shoe/apron": 0.005692,
+        "track-cleat/seesaw": 0.006529,
+        "track-shoe/seesaw": 0.006024
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 153,
+      "maxGap": 0.000176,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 285,
+        "x": -1.499722,
+        "z": -1.55,
+        "y": 0.875014,
+        "yaw": 0,
+        "pitch": 0.119674,
+        "tilt": 0.744395,
+        "pair": "track-cleat/seesaw",
+        "part": 63,
+        "plank": 3
+      },
+      "highest": {
+        "tick": 1135,
+        "x": -0.266944,
+        "z": -1.55,
+        "y": 1.070961,
+        "yaw": 0,
+        "pitch": -0.032994,
+        "tilt": -0.204324
+      }
+    },
+    {
+      "id": "ramp-turn",
+      "level": 3,
+      "keys": [
+        [
+          "d",
+          104
+        ],
+        [
+          "w",
+          190
+        ],
+        [
+          "d",
+          440
+        ],
+        [
+          "call",
+          1
+        ],
+        [
+          "s",
+          220
+        ],
+        [
+          "",
+          1150
+        ]
+      ],
+      "ticks": 2105,
+      "depth": 0.006682,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/ramp": 0.004857,
+        "track-shoe/ramp": 0.004449,
+        "track-cleat/lift": 0.006682,
+        "track-shoe/lift": 0.003568
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 1173,
+      "maxGap": 0,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 658,
+        "x": 0,
+        "z": -3.380151,
+        "y": -1.42,
+        "yaw": -0.000304,
+        "pitch": -0.005607,
+        "tilt": 0,
+        "pair": "track-cleat/lift",
+        "part": 62,
+        "plank": 4
+      }
+    },
+    {
+      "id": "ramp-lift",
+      "level": 3,
+      "keys": [
+        [
+          "w",
+          190
+        ],
+        [
+          "d",
+          440
+        ],
+        [
+          "call",
+          1
+        ],
+        [
+          "s",
+          220
+        ],
+        [
+          "",
+          1070
+        ]
+      ],
+      "ticks": 1921,
+      "depth": 0.006684,
+      "blocked": 0,
+      "failedTicks": 0,
+      "pairs": {
+        "track-cleat/ramp": 0.005046,
+        "track-shoe/ramp": 0.004264,
+        "track-cleat/lift": 0.006684,
+        "track-shoe/lift": 0.005626
+      },
+      "hiddenTicks": 0,
+      "supportedTicks": 1093,
+      "maxGap": 0,
+      "longestFailure": 0,
+      "deepest": {
+        "tick": 576,
+        "x": 0,
+        "z": -3.380152,
+        "y": -1.42,
+        "yaw": -0.000303,
+        "pitch": -0.005607,
+        "tilt": 0,
+        "pair": "track-cleat/lift",
+        "part": 62,
+        "plank": 4
+      }
+    },
+    {
+      "id": "retreat-1",
+      "level": 1,
+      "ticks": 3328,
+      "failedTicks": 0,
+      "duckSamples": 9984,
+      "boardSamples": 1395,
+      "splitTicks": 929,
+      "maxBodyGap": 2.5673907444456745e-16,
+      "maxFootGap": 0.010165268722998812
+    },
+    {
+      "id": "retreat-2",
+      "level": 2,
+      "ticks": 2552,
+      "failedTicks": 0,
+      "duckSamples": 7656,
+      "boardSamples": 428,
+      "splitTicks": 637,
+      "maxBodyGap": 0.012000000000000455,
+      "maxFootGap": 0.022215023406773726
+    },
+    {
+      "id": "hedge-pass-1",
+      "level": 1,
+      "ticks": 2512,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        null,
+        154525
+      ],
+      "pass": {
+        "start": -63.11847222222474,
+        "lane": -4.471527777777773,
+        "blocked": 0,
+        "past": -50.046944444446254,
+        "progress": 2,
+        "returned": -63.11847222222474,
+        "pivotX": -56.976944444446666,
+        "passed": true
+      }
+    },
+    {
+      "id": "detour-edge-4",
+      "level": 4,
+      "ticks": 2002,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        49593
+      ],
+      "pass": {
+        "index": 0,
+        "keys": [
+          [
+            "a",
+            70
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            214
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "d",
+            70
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            480
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "s",
+            480
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            258
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "a",
+            70
+          ]
+        ],
+        "start": -78,
+        "lane": -9.238194444444513,
+        "past": -60.858472222223796,
+        "returned": -77.99999999999991,
+        "skipped": true,
+        "blocked": 0,
+        "pivot": -68.99847222222313,
+        "turn": 0.6075000000000004,
+        "passed": true
+      }
+    },
+    {
+      "id": "detour-edge-6",
+      "level": 6,
+      "ticks": 5141,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        null,
+        146300,
+        75609
+      ],
+      "pass": {
+        "index": 2,
+        "keys": [
+          [
+            "space",
+            340
+          ],
+          [
+            "a",
+            70
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            218
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "d",
+            70
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            1400
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "s",
+            1400
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            1213
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "a",
+            70
+          ]
+        ],
+        "start": -102,
+        "lane": -9.384861111111181,
+        "past": -51.12513888889311,
+        "returned": -101.99999999999991,
+        "skipped": true,
+        "blocked": 0,
+        "pivot": -57.9818055555601,
+        "turn": 0.135,
+        "passed": true
+      }
+    },
+    {
+      "id": "all-detours-1",
+      "level": 1,
+      "ticks": 4497,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        101748,
+        275275
+      ],
+      "pass": {
+        "passed": true,
+        "passes": [
+          {
+            "index": 0,
+            "passed": true,
+            "lane": -8.55,
+            "outbound": -8.541527777777839,
+            "past": -69.97513888889056,
+            "pivotX": -75.01666666666787,
+            "turn": 0.2243055555555557,
+            "restored": true,
+            "inbound": -8.564861111111169,
+            "returned": -80.00152777777672,
+            "blocked": 0
+          },
+          {
+            "index": 1,
+            "passed": true,
+            "lane": -4.12,
+            "outbound": -4.136874999999997,
+            "past": -51.988472222222256,
+            "pivotX": -56.993333333333595,
+            "turn": 0.225,
+            "restored": true,
+            "inbound": -4.131805555555557,
+            "returned": -62.00152777777828,
+            "blocked": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "all-detours-2",
+      "level": 2,
+      "ticks": 6489,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        null,
+        353325,
+        101626,
+        219380
+      ],
+      "pass": {
+        "passed": true,
+        "passes": [
+          {
+            "index": 1,
+            "passed": true,
+            "lane": -4.12,
+            "outbound": -4.136874999999997,
+            "past": -80.00513888889088,
+            "pivotX": -85.01000000000154,
+            "turn": 0.225,
+            "restored": true,
+            "inbound": -4.131805555555557,
+            "returned": -90.00152777777672,
+            "blocked": 0
+          },
+          {
+            "index": 2,
+            "passed": true,
+            "lane": -8.55,
+            "outbound": -8.568194444444476,
+            "past": -64.00513888889088,
+            "pivotX": -69.01000000000154,
+            "turn": 0.2475,
+            "restored": true,
+            "inbound": -8.564861111111169,
+            "returned": -74.00152777777672,
+            "blocked": 0
+          },
+          {
+            "index": 3,
+            "passed": true,
+            "lane": -2.9299999999999997,
+            "outbound": -2.940555555555556,
+            "past": -48.99513888888804,
+            "pivotX": -53.99999999999938,
+            "turn": 0.4050000000000002,
+            "restored": true,
+            "inbound": -2.9331944444444464,
+            "returned": -59.00152777777828,
+            "blocked": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "all-detours-3",
+      "level": 3,
+      "ticks": 10967,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        null,
+        357000,
+        156984,
+        298340,
+        101687,
+        275275
+      ],
+      "pass": {
+        "passed": true,
+        "passes": [
+          {
+            "index": 1,
+            "passed": true,
+            "lane": -4.12,
+            "outbound": -4.136874999999997,
+            "past": -98.00513888889088,
+            "pivotX": -103.01000000000154,
+            "turn": 0.225,
+            "restored": true,
+            "inbound": -4.131805555555557,
+            "returned": -108.00152777777672,
+            "blocked": 0
+          },
+          {
+            "index": 2,
+            "passed": true,
+            "lane": -9.35,
+            "outbound": -9.338194444444484,
+            "past": -82.99513888889075,
+            "pivotX": -88.0000000000014,
+            "turn": 0.1125,
+            "restored": true,
+            "inbound": -9.334861111111177,
+            "returned": -93.00152777777672,
+            "blocked": 0
+          },
+          {
+            "index": 3,
+            "passed": true,
+            "lane": -2.9299999999999997,
+            "outbound": -2.940555555555556,
+            "past": -67.99513888889075,
+            "pivotX": -73.0000000000014,
+            "turn": 0.4050000000000002,
+            "restored": true,
+            "inbound": -2.9331944444444464,
+            "returned": -78.00152777777672,
+            "blocked": 0
+          },
+          {
+            "index": 4,
+            "passed": true,
+            "lane": -8.55,
+            "outbound": -8.558194444444505,
+            "past": -52.99513888888872,
+            "pivotX": -58.00000000000006,
+            "turn": 0.225,
+            "restored": true,
+            "inbound": -8.564861111111169,
+            "returned": -63.00152777777828,
+            "blocked": 0
+          },
+          {
+            "index": 5,
+            "passed": true,
+            "lane": -4.12,
+            "outbound": -4.136874999999997,
+            "past": -37.99513888888804,
+            "pivotX": -42.99999999999938,
+            "turn": 0.225,
+            "restored": true,
+            "inbound": -4.131805555555557,
+            "returned": -48.00152777777828,
+            "blocked": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "all-detours-4",
+      "level": 4,
+      "ticks": 4442,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        101748,
+        275100
+      ],
+      "pass": {
+        "passed": true,
+        "passes": [
+          {
+            "index": 0,
+            "passed": true,
+            "lane": -8.55,
+            "outbound": -8.541527777777839,
+            "past": -63.975138888890555,
+            "pivotX": -69.01666666666787,
+            "turn": 0.2243055555555557,
+            "restored": true,
+            "inbound": -8.564861111111169,
+            "returned": -74.00152777777672,
+            "blocked": 0
+          },
+          {
+            "index": 1,
+            "passed": true,
+            "lane": -4.12,
+            "outbound": -4.136874999999997,
+            "past": -48.005138888887984,
+            "pivotX": -53.00999999999932,
+            "turn": 0.225,
+            "restored": true,
+            "inbound": -4.131805555555557,
+            "returned": -58.00152777777828,
+            "blocked": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "all-detours-5",
+      "level": 5,
+      "ticks": 2156,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        null,
+        275450
+      ],
+      "pass": {
+        "passed": true,
+        "passes": [
+          {
+            "index": 1,
+            "passed": true,
+            "lane": -4.12,
+            "outbound": -4.136874999999997,
+            "past": -50.97847222222193,
+            "pivotX": -56.01999999999994,
+            "turn": 0.22402777777777794,
+            "restored": true,
+            "inbound": -4.131805555555557,
+            "returned": -61.00152777777828,
+            "blocked": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "all-detours-6",
+      "level": 6,
+      "ticks": 6945,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        null,
+        357350,
+        156984,
+        101687
+      ],
+      "pass": {
+        "passed": true,
+        "passes": [
+          {
+            "index": 1,
+            "passed": true,
+            "lane": -4.12,
+            "outbound": -4.136874999999997,
+            "past": -70.97847222222435,
+            "pivotX": -76.02000000000167,
+            "turn": 0.22402777777777794,
+            "restored": true,
+            "inbound": -4.131805555555557,
+            "returned": -81.00152777777672,
+            "blocked": 0
+          },
+          {
+            "index": 2,
+            "passed": true,
+            "lane": -9.35,
+            "outbound": -9.338194444444484,
+            "past": -52.988472222222455,
+            "pivotX": -57.993333333333794,
+            "turn": 0.1125,
+            "restored": true,
+            "inbound": -9.334861111111177,
+            "returned": -63.00152777777828,
+            "blocked": 0
+          },
+          {
+            "index": 3,
+            "passed": true,
+            "lane": -8.55,
+            "outbound": -8.564861111111169,
+            "past": -33.99847222222114,
+            "pivotX": -39.00333333333248,
+            "turn": 0.2465277777777778,
+            "restored": true,
+            "inbound": -8.564861111111169,
+            "returned": -44.00152777777828,
+            "blocked": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "dock-keys",
+      "level": 6,
+      "ticks": 1908,
+      "supportedTicks": 1190,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "maxGap": 0.027896508468926703,
+      "depth": 0,
+      "overhang": 0,
+      "pass": {
+        "keys": [
+          [
+            "d",
+            70
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            60
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "a",
+            70
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            488
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "a",
+            43
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            192
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "s",
+            192
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "d",
+            43
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            210
+          ],
+          [
+            "",
+            60
+          ]
+        ],
+        "from": {
+          "x": -17.01513888888938,
+          "z": -1.7084722222222213,
+          "yaw": 0.9674999999999998
+        },
+        "diagonal": {
+          "x": -13.281043442005627,
+          "z": -7.128162165680504,
+          "yaw": 0.9674999999999998
+        },
+        "returned": {
+          "x": -17.015138888889375,
+          "z": -1.7084722222222206,
+          "yaw": 0.9674999999999998
+        },
+        "dock": {
+          "x": -9.92,
+          "z": -1.7084722222222206,
+          "yaw": 0
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.5057399771478686e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "dock-stick",
+      "level": 6,
+      "ticks": 1908,
+      "supportedTicks": 1190,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "maxGap": 0.027896508468926703,
+      "depth": 0,
+      "overhang": 0,
+      "pass": {
+        "keys": [
+          [
+            "d",
+            70
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            60
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "a",
+            70
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            488
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "a",
+            43
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "stick",
+            192
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "s",
+            192
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "d",
+            43
+          ],
+          [
+            "",
+            60
+          ],
+          [
+            "w",
+            210
+          ],
+          [
+            "",
+            60
+          ]
+        ],
+        "from": {
+          "x": -17.01513888888938,
+          "z": -1.7084722222222213,
+          "yaw": 0.9674999999999998
+        },
+        "diagonal": {
+          "x": -13.281043442005627,
+          "z": -7.128162165680504,
+          "yaw": 0.9674999999999998
+        },
+        "returned": {
+          "x": -17.015138888889375,
+          "z": -1.7084722222222206,
+          "yaw": 0.9674999999999998
+        },
+        "dock": {
+          "x": -9.92,
+          "z": -1.7084722222222206,
+          "yaw": 0
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.5057399771478686e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-keys-1",
+      "level": 1,
+      "ticks": 607,
+      "supportedTicks": 607,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.0065634002495002924,
+      "maxGap": 0.02720066877568953,
+      "pass": {
+        "from": {
+          "x": -21.45,
+          "z": -3.45,
+          "yaw": 0.9674999999999998
+        },
+        "diagonal": {
+          "x": -17.71590455311604,
+          "z": -8.869689943458283,
+          "yaw": 0.9674999999999998
+        },
+        "returned": {
+          "x": -21.450000000000003,
+          "z": -3.450000000000001,
+          "yaw": 0.9674999999999998
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.8648277366750676e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-stick-1",
+      "level": 1,
+      "ticks": 532,
+      "supportedTicks": 532,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.006398626647062925,
+      "maxGap": 0.027275200588801736,
+      "pass": {
+        "from": {
+          "x": -21.45,
+          "z": -3.45,
+          "yaw": 0
+        },
+        "diagonal": {
+          "x": -17.703381518899313,
+          "z": -8.861021029650683,
+          "yaw": 0.9652516631899266
+        },
+        "returned": {
+          "x": -21.449652805959165,
+          "z": -3.449740281675197,
+          "yaw": 0.9652516631899266
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.908195823574488e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-keys-2",
+      "level": 2,
+      "ticks": 607,
+      "supportedTicks": 607,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.0065634002495002924,
+      "maxGap": 0.02720066877568953,
+      "pass": {
+        "from": {
+          "x": -20.45,
+          "z": -3.45,
+          "yaw": 0.9674999999999998
+        },
+        "diagonal": {
+          "x": -16.71590455311604,
+          "z": -8.869689943458283,
+          "yaw": 0.9674999999999998
+        },
+        "returned": {
+          "x": -20.450000000000003,
+          "z": -3.450000000000001,
+          "yaw": 0.9674999999999998
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.8648277366750676e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-stick-2",
+      "level": 2,
+      "ticks": 532,
+      "supportedTicks": 532,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.006398626647062925,
+      "maxGap": 0.027275200588801736,
+      "pass": {
+        "from": {
+          "x": -20.45,
+          "z": -3.45,
+          "yaw": 0
+        },
+        "diagonal": {
+          "x": -16.703381518899313,
+          "z": -8.861021029650683,
+          "yaw": 0.9652516631899266
+        },
+        "returned": {
+          "x": -20.449652805959165,
+          "z": -3.449740281675197,
+          "yaw": 0.9652516631899266
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.908195823574488e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-keys-3",
+      "level": 3,
+      "ticks": 607,
+      "supportedTicks": 607,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.0065634002495002924,
+      "maxGap": 0.02720066877568953,
+      "pass": {
+        "from": {
+          "x": -23.45,
+          "z": -3.45,
+          "yaw": 0.9674999999999998
+        },
+        "diagonal": {
+          "x": -19.71590455311604,
+          "z": -8.869689943458283,
+          "yaw": 0.9674999999999998
+        },
+        "returned": {
+          "x": -23.450000000000003,
+          "z": -3.450000000000001,
+          "yaw": 0.9674999999999998
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.8648277366750676e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-stick-3",
+      "level": 3,
+      "ticks": 532,
+      "supportedTicks": 532,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.006398626647062925,
+      "maxGap": 0.027275200588801736,
+      "pass": {
+        "from": {
+          "x": -23.45,
+          "z": -3.45,
+          "yaw": 0
+        },
+        "diagonal": {
+          "x": -19.703381518899313,
+          "z": -8.861021029650683,
+          "yaw": 0.9652516631899266
+        },
+        "returned": {
+          "x": -23.449652805959165,
+          "z": -3.449740281675197,
+          "yaw": 0.9652516631899266
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.908195823574488e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-keys-4",
+      "level": 4,
+      "ticks": 607,
+      "supportedTicks": 607,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.0065634002495002924,
+      "maxGap": 0.02720066877568953,
+      "pass": {
+        "from": {
+          "x": -31.45,
+          "z": -3.45,
+          "yaw": 0.9674999999999998
+        },
+        "diagonal": {
+          "x": -27.71590455311604,
+          "z": -8.869689943458283,
+          "yaw": 0.9674999999999998
+        },
+        "returned": {
+          "x": -31.450000000000003,
+          "z": -3.450000000000001,
+          "yaw": 0.9674999999999998
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.8648277366750676e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-stick-4",
+      "level": 4,
+      "ticks": 532,
+      "supportedTicks": 532,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.006398626647062925,
+      "maxGap": 0.027275200588801736,
+      "pass": {
+        "from": {
+          "x": -31.45,
+          "z": -3.45,
+          "yaw": 0
+        },
+        "diagonal": {
+          "x": -27.703381518899313,
+          "z": -8.861021029650683,
+          "yaw": 0.9652516631899266
+        },
+        "returned": {
+          "x": -31.449652805959165,
+          "z": -3.449740281675197,
+          "yaw": 0.9652516631899266
+        },
+        "maxTurn": 0,
+        "maxSlip": 1.908195823574488e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-keys-5",
+      "level": 5,
+      "ticks": 607,
+      "supportedTicks": 607,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.0065634002495002924,
+      "maxGap": 0.02720066877568953,
+      "pass": {
+        "from": {
+          "x": -32.45,
+          "z": -3.45,
+          "yaw": 0.9674999999999998
+        },
+        "diagonal": {
+          "x": -28.71590455311604,
+          "z": -8.869689943458283,
+          "yaw": 0.9674999999999998
+        },
+        "returned": {
+          "x": -32.45,
+          "z": -3.450000000000001,
+          "yaw": 0.9674999999999998
+        },
+        "maxTurn": 0,
+        "maxSlip": 2.9855675223733336e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-stick-5",
+      "level": 5,
+      "ticks": 532,
+      "supportedTicks": 532,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.006398626647062925,
+      "maxGap": 0.027275200588801736,
+      "pass": {
+        "from": {
+          "x": -32.45,
+          "z": -3.45,
+          "yaw": 0
+        },
+        "diagonal": {
+          "x": -28.703381518899317,
+          "z": -8.861021029650683,
+          "yaw": 0.9652516631899266
+        },
+        "returned": {
+          "x": -32.44965280595917,
+          "z": -3.449740281675197,
+          "yaw": 0.9652516631899266
+        },
+        "maxTurn": 0,
+        "maxSlip": 2.895253481405291e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-keys-6",
+      "level": 6,
+      "ticks": 607,
+      "supportedTicks": 607,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.0065634002495002924,
+      "maxGap": 0.02720066877568953,
+      "pass": {
+        "from": {
+          "x": -34.45,
+          "z": -3.45,
+          "yaw": 0.9674999999999998
+        },
+        "diagonal": {
+          "x": -30.71590455311604,
+          "z": -8.869689943458283,
+          "yaw": 0.9674999999999998
+        },
+        "returned": {
+          "x": -34.45,
+          "z": -3.450000000000001,
+          "yaw": 0.9674999999999998
+        },
+        "maxTurn": 0,
+        "maxSlip": 2.9855675223733336e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "approach-stick-6",
+      "level": 6,
+      "ticks": 532,
+      "supportedTicks": 532,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "depth": 0.006398626647062925,
+      "maxGap": 0.027275200588801736,
+      "pass": {
+        "from": {
+          "x": -34.45,
+          "z": -3.45,
+          "yaw": 0
+        },
+        "diagonal": {
+          "x": -30.703381518899313,
+          "z": -8.861021029650683,
+          "yaw": 0.9652516631899266
+        },
+        "returned": {
+          "x": -34.44965280595917,
+          "z": -3.449740281675197,
+          "yaw": 0.9652516631899266
+        },
+        "maxTurn": 0,
+        "maxSlip": 2.895253481405291e-15,
+        "clear": true,
+        "reversed": true,
+        "passed": true
+      }
+    },
+    {
+      "id": "trail-1",
+      "level": 1,
+      "ticks": 3221,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        7869,
+        99225,
+        7661,
+        21472
+      ]
+    },
+    {
+      "id": "detour-1",
+      "level": 1,
+      "ticks": 4915,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        72956,
+        210350,
+        38880,
+        21472
+      ]
+    },
+    {
+      "id": "trail-2",
+      "level": 2,
+      "ticks": 4176,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        49558,
+        55300,
+        7991,
+        80360,
+        21353,
+        7662
+      ]
+    },
+    {
+      "id": "detour-2",
+      "level": 2,
+      "ticks": 6401,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        49558,
+        190575,
+        73261,
+        167860,
+        21115,
+        7542
+      ]
+    },
+    {
+      "id": "trail-3",
+      "level": 3,
+      "ticks": 5272,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        20877,
+        99400,
+        35423,
+        44380,
+        7930,
+        100625,
+        50613
+      ]
+    },
+    {
+      "id": "detour-3",
+      "level": 3,
+      "ticks": 8991,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        20877,
+        209300,
+        111786,
+        168140,
+        73383,
+        210525,
+        85066
+      ]
+    },
+    {
+      "id": "trail-4",
+      "level": 4,
+      "ticks": 2706,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        7869,
+        99400,
+        21472
+      ],
+      "visitedSquirrel": false
+    },
+    {
+      "id": "detour-4",
+      "level": 4,
+      "ticks": 3882,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        72956,
+        210525,
+        21234
+      ],
+      "visitedSquirrel": true
+    },
+    {
+      "id": "trail-5",
+      "level": 5,
+      "ticks": 2938,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        7542,
+        99225,
+        21472
+      ]
+    },
+    {
+      "id": "detour-5",
+      "level": 5,
+      "ticks": 3325,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        7542,
+        208600,
+        21353
+      ]
+    },
+    {
+      "id": "trail-6",
+      "level": 6,
+      "ticks": 3623,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        20877,
+        99225,
+        35419,
+        7930
+      ]
+    },
+    {
+      "id": "detour-6",
+      "level": 6,
+      "ticks": 5533,
+      "depth": 0,
+      "failedTicks": 0,
+      "observed": [
+        20877,
+        208600,
+        111786,
+        73261
+      ]
+    },
+    {
+      "id": "river-4",
+      "level": 4,
+      "keys": [
+        [
+          "w",
+          170
+        ],
+        [
+          "s",
+          95
+        ],
+        [
+          "w",
+          333
+        ],
+        [
+          "space",
+          1
+        ],
+        [
+          "w",
+          793
+        ]
+      ],
+      "ticks": 1392,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "duckSamples": 4176,
+      "boardSamples": 688,
+      "duckOnDeck": [
+        229,
+        229,
+        230
+      ],
+      "supportedTicks": 92,
+      "movingTicks": 144,
+      "phases": {
+        "push": 598,
+        "sink": 86,
+        "lower": 144,
+        "cross": 564
+      },
+      "depth": 0.006216,
+      "blocked": 0,
+      "maxGap": 0.026565,
+      "maxFootGap": 0.010217,
+      "maxBodyGap": 0,
+      "maxStep": 0.030361,
+      "planks": 16,
+      "deepest": {
+        "tick": 1141,
+        "phase": "cross",
+        "x": -0.2297222222221622,
+        "y": 0.00232311184348579,
+        "z": -1.7,
+        "part": "track-cleat",
+        "index": 7,
+        "obstacle": "forest-left"
+      }
+    },
+    {
+      "id": "river-5",
+      "level": 5,
+      "keys": [
+        [
+          "w",
+          189
+        ],
+        [
+          "f",
+          1
+        ],
+        [
+          "",
+          102
+        ],
+        [
+          "f",
+          1
+        ],
+        [
+          "",
+          102
+        ],
+        [
+          "f",
+          1
+        ],
+        [
+          "",
+          177
+        ],
+        [
+          "space",
+          1
+        ],
+        [
+          "w",
+          519
+        ]
+      ],
+      "ticks": 1093,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "duckSamples": 3279,
+      "boardSamples": 817,
+      "duckOnDeck": [
+        272,
+        272,
+        273
+      ],
+      "supportedTicks": 135,
+      "movingTicks": 379,
+      "phases": {
+        "fill": 423,
+        "drain": 150,
+        "lock": 22,
+        "cross": 498
+      },
+      "depth": 0.006347,
+      "blocked": 0,
+      "maxGap": 0.027198,
+      "maxFootGap": 0.010216,
+      "maxBodyGap": 0,
+      "maxStep": 0.009,
+      "planks": 18,
+      "deepest": {
+        "tick": 754,
+        "phase": "cross",
+        "x": -2.676388888888861,
+        "y": 0.010435931681935722,
+        "z": -1.7,
+        "part": "track-cleat",
+        "index": 51,
+        "obstacle": "canal-bridge"
+      }
+    },
+    {
+      "id": "river-6",
+      "level": 6,
+      "keys": [
+        [
+          "w",
+          151
+        ],
+        [
+          "space",
+          1
+        ],
+        [
+          "",
+          205
+        ],
+        [
+          "f",
+          1
+        ],
+        [
+          "",
+          673
+        ],
+        [
+          "space",
+          1
+        ],
+        [
+          "",
+          183
+        ],
+        [
+          "f",
+          1
+        ],
+        [
+          "",
+          618
+        ],
+        [
+          "w",
+          648
+        ]
+      ],
+      "ticks": 2482,
+      "failedTicks": 0,
+      "longestFailure": 0,
+      "duckSamples": 7446,
+      "boardSamples": 1400,
+      "duckOnDeck": [
+        462,
+        476,
+        462
+      ],
+      "supportedTicks": 344,
+      "movingTicks": 1290,
+      "phases": {
+        "wait": 152,
+        "boarding": 388,
+        "ready": 2,
+        "out": 586,
+        "unloading": 297,
+        "back": 408,
+        "drive": 177,
+        "sailing": 294,
+        "landed": 178
+      },
+      "depth": 0.006268,
+      "blocked": 0,
+      "maxGap": 0.026565,
+      "maxFootGap": 0.010217,
+      "maxBodyGap": 0,
+      "maxStep": 0.043333,
+      "planks": 10,
+      "deepest": {
+        "tick": 1991,
+        "phase": "drive",
+        "x": -5.113055555555514,
+        "y": 0.002748096808812782,
+        "z": -1.7,
+        "part": "track-cleat",
+        "index": 7,
+        "obstacle": "reed-raft"
+      }
+    }
+  ],
+  "failures": [],
+  "errors": []
+}

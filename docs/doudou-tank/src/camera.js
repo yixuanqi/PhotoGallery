@@ -1,5 +1,5 @@
 import { clamp } from './physics.js';
-import { ferryLane } from './crossings.js';
+import { laneEdge } from './crossings.js';
 
 export function makeCamera() {
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 165);
@@ -26,8 +26,8 @@ export function makeCamera() {
     const lookAhead = river ? clamp(g.level.edge + 3.8 - p.x, 3.2, portrait ? 8 : 11.8) : 3.2;
     const right = p.x + Math.max((separation + 0.9) * (1 - distant), lookAhead);
     const span = right - left;
-    // Keep the free-driving camera while exploring above the ferry sign.
-    const upstream = g.level.dock ? clamp((ferryLane - p.z) / 4) : 0;
+    // Keep the free-driving view when exploring away from the bridge entrance.
+    const upstream = clamp((laneEdge(g.level) - p.z) / 4);
     const road = title ? 0 : Math.max(upstream, clamp((g.level.start - p.x) / 7));
     const split = g.ducks[0].stage ? road * (1 - distant) * clamp((separation - 6) / 7) : 0;
     const ditch = g.level.id === 3;

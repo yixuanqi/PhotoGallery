@@ -1,0 +1,254 @@
+[
+  {
+    "id": 1,
+    "width": 1509,
+    "a": {
+      "level": 1,
+      "x": -21.45,
+      "z": -3.45,
+      "yaw": 55.43,
+      "onBridge": false,
+      "progress": 4
+    },
+    "b": {
+      "level": 1,
+      "x": -15.72,
+      "z": -2.15,
+      "yaw": -10.18,
+      "onBridge": false,
+      "progress": 4
+    },
+    "errors": []
+  },
+  {
+    "id": 1,
+    "width": 390,
+    "a": {
+      "level": 1,
+      "x": -21.45,
+      "z": -3.45,
+      "yaw": 0,
+      "onBridge": false,
+      "progress": 4
+    },
+    "b": {
+      "level": 1,
+      "x": -17.13,
+      "z": -2.4,
+      "yaw": -11.36,
+      "onBridge": false,
+      "progress": 4
+    },
+    "errors": []
+  },
+  {
+    "id": 2,
+    "width": 1509,
+    "a": {
+      "level": 2,
+      "x": -20.45,
+      "z": -3.45,
+      "yaw": 55.43,
+      "onBridge": false,
+      "progress": 6
+    },
+    "b": {
+      "level": 2,
+      "x": -14.87,
+      "z": -1.88,
+      "yaw": -11.82,
+      "onBridge": false,
+      "progress": 6
+    },
+    "errors": []
+  },
+  {
+    "id": 2,
+    "width": 390,
+    "a": {
+      "level": 2,
+      "x": -20.45,
+      "z": -3.45,
+      "yaw": 0,
+      "onBridge": false,
+      "progress": 6
+    },
+    "b": {
+      "level": 2,
+      "x": -16.2,
+      "z": -2.16,
+      "yaw": -13.56,
+      "onBridge": false,
+      "progress": 6
+    },
+    "errors": []
+  },
+  {
+    "id": 3,
+    "width": 1509,
+    "a": {
+      "level": 3,
+      "x": -23.45,
+      "z": -3.45,
+      "yaw": 55.43,
+      "onBridge": false,
+      "progress": 7
+    },
+    "b": {
+      "level": 3,
+      "x": -17.8,
+      "z": -1.97,
+      "yaw": -12.44,
+      "onBridge": false,
+      "progress": 7
+    },
+    "errors": []
+  },
+  {
+    "id": 3,
+    "width": 390,
+    "a": {
+      "level": 3,
+      "x": -23.45,
+      "z": -3.45,
+      "yaw": 0,
+      "onBridge": false,
+      "progress": 7
+    },
+    "b": {
+      "level": 3,
+      "x": -19.17,
+      "z": -2.26,
+      "yaw": -13.45,
+      "onBridge": false,
+      "progress": 7
+    },
+    "errors": []
+  },
+  {
+    "id": 4,
+    "width": 1509,
+    "a": {
+      "level": 4,
+      "x": -31.45,
+      "z": -3.45,
+      "yaw": 55.43,
+      "onBridge": false,
+      "progress": 3
+    },
+    "b": {
+      "level": 4,
+      "x": -25.6,
+      "z": -2.34,
+      "yaw": -9.36,
+      "onBridge": false,
+      "progress": 3
+    },
+    "errors": []
+  },
+  {
+    "id": 4,
+    "width": 390,
+    "a": {
+      "level": 4,
+      "x": -31.45,
+      "z": -3.45,
+      "yaw": 0,
+      "onBridge": false,
+      "progress": 3
+    },
+    "b": {
+      "level": 4,
+      "x": -27.1,
+      "z": -2.57,
+      "yaw": -10.03,
+      "onBridge": false,
+      "progress": 3
+    },
+    "errors": []
+  },
+  {
+    "id": 5,
+    "width": 1509,
+    "a": {
+      "level": 5,
+      "x": -32.45,
+      "z": -3.45,
+      "yaw": 55.43,
+      "onBridge": false,
+      "progress": 3
+    },
+    "b": {
+      "level": 5,
+      "x": -26.45,
+      "z": -2.62,
+      "yaw": -7.41,
+      "onBridge": false,
+      "progress": 3
+    },
+    "errors": []
+  },
+  {
+    "id": 5,
+    "width": 390,
+    "a": {
+      "level": 5,
+      "x": -32.45,
+      "z": -3.45,
+      "yaw": 0,
+      "onBridge": false,
+      "progress": 3
+    },
+    "b": {
+      "level": 5,
+      "x": -28.05,
+      "z": -2.8,
+      "yaw": -7.66,
+      "onBridge": false,
+      "progress": 3
+    },
+    "errors": []
+  },
+  {
+    "id": 6,
+    "width": 1509,
+    "a": {
+      "level": 6,
+      "x": -34.45,
+      "z": -3.45,
+      "yaw": 55.43,
+      "onBridge": false,
+      "progress": 4
+    },
+    "b": {
+      "level": 6,
+      "x": -30.72,
+      "z": -8.87,
+      "yaw": 55.43,
+      "onBridge": false,
+      "progress": 4
+    },
+    "errors": []
+  },
+  {
+    "id": 6,
+    "width": 390,
+    "a": {
+      "level": 6,
+      "x": -34.45,
+      "z": -3.45,
+      "yaw": 0,
+      "onBridge": false,
+      "progress": 4
+    },
+    "b": {
+      "level": 6,
+      "x": -30.7,
+      "z": -8.86,
+      "yaw": 55.3,
+      "onBridge": false,
+      "progress": 4
+    },
+    "errors": []
+  }
+]

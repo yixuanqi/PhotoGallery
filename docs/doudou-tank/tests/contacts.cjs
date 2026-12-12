@@ -68,7 +68,14 @@ run(async ({ browser, url, evidence }) => {
   for (const ticks of [424, 460]) {
     await page.keyboard.press('r');
     await hold('d', 90);
-    // The tracks now accelerate as soon as the forward key is pressed.
+    await advance(60);
+    const pivot = (await read()).player;
+    assert.ok(pivot.yaw < -1.9 && pivot.speed === 0);
+    // The checkpoint is on the lawn. Steer back before pressing W.
+    await hold('a', 90);
+    await advance(60);
+    const face = (await read()).player;
+    assert.ok(Math.abs(face.yaw) < 1e-6 && face.x === pivot.x && face.z === pivot.z);
     await hold('w', ticks);
     await advance(180);
     const { level, mode, player, tilt } = await page.evaluate(() => readGame());
@@ -76,7 +83,7 @@ run(async ({ browser, url, evidence }) => {
     assert.equal(level.id, 1);
     assert.ok(Math.abs(player.x - (ticks === 424 ? 4.29 : 5.61)) < 0.07);
     assert.ok(player.speed === 0 && tilt < 0.6);
-    shots.push({ ticks, player, tilt });
+    shots.push({ ticks, pivot: pivot.yaw, face: face.yaw, player, tilt });
     await page.screenshot({ path: evidence + '/exit-' + ticks + '.jpg', quality: 94 });
   }
   console.log(
@@ -174,6 +181,11 @@ async function measure(page, browser, evidence, errors, shots, split) {
     assert.ok(route?.ticks > 0 && route.duckSamples === route.ticks * 3, id + ' coverage');
   }
   for (let level = 1; level <= 6; level++) {
+    for (const name of ['approach-keys-', 'approach-stick-']) {
+      const route = report.runs.find((r) => r.id === name + level);
+      assert.ok(route?.ticks > 0 && route.supportedTicks === route.ticks, name + level);
+    }
+    assert.ok(report.runs.some((r) => r.id === 'all-detours-' + level && r.ticks > 0));
     for (const name of ['trail-', 'detour-']) {
       const route = report.runs.find((r) => r.id === name + level);
       assert.ok(route?.observed.length && route.observed.every((n) => n > 0), name + level);

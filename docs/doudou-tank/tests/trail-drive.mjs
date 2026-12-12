@@ -54,6 +54,12 @@ export function approachBridge(id, inspect = () => {}, scenic = false) {
       }
     until(() => state.open === 1);
   }
+  // Clear the last gate before turning back toward the bridge lane.
+  if (id < 6) {
+    until(() => g.player.x >= g.level.gates.at(-1).x + 5.3, 1);
+    until(() => !g.player.speed);
+    lane(false);
+  }
   until(() => g.progress > g.level.gates.length, 1);
   until(() => !g.player.speed);
   return g;

@@ -92,8 +92,8 @@ function sluice(scene) {
   };
 }
 
-function regulator(scene) {
-  const root = group(scene, -6.4, 0, -4.72);
+function regulator(scene, [x, z]) {
+  const root = group(scene, x, 0, z);
   add(root, 'post', M.woodWarm, -0.41, 1.32, 0, 0.142, 2.64, 0.142);
   add(root, 'box', M.boards, 0.12, 1.39, 0, 1.53, 0.28, 0.25);
   add(root, 'box', M.brown, 0.84, 2.02, 0, 0.81, 4.04, 0.34);
@@ -144,7 +144,7 @@ export function waterworks(scene, l) {
   const flow = river(scene, l.edge);
   const rotor = wheel(scene);
   const spill = sluice(scene);
-  const indicate = regulator(scene);
+  const indicate = regulator(scene, l.bank.gauge);
   const deck = planks(scene, 0, 0, -0.38, l.edge * 2, 7.4, 18);
   deck.name = 'canal-bridge';
   for (const side of [-1, 1]) {

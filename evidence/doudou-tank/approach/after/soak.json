@@ -1,0 +1,74 @@
+{
+  "browser": "158.0.8127.107",
+  "viewport": [
+    1366,
+    768
+  ],
+  "wallSeconds": 124.72,
+  "metrics": [
+    {
+      "sinceReset": 1.03,
+      "elapsed": 0.006,
+      "frame": 1767,
+      "calls": 198,
+      "geometries": 120,
+      "textures": 14,
+      "heap": 17732225
+    },
+    {
+      "sinceReset": 2.61,
+      "elapsed": 20.273,
+      "frame": 2895,
+      "calls": 199,
+      "geometries": 120,
+      "textures": 14,
+      "heap": 18484926
+    },
+    {
+      "sinceReset": 2.62,
+      "elapsed": 40.577,
+      "frame": 4062,
+      "calls": 199,
+      "geometries": 120,
+      "textures": 14,
+      "heap": 12319186
+    },
+    {
+      "sinceReset": 2.62,
+      "elapsed": 61.041,
+      "frame": 5055,
+      "calls": 199,
+      "geometries": 120,
+      "textures": 14,
+      "heap": 19808126
+    },
+    {
+      "sinceReset": 2.75,
+      "elapsed": 82.946,
+      "frame": 5637,
+      "calls": 199,
+      "geometries": 120,
+      "textures": 14,
+      "heap": 21076730
+    },
+    {
+      "sinceReset": 2.66,
+      "elapsed": 103.712,
+      "frame": 6532,
+      "calls": 199,
+      "geometries": 120,
+      "textures": 14,
+      "heap": 11584773
+    },
+    {
+      "sinceReset": 2.66,
+      "elapsed": 124.719,
+      "frame": 7317,
+      "calls": 199,
+      "geometries": 120,
+      "textures": 14,
+      "heap": 15641498
+    }
+  ],
+  "errors": []
+}

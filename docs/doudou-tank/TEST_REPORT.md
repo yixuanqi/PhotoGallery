@@ -1,5 +1,27 @@
 # 本地验收记录
 
+## 2026-12-12 · 六关桥前自由驾驶
+
+在 Chrome 158 的临时存档中，从各关最后一道障碍后的安全点起步。键盘按 A 43 步，松开 60 步，再按 W 192 步。模拟触控从正向开始，朝右上拖动摇杆（36, −52）像素，保持 220 步。两者都在松开 60 步后取样，每步 1/120 秒。[旧版 839cb37](../../evidence/doudou-tank/approach/839cb37/drive.json) 的 18 次重放只有第六关的 3 次通过。[本轮 18 次](../../evidence/doudou-tank/approach/after/drive.json)全部通过。第四关键盘出发角度 +55.43°，旧版终点 −9.36°，本轮终点 +55.43°。横竖屏摇杆达到 +55.30°。
+
+| 相同输入下的停车位置 | 旧版 | 本轮 |
+| --- | --- | --- |
+| 第一关 · 横屏摇杆 844×390 | [回正](../../evidence/doudou-tank/approach/839cb37/1-diagonal-844.jpg) | [斜行](../../evidence/doudou-tank/approach/after/1-diagonal-844.jpg) |
+| 第四关 · 键盘 1509×724 | [回正](../../evidence/doudou-tank/approach/839cb37/4-diagonal-1509.jpg) | [斜行](../../evidence/doudou-tank/approach/after/4-diagonal-1509.jpg) |
+| 第五关 · 竖屏摇杆 390×844 | [回正](../../evidence/doudou-tank/approach/839cb37/5-diagonal-390.jpg) | [斜行](../../evidence/doudou-tank/approach/after/5-diagonal-390.jpg) |
+
+**模型与画面**　同样的 50 条路线在[旧版](../../evidence/doudou-tank/approach/839cb37/models.json)有 10 条斜行路线失败。[本轮](../../evidence/doudou-tank/approach/after/contacts.json)共 134,994 步，失败步数、最长连续失败和被挡轮毂数均为 0。最大穿入 0.006684 出现在托盘托举的第 576 步，最大离地 0.027897 出现在渡口键盘路线。12 条桥前斜行及倒车路线共 6,834 步，按目标方向行驶期间未测到强制偏转。六关 16 处绕路共 35,496 步，覆盖贴边、掉头、倒车和读档折返。复核第一关出口[第 424 步](../../evidence/doudou-tank/approach/after/exit-424.jpg)和[第 460 步](../../evidence/doudou-tank/approach/after/exit-460.jpg)，能看清板端回弹、车轮和鸭群。
+
+**操控与机关**　[78 项逻辑检查](../../evidence/doudou-tank/approach/after/unit.txt)覆盖果园接板旁的草地支撑、莲塘坡口掉头、木箱侧面和折桥落下前的限位、水闸外吹泡泡，以及第四至六关贴近草地边界时转向脱困。[直行](../../evidence/doudou-tank/approach/after/steering.json)未测到横滑。[折返](../../evidence/doudou-tank/approach/after/explore.json)中，刷新后绕开的草捆仍在原地，倒车、掉头后能返回并清除草捆，再次刷新仍可直行。
+
+**完整流程**　设置 `DOUDOU_WORKERS=2` 运行 `npm run check`。键盘使用 [1366×768](../../evidence/doudou-tank/approach/after/run-1366.json) 和 [1920×1080](../../evidence/doudou-tank/approach/after/run-1920.json)，模拟触控使用 [390×844](../../evidence/doudou-tank/approach/after/run-390.json) 和 [844×390](../../evidence/doudou-tank/approach/after/run-844.json)。四组均从新档走完六关，成功分批摆渡，最后三只小鸭全部上岸。浏览器错误列表为空。
+
+**候选版补测**　另行执行 `npm run candidate` 中余下三项。
+
+- `node tests/platform.cjs` 通过[转屏、声音、存档损坏、禁用存储和 WebGL 不可用检查](../../evidence/doudou-tank/approach/after/platform.json)。
+- `npm run cadence` 用 [30、60、120 Hz 时间戳](../../evidence/doudou-tank/approach/after/cadence.json)分别走完六关，各关小鸭落点、安全点进度和解锁结果相同。这组数据用于比较游戏逻辑，不代表真机帧率。
+- `npm run soak` 在 1366×768 下[连续运行 24 轮](../../evidence/doudou-tank/approach/after/soak.json)，耗时 124.72 秒。七次采样均为 120 份几何体和 14 张纹理，未记录浏览器错误。仍需[首次玩家与真机试玩](PLAYTEST.md)验证提示和长时间运行表现。
+
 ## 2026-12-12 · 第六关渡口前斜行
 
 从 `4c3e804` 的第六关最后一捆草后出发，在鸭牌左侧把车头转向右上方。1509×724 窗口下只按 W 前进 1.6 秒，再松开 0.5 秒。[原版](../../evidence/doudou-tank/dock/before/drive.json)将车头从 55.4° 拉回 0°，Z 停在 −1.70。[修复后](../../evidence/doudou-tank/dock/after/drive.json)从（−17.02, −1.71）开到（−13.28, −7.13），朝向保持 55.4°。两种触控布局都能按摇杆方向开到树旁。
@@ -175,5 +197,5 @@
 1. 原实验室作为原样归档，保留旧版故障和 CDN 依赖。正式游戏使用本地资源、独立求解和精简交互。
 2. 浏览器模拟触屏不能替代 iOS Safari、Android 真机、低端 GPU、长时间热负载或系统静音模式测试。尚未做这些验证。
 3. 横移、车身姿态和托举使用关卡专用近似，石壁会辅助对正，车背承载期间自动驻车。镜头优先保留全队，竖屏两岸分离时角色看起来会更小。
-4. 本地存储不可用时进度只在本页保留。没有设备间同步。GitHub Pages 构建和公网新版本均未验证。
+4. 本地存储不可用时进度只在本页保留。没有设备间同步。
 5. 还没有真人无提示试玩数据。谜题能否自然看懂、难度是否合适、鸭子是否让人想等、最后一幕是否感人，都保留为待验证假设。

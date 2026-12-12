@@ -1,15 +1,15 @@
 import { approach, dt } from './physics.js';
 import { walk, followMeadow } from './flock.js';
-import { plate, contact, mooring, home } from './crossings.js';
+import { plate, contact, mooring, home, canPush } from './crossings.js';
 
-function forest(g, q) {
+function forest(g, q, previousX) {
   const p = g.player;
   if (q.friend < 0 && Math.abs(p.x - g.level.gates[0].x) <= 3 && p.z < -9.5) {
     q.friend = 0;
     g.sound('safe', 1);
   }
   if (q.friend >= 0) q.friend += dt;
-  if (g.onBridge && q.box < plate) {
+  if (p.x > previousX && g.onBridge && q.box < plate && canPush(g, p.x, p.z, p.yaw)) {
     q.box = Math.min(plate, Math.max(q.box, p.x + contact));
     if (q.box >= plate - 1e-8) {
       q.box = plate;
@@ -98,7 +98,7 @@ function ferry(g, q) {
   }
 }
 
-export function crossRiver(g) {
+export function crossRiver(g, previousX) {
   const { level: l, player: p, puzzle: q } = g;
   const clear = p.x >= l.edge + 2.52;
   for (const [i, d] of g.ducks.entries()) {
@@ -110,7 +110,7 @@ export function crossRiver(g) {
   if (l.puzzle === 'ferry') ferry(g, q);
   else {
     const wasOpen = g.checkpoint;
-    if (l.puzzle === 'forest') forest(g, q);
+    if (l.puzzle === 'forest') forest(g, q, previousX);
     else canal(g, q);
     if (!wasOpen && g.checkpoint) g.sound('open');
     for (const [i, d] of g.ducks.entries()) {

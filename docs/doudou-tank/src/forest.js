@@ -1,5 +1,6 @@
 import { add, group, mat as M, batch, color } from './kit.js';
 import { planks } from './bridge.js';
+import { plate as plateX } from './crossings.js';
 
 const russet = color(0xd86f32);
 const bark = color(0x995332);
@@ -157,14 +158,13 @@ export function forest(scene, l) {
     return pivot;
   });
   const box = crate(root);
-  const plate = pressurePlate(root, -7.1, l.base);
+  const plate = pressurePlate(root, plateX, l.base);
   const greet = treeHollow(root, l.edge + 3.45, -8.55);
   for (const [x, z, s] of [
     [5.63, -11, 1.67],
     [9.3, -11.83, 2.15],
     [11.46, -9.2, 1.36],
-    [-7.18, -10.7, 1.62],
-    [-10.68, -11.6, 1.9],
+    ...l.bank.pines,
     [-13.66, -16.62, 1.47],
   ])
     pine(root, x, z, s);

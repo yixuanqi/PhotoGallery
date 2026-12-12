@@ -5,7 +5,7 @@ import { flowers } from './meadow.js';
 
 export function creek(scene, l) {
   const world = group(scene);
-  const slope = planks(scene, -5.1, -l.height / 2, -3.47, 5.1, 5.27, 11);
+  const slope = planks(scene, l.bank.ramp + 5.1 / 2, -l.height / 2, -3.47, 5.1, 5.27, 11);
   slope.name = 'ramp';
   slope.rotation.z = -Math.atan(l.height / 5.1);
   slope.scale.x = 1 / Math.cos(slope.rotation.z);

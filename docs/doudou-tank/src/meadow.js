@@ -126,7 +126,8 @@ export function meadow(scene, l) {
   }
   batch(clouds);
   clouds.traverse((o) => (o.castShadow = false));
-  const blades = !l.puzzle && windmill(scene, ditch ? -10 : e + 3.3, 1.12, -9.3);
+  const mill = l.bank?.mill ?? [e + 3.3, -9.3];
+  const blades = !l.puzzle && windmill(scene, mill[0], 1.12, mill[1]);
   const water = group(scene);
   const channel = l.puzzle === 'canal' || l.puzzle === 'ferry';
   // A portrait camera pulls back to include ducks waiting across the river.
@@ -192,7 +193,7 @@ export function meadow(scene, l) {
       const z = (x < -12 ? -17.8 : x < -11 ? -11 : ditch ? -7.3 : -5.7) - rnd() * 7.6;
       if (side > 0 && x < e + 6) continue;
       const size = 0.7 + rnd() * 1.3;
-      if (l.dock && side < 0 && x > -12) continue;
+      if ((l.dock || l.bank) && side < 0 && x > -12) continue;
       tree(
         world,
         x,
@@ -233,14 +234,31 @@ export function meadow(scene, l) {
         0.12 + rnd() * 0.14
       );
     }
-    if (!channel) fence(
-      world,
-      side < 0 ? -12.05 : e + 0.78,
-      side < 0 ? -7.5 : ditch ? -7.2 : -4.86,
-      side < 0 ? (ditch ? 5 : 3) : 6
-    );
+    if (side < 0 && l.bank?.fence) fence(world, ...l.bank.fence);
+    else if (!channel && side > 0) fence(world, e + 0.78, ditch ? -7.2 : -4.86, 6);
   }
-  if (!l.puzzle) sign(world, ditch ? -8.1 : -e - 1.5, ditch ? -6.27 : -4.55);
+  if (l.bank?.sign) sign(world, ...l.bank.sign);
+  // The last paw gate often leaves the player in the far lane. A pair
+  // of painted bends suggests the turn without changing the steering.
+  const last = l.gates.at(-1);
+  if (last.kind === 'call') {
+    const start = last.x + 6;
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12;
+      const x = start + u * 7.5;
+      const z = -5.6 + (l.base + 5.6) * (u * u * (3 - 2 * u));
+      if (i === 4 || i === 10) {
+        const angle = Math.atan((l.base + 5.6) * 6 * u * (1 - u) / 7.5);
+        for (const side of [-1, 1]) {
+          const a = angle + side * 0.77;
+          add(world, 'box', M.bright, x - 0.35 * Math.cos(a), 0.012,
+            z - 0.35 * Math.sin(a), 0.84, 0.022, 0.18, 0, 0, -a);
+        }
+      } else {
+        add(world, 'bud', M.sand, x, 0.006, z, 0.13, 0.013, 0.11);
+      }
+    }
+  }
   // A wind-tossed string of little cloth triangles.
   if (l.id === 2) {
     for (let j = 0; j < 2; j++) {

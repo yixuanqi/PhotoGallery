@@ -1,5 +1,6 @@
 import { steer } from './steering.js';
 import { slope } from './ditch.js';
+import { besideApron } from './crossings.js';
 
 export const dt = 1 / 120;
 export const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(n, b));
@@ -22,7 +23,6 @@ export function vehicle(level, x) {
     turnRate: 0,
     straightening: null,
     sweep: 0,
-    guiding: false,
     speed: 0,
     lean: 0,
   };
@@ -43,7 +43,7 @@ function load(g) {
 
 export function deck(g, x, duck = false) {
   const { level: l, tilt } = g;
-  if (l.puzzle) return 0;
+  if (l.puzzle || (!duck && besideApron(l, g.player.z))) return 0;
   if (l.id === 3) return duck || (g.player.x <= -8.45 && g.player.z > -2.72) ? 0 : slope(x);
   if (Math.abs(x) > l.edge && duck) return 0;
   if (l.id === 1) {
@@ -53,7 +53,7 @@ export function deck(g, x, duck = false) {
   const span = duck ? l.island : 0;
   const arm = Math.sign(x) * clamp((Math.abs(x) - span) / (l.edge - span));
   // Short articulated aprons connect the vehicle lane to each bank.
-  const apron = 1 - clamp((Math.abs(x) - l.edge) / 3.5);
+  const apron = 1 - clamp((Math.abs(x) - l.edge) / l.bank.apron);
   return l.height * (1 + arm * tilt) * apron;
 }
 

@@ -1,8 +1,11 @@
 const gate = (kind, x, ...targets) => ({ kind, x, targets });
+// Left bank landmarks are shared by the scene and the driving footprint.
+const fence = (panels = 3) => [-12.05, -7.5, panels];
 export const levels = {
   1: {
     id: 1,
     name: '野餐花田',
+    bank: { lane: -2.4, sign: [-5.4, -4.55], fence: fence() },
     maxCheckpoint: 0,
     title: '等一下，桥又抬起来了',
     origin: -84,
@@ -24,6 +27,7 @@ export const levels = {
   2: {
     id: 2,
     name: '苹果果园',
+    bank: { lane: -2.23, apron: 3.5, sign: [-8, -4.55], fence: fence() },
     maxCheckpoint: 1,
     title: '桥要走两次',
     origin: -110,
@@ -46,6 +50,7 @@ export const levels = {
   3: {
     id: 3,
     name: '莲花池塘',
+    bank: { lane: -4.05, near: -3.08, ramp: -7.65, sign: [-7.15, -6.7], fence: fence(5), mill: [-10, -10] },
     maxCheckpoint: 1,
     title: '缺的那一块',
     origin: -128,
@@ -70,6 +75,10 @@ export const levels = {
     name: '松鼠森林',
     title: '橡果踏板藏在哪儿',
     puzzle: 'forest',
+    bank: {
+      lane: -2.32, fence: fence(),
+      pines: [[-7.18, -10.7, 1.62], [-10.68, -11.6, 1.9]],
+    },
     maxCheckpoint: 1,
     origin: -78,
     gates: [gate('hay', -69), gate('hedge', -53, 0), gate('call', -36)],
@@ -85,6 +94,7 @@ export const levels = {
     name: '水车溪谷',
     title: '等水面升到绿线',
     puzzle: 'canal',
+    bank: { lane: -2.32, gauge: [-6.4, -4.72] },
     maxCheckpoint: 1,
     origin: -82,
     gates: [gate('mill', -73, -1.9), gate('hedge', -56, 0), gate('call', -37)],

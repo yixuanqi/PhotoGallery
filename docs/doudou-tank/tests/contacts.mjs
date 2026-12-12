@@ -8,11 +8,14 @@ import { bridgeStart as createGame, step, whistle } from '../src/simulation.js';
 import { approachBridge } from './trail-drive.mjs';
 import { hedgePass } from './hedge-route.mjs';
 import { edgePass } from './detour-edges.mjs';
+import { allDetours } from './all-detours.mjs';
 import { gateArt } from '../src/gate-art.js';
 import { mat } from '../src/kit.js';
 import { retreatRun, retreats } from './retreat.mjs';
 import { riverRun } from './river-contacts.mjs';
 import { dockApproach } from './dock-approach.mjs';
+import { grassApproach } from './approach.mjs';
+import { trailArt } from '../src/trail-art.js';
 import { meadow } from '../src/meadow.js';
 import { ferry } from '../src/ferry.js';
 import { levels } from '../src/levels.js';
@@ -24,13 +27,17 @@ const screens = [
   [844, 390],
 ];
 const limits = { lane: 0.01, forbidden: 0.002, hover: 0.04, blockedHubs: 0 };
+// Uppercase inputs are actual keyboard controls. Lowercase pairs retain the
+// original screen-relative stick convention (d = right, w = up).
+const keyboard = { A: [0, -1, true], D: [0, 1, true], W: [1, 0, true] };
+const exitTurn = [['D', 90], ['', 60], ['A', 90], ['', 60]];
 const plans = [
   [
     'exit-424',
     1,
     [
-      ['s', 90],
-      ['d', 424],
+      ...exitTurn,
+      ['W', 424],
       ['', 180],
     ],
   ],
@@ -38,8 +45,8 @@ const plans = [
     'exit-460',
     1,
     [
-      ['s', 90],
-      ['d', 460],
+      ...exitTurn,
+      ['W', 460],
       ['', 180],
     ],
   ],
@@ -82,6 +89,15 @@ const plans = [
     'far-edge',
     1,
     [
+      // Move over by 0.36 on the lawn. Apply the original diagonal inputs
+      // only after the front of the car has actually reached the board.
+      ['A', 70],
+      ['', 60],
+      ['W', 26],
+      ['', 60],
+      ['D', 70],
+      ['', 60],
+      ['W', 146],
       ['dw', 680],
       ['a', 570],
     ],
@@ -203,16 +219,20 @@ function run([id, level, keys]) {
   });
   let inExit = 0;
   const eyePoint = new THREE.Vector3();
-  for (const [input, n] of keys)
+  for (const [input, n] of keys) {
+    const axes = keyboard[input] || [
+      Number(input.includes('d')) - Number(input.includes('a')),
+      Number(input.includes('s')) - Number(input.includes('w')),
+    ];
     for (let i = 0; i < n; i++) {
       if (input === 'call') whistle(g);
-      step(
-        g,
-        Number(input.includes('d')) - Number(input.includes('a')),
-        Number(input.includes('s')) - Number(input.includes('w'))
-      );
+      step(g, ...axes);
       r.ticks++;
       const p = g.player;
+      if (id.startsWith('exit-') && r.ticks === 90)
+        requireProbe(p.yaw < -1.9, id + ' missed the keyboard pivot');
+      if (id === 'far-edge' && input === 'dw' && !i)
+        requireProbe(p.z < -2.05 && p.x > -6.42, id + ' missed the outer lane');
       if (p.x > 3.6 && p.x < 6.5) inExit++;
       animate(g, dt);
       tank.update(p, g.time, dt);
@@ -273,8 +293,11 @@ function run([id, level, keys]) {
         r.longestFailure = Math.max(r.longestFailure, ++consecutive);
       } else consecutive = 0;
     }
+  }
   if (level < 3) requireProbe(inExit >= 20, id + ' never visited the exit');
   else requireProbe(g.won && g.lift === g.level.height, 'lift did not finish');
+  if (id.startsWith('exit-'))
+    requireProbe(Math.abs(g.player.x - (id === 'exit-424' ? 4.29 : 5.61)) < 0.07, id + ' stopping point');
   requireProbe(r.supportedTicks >= 50, id + ' did not traverse a support');
   r.depth = round(r.depth);
   r.maxGap = round(r.maxGap);
@@ -284,12 +307,15 @@ function run([id, level, keys]) {
 function trailRun(level, scenic = false, route = approachBridge) {
   const hedge = route === hedgePass;
   const edge = route === edgePass;
+  const detours = route === allDetours;
   const tank = createTank(),
     root = new THREE.Group();
   const { parts } = vehicleParts(tank);
   let animate, gates;
+  const name = detours ? 'all-detours' : edge ? 'detour-edge' :
+    hedge ? 'hedge-pass' : scenic ? 'detour' : 'trail';
   const r = {
-    id: (edge ? 'detour-edge-' : hedge ? 'hedge-pass-' : scenic ? 'detour-' : 'trail-') + level,
+    id: name + '-' + level,
     level,
     ticks: 0,
     depth: 0,
@@ -358,22 +384,28 @@ function trailRun(level, scenic = false, route = approachBridge) {
     },
     scenic
   );
-  if (edge) {
+  if (detours) {
+    r.pass = result;
+    if (!result.passed) r.coverageError = 'A marked detour could not be cleared in both directions';
+    const marked = new Set(result.passes.map(({ index }) => index));
+    requireProbe(marked.size === [0, 2, 3, 5, 2, 1, 3][level] &&
+      result.passes.every(({ index }) => r.observed[index] > 0), r.id + ' coverage');
+  } else if (edge) {
     r.pass = result;
     if (!result.passed) r.coverageError = 'A detour blocked a clear lane or allowed a full pivot';
   } else if (hedge) {
     r.pass = result;
     if (!result.passed) r.coverageError = 'The flower hedge blocked a clear lane';
   }
-  if (level === 4 && !edge) {
+  if (level === 4 && !edge && !detours) {
     r.visitedSquirrel = result.puzzle.friend >= 0;
     requireProbe(r.visitedSquirrel === scenic, r.id + ' squirrel detour');
   }
-  requireProbe(
+  if (!detours) {
     // The opening bubble has already removed the hay before this approach.
-    edge ? r.observed[result.index] > 0 : hedge ? r.observed[1] > 0 : gates.every((_, i) => r.observed[i] > 0),
-    'road gate missed in ' + level
-  );
+    requireProbe(edge ? r.observed[result.index] > 0 : hedge ? r.observed[1] > 0 :
+      gates.every((_, i) => r.observed[i] > 0), 'road gate missed in ' + level);
+  }
   r.depth = round(r.depth);
   return r;
 }
@@ -401,6 +433,61 @@ export function detourEdgeRuns() {
   return [4, 6].map((level) => trailRun(level, false, edgePass));
 }
 
+function grassSurfaces(scene) {
+  scene.updateMatrixWorld(true);
+  const banks = [];
+  scene.traverse((mesh) => {
+    if (!mesh.isMesh || mesh.material !== mat.meadowGrass || !mesh.geometry.type.startsWith('Box')) return;
+    for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
+      const b = box(mesh, mesh.isInstancedMesh ? i : -1).update();
+      if (b.center.x < 0 && Math.abs(b.center.y + b.ext.y) < 1e-5) banks.push(b);
+    }
+  });
+  return banks;
+}
+
+// The trail tiles and the river bank meet partway through the approach.
+// Measure each track independently against the actual transformed surfaces.
+function approachRuns(level) {
+  const scene = new THREE.Group();
+  trailArt(scene, levels[level]);
+  meadow(scene, levels[level]);
+  const banks = grassSurfaces(scene);
+  const tank = createTank(), { parts } = vehicleParts(tank);
+  const cleats = parts.filter(part => part.name === 'track-cleat');
+  return [false, true].map(stick => {
+    const r = {
+      id: 'approach-' + (stick ? 'stick-' : 'keys-') + level, level,
+      ticks: 0, supportedTicks: 0, failedTicks: 0, longestFailure: 0, depth: 0, maxGap: 0,
+    };
+    let streak = 0;
+    r.pass = grassApproach(level, stick, (g) => {
+      r.ticks++;
+      const p = g.player;
+      tank.update(p, g.time, dt);
+      tank.root.updateMatrixWorld(true);
+      const clearance = [Infinity, Infinity];
+      for (const link of cleats) {
+        link.update();
+        const side = Math.floor(link.index / 44);
+        for (const b of banks) clearance[side] = Math.min(clearance[side], gap(link, b));
+      }
+      requireProbe(clearance.every(Number.isFinite), r.id + ' missing grass under a track');
+      r.supportedTicks++;
+      const depth = Math.max(0, -Math.min(...clearance)), height = Math.max(...clearance);
+      r.maxGap = Math.max(r.maxGap, height);
+      r.depth = Math.max(r.depth, depth);
+      if (depth > limits.lane || height > limits.hover) {
+        r.failedTicks++;
+        r.longestFailure = Math.max(r.longestFailure, ++streak);
+        r.firstFailure ??= { tick: r.ticks, x: p.x, z: p.z, yaw: p.yaw, clearance };
+      } else streak = 0;
+    });
+    if (!r.pass.passed) r.coverageError = 'Lawn changed the heading or prevented the return';
+    return r;
+  });
+}
+
 // The ferry checkpoint and the lawn beyond it still have grass under both
 // tracks. Observe that grass and the actual sign, independent of steering.
 export function dockRun(stick) {
@@ -409,15 +496,7 @@ export function dockRun(stick) {
   meadow(scene, level);
   const animate = ferry(dock, level);
   const tank = createTank(), { parts } = vehicleParts(tank);
-  scene.updateMatrixWorld(true);
-  const banks = [], posts = [];
-  scene.traverse((mesh) => {
-    if (!mesh.isMesh || mesh.material !== mat.meadowGrass || !mesh.geometry.type.startsWith('Box')) return;
-    for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
-      const b = box(mesh, mesh.isInstancedMesh ? i : -1).update();
-      if (b.center.x < 0 && Math.abs(b.center.y + b.ext.y) < 1e-5) banks.push(b);
-    }
-  });
+  const banks = grassSurfaces(scene), posts = [];
   const sign = dock.children.find((o) => o.position.x < -level.edge && o.position.z < -4);
   requireProbe(sign && banks.length >= 2, 'ferry lawn and sign');
   sign.traverseVisible((mesh) => {
@@ -470,14 +549,17 @@ export function dockRun(stick) {
 
 export function audit() {
   const seamSamples = checkTreadSeam();
+  const chapters = [1, 2, 3, 4, 5, 6];
   const runs = [
     ...plans.map(run),
     ...retreats.map(retreatRun),
     trailRun(1, false, hedgePass),
     ...detourEdgeRuns(),
+    ...chapters.map(level => trailRun(level, false, allDetours)),
     dockRun(false),
     dockRun(true),
-    ...[1, 2, 3, 4, 5, 6].flatMap((level) => [trailRun(level), trailRun(level, true)]),
+    ...chapters.flatMap(approachRuns),
+    ...chapters.flatMap((level) => [trailRun(level), trailRun(level, true)]),
     ...[4, 5, 6].map((level) => riverRun(level, limits, screens, vehicleParts)),
   ];
   return {

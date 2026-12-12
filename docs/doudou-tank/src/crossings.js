@@ -6,13 +6,27 @@ export const mooring = (l) => l.edge - 3;
 export const home = (l, i) => l.edge + 3.55 - i * 1.14;
 // The near side of the raft's flag post is at Z = -3.55. Allow for the
 // 1.4-unit half-width of the tracks and the last fraction of a turn.
-export const ferryLane = -2.12;
-const inLane = (z) => z >= ferryLane;
-export const onFerryBank = (g) => g.level.dock && g.player.x <= -g.level.edge - 2.52;
-export const canBoard = (g, z, yaw) =>
-  g.puzzle.phase === 'drive' && inLane(z) && Math.abs(yaw) <= 0.14;
+const ferryLane = -2.12;
+export const laneEdge = (l) => l.bank?.lane ?? ferryLane;
+// The orchard's apron starts on the grass before its save point. The pond
+// keeps a 0.23-unit gap at the crest for turning toward the ramp.
+export const noseLimit = (l) => l.bank?.ramp ? l.bank.ramp - 2.75 : -l.edge - (l.bank?.apron ?? 0) - 2.52;
+export const besideApron = (l, z) => l.bank?.apron && z < l.base - 2.34;
+export const onBank = (g) => g.player.x <= noseLimit(g.level) + 1e-8 ||
+  (g.player.x < -g.level.edge && besideApron(g.level, g.player.z));
+export const aligned = (g, z, yaw) => z >= laneEdge(g.level) && Math.abs(yaw) <= 0.14;
+export const canPush = (g, x, z, yaw) =>
+  g.level.puzzle === 'forest' && !g.puzzle.pressed && x <= g.puzzle.box - contact + 4.4 / 120 &&
+  aligned(g, z, yaw);
+export function canEnter(g, z, yaw) {
+  if (g.level.bank?.ramp)
+    return z >= g.level.bank.lane && z <= g.level.bank.near && Math.abs(yaw) <= 0.03;
+  if (!aligned(g, z, yaw)) return false;
+  if (g.level.dock) return g.puzzle.phase === 'drive';
+  return !g.puzzle || !!g.checkpoint;
+}
 const inReach = (g) => g.onBridge && g.player.x >= -g.level.edge - 4.3 &&
-  (!g.level.dock || inLane(g.player.z));
+  g.player.z >= laneEdge(g.level);
 
 export function createPuzzle(l) {
   switch (l.puzzle) {
@@ -42,7 +56,6 @@ export function restorePuzzle(g, checkpoint) {
 
 export function limits(g) {
   const { level: l, puzzle: q } = g;
-  if (l.puzzle === 'forest' && !g.checkpoint) return [l.origin - 5, plate - contact];
   if (l.puzzle === 'ferry') {
     if (q.phase === 'landed') return [mooring(l), l.end];
     if (q.phase === 'drive') return [l.origin - 5, -mooring(l)];
@@ -53,7 +66,8 @@ export function limits(g) {
 export function callCrossing(g) {
   const { level: l, puzzle: q } = g;
   if (!g.onBridge) return;
-  if (l.puzzle === 'forest' && !q.pressed && q.box === plate) {
+  if (l.puzzle === 'forest' && !q.pressed && q.box === plate &&
+      g.player.z >= laneEdge(l) && g.player.x >= plate - contact - 1.8) {
     q.pressed = true;
     g.sound('wood');
   }
@@ -81,9 +95,16 @@ export function riverCue(g, touch) {
   const call = touch ? '吹哨' : '按空格';
   const puff = touch ? '点泡泡' : '按 F';
   if (g.player.x > l.edge + 2.52) return '等小鸭们跟上来';
+  if (l.bank && onBank(g) && g.player.z < laneEdge(l)) {
+    if (g.checkpoint) return '往画面下方开，回到桥头 ↓';
+    return l.puzzle === 'forest' ? '往下绕回木箱左边 ↓' : '往下开到水尺前 ↓';
+  }
   if (l.puzzle !== 'ferry' && g.checkpoint) return '桥接好啦，一起开到对岸 →';
   if (l.puzzle === 'forest') {
     if (q.pressed) return '松鼠在放桥啦';
+    if (q.box === plate && g.player.x < plate - contact - 1.8) return '靠近橡果踏板 →';
+    if (g.player.x > q.box) return '绕到木箱左边 ←';
+    if (q.box < plate && !aligned(g, g.player.z, g.player.yaw)) return '车头朝右，对准木箱 →';
     return q.box < plate ? '往前推，把木箱推到橡果上 →' : call + '，请松鼠放桥';
   }
   if (l.puzzle === 'canal') {
@@ -94,9 +115,9 @@ export function riverCue(g, touch) {
     if (q.target > q.level) return '水位上升中…';
     return puff + (q.target < -1 ? '，用泡泡升水位' : '，再来一个泡泡');
   }
-  if (onFerryBank(g) && !inLane(g.player.z) && ['wait', 'ready', 'drive'].includes(q.phase))
+  if (onBank(g) && g.player.z < laneEdge(l) && ['wait', 'ready', 'drive'].includes(q.phase))
     return '往画面下方开，回到木筏前 ↓';
-  if (q.phase === 'drive' && onFerryBank(g) && !canBoard(g, g.player.z, g.player.yaw))
+  if (q.phase === 'drive' && onBank(g) && !canEnter(g, g.player.z, g.player.yaw))
     return '对准木筏上的白箭头 →';
   switch (q.phase) {
     case 'wait':

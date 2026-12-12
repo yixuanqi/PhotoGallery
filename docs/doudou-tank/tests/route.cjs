@@ -95,6 +95,20 @@ module.exports = async function route({ read, wait, drive, stop, bubble, whistle
       assert.ok(restored.player.x > gate.x);
     }
   }
+  if (level.id < 6) {
+    // The open grass keeps the chosen bearing. Leave room to pivot after
+    // the last gate, then aim for the near lane as in trail-drive.mjs.
+    await goTo(level.gates.at(-1).x + 5.3);
+    await stop();
+    const clear = await read();
+    assert.equal(clear.progress, level.gates.length);
+    if (clear.player.z < -2.12) {
+      await drive('near', () => readGame().player.z >= -2.12);
+      await stop();
+      await drive('face');
+      await stop();
+    }
+  }
   await goTo(level.start);
   await stop();
   const arrived = await read();
