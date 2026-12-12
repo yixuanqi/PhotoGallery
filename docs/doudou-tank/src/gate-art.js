@@ -1,6 +1,7 @@
 // Each mechanism is drawn in gate-local space. The road goes to the right,
 // and its near edge is beside the path used by the ducklings.
 import { add, batch, color, group, mat as M } from './kit.js';
+import { hasDetour, bounds } from './trail.js';
 import { flowers } from './meadow.js';
 
 const PI = Math.PI;
@@ -83,7 +84,7 @@ const soft = roundedCube();
 
 function hay(root) {
   const bundles = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 1; i < 5; i++) {
     const z = -7.42 + i * 1.745;
     const h = [1.48, 1.78, 1.59, 1.82, 1.47][i];
     const bale = group(root, 0, h / 2, z);
@@ -135,9 +136,8 @@ function hay(root) {
 
 function hedge(root, gate) {
   const near = gate.targets[0] === 0;
-  const start = near ? -2.9 : -8.5,
-    end = near ? 0.85 : -3.65;
-  const n = near ? 5 : 6;
+  const [start, end] = bounds(gate);
+  const n = near ? 5 : 4;
   for (let i = 0; i < n; i++) {
     const z = start + 0.53 + ((end - start - 1.06) * i) / (n - 1);
     const h = 0.65 + Math.sin(i * 1.6) * 0.09;
@@ -263,18 +263,48 @@ function barrier(root, level, gate) {
   const press = call ? pedals(root, Math.max(2.1, level.lane)) : null;
   const mills = call ? [] : gate.targets.map((z) => pinwheel(door, z));
   const paint = call ? M.teal : M.accentCoral;
-  for (const z of [-8.06, -3.75, call ? 0.04 : 0.5]) {
+  for (const z of [gate.detour ? -7.07 : -8.06, -3.75, call ? 0.04 : 0.5]) {
+    if (gate.detour && z < -7) {
+      add(door, 'box', M.woodWarm, 0, 0.56, z, 0.55, 1.12, 0.51);
+      add(door, 'box', M.hullCream, 0, 1.13, z, 0.6, 0.1, 0.59);
+      continue;
+    }
     add(door, 'box', M.woodWarm, 0, 0.96, z, 0.55, 1.92, 0.51);
     add(door, 'box', M.hullCream, 0, 1.79, z, 0.62, 0.19, 0.61);
     add(door, 'post', paint, 0, 1.95, z, 0.35, 0.19, 0.35);
     add(door, 'oval', paint, 0, 2.03, z, 0.33, 0.159, 0.33);
     add(door, 'oval', M.accentYellow, 0, 2.22, z, 0.108, 0.123, 0.108);
   }
+  if (!hasDetour(gate)) {
+    // A visible continuation to the treeline marks the closed end of the lawn.
+    for (const z of [-12.18, -16.3]) {
+      add(door, 'box', M.woodWarm, 0, 0.82, z, 0.47, 1.64, 0.47);
+      add(door, 'post', paint, 0, 1.71, z, 0.33, 0.18, 0.33);
+      for (const y of [0.44, 1.04]) {
+        add(door, 'box', M.boards, 0, y, z + 2.06, 0.31, 0.32, 4.12);
+        for (let i = 0; i < 6; i++)
+          add(
+            door,
+            'box',
+            i % 2 ? M.hullCream : paint,
+            -0.17,
+            y,
+            z + 0.34 + i * 0.685,
+            0.04,
+            0.32,
+            0.68
+          );
+      }
+    }
+    add(root, 'box', M.shadow, 0, 0, -12.3, 0.82, 0.008, 8.4);
+  }
   const offset = call ? 0 : 0.124;
+  const center = gate.detour ? -3.25 : -3.75;
+  const span = gate.detour ? 8.09 : 9.09;
   for (const y of call ? [0.49, 1.13] : [0.36, 0.91]) {
-    add(door, 'box', M.boards, offset, y, -3.75, 0.27, 0.37, 9.09);
-    for (let j = 0; j < 12; j++) {
-      const z = -7.75 + j * 0.73;
+    add(door, 'box', M.boards, offset, y, center, 0.27, 0.37, span);
+    for (let j = 0; j < (gate.detour ? 11 : 12); j++) {
+      const z = (gate.detour ? -6.89 : -7.75) + j * 0.73;
       if (y > 0.8)
         add(door, 'box', j % 2 ? M.hullCream : paint, offset, y + 0.2, z, 0.364, 0.056, 0.715);
       for (const side of [-1, 1])
@@ -294,8 +324,9 @@ function barrier(root, level, gate) {
     }
   }
   // The slate channel remains in the grass after the portcullis descends.
-  add(root, 'box', M.shadow, 0, 0, -3.75, 0.82, 0.008, 9.3);
-  for (const s of [-1, 1]) add(root, 'box', M.stairStone, s * 0.4, 0.002, -3.75, 0.083, 0.009, 9.32);
+  add(root, 'box', M.shadow, 0, 0, center, 0.82, 0.008, span + 0.21);
+  for (const s of [-1, 1])
+    add(root, 'box', M.stairStone, s * 0.4, 0.002, center, 0.083, 0.009, span + 0.23);
   if (call) badge(door, 1.72, 0.638, true);
   batch(door);
   return (state, time, dt) => {

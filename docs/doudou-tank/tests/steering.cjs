@@ -7,7 +7,7 @@ const { run } = require('./browser.cjs');
 
 run(async ({ browser, url, evidence }) => {
   const report = [];
-  const baseline = '5eab34b';
+  const baseline = '2e4ddb3';
   for (const version of process.argv.includes('--compare') ? [baseline, 'current'] : ['current']) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     const errors = [];
@@ -86,11 +86,11 @@ run(async ({ browser, url, evidence }) => {
     console.log(version, result);
     assert.deepEqual(errors, []);
     assert.ok(Math.abs(result.seconds - 0.9) <= 0.009);
-    if (version === baseline) assert.ok(result.maxSlip > 3);
+    if (version === baseline) assert.ok(result.headingDegrees > 89 && result.dz < -0.8);
     else {
       assert.ok(result.maxSlip < 1e-9);
-      assert.ok(Math.abs(result.headingDegrees - 90) < 0.001);
-      assert.ok(Math.abs(result.dx) < 1e-9 && result.dz < -0.8);
+      assert.ok(Math.abs(result.headingDegrees) < 0.001);
+      assert.ok(result.dx > 2.8 && Math.abs(result.dz) < 1e-9);
     }
     report.push({ version, key: 'W', ...result, errors });
   }

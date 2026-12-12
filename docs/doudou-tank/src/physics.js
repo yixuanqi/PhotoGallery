@@ -19,6 +19,10 @@ export function vehicle(level, x) {
     roll: 0,
     distance: 0,
     travel: 0,
+    turnRate: 0,
+    straightening: null,
+    sweep: 0,
+    guiding: false,
     speed: 0,
     lean: 0,
   };
@@ -88,10 +92,10 @@ function support(g) {
   p.y = Math.abs(base) < 1e-9 ? 0 : base;
 }
 
-export function drive(g, x, z) {
+export function drive(g, x, z, relative) {
   const { level: l, player: p } = g;
   if (g.crossing || g.docked) return;
-  steer(g, x, z, dt);
+  steer(g, x, z, dt, relative);
   const torque = l.id === 3 ? 0 : load(g);
   g.omega += ((torque - g.tilt) * 60 - g.omega * 13) * dt;
   g.tilt = clamp(g.tilt + g.omega * dt, -1, 1);

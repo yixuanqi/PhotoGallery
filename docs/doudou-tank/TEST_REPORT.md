@@ -2,7 +2,19 @@
 
 2026-12-12 · Windows · Node 24.14.0 · playwright-core 1.62.1 · Chrome 158.0.8127.107，Headless 模式。WebGL 2 报告 ANGLE、Intel Arc 140V、Direct3D 11。测试服务只监听 127.0.0.1，使用 `/PhotoGallery/doudou-tank/`。没有部署、推送或写入线上进度。
 
-## 转向与沿途机关
+## 自由驾驶、折返与滚动声
+
+在分支 2e4ddb3 上迭代。本轮 `npm run check` 通过，包含 17 项 Node 测试、模型接触、键位、绕行、行驶声音与四视口整关测试。
+
+- **驾驶**　[W 按键对照](../../evidence/doudou-tank/explore/steering.json)从第一关同一起点按住约 0.9 秒。[上一版](../../evidence/doudou-tank/explore/steering-2e4ddb3.jpg)车头向上转了 90°，[这一版](../../evidence/doudou-tank/explore/steering-current.jpg)保持初始方向向前行驶 3.01 个单位，Z 方向位移 0。另测原地整圈、带油门转弯、反向行驶和中途吹泡泡，保留 60,384 步混合摇杆测试。
+- **回头探索**　[键盘重放](../../evidence/doudou-tank/explore/explore.json)从起点[绕到草捆后](../../evidence/doudou-tank/explore/explore-detour-1366.jpg)，驶过存档点并刷新，倒车在 X = −71.06 遇到仍在的草捆。掉头[开回来](../../evidence/doudou-tank/explore/explore-return-844.jpg)，再吹泡泡走近路，第二次刷新确认路已开放。1366×768 及 844×390 均成功。第二个视口显示触屏控件，绕路专项使用键盘，触控通关另行执行。
+- **碰撞与视野**　[16 条路线](../../evidence/doudou-tank/explore/contacts.json)包括 10 条桥区、3 条主路与 3 条全绕行路线。共 44,715 个物理步，无阈值越界。六条草地路线中，受测履带、齿块和车背与沿途路障最大穿入量为 0。桥面最大接触深度 0.006684，近侧轮毂中心未被鸭道板挡住。复核了两处出口[回弹](../../evidence/doudou-tank/explore/exit-424.jpg)与[停车](../../evidence/doudou-tank/explore/exit-460.jpg)。第三关可绕的风车门远端柱帽曾遮住车轮，降低和内移后从[横屏](../../evidence/doudou-tank/explore/pinwheel-844.jpg)和[竖屏](../../evidence/doudou-tank/explore/pinwheel-390.jpg)重新核对。这两张为沿途输入重放在场景渲染器中的独立取景。
+- **声音**　用 Chrome OfflineAudioContext 渲染 7.68 秒的相同动作，试听[旧版](../../evidence/doudou-tank/explore/rolling-before.wav)与[新版](../../evidence/doudou-tank/explore/rolling-after.wav)。[对照数据](../../evidence/doudou-tank/explore/rolling-compare.json)中匀速均方根振幅从 0.00811 降至 0.00376，约降低 6.7 dB。20 毫秒窗口内的响度波动指标从 57.9% 降至 24.8%。停车、暂停后的采样窗为零。[页面实测](../../evidence/doudou-tank/explore/rolling.json)覆盖前进、暂停、恢复、倒车、原地转向和鸭哨，4 个滚动声源均已释放。
+- **整关**　[1920×1080 方向键](../../evidence/doudou-tank/explore/run-1920.json)、[1366×768 WASD](../../evidence/doudou-tank/explore/run-1366.json)、[390×844 竖屏触摸](../../evidence/doudou-tank/explore/run-390.json)、[844×390 横屏触摸](../../evidence/doudou-tank/explore/run-844.json)均从新档连续完成三关。每组记录 16 个画面取样，控制台、资源和页面错误数均为 0。只用页面输入改变进度。
+
+仍需真人验证转向灵敏度、是否愿意主动折返、滚动声在外放和耳机上的听感。移动测试为 Chrome 模拟触控。碰撞检查仅覆盖指定路线与模型部件。本轮没有对最终版重复上一版的 30、60、120 Hz 全套时钟对照或两分钟长跑。
+
+## 转向与沿途机关（2e4ddb3 存档）
 
 本次保留三个过河谜题和 4.4 的最高车速。在桥前增加草捆、花篱、风车门和鸭掌踏板。开阔处可以原地转身，窄桥自动沿车道回正，第三关沟底由托盘带动车体。下表是 [Chrome 30 Hz 键盘路线](../../evidence/doudou-tank/trail/cadence.json)的模拟用时。旧数据取自[初版记录](../../evidence/doudou-tank/cadence.json)，比较前后时请使用含演出的两列。
 

@@ -3,8 +3,30 @@
 export const stopDistance = 4.55;
 export const farLane = -5.8;
 export const nearLane = -1.5;
-export const clearSide = (gate, z) => (gate.targets[0] === 0 ? z <= -4.98 : z >= -1.92);
-export const pastTrail = (g) => g.progress > g.level.gates.length;
+export const hasDetour = (gate) => gate.kind === 'hay' || gate.kind === 'hedge' || !!gate.detour;
+
+// Keep room for a curved pass outside the rear flower bed.
+export function bounds(gate) {
+  if (!hasDetour(gate)) return [-17, 1.1];
+  if (gate.kind === 'hay') return [-6.63, 0.62];
+  if (gate.kind === 'mill') return [-7.43, 1.1];
+  return gate.targets[0] ? [-7.35, -4.85] : [-2.2, 0.85];
+}
+
+// The rounded footprint covers corners during a full pivot. The same obstacle
+// still occupies the grass after a detour and can be approached from either side.
+export function obstructed(g, x, z) {
+  for (const [i, gate] of g.level.gates.entries()) {
+    const gap = Math.abs(x - gate.x);
+    if (gap > stopDistance || g.gates[i].open >= 1) continue;
+    const hedge = gate.kind === 'hedge';
+    const [left, right] = bounds(gate);
+    const dz = Math.max(0, left - z, z - right);
+    const dx = Math.max(0, gap - (gate.kind === 'mill' ? 1.46 : hedge ? 0.95 : 0.96));
+    if (dx * dx + dz * dz < 2.98 ** 2) return true;
+  }
+  return false;
+}
 
 export function turnout(level, progress) {
   if (progress > level.gates.length) return [level.start, level.base];
@@ -13,14 +35,17 @@ export function turnout(level, progress) {
   return [gate.x + stopDistance, gate.kind === 'hedge' ? (gate.targets[0] ? nearLane : farLane) : -3.45];
 }
 
-export function gateStates(level, progress) {
-  return level.gates.map(({ targets, kind }, i) => ({
-    open: +(i < progress && kind !== 'hedge'),
-    lit: targets.map(() => i < progress && kind === 'mill'),
-    pressure: +(i < progress),
-    active: i < progress && kind !== 'hedge',
-    called: false,
-  }));
+export function gateStates(level, progress, skipped) {
+  return level.gates.map(({ targets, kind }, i) => {
+    const open = i < progress && kind !== 'hedge' && !skipped.includes(i);
+    return {
+      open: +open,
+      lit: targets.map(() => open && kind === 'mill'),
+      pressure: +open,
+      active: open,
+      called: false,
+    };
+  });
 }
 
 export function callGate(g) {
@@ -31,14 +56,7 @@ export function callGate(g) {
 }
 
 export function blow(g) {
-  if (g.won || g.aiming || g.bubble || g.cooldown > 0 || g.pulling || g.crossing) return;
-  // At a turnout an upward/downward move ends facing the verge. Turn the
-  // whole toy back towards the road before blowing a bubble.
-  const next = g.level.gates[g.progress];
-  if (next && next.x - g.player.x < 11 && Math.abs(g.player.yaw) > 0.08) {
-    g.aiming = true;
-    return;
-  }
+  if (g.won || g.bubble || g.cooldown > 0 || g.pulling || g.crossing) return;
   const p = g.player;
   const dx = Math.cos(p.yaw),
     dz = -Math.sin(p.yaw);
@@ -57,46 +75,48 @@ function pop(g, hit) {
 export function updateTrail(g, dt) {
   g.cooldown = Math.max(0, g.cooldown - dt);
   if (g.burst && (g.burst.age += dt) > 0.75) g.burst = null;
-  if (g.aiming && Math.abs(g.player.yaw) < 0.02) {
-    g.aiming = false;
-    blow(g);
-  }
   const gate = g.level.gates[g.progress],
-    state = g.gates[g.progress];
-  const b = g.bubble;
+    state = g.gates[g.progress],
+    b = g.bubble;
   if (b) {
     b.age += dt;
     b.x += 12 * dt * b.dx;
     b.z += 12 * dt * b.dz;
     b.y += dt * 0.24 * Math.cos(7 * b.age);
-    if (
-      gate &&
-      !state.active &&
-      b.x >= gate.x - 1.15 &&
-      b.x < gate.x + 0.1 &&
-      b.z >= -8.4 &&
-      b.z <= 0.88
-    ) {
+    for (const [i, obstacle] of g.level.gates.entries()) {
+      const panel = g.gates[i];
+      const [low, high] = bounds(obstacle);
+      if (panel.active || Math.abs(b.x - obstacle.x) > 1.12 || b.z > high + 0.2 || b.z < low - 0.2)
+        continue;
       let hit = false;
-      if (gate.kind === 'mill') {
-        const i = gate.targets.findIndex((z) => Math.abs(z - b.z) < 1.32);
-        if (i >= 0 && !state.lit[i]) {
-          state.lit[i] = true;
-          hit = true;
-          state.active = state.lit.every(Boolean);
+      if (obstacle.kind === 'mill') {
+        const pin = obstacle.targets.findIndex((z) => Math.abs(z - b.z) < 1.39);
+        if (pin >= 0 && !panel.lit[pin]) {
+          panel.lit[pin] = hit = true;
+          panel.active = panel.lit.every(Boolean);
         }
-      } else if (gate.kind === 'hay') hit = state.active = true;
+      } else if (obstacle.kind === 'hay') hit = panel.active = true;
       pop(g, hit);
-    } else if (b.age >= 0.85) pop(g, false);
+      break;
+    }
+    if (g.bubble && b.age >= 0.85) pop(g, false);
+  }
+  for (const [i, panel] of g.gates.entries()) {
+    if (!panel.active || panel.open >= 1) continue;
+    if (panel.open === 0) g.sound('open');
+    panel.open = Math.min(1, panel.open + dt / 0.85);
+    if (panel.open === 1 && g.skipped.includes(i)) g.skipped = g.skipped.filter((n) => n !== i);
   }
   if (!gate) return;
   if (gate.kind === 'call' && state.called && !state.active) {
-    state.pressure = g.ducks.filter((d, i) => d.x >= gate.x - 1.3 - i * 1.14).length / 3;
+    if (gate.x - g.player.x > 10.2) state.called = false;
+    state.pressure =
+      g.ducks.filter(
+        (d, i) =>
+          Math.abs(d.x - (gate.x - 1.25 - i * 1.14)) < 0.15 &&
+          Math.abs(d.z - Math.max(2.1, g.level.lane)) < 0.2
+      ).length / 3;
     if (state.pressure === 1) state.active = true;
-  }
-  if (state.active && state.open < 1) {
-    if (state.open === 0) g.sound('open');
-    state.open = Math.min(1, state.open + dt / 0.85);
   }
 }
 
@@ -105,16 +125,18 @@ export function cue(g, touch) {
   if (g.docked && !g.pulling && !g.crossing)
     return touch ? '吹哨，叫小鸭来帮忙' : '按空格，叫小鸭来帮忙';
   const gate = g.level.gates[g.progress];
-  if (!gate || gate.x - g.player.x > 7.6 || g.gates[g.progress].active) return '';
+  if (
+    !gate ||
+    gate.x - g.player.x > 7.6 ||
+    gate.x < g.player.x ||
+    g.gates[g.progress].active ||
+    g.player.z < -9.1
+  )
+    return '';
   const pop = touch ? '点泡泡' : '按 F 吹泡泡';
-  const up = touch ? '向上推' : '按 ↑ 或 W',
-    down = touch ? '向下推' : '按 ↓ 或 S';
-  if (gate.kind === 'hay') return pop + '，让草捆飘起来';
+  if (gate.kind === 'hay') return pop + '，或绕过草捆';
   if (gate.kind === 'call')
     return g.gates[g.progress].called ? '' : touch ? '吹哨，叫伙伴来踩脚印' : '按空格，叫伙伴来踩脚印';
-  if (gate.kind === 'hedge')
-    return clearSide(gate, g.player.z) ? '' : (gate.targets[0] ? down : up) + '，绕开花丛';
-  const remaining = gate.targets.filter((z, i) => !g.gates[g.progress].lit[i]);
-  if (remaining.some((z) => Math.abs(g.player.z - z) < 1.32)) return pop + '，转动小风车';
-  return (remaining[0] < g.player.z ? up : down) + '，对准风车';
+  if (gate.kind === 'hedge') return '';
+  return pop + '，转动小风车';
 }

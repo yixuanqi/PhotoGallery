@@ -268,7 +268,7 @@ function run([id, level, keys]) {
   for (const k in r.pairs) r.pairs[k] = round(r.pairs[k]);
   return r;
 }
-function trailRun(level) {
+function trailRun(level, scenic = false) {
   const tank = createTank(),
     root = new THREE.Group();
   const parts = [box(tank.root.getObjectByName('duck-deck'))];
@@ -277,62 +277,76 @@ function trailRun(level) {
     for (let i = 0; i < mesh.count; i++) parts.push(box(mesh, i));
   }
   let animate, gates;
-  const r = { id: 'trail-' + level, level, ticks: 0, depth: 0, failedTicks: 0, observed: [] };
+  const r = {
+    id: (scenic ? 'detour-' : 'trail-') + level,
+    level,
+    ticks: 0,
+    depth: 0,
+    failedTicks: 0,
+    observed: [],
+  };
   // Include individual rendered leaves, ribbons and mill blades. Ignore the
   // flat painted arrows, gate slots and ground markings beneath the vehicle.
   const cache = new Map();
-  approachBridge(level, (g) => {
-    if (!animate) {
-      animate = gateArt(root, g.level);
-      gates = root.children;
-      requireProbe(gates.length === g.level.gates.length, 'road gates');
-    }
-    r.ticks++;
-    const gate = gates[g.progress],
-      p = g.player;
-    if (!gate || Math.abs(gate.position.x - p.x) > 5.1) return;
-    animate(g, dt);
-    root.updateMatrixWorld(true);
-    tank.update(p, g.time, dt);
-    tank.root.updateMatrixWorld(true);
-    for (const part of parts) part.update();
-    let worst = 0;
-    gate.traverseVisible((mesh) => {
-      if (!mesh.isMesh) return;
-      if (!cache.has(mesh))
-        cache.set(
-          mesh,
-          mesh.isInstancedMesh ? Array.from({ length: mesh.count }, (_, i) => box(mesh, i)) : [box(mesh)]
-        );
-      for (const obj of cache.get(mesh)) {
-        obj.update();
-        if (obj.center.y + obj.ext.y < 0.055) continue;
-        r.observed[g.progress] = (r.observed[g.progress] || 0) + 1;
-        if (
-          Math.abs(obj.center.x - p.x) > obj.ext.x + 3.1 ||
-          Math.abs(obj.center.z - p.z) > obj.ext.z + 3.1
-        )
-          continue;
-        for (const part of parts) {
-          const d = penetration(part, obj);
-          worst = Math.max(worst, d);
-          if (d > r.depth) {
-            r.depth = d;
-            r.deepest = {
-              tick: r.ticks,
-              x: p.x,
-              z: p.z,
-              yaw: p.yaw,
-              gate: g.progress,
-              object: gate.name,
-              part: part.name,
-            };
+  approachBridge(
+    level,
+    (g) => {
+      if (!animate) {
+        animate = gateArt(root, g.level);
+        gates = root.children;
+        requireProbe(gates.length === g.level.gates.length, 'road gates');
+      }
+      r.ticks++;
+      const p = g.player;
+      const index = gates.findIndex((o) => Math.abs(o.position.x - p.x) <= 5.1);
+      if (index < 0) return;
+      const gate = gates[index];
+      animate(g, dt);
+      root.updateMatrixWorld(true);
+      tank.update(p, g.time, dt);
+      tank.root.updateMatrixWorld(true);
+      for (const part of parts) part.update();
+      let worst = 0;
+      gate.traverseVisible((mesh) => {
+        if (!mesh.isMesh) return;
+        if (!cache.has(mesh))
+          cache.set(
+            mesh,
+            mesh.isInstancedMesh
+              ? Array.from({ length: mesh.count }, (_, i) => box(mesh, i))
+              : [box(mesh)]
+          );
+        for (const obj of cache.get(mesh)) {
+          obj.update();
+          if (obj.center.y + obj.ext.y < 0.055) continue;
+          r.observed[index] = (r.observed[index] || 0) + 1;
+          if (
+            Math.abs(obj.center.x - p.x) > obj.ext.x + 3.1 ||
+            Math.abs(obj.center.z - p.z) > obj.ext.z + 3.1
+          )
+            continue;
+          for (const part of parts) {
+            const d = penetration(part, obj);
+            worst = Math.max(worst, d);
+            if (d > r.depth) {
+              r.depth = d;
+              r.deepest = {
+                tick: r.ticks,
+                x: p.x,
+                z: p.z,
+                yaw: p.yaw,
+                gate: index,
+                object: gate.name,
+                part: part.name,
+              };
+            }
           }
         }
-      }
-    });
-    if (worst > limits.forbidden) r.failedTicks++;
-  });
+      });
+      if (worst > limits.forbidden) r.failedTicks++;
+    },
+    scenic
+  );
   requireProbe(
     gates.every((_, i) => r.observed[i] > 0),
     'road gate missed in ' + level
@@ -362,7 +376,10 @@ function checkTreadSeam() {
 
 export function audit() {
   const seamSamples = checkTreadSeam();
-  const runs = [...plans.map(run), ...[1, 2, 3].map(trailRun)];
+  const runs = [
+    ...plans.map(run),
+    ...[1, 2, 3].flatMap((level) => [trailRun(level), trailRun(level, true)]),
+  ];
   return {
     screens,
     limits,

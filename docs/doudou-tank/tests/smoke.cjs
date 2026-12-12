@@ -39,9 +39,9 @@ run(async ({ browser, url, evidence }) => {
       await send('touchEnd');
       await page.tap('#whistle');
     } else {
-      await page.keyboard.down('d');
+      await page.keyboard.down('w');
       await page.waitForTimeout(1080);
-      await page.keyboard.up('d');
+      await page.keyboard.up('w');
       await page.keyboard.press('Space');
     }
     const drive = await get();

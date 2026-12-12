@@ -12,7 +12,6 @@ function sample(context, event, index) {
     bubble: 0.33,
     pop: 0.29,
     open: 0.84,
-    grass: 0.16,
     step: 0.56,
     safe: 0.45,
     win: index === 3 ? 0.37 : 1.24,
@@ -78,11 +77,6 @@ function sample(context, event, index) {
       bar(0, 196, 0.23, 0.34);
       [523, 659, 784, 1046].forEach((hz, i) => bar(i * 0.102, hz, 0.13, 0.52));
       break;
-    case 'grass':
-      brush(0, 0.15, 0.14);
-      bar(0.012, 114 + index * 9, 0.038, 0.11);
-      bar(0.04, 330 + index * 11, 0.013, 0.065);
-      break;
     case 'start':
       bar(0, 392, 0.24);
       bar(0.12, 587, 0.24, 0.54);
@@ -133,6 +127,43 @@ function sample(context, event, index) {
   return clip;
 }
 
+// A soft bed of felt and grass. Two bands of filtered noise keep the toy
+// rolling without repeating a pitched note or a hard attack on every link.
+function rollingClip(context) {
+  const length = 4 * rate;
+  const overlap = Math.round(0.14 * rate);
+  const clip = context.createBuffer(1, length, rate);
+  const data = clip.getChannelData(0);
+  let seed = 3406,
+    grain = 0,
+    felt = 0,
+    body = 0,
+    floor = 0,
+    tread = 0,
+    drift = 0;
+  for (let i = 0; i < length + overlap; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    grain += 0.27 * (seed / 2147483648 - 1 - grain);
+    felt += 0.15 * (grain - felt);
+    body += 0.078 * (felt - body);
+    floor += 0.021 * (body - floor);
+    // A softly damped resonance adds body to each irregular brush of rubber.
+    drift += 0.00095 * (felt - tread) - 0.013 * drift;
+    tread += drift;
+    const t = i / rate;
+    const ripple = Math.sin(tau * 12 * t + Math.sin(tau * 1.75 * t));
+    const pressure = 0.89 + 0.17 * ripple + 0.08 * Math.sin(tau * 2.25 * t);
+    const v = (0.7 * (body - floor) + 0.15 * (felt - body) + 0.77 * (tread - floor)) * pressure;
+    if (i < length) data[i] = v;
+    else {
+      const j = i - length;
+      const a = (j * Math.PI) / (2 * overlap);
+      data[j] = data[j] * Math.sin(a) + v * Math.cos(a);
+    }
+  }
+  return clip;
+}
+
 export function createAudio() {
   const samples = new Map(),
     active = new Set(),
@@ -140,8 +171,8 @@ export function createAudio() {
   let context,
     bus,
     muted = false,
-    travel = 0,
-    tread = 0;
+    rollBuffer,
+    driveLoop;
 
   function unlock() {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -186,17 +217,46 @@ export function createAudio() {
     if (value) {
       for (const source of active) source.stop(now + 0.04);
       last.clear();
-      travel = 0;
+      stopRoll(now);
     }
   }
 
-  function update(g, dt) {
-    if (!bus || muted || g.player.speed < 0.15) return;
-    travel += g.player.speed * dt;
-    if (travel >= 0.48) {
-      travel %= 0.48;
-      sound('grass', tread++ % 4);
+  function stopRoll(now) {
+    if (!driveLoop) return;
+    driveLoop.level.setTargetAtTime(0, now, 0.022);
+    driveLoop.source.stop(now + 0.145);
+    driveLoop = null;
+  }
+
+  function update({ player }) {
+    if (!bus || muted || context.state === 'closed') return;
+    const now = context.currentTime;
+    const spin = Math.abs(player.turnRate || 0) * 0.5;
+    const pace = Math.min(1, Math.max(player.speed, spin) / 4.4);
+    if (pace < 0.02) return stopRoll(now);
+    if (!driveLoop && pace < 0.04) return;
+    if (driveLoop && Math.abs(driveLoop.pace - pace) < 0.005) return;
+    const pitch = 0.66 + 0.48 * pace;
+    if (!driveLoop) {
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      rollBuffer ??= rollingClip(context);
+      source.buffer = rollBuffer;
+      source.loop = true;
+      source.playbackRate.value = pitch;
+      gain.gain.value = 0;
+      source.connect(gain);
+      gain.connect(bus);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start(now, now % rollBuffer.duration);
+      driveLoop = { source, level: gain.gain };
     }
+    driveLoop.pace = pace;
+    driveLoop.source.playbackRate.setTargetAtTime(pitch, now, 0.076);
+    driveLoop.level.setTargetAtTime(0.105 * Math.sqrt(pace), now, 0.062);
   }
 
   return { unlock, sound, mute, update };

@@ -5,7 +5,7 @@ module.exports = async (api) => {
   const { input, read, drive, stop, wait, whistle, pause, resume, photo, refresh } = api;
   await input('start');
   await wait(() => readGame().time > 0.5);
-  await drive('d', () => {
+  await drive('forward', () => {
     const g = readGame();
     return g.player.x >= g.level.origin + 3;
   });
@@ -32,12 +32,12 @@ module.exports = async (api) => {
     chapters.push({ level, scenarioSeconds: (Date.now() - start) / 1000 });
   }
   await route(api);
-  await drive('d', () => readGame().player.x > 6);
+  await drive('forward', () => readGame().player.x > 6);
   await stop();
   await wait(() => readGame().tilt < 0.025);
   assert.ok(!(await read()).won);
   await photo('raised');
-  await drive('a', () => readGame().player.x < 1.3);
+  await drive('back', () => readGame().player.x < 1.3);
   await wait(() => readGame().ducks[1].x > -0.6 && readGame().tilt > 0.92);
   await photo('garden');
   await wait(() => readGame().mode === 'finished');
@@ -52,11 +52,11 @@ module.exports = async (api) => {
   await wait(() => readGame().level.id === 3 && readGame().time > 0.42);
   start = Date.now();
   await route(api);
-  await drive('d', () => readGame().player.x >= -10.41);
+  await drive('forward', () => readGame().player.x >= -10.41);
   await stop();
   assert.ok((await read()).player.x < -10.39);
-  await drive('w', () => readGame().player.z <= -3.8);
-  await drive('d', () => readGame().docked);
+  await drive('far', () => readGame().player.z <= -3.8);
+  await drive('forward', () => readGame().docked);
   await stop();
   await wait(() => readGame().ducks[2].x > -5.55);
   await photo('ditch');

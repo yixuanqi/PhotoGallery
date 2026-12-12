@@ -107,7 +107,7 @@ export function meadow(scene, l) {
       2.2 + rnd() * 2.7,
       6
     );
-    if (i % 2 === 0) tree(far, x, -1, -16, 1 + rnd() * 0.73, M.treeFoliage1);
+    if (i % 2 === 0) tree(far, x, -1, x < -18 ? -21.6 : -16, 1 + rnd() * 0.73, M.treeFoliage1);
   }
   batch(far);
   far.traverse((o) => (o.castShadow = false));
@@ -183,7 +183,7 @@ export function meadow(scene, l) {
     }
     for (let j = 0; j < 14; j++) {
       const x = side * (e + 1 + rnd() * 17);
-      const z = (x < -12 ? -11 : ditch ? -7.3 : -5.7) - rnd() * 7.6;
+      const z = (x < -12 ? -17.8 : x < -11 ? -11 : ditch ? -7.3 : -5.7) - rnd() * 7.6;
       if (side > 0 && x < e + 6) continue;
       tree(
         world,
@@ -196,7 +196,10 @@ export function meadow(scene, l) {
     }
     for (let i = 0; i < 65; i++) {
       const x = side * (e + 0.37 + rnd() * 12);
-      const z = i % 2 ? (x < -12 ? -9.4 : ditch ? -6.6 : -4.7) - rnd() * 2.4 : 3.76 + rnd() * 2.1;
+      const z =
+        i % 2
+          ? (x < -12 ? -16.9 : x < -11 ? -9.4 : ditch ? -6.6 : -4.7) - rnd() * 2.4
+          : 3.76 + rnd() * 2.1;
       flowers(world, x, z, [M.bright, M.accentYellow, M.blush, M.hullCream][i % 4], 0.56 + rnd() * 0.82);
       add(world, 'bud', i % 2 ? M.leaf : M.lime, x + 0.22, 0.1, z, 0.1, 0.24, 0.11, 0.44);
       if (i % 6 === 0) add(world, 'oval', M.treeFoliage1, x + 0.38, 0.16, z + 0.31, 0.48, 0.35, 0.42);
@@ -222,7 +225,12 @@ export function meadow(scene, l) {
         0.12 + rnd() * 0.14
       );
     }
-    fence(world, side < 0 ? -e - 10 : e + 0.78, ditch ? -7.2 : side < 0 ? -5.48 : -4.86, 6);
+    fence(
+      world,
+      side < 0 ? -12.05 : e + 0.78,
+      side < 0 ? -7.5 : ditch ? -7.2 : -4.86,
+      side < 0 ? (ditch ? 5 : 3) : 6
+    );
   }
   sign(world, ditch ? -8.1 : -e - 1.5, ditch ? -6.27 : -4.55);
   // A wind-tossed string of little cloth triangles.

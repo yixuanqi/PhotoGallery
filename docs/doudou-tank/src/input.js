@@ -1,12 +1,12 @@
 const directions = new Map([
-  ['KeyD', [1, 0]],
-  ['KeyA', [-1, 0]],
-  ['KeyW', [0, -1]],
-  ['KeyS', [0, 1]],
-  ['ArrowRight', [1, 0]],
-  ['ArrowLeft', [-1, 0]],
-  ['ArrowUp', [0, -1]],
-  ['ArrowDown', [0, 1]],
+  ['KeyW', [1, 0]],
+  ['KeyS', [-1, 0]],
+  ['KeyA', [0, -1]],
+  ['KeyD', [0, 1]],
+  ['ArrowUp', [1, 0]],
+  ['ArrowDown', [-1, 0]],
+  ['ArrowLeft', [0, -1]],
+  ['ArrowRight', [0, 1]],
 ]);
 
 export function controls(action) {
@@ -27,15 +27,15 @@ export function controls(action) {
     stick.firstElementChild.removeAttribute('style');
   }
   function axis() {
-    let x = horizontal,
-      z = vertical;
+    if (!keys.size) return [horizontal, vertical, false];
+    let throttle = 0,
+      turn = 0;
     for (const key of keys) {
       const [a, b] = directions.get(key);
-      x += a;
-      z += b;
+      throttle += a;
+      turn += b;
     }
-    const scale = Math.max(1, Math.hypot(x, z));
-    return [x / scale, z / scale];
+    return [Math.sign(throttle), Math.sign(turn), true];
   }
   window.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;

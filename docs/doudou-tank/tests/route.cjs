@@ -6,17 +6,19 @@ module.exports = async function route({ read, wait, drive, stop, bubble, whistle
   const { level, progress, player } = await read();
   assert.equal(progress, 0);
   assert.equal(player.x, level.origin);
-  const goTo = (x) => drive('d', (goal) => readGame().player.x >= goal, x);
+  const goTo = (x) => drive('forward', (goal) => readGame().player.x >= goal, x);
   async function changeLane(far) {
-    if (far) await drive('w', () => readGame().player.z <= -5.65);
-    else await drive('s', () => readGame().player.z >= -1.55);
+    if (far) await drive('far', () => readGame().player.z <= -5.04);
+    else await drive('near', () => readGame().player.z >= -2.15);
+    await stop();
+    await drive('face');
     await stop();
   }
 
   for (const [i, gate] of level.gates.entries()) {
     // Leave enough room to see the first bubble in flight on a real display.
     const firstHay = photo && level.id === 1 && i === 0;
-    await goTo(gate.x - (firstHay ? 7.7 : 4.57));
+    await goTo(gate.x - (firstHay ? 7.7 : 6.1));
     await stop();
     const approach = await read();
     assert.equal(approach.progress, i, 'wrong gate at ' + gate.x);
@@ -25,12 +27,14 @@ module.exports = async function route({ read, wait, drive, stop, bubble, whistle
       const far = gate.targets[0] === 0;
       if (photo && level.id === 1) {
         await photo('hedge');
-        await drive('w', () => readGame().player.z < -4.3);
+        await drive('far', () => readGame().player.z < -4.3);
         const turn = (await read()).player;
         assert.ok(Math.abs(Math.sin(turn.yaw)) > 0.7, 'body should face the new lane');
         await photo('turn');
       }
-      if (far ? approach.player.z > -4.98 : approach.player.z < -1.92) await changeLane(far);
+      const current = (await read()).player;
+      if (far ? current.z > -5.34 : current.z < -1.77) await changeLane(far);
+      else if (Math.abs(current.yaw) > 0.2) await drive('face');
       continue;
     }
     if (gate.kind === 'hay') {
@@ -70,7 +74,7 @@ module.exports = async function route({ read, wait, drive, stop, bubble, whistle
     }
     await wait((index) => readGame().gates[index].open === 1, i);
     if (refresh && level.id === 1 && i === 0) {
-      await drive('d', () => readGame().progress === 1);
+      await drive('forward', () => readGame().progress === 1);
       await stop();
       await refresh();
       const restored = await read();

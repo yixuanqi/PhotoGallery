@@ -1,5 +1,6 @@
 import { add, batch, color, group, mat as M } from './kit.js';
 import { flowers } from './meadow.js';
+import { hasDetour } from './trail.js';
 import { seed } from './paint.js';
 import { windmill } from './windmill.js';
 
@@ -61,7 +62,7 @@ function tree(root, x, z, s, crown, orchard = false) {
 }
 
 function picnic(node, x) {
-  const z = -10.94;
+  const z = -17.94;
   add(node, 'box', M.blush, x, 0.018, z, 3.65, 0.04, 2.5);
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 9; j++) {
@@ -103,7 +104,7 @@ function picnic(node, x) {
 }
 
 function orchardCart(node, x) {
-  const z = -10.54;
+  const z = -17.54;
   for (const y of [0.52, 0.83, 1.14]) add(node, 'box', M.boards, x, y, z, 2.63, 0.26, 1.26);
   for (const side of [-1, 1]) {
     add(node, 'box', M.brown, x + side * 1.12, 0.86, z + 0.64, 0.16, 0.92, 0.11);
@@ -143,7 +144,7 @@ function lotus(node, x, y, z, r, bloom) {
 }
 
 function pool(node, x, rnd) {
-  const z = -11.93;
+  const z = -18.93;
   add(node, 'oval', M.sand, x, -0.022, z, 4.19, 0.075, 2.61);
   add(node, 'oval', M.river, x, 0.047, z, 3.96, 0.056, 2.43);
   for (let i = 0; i < 12; i++) {
@@ -170,7 +171,7 @@ function pool(node, x, rnd) {
 }
 
 function cottage(node, x) {
-  const z = -13.54;
+  const z = -20.54;
   add(node, 'box', M.hullCream, x, 1.21, z, 3.54, 2.42, 2.44);
   add(node, 'box', M.woodWarm, x, 0.89, z + 1.23, 0.79, 1.78, 0.09);
   add(node, 'box', M.brown, x - 1.23, 3.14, z, 0.44, 1.56, 0.46);
@@ -186,7 +187,7 @@ function cottage(node, x) {
 function bank(scene, level, start) {
   // Match the bank, water and far meadow edges in meadow.js exactly.
   const lip = group(scene);
-  for (let j = 0; j < 19; j++) {
+  for (let j = 0; j < 27; j++) {
     const z = 5.36 - 1.05 * j;
     add(lip, 'oval', M.treeFoliage2, start + 0.08, -0.39, z, 1.02, 0.45, 1.16);
     add(
@@ -201,7 +202,7 @@ function bank(scene, level, start) {
       1.33
     );
     add(lip, 'oval', M.stairMoss, start - 0.19, -1.9, z, 0.84, 0.75, 0.66);
-    if (z < -9.4) {
+    if (z < -16.4) {
       add(lip, 'oval', M.leaf, start + 0.17, 0.37, z, 1.16, 1.08, 1.18);
       flowers(lip, start + 0.9, z, M.peach, 1.2);
     }
@@ -210,11 +211,17 @@ function bank(scene, level, start) {
   const end = -level.edge - 20,
     width = end - start,
     x = (end + start) / 2;
-  add(scene, 'box', M.earthCliff, x, -1.6, -4.7, width, 2.9, 21);
+  add(scene, 'box', M.earthCliff, x, -1.6, -8.2, width, 2.9, 28);
   const strips = Math.ceil(width / 16),
     dx = width / strips;
+  // Flip adjacent non-instanced tiles so their hand-painted edges match.
   for (let i = 0; i < strips; i++)
-    add(scene, 'box', M.meadowGrass, start + (i + 0.5) * dx, -0.14, -4.7, dx, 0.28, 21.2);
+    add(scene, 'box', M.meadowGrass, start + (i + 0.5) * dx, -0.14, -8.2, i % 2 ? -dx : dx, 0.28, 28.2);
+  // Fill only the rear extension beside the original bridge bank. Its front
+  // edge meets meadow.js at z = -15.3 without a second coplanar grass layer.
+  const tail = -13 - end;
+  add(scene, 'box', M.earthCliff, end + tail / 2, -1.6, -18.7, tail, 2.9, 7);
+  add(scene, 'box', M.meadowGrass, end + tail / 2, -0.14, -18.8, tail, 0.28, 7);
   const horizon = start - 35;
   add(scene, 'box', M.river, (horizon - 45) / 2, -2.45, 0, -45 - horizon, 0.6, 58).castShadow = false;
   add(scene, 'box', M.meadowGrass, (horizon - 39) / 2, -1.72, -25, -39 - horizon, 2.6, 26).castShadow =
@@ -233,14 +240,14 @@ function verge(node, level, w, rnd) {
     add(node, 'bud', M.sand, x, -0.003, z, 0.164, 0.012, 0.116);
     for (const s of [-1, 1])
       add(node, 'bud', M.sand, x + 0.14, -0.002, z + s * 0.099, 0.065, 0.01, 0.054);
-    for (let j = 0; j < 5; j++)
+    for (let j = 0; j < 8; j++)
       add(
         node,
         'bud',
         j % 2 ? M.lime : M.treeFoliage1,
         x + rnd(),
         -0.003,
-        rnd() * 11.3 - 8.2,
+        rnd() * 18.3 - 15.2,
         0.07 + rnd() * 0.21,
         0.011,
         0.04 + rnd() * 0.055
@@ -256,7 +263,7 @@ function verge(node, level, w, rnd) {
           j % 3 === 1 ? M.bright : m,
           0.69 + rnd() * 0.55
         );
-        flowers(node, x - shift + j * 0.33, -9.12 - rnd() * 0.41, m, 0.9 + rnd() * 0.72);
+        flowers(node, x - shift + j * 0.33, -16.12 - rnd() * 0.41, m, 0.9 + rnd() * 0.72);
       }
       add(node, 'oval', M.leaf, x + 1.92, 0.067, 5.14, 0.68, 0.34, 0.6);
       add(node, 'oval', M.treeFoliage1, x + 2.4 + shift, 0.09, 5.48, 0.5, 0.47 + shift * 0.25, 0.32);
@@ -280,7 +287,7 @@ function verge(node, level, w, rnd) {
 }
 
 function butterfly(root, pigment) {
-  const body = group(root);
+  const body = group(root, 0, 0.32, -16.41);
   add(body, 'oval', M.brown, 0, 0, 0, 0.035, 0.14, 0.035);
   const wings = [-1, 1].map((s) => {
     const wing = group(body);
@@ -289,15 +296,81 @@ function butterfly(root, pigment) {
     add(wing, 'bud', M.bright, s * 0.226, 0.133, 0.033, 0.062, 0.047, 0.019);
     return finish(wing);
   });
-  return (t) => {
-    body.position.set(
-      4.32 * Math.sin(t * 0.76),
-      1.54 + 0.57 * Math.cos(1.63 * t),
-      -9.42 + 0.4 * Math.sin(t)
-    );
+  return (
+    t,
+    x = 4.32 * Math.sin(t * 0.76),
+    y = 1.54 + 0.57 * Math.cos(1.63 * t),
+    z = -16.42 + 0.4 * Math.sin(t)
+  ) => {
+    body.position.set(x, y, z);
     body.rotation.set(-0.49, 0.17, -0.55 * Math.cos(t * 0.76));
     wings[0].rotation.y = 0.43 + 0.8 * Math.sin(t * 18);
     wings[1].rotation.y = -wings[0].rotation.y;
+  };
+}
+
+// Worn patches and warm pebbles follow the arc around the outer end of
+// the fence. These sit flush with the grass, like the ducks' footprints.
+const clover = color(0x8ec962);
+const dust = color(0xe7ce8b);
+function sidePath(scene, gate, rnd) {
+  const root = group(scene, gate.x);
+  root.name = 'butterfly-path';
+  const marks = group(root);
+  for (let i = -9; i <= 9; i++) {
+    const a = (i * Math.PI) / 18;
+    const x = Math.sin(a) * 6.5;
+    const z = -11.85 + 5 * (1 - Math.cos(a)) ** 1.35;
+    const turn = -Math.atan2(5 * Math.sin(a), 6.5 * Math.cos(a));
+    const size = 0.7 + rnd() * 0.4;
+    add(marks, 'oval', clover, x, -0.01, z, 1.03, 0.017, size, 0, 0, turn);
+    add(marks, 'bud', M.lime, x + rnd() - 0.5, 0, z + rnd() - 0.5, size * 0.48, 0.01, 0.16, 0, 0, turn);
+    const offset = i % 2 ? -0.17 : 0.17;
+    const px = x + Math.sin(turn) * offset,
+      pz = z + Math.cos(turn) * offset;
+    add(marks, 'bud', i % 3 ? dust : M.sand, px, 0.009, pz, size * 0.32, 0.018, size * 0.23, 0, 0, turn);
+    if (i % 3 === 0) add(marks, 'bud', dust, px + 0.38, 0.008, pz - 0.23, 0.1, 0.011, 0.09);
+  }
+  finish(marks).traverse((o) => (o.castShadow = false));
+
+  // Flutter up from the flower bed on approach, then settle there again.
+  // Leaving and coming back can start a new flight. A stationary toy cannot.
+  const flock = group(root);
+  const wings = [M.blush, M.teal, M.bright, M.blush].map((m) => butterfly(flock, m));
+  let start = -Infinity,
+    side = 1,
+    near = false;
+  return (g) => {
+    const dx = g.player.x - gate.x;
+    root.visible = Math.abs(dx) < 24;
+    if (g.time < start) {
+      start = -Infinity;
+      near = false;
+    }
+    if (!root.visible) {
+      near = false;
+      return;
+    }
+    const approaching = Math.abs(dx) < 5.5 && g.player.z < -8.55;
+    if (approaching && !near && g.time - start > 4.5) {
+      start = g.time;
+      side = dx > 0 ? -1 : 1;
+    }
+    near = approaching;
+    const age = g.time - start;
+    flock.visible = age < 3.6;
+    if (!flock.visible) return;
+    wings.forEach((flutter, i) => {
+      const u = Math.min(1, Math.max(0, (age - i * 0.14) / 3.07));
+      const t = Math.PI * u,
+        arc = Math.sin(t);
+      flutter(
+        g.time + 1.7 * i,
+        side * (-4.6 * Math.cos(t) + i - 1.5 + 0.48 * Math.sin(t * 4 + i)),
+        0.32 + arc * (3.33 + 0.31 * i + 0.4 * Math.sin(t * 7 + i)),
+        -16.41 + arc * arc * (4.63 + 0.96 * Math.cos(t * 3 + i * 2))
+      );
+    });
   };
 }
 
@@ -315,27 +388,33 @@ function section(scene, x, width, i, count, level, rnd) {
   if (id === 1) {
     if (i % 2 === 0) picnic(banks, offset);
     else {
-      tree(banks, offset, -12.6, 1.94, M.treeFoliageSakura);
+      tree(banks, offset, -19.6, 1.94, M.treeFoliageSakura);
       for (let j = 0; j < 28; j++)
-        flowers(banks, rnd() * 6 - 3, -9.6 - rnd() * 1.8, j % 4 === 0 ? M.blush : M.bright, 1.6 + rnd());
+        flowers(
+          banks,
+          rnd() * 6 - 3,
+          -16.6 - rnd() * 1.8,
+          j % 4 === 0 ? M.blush : M.bright,
+          1.6 + rnd()
+        );
     }
   } else if (id === 2) {
     if (i % 3 === 0) {
-      const mill = group(node, offset, 0, -12.13);
+      const mill = group(node, offset, 0, -19.13);
       mill.scale.setScalar(0.92);
       blades = windmill(mill, 0, 0.89, 0);
     } else orchardCart(banks, offset);
   } else if (i === count - 1) cottage(banks, offset);
   else if (i % 2 === 0) pool(banks, offset, rnd);
   else {
-    tree(banks, offset, -12.41, 1.96, M.treeFoliageSakura);
+    tree(banks, offset, -19.41, 1.96, M.treeFoliageSakura);
     for (const s of [-1, 1]) {
       for (let j = 0; j < 6; j++) {
         const px = offset + s * (0.86 + 0.32 * j);
         const h = 0.74 + 0.49 * rnd();
-        add(banks, 'bud', M.leaf, px, h * 0.45, -10.45, 0.073, h * 0.59, 0.083);
-        add(banks, 'bud', M.brown, px, h, -10.45, 0.11, 0.28, 0.11);
-        add(banks, 'oval', M.stairMoss, px, 0.056, -10.48 + rnd() * 0.33, 0.29, 0.21, 0.22);
+        add(banks, 'bud', M.leaf, px, h * 0.45, -17.45, 0.073, h * 0.59, 0.083);
+        add(banks, 'bud', M.brown, px, h, -17.45, 0.11, 0.28, 0.11);
+        add(banks, 'oval', M.stairMoss, px, 0.056, -17.48 + rnd() * 0.33, 0.29, 0.21, 0.22);
       }
     }
   }
@@ -345,12 +424,12 @@ function section(scene, x, width, i, count, level, rnd) {
     tree(
       banks,
       side,
-      -12.12 + rnd(),
+      -19.12 + rnd(),
       1.05 + rnd() * 0.53,
       id !== 2 && (i + s) % 3 === 0 ? M.treeFoliageSakura : M.treeFoliage1,
       id === 2
     );
-    tree(banks, side * 0.74, -14.3, 1.08 + rnd() * 0.66, i % 2 ? M.pine : M.treeFoliage2, id === 2);
+    tree(banks, side * 0.74, -21.3, 1.08 + rnd() * 0.66, i % 2 ? M.pine : M.treeFoliage2, id === 2);
     for (let j = 0; j < 3; j++)
       add(
         banks,
@@ -358,7 +437,7 @@ function section(scene, x, width, i, count, level, rnd) {
         j % 2 ? M.treeFoliage2 : M.leaf,
         side + j - 1,
         0.29,
-        -9.89 - rnd() * 0.2,
+        -16.89 - rnd() * 0.2,
         0.67,
         0.46 + rnd() * 0.39,
         0.68
@@ -370,7 +449,7 @@ function section(scene, x, width, i, count, level, rnd) {
         j ? M.pine : M.lime,
         side * 0.8 + rnd() * 2,
         -1.4,
-        -22 - j * 10 - rnd() * 3,
+        -27 - j * 8 - rnd() * 3,
         6 + rnd() * 4,
         3.1 + rnd() * 3,
         6.55
@@ -383,7 +462,7 @@ function section(scene, x, width, i, count, level, rnd) {
     [1.51, 0.22, 1.09],
     [2.61, 0, 0.62],
   ])
-    add(sky, 'oval', M.cloudWhite, cx * 1.44, cloudHeight + cy, -26, r * 1.48, r, r);
+    add(sky, 'oval', M.cloudWhite, cx * 1.44, cloudHeight + cy, -31, r * 1.48, r, r);
   for (let j = 0; j < width * 2; j++) {
     const px = (rnd() - 0.5) * width;
     add(water, 'bud', M.foam, px, -2.141, 6.28 + rnd() * 6.94, 0.11 + rnd() * 0.5, 0.013, 0.033);
@@ -419,8 +498,10 @@ export function trailArt(scene, level) {
   const sections = Array.from({ length: count }, (_, i) =>
     section(root, start + width * (i + 0.5), width, i, count, level, rnd)
   );
+  const detours = level.gates.filter(hasDetour).map((gate) => sidePath(root, gate, rnd));
   return (g) => {
     lip.visible = g.player.x - start < 21;
     for (const step of sections) step(g);
+    for (const show of detours) show(g);
   };
 }

@@ -90,32 +90,30 @@ run(async ({ browser, url, evidence }) => {
           );
       }
     }
-    async function drive(key, until, arg) {
-      if (!touch) {
-        const k =
-          width === 1920 ? { d: 'ArrowRight', a: 'ArrowLeft', w: 'ArrowUp', s: 'ArrowDown' }[key] : key;
-        await page.keyboard.down(k);
-        try {
-          await wait(until, arg);
-        } finally {
-          await page.keyboard.up(k);
-        }
-      } else {
-        const [dx, dy] = { d: [64, 0], a: [-64, 0], w: [0, -64], s: [0, 64] }[key];
-        const send = (type, x, y) =>
-          cdp.send('Input.dispatchTouchEvent', {
-            type,
-            touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
-          });
-        await send('touchStart', 95, height - 102);
-        await send('touchMove', 95 + dx, height - 102 + dy);
-        try {
-          await wait(until, arg);
-        } finally {
-          await send('touchEnd');
-        }
-      }
-    }
+    const drive = !touch
+      ? require('./keyboard.cjs')(page, read, wait, width === 1920)
+      : async (key, until, arg) => {
+          const [dx, dy] = {
+            forward: [64, 0],
+            back: [-64, 0],
+            far: [0, -64],
+            near: [0, 64],
+            face: [64, 0],
+          }[key];
+          if (key === 'face') until = () => Math.abs(readGame().player.yaw) < 0.03;
+          const send = (type, x, y) =>
+            cdp.send('Input.dispatchTouchEvent', {
+              type,
+              touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
+            });
+          await send('touchStart', 95, height - 102);
+          await send('touchMove', 95 + dx, height - 102 + dy);
+          try {
+            await wait(until, arg);
+          } finally {
+            await send('touchEnd');
+          }
+        };
     const pause = () => (touch ? input('pause') : page.keyboard.press('Escape'));
     const resume = () => (touch ? input('resume') : page.keyboard.press('Escape'));
     const refresh = async () => {

@@ -14,22 +14,15 @@ run(async ({ browser, url, evidence }) => {
   await require('./route.cjs')({
     read: () => page.evaluate(() => readGame()),
     wait,
-    drive: async (key, until, arg) => {
-      await page.keyboard.down(key);
-      try {
-        await wait(until, arg);
-      } finally {
-        await page.keyboard.up(key);
-      }
-    },
+    drive: require('./keyboard.cjs')(page, () => page.evaluate(() => readGame()), wait),
     stop: () => wait(() => readGame().player.speed === 0),
     bubble: () => page.keyboard.press('f'),
     whistle: () => page.keyboard.press('Space'),
   });
   // Visit both ends first, so lazy GPU uploads cannot mimic a resource leak.
-  await page.keyboard.down('d');
+  await page.keyboard.down('w');
   await page.waitForFunction(() => readGame().player.x > 7.5);
-  await page.keyboard.up('d');
+  await page.keyboard.up('w');
   await page.keyboard.press('r');
   await page.waitForTimeout(1000);
   const metrics = [];
@@ -56,13 +49,13 @@ run(async ({ browser, url, evidence }) => {
   await record();
   for (let k = 0; k < 24; k++) {
     // Exercise exhaust, spring suspension, sound, steering, grass and reset.
-    await page.keyboard.down('d');
+    await page.keyboard.down('w');
     await page.waitForTimeout(1250);
-    await page.keyboard.up('d');
+    await page.keyboard.up('w');
     await page.keyboard.press('Space');
-    await page.keyboard.down('a');
+    await page.keyboard.down('s');
     await page.waitForTimeout(1150);
-    await page.keyboard.up('a');
+    await page.keyboard.up('s');
     await page.keyboard.press('r');
     await page.waitForTimeout(2600);
     if ((k + 1) % 4 === 0) await record();

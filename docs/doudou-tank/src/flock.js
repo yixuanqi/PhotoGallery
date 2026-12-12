@@ -24,18 +24,23 @@ function walk(d, x, speed) {
 }
 export function follow(g) {
   const { level: l, player: p, ducks: flock } = g;
-  if (g.progress <= l.gates.length) {
+  if (!g.onBridge) {
     const gate = l.gates[g.progress];
-    const gather = gate?.kind === 'call' && g.gates[g.progress].called && p.x < gate.x - 0.12;
+    const gather =
+      gate?.kind === 'call' && g.gates[g.progress].called && gate.x - p.x < 10.2 && p.x < gate.x - 0.12;
     const lane = l.lane + Math.max(0, 2.1 - l.lane) * clamp((l.start - p.x) / 8);
     for (const [i, d] of flock.entries()) {
       d.call = Math.max(0, d.call - dt);
       d.cheer = Math.max(0, d.cheer - dt);
-      const aim = (gather ? gate.x - 1.25 : p.x - (d.call ? 0.45 : 1.12)) - 1.14 * i;
+      const aim =
+        Math.max(l.origin - 5.25, gather ? gate.x - 1.25 : p.x - (d.call ? 0.45 : 1.12)) - 1.14 * i;
       const limit = i ? flock[i - 1].x - 1.1 : Infinity;
       walk(d, Math.min(limit, aim), clamp(2.56 + Math.abs(aim - d.x) * 1.8, 2.6, 5.5));
       if (i) d.x = Math.min(limit, d.x);
-      d.z = lane + Math.sin(g.time * 2 + i * 2) * 0.06;
+      const room = gather
+        ? 0
+        : clamp((p.z + 1.6) * 2) * clamp(3.6 - Math.abs(p.x - d.x)) * Math.abs(Math.sin(p.yaw));
+      d.z = lane + Math.sin(g.time * 2 + i * 2) * 0.06 + 0.42 * room;
     }
     return;
   }

@@ -41,7 +41,7 @@ export const levels = {
     gates: [
       gate('call', -119),
       gate('hedge', -103, 0),
-      gate('mill', -88, -5.35, -1.9),
+      { ...gate('mill', -88, -5.35, -1.9), detour: true },
       gate('hedge', -73, 1),
       gate('hay', -58),
       gate('hedge', -43, 0),

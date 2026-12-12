@@ -34,12 +34,13 @@ function remember() {
     unlocked: Math.max(save?.unlocked || 1, level),
     checkpoint: g.won ? 0 : g.checkpoint,
     progress: g.won ? 0 : g.progress,
+    skipped: g.won ? [] : g.skipped,
     finished: g.won && g.level.id === 3,
   };
   storageOK = writeSave(save);
 }
-function enter(id, checkpoint = 0, progress = 0) {
-  g = createGame(id, audio.sound, progress);
+function enter(id, checkpoint = 0, progress = 0, skipped = []) {
+  g = createGame(id, audio.sound, progress, skipped);
   if (checkpoint) {
     g.checkpoint = 1;
     recover(g);
@@ -55,7 +56,7 @@ function action(id, n) {
     if (id === 'select' && n <= save?.unlocked) enter(n);
     if (id === 'start' || id === 'confirm') {
       if (!save || save.finished) enter(1);
-      else enter(save.level, save.checkpoint, save.progress);
+      else enter(save.level, save.checkpoint, save.progress, save.skipped);
     }
   } else if (mode === 'finished') {
     if (id === 'next' || id === 'confirm') {
@@ -123,17 +124,24 @@ function tick(now) {
   if (!document.hidden && (dirty || mode !== 'paused')) {
     if (mode === 'title') g.time += elapsed;
     if (mode === 'playing' || mode === 'celebrating' || mode === 'finished') {
-      const [x, z] = input.axis();
+      const axes = input.axis();
       const checkpoint = g.checkpoint,
         progress = g.progress,
+        skipped = g.skipped.length,
         won = g.won;
       acc += elapsed;
       while (acc >= dt) {
-        step(g, x, z);
+        step(g, ...axes);
         acc -= dt;
       }
       audio.update(g, elapsed);
-      if (progress !== g.progress || checkpoint !== g.checkpoint || won !== g.won) remember();
+      if (
+        progress !== g.progress ||
+        skipped !== g.skipped.length ||
+        checkpoint !== g.checkpoint ||
+        won !== g.won
+      )
+        remember();
       if (!won && g.won) change('celebrating');
       if (mode === 'celebrating' && g.after > (g.level.id === 3 ? 3.25 : 1.65)) change('finished');
     }

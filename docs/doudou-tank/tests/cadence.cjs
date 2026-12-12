@@ -33,14 +33,7 @@ run(async ({ browser, url, evidence }) => {
         throw e;
       });
     const get = () => page.evaluate(() => readGame());
-    const drive = async (key, cond, arg) => {
-      await page.keyboard.down(key);
-      try {
-        await wait(cond, arg);
-      } finally {
-        await page.keyboard.up(key);
-      }
-    };
+    const drive = require('./keyboard.cjs')(page, get, wait);
     const whistle = () => page.keyboard.press('Space');
     const api = {
       read: get,
@@ -57,15 +50,15 @@ run(async ({ browser, url, evidence }) => {
       await page.keyboard.press('Enter');
       await wait((l) => readGame().mode === 'playing' && readGame().level.id === l, level);
       const approachTime = await route(api);
-      if (level === 1) await drive('d', () => readGame().player.x > -0.54);
+      if (level === 1) await drive('forward', () => readGame().player.x > -0.54);
       if (level === 2) {
-        await drive('d', () => readGame().player.x > -5.1);
+        await drive('forward', () => readGame().player.x > -5.1);
         await wait(() => readGame().checkpoint === 1);
-        await drive('d', () => readGame().player.x > 4);
+        await drive('forward', () => readGame().player.x > 4);
       }
       if (level === 3) {
-        await drive('w', () => readGame().player.z <= -3.8);
-        await drive('d', () => readGame().docked);
+        await drive('far', () => readGame().player.z <= -3.8);
+        await drive('forward', () => readGame().docked);
         await whistle();
       }
       await wait(() => readGame().mode === 'finished');

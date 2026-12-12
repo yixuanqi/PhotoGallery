@@ -1,53 +1,79 @@
-import { clearSide, nearLane, farLane, stopDistance, turnout, pastTrail } from './trail.js';
+import { obstructed, stopDistance } from './trail.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b));
 const move = (n, target, delta) => n + clamp(target - n, -delta, delta);
+const angle = (n) => Math.atan2(Math.sin(n), Math.cos(n));
+const quarter = Math.PI / 2;
 
-// Screen-space directions request a bearing. Only the signed longitudinal
-// speed can translate the chassis. Stops clip the whole displacement vector.
-export function steer(g, x, z, dt) {
-  const { player: p, level: l, progress: i } = g;
-  const gate = l.gates[i];
-  const entered = pastTrail(g);
-  const ditch = entered && l.id === 3;
-  const [safeX] = turnout(l, i);
-  let minX = entered ? l.start - 1.6 : safeX - (i === 0 ? 1.6 : 0);
-  let maxX = l.end,
-    minZ = farLane,
-    maxZ = nearLane;
-  let target = p.yaw;
-  const power = Math.min(1, Math.hypot(x, z));
-  let throttle = (x < 0 ? -1 : 1) * power;
-  const along = () => {
-    target = 0;
-    throttle = clamp(x, -1, 1);
-  };
-  if (power) target = x < 0 ? Math.atan2(z, -x) : Math.atan2(-z, x);
-  let guiding = false;
-  if (gate) {
-    // A diagonal stick pushed into the verge should keep rolling along it.
-    if (x && ((p.z <= minZ + 0.001 && z < 0) || (p.z >= maxZ - 0.001 && z > 0))) along();
-    const hedge = gate.kind === 'hedge';
-    const gap = gate.x - p.x;
-    if (hedge && gap < stopDistance - 0.0001) {
-      // Keep both corners clear while threading the narrow gap.
-      along();
-    } else if (
-      hedge
-        ? !clearSide(gate, p.z) || Math.abs(target) > 0.001 || Math.abs(p.yaw) > 0.001
-        : g.gates[i].open < 1
-    ) {
-      maxX = gate.x - stopDistance;
+// Keyboard throttle and turn are independent. A thumbstick points into the
+// scene instead, with a short reverse stroke for backing out of tight spaces.
+export function steer(g, x, z, dt, relative) {
+  const { player: p, level: l } = g;
+  const before = p.yaw;
+  let throttle = x,
+    target = before,
+    rate = 3.5;
+  if (relative) {
+    if (z) {
+      rate = 2.7 - (0.88 * p.speed) / 4.4;
+      target = before - z * rate * dt;
+      // A small detent on release helps line up with a path after a long turn.
+      // Short taps and diagonal bearings stay exactly where the player left them.
+      p.sweep = p.sweep - z * rate * dt;
+      const straight = Math.round(target / quarter) * quarter;
+      p.straightening = Math.abs(p.sweep) > 0.36 && Math.abs(target - straight) < 0.16 ? straight : null;
     }
-  } else if (!entered) {
-    // The approach curves gently from either side of the open road into
-    // the bridge lane. Steering is applied through the treads, never a snap.
-    along();
-    maxZ = -1;
-    guiding = true;
-    target = Math.atan2((p.z - l.base) * 1.45, Math.max(0.65, l.start - p.x - 0.6));
-    if (x < 0) target = 0;
+  } else if (x || z) {
+    const reverse = x < 0 && Math.abs(z) < 0.01;
+    throttle = Math.min(1, Math.hypot(x, z)) * (reverse ? -1 : 1);
+    target = reverse ? 0 : Math.atan2(-z, x);
+    p.straightening = null;
+    if (Math.abs(angle(target - before)) > 0.15) throttle = 0;
+  }
+  if (!(relative && z)) {
+    p.sweep = 0;
+    if (p.straightening != null) {
+      target = p.straightening;
+      if (Math.abs(angle(target - before)) < 1e-7) p.straightening = null;
+    }
+  }
+  let minX = l.origin - 5,
+    maxX = l.end,
+    minZ = -12.4,
+    maxZ = -1.12;
+  const ditch = l.id === 3;
+  const last = l.gates.at(-1).x + stopDistance;
+  const along = (bearing = 0) => {
+    target = bearing;
+    p.straightening = null;
+    throttle = x;
+    if (Math.abs(angle(target - before)) > 0.72) throttle = 0;
+  };
+  if (!g.onBridge) {
+    // The final few metres funnel into the ramp. Let the player turn around,
+    // or drive back into the meadow at any time before committing to a crossing.
+    if (!relative || z || x <= 0 || p.x < last) p.guiding = false;
+    if (p.x >= last && g.progress >= l.gates.length) {
+      const remaining = l.start - p.x;
+      const entry = ditch && p.z < -3.08 && g.progress > l.gates.length ? -3.4 : l.base;
+      const delta = p.z - entry;
+      let guide = Math.atan2(delta * 1.65, Math.max(0.2, remaining - 0.9));
+      if (remaining < 0.25) guide = Math.abs(delta) > 0.13 ? Math.sign(delta) * quarter : 0;
+      if (p.z < -3.05 && p.x >= -15.5 && entry !== -3.4) guide = -quarter;
+      if (!relative || !z) {
+        if (x > 0 && (!relative || p.guiding || Math.abs(before) < 1.38)) {
+          p.guiding = true;
+          along(guide);
+        }
+        if (x < 0 && !relative) along();
+      }
+      if (p.z < -3.05 && p.x >= -15.5 && entry !== -3.4) maxX = p.x;
+      if (p.x > -15.5) minZ = ditch ? -4.05 : -3.05;
+      if (remaining < 0.13 && (Math.abs(delta) > 0.17 || Math.abs(before) > 0.14)) maxX = p.x;
+    }
   } else if (!ditch) {
+    // Bridge rails keep the treads on the broad deck and off the duck walk.
+    if (g.checkpoint) minX = l.start - 1.6;
     along();
     minZ = l.base - 0.68;
     maxZ = l.base + 0.42;
@@ -55,30 +81,28 @@ export function steer(g, x, z, dt) {
   } else if (p.x <= -10.4 + 1e-7) {
     minZ = -4.05;
     maxZ = -1.22;
-    if (z > 0 && p.z >= -1.23) along();
-    if (p.z > -3.08 || Math.abs(p.yaw) > 0.001 || Math.abs(target) > 0.001) maxX = -10.4;
+    if (p.z > -3.08 || Math.abs(before) > 0.03 || Math.abs(target) > 0.03) maxX = -10.4;
+    if (relative && !z && x > 0 && p.z <= -3.08 && Math.abs(before) < 0.65) along();
   } else {
-    along();
     minZ = -4.05;
     maxZ = -3;
-    guiding = true;
-    if (x >= 0) target = Math.atan2((p.z + 3.38) * 1.55, Math.max(0.7, -p.x - 1.2));
+    along(x < 0 ? 0 : Math.atan2((p.z + 3.38) * 1.55, Math.max(0.7, -p.x - 1.2)));
     maxX = 0;
   }
-
-  if (g.aiming) {
-    target = 0;
-    throttle = 0;
+  // On a shallow approach to the lawn edge, follow the verge instead of
+  // stalling on a tiny sideways component. Turning always takes priority.
+  if (!g.onBridge && throttle && !(relative && z)) {
+    const sideSpeed = -Math.sin(target) * throttle;
+    if ((p.z <= minZ + 0.01 && sideSpeed < 0) || (p.z >= maxZ - 0.01 && sideSpeed > 0)) {
+      const parallel = Math.round(target / Math.PI) * Math.PI;
+      if (Math.abs(target - parallel) < 0.32) target = parallel;
+    }
   }
+  const turn = clamp(angle(target - before), -rate * dt, rate * dt);
+  p.yaw = angle(before + turn);
+  if (Math.abs(p.yaw) < 1e-10) p.yaw = 0;
+  p.turnRate = turn / dt;
   const old = p.travel;
-  const bigTurn = Math.abs(target - p.yaw) > 0.14;
-  if (bigTurn && Math.abs(old) > 0.08 && !guiding) {
-    throttle = 0;
-  } else {
-    p.yaw = move(p.yaw, target, dt * (guiding ? 2.2 : 3.5));
-    if (!guiding && Math.abs(target - p.yaw) > 0.001) throttle = 0;
-  }
-  // Release the brake after a pivot. Opposite horizontal input backs up.
   const speed = move(old, 4.4 * throttle, (throttle && old * throttle >= 0 ? 10 : 19) * dt);
   const dx = Math.cos(p.yaw) * speed * dt,
     dz = -Math.sin(p.yaw) * speed * dt;
@@ -86,6 +110,7 @@ export function steer(g, x, z, dt) {
   if (Math.abs(dx) > 1e-10) factor = Math.min(factor, ((dx > 0 ? maxX : minX) - p.x) / dx);
   if (Math.abs(dz) > 1e-10) factor = Math.min(factor, ((dz > 0 ? maxZ : minZ) - p.z) / dz);
   factor = clamp(factor, 0, 1);
+  if (!g.onBridge && obstructed(g, p.x + dx * factor, p.z + dz * factor)) factor = 0;
   p.x += dx * factor;
   p.z += dz * factor;
   p.distance += speed * dt * factor;
@@ -94,13 +119,19 @@ export function steer(g, x, z, dt) {
   p.vz = -Math.sin(p.yaw) * p.travel;
   p.speed = Math.abs(p.travel);
   p.lean += (clamp(p.travel - old, -0.2, 0.2) * 0.42 - p.lean) * dt * 9;
-  if (!entered && p.x >= (gate ? gate.x + stopDistance : l.start)) {
+  const gate = l.gates[g.progress];
+  if (gate && p.x >= gate.x + stopDistance) {
+    if (gate.kind !== 'hedge' && g.gates[g.progress].open < 1) g.skipped.push(g.progress);
     g.progress++;
   }
+  if (!g.onBridge && p.x >= l.start) {
+    g.onBridge = true;
+    g.progress = l.gates.length + 1;
+  } else if (g.onBridge && !g.checkpoint && p.x < l.start - 0.6) g.onBridge = false;
   if (ditch && p.x >= -0.00001) {
     g.docked = true;
     g.checkpoint = 1;
-    p.travel = p.vx = p.vz = p.speed = 0;
+    p.travel = p.turnRate = p.vx = p.vz = p.speed = 0;
     g.sound('wood');
   }
 }

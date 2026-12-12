@@ -52,23 +52,16 @@ run(async ({ browser, url, evidence }) => {
   await require('./route.cjs')({
     read,
     wait,
-    drive: async (key, until, arg) => {
-      await page.keyboard.down(key);
-      try {
-        await wait(until, arg);
-      } finally {
-        await page.keyboard.up(key);
-      }
-    },
+    drive: require('./keyboard.cjs')(page, read, wait),
     stop: () => wait(() => readGame().player.speed === 0),
     bubble: () => page.keyboard.press('f'),
     whistle: () => page.keyboard.press('Space'),
   });
   for (const ticks of [424, 460]) {
     await page.keyboard.press('r');
-    await hold('s', 90);
-    // Three pivot steps first, then the original driving interval.
-    await hold('d', ticks + 3);
+    await hold('d', 90);
+    // The tracks now accelerate as soon as the forward key is pressed.
+    await hold('w', ticks);
     await advance(180);
     const { level, mode, player, tilt } = await page.evaluate(() => readGame());
     assert.equal(mode, 'playing');

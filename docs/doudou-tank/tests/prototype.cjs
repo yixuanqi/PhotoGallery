@@ -2,7 +2,7 @@
 // All state reads are snapshots. Inputs travel via a keyboard or a touch device.
 const assert = require('node:assert/strict');
 module.exports = async ({ drive, wait, read, photo, recover, whistle, refresh, stop }) => {
-  await drive('d', () => readGame().player.x > 4);
+  await drive('forward', () => readGame().player.x > 4);
   await stop();
   await whistle();
   const start = (await read()).time;
@@ -24,10 +24,11 @@ module.exports = async ({ drive, wait, read, photo, recover, whistle, refresh, s
       const signed = side * x;
       if (signed >= 3.4 && signed <= 5.7) return;
       const right = x < side * 4.55;
-      await drive(right ? 'd' : 'a', ([goal, sign]) => (readGame().player.x - goal) * sign >= 0, [
-        side * 4.55 - (right ? 0.88 : -0.88),
-        right ? 1 : -1,
-      ]);
+      await drive(
+        right ? 'forward' : 'back',
+        ([goal, sign]) => (readGame().player.x - goal) * sign >= 0,
+        [side * 4.55 - (right ? 0.88 : -0.88), right ? 1 : -1]
+      );
       await stop();
     }
     assert.fail('Unable to park on the seesaw after correcting with drive inputs');
@@ -49,7 +50,7 @@ module.exports = async ({ drive, wait, read, photo, recover, whistle, refresh, s
   await wait(() => readGame().tilt < -0.92 && readGame().ducks[1].x > 2.5);
   await photo('out');
   // Release too early, return to the island and try again.
-  await drive('a', () => readGame().player.x < 0.85);
+  await drive('back', () => readGame().player.x < 0.85);
   await stop();
   await wait(() => readGame().ducks[2].x < 0);
   assert.ok(!(await read()).won);

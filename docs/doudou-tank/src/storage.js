@@ -14,6 +14,13 @@ export function readSave() {
       s.progress <= levels[s.level].gates.length + 1
         ? { progress: s.progress }
         : {}),
+      ...(Array.isArray(s.skipped)
+        ? {
+            skipped: s.skipped.filter(
+              (i) => Number.isInteger(i) && i >= 0 && i < s.progress && i < levels[s.level].gates.length
+            ),
+          }
+        : {}),
       finished: s.finished === true && s.unlocked === 3,
     };
   } catch {

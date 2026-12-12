@@ -7,7 +7,7 @@ export function bridgeStart(id) {
   return createGame(id, undefined, levels[id].gates.length + 1);
 }
 
-export function createGame(id, sound = () => {}, progress = 0) {
+export function createGame(id, sound = () => {}, progress = 0, skipped = []) {
   const level = levels[id];
   const [x, z] = turnout(level, progress);
   return {
@@ -15,11 +15,12 @@ export function createGame(id, sound = () => {}, progress = 0) {
     player: { ...vehicle(level, x), z },
     ducks: makeFlock(level, x),
     progress,
-    gates: gateStates(level, progress),
+    skipped: [...skipped],
+    gates: gateStates(level, progress, skipped),
+    onBridge: progress > level.gates.length,
     bubble: null,
     burst: null,
     cooldown: 0,
-    aiming: false,
     docked: false,
     ferry: 0,
     pulling: false,
@@ -37,7 +38,12 @@ export function createGame(id, sound = () => {}, progress = 0) {
 }
 
 export function recover(g) {
-  const fresh = createGame(g.level.id, g.sound, g.checkpoint ? g.level.gates.length + 1 : g.progress);
+  const fresh = createGame(
+    g.level.id,
+    g.sound,
+    g.checkpoint ? g.level.gates.length + 1 : g.progress,
+    g.skipped
+  );
   if (g.checkpoint) {
     const middle = g.level.id === 2;
     Object.assign(fresh.player, {
@@ -69,7 +75,7 @@ export function whistle(g) {
   g.sound('call');
 }
 
-export function step(g, x = 0, z = 0) {
+export function step(g, x = 0, z = 0, relative = false) {
   if (g.won) {
     g.time += dt;
     g.after += dt;
@@ -88,7 +94,7 @@ export function step(g, x = 0, z = 0) {
   g.time += dt;
   const previous = g.tilt;
   updateTrail(g, dt);
-  drive(g, x, z);
+  drive(g, x, z, relative);
   if (g.docked && !g.crossing) {
     const p = g.player;
     p.pitch *= 0.89;
@@ -110,7 +116,7 @@ export function step(g, x = 0, z = 0) {
   if (Math.abs(previous) < 0.92 && Math.abs(g.tilt) >= 0.92) g.sound('wood');
   follow(g);
   if (g.won) {
-    Object.assign(g.player, { speed: 0, travel: 0, vx: 0, vz: 0, lean: 0 });
+    Object.assign(g.player, { speed: 0, travel: 0, turnRate: 0, vx: 0, vz: 0, lean: 0 });
     g.sound('win', g.level.id);
   }
 }
