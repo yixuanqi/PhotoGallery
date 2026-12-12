@@ -186,6 +186,7 @@ test('the release loads a consistent set of input, simulation and view assets',(
     ['bay/main.js','./view.js'],['bay/main.js','./match.js'],['bay/view.js','./match.js'],
     ['bay/view.js','./base.js'],['bay/view.js','./castle.js'],['bay/match.js','./siege.js'],
     ['bay/view.js','../story/meadow.js'],
+    ['bay/view.js','./echo-art.js'],['bay/match.js','./tactics.js'],['bay/main.js','./tactics.js'],
   ]) {
     assert.ok(read(source).includes(asset+'?v='+version),source+' must request '+asset+' at '+version);
   }

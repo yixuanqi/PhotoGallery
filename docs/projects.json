@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 49,
+  "catalogVersion": 50,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-12",
@@ -1273,10 +1273,11 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "testing",
-      "summary": "加入鸭鸭队或熊熊队，在风铃湾守护巡游城堡。回营修车，击破敌堡切断复活。可选 90 秒城堡战或 75 秒经典接力赛。",
+      "summary": "在风铃湾加入鸭鸭队或熊熊队。用回声分身重演走位与射击，指挥队友集火或回防。可选 90 秒城堡战或 75 秒经典接力赛。",
       "tags": [
         "风铃湾",
         "3v3 城堡战",
+        "回声分身",
         "全键盘操作",
         "立体绘本"
       ],
@@ -1293,8 +1294,8 @@
       "galaxy": {
         "icon": "🦆",
         "category": "online",
-        "description": "鸭堡和熊堡沿岸巡游。城堡还在，出局 4 秒后就能回营复活。率先击破敌堡并击退剩余车辆即可获胜。",
-        "note": "v0.3.0 试玩。左右键选队，上下键切换城堡战和接力赛，回车开赛。WASD 驾驶，鼠标左键或方向键射击。",
+        "description": "鸭堡和熊堡沿岸巡游。让分身重走最近 4 秒的路线，掩护自己转向。选择集火，等分身越过中线，与队友合击敌堡。",
+        "note": "v0.4.0 试玩。左右选队，上下切换模式，回车开赛。WASD 驾驶，鼠标左键或方向键射击。城堡战按 Q 释放分身，按 E 指挥队友。",
         "linkText": "↗ 选择队伍",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/steam-isles",
         "palette": [

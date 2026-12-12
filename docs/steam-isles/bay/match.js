@@ -1,4 +1,5 @@
-import { castleDuration, strongholds, patrol, supplies, damageFort, objective, sideOf } from './siege.js?v=0.3.0';
+import { castleDuration, strongholds, patrol, supplies, damageFort, objective, sideOf } from './siege.js?v=0.4.0';
+import { record, replay, command, reconcile, directive } from './tactics.js?v=0.4.0';
 
 // All gameplay runs on fixed ticks. Neither the view nor the cursor feeds back
 // into movement. +X is screen right and +Z points down the screen.
@@ -22,6 +23,7 @@ export function match(team = 'duck', seed = 1, mode = 'relay') {
       id, team: duck ? 'duck' : 'bear', x: (duck ? -1 : 1) * startX,
       z: (castle ? [0,-7.45,7.45] : [0,-6.7,6.7])[slot], yaw, aim: yaw, hp: 100, points: 0, hits: 0,
       respawn:0, returns:0, shield:0, siege:0, quiet:0, repair:0,
+      task:'auto', casts:0, echoDamage:0,
       speed: 0, distance: 0, hit: 0, shot: 0, dash: 0, boost: 0, burst: 0,
       wait: 0, think: 0, course: yaw, gas: 0, side: slot === 1 ? -1 : 1,
     };
@@ -29,6 +31,7 @@ export function match(team = 'duck', seed = 1, mode = 'relay') {
   return {
     mode, forts, bases, solids:[...cover,...forts], duration:castle ? castleDuration : duration,
     reason:null, team, active: team === 'duck' ? 0 : 3, units, orbs: [], shots: 0, dashes: 0,
+    order:'auto', echo:null, echoCooldown:0, tape:[], replay:[],
     ticks: 0, time: 0, winner: null, emit() {},
     random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296),
   };
@@ -112,10 +115,8 @@ function blocks(a, b) {
   });
 }
 
-// Bots pick a short walkable arc. Blend in lane preferences, circling and
-// separation so the other five drivers do not all queue on the same path.
-function think(g, u) {
-  u.think = .17 + g.random() * .11;
+function assignment(g, u) {
+  if (u.task !== 'auto') return directive(g,u,blocks);
   let goal, best = Infinity;
   for (const v of g.units) {
     if (!v.hp || v.team === u.team) continue;
@@ -124,9 +125,17 @@ function think(g, u) {
     if (cost < best) { best = cost; goal = v; }
   }
   if (g.forts.length) goal = objective(g,u,goal,blocks);
+  return {goal,target:goal?.patrol ? null : goal};
+}
+
+// Bots pick a short walkable arc. Blend in lane preferences, circling and
+// separation so the other five drivers do not all queue on the same path.
+function think(g, u) {
+  u.think = .17 + g.random() * .11;
+  const {goal,target} = assignment(g,u);
   if (!goal) { u.gas = 0; return; }
   const x = goal.x - u.x, z = goal.z - u.z, dist = hypot(x, z);
-  if (goal.patrol && dist < 1.2) { u.gas = 0; return; }
+  if (goal.patrol && dist < 1.2) { u.gas = 0; botShot(g,u,target); return; }
   const bearing = atan2(z, x), blocked = blocks(u, goal);
   if (g.random() < .035) u.side *= -1;
   const orbit = goal.patrol ? 0 : blocked ? .5 : clamp((12 - dist) * .26, 0, 2.26);
@@ -156,21 +165,28 @@ function think(g, u) {
     if (score > high) { high = score; u.course = dir; }
   }
   u.gas = dist > 10 ? .84 : .65;
-  if (!goal.patrol && !u.wait && !blocked && dist < 17) {
-    u.aim = bearing + (g.random() - .5) * .54;
+  botShot(g,u,target);
+}
+
+function botShot(g,u,target) {
+  if (target && !u.wait && !blocks(u,target) && hypot(target.x-u.x,target.z-u.z) < 17) {
+    u.aim = atan2(target.z-u.z,target.x-u.x) + (g.random() - .5) * .54;
     u.wait = 1.14 + g.random() * 1.04;
     toss(g, u);
   }
 }
 
-function toss(g, u) {
+function toss(g, u, echo = false) {
   const dx = cos(u.aim), dz = sin(u.aim);
   // Trace from the centre too, so a flower bed touching the nose still blocks.
   const ball = { x: u.x + dx*1.65, z: u.z + dz*1.65, dx, dz, owner: u.id, team: u.team };
   if (g.mode === 'castle') ball.travel = 1.65;
-  u.shot = .45;
-  u.shield = 0;
-  if (u.id === g.active) g.shots++;
+  if (echo) ball.echo = true;
+  else {
+    u.shot = .45;
+    u.shield = 0;
+    if (u.id === g.active) g.shots++;
+  }
   if (blocks(u, ball)) g.emit('pop', ball);
   else { g.orbs.push(ball); g.emit('shoot', ball); }
 }
@@ -195,9 +211,9 @@ function drive(g, u, keys) {
     } else if (Number.isFinite(keys.mouseAim)) {
       u.aim = keys.mouseAim;
     }
-    if (!u.shot && (keyboard || keys.mouseFire)) {
-      toss(g, u);
-    }
+    const fired = !u.shot && !!(keyboard || keys.mouseFire);
+    if (fired) toss(g, u);
+    if (g.mode === 'castle') record(g,u,fired,step);
   } else {
     if (!u.think) think(g, u);
     const delta = angle(u.course - u.yaw);
@@ -227,13 +243,17 @@ function advance(g, ball) {
     g.emit('pop', ball);
     return false;
   }
-  if (damageFort(g,ball,damage)) return false;
+  const power = ball.echo ? damage/2 : damage;
+  if (damageFort(g,ball,power)) return false;
   for (const v of g.units) {
     if (!v.hp || v.team === ball.team) continue;
     if (!ends.some(s => hypot(ball.x-v.x-s*cos(v.yaw), ball.z-v.z-s*sin(v.yaw)) < radius + .21)) continue;
     if (v.shield > 0) { g.emit('pop',ball); return false; }
     const owner = g.units[ball.owner];
-    v.hp = Math.max(0, v.hp - damage);
+    v.lastDamage = Math.min(power,v.hp);
+    v.lastEcho = !!ball.echo;
+    if (ball.echo) owner.echoDamage += v.lastDamage;
+    v.hp -= v.lastDamage;
     v.hit = .2;
     owner.hits++;
     g.emit('hit', v);
@@ -273,6 +293,11 @@ export function play(g, cmd = {}) {
     if (Number.isFinite(cmd.mouseAim)) g.units[g.active].aim = cmd.mouseAim;
     return;
   }
+  const driver = g.units[g.active];
+  if (g.bases.length) {
+    if (cmd.order) command(g,cmd.order);
+    replay(g,cmd.echo,step,toss);
+  }
   patrol(g,step);
   for (const u of g.units) if (u.hp) drive(g, u, cmd);
   const live = g.units.filter(u => u.hp);
@@ -281,4 +306,5 @@ export function play(g, cmd = {}) {
   g.orbs = g.orbs.filter(b => advance(g, b));
   if (g.bases.length) supplies(g,step,freeSpawn);
   resolve(g);
+  if (g.bases.length) reconcile(g,driver);
 }

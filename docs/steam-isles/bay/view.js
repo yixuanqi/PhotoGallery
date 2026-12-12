@@ -1,8 +1,9 @@
-import { makeBase } from './base.js?v=0.3.0';
-import { makeCastle } from './castle.js?v=0.3.0';
-import { makeArena } from '../story/meadow.js?v=0.3.0';
+import { makeBase } from './base.js?v=0.4.0';
+import { makeCastle } from './castle.js?v=0.4.0';
+import { makeArena } from '../story/meadow.js?v=0.4.0';
+import { makeEcho } from './echo-art.js?v=0.4.0';
 import { makeRider } from './crew.js';
-import { clamp, cover, damage, castleReach } from './match.js?v=0.3.0';
+import { clamp, cover, damage, castleReach } from './match.js?v=0.4.0';
 
 const colors = { duck: '#e9472e', bear: '#206dbc' };
 const sides = ['duck', 'bear'];
@@ -48,6 +49,7 @@ export function makeView() {
   let w, h, ratio, aspect, cx, cz, scale, follow, events = [], clock = 0;
   const X = x => (x - cx)*scale + w/2;
   const Y = (z, height=0) => ((z - cz)*tilt - height*rise)*scale + h/2;
+  const echo = makeEcho(scene,c,X,Y);
 
   function resize() {
     w = innerWidth;
@@ -68,6 +70,7 @@ export function makeView() {
   resize();
 
   function title(team,mode,dt) {
+    echo.update(null);
     scene.fog.near = 21;
     const half = Math.tan(intro.fov*Math.PI/360) * aspect * 11.55;
     const x = half*(aspect < 1.52 ? .48 : .395);
@@ -184,16 +187,21 @@ export function makeView() {
       rider.root.scale.setScalar(rider.baseScale);
       if (u.hp) rider.update(u,clock,dt);
     }
+    echo.update(g.echo,p,clock,dt);
     ring.visible = p.hp > 0;
     ring.position.set(p.x,.025,p.z);
     ring.scale.setScalar(1+.035*Math.sin(clock*6));
     renderer.render(scene,cam);
-    for (const f of g.forts) if (f.hp) fortTag(f);
+    if (g.echo) echo.marks(g.echo,clock,scale,tilt);
+    for (const f of g.forts) if (f.hp) {
+      const marked = g.order === (f.team===g.team ? 'defend' : 'attack');
+      fortTag(f,marked ? g.order : null);
+    }
     if (p.respawn) {
       const b = g.bases[p.team==='duck'?0:1];
       halo(b,'#ffed7d',2.1+.18*Math.cos(clock*6));
     }
-    for (const u of live) tags(u,u===p);
+    for (const u of live) tags(u,u===p,u.team===g.team && u.task);
     if (point && p.hp && g.forts.length) reach(p,point);
     for (const b of g.orbs) orb(b);
     events = events.filter(e => splash(e,g.time-e.start));
@@ -233,10 +241,46 @@ export function makeView() {
     c.stroke();
     c.restore();
   }
-  function fortTag(f) {
+  // A pennant for the push and a shield for the guard. The same sign on the
+  // objective and each responding driver makes the order legible at a glance.
+  function badge(x,y,order,size) {
+    const attack = order==='attack';
+    c.save();
+    c.translate(x,y);
+    c.scale(size,size);
+    c.beginPath();
+    c.moveTo(-.5,-.52);
+    c.lineTo(.5,-.52);
+    c.lineTo(.5,.23);
+    if (attack) {
+      c.lineTo(.5,.56);
+      c.lineTo(0,.38);
+      c.lineTo(-.5,.56);
+    } else {
+      c.quadraticCurveTo(.46,.44,0,.61);
+      c.quadraticCurveTo(-.46,.44,-.5,.23);
+    }
+    c.closePath();
+    c.lineJoin = 'round';
+    c.lineWidth = .14;
+    c.strokeStyle = '#fff8cf';
+    c.stroke();
+    c.fillStyle = attack ? '#b45116' : '#504184';
+    c.fill();
+    c.restore();
+    c.save();
+    c.font = '900 '+Math.round(size*.73)+'px Microsoft YaHei,sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#fff6cc';
+    c.fillText(attack?'攻':'守',x,y-size*.035);
+    c.restore();
+  }
+  function fortTag(f,order) {
     const x = X(f.x), y = Y(f.z), width = scale*2.7;
     if (x < 0 || x > w) {
       const sx = clamp(x,18,w-18), sy = clamp(y,25,h-25);
+      if (order) return badge(sx,sy,order,23);
       disk(sx,sy,15,'#fff9da');
       disk(sx,sy,13,colors[f.team]);
       c.font = 'bold 15px Microsoft YaHei,sans-serif';
@@ -256,8 +300,13 @@ export function makeView() {
     c.fillRect(x-width/2,by,width*f.hp/f.maxHp,bh);
     c.fillStyle = '#fff9dc';
     for (let i=1;i<=3;i++) c.fillRect(x-width/2+width*i/4,by,1,bh);
+    if (order) {
+      const size = clamp(scale*.69,19,30);
+      const inward = x < w/2 ? 1 : -1;
+      badge(x+inward*(width/2+size*.7),Math.max(size*.7,by+bh/2),order,size);
+    }
   }
-  function tags(u,active) {
+  function tags(u,active,task) {
     if (u.shield) halo(u,'#9df8ff',1.81+.065*Math.sin(clock*9));
     const x = X(u.x), y = Y(u.z), color = colors[u.team];
     const size = clamp(scale,21,62);
@@ -299,11 +348,15 @@ export function makeView() {
       c.textAlign = 'center';
       c.strokeText('你',x,by-7);
       c.fillText('你',x,by-7);
+    } else if (task==='attack' || task==='defend') {
+      const side = x < width/2+30 ? 1 : -1;
+      const mark = clamp(size*.49,15,22);
+      badge(x+side*(width/2+.78*mark),by+height/2,task,mark);
     }
   }
   function orb(b) {
     const x = X(b.x), y = Y(b.z,orbHeight), r = Math.max(5,.24*scale);
-    const color = colors[b.team];
+    const color = b.echo ? '#139fad' : colors[b.team];
     disk(x,Y(b.z),r*.72,'#58362244');
     c.lineCap = 'round';
     for (let i=0;i<2;i++) {
@@ -314,30 +367,34 @@ export function makeView() {
       c.strokeStyle = i ? '#fff9cd' : color+'90';
       c.stroke();
     }
-    disk(x,y,r*1.14,'#fff5b5');
+    disk(x,y,r*1.14,b.echo?'#abfff3':'#fff5b5');
     disk(x,y,r,color);
     disk(x-r*.17,y-r*.21,r*.48,'#fffbe6');
   }
   function splash(e,age) {
     const big = e.type === 'out' || e.type === 'collapse', hit = e.type === 'hit' || e.type === 'impact';
-    const t = age / (big ? .86 : hit ? .56 : .25);
+    const spirit = e.type === 'echo' || e.type === 'fade';
+    const t = age / (big ? .86 : hit ? .56 : spirit ? .46 : .25);
     if (t >= 1) return false;
-    const x = X(e.x), y = Y(e.z,e.type==='impact'?3.4:1.2), color = colors[e.team];
+    const x = X(e.x), y = Y(e.z,e.type==='impact'?3.4:1.2);
+    const mint = spirit || e.echo;
+    const color = mint ? '#25c9d7' : colors[e.team];
     c.save();
     c.globalAlpha = 1-t*t;
     for (let i=0;i<(big?19:7);i++) {
       const a = i*2.4, r = Math.sqrt(t)*(1+i%4*.32)*scale*(big?1.45:.67);
       const xx = x+Math.cos(a)*r, yy = y+Math.sin(a)*r-4*t*(1-t)*scale*.64;
-      disk(xx,yy,scale*(big?.22:.09)*(1-t*.68),[color,'#fff7dc','#ffcf36'][i%3]);
+      disk(xx,yy,scale*(big?.22:.09)*(1-t*.68),[color,'#fff7dc',mint?'#89ffec':'#ffcf36'][i%3]);
     }
     if (hit) {
       c.font = '900 '+Math.max(14,scale*.53)+'px Arial';
       c.lineWidth = 3;
       c.textAlign = 'center';
       c.fillStyle = '#fff8d8';
-      c.strokeStyle = '#793325';
-      c.strokeText('−'+damage,x,y-scale*(1+1.5*t));
-      c.fillText('−'+damage,x,y-scale*(1+1.5*t));
+      c.strokeStyle = mint ? '#096071' : '#793325';
+      const tx = x+e.lane*Math.max(28,scale), ty = y-scale*(1+1.5*t);
+      c.strokeText('−'+e.damage,tx,ty);
+      c.fillText('−'+e.damage,tx,ty);
     }
     c.restore();
     return true;
@@ -347,7 +404,8 @@ export function makeView() {
     info(g) {
       // Inspect the rendered mesh's local +X axis, independently of simulation aim.
       const world = g && riders[g.active].root.getObjectByName('bubble-wand').matrixWorld.elements;
-      return {gpu,draws:renderer.info.render.calls,renderedAim:world && Math.atan2(world[2],world[0])};
+      return {gpu,draws:renderer.info.render.calls,renderedEcho:echo.visible,
+        renderedAim:world && Math.atan2(world[2],world[0])};
     },
     aimOrigin,
     pointerAngle(g,point) {
@@ -359,8 +417,18 @@ export function makeView() {
     },
     reset() { events = []; follow = null; ring.visible = true; },
     effect(type,u,g) {
-      if (['hit','out','pop','impact','collapse'].includes(type))
-        events.push({type,x:u.x,z:u.z,team:u.team,start:g.time});
+      if (!['hit','out','pop','impact','collapse','echo','fade'].includes(type)) return;
+      const event = {type,x:u.x,z:u.z,team:u.team,start:g.time,echo:u.echo};
+      if (type==='hit' || type==='impact') {
+        event.damage = u.lastDamage ?? damage;
+        event.echo = u.lastEcho;
+        // Shots can land on the same tick. Reserve a separate lane until
+        // the previous number has risen by roughly its own height.
+        event.target = u;
+        event.lane = [0,-1,1,-2,2].find(n => !events.some(e =>
+          e.target===u && e.lane===n && g.time-e.start<.23)) ?? 0;
+      }
+      events.push(event);
     },
     draw(g,team,mode,dt,point) {
       clock += dt;

@@ -34,8 +34,9 @@ header { position:absolute; top:3%; left:0; width:100% }
   box-shadow:0 .16em #a24227; font-weight:1000;
 }
 h1 {
+  width:fit-content; margin-inline:auto;
   font-size:min(10.4vh,12.4vw); letter-spacing:.065em; line-height:1.17;
-  color:#824128; margin:.025em 0 .12em; font-weight:1000; transform:rotate(-2deg);
+  color:#824128; margin-block:.025em .12em; font-weight:1000; transform:rotate(-2deg);
   paint-order:stroke fill; -webkit-text-stroke:.147em var(--paper);
   filter:drop-shadow(0 .054em #ffc45e) drop-shadow(0 .038em #873f2c) drop-shadow(0 .05em .055em #69372044);
 }
@@ -186,4 +187,37 @@ tr.me { background:#ffe8a0 }
   #modal section { font-size:clamp(9px,2.75vh,14px) }
   #modal h2 { font-size:1.75em }
   .launch { font-size:.93em }
+}
+.lesson {
+  display:table; margin:.8em auto 0; color:#4e3321; font-size:.95em;
+  text-shadow:0 1px 3px #fff9df,0 0 5px #fff9df;
+}
+#tactics {
+  position:absolute; left:1.5%; top:2.5%; display:flex; gap:.55em;
+  font-size:.94em; color:var(--paper); white-space:nowrap;
+}
+[data-mode=relay] :is(#tactics,.lesson) { display:none }
+#tactics div {
+  display:flex; position:relative; align-items:center; padding:.44em .83em .44em .5em;
+  background:#2f332beb; gap:.25em; border-radius:1.75em; overflow:hidden;
+  box-shadow:0 .15em #59331c44;
+}
+#tactics kbd,#tactics b { position:relative }
+#echo { min-width:8.45em }
+#echo i { background:#196a70; position:absolute; inset:0; transform-origin:left }
+#echo.ready kbd { background:#9effee; box-shadow:inset 0 -.13em #4bd4c1 }
+#order[data-task=attack] kbd { background:#ffc269; box-shadow:inset 0 -.13em #e89540 }
+#order.joint { background:#8d4417; outline:.15em solid #ffda67 }
+#order.joint kbd { background:#9effee; box-shadow:inset 0 -.13em #4bd4c1 }
+#order[data-task=defend] kbd { background:#b9e2ff; box-shadow:inset 0 -.13em #76b2df }
+@media (max-width:780px), (max-aspect-ratio:5/4) {
+  #tactics { left:50%; top:auto; bottom:calc(2.6% + 3.2em); transform:translateX(-50%) }
+}
+@media (max-height:550px) {
+  [data-mode=castle] #modal section { font-size:min(2.53vh,13px) }
+  #tactics { font-size:.87em }
+  .lesson { margin-top:.4em; font-size:.83em }
+}
+@media (max-width:350px) {
+  [data-mode=castle] #score { font-size:.73em }
 }

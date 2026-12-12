@@ -37,6 +37,9 @@ export function damageFort(g,ball,damage) {
   const lost = Math.min(fort.hp,damage);
   fort.hp -= lost;
   fort.hit = .2;
+  fort.lastDamage = lost;
+  fort.lastEcho = !!ball.echo;
+  if (ball.echo) g.units[ball.owner].echoDamage += lost;
   g.units[ball.owner].siege += lost;
   g.emit('impact',fort);
   if (!fort.hp) g.emit('collapse',fort);

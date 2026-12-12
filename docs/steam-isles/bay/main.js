@@ -1,5 +1,6 @@
-import { match, step, play, ready, dashDelay, teamStats } from './match.js?v=0.3.0';
-import { makeView } from './view.js?v=0.3.0';
+import { match, step, play, ready, dashDelay, teamStats } from './match.js?v=0.4.0';
+import { echoLimit, echoMinimum, echoDelay, jointAttack } from './tactics.js?v=0.4.0';
+import { makeView } from './view.js?v=0.4.0';
 import { createAudio } from '../src/audio.js';
 
 const $ = s => document.querySelector(s);
@@ -11,6 +12,9 @@ const inspect = params.has('inspect');
 const modeNames = {castle:'移动城堡战',relay:'经典接力赛'};
 let screen, mode = 'castle', team = 'duck', game = null, selected, muted = false;
 let last, rest = 0, burst = false, tapped = null, notice = '', expires = 0;
+let cast = false, orders = 0;
+const orderName = () => jointAttack(game) ? '合击敌堡' : game.order === 'defend' ? '回防己堡' :
+  game.order === 'auto' ? '自主战术' : game.forts.some(f=>f.team!==team && f.hp) ? '集火敌堡' : '追击敌车';
 let view;
 try { view = makeView(); }
 catch (err) {
@@ -20,8 +24,10 @@ catch (err) {
 const menus = { pause:['继续比赛','重新开始','重新选队'], result:['再来一局','重新选队'] };
 const modal = $('#modal');
 const tab = () => screen === 'play' && held.has('Tab');
+const total = key => game.units.reduce((n,u)=>n+u[key],0);
 const roster = () => game.units.map(u => [u.hp,u.points,u.hits,u.siege,Math.ceil(u.respawn)]).join('|') +
-  game.active + '/' + game.forts.map(f=>f.hp).join('/');
+  game.active + '/' + game.forts.map(f=>f.hp).join('/') + '/' + orderName() +
+  '/' + total('echoDamage');
 let stamp;
 function showTable() {
   if (!tab()) return;
@@ -30,7 +36,8 @@ function showTable() {
   modal.hidden = false;
   $('#modal h2').textContent = '实时战况';
   const castle = mode==='castle';
-  const fortLine = castle ? '鸭堡 '+game.forts[0].hp+'　·　熊堡 '+game.forts[1].hp : '';
+  const fortLine = castle ? '鸭堡 '+game.forts[0].hp+'　·　熊堡 '+game.forts[1].hp+
+    '<br>'+orderName()+'　·　分身伤害 '+total('echoDamage') : '';
   $('#info').innerHTML = fortLine + '<table><thead><tr><th>车手</th><th>耐久</th><th>命中</th><th>击退</th>'+
     (castle?'<th>攻城</th>':'')+'</tr></thead><tbody>'+
     game.units.map(u => '<tr class="'+u.team+(u.id===game.active?' me':'')+'"><td>'+
@@ -90,6 +97,8 @@ function change(next) {
   clearPointer();
   held.clear();
   burst = false;
+  cast = false;
+  orders = 0;
   tapped = null;
   rest = 0;
   selected = 0;
@@ -107,7 +116,9 @@ function change(next) {
   if (next === 'pause') {
     $('#modal h2').textContent = '比赛暂停';
     const rules = castle ?
-      '击破敌堡，再击退剩余车辆。限时 90 秒。<br>城堡守住时，出局 4 秒后回营复活。<br>停火回营可修车，开火会解除复活保护。<br>时间到，依次比城堡耐久、车数和总车况。' :
+      '击破敌堡，再击退剩余车辆。限时 90 秒。<br>城堡尚在时，回营可修车，出局 4 秒后复活。<br>时间到，依次比城堡耐久、车数和总车况。<hr>'+
+      '<b>Q 回声分身</b>　重演最近 4 秒的走位与射击<br>分身伤害减半，冷却 12 秒。<br>'+
+      '<b>E 指挥队友</b>　自主 → 集火 → 回防<br>集火时分身越过中线，队友优先合击敌堡。' :
       '击退对方三辆车即可获胜。出局后接手队友。<br>时间到，先比在场车数，再比剩余总耐久。';
     $('#info').innerHTML = rules+'<hr>W / S 前进倒车　 A / D 转向<br>移动鼠标瞄准　 按住左键连射<br>方向键八向连射　 F 朝车头射击<br>空格短冲　 Tab 战况　 M 声音';
   } else {
@@ -120,6 +131,9 @@ function change(next) {
     $('#info').innerHTML = reasons[game.reason]+'　'+ Math.ceil(game.time-ready)+' 秒' +
       '<table><tr><th>队伍</th>'+(castle?'<th>城堡</th>':'')+'<th>在场</th><th>总车况</th></tr>'+
       row('duck',d,0)+row('bear',b,1)+'</table>';
+    if (castle) {
+      $('#info').innerHTML += '分身出动 '+total('casts')+' 次　·　造成 '+total('echoDamage')+' 点伤害';
+    }
   }
   menu();
   $('footer').textContent = '↑ ↓ 选择　 Enter 确认';
@@ -142,7 +156,13 @@ function start() {
   expires = 0;
   game.emit = (event,u) => {
     view.effect(event,u,game);
-    if (event==='collapse') {
+    if (event==='order') {
+      notice = {auto:'队友自主行动',attack:'队友'+orderName(),defend:'队友回防己堡'}[game.order];
+      expires = game.time+1.2;
+      audio.play('switch');
+    } else if (event==='echo') {
+      audio.play('echo');
+    } else if (event==='collapse') {
       notice = names[u.team]+'城堡失守 · 停止复活';
       expires = game.time+2.5;
       audio.play('break');
@@ -162,7 +182,7 @@ function start() {
       notice = names[u.team]+'的'+pilot(u)+'出局';
       expires = game.time+1.1;
     }
-    else if (event==='shoot' && u.owner === game.active) audio.play('shoot');
+    else if (event==='shoot' && u.owner === game.active && !u.echo) audio.play('shoot');
     else if (event==='boost') audio.play('boost');
     else if (event==='hit' && u.id===game.active) audio.play('hit');
     else if (event==='end') audio.play(game.winner===team?'win':game.winner==='draw'?'ready':'down');
@@ -170,6 +190,21 @@ function start() {
   change('play');
   audio.play('start');
   hud();
+}
+
+function tacticsHud(u) {
+  const echo = $('#echo'), order = $('#order');
+  const seconds = game.tape.length*step;
+  const active = game.echo, cd = game.echoCooldown;
+  const label = !u.hp ? '等待复活' : active ? '回放 '+active.remaining.toFixed(1)+'s' :
+    cd ? '冷却 '+Math.ceil(cd)+'s' : seconds < echoMinimum ? '记录中' : '分身 '+seconds.toFixed(1)+'s';
+  const fill = active ? active.remaining/active.duration : cd ? 1-cd/echoDelay : seconds/echoLimit;
+  echo.querySelector('i').style.transform = 'scaleX('+fill+')';
+  echo.classList.toggle('ready',!!u.hp && !cd && seconds >= echoMinimum);
+  if (echo.querySelector('b').textContent!==label) echo.querySelector('b').textContent = label;
+  if (order.dataset.task!==game.order) order.dataset.task = game.order;
+  order.classList.toggle('joint',jointAttack(game));
+  if (order.querySelector('b').textContent!==orderName()) order.querySelector('b').textContent = orderName();
 }
 
 function hud() {
@@ -200,6 +235,7 @@ function hud() {
   }
   $('#hints').classList.toggle('quiet',game.time>9);
   const camp = game.bases.find(b => b.team===team);
+  if (camp) tacticsHud(u);
   const nearby = camp && Math.hypot(u.x-camp.x,u.z-camp.z) <= camp.r;
   $('#who').textContent = pilot(u)+(u.respawn?' · 复活中':u.shield?' · 保护中':nearby && camp.healing?' · 修复中':' · 耐久');
   $('#hp').textContent = u.hp;
@@ -214,7 +250,7 @@ function hud() {
   showTable();
 }
 
-const keys = new Set(['Enter','NumpadEnter','KeyW','KeyS','KeyA','KeyD','KeyF','KeyM',
+const keys = new Set(['Enter','NumpadEnter','KeyW','KeyS','KeyA','KeyD','KeyF','KeyM','KeyQ','KeyE',
   'ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','Escape','Tab']);
 window.addEventListener('keydown',e => {
   const key = e.code;
@@ -245,6 +281,10 @@ window.addEventListener('keydown',e => {
     else {
       held.add(key);
       if (key==='Tab') clearPointer();
+      if (mode==='castle' && !tab() && game.time>=ready) {
+        if (key==='KeyQ') cast = true;
+        if (key==='KeyE') orders++;
+      }
       if (key.startsWith('Arrow') || key==='KeyF') {
         tapped = aimKeys();
         if (!firing) clearPointer();
@@ -291,7 +331,7 @@ function frame(now) {
     const cmd = {
       throttle:axis('KeyW','KeyS'), turn:axis('KeyD','KeyA'),
       ...(tapped || aimKeys()),
-      dash:burst,
+      dash:burst,echo:cast,order:orders,
     };
     while (rest + 1e-9 >= step) {
       rest -= step;
@@ -301,6 +341,8 @@ function frame(now) {
       click = null;
       play(game,cmd);
       cmd.dash = burst = false;
+      cmd.echo = cast = false;
+      cmd.order = orders = 0;
       if (tapped) { tapped = null; Object.assign(cmd,aimKeys()); }
       if (game.winner) { change('result'); break; }
     }
@@ -316,6 +358,9 @@ if (inspect) {
   window.bayState = () => ({
     screen,team,mode,tab:tab(),muted,time:game?.time||0,active:game?.active,
     aimOrigin:game && view.aimOrigin(game),
+    order:game?.order || 'auto',echoCooldown:game?.echoCooldown || 0,
+    joint:game ? jointAttack(game) : false,
+    echo:game?.echo ? {...game.echo,trail:game.echo.trail.map(p=>({...p}))} : null,
     forts:game?.forts.map(f=>({...f})) || [], bases:game?.bases.map(b=>({...b})) || [],
     reason:game?.reason, units:game?.units.map(u=>({...u})) || [], shots:game?.shots||0,
     dashes:game?.dashes||0, winner:game?.winner||null, ...view.info(game),
