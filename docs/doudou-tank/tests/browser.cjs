@@ -1,0 +1,39 @@
+const { chromium } = require('playwright-core');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const prefix = '/PhotoGallery/doudou-tank/';
+const evidence = path.resolve(root, '../../evidence/doudou-tank');
+function serve(port = 0) {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const file = path.resolve(root, url.pathname.slice(prefix.length) || 'index.html');
+    if (!url.pathname.startsWith(prefix) || !file.startsWith(root + path.sep) || !fs.statSync(file, { throwIfNoEntry:false })?.isFile()) {
+      res.writeHead(404).end();
+      return;
+    }
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+    res.setHeader('Content-Type', (types[path.extname(file)] || 'application/octet-stream') + '; charset=utf-8');
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise(resolve => server.listen(port, '127.0.0.1', () => resolve({
+    server, url: 'http://127.0.0.1:' + server.address().port + prefix
+  })));
+}
+async function run(test) {
+  const { server, url } = await serve();
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath:process.env.CHROME_BIN || undefined, headless:true,
+      args: ['--enable-unsafe-swiftshader', '--disable-background-timer-throttling'] });
+    fs.mkdirSync(evidence, {recursive:true});
+    console.log(browser.version(), url);
+    await test({browser, url, evidence});
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+}
+module.exports = { run, serve };
+if (require.main === module) serve(4173).then(({url}) => console.log(url));

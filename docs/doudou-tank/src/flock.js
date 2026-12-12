@@ -1,0 +1,74 @@
+import { approach, clamp, deck, dt } from './physics.js';
+
+export function makeFlock(l) {
+  return [0,1,2].map(i=>({
+    x:l.start-1.15-i*1.14, y:0,z:l.lane,yaw:0,speed:0,
+    waiting:false,cheer:0,call:0,stage:0
+  }));
+}
+
+function walk(d,x,speed) {
+  const before=d.x;
+  d.x=approach(before,x,speed*dt);
+  d.speed=Math.abs(d.x-before)/dt;
+  d.waiting=d.speed<.02;
+  const direction=d.x<before ? -Math.PI : 0;
+  d.yaw=approach(d.yaw,direction,dt*9);
+}
+export function follow(g) {
+  const {level:l,player:p,ducks:flock}=g;
+  const near=deck(g,-l.edge,true)<.09;
+  const far=deck(g,l.edge,true)<.09;
+  for(const [i,d] of flock.entries()) {
+    const gap=i*1.14;
+    const rest=1.14-gap;
+    const home=l.edge+3.25-gap;
+    d.call=Math.max(0,d.call-dt);
+    d.cheer=Math.max(0,d.cheer-dt);
+    const pace=(d.call>0?3.85:2.65)-i*.07;
+    const prev=flock[i-1];
+    let target;
+    if(d.stage===0) {
+      // Move with the player on the bank. A call gathers stragglers at the lip.
+      const stop=-l.edge-.66-gap;
+      target=Math.min(stop,Math.max(l.start-1.15-gap,p.x-.8-gap));
+      if(d.call>0 || g.tilt>.3 || flock[0].stage>0)target=stop;
+      if(near && d.x>=stop-.05) d.stage=1;
+    }
+    if(d.stage===1) {
+      if(!near && d.x < -l.edge) {
+        d.stage=0;
+        target=-l.edge-.66-gap;
+      } else {
+        target=rest;
+        if(d.x>=rest-.01) {
+          d.stage=2;
+          d.cheer=1;
+          g.sound('safe',i);
+        }
+      }
+    }
+    if(d.stage===2) {
+      target=rest;
+      if(far && g.checkpoint) d.stage=3;
+    }
+    if(d.stage===3) {
+      // Leave a step of clearance if the outer end lifts. Return to the
+      // island as a queue, so even a very early release can be retried.
+      target=far?home:rest;
+      if(d.x>l.edge) d.stage=4;
+    }
+    if(d.stage>=4)target=home;
+    if(prev)target=Math.min(target,prev.x-1.1);
+    walk(d,target,pace);
+    d.y=deck(g,d.x,true);
+    d.z=l.lane+Math.sin(g.time*2+i*2)*.08;
+    if(d.stage===4 && d.x>=home-.01) {
+      d.stage=5;
+      d.cheer=1;
+      g.sound('safe',i);
+    }
+  }
+  if(!g.checkpoint && flock.every(d=>d.stage>=2))g.checkpoint=1;
+  if(flock.every(d=>d.stage===5))g.won=true;
+}
