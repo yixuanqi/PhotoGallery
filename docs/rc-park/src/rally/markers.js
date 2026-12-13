@@ -5,6 +5,7 @@ const pole = [16, 960, 0, 0], white = [80, 960, 0, 0], yellow = [144, 960, 0, 0]
 
 // One locally painted atlas. Rows 0/1 hold the normal and leading gate flags.
 function paintAtlas(pc, app, gates) {
+  if (gates.length>12) throw new RangeError('Gate flag atlas holds at most 12 gates');
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1024;
   const ctx = canvas.getContext('2d');
@@ -31,11 +32,13 @@ function paintAtlas(pc, app, gates) {
     for (let j = 0; j < rows; j++) for (let k = j % 2; k < cols; k += 2)
       rect(cream, x + step * k, y + step * j, step, step);
   }
+  let splitNumber = 0;
   for (const [i, g] of gates.entries()) {
+    if (g.kind === 'split') splitNumber++;
     for (const active of [0,1]) {
       ctx.save();
       ctx.translate(84 * i, 256 * active);
-      const grid = g.kind === 'grid', split = g.kind === 'split';
+      const grid = g.kind === 'grid', split = g.kind === 'split' || g.kind === 'entry';
       if (g.kind === 'finish') {
         checks(0, 0, 28, 3, 9);
         rect(fire, 0, 240, 84, 16);
@@ -50,7 +53,7 @@ function paintAtlas(pc, app, gates) {
         const tone = active ? ink : cream;
         rect(active ? gold : ink, 0, 0, 84, 256);
         rect(active ? ink : gold, 0, 0, 84, split ? 68 : 36);
-        if (split) label(i === 3 ? 'S1' : 'S2', active ? gold : ink, 42, 38, 54, 68);
+        if (split) label(g.kind === 'entry' ? 'IN' : 'S'+splitNumber, active ? gold : ink, 42, 38, 54, 68);
         label(g.id.slice(-2), tone, 42, 106, 68, 70);
         ctx.translate(42, 157);
         ctx.rotate(Math.PI / 2);
@@ -84,7 +87,7 @@ function paintAtlas(pc, app, gates) {
   label('FINISH', cream, 512, 826, 156, 528);
   for (const [i, color] of [ink, cream, gold].entries()) rect(color, i * 64, 928, 64, 96);
   const atlas = new pc.Texture(app.graphicsDevice, {
-    name:'SS01 signage', mipmaps:true, anisotropy:8, flipY:false,
+    name:'Rally signage', mipmaps:true, anisotropy:8, flipY:false,
     addressU:pc.ADDRESS_CLAMP_TO_EDGE, addressV:pc.ADDRESS_CLAMP_TO_EDGE
   });
   atlas.setSource(canvas);
@@ -135,7 +138,7 @@ export function createStageMarkers(pc, app, parent, stage) {
     }), color);
   }
   for (const [i, gate] of stage.gates.entries()) {
-    const split = gate.kind === 'split', grid = gate.kind === 'grid';
+    const split = gate.kind === 'split' || gate.kind === 'entry', grid = gate.kind === 'grid';
     if (gate.kind === 'finish') {
       // Keep the lintel above the moving camera. Close and stationary, the
       // matching checkered uprights still identify the finish at road level.
@@ -163,7 +166,7 @@ export function createStageMarkers(pc, app, parent, stage) {
         blocker(first, p, gate, (side ? .5 : -.5) * width, width * .5 + .02, p.y, p.y + height + .03);
       }
     }
-    if (grid || gate.kind === 'finish') {
+    if (grid || gate.kind === 'entry' || gate.kind === 'finish') {
       const step = 2 * gate.halfWidth / 16;
       for (let i = 0; i < 16; i++) {
         const u = i * step - gate.halfWidth;
@@ -234,8 +237,8 @@ export function createStageMarkers(pc, app, parent, stage) {
     mesh.setUvs(0, uv);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
   }
-  setNext(stage.gates[1].id);
-  const node = new pc.Entity('SS01 course markers', app);
+  setNext(stage.gates[stage.flyingStart ? 0 : 1].id);
+  const node = new pc.Entity(stage.badge.replaceAll(' ','')+' course markers', app);
   node.addComponent('render', { meshInstances:[new pc.MeshInstance(mesh, material, node)], castShadows:true });
   parent.addChild(node);
   return {

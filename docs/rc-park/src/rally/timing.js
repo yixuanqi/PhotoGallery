@@ -4,17 +4,18 @@ const milliseconds = seconds => Math.round(seconds * 1000);
 const none = Object.freeze([]);
 
 export function createRaceClock(stage) {
-  let runId = 0, state, judge, previous, lastStep, lockedSteps, next, splitStart;
+  let runId = 0, state, judge, previous, lastStep, lockedSteps, next, splitStart, entryTicks;
 
   function reset() {
-    judge = createCourseJudge(stage);
+    judge = stage.practice ? null : createCourseJudge(stage);
     previous = lastStep = null;
-    lockedSteps = splitStart = 0;
-    next = 1; // START is the standing grid, not a timing gate.
+    lockedSteps = splitStart = entryTicks = 0;
+    next = stage.flyingStart ? 0 : 1;
     state = {
       status: 'ready', runId: ++runId, nextId: stage.practice ? null : stage.gates[next].id,
       n0: null, countdown: 0, elapsedSeconds: 0, elapsedMs: 0,
-      progressM: 0, stationM: 0, offTrack: false, warning: false,
+      progressM: 0, stationM: stage.flyingStart ? -stage.approachM : 0,
+      approach: !!stage.flyingStart, offTrack: false, warning: false,
       reason: null, missedGate: null, missedTurn: false, gates: [], segmentsMs: [], events: []
     };
   }
@@ -36,14 +37,30 @@ export function createRaceClock(stage) {
     state.status = 'invalid';
     state.countdown = 0;
     state.reason = reason;
+    state.approach = false;
     state.missedTurn = state.offTrack = state.warning = false;
     state.missedGate = null;
     return [emit('invalid', { reason })];
   }
 
+  // The marshal's lift is not travel. Break just the position sweep, keeping
+  // the timer, substep continuity, completed gates and pending turns intact.
+  function relocate() {
+    if (state.status === 'running') previous = null;
+  }
+
   function record(alpha) {
     const gate = stage.gates[next++];
-    const atSeconds = (lastStep - 1 - state.n0 + alpha) / RULES.hz;
+    // Keep the original GO substep for continuity and timeout. A flying
+    // start has an independent fractional origin, never a rounded gate time.
+    const crossingTicks = lastStep - 1 - state.n0 + alpha;
+    if (state.approach) {
+      entryTicks = crossingTicks;
+      state.approach = false;
+      state.elapsedSeconds = (1-alpha) / RULES.hz;
+      state.elapsedMs = milliseconds(state.elapsedSeconds);
+    }
+    const atSeconds = (crossingTicks - entryTicks) / RULES.hz;
     const atMs = milliseconds(atSeconds);
     const entry = Object.freeze({ id: gate.id, atMs });
     state.gates.push(entry);
@@ -93,10 +110,14 @@ export function createRaceClock(stage) {
     }
 
     const ticks = substep - state.n0;
-    state.elapsedSeconds = ticks / RULES.hz;
+    state.elapsedSeconds = state.approach ? 0 : (ticks-entryTicks) / RULES.hz;
     state.elapsedMs = milliseconds(state.elapsedSeconds);
     // The jump lane shares the grid and elapsed clock, but has no SS01 gates or result.
     if (stage.practice) return none;
+    if (!previous) {
+      previous=position;
+      return ticks>=RULES.timeoutSteps ? invalidate('超过 300 秒') : none;
+    }
     const result = judge.advance(previous, position, q, next);
     previous = position;
     if (result.reason) return invalidate(result.reason);
@@ -122,5 +143,5 @@ export function createRaceClock(stage) {
     return { ...state, gates: state.gates.slice(), segmentsMs: state.segmentsMs.slice(), events: state.events.slice() };
   }
   reset();
-  return { reset, start, invalidate, step, getState };
+  return { reset, start, invalidate, relocate, step, getState };
 }

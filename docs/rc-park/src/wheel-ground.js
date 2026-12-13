@@ -185,7 +185,10 @@ export function installTreadContact(pc, system, chassis, vehicle, config) {
             0.4 * Math.hypot(omega.x(), omega.y(), omega.z()));
         inverseBodyBasis.copy(bodyBasis).invert();
         if (inertiaMass !== mass) {
-            body.getCollisionShape().calculateLocalInertia(mass, inertia);
+            // Rally's fixed stock chassis has contact-only shell parts. Match
+            // its actual rigid body rather than the enlarged compound bounds.
+            if (config.rallyInertia) inertia.setValue(...config.rallyInertia);
+            else body.getCollisionShape().calculateLocalInertia(mass, inertia);
             inertiaMass = mass;
         }
         for (const stop of contactStops) {

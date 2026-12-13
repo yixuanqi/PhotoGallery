@@ -1,6 +1,6 @@
 # 周末玩车 · 松溪拉力
 
-[进入 SS01 风旗上山](https://yixuanqi.github.io/PhotoGallery/rc-park/)　·　[三浪飞坡](https://yixuanqi.github.io/PhotoGallery/rc-park/?mode=rally&stunt=jump)　·　[返回公园](https://yixuanqi.github.io/PhotoGallery/rc-park/?mode=park)　·　[训练模式](https://yixuanqi.github.io/PhotoGallery/rc-park/?mode=training)
+[进入 SS01 风旗上山](https://yixuanqi.github.io/PhotoGallery/rc-park/)　·　[黄沙折返](https://yixuanqi.github.io/PhotoGallery/rc-park/?mode=rally&sector=sand)　·　[三浪飞坡](https://yixuanqi.github.io/PhotoGallery/rc-park/?mode=rally&stunt=jump)　·　[返回公园](https://yixuanqi.github.io/PhotoGallery/rc-park/?mode=park)　·　[训练模式](https://yixuanqi.github.io/PhotoGallery/rc-park/?mode=training)
 
 驾驶松溪 01 依次通过十道旗门。第一组连续弯先向左，再向右切回土路。黄沙弯入口提前减速，沿山脊驶向方格旗。
 
@@ -11,12 +11,24 @@
 | 转向 | A / D |
 | 制动、减速或倒车 | 空格、S |
 | 环视、调距 | 按住鼠标左键拖动、滚轮 |
+| 翻车落稳后扶正 | F 或点击「扶正车辆」 |
+| 显示或隐藏影子车 | B |
 | 重新发车 | R |
 | 弯心偏移、飞坡特写 | C、J 分别开关 |
 | 暂停、镜头和音量设置 | H，建议发车前调整 |
 | 退出赛段 | 关闭菜单后按 Esc，或在菜单中选择退出赛段 |
 
 在公园按 M 选地图，按 G 打开 3D 车库。自由探索、训练和慢爬挑战仍可使用。拉力赛使用独立车辆配置，不会消耗车库轮胎或改写训练成绩。
+
+## 2026-12-13 · 松溪拉力 M3
+
+**追逐个人最佳**　按顺序通过旗门，完赛后查看分段用时。取得有效成绩后按 R 重新发车，就能看见自己跑过的青色影子车。按 B 隐藏后，段差仍然显示。
+
+**黄沙折返**　发车前或完赛后选择「练黄沙折返」。从助跑区提速，正向通过 CP03 开表，抵达 CP08 停表。短练单独保存最佳成绩。按 Esc 回到整趟。
+
+**翻车后继续开**　车顶、尾翼和轮拱现在可以接触地面。翻车后松开油门，等「扶正车辆」出现，再按 F、点击按钮或按标准手柄 Y。优先原地扶正，受阻时尝试附近位置。用时和已过的门保留，本趟只供练习。要重新计成绩，按 R 重发。
+
+**标准手柄**　摇杆、扳机回中，按下再松开 A 发车。RT 加速，LT 倒车，左摇杆转向，A 制动。键盘和手柄分组记录。新版碰撞会改变部分路线，旧版成绩保留在原组。
 
 ## 2026-12-12 · R8.0 M1.5
 
@@ -26,6 +38,6 @@
 
 本版同时包含 M1.4 的离道恢复与路面音效。离道后可直接驶回赛道，漏门时从来车方向补过旗门。绕行时间计入成绩。在 H 菜单展开「驾驶音效」可分别调节机械声和路面声。
 
-使用支持 WebGL 2 和 WebAssembly 的桌面浏览器，通过 HTTPS 或本地 HTTP 打开。出现不适请暂停。基于 RC_Park_R805_Action.zip 发布，网页版保留默认赛段、返回公园及独立的资源版本标记。
+使用支持 WebGL 2 和 WebAssembly 的桌面浏览器，通过 HTTPS 或本地 HTTP 打开。出现不适请暂停。当前基于 RC_Park_M3_Recovery.zip 发布，网页版保留默认赛段、返回公园及独立的资源版本标记。
 
 [运行时与车辆依赖](./vendor/THIRD_PARTY.md) · [车模来源](./assets/vehicles/QUATERNIUS_SOURCE.md) · [场景来源](./assets/park/SOURCES.md) · [音效说明](./assets/audio/SOURCES.md)

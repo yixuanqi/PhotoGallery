@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="./src/outing.css">
   <link rel="stylesheet" href="./src/driving-hud.css">
   <link rel="stylesheet" href="./src/tire-use.css">
-  <link rel="stylesheet" href="./src/rally/rally.css?r805">
+  <link rel="stylesheet" href="./src/rally/rally.css?m3-dbc4a12f">
   <link rel="stylesheet" href="./src/traction-review.css">
 </head>
 <body>
@@ -232,7 +232,9 @@
     }
     if (new URLSearchParams(location.search).get('mode') === 'rally') {
       document.getElementById('stage').dataset.mode = 'rally';
-      document.title = new URLSearchParams(location.search).get('stunt') === 'jump' ? '三浪飞坡 · 松溪拉力' : 'SS01 风旗上山 · 松溪拉力';
+      const q = new URLSearchParams(location.search);
+      document.title = (q.get('stunt') === 'jump' ? '三浪飞坡' :
+        q.get('sector') === 'sand' ? '黄沙折返' : 'SS01 风旗上山') + ' · 松溪拉力';
     }
     if (location.protocol === 'file:') {
       document.getElementById('status').textContent = '请解压后双击 Start-RC-Park.cmd，或运行 python start-local.py。';
@@ -250,24 +252,83 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/audio/config.js": "./src/audio/config.js?r805",
-      "./src/audio/ground.js": "./src/audio/ground.js?r805",
-      "./src/audio/mixer.js": "./src/audio/mixer.js?r805",
-      "./src/audio/powertrain.js": "./src/audio/powertrain.js?r805",
-      "./src/audio/runtime.js": "./src/audio/runtime.js?r805",
-      "./src/audio/ui.js": "./src/audio/ui.js?r805",
-      "./src/cameras.js": "./src/cameras.js?r805",
-      "./src/rally/action-view.js": "./src/rally/action-view.js?r805",
-      "./src/rally/chase.js": "./src/rally/chase.js?r805",
-      "./src/rally/hud.js": "./src/rally/hud.js?r805",
-      "./src/rally/markers.js": "./src/rally/markers.js?r805",
-      "./src/rally/rules.js": "./src/rally/rules.js?r805",
-      "./src/rally/session.js": "./src/rally/session.js?r805",
-      "./src/rally/stage.js": "./src/rally/stage.js?r805",
-      "./src/rally/timing.js": "./src/rally/timing.js?r805"
+      "./src/audio/capture.js": "./src/audio/capture.js?m3-dbc4a12f",
+      "./src/audio/config.js": "./src/audio/config.js?m3-dbc4a12f",
+      "./src/audio/ground.js": "./src/audio/ground.js?m3-dbc4a12f",
+      "./src/audio/mixer.js": "./src/audio/mixer.js?m3-dbc4a12f",
+      "./src/audio/powertrain.js": "./src/audio/powertrain.js?m3-dbc4a12f",
+      "./src/audio/runtime.js": "./src/audio/runtime.js?m3-dbc4a12f",
+      "./src/audio/ui.js": "./src/audio/ui.js?m3-dbc4a12f",
+      "./src/cameras.js": "./src/cameras.js?m3-dbc4a12f",
+      "./src/cones.js": "./src/cones.js?m3-dbc4a12f",
+      "./src/contact-shadow.js": "./src/contact-shadow.js?m3-dbc4a12f",
+      "./src/course.js": "./src/course.js?m3-dbc4a12f",
+      "./src/crawl-challenge.js": "./src/crawl-challenge.js?m3-dbc4a12f",
+      "./src/crawl-course.js": "./src/crawl-course.js?m3-dbc4a12f",
+      "./src/driving-hud.js": "./src/driving-hud.js?m3-dbc4a12f",
+      "./src/expedition-menu.js": "./src/expedition-menu.js?m3-dbc4a12f",
+      "./src/field-guide.js": "./src/field-guide.js?m3-dbc4a12f",
+      "./src/garage-cinematic.js": "./src/garage-cinematic.js?m3-dbc4a12f",
+      "./src/garage-floor.js": "./src/garage-floor.js?m3-dbc4a12f",
+      "./src/garage-options.js": "./src/garage-options.js?m3-dbc4a12f",
+      "./src/garage-scene.js": "./src/garage-scene.js?m3-dbc4a12f",
+      "./src/hill-challenge.js": "./src/hill-challenge.js?m3-dbc4a12f",
+      "./src/map-preview.js": "./src/map-preview.js?m3-dbc4a12f",
+      "./src/offroad-landscape.js": "./src/offroad-landscape.js?m3-dbc4a12f",
+      "./src/offroad-maps.js": "./src/offroad-maps.js?m3-dbc4a12f",
+      "./src/outing.js": "./src/outing.js?m3-dbc4a12f",
+      "./src/park-landscape.js": "./src/park-landscape.js?m3-dbc4a12f",
+      "./src/physics-substep.js": "./src/physics-substep.js?m3-dbc4a12f",
+      "./src/player-input.js": "./src/player-input.js?m3-dbc4a12f",
+      "./src/practice-terrain.js": "./src/practice-terrain.js?m3-dbc4a12f",
+      "./src/rally/action-view.js": "./src/rally/action-view.js?m3-dbc4a12f",
+      "./src/rally/car-art.js": "./src/rally/car-art.js?m3-dbc4a12f",
+      "./src/rally/car.js": "./src/rally/car.js?m3-dbc4a12f",
+      "./src/rally/chase-fades.js": "./src/rally/chase-fades.js?m3-dbc4a12f",
+      "./src/rally/chase-motion.js": "./src/rally/chase-motion.js?m3-dbc4a12f",
+      "./src/rally/chase-visibility.js": "./src/rally/chase-visibility.js?m3-dbc4a12f",
+      "./src/rally/chase.js": "./src/rally/chase.js?m3-dbc4a12f",
+      "./src/rally/competition.js": "./src/rally/competition.js?m3-dbc4a12f",
+      "./src/rally/ghost.js": "./src/rally/ghost.js?m3-dbc4a12f",
+      "./src/rally/hud.js": "./src/rally/hud.js?m3-dbc4a12f",
+      "./src/rally/markers.js": "./src/rally/markers.js?m3-dbc4a12f",
+      "./src/rally/pb-store.js": "./src/rally/pb-store.js?m3-dbc4a12f",
+      "./src/rally/record.js": "./src/rally/record.js?m3-dbc4a12f",
+      "./src/rally/recovery.js": "./src/rally/recovery.js?m3-dbc4a12f",
+      "./src/rally/result.js": "./src/rally/result.js?m3-dbc4a12f",
+      "./src/rally/rules.js": "./src/rally/rules.js?m3-dbc4a12f",
+      "./src/rally/sector-score.js": "./src/rally/sector-score.js?m3-dbc4a12f",
+      "./src/rally/session.js": "./src/rally/session.js?m3-dbc4a12f",
+      "./src/rally/shell-collision.js": "./src/rally/shell-collision.js?m3-dbc4a12f",
+      "./src/rally/stage.js": "./src/rally/stage.js?m3-dbc4a12f",
+      "./src/rally/timing.js": "./src/rally/timing.js?m3-dbc4a12f",
+      "./src/review.js": "./src/review.js?m3-dbc4a12f",
+      "./src/running-gear.js": "./src/running-gear.js?m3-dbc4a12f",
+      "./src/scenery.js": "./src/scenery.js?m3-dbc4a12f",
+      "./src/skill-layout.js": "./src/skill-layout.js?m3-dbc4a12f",
+      "./src/skill-markers.js": "./src/skill-markers.js?m3-dbc4a12f",
+      "./src/skills.js": "./src/skills.js?m3-dbc4a12f",
+      "./src/songxi-art.js": "./src/songxi-art.js?m3-dbc4a12f",
+      "./src/songxi-paint.js": "./src/songxi-paint.js?m3-dbc4a12f",
+      "./src/songxi-relief.js": "./src/songxi-relief.js?m3-dbc4a12f",
+      "./src/songxi-scenery.js": "./src/songxi-scenery.js?m3-dbc4a12f",
+      "./src/songxi-terrain.js": "./src/songxi-terrain.js?m3-dbc4a12f",
+      "./src/songxi-trails.js": "./src/songxi-trails.js?m3-dbc4a12f",
+      "./src/tire-art.js": "./src/tire-art.js?m3-dbc4a12f",
+      "./src/tire-use.js": "./src/tire-use.js?m3-dbc4a12f",
+      "./src/traction-contact.js": "./src/traction-contact.js?m3-dbc4a12f",
+      "./src/traction-review.js": "./src/traction-review.js?m3-dbc4a12f",
+      "./src/traction-routes.js": "./src/traction-routes.js?m3-dbc4a12f",
+      "./src/traction-session.js": "./src/traction-session.js?m3-dbc4a12f",
+      "./src/traction-solver.js": "./src/traction-solver.js?m3-dbc4a12f",
+      "./src/training-progress.js": "./src/training-progress.js?m3-dbc4a12f",
+      "./src/training.js": "./src/training.js?m3-dbc4a12f",
+      "./src/vehicle-garage-art.js": "./src/vehicle-garage-art.js?m3-dbc4a12f",
+      "./src/vehicle.js": "./src/vehicle.js?m3-dbc4a12f",
+      "./src/wheel-ground.js": "./src/wheel-ground.js?m3-dbc4a12f"
     }
   }
   </script>
-  <script type="module" src="./src/main.js?r805"></script>
+  <script type="module" src="./src/main.js?m3-dbc4a12f"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@ import { createVehicleGarageArt } from './vehicle-garage-art.js';
 import { createTireArt } from './tire-art.js';
 import { songxi01 } from './rally/car.js';
 import { createRallyShell } from './rally/car-art.js';
+import { addRallyContacts, preserveRallyInertia } from './rally/shell-collision.js';
 
 export const carSpec = Object.freeze({
     length: 0.49,
@@ -131,6 +132,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
     collider.setLocalPosition(0, 0.031, 0);
     collider.addComponent('collision', { type: 'box', halfExtents: [0.125, 0.034, 0.216] });
     chassis.addChild(collider);
+    if (rally) addRallyContacts(pc, chassis);
     chassis.addComponent('rigidbody', {
         type: 'dynamic',
         mass: tuning.mass,
@@ -140,6 +142,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
         angularDamping: 0.16
     });
     app.root.addChild(chassis);
+    const rallyInertia = rally ? preserveRallyInertia(ammo, chassis, collider) : null;
 
     const vehicleTuning = new ammo.btVehicleTuning();
     const raycaster = new ammo.btDefaultVehicleRaycaster(world);
@@ -179,6 +182,7 @@ export function createVehicle(pc, app, { x, z, yaw = 0, y: spawnHeight = 0.082 }
         world.addAction(vehicle);
     } else {
         treadContact = installTreadContact(pc, rigidbodies, chassis, vehicle, {
+            rallyInertia,
             mounts, radius: carSpec.wheelRadius, rest: tuning.suspensionRest, halfWidth: tuning.tireHalfWidth,
             hardstandFrictionSlip: tuning.hardstandFrictionSlip, surfaceAt, curbs, captureTelemetry, getRockMesh,
             getCommandTick: () => control ? controlStep : null,

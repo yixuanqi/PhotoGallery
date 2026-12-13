@@ -1,6 +1,7 @@
 // Race rules are independent of tyre contact, displayed flags and the camera.
 export const RULES = Object.freeze({
-  rev: '2',
+  solver: 'ammo-r808', // Upper-body contact geometry. Keep pre-fix records in their original keys.
+  rev: '3', // SS01 requires the marked bends before CP03, CP07 and FIN.
   hz: 120, countdownSteps: 360, timeoutSteps: 36000,
   gridTolerance: .005, maxStep: .25, // 30 m/s, well beyond the RC car's normal speed
   // Outer shoulder is 1.25 m. Give the driver room to correct and debounce the warning.
@@ -61,16 +62,27 @@ function reachesTurn(p, apex) {
 }
 
 export function createCourseJudge({ path, road = path, gates, hairpins = [] }) {
-  const required = gates.map((gate,i) => i && hairpins.find(h=>h.s>gates[i-1].s && h.s<gate.s));
+  const required = new Array(gates.length);
+  for (const h of hairpins) {
+    const i = gates.findIndex((gate,j)=>j && gates[j-1].s<h.s && h.s<gate.s);
+    if (i<0 || required[i]) throw new RangeError('Expected at most one marked apex per interval');
+    required[i] = h;
+  }
   let reachedFor = null;
-  let lastS = 0, offSteps = 0, missedGate = null;
+  let lastS = road[0].s, offSteps = 0, missedGate = null;
   function advance(a, b, q, next) {
     const travel = distance(a,b);
     if (travel > RULES.maxStep) return { reason:'车辆位置跳变' };
     const apex = required[next];
-    if (apex && reachesTurn(b,apex)) reachedFor = next;
-    const pending = apex && reachedFor !== next;
     const roadS = project(road, b, offSteps ? RULES.rejoinWidth : RULES.halfWidth, lastS);
+    if (apex && reachedFor !== next && reachesTurn(b,apex)) {
+      // A legitimate wide line can be outside the road. Keep it recoverable,
+      // but do not let the outside ray touch a different stretch of SS01
+      // (the 28.99 m arrow also lines up with the ridge over 22 m away).
+      const nearest = roadS ?? project(road,b,Infinity,lastS);
+      if (nearest >= gates[next-1].s && nearest <= gates[next].s) reachedFor = next;
+    }
+    const pending = apex && reachedFor !== next;
     if (roadS === null) {
       offSteps++;
       return { stationM:lastS, offTrack:true, warning:offSteps >= RULES.warningSteps,
