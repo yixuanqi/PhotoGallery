@@ -27,9 +27,22 @@ async function smokeViewport(viewport, mobile) {
     }
   });
   await page.goto(origin + "/ashen-bell-vow/", { waitUntil: "domcontentloaded", timeout: 45000 });
-  await page.locator("#btn-start").waitFor({ state: "visible", timeout: 10000 });
-  // The title button exists in static HTML before the async room-data bootstrap finishes.
-  // Wait for resizeCanvas() to run so mobile tests do not race the seven room JSON fetches.
+  // Each viewport has a fresh browser context. Exercise the first-run UI before the title menu.
+  const consent = page.locator("#compliance-consent-modal");
+  const checkbox = consent.locator("#consent-checkbox");
+  const accept = consent.locator("#btn-consent-accept");
+  await consent.waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await checkbox.isChecked(), false, "consent must start unchecked");
+  assert.ok(await accept.isDisabled(), "accept must be disabled before checking consent");
+  await checkbox.check();
+  await accept.click();
+  await consent.waitFor({ state: "hidden" });
+
+  // Portrait pauses the intro until the player rotates or chooses the landscape fallback.
+  if (mobile && viewport.height > viewport.width) {
+    await page.locator("#mobile-rotate-guard #btn-rotate-force").tap();
+    await page.locator("body.force-landscape").waitFor({ state: "attached" });
+  }
   await page.waitForFunction(() => {
     const canvas = document.getElementById("gameCanvas");
     return canvas && canvas.width >= 320 && canvas.height >= 240;
@@ -42,9 +55,7 @@ async function smokeViewport(viewport, mobile) {
       isMobile: document.body.classList.contains("is-mobile"),
       forceLandscape: document.body.classList.contains("force-landscape"),
       gameRootWidth: document.getElementById("game-root").clientWidth,
-      gameRootHeight: document.getElementById("game-root").clientHeight,
-      joystickDisplay: getComputedStyle(document.getElementById("joystick-zone")).display,
-      actionFanDisplay: getComputedStyle(document.getElementById("action-fan")).display };
+      gameRootHeight: document.getElementById("game-root").clientHeight };
   });
   assert.match(initial.title, /灰钟残誓/);
   assert.ok(initial.canvasWidth >= 320 && initial.canvasHeight >= 240, "canvas must initialize");
@@ -53,35 +64,36 @@ async function smokeViewport(viewport, mobile) {
     assert.equal(initial.isMobile, true, "mobile class must activate on touch devices");
     assert.equal(initial.forceLandscape, viewport.height > viewport.width,
       "portrait touch devices must use virtual landscape; physical landscape must not rotate twice");
-    assert.ok(initial.touchControlsDisplay !== "none", "touch control overlay must be visible");
-    assert.ok(initial.joystickDisplay !== "none", "virtual joystick must be visible");
-    assert.ok(initial.actionFanDisplay !== "none", "action button fan must be visible");
+    assert.equal(initial.touchControlsDisplay, "none", "touch controls must be hidden before play");
     assert.ok(Math.abs(initial.gameRootWidth - Math.max(viewport.width, viewport.height)) <= 2,
       "game root must occupy landscape width");
     assert.ok(Math.abs(initial.gameRootHeight - Math.min(viewport.width, viewport.height)) <= 2,
       "game root must occupy landscape height");
   }
-  await page.locator("#btn-start").click();
-  await page.waitForFunction(() => {
-    const title = document.getElementById("title-screen");
-    return title && title.classList.contains("hidden");
-  }, null, { timeout: 8000 });
-  await page.waitForTimeout(250);
+  // An early click only skips the intro. The HUD is enabled once the scene enters play.
+  const start = page.locator("#title-screen.title-revealed #btn-start");
+  if (mobile) await start.tap();
+  else await start.click();
+  await page.locator('body[data-game-state="playing"] #hud').waitFor({ state: "visible", timeout: 15000 });
   const playing = await page.evaluate(() => ({
     titleHidden: document.getElementById("title-screen").classList.contains("hidden"),
     hpText: document.getElementById("hp-text").textContent.trim(),
     canvasWidth: document.getElementById("gameCanvas").width,
-    canvasHeight: document.getElementById("gameCanvas").height,
-    touchControlsDisplay: getComputedStyle(document.getElementById("touch-controls")).display
+    canvasHeight: document.getElementById("gameCanvas").height
   }));
   assert.equal(playing.titleHidden, true, "start action must dismiss title overlay");
   assert.ok(playing.hpText.length > 0, "player HUD must initialize");
   assert.ok(playing.canvasWidth >= 320 && playing.canvasHeight >= 240, "canvas must remain valid");
-  if (mobile) assert.notEqual(playing.touchControlsDisplay, "none",
-    "touch controls must remain available after starting the game");
+  if (mobile) {
+    assert.ok(await page.locator("#touch-controls").isVisible(), "touch controls must be visible in play");
+    assert.ok(await page.locator("#joystick-zone").isVisible(), "virtual joystick must be visible in play");
+    assert.ok(await page.locator("#action-fan").isVisible(), "action button fan must be visible in play");
+  }
   assert.deepEqual(pageErrors, [], "game must not emit uncaught page or console errors");
-  await page.screenshot({ path: resolve("screenshots/ashen-bell-vow-" + (mobile ? "mobile" : "desktop") + ".png") });
-  console.log("PASS Ashen Bell Vow", mobile ? "mobile" : "desktop", viewport.width + "x" + viewport.height);
+  const device = mobile ? "mobile" : "desktop";
+  const size = viewport.width + "x" + viewport.height;
+  await page.screenshot({ path: resolve(`screenshots/ashen-bell-vow-${device}-${size}.png`) });
+  console.log("PASS Ashen Bell Vow", device, size);
   await page.close();
 }
 try {
