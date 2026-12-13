@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 62,
+  "catalogVersion": 63,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-13",
@@ -1339,6 +1339,54 @@
             "2026 年 12 月 13 日 · v0.13.0 单人试玩。选队时按 C 切到风车渡口，按回车出发。想把两张图都跑一遍，按 T 参加三局邀请赛。"
           ]
         }
+      },
+      "lastUpdated": "2026-12-13"
+    },
+    {
+      "id": "luyu-tea-lab",
+      "name": "陆羽 · 茶境",
+      "nameEn": "LUYU · Tea Lab",
+      "kind": "interactive-web",
+      "category": "simulation",
+      "status": "published",
+      "summary": "在 3D 茶桌上冲泡明前龙井、祁门红茶和茉莉银针。换一种水温或出汤时间，翻开品茗笺，比较每一泡的风味。",
+      "tags": [
+        "茶艺",
+        "冲泡模拟",
+        "水墨",
+        "3D 交互"
+      ],
+      "techStack": [
+        "Three.js r160",
+        "WebGL",
+        "Web Audio API"
+      ],
+      "primaryUrl": "https://yixuanqi.github.io/PhotoGallery/luyu-tea-lab/",
+      "primaryAction": "入座泡茶",
+      "repositoryUrl": "https://github.com/yixuanqi/PhotoGallery",
+      "sourcePath": "docs/luyu-tea-lab/index.html",
+      "sortOrder": 26,
+      "galaxy": {
+        "icon": "🫖",
+        "category": "online",
+        "description": "从茶罐里选一味茶，提壶注水，亲手掌握出汤的时机。试着保留叶底再泡一道，看看品茗笺上的风味如何变化。",
+        "note": "v4.6 · 推荐用电脑体验。左键拖动茶具，右键环视，滚轮控制倾倒。点「墨」切换水墨画面，点「笺」查看模拟结果。",
+        "linkText": "↗ 入座泡茶",
+        "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/luyu-tea-lab",
+        "palette": [
+          "#4F7768",
+          "#F0D9A5",
+          "#9D4D32"
+        ],
+        "atmo": "#A7D6C0",
+        "ring": "#C59F61",
+        "style": "wave",
+        "position": [
+          33,
+          1.2,
+          52
+        ],
+        "radius": 1.92
       },
       "lastUpdated": "2026-12-13"
     }
