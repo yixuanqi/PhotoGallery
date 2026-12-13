@@ -517,6 +517,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-
   border-radius: 8px 54px 8px 54px;
 }
 #journal.show { transform: translate(-50%, 0); }
+#journal.show ~ #fail { display: none; }
 
 .posts { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .post {
@@ -532,8 +533,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-
 .post small { font: 16px 'Caveat', cursive; color: var(--gold); }
 .post h3 { font-size: 14.5px; line-height: 1.55; margin: 6px 0; }
 .post p { font-size: 11.5px; line-height: 1.95; color: var(--mute); margin: 0; }
-.article h2 { font: 25px 'Ma Shan Zheng', serif; margin: 16px 0 12px; }
+.article { user-select: text; }
+.article h2 { font: 25px/1.3 'Ma Shan Zheng', serif; margin: 16px 0 12px; text-wrap: balance; }
 .article p { font-size: 13px; line-height: 2.1; color: #f4e6d2; }
+.article-cover { display: block; width: 100%; height: auto; border-radius: 8px 26px; margin: 16px 0; }
+.article-number { margin-left: 14px; font-size: 12px; color: var(--gold); }
 
 #fail {
   display: none;
@@ -831,7 +835,7 @@ function loadProjectCatalog() {
       }
       return {
         id: project.id, index: String(project.sortOrder).padStart(2, '0'),
-        name: project.name, en: project.nameEn || project.name, icon: view.icon,
+        name: project.name, en: project.nameEn || project.name, icon: view.icon, cover: project.cover,
         category: view.category, tags: project.tags.slice(), desc: view.description,
         note: view.note, link: project.sourcePath ? '../' + project.id + '/' : project.primaryUrl,
         linkText: view.linkText || project.primaryAction,
@@ -1066,6 +1070,7 @@ function setText(id, s) { el(id).textContent = s; }
 function hidePanels() {
   el('drawer').classList.remove('show');
   el('journal').classList.remove('show');
+  clearJournalHash();
 }
 function setHref(a, url) {
   a.href = url;
@@ -1903,8 +1908,14 @@ function showCard(i) {
   setHref(go, p.link);
   links.appendChild(go);
 
+  if (p.journal) {
+    var read = document.createElement('a');
+    read.href = '#journal/' + p.journal.id;
+    read.textContent = '✎ 阅读航行日志';
+    links.appendChild(read);
+  }
   var back = document.createElement('a');
-  back.className = 'back';
+  if (!p.journal) back.className = 'back';
   back.href = '#';
   back.textContent = '↶ 返回星海';
   back.addEventListener('click', function (e) { e.preventDefault(); reset(); });
@@ -1915,11 +1926,23 @@ function showCard(i) {
 
 function openIndex() {
   el('card').classList.remove('show');
-  el('journal').classList.remove('show');
+  hidePanels();
   el('drawer').classList.add('show');
 }
 
+function clearJournalHash() {
+  if (location.hash.indexOf('#journal/') === 0) history.replaceState(history.state, '', location.pathname + location.search);
+}
+
+function followJournalHash() {
+  var post = POSTS.find(function (entry) { return location.hash === '#journal/' + entry.id; });
+  if (post) openArticle(post);
+  else if (el('journal').classList.contains('show')) hidePanels();
+}
+
 function journalList() {
+  clearJournalHash();
+  el('journal').scrollTop = 0;
   var root = el('journal-content');
   root.textContent = '';
   var grid = document.createElement('div');
@@ -1944,6 +1967,10 @@ function journalList() {
 }
 
 function openArticle(post) {
+  showJournalPanel();
+  var hash = '#journal/' + post.id;
+  if (location.hash !== hash) history.replaceState(history.state, '', hash);
+  var project = PROJECTS.find(function (p) { return p.journal === post; });
   var root = el('journal-content');
   root.textContent = '';
   var b = document.createElement('button');
@@ -1952,25 +1979,50 @@ function openArticle(post) {
   b.textContent = '← 返回';
   b.addEventListener('click', journalList);
   root.appendChild(b);
+  var number = document.createElement('span');
+  number.className = 'article-number';
+  number.textContent = post.no;
+  root.appendChild(number);
 
   var article = document.createElement('article');
   article.className = 'article';
   var h = document.createElement('h2');
   h.textContent = post.title;
   article.appendChild(h);
-  post.paragraphs.forEach(function (s) {
+  post.paragraphs.forEach(function (s, index) {
     var p = document.createElement('p');
     p.textContent = s;
     article.appendChild(p);
+    if (index === 0 && project && project.cover) {
+      var cover = document.createElement('img');
+      cover.className = 'article-cover';
+      cover.alt = project.name + ' · 实机画面';
+      cover.src = new URL(project.cover, new URL('../', location.href)).href;
+      article.appendChild(cover);
+    }
   });
+  if (project) {
+    var actions = document.createElement('div');
+    actions.className = 'card-actions';
+    var visit = document.createElement('a');
+    visit.className = 'primary';
+    visit.textContent = project.linkText;
+    setHref(visit, project.link);
+    actions.appendChild(visit);
+    article.appendChild(actions);
+  }
   root.appendChild(article);
   el('journal').scrollTop = 0;
 }
 
-function openJournal() {
+function showJournalPanel() {
   el('card').classList.remove('show');
   el('drawer').classList.remove('show');
   el('journal').classList.add('show');
+}
+
+function openJournal() {
+  showJournalPanel();
   journalList();
 }
 
@@ -2539,6 +2591,7 @@ function listen() {
   el('index').addEventListener('click', openIndex);
   el('drawer-close').addEventListener('click', hidePanels);
   el('logs').addEventListener('click', openJournal);
+  window.addEventListener('hashchange', followJournalHash);
   el('journal-close').addEventListener('click', hidePanels);
   el('card-close').addEventListener('click', reset);
   el('palette').addEventListener('click', setTheme);
@@ -2591,6 +2644,7 @@ function boot() {
       console.error('[Galaxy] Scene initialization failed:', error);
       fail('星海初始化失败。请刷新页面重试；作品索引仍可使用。');
     }
+    followJournalHash();
   }, function (error) {
     listen();
     fail('作品目录加载失败。请刷新页面，或检查网络连接后重试。');
