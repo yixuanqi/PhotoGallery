@@ -292,8 +292,12 @@ export function installVfxSystem(app) {
       });
     } else if (ev.type === 'slash_light' || ev.type === 'enemy_whoosh_light') {
       const panVal = audioPanAt(ev.x);
-      if (ev.type === 'enemy_whoosh_light' && ev.moveId && (ev.moveId === 'lql_fan_flurry' || ev.moveId === 'lql_jade_sweep' || ev.moveId === 'lql_venom_dive' || ev.moveId === 'cw_gale_follow' || ev.moveId === 'cw_step_lunge')) {
+      if (ev.type === 'enemy_whoosh_light' && ev.moveId && (ev.moveId === 'lql_fan_flurry' || ev.moveId === 'lql_jade_sweep' || ev.moveId === 'lql_venom_dive' || ev.moveId === 'cw_gale_follow' || ev.moveId === 'cw_step_lunge' || ev.moveId === 'tl_volt_cleave' || ev.moveId === 'tl_thunder_dive')) {
         app.audio.play(ev.moveId, { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_light' && ev.moveId && (ev.moveId === 'xw_ceremonial_follow' || ev.moveId === 'xw_counter_riposte' || ev.moveId === 'xw_rapid_duel_flurry' || ev.moveId === 'xw_rapid_duel_mid')) {
+        app.audio.play('xw_duel_flurry', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_light' && ev.moveId === 'xw_ink_surge_sweep') {
+        app.audio.play('xw_ink_surge', { pan: panVal });
       } else if (ev.type === 'enemy_whoosh_light' && (ev.archetype === 'steppe_wolf' || ev.archetype === 'mire_toad')) {
         app.audio.play('beast_wolf_growl', { pan: panVal });
       } else {
@@ -324,6 +328,14 @@ export function installVfxSystem(app) {
       const panVal = audioPanAt(ev.x);
       if (ev.type === 'enemy_whoosh_heavy' && ev.moveId && (ev.moveId === 'lql_miasma_vortex' || ev.moveId === 'lql_jade_sweep' || ev.moveId === 'lql_venom_dive' || ev.moveId === 'cw_gale_cleave' || ev.moveId === 'cw_wind_crescent' || ev.moveId === 'cw_whirl_tempest' || ev.moveId === 'cw_gale_charge')) {
         app.audio.play(ev.moveId, { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && ev.moveId === 'xw_ceremonial_cleave') {
+        app.audio.play('xw_ceremonial_cleave', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && (ev.moveId === 'xw_eclipse_cleft' || ev.moveId === 'xiewujiu_blood_eclipse')) {
+        app.audio.play('xw_eclipse_cleft', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && (ev.moveId === 'xw_iaido_duel' || ev.moveId === 'xiewujiu_xuanmo_cross')) {
+        app.audio.play('xw_iaido_duel', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && (ev.moveId === 'xw_rapid_duel_finisher' || ev.moveId === 'xw_counter_riposte')) {
+        app.audio.play('xw_duel_flurry', { pan: panVal });
       } else if (ev.type === 'enemy_whoosh_heavy' && (ev.archetype === 'steppe_wolf' || ev.archetype === 'mire_toad')) {
         app.audio.play('beast_wolf_growl', { pan: panVal });
       } else {
@@ -489,9 +501,6 @@ export function installVfxSystem(app) {
       fx.flashPulse = Math.max(fx.flashPulse, 0.22);
       spawnShockwave(ev.x, ev.y, { maxR: 112, color: '#d8b47c', heavy: true, squashY: 0.42, duration: 0.36 });
       spawnSlamDebris(ev.x, ev.y, ev.faceSign || 1, true);
-      if (ev.bridged) {
-        app.showSaveToast('古木轰然架崖 · 独木桥已通！', 2.6);
-      }
     } else if (ev.type === 'reed_cut') {
       app.audio.play('reed_cut');
       if (app.heroBuild && Math.random() < 0.22) app.heroBuild.addMaterial('reed_herb', 1);
@@ -501,7 +510,6 @@ export function installVfxSystem(app) {
       fx.flashPulse = Math.max(fx.flashPulse, 0.22);
       spawnShockwave(ev.x, ev.y, { maxR: 98, color: '#b8f2ff', heavy: true, duration: 0.32 });
       spawnInkFlicks(ev.x, ev.y, app.hero ? app.hero.faceSign : 1, 16, '#c8f4ff', 1.10, 58);
-      app.showSaveToast('寒髓凝锋 · 24秒内挥刀激发霜风凝冰！（获霜髓晶×1）', 2.6);
     } else if (ev.type === 'ice_freeze') {
       app.audio.play('ice_freeze');
       spawnInkFlicks(ev.x, ev.y - 4, 1, 7, '#d4f6ff', 0.65, 36);
@@ -676,7 +684,7 @@ export function installVfxSystem(app) {
       } else if (ev.archetype === 'yantuo') {
         showAreaTitle('弃 盾 焚 营', '二境 · 焦土火海', 2.5, { seal: '拓' });
       } else if (ev.archetype === 'xiewujiu') {
-        showAreaTitle('玄 墨 惊 锋', '同门绝学', 2.6);
+        showAreaTitle('血 月 裂 穹', '二境 · 凌空剑阵', 2.6, { seal: '血' });
       } else if (ev.archetype === 'general') {
         showAreaTitle('血 沙 断 浪', '二境 · 赤焰拔刀', 2.4, { seal: '骁' });
         app.continent?.registerWeatherZone?.({
@@ -715,10 +723,10 @@ export function installVfxSystem(app) {
       }
       const playedP3 = app.startInkCutscene({
         x: ev.x, y: ev.y - 12, zoomBoost: 0.16, duration: 1.9,
-        title: '玄 墨 垂 天', sub: '血月领域 · 终局决死',
+        title: '独 断 赤 沙', sub: '三境 · 血月终局',
         factKey: 'cinematic_xiewujiu_p3',
       });
-      if (!playedP3) showAreaTitle('玄 墨 垂 天', '血月领域', 2.8);
+      if (!playedP3) showAreaTitle('独 断 赤 沙', '三境 · 血月终局', 2.8, { seal: '咎' });
     } else if (ev.type === 'bomb_fire') {
       app.audio.play('pebble_throw');
       spawnFireBomb(app.stage, ev);
@@ -744,7 +752,6 @@ export function installVfxSystem(app) {
       app.audio.play('ice_freeze', { pan: audioPanAt(ev.x) });
       fx.shake = Math.max(fx.shake, 4.5);
       spawnInkFlicks(ev.x, ev.y, 1, 8, '#c8f2ff', 0.9, 36);
-      app.showSaveToast('玄冰封崖 · 需以「驭风断刃」霜风剑气破之（长按 J 重劈 / K 拔刀斩）', 2.6);
     } else if (ev.type === 'frost_ice_wall_shattered') {
       app.audio.play('ice_shatter', { pan: audioPanAt(ev.x) });
       app.audio.play('shen_sword_wave', { pan: audioPanAt(ev.x) });
@@ -810,17 +817,13 @@ export function installVfxSystem(app) {
       app.audio.play('pebble_land');
       spawnSlamDebris(ev.x, ev.y, 1, false);
     } else if (ev.type === 'chasm_ledge_hint') {
-      if (ev.locked) {
-        app.showSaveToast(`深渊过宽 · 需先启机关架设${ev.bridgeLabel || '通路'}`, 2.4);
-      } else {
-        app.showSaveToast('前有断崖 · 可按 Space 轻功掠跃，或劈倒崖畔古树搭桥', 2.6);
-      }
+      // N4 零文字提示：改以微弱岩砾落响与波纹做环境暗示，绝不弹出攻略文字
+      app.audio.play('pebble_land', { pan: audioPanAt(ev.x) });
     } else if (ev.type === 'chasm_fall') {
       app.audio.play('hero_hurt');
       fx.hurtVignette = Math.max(fx.hurtVignette, 0.58);
       fx.shake = Math.max(fx.shake, 11);
       spawnShockwave(ev.x, ev.y, { maxR: 86, color: '#9ab0be', inkColor: INK.CHAR, squashY: 0.42, duration: 0.36 });
-      app.showSaveToast('踏空坠崖 · 需按 Space 轻功掠跃飞越深渊', 2.4);
     } else if (ev.type === 'chasm_enemy_kill') {
       app.audio.play('execution');
       fx.flashPulse = Math.max(fx.flashPulse, 0.24);
@@ -831,7 +834,6 @@ export function installVfxSystem(app) {
         fx.healVignette = Math.max(fx.healVignette, 0.45);
         spawnHealWisps(app.hero.x, app.hero.y - 40, 12);
       }
-      app.showSaveToast('坠崖绝杀！', 2.0);
     } else if (ev.type === 'war_drum_pulse') {
       const sp = spatialAudioOpts(ev.x, ev.y, 820);
       if (sp) app.audio.play('ground_slam', sp);
@@ -1009,6 +1011,128 @@ export function installVfxSystem(app) {
       spawnClash(ev.x, ev.y, { duration: 0.40, perfect: true });
       spawnShockwave(ev.x, ev.y, { maxR: 148, color: '#e2d4ff', inkColor: '#2a1d44', heavy: true, duration: 0.42 });
       spawnInkFlicks(ev.x, ev.y, ev.faceSign || 1, 22, '#cbb4ff', 1.32, 72);
+    } else if (ev.type === 'tl_arc_blades') {
+      app.audio.play('tl_arc_blades', { pan: audioPanAt(ev.x) });
+      const baseA = typeof ev.angle === 'number' ? ev.angle : 0;
+      const spreads = (ev.enemy && ev.enemy.phase2) ? [-0.22, 0, 0.22] : [-0.14, 0.14];
+      for (const offA of spreads) {
+        spawnSwordWave(app.stage, {
+          owner: ev.enemy,
+          team: 'enemy',
+          x: ev.x,
+          y: ev.y - 50,
+          groundY: ev.y,
+          angle: baseA + offA,
+          speed: (ev.enemy && ev.enemy.phase2) ? 590 : 545,
+          dmg: 16,
+          postureDmg: 24,
+          heavy: Boolean(ev.enemy && ev.enemy.phase2),
+          frost: false,
+          windStyle: 'thunder_violet',
+          life: 1.06,
+        });
+      }
+      spawnShockwave(ev.x, ev.y - 46, { maxR: 96, color: '#d4c0ff', inkColor: '#241a38', heavy: false, duration: 0.30 });
+      spawnInkFlicks(ev.x, ev.y - 50, ev.faceSign || -1, 16, '#c6a8ff', 1.22, 64, baseA);
+    } else if (ev.type === 'tl_arc_reflected_hit') {
+      app.audio.play('parry_perfect', { pan: audioPanAt(ev.x) });
+      app.audio.play('tl_arc_blades', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.11);
+      fx.shake = Math.max(fx.shake, 14);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.06);
+      spawnClash(ev.x, ev.y, { duration: 0.38, perfect: true });
+      spawnShockwave(ev.x, ev.y, { maxR: 146, color: '#e6d8ff', inkColor: INK.CHAR, heavy: true, duration: 0.38 });
+      spawnInkFlicks(ev.x, ev.y, 1, 22, '#ccb4ff', 1.28, 72);
+    } else if (ev.type === 'tl_pillar_overload') {
+      app.audio.play('tl_pillar_shock', { pan: audioPanAt(ev.x) });
+      app.audio.play('posture_break', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.125);
+      fx.shake = Math.max(fx.shake, 18);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.078);
+      fx.impactFrame = Math.max(fx.impactFrame, 0.04);
+      fx.flashPulse = Math.max(fx.flashPulse, 0.28);
+      spawnShockwave(ev.x, ev.y, { maxR: 190, color: '#dcd0ff', inkColor: INK.CHAR, heavy: true, squashY: 0.48, duration: 0.48 });
+      spawnShockwave(ev.x, ev.y - 26, { maxR: 124, color: '#a890f8', inkColor: '#201830', heavy: true, squashY: 0.56, duration: 0.36 });
+      spawnSlamDebris(ev.x, ev.y, ev.faceSign || 1, true);
+      spawnInkFlicks(ev.x, ev.y - 36, ev.faceSign || 1, 26, '#c8b4ff', 1.40, 88);
+      app.continent?.thunderBiome?.triggerConductorNear?.(app.stage?.props, app.enemies, ev.x, ev.y, 150, { onEffect: handleEffect, fromLightning: true });
+    } else if (ev.type === 'tl_sky_ritual_start') {
+      app.audio.play('tl_sky_ritual', { pan: audioPanAt(ev.x) });
+      fx.shake = Math.max(fx.shake, 6.5);
+      spawnShockwave(ev.x, ev.y - 78, { maxR: 156, color: '#d8c4ff', inkColor: '#241a3a', heavy: false, squashY: 0.54, duration: 0.52 });
+      spawnInkFlicks(ev.x, ev.y - 84, ev.faceSign || -1, 14, '#c4a8ff', 1.08, 50);
+    } else if (ev.type === 'tl_sky_ritual_cast') {
+      app.audio.play('tl_storm_rush', { pan: audioPanAt(ev.x) });
+      const tb = app.continent && app.continent.thunderBiome;
+      if (tb && typeof tb.triggerLightningAt === 'function') {
+        tb.triggerLightningAt(ev.x, ev.y, { warnSec: 0.65, targetHero: true });
+        tb.triggerLightningAt(ev.x - 135, ev.y + 68, { warnSec: 0.90, targetHero: false });
+        tb.triggerLightningAt(ev.x + 125, ev.y - 58, { warnSec: 1.10, targetHero: false });
+      }
+    } else if (ev.type === 'tl_ritual_interrupted') {
+      app.audio.play('tl_ritual_break', { pan: audioPanAt(ev.x) });
+      app.audio.play('posture_break', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.12);
+      fx.shake = Math.max(fx.shake, 16);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.072);
+      fx.impactFrame = Math.max(fx.impactFrame, 0.038);
+      spawnShockwave(ev.x, ev.y, { maxR: 164, color: '#e6d8ff', inkColor: '#482878', heavy: true, duration: 0.44 });
+      spawnInkFlicks(ev.x, ev.y, ev.faceSign || 1, 24, '#d0b8ff', 1.34, 78);
+    } else if (ev.type === 'xw_sword_blades') {
+      const isCrimson = ev.windStyle === 'xuanmo_crimson' || Boolean(ev.enemy && ev.enemy.phase2);
+      app.audio.play(isCrimson ? 'xw_blood_array' : 'xw_ink_surge', { pan: audioPanAt(ev.x) });
+      const baseA = typeof ev.angle === 'number' ? ev.angle : 0;
+      const spreads = isCrimson ? [-0.24, 0, 0.24] : [-0.14, 0.14];
+      for (const offA of spreads) {
+        spawnSwordWave(app.stage, {
+          owner: ev.enemy,
+          team: 'enemy',
+          x: ev.x,
+          y: ev.y - 52,
+          groundY: ev.y,
+          angle: baseA + offA,
+          speed: isCrimson ? 585 : 535,
+          dmg: isCrimson ? 18 : 16,
+          postureDmg: isCrimson ? 26 : 22,
+          heavy: isCrimson,
+          frost: false,
+          windStyle: isCrimson ? 'xuanmo_crimson' : 'xuanmo_gold',
+          life: 1.08,
+        });
+      }
+      spawnShockwave(ev.x, ev.y - 48, { maxR: 108, color: isCrimson ? '#ff6268' : '#ecc268', inkColor: '#221420', heavy: isCrimson, duration: 0.34 });
+      spawnInkFlicks(ev.x, ev.y - 52, ev.faceSign || -1, 18, isCrimson ? '#ff545e' : '#e6be6a', 1.24, 66, baseA);
+    } else if (ev.type === 'xw_blade_reflected_hit') {
+      app.audio.play('xw_blade_reflect', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.115);
+      fx.shake = Math.max(fx.shake, 15);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.068);
+      spawnClash(ev.x, ev.y, { duration: 0.40, perfect: true });
+      spawnShockwave(ev.x, ev.y, { maxR: 154, color: ev.crimson ? '#ff7c74' : '#ffe694', inkColor: INK.CHAR, heavy: true, duration: 0.40 });
+      spawnInkFlicks(ev.x, ev.y, 1, 24, ev.crimson ? '#ff6864' : '#f2ca70', 1.32, 76);
+    } else if (ev.type === 'xw_ink_ritual_start') {
+      app.audio.play('xw_ink_ritual', { pan: audioPanAt(ev.x) });
+      fx.shake = Math.max(fx.shake, 7.5);
+      spawnShockwave(ev.x, ev.y - 80, { maxR: 168, color: '#ff5c66', inkColor: '#240e18', heavy: false, squashY: 0.54, duration: 0.56 });
+      spawnInkFlicks(ev.x, ev.y - 84, ev.faceSign || -1, 16, '#f2ba62', 1.12, 56);
+    } else if (ev.type === 'xw_ink_ritual_cast') {
+      app.audio.play('xw_eclipse_cleft', { pan: audioPanAt(ev.x) });
+      const offsets = [[0, 0, 0.68], [-115, 58, 0.90], [115, -52, 1.08]];
+      for (const [ox, oy, dly] of offsets) {
+        spawnHazardStrike(app.stage, {
+          x: ev.x + ox, y: ev.y + oy,
+          radius: 82, delay: dly, dmg: 20, postureDmg: 28, style: 'cleft',
+        });
+      }
+      spawnShockwave(ev.bossX || ev.x, (ev.bossY || ev.y) - 42, { maxR: 196, color: '#ff4c58', inkColor: '#1a0a12', heavy: true, duration: 0.48 });
+    } else if (ev.type === 'xw_ritual_interrupted') {
+      app.audio.play('xw_ritual_break', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.125);
+      fx.shake = Math.max(fx.shake, 17);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.078);
+      fx.impactFrame = Math.max(fx.impactFrame, 0.042);
+      spawnShockwave(ev.x, ev.y, { maxR: 174, color: '#ffd884', inkColor: '#6c1824', heavy: true, duration: 0.46 });
+      spawnInkFlicks(ev.x, ev.y, ev.faceSign || 1, 26, '#ff6a64', 1.38, 82);
     } else if (ev.type === 'war_drum_break') {
       app.audio.play('pillar_collapse', { pan: audioPanAt(ev.x) });
       app.audio.play('posture_break', { pan: audioPanAt(ev.x) });
@@ -1035,7 +1159,6 @@ export function installVfxSystem(app) {
           }
         }
       }
-      app.showSaveToast(shocked > 0 ? '战鼓既裂！敌阵士气大乱，全员震慑破势' : '战鼓已毁，敌营再无擂鼓助威', 3.0);
     } else if (ev.type === 'barricade_break') {
       app.audio.play('pillar_collapse');
       fx.shake = Math.max(fx.shake, 10);
@@ -1043,7 +1166,6 @@ export function installVfxSystem(app) {
     } else if (ev.type === 'cracked_rock_clang') {
       app.audio.play('guard_block', { material: 'stone' });
       spawnClash(ev.x, ev.y, { duration: 0.20, perfect: false });
-      app.showSaveToast('岩壁坚硬 · 需蓄力崩山或居合斩破', 2.0);
     } else if (ev.type === 'enemy_deflect_counter') {
       app.audio.play('parry_perfect');
       fx.hitstop = Math.max(fx.hitstop, 0.065);
@@ -1512,6 +1634,7 @@ export function installVfxSystem(app) {
         else if (yBoss.archetype === 'yantuo') app.onYantuoDefeated({ spared: true, bossRig: yBoss });
         else if (yBoss.archetype === 'liuqinglan') app.onLiuqinglanDefeated({ spared: true, bossRig: yBoss });
         else if (yBoss.archetype === 'chile_windlord') app.onChileWindlordDefeated({ spared: true, bossRig: yBoss });
+        else if (yBoss.archetype === 'thunder_lord') app.onThunderLordDefeated({ spared: true, bossRig: yBoss });
       }
     } else if (ev.type === 'execution_hit' || ev.type === 'enemy_defeated') {
       if (ev.type === 'execution_hit') {
@@ -1555,7 +1678,7 @@ export function installVfxSystem(app) {
             factKey: deadEn.dropClue.factKey || null,
             toastText: deadEn.dropClue.toastText || null,
           });
-          app.showSaveToast(`${deadEn.story?.shortName || deadEn.name}落下一卷密函（近前按 E 拾阅）`, 2.8);
+          spawnShockwave(deadEn.x, deadEn.y - 18, { maxR: 72, color: '#f4d084', heavy: false, duration: 0.42 });
         } else if ((deadEn.isBoss || isHubGuard) && deadEn.story && deadEn.story.relicTitle) {
           spawnStageRelic(app.stage, deadEn.x, deadEn.y, {
             id: `relic_${deadEn.regionKey || deadEn.archetype}`,
@@ -1565,7 +1688,9 @@ export function installVfxSystem(app) {
         }
         app.syncFactsFromWorld();
         if (deadEn.isBoss || deadEn === app.boss) {
-          if (deadEn.archetype === 'chiwei') {
+          if (app.bossRematch && app.bossRematch.active) {
+            app.finishBossRematch?.({ won: true });
+          } else if (deadEn.archetype === 'chiwei') {
             app.onChiweiDefeated({ spared: false, bossRig: deadEn });
           } else if (deadEn.archetype === 'shen') {
             app.onShenDefeated({ spared: false, bossRig: deadEn });
@@ -1575,6 +1700,8 @@ export function installVfxSystem(app) {
           app.onLiuqinglanDefeated({ spared: false, bossRig: deadEn });
         } else if (deadEn && deadEn.archetype === 'chile_windlord') {
           app.onChileWindlordDefeated({ spared: false, bossRig: deadEn });
+        } else if (deadEn && deadEn.archetype === 'thunder_lord') {
+          app.onThunderLordDefeated({ spared: false, bossRig: deadEn });
           } else if (deadEn.archetype === 'xiewujiu') {
             app.onXiewujiuDefeated();
           } else {

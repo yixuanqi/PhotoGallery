@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="game-version" content="0.43.0" />
+  <meta name="game-version" content="1.0.0" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>赤沙悬墨 · 孤刀入关</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%239c241a'/%3E%3Crect x='5' y='5' width='54' height='54' rx='6' fill='none' stroke='%23f4d8a8' stroke-width='2.5'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fdf0d5' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
@@ -221,7 +221,39 @@
     }
     .memory-hint { font-size: 11px; color: #b89f78; letter-spacing: 0.06em; }
 
-    /* 商业级水墨标题封面：背景保留实时摇曳的暮沙篝火长卷，封面激活时自动隐去战斗 HUD */
+    /* 10s 宋元水墨开篇过场动画覆层 */
+    #startup-intro-overlay {
+      position: fixed; inset: 0; z-index: 30;
+      display: none; background: #14100d;
+      cursor: pointer;
+    }
+    #startup-intro-overlay.visible { display: block; }
+    #startup-intro-canvas {
+      display: block; width: 100%; height: 100%;
+    }
+    #startup-intro-skip {
+      position: fixed; right: 26px; bottom: 18px; z-index: 31;
+      padding: 5px 14px; border-radius: 999px; cursor: pointer;
+      background: rgba(20, 15, 11, 0.72);
+      border: 1px solid rgba(216, 162, 74, 0.42);
+      color: #dfc69a; font-family: inherit; font-size: 11.5px; letter-spacing: 0.14em;
+      transition: background 0.18s, border-color 0.18s, color 0.18s;
+    }
+    #startup-intro-skip:hover {
+      background: rgba(156, 43, 34, 0.82); border-color: #f2cc7c; color: #fff6da;
+    }
+    body.intro-active #hero-hud,
+    body.intro-active #boss-hud,
+    body.intro-active #controls-bar,
+    body.intro-active #lore-scroll,
+    body.intro-active #save-toast,
+    body.intro-active #title-overlay,
+    body.compendium-open #title-overlay {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* 商业级水墨初始化主菜单：背景保留实时摇曳的暮沙孤台长卷，封面激活时自动隐去战斗 HUD */
     body.title-active #hero-hud,
     body.title-active #boss-hud,
     body.title-active #controls-bar,
@@ -238,64 +270,113 @@
       opacity: 0 !important;
       pointer-events: none !important;
     }
+    @keyframes titleScrollReveal {
+      from { opacity: 0; transform: translateX(-16px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
     #title-overlay {
       position: fixed; inset: 0; z-index: 22;
       display: none; align-items: center; justify-content: flex-start;
-      padding: 0 min(10vw, 120px);
+      padding: 0 min(8vw, 96px);
       background: linear-gradient(
         90deg,
-        rgba(14, 10, 8, 0.84) 0%,
-        rgba(18, 13, 10, 0.62) 44%,
-        rgba(18, 13, 10, 0.14) 76%,
-        rgba(14, 10, 8, 0.40) 100%
+        rgba(14, 10, 8, 0.88) 0%,
+        rgba(18, 13, 10, 0.68) 42%,
+        rgba(18, 13, 10, 0.14) 74%,
+        rgba(14, 10, 8, 0.36) 100%
       );
       color: #f4e4c4;
     }
     #title-overlay.visible { display: flex; }
     .title-panel {
-      width: min(442px, calc(100vw - 48px));
-      display: flex; flex-direction: column; gap: 18px;
+      position: relative;
+      width: min(468px, calc(100vw - 48px));
+      padding: 24px 26px 20px;
+      border-radius: 6px;
+      background: linear-gradient(160deg, rgba(24, 18, 13, 0.84), rgba(15, 11, 8, 0.72));
+      border-top: 2px solid rgba(216, 162, 74, 0.72);
+      border-bottom: 2px solid rgba(216, 162, 74, 0.56);
+      border-left: 1px solid rgba(216, 162, 74, 0.22);
+      border-right: 1px solid rgba(216, 162, 74, 0.18);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(250, 232, 192, 0.12);
+      backdrop-filter: blur(5px);
+      display: flex; flex-direction: column; gap: 13px;
+      animation: titleScrollReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .title-panel::before, .title-panel::after {
+      content: ""; position: absolute; width: 12px; height: 12px;
+      border-color: rgba(200, 52, 38, 0.86); border-style: solid; pointer-events: none;
+    }
+    .title-panel::before { top: 7px; left: 7px; border-width: 1.5px 0 0 1.5px; }
+    .title-panel::after  { bottom: 7px; right: 7px; border-width: 0 1.5px 1.5px 0; }
     .title-head {
       display: flex; align-items: center; gap: 14px;
     }
     .title-seal {
-      width: 34px; height: 34px; flex: 0 0 auto;
+      width: 36px; height: 36px; flex: 0 0 auto;
       display: flex; align-items: center; justify-content: center;
       border-radius: 4px; border: 1.5px solid #c9382a;
-      background: rgba(156, 36, 26, 0.82);
+      background: rgba(156, 36, 26, 0.88);
       color: #fdf0d5; font-size: 13px; font-weight: 700; line-height: 1.05;
       letter-spacing: 0.05em; writing-mode: vertical-rl;
-      box-shadow: 0 4px 16px rgba(156, 36, 26, 0.36);
+      box-shadow: 0 4px 16px rgba(156, 36, 26, 0.42);
     }
     .title-main {
-      margin: 0; font-size: clamp(34px, 4.6vw, 48px); font-weight: 700;
-      letter-spacing: 0.26em; text-indent: 0.14em; color: #f8e6be;
+      margin: 0; font-size: clamp(32px, 4.2vw, 44px); font-weight: 700;
+      letter-spacing: 0.24em; text-indent: 0.12em; color: #f8e6be;
       text-shadow: 0 6px 26px rgba(0, 0, 0, 0.72);
     }
+    .title-ver {
+      margin-left: auto; padding: 2px 7px; border-radius: 3px;
+      font-size: 10.5px; letter-spacing: 0.10em;
+      border: 1px solid rgba(216, 162, 74, 0.45);
+      background: rgba(216, 162, 74, 0.10); color: #e2c084;
+      white-space: nowrap;
+    }
     .title-sub {
-      font-size: 13.5px; letter-spacing: 0.28em; color: #d6bc8e;
-      padding-left: 48px; margin-top: -8px;
+      font-size: 13px; letter-spacing: 0.24em; color: #d6bc8e;
+      padding-left: 50px; margin-top: -8px;
     }
     .title-rule {
       height: 1px;
       background: linear-gradient(90deg, rgba(216, 162, 74, 0.8), rgba(216, 162, 74, 0.08));
     }
     .title-save-note {
-      font-size: 12px; line-height: 1.65; color: #ccb48a;
-      letter-spacing: 0.05em; min-height: 18px;
+      font-size: 12px; line-height: 1.62; color: #d8c096;
+      letter-spacing: 0.04em; min-height: 18px;
+      padding: 7px 11px; border-radius: 4px;
+      background: rgba(235, 216, 176, 0.06);
+      border-left: 2.5px solid rgba(200, 52, 38, 0.78);
     }
     .title-save-note:empty { display: none; }
+    .title-init-strip {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .title-init-pill {
+      flex: 1 1 auto; padding: 5px 9px; border-radius: 4px; cursor: pointer;
+      background: rgba(235, 216, 176, 0.08);
+      border: 1px solid rgba(216, 162, 74, 0.30);
+      color: #e4cca0; font-family: inherit; font-size: 11.5px; letter-spacing: 0.06em;
+      text-align: center; transition: background 0.16s, border-color 0.16s, color 0.16s;
+    }
+    .title-init-pill:hover {
+      background: rgba(156, 43, 34, 0.48); border-color: #f2cc7c; color: #fff6da;
+    }
     .title-menu {
-      display: flex; flex-direction: column; gap: 10px;
+      display: flex; flex-direction: column; gap: 8px;
     }
     .title-btn {
-      width: 100%; padding: 11px 18px; border-radius: 5px; cursor: pointer;
-      text-align: left; font-family: inherit; font-size: 16px; letter-spacing: 0.22em;
+      width: 100%; padding: 10px 16px; border-radius: 5px; cursor: pointer;
+      text-align: left; font-family: inherit; font-size: 15px; letter-spacing: 0.20em;
+      display: flex; align-items: center; justify-content: space-between;
       background: rgba(24, 18, 13, 0.68);
-      border: 1px solid rgba(216, 162, 74, 0.34);
+      border: 1px solid rgba(216, 162, 74, 0.32);
       color: #efe0be;
       transition: background 0.16s, border-color 0.16s, transform 0.16s;
+    }
+    .title-btn-tag {
+      font-size: 11px; letter-spacing: 0.08em; color: rgba(230, 198, 146, 0.72);
+      font-weight: 400;
     }
     .title-btn:hover { background: rgba(46, 32, 22, 0.84); border-color: rgba(242, 204, 124, 0.65); }
     .title-btn.selected {
@@ -304,8 +385,9 @@
       transform: translateX(6px);
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
     }
+    .title-btn.selected .title-btn-tag { color: #ffe7b0; }
     .title-foot {
-      font-size: 11.5px; color: #aa926c; letter-spacing: 0.05em; margin-top: 4px; white-space: nowrap;
+      font-size: 11px; color: #aa926c; letter-spacing: 0.05em; margin-top: 2px; white-space: nowrap;
     }
   </style>
 </head>
@@ -337,17 +419,23 @@
 
   <div id="duel-banner"></div>
   <div id="save-toast" role="status" aria-live="polite"></div>
-  <section id="title-overlay" aria-label="游戏标题封面">
+  <section id="startup-intro-overlay" aria-label="开篇水墨序幕">
+    <canvas id="startup-intro-canvas"></canvas>
+    <button type="button" id="startup-intro-skip">跳过序幕 · Space</button>
+  </section>
+  <section id="title-overlay" aria-label="游戏初始化主菜单">
     <div class="title-panel">
       <div class="title-head">
         <div class="title-seal">赤沙</div>
         <h1 class="title-main">赤沙悬墨</h1>
+        <span class="title-ver">v1.0.0</span>
       </div>
-      <div class="title-sub">孤刀入关 · 无名残卷</div>
+      <div class="title-sub">孤刀入关 · 十六流域无名残卷</div>
       <div class="title-rule"></div>
       <div class="title-save-note" id="title-save-note"></div>
+      <div class="title-init-strip" id="title-init-strip"></div>
       <div class="title-menu" id="title-menu"></div>
-      <div class="title-foot">W/S 或 ↑/↓ 选择 · Enter / E 启程 · 支持手柄 · Esc 暂停设置</div>
+      <div class="title-foot">W/S 或 ↑/↓ 选择 · Enter / E 启程 · 支持手柄 · Esc 设置</div>
     </div>
   </section>
   <div id="memory-modal" role="dialog" aria-modal="true">

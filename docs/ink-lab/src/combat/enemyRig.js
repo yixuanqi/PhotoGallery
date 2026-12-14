@@ -341,6 +341,63 @@ const ARCHETYPE_PROFILES = {
     guardChance: 0.24,
     armorType: 'heavy',
   },
+  thunder_halberdier: {
+    scale: 1.06,
+    shoulderScale: 1.04,
+    hipScale: 0.96,
+    bladeLen: 102,
+    hiltLen: 26,
+    gripMode: 'two_handed',
+    weaponType: 'spear',
+    gaitKeys: RAIDER_GAIT,
+    gaitRate: 10.2,
+    patrolSpeed: 70,
+    maxSpeed: 218,
+    preferredDist: 148,
+    retreatDist: 82,
+    hurtMove: 'th_hurt',
+    counterMove: 'th_arc_sweep',
+    guardChance: 0.18,
+    armorType: 'garrison',
+  },
+  magnet_bruiser: {
+    scale: 1.18,
+    shoulderScale: 1.24,
+    hipScale: 1.12,
+    bladeLen: 94,
+    hiltLen: 24,
+    gripMode: 'two_handed',
+    weaponType: 'steppe_maul',
+    gaitKeys: GENERAL_GAIT,
+    gaitRate: 7.8,
+    patrolSpeed: 54,
+    maxSpeed: 164,
+    preferredDist: 138,
+    retreatDist: 68,
+    hurtMove: 'mb_hurt',
+    counterMove: 'mb_iron_swing',
+    guardChance: 0.12,
+    armorType: 'heavy',
+  },
+  thunder_lord: {
+    scale: 1.24,
+    shoulderScale: 1.20,
+    hipScale: 1.06,
+    bladeLen: 108,
+    hiltLen: 28,
+    gripMode: 'two_handed',
+    weaponType: 'chile_modao',
+    gaitKeys: RAIDER_GAIT,
+    gaitRate: 11.0,
+    patrolSpeed: 78,
+    maxSpeed: 260,
+    preferredDist: 164,
+    retreatDist: 80,
+    hurtMove: 'tl_hurt',
+    counterMove: 'tl_volt_cleave',
+    guardChance: 0.26,
+    armorType: 'heavy',
+  },
   vineguard: {
     scale: 1.00,
     shoulderScale: 0.96,
@@ -488,8 +545,8 @@ const ARCHETYPE_PROFILES = {
     maxSpeed: 262,
     preferredDist: 162,
     retreatDist: 98,
-    hurtMove: 'shen_hurt',
-    counterMove: 'shen_riposte_flash',
+    hurtMove: 'xw_hurt',
+    counterMove: 'xw_counter_riposte',
     guardChance: 0.24,
     armorType: 'heavy',
   },
@@ -773,11 +830,11 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
     faceSign: archetype === 'raider' ? 1 : -1,
     facing: archetype === 'raider' ? 0.14 : (Math.PI - 0.14),
     depthFacing: 0.14,
-    visionHalfAngle: (archetype === 'general' || archetype === 'chile_windlord') ? 1.24 : 1.12,
+    visionHalfAngle: (archetype === 'general' || archetype === 'chile_windlord' || archetype === 'thunder_lord') ? 1.24 : 1.12,
     scale: sc,
     bladeLen: prof.bladeLen,
     hiltLen: prof.hiltLen,
-    isBoss: archetype === 'general' || archetype === 'chiwei' || archetype === 'shen' || archetype === 'yantuo' || archetype === 'xiewujiu' || archetype === 'liuqinglan' || archetype === 'chile_windlord',
+    isBoss: archetype === 'general' || archetype === 'chiwei' || archetype === 'shen' || archetype === 'yantuo' || archetype === 'xiewujiu' || archetype === 'liuqinglan' || archetype === 'chile_windlord' || archetype === 'thunder_lord',
     lanternIntact: archetype === 'hookman',
     lanternHits: 0,
     blindTimer: 0,
@@ -792,7 +849,9 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
     miasmaShieldActive: archetype === 'liuqinglan',
     miasmaShieldRegenCd: 0,
     _wolfHornCd: 0,
-    m3Stats: (archetype === 'chile_windlord' || archetype === 'liuqinglan') ? {
+    _skyRitualCd: 0,
+    _xieRitualCd: 0,
+    m3Stats: (archetype === 'chile_windlord' || archetype === 'liuqinglan' || archetype === 'thunder_lord' || archetype === 'xiewujiu') ? {
       megalithCrashes: 0,
       hornInterrupts: 0,
       hornSummons: 0,
@@ -801,6 +860,12 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
       shieldShatters: 0,
       sporeDetonations: 0,
       tempoChainCount: 0,
+      pillarOverloads: 0,
+      ritualInterrupts: 0,
+      ritualCasts: 0,
+      phase2Transitions: 0,
+      phase3Transitions: 0,
+      allyAssists: 0,
     } : null,
     berserkMode: false,
     inShadowStealth: false,
@@ -810,8 +875,8 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
     waterRippleCd: 0,
     _leashRetreatCd: 0,
     _squadCallCd: 0,
-    hp: archetype === 'xiewujiu' ? 920 : archetype === 'yantuo' ? 720 : archetype === 'shen' ? 680 : archetype === 'chile_windlord' ? 640 : archetype === 'liuqinglan' ? 620 : archetype === 'general' ? 560 : archetype === 'chiwei' ? 480 : archetype === 'steppe_mauler' ? 162 : archetype === 'moss_brute' ? 156 : archetype === 'monolith' ? 148 : archetype === 'shieldman' ? 132 : archetype === 'mire_toad' ? 124 : archetype === 'vine_hunter' ? 116 : archetype === 'spearman' ? 115 : archetype === 'lasso_hunter' ? 114 : archetype === 'vineguard' ? 112 : archetype === 'hookman' ? 108 : archetype === 'steppe_wolf' ? 92 : archetype === 'steppe_scout' ? 80 : archetype === 'bomber' ? 82 : archetype === 'dart_stalker' ? 76 : archetype === 'archer' ? 74 : 88,
-    maxHp: archetype === 'xiewujiu' ? 920 : archetype === 'yantuo' ? 720 : archetype === 'shen' ? 680 : archetype === 'chile_windlord' ? 640 : archetype === 'liuqinglan' ? 620 : archetype === 'general' ? 560 : archetype === 'chiwei' ? 480 : archetype === 'steppe_mauler' ? 162 : archetype === 'moss_brute' ? 156 : archetype === 'monolith' ? 148 : archetype === 'shieldman' ? 132 : archetype === 'mire_toad' ? 124 : archetype === 'vine_hunter' ? 116 : archetype === 'spearman' ? 115 : archetype === 'lasso_hunter' ? 114 : archetype === 'vineguard' ? 112 : archetype === 'hookman' ? 108 : archetype === 'steppe_wolf' ? 92 : archetype === 'steppe_scout' ? 80 : archetype === 'bomber' ? 82 : archetype === 'dart_stalker' ? 76 : archetype === 'archer' ? 74 : 88,
+    hp: archetype === 'xiewujiu' ? 920 : archetype === 'yantuo' ? 720 : archetype === 'shen' ? 680 : archetype === 'thunder_lord' ? 660 : archetype === 'chile_windlord' ? 640 : archetype === 'liuqinglan' ? 620 : archetype === 'general' ? 560 : archetype === 'chiwei' ? 480 : archetype === 'magnet_bruiser' ? 168 : archetype === 'steppe_mauler' ? 162 : archetype === 'moss_brute' ? 156 : archetype === 'monolith' ? 148 : archetype === 'shieldman' ? 132 : archetype === 'thunder_halberdier' ? 128 : archetype === 'mire_toad' ? 124 : archetype === 'vine_hunter' ? 116 : archetype === 'spearman' ? 115 : archetype === 'lasso_hunter' ? 114 : archetype === 'vineguard' ? 112 : archetype === 'hookman' ? 108 : archetype === 'steppe_wolf' ? 92 : archetype === 'steppe_scout' ? 80 : archetype === 'bomber' ? 82 : archetype === 'dart_stalker' ? 76 : archetype === 'archer' ? 74 : 88,
+    maxHp: archetype === 'xiewujiu' ? 920 : archetype === 'yantuo' ? 720 : archetype === 'shen' ? 680 : archetype === 'thunder_lord' ? 660 : archetype === 'chile_windlord' ? 640 : archetype === 'liuqinglan' ? 620 : archetype === 'general' ? 560 : archetype === 'chiwei' ? 480 : archetype === 'magnet_bruiser' ? 168 : archetype === 'steppe_mauler' ? 162 : archetype === 'moss_brute' ? 156 : archetype === 'monolith' ? 148 : archetype === 'shieldman' ? 132 : archetype === 'thunder_halberdier' ? 128 : archetype === 'mire_toad' ? 124 : archetype === 'vine_hunter' ? 116 : archetype === 'spearman' ? 115 : archetype === 'lasso_hunter' ? 114 : archetype === 'vineguard' ? 112 : archetype === 'hookman' ? 108 : archetype === 'steppe_wolf' ? 92 : archetype === 'steppe_scout' ? 80 : archetype === 'bomber' ? 82 : archetype === 'dart_stalker' ? 76 : archetype === 'archer' ? 74 : 88,
     flameBladeTimer: 0,
     phaseInvulnTimer: 0,
     staggerHitCount: 0,
@@ -826,7 +891,7 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
     iaidoTraces: [],
     reedPetals: [],
     posture: 0,
-    maxPosture: archetype === 'xiewujiu' ? 220 : archetype === 'yantuo' ? 195 : archetype === 'shen' ? 185 : archetype === 'chile_windlord' ? 175 : archetype === 'liuqinglan' ? 170 : archetype === 'general' ? 160 : archetype === 'chiwei' ? 145 : archetype === 'steppe_mauler' ? 96 : archetype === 'moss_brute' ? 90 : archetype === 'monolith' ? 84 : archetype === 'shieldman' ? 78 : archetype === 'mire_toad' ? 74 : archetype === 'spearman' ? 72 : archetype === 'vine_hunter' ? 70 : archetype === 'vineguard' ? 68 : archetype === 'hookman' ? 64 : archetype === 'bomber' ? 50 : archetype === 'dart_stalker' ? 46 : archetype === 'archer' ? 46 : 56,
+    maxPosture: archetype === 'xiewujiu' ? 220 : archetype === 'yantuo' ? 195 : archetype === 'shen' ? 185 : archetype === 'thunder_lord' ? 180 : archetype === 'chile_windlord' ? 175 : archetype === 'liuqinglan' ? 170 : archetype === 'general' ? 160 : archetype === 'chiwei' ? 145 : archetype === 'magnet_bruiser' ? 104 : archetype === 'steppe_mauler' ? 96 : archetype === 'moss_brute' ? 90 : archetype === 'monolith' ? 84 : archetype === 'thunder_halberdier' ? 82 : archetype === 'shieldman' ? 78 : archetype === 'mire_toad' ? 74 : archetype === 'spearman' ? 72 : archetype === 'vine_hunter' ? 70 : archetype === 'vineguard' ? 68 : archetype === 'hookman' ? 64 : archetype === 'bomber' ? 50 : archetype === 'dart_stalker' ? 46 : archetype === 'archer' ? 46 : 56,
     postureRegenDelay: 0,
     animState: 'stalk',   // stalk | guard | attack | hurt | staggered | dead
     animTime: Math.random() * 6.0,
@@ -899,9 +964,9 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
     slashArcs: [],
     activeArc: null,
     glintFlash: null,
-    capeTop: makeEnemyChain(x, y - 104 * sc, (archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord') ? 7 : 5, ((archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord') ? 15.8 : 11.5) * sc),
-    capeMid: makeEnemyChain(x, y - 100 * sc, (archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord') ? 7 : 5, ((archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord') ? 17.0 : 12.2) * sc),
-    capeBot: makeEnemyChain(x, y - 96 * sc,  (archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord') ? 7 : 5, ((archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord') ? 15.8 : 11.5) * sc),
+    capeTop: makeEnemyChain(x, y - 104 * sc, (archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord' || archetype === 'thunder_lord') ? 7 : 5, ((archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord' || archetype === 'thunder_lord') ? 15.8 : 11.5) * sc),
+    capeMid: makeEnemyChain(x, y - 100 * sc, (archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord' || archetype === 'thunder_lord') ? 7 : 5, ((archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord' || archetype === 'thunder_lord') ? 17.0 : 12.2) * sc),
+    capeBot: makeEnemyChain(x, y - 96 * sc,  (archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord' || archetype === 'thunder_lord') ? 7 : 5, ((archetype === 'general' || archetype === 'xiewujiu' || archetype === 'chile_windlord' || archetype === 'thunder_lord') ? 15.8 : 11.5) * sc),
     plume:   makeEnemyChain(x, y - 132 * sc, archetype === 'general' ? 6 : 5, (archetype === 'general' ? 10.2 : 9.0) * sc),
     tassetL: makeEnemyChain(x, y - 68 * sc,  4, 10.5 * sc),
     tassetR: makeEnemyChain(x, y - 68 * sc,  4, 10.5 * sc),
@@ -1008,6 +1073,18 @@ export function createChileWindlordRig(x, y, opts = {}) {
   return buildEnemyBase('chile_windlord', x, y, { name: '敕勒长风主 · 呼延朔', ...opts });
 }
 
+export function createThunderHalberdierRig(x, y, opts = {}) {
+  return buildEnemyBase('thunder_halberdier', x, y, { name: '引雷铜卒', ...opts });
+}
+
+export function createMagnetBruiserRig(x, y, opts = {}) {
+  return buildEnemyBase('magnet_bruiser', x, y, { name: '磁锤力士', ...opts });
+}
+
+export function createThunderLordRig(x, y, opts = {}) {
+  return buildEnemyBase('thunder_lord', x, y, { name: '九霄伏雷君 · 陆沧霆', ...opts });
+}
+
 export function createLiuqinglanRig(x, y, opts = {}) {
   return buildEnemyBase('liuqinglan', x, y, { name: '碧渊瘴主 · 柳青岚', ...opts });
 }
@@ -1087,7 +1164,7 @@ export function alertEnemyToCombat(enemy, hero, { onEffect = null, playAwaken = 
   enemy.ai.attackCd = Math.min(enemy.ai.attackCd || 0.24, dAlert < 165 ? 0.16 : 0.24);
   enemy.ai.intent = 'stalk';
   enemy.ai.intentTimer = 0.24;
-  if ((enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen' || enemy.archetype === 'yantuo' || enemy.archetype === 'xiewujiu' || enemy.archetype === 'liuqinglan' || enemy.archetype === 'chile_windlord') && playAwaken && !enemy._awakenPlayed) {
+  if ((enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen' || enemy.archetype === 'yantuo' || enemy.archetype === 'xiewujiu' || enemy.archetype === 'liuqinglan' || enemy.archetype === 'chile_windlord' || enemy.archetype === 'thunder_lord') && playAwaken && !enemy._awakenPlayed) {
     enemy._awakenPlayed = true;
     onEffect?.({ type: 'boss_awaken', name: enemy.name, archetype: enemy.archetype, x: enemy.x, y: enemy.y });
     if (enemy.archetype === 'general' && enemy.ai.mode !== 'passive') {
@@ -1324,12 +1401,12 @@ export function applyReflectedArrowHit(enemy, { dmg = 48, postureDmg = 68, knock
 function getBossPhaseFloor(enemy) {
   if (!enemy || !enemy.isBoss) return 0;
   if (enemy.archetype === 'xiewujiu') {
-    if (!enemy.phase2) return Math.round(enemy.maxHp * 0.68);
-    if (!enemy.phase3) return Math.round(enemy.maxHp * 0.36);
+    if (!enemy.phase2) return Math.floor(enemy.maxHp * 0.68);
+    if (!enemy.phase3) return Math.floor(enemy.maxHp * 0.36);
     return 0;
   }
-  if (!enemy.phase2 && (enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen' || enemy.archetype === 'yantuo' || enemy.archetype === 'liuqinglan' || enemy.archetype === 'chile_windlord')) {
-    return Math.round(enemy.maxHp * 0.55);
+  if (!enemy.phase2 && (enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen' || enemy.archetype === 'yantuo' || enemy.archetype === 'liuqinglan' || enemy.archetype === 'chile_windlord' || enemy.archetype === 'thunder_lord')) {
+    return Math.floor(enemy.maxHp * 0.55);
   }
   return 0;
 }
@@ -1337,7 +1414,7 @@ function getBossPhaseFloor(enemy) {
 function checkBossPhase2(enemy, onEffect) {
   const triggerYantuoP2 = enemy.archetype === 'yantuo' && (!enemy.shieldIntact || enemy.hp <= enemy.maxHp * 0.56);
   const triggerXieP2 = enemy.archetype === 'xiewujiu' && enemy.hp <= enemy.maxHp * 0.68;
-  const triggerStdP2 = (enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen' || enemy.archetype === 'liuqinglan' || enemy.archetype === 'chile_windlord') && enemy.hp <= enemy.maxHp * 0.55;
+  const triggerStdP2 = (enemy.archetype === 'general' || enemy.archetype === 'chiwei' || enemy.archetype === 'shen' || enemy.archetype === 'liuqinglan' || enemy.archetype === 'chile_windlord' || enemy.archetype === 'thunder_lord') && enemy.hp <= enemy.maxHp * 0.55;
   if (!enemy.phase2 && enemy.hp > 0 && (triggerStdP2 || triggerYantuoP2 || triggerXieP2)) {
     enemy.phase2 = true;
     enemy.staggerTimer = 0;
@@ -1351,12 +1428,16 @@ function checkBossPhase2(enemy, onEffect) {
     }
     if (enemy.archetype === 'shen') enemy.bladeLen = 104;
     if (enemy.archetype === 'chile_windlord') enemy.bladeLen = 114;
+    if (enemy.archetype === 'thunder_lord') enemy.bladeLen = 116;
     if (enemy.archetype === 'liuqinglan') {
       enemy.miasmaShield = enemy.maxMiasmaShield || 100;
       enemy.miasmaShieldActive = true;
       enemy.miasmaShieldRegenCd = 0;
     }
-    if (enemy.archetype === 'xiewujiu') enemy.bladeLen = 114;
+    if (enemy.archetype === 'xiewujiu') {
+      enemy.bladeLen = 114;
+      if (enemy.m3Stats) enemy.m3Stats.phase2Transitions = (enemy.m3Stats.phase2Transitions || 0) + 1;
+    }
     if (enemy.archetype === 'yantuo') {
       enemy.shieldIntact = false;
       enemy.shieldHp = 0;
@@ -1369,6 +1450,7 @@ function checkBossPhase2(enemy, onEffect) {
   }
   if (enemy.archetype === 'xiewujiu' && enemy.phase2 && !enemy.phase3 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.36) {
     enemy.phase3 = true;
+    if (enemy.m3Stats) enemy.m3Stats.phase3Transitions = (enemy.m3Stats.phase3Transitions || 0) + 1;
     enemy.staggerTimer = 0;
     enemy.staggerHitCount = 0;
     enemy.phaseInvulnTimer = 0.85;
@@ -1402,6 +1484,9 @@ export function startEnemyMove(enemy, moveId, { onEffect = null } = {}) {
   c.venomLobFired = false;
   c.windBladesFired = false;
   c.hornSummonFired = false;
+  c.skyRitualFired = false;
+  c.xieRitualFired = false;
+  c.magnetShockFired = false;
   c.vortexSporeFired = false;
   c.hookFired = false;
   c.waveFired = false;
@@ -1424,6 +1509,10 @@ export function startEnemyMove(enemy, moveId, { onEffect = null } = {}) {
     onEffect?.({ type: 'enemy_unblockable_warn', x: enemy.x, y: enemy.y - 130, faceSign: enemy.faceSign, archetype: enemy.archetype, moveId: move.id });
   } else if (move.isHornCall) {
     onEffect?.({ type: 'cw_wolf_horn_start', x: enemy.x, y: enemy.y, faceSign: enemy.faceSign });
+  } else if (move.isSkyRitual) {
+    onEffect?.({ type: 'tl_sky_ritual_start', x: enemy.x, y: enemy.y, faceSign: enemy.faceSign });
+  } else if (move.isXieRitual) {
+    onEffect?.({ type: 'xw_ink_ritual_start', x: enemy.x, y: enemy.y, faceSign: enemy.faceSign });
   } else if (move.isEvade) {
     onEffect?.({ type: 'dash', x: enemy.x, y: enemy.y });
   }
@@ -1597,6 +1686,54 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
       if (enemy.m3Stats) enemy.m3Stats.hornInterrupts = (enemy.m3Stats.hornInterrupts || 0) + 1;
       setEnemyMurmur(enemy, '“唔……号角竟被斩断！”', 2.4, { allowInCombat: true });
       onEffect?.({ type: 'cw_horn_interrupted', x: enemy.x, y: enemy.y - 72, boss: enemy, faceSign: hero.faceSign });
+    }
+  }
+
+  // N2 九霄伏雷君 · 陆沧霆「引雷聚穹」吟唱打断博弈：重劈/拔刀斩/破防技斩断聚雷，取消天穹落雷并反噬 +50 架势！
+  if (
+    enemy.archetype === 'thunder_lord'
+    && enemy.combat.activeMove
+    && enemy.combat.activeMove.isSkyRitual
+    && !enemy.combat.skyRitualFired
+    && !move.isExecution
+    && !move.isStealthKill
+  ) {
+    const canBreakRitual = Boolean(move.heavy || move.isIaido || move.guardBreak || hasEmberStrike);
+    if (canBreakRitual) {
+      enemy.combat.activeMove = null;
+      enemy.activeArc = null;
+      enemy._skyRitualCd = 16.0;
+      enemy.posture = Math.min(enemy.maxPosture, (enemy.posture || 0) + 50);
+      enemy.animState = 'staggered';
+      enemy.staggerTimer = Math.max(enemy.staggerTimer || 0, 2.5);
+      enemy.hitFlash = 0.24;
+      if (enemy.m3Stats) enemy.m3Stats.ritualInterrupts = (enemy.m3Stats.ritualInterrupts || 0) + 1;
+      setEnemyMurmur(enemy, '“唔……九霄雷势竟被斩散！”', 2.4, { allowInCombat: true });
+      onEffect?.({ type: 'tl_ritual_interrupted', x: enemy.x, y: enemy.y - 74, boss: enemy, faceSign: hero.faceSign });
+    }
+  }
+
+  // N3 玄墨大都督 · 谢无咎「血月聚墨阵」吟唱打断博弈：重劈/拔刀斩/破防技斩断血月聚墨，反噬 +55 架势并触发大破势！
+  if (
+    enemy.archetype === 'xiewujiu'
+    && enemy.combat.activeMove
+    && enemy.combat.activeMove.isXieRitual
+    && !enemy.combat.xieRitualFired
+    && !move.isExecution
+    && !move.isStealthKill
+  ) {
+    const canBreakXieRitual = Boolean(move.heavy || move.isIaido || move.guardBreak || hasEmberStrike);
+    if (canBreakXieRitual) {
+      enemy.combat.activeMove = null;
+      enemy.activeArc = null;
+      enemy._xieRitualCd = 16.0;
+      enemy.posture = Math.min(enemy.maxPosture, (enemy.posture || 0) + 55);
+      enemy.animState = 'staggered';
+      enemy.staggerTimer = Math.max(enemy.staggerTimer || 0, 2.5);
+      enemy.hitFlash = 0.24;
+      if (enemy.m3Stats) enemy.m3Stats.ritualInterrupts = (enemy.m3Stats.ritualInterrupts || 0) + 1;
+      setEnemyMurmur(enemy, '“哼……竟敢斩断本督血墨阵！”', 2.4, { allowInCombat: true });
+      onEffect?.({ type: 'xw_ritual_interrupted', x: enemy.x, y: enemy.y - 78, boss: enemy, faceSign: hero.faceSign });
     }
   }
 
@@ -1886,7 +2023,15 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
       } else if (archH === 'xiewujiu') {
         didRetaliate = true;
         onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 76, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, enemy.phase3 ? 'xiewujiu_xuanmo_cross' : (Math.random() < 0.55 ? 'shen_riposte_flash' : 'xiewujiu_blood_eclipse'), { onEffect });
+        startEnemyMove(
+          enemy,
+          enemy.phase3
+            ? (Math.random() < 0.50 ? 'xw_iaido_duel' : 'xw_rapid_duel_flurry')
+            : enemy.phase2
+              ? (Math.random() < 0.52 ? 'xw_blood_sword_array' : 'xw_counter_riposte')
+              : 'xw_counter_riposte',
+          { onEffect },
+        );
       } else if (archH === 'general') {
         didRetaliate = true;
         onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 76, faceSign: enemy.faceSign });
@@ -3059,6 +3204,8 @@ export function updateGeneralRig(enemy, hero, dt, {
   if ((enemy.scorchChillTimer || 0) > 0) enemy.scorchChillTimer = Math.max(0, enemy.scorchChillTimer - dt);
   if ((enemy.flameBladeTimer || 0) > 0) enemy.flameBladeTimer = Math.max(0, enemy.flameBladeTimer - dt);
   if ((enemy._wolfHornCd || 0) > 0) enemy._wolfHornCd = Math.max(0, enemy._wolfHornCd - dt);
+  if ((enemy._skyRitualCd || 0) > 0) enemy._skyRitualCd = Math.max(0, enemy._skyRitualCd - dt);
+  if ((enemy._xieRitualCd || 0) > 0) enemy._xieRitualCd = Math.max(0, enemy._xieRitualCd - dt);
   if (enemy.archetype === 'liuqinglan' && !enemy.miasmaShieldActive && enemy.awake && enemy.animState !== 'dead' && enemy.animState !== 'staggered') {
     if ((enemy.miasmaShieldRegenCd || 0) > 0) {
       enemy.miasmaShieldRegenCd = Math.max(0, enemy.miasmaShieldRegenCd - dt);
@@ -3460,6 +3607,28 @@ export function updateGeneralRig(enemy, hero, dt, {
         }
       }
     }
+    // N2 陆沧霆「雷霆贯穹突」诱撞古铜引雷柱 -> 天雷反劈本体大破势 (+48 架势 + 导电链爆)！
+    if (arch === 'thunder_lord' && move.id === 'tl_storm_rush' && stage && Array.isArray(stage.props) && p >= lStart && p <= lEnd) {
+      for (let pi = 0; pi < stage.props.length; pi++) {
+        const pr = stage.props[pi];
+        if (!pr || (pr.type !== 'copper_conductor' && pr.type !== 'thunder_pillar') || (pr.overloadCd || 0) > 0) continue;
+        if (Math.hypot(pr.x - enemy.x, (pr.y - enemy.y) * 1.15) < 72) {
+          pr.overloadCd = 5.0;
+          pr.arcGlow = 2.0;
+          c.activeMove = null;
+          enemy.activeArc = null;
+          enemy.animState = 'staggered';
+          enemy.staggerTimer = 2.6;
+          enemy.posture = Math.min(enemy.maxPosture, (enemy.posture || 0) + 48);
+          enemy.vx = -Math.cos(enemy.facing || 0) * 165;
+          enemy.vy = -Math.sin(enemy.facing || 0) * 120;
+          if (enemy.m3Stats) enemy.m3Stats.pillarOverloads = (enemy.m3Stats.pillarOverloads || 0) + 1;
+          onEffect?.({ type: 'tl_pillar_overload', x: pr.x, y: pr.y, boss: enemy, faceSign: enemy.faceSign });
+          setEnemyMurmur(enemy, '“唔……铜柱导雷反噬！”', 2.4, { allowInCombat: true });
+          break;
+        }
+      }
+    }
     if (arch === 'general' && stage && Array.isArray(stage.props) && p >= lStart && p <= lEnd) {
       for (let pi = 0; pi < stage.props.length; pi++) {
         const pr = stage.props[pi];
@@ -3629,15 +3798,51 @@ export function updateGeneralRig(enemy, hero, dt, {
 
     if (move.windBladesAt && !c.windBladesFired && p >= move.windBladesAt) {
       c.windBladesFired = true;
-      const isChileGold = move.windBladeStyle === 'chile_gold' || arch === 'chile_windlord';
+      const isXieBlade = move.windBladeStyle === 'xuanmo_gold' || move.windBladeStyle === 'xuanmo_crimson' || arch === 'xiewujiu';
+      const isThunderViolet = !isXieBlade && (move.windBladeStyle === 'thunder_violet' || arch === 'thunder_lord');
+      const isChileGold = !isXieBlade && !isThunderViolet && (move.windBladeStyle === 'chile_gold' || arch === 'chile_windlord');
       onEffect?.({
-        type: isChileGold ? 'cw_wind_blades' : 'lql_wind_blades',
+        type: isXieBlade ? 'xw_sword_blades' : isThunderViolet ? 'tl_arc_blades' : isChileGold ? 'cw_wind_blades' : 'lql_wind_blades',
         enemy,
+        windStyle: move.windBladeStyle || (enemy.phase2 ? 'xuanmo_crimson' : 'xuanmo_gold'),
         x: enemy.x + enemy.faceSign * 18,
         y: enemy.y,
         faceSign: enemy.faceSign,
         angle: Math.atan2(hero.y - enemy.y, hero.x - enemy.x),
       });
+    }
+
+    if (move.xieRitualAt && !c.xieRitualFired && p >= move.xieRitualAt) {
+      c.xieRitualFired = true;
+      enemy._xieRitualCd = 15.0;
+      if (enemy.m3Stats) enemy.m3Stats.ritualCasts = (enemy.m3Stats.ritualCasts || 0) + 1;
+      onEffect?.({
+        type: 'xw_ink_ritual_cast',
+        enemy,
+        x: hero.x,
+        y: hero.y,
+        bossX: enemy.x,
+        bossY: enemy.y,
+      });
+    }
+
+    if (move.skyRitualAt && !c.skyRitualFired && p >= move.skyRitualAt) {
+      c.skyRitualFired = true;
+      enemy._skyRitualCd = 15.0;
+      if (enemy.m3Stats) enemy.m3Stats.ritualCasts = (enemy.m3Stats.ritualCasts || 0) + 1;
+      onEffect?.({
+        type: 'tl_sky_ritual_cast',
+        enemy,
+        x: hero.x,
+        y: hero.y,
+        bossX: enemy.x,
+        bossY: enemy.y,
+      });
+    }
+
+    if (move.triggersMagnetShock && !c.magnetShockFired && p >= 0.48) {
+      c.magnetShockFired = true;
+      onEffect?.({ type: 'thunder_chain_arc', x: enemy.x + enemy.faceSign * 34, y: enemy.y - 10, fromBruiser: true });
     }
 
     if (move.hornSummonAt && !c.hornSummonFired && p >= move.hornSummonAt) {
@@ -4097,6 +4302,7 @@ export function updateGeneralRig(enemy, hero, dt, {
             lasso_hunter: ['lh_lasso_cast', 'lh_curved_cut'],
             steppe_mauler: ['sm_maul_slam', 'sm_maul_sweep'],
             chile_windlord: ['cw_gale_cleave', 'cw_wind_crescent', 'cw_whirl_tempest', 'cw_gale_charge'],
+            thunder_lord: ['tl_volt_cleave', 'tl_arc_blades', 'tl_thunder_dive', 'tl_storm_rush'],
             liuqinglan: ['lql_fan_flurry', 'lql_jade_sweep', 'lql_wind_blades', 'lql_miasma_vortex'],
             raider: ['raider_slash', 'raider_backhand', 'raider_leap'],
             spearman: ['spear_poke_1', 'spear_sweep', 'spear_charge_unblockable'],
@@ -4108,7 +4314,7 @@ export function updateGeneralRig(enemy, hero, dt, {
             shieldman: ['shield_bash', 'shield_thrust'],
             bomber: ['bomber_lob', 'archer_close_sweep'],
             yantuo: ['yantuo_heavy_chop', 'yantuo_flame_cleave', 'yantuo_shield_charge'],
-            xiewujiu: ['xiewujiu_blood_eclipse', 'shen_gale_draw', 'modao_delay_feint', 'xiewujiu_xuanmo_cross'],
+            xiewujiu: ['xw_ceremonial_cleave', 'xw_ink_surge_sweep', 'xw_blood_sword_array', 'xw_eclipse_cleft', 'xw_iaido_duel', 'xw_rapid_duel_flurry'],
           };
           const maxDrillDist = (arch === 'archer' || arch === 'bomber') ? 460 : (arch === 'hookman' ? 300 : 210);
           if (dist <= maxDrillDist) {
@@ -4123,34 +4329,50 @@ export function updateGeneralRig(enemy, hero, dt, {
             ai.intent = 'stalk';
           }
         } else if (arch === 'xiewujiu') {
-          const powderFlooded = Boolean(stage && stage.powderFlooded);
-          if (enemy.phase3 && Math.random() < 0.34) {
-            onEffect?.({
-              type: 'spawn_hazard_strike',
-              x: hero.x, y: hero.y,
-              radius: 78, delay: 0.78, dmg: 20, postureDmg: 28, style: 'cleft',
-            });
-          }
-          if (dist > 220 && dist <= 480) {
-            if (enemy.phase3 && Math.random() < 0.44) {
-              startEnemyMove(enemy, 'xiewujiu_xuanmo_cross', { onEffect });
-            } else if (!powderFlooded && Math.random() < 0.42) {
-              startEnemyMove(enemy, 'yantuo_bomb_barrage', { onEffect });
-            } else {
-              startEnemyMove(enemy, enemy.phase2 && Math.random() < 0.50 ? 'xiewujiu_blood_eclipse' : 'shen_wind_triad', { onEffect });
+          // N3 终局总考 · 玄墨大都督三境阶梯 AI：一境镇抚玄墨 / 二境血月裂穹 / 三境独断赤沙
+          const r = Math.random();
+          if (enemy.phase3) {
+            if ((enemy._xieRitualCd || 0) <= 0 && dist > 150 && r < 0.24) {
+              startEnemyMove(enemy, 'xw_ink_ritual', { onEffect });
+            } else if (dist > 220 && dist <= 520) {
+              startEnemyMove(enemy, r < 0.54 ? 'xw_iaido_duel' : (r < 0.84 ? 'xw_blood_sword_array' : 'xiewujiu_xuanmo_cross'), { onEffect });
+            } else if (dist <= 220) {
+              const pick = r < 0.34
+                ? 'xw_rapid_duel_flurry'
+                : r < 0.62
+                  ? 'xw_iaido_duel'
+                  : r < 0.82
+                    ? 'xw_eclipse_cleft'
+                    : 'xw_blood_sword_array';
+              startEnemyMove(enemy, pick, { onEffect });
             }
-          } else if (dist <= 220) {
-            const r = Math.random();
-            const pick = (enemy.phase3 && r < 0.34)
-              ? 'xiewujiu_xuanmo_cross'
-              : (enemy.phase2 && r < 0.58)
-                ? 'xiewujiu_blood_eclipse'
-                : (enemy.phase2 && r < 0.74)
-                  ? 'yantuo_quake_ring'
+          } else if (enemy.phase2) {
+            if ((enemy._xieRitualCd || 0) <= 0 && dist > 160 && r < 0.28) {
+              startEnemyMove(enemy, 'xw_ink_ritual', { onEffect });
+            } else if (dist > 220 && dist <= 500) {
+              startEnemyMove(enemy, r < 0.62 ? 'xw_blood_sword_array' : 'xw_eclipse_cleft', { onEffect });
+            } else if (dist <= 220) {
+              const pick = r < 0.38
+                ? 'xw_blood_sword_array'
+                : r < 0.72
+                  ? 'xw_eclipse_cleft'
                   : r < 0.88
-                    ? 'modao_delay_feint'
-                    : 'shen_riposte_flash';
-            startEnemyMove(enemy, pick, { onEffect });
+                    ? 'xw_ceremonial_cleave'
+                    : 'xw_counter_riposte';
+              startEnemyMove(enemy, pick, { onEffect });
+            }
+          } else {
+            // 一境「镇抚玄墨」：纯五键立回正手仪刀、玄墨金弧对波与见切反挑
+            if (dist > 220 && dist <= 460) {
+              startEnemyMove(enemy, r < 0.68 ? 'xw_ink_surge_sweep' : 'xw_ceremonial_cleave', { onEffect });
+            } else if (dist <= 220) {
+              const pick = r < 0.48
+                ? 'xw_ceremonial_cleave'
+                : r < 0.78
+                  ? 'xw_ink_surge_sweep'
+                  : 'xw_counter_riposte';
+              startEnemyMove(enemy, pick, { onEffect });
+            }
           }
         } else if (arch === 'shieldman') {
           if (dist > 135 && dist < 275 && enemy.shieldIntact) {
@@ -4337,6 +4559,31 @@ export function updateGeneralRig(enemy, hero, dt, {
           } else if (dist <= 160) {
             const rSm = Math.random();
             startEnemyMove(enemy, rSm < 0.50 ? 'sm_maul_slam' : rSm < 0.84 ? 'sm_maul_sweep' : 'sm_charge_ram', { onEffect });
+          }
+        } else if (arch === 'thunder_halberdier') {
+          if (dist > 140 && dist <= 310) {
+            startEnemyMove(enemy, 'th_halberd_thrust', { onEffect });
+          } else if (dist <= 140) {
+            startEnemyMove(enemy, Math.random() < 0.56 ? 'th_arc_sweep' : 'th_halberd_thrust', { onEffect });
+          }
+        } else if (arch === 'magnet_bruiser') {
+          if (dist <= 175) {
+            startEnemyMove(enemy, Math.random() < 0.58 ? 'mb_magnet_slam' : 'mb_iron_swing', { onEffect });
+          }
+        } else if (arch === 'thunder_lord') {
+          if (enemy.phase2 && (enemy._skyRitualCd || 0) <= 0 && enemy.hp > 1 && enemy.hp <= enemy.maxHp * 0.55) {
+            startEnemyMove(enemy, 'tl_sky_ritual', { onEffect });
+          } else if (dist > 180 && dist <= 470) {
+            const rFar = Math.random();
+            if (enemy.phase2 && rFar < 0.42) startEnemyMove(enemy, 'tl_storm_rush', { onEffect });
+            else if (rFar < 0.78) startEnemyMove(enemy, 'tl_arc_blades', { onEffect });
+            else startEnemyMove(enemy, 'tl_thunder_dive', { onEffect });
+          } else if (dist <= 180) {
+            const rC = Math.random();
+            if (enemy.phase2 && rC < 0.34) startEnemyMove(enemy, 'tl_storm_rush', { onEffect });
+            else if (rC < 0.66) startEnemyMove(enemy, 'tl_volt_cleave', { onEffect });
+            else if (rC < 0.84) startEnemyMove(enemy, 'tl_thunder_dive', { onEffect });
+            else startEnemyMove(enemy, 'tl_arc_blades', { onEffect });
           }
         } else if (arch === 'chile_windlord') {
           if (enemy.phase2 && !enemy._wolfSummoned && (enemy._wolfHornCd || 0) <= 0 && enemy.hp > 1 && enemy.hp <= enemy.maxHp * 0.48) {
@@ -6304,6 +6551,79 @@ function drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly) {
   }
 
   // 敕勒长风主 · 呼延朔（零斗笠！）：苍雕双金羽狼皮战冠 + 暗金额环 + 狂风烈目！
+  if (arch === 'thunder_halberdier') {
+    // 紫电雷台「引雷铜卒」（零斗笠！）：玄铁发髻 + 氧化铜绿避雷额箍 + 静电磁光
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#c6a488';
+    ctx.beginPath(); ctx.ellipse(0, 0, 7.6 * sc, 8.2 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#24222c';
+    ctx.beginPath(); ctx.arc(0, -2.5 * sc, 8.2 * sc, Math.PI * 0.92, Math.PI * 2.08); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-f * 2 * sc, -11.5 * sc, 4.4 * sc, 4.8 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#78b09a';
+      ctx.lineWidth = 2.6 * sc;
+      ctx.beginPath(); ctx.moveTo(-7.5 * sc, -3.5 * sc); ctx.lineTo(7.5 * sc, -3.5 * sc); ctx.stroke();
+      ctx.fillStyle = '#c8b4ff';
+      ctx.beginPath(); ctx.arc(f * 3 * sc, -3.5 * sc, 2.0 * sc, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+  if (arch === 'magnet_bruiser') {
+    // 紫电雷台「磁锤力士」（零斗笠！）：玄铁赤铜双角重盔 + 紫电矿脉护额
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#b89476';
+    ctx.beginPath(); ctx.ellipse(0, 1 * sc, 8.8 * sc, 9.0 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#2e2b38';
+    ctx.beginPath();
+    ctx.moveTo(-10.5 * sc, -2 * sc); ctx.quadraticCurveTo(-10 * sc, -15 * sc, 0, -17 * sc);
+    ctx.quadraticCurveTo(10 * sc, -15 * sc, 10.5 * sc, -2 * sc); ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#a46e54';
+      ctx.lineWidth = 2.8 * sc;
+      ctx.beginPath();
+      ctx.moveTo(-8 * sc, -10 * sc); ctx.quadraticCurveTo(-16 * sc, -16 * sc, -13 * sc, -24 * sc);
+      ctx.moveTo(8 * sc, -10 * sc); ctx.quadraticCurveTo(16 * sc, -16 * sc, 13 * sc, -24 * sc);
+      ctx.stroke();
+      ctx.strokeStyle = '#b498ff';
+      ctx.lineWidth = 1.6 * sc;
+      ctx.beginPath(); ctx.moveTo(-7 * sc, -5 * sc); ctx.lineTo(7 * sc, -5 * sc); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+  if (arch === 'thunder_lord') {
+    // 九霄伏雷君 · 陆沧霆（零斗笠！）：紫金避雷道冠 + 垂肩玄紫雷纹冠带 + 苍紫电目！
+    const tL = typeof performance !== 'undefined' ? performance.now() * 0.0068 : 0;
+    const sw = Math.sin(tL) * 4.2 * sc;
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#d4b89c';
+    ctx.beginPath(); ctx.ellipse(0, 0.5 * sc, 8.2 * sc, 8.8 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#1e1928';
+    ctx.beginPath(); ctx.arc(0, -2.5 * sc, 8.8 * sc, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+    // 紫金避雷道冠
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#4c3b68';
+    ctx.beginPath();
+    ctx.moveTo(-7.5 * sc, -8 * sc); ctx.lineTo(-5 * sc, -22 * sc); ctx.lineTo(0, -27 * sc);
+    ctx.lineTo(5 * sc, -22 * sc); ctx.lineTo(7.5 * sc, -8 * sc);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = enemy.phase2 ? '#e2d2ff' : '#c8a056';
+      ctx.lineWidth = 2.0 * sc;
+      ctx.beginPath(); ctx.moveTo(-6 * sc, -11 * sc); ctx.lineTo(6 * sc, -11 * sc); ctx.stroke();
+      ctx.strokeStyle = enemy.phase2 ? 'rgba(202, 174, 255, 0.85)' : 'rgba(136, 114, 198, 0.72)';
+      ctx.lineWidth = 2.2 * sc;
+      ctx.beginPath();
+      ctx.moveTo(-f * 5 * sc, -10 * sc);
+      ctx.quadraticCurveTo(-f * 18 * sc + sw, -2 * sc, -f * 26 * sc + sw * 1.4, 16 * sc);
+      ctx.stroke();
+      if (backBlend <= 0.45 && (enemy.phase2 || enemy.alertState === 'combat')) {
+        ctx.fillStyle = enemy.phase2 ? 'rgba(224, 206, 255, 0.98)' : 'rgba(176, 152, 248, 0.88)';
+        ctx.beginPath(); ctx.ellipse(f * 3.5 * sc, 1.5 * sc, 2.3 * sc, 1.0 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+    return;
+  }
   if (arch === 'chile_windlord') {
     const tW = typeof performance !== 'undefined' ? performance.now() * 0.007 : 0;
     const fWave = Math.sin(tW + (enemy.x || 0) * 0.02) * (enemy.phase2 ? 5.2 : 2.8) * sc;
@@ -7909,9 +8229,9 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   if (arch === 'archer') {
     drawBackQuiver(ctx, j, f, sc, silhouetteOnly);
   }
-  if (arch === 'general' || arch === 'xiewujiu' || arch === 'chile_windlord') {
+  if (arch === 'general' || arch === 'xiewujiu' || arch === 'chile_windlord' || arch === 'thunder_lord') {
     drawInkSilhouetteSheet(ctx, enemy.capeTop.nodes, enemy.capeMid.nodes, {
-      fillTop: arch === 'xiewujiu' ? '#1c1522' : (arch === 'chile_windlord' ? (enemy.phase2 ? '#9c3a1c' : '#743b1e') : '#471814'), fillBot: '#191114',
+      fillTop: arch === 'xiewujiu' ? '#1c1522' : (arch === 'thunder_lord' ? (enemy.phase2 ? '#3e2964' : '#261d3a') : (arch === 'chile_windlord' ? (enemy.phase2 ? '#9c3a1c' : '#743b1e') : '#471814')), fillBot: '#191114',
       alpha: silhouetteOnly ? 1 : 0.92, rimLight: false, folds: [{ bias: 0.45, dark: true }], hemNotch: true, silhouetteOnly,
     });
   } else if (arch === 'shen') {
@@ -8093,6 +8413,117 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   }
 
   // M3 呼延朔视觉预警（零文字！）：1) 长风破阵突地面双风轨；2) 吹角聚狼金声波纹！
+  // N3 玄墨大都督 · 谢无咎纯视觉预警（零文字！）：1) 独断赤沙居合赤金双轨；2) 血月聚墨阵头顶赤墨法环！
+  if (arch === 'xiewujiu' && !silhouetteOnly && enemy.combat && enemy.combat.activeMove) {
+    const mv = enemy.combat.activeMove;
+    const pMv = clamp((enemy.combat.elapsed || 0) / Math.max(0.01, mv.duration || 1), 0, 1);
+    if (mv.xieIaidoRail && pMv < 0.66) {
+      const ang = typeof enemy.facing === 'number' ? enemy.facing : (f === 1 ? 0 : Math.PI);
+      const railLen = 330 * sc;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang) * 0.76;
+      const px = -dy;
+      const py = dx * 0.65;
+      const pulse = 0.62 + 0.34 * Math.sin(performance.now() * 0.028);
+      const alpha = (pMv < 0.34 ? 0.90 : 0.58) * pulse;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        const ox = px * 22 * sc * side;
+        const oy = py * 22 * sc * side;
+        ctx.strokeStyle = `rgba(232, 68, 72, ${(alpha * 0.88).toFixed(3)})`;
+        ctx.lineWidth = 2.8 * sc;
+        ctx.beginPath();
+        ctx.moveTo(enemy.x + ox, enemy.y + oy);
+        ctx.lineTo(enemy.x + dx * railLen + ox, enemy.y + dy * railLen + oy);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(248, 206, 118, ${(alpha * 0.68).toFixed(3)})`;
+      ctx.lineWidth = 1.8 * sc;
+      ctx.setLineDash([14, 8]);
+      ctx.beginPath();
+      ctx.moveTo(enemy.x + dx * 24, enemy.y + dy * 24);
+      ctx.lineTo(enemy.x + dx * (railLen + 22), enemy.y + dy * (railLen + 22));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (mv.isXieRitual && !enemy.combat.xieRitualFired) {
+      const tR = performance.now() * 0.010;
+      const hx = j.head.x;
+      const hy = j.head.y - 28 * sc;
+      ctx.save();
+      for (let k = 0; k < 2; k++) {
+        const u = (pMv * 2.5 + k * 0.5) % 1;
+        ctx.strokeStyle = `rgba(228, 62, 74, ${((1 - u) * 0.86).toFixed(3)})`;
+        ctx.lineWidth = (3.0 - u * 1.4) * sc;
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, (20 + u * 72) * sc, (11 + u * 36) * sc, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(242, 198, 108, ${(0.56 + 0.34 * Math.sin(tR * 2.4)).toFixed(3)})`;
+      ctx.lineWidth = 2.2 * sc;
+      ctx.beginPath();
+      ctx.ellipse(enemy.x, enemy.y + 2, 54 * sc, 17 * sc, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // N2 陆沧霆纯视觉预警（零文字！）：1) 雷霆贯穹突地面苍紫双电轨；2) 引雷聚穹头顶紫墨雷环！
+  if (arch === 'thunder_lord' && !silhouetteOnly && enemy.combat && enemy.combat.activeMove) {
+    const mv = enemy.combat.activeMove;
+    const pMv = clamp((enemy.combat.elapsed || 0) / Math.max(0.01, mv.duration || 1), 0, 1);
+    if (mv.thunderRailTelegraph && pMv < 0.74) {
+      const ang = typeof enemy.facing === 'number' ? enemy.facing : (f === 1 ? 0 : Math.PI);
+      const railLen = 290 * sc;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang) * 0.76;
+      const px = -dy;
+      const py = dx * 0.65;
+      const pulse = 0.60 + 0.36 * Math.sin(performance.now() * 0.025);
+      const alpha = (pMv < 0.34 ? 0.88 : 0.56) * pulse;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        const ox = px * 22 * sc * side;
+        const oy = py * 22 * sc * side;
+        ctx.strokeStyle = `rgba(182, 148, 255, ${(alpha * 0.86).toFixed(3)})`;
+        ctx.lineWidth = 2.6 * sc;
+        ctx.beginPath();
+        ctx.moveTo(enemy.x + ox, enemy.y + oy);
+        ctx.lineTo(enemy.x + dx * railLen + ox, enemy.y + dy * railLen + oy);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(232, 224, 255, ${(alpha * 0.60).toFixed(3)})`;
+      ctx.lineWidth = 1.6 * sc;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.moveTo(enemy.x + dx * 22, enemy.y + dy * 22);
+      ctx.lineTo(enemy.x + dx * (railLen + 20), enemy.y + dy * (railLen + 20));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (mv.isSkyRitual && !enemy.combat.skyRitualFired) {
+      const tR = performance.now() * 0.009;
+      const hx = j.head.x;
+      const hy = j.head.y - 26 * sc;
+      ctx.save();
+      for (let k = 0; k < 2; k++) {
+        const u = (pMv * 2.4 + k * 0.5) % 1;
+        ctx.strokeStyle = `rgba(202, 174, 255, ${((1 - u) * 0.84).toFixed(3)})`;
+        ctx.lineWidth = (2.8 - u * 1.4) * sc;
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, (18 + u * 66) * sc, (10 + u * 34) * sc, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(232, 220, 255, ${(0.52 + 0.34 * Math.sin(tR * 2.2)).toFixed(3)})`;
+      ctx.lineWidth = 2.0 * sc;
+      ctx.beginPath();
+      ctx.ellipse(enemy.x, enemy.y + 2, 48 * sc, 15 * sc, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   if (arch === 'chile_windlord' && !silhouetteOnly && enemy.combat && enemy.combat.activeMove) {
     const mv = enemy.combat.activeMove;
     const pMv = clamp((enemy.combat.elapsed || 0) / Math.max(0.01, mv.duration || 1), 0, 1);
@@ -8537,16 +8968,18 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   }
 
   // 9. 战披风近侧幅（朝上背影时披风/箭囊压于最前，强化俯视纵深）
-  if (arch === 'general' || arch === 'xiewujiu' || arch === 'chile_windlord') {
+  if (arch === 'general' || arch === 'xiewujiu' || arch === 'chile_windlord' || arch === 'thunder_lord') {
     drawInkSilhouetteSheet(ctx, enemy.capeMid.nodes, enemy.capeBot.nodes, {
-      fillTop: arch === 'xiewujiu' ? (enemy.phase3 ? '#6c1828' : '#2c1e34') : (arch === 'chile_windlord' ? (enemy.phase2 ? '#c24822' : '#964824') : (enemy.phase2 ? '#982218' : '#6c1c16')),
+      fillTop: arch === 'xiewujiu' ? (enemy.phase3 ? '#6c1828' : '#2c1e34') : (arch === 'thunder_lord' ? (enemy.phase2 ? '#5a3a94' : '#362654') : (arch === 'chile_windlord' ? (enemy.phase2 ? '#c24822' : '#964824') : (enemy.phase2 ? '#982218' : '#6c1c16'))),
       fillBot: '#181014',
       alpha: silhouetteOnly ? 1 : 0.96, rimLight: true,
       folds: [{ bias: 0.34, dark: false }, { bias: 0.68, dark: true }], hemNotch: true, silhouetteOnly,
     });
-    if ((arch === 'general' || arch === 'chile_windlord') && !silhouetteOnly && enemy.capeBot && enemy.capeBot.nodes.length >= 2) {
+    if ((arch === 'general' || arch === 'chile_windlord' || arch === 'thunder_lord') && !silhouetteOnly && enemy.capeBot && enemy.capeBot.nodes.length >= 2) {
       ctx.save();
-      ctx.strokeStyle = enemy.phase2 ? 'rgba(255, 198, 92, 0.78)' : 'rgba(218, 170, 74, 0.62)';
+      ctx.strokeStyle = arch === 'thunder_lord'
+        ? (enemy.phase2 ? 'rgba(214, 188, 255, 0.84)' : 'rgba(156, 132, 224, 0.64)')
+        : (enemy.phase2 ? 'rgba(255, 198, 92, 0.78)' : 'rgba(218, 170, 74, 0.62)');
       ctx.lineWidth = 1.7;
       ctx.beginPath();
       ctx.moveTo(enemy.capeBot.nodes[0].x, enemy.capeBot.nodes[0].y);
@@ -9002,6 +9435,33 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
       ctx.beginPath();
       ctx.arc(ex, ey, (isXieP3 ? 2.8 : 2.2) * (1 - ph2 * 0.45), 0, Math.PI * 2);
       ctx.fill();
+    }
+    // N3 谢无咎二/三境凌空玄墨剑阵（3~5 枚环绕肩背的墨金/血月悬浮短剑！）
+    if (arch === 'xiewujiu') {
+      const swCnt = isXieP3 ? 5 : 3;
+      const nowSw = performance.now() * 0.0024;
+      for (let sIdx = 0; sIdx < swCnt; sIdx++) {
+        const angSw = -Math.PI * 0.82 + (sIdx / Math.max(1, swCnt - 1)) * Math.PI * 0.64 + Math.sin(nowSw + sIdx * 1.1) * 0.06;
+        const distSw = (isXieP3 ? 52 : 44) * sc;
+        const sx = j.chest.x - f * 8 * sc + Math.cos(angSw) * distSw;
+        const sy = j.chest.y - 16 * sc + Math.sin(angSw) * distSw * 0.72 + Math.sin(nowSw * 1.8 + sIdx) * 3.5;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(angSw + Math.PI * 0.5);
+        ctx.globalAlpha = isXieP3 ? 0.90 : 0.78;
+        ctx.fillStyle = isXieP3 ? '#3a0e18' : '#1f1826';
+        ctx.strokeStyle = isXieP3 ? '#ff5c54' : '#e6be6a';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -16 * sc);
+        ctx.lineTo(3.4 * sc, 8 * sc);
+        ctx.lineTo(0, 13 * sc);
+        ctx.lineTo(-3.4 * sc, 8 * sc);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     ctx.restore();
   }

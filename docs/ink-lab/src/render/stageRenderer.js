@@ -4739,10 +4739,13 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
     for (const sw of stage.swordWaves) {
       const elev = elevAt(sw.x, sw.groundY ?? sw.y, sw.owner);
       const a = clamp(sw.life / sw.maxLife, 0, 1);
-      const r = sw.heavy ? 58 : (sw.windStyle === 'chile_gold' ? 54 : 46);
+      const r = sw.heavy ? 58 : (sw.windStyle === 'chile_gold' || sw.windStyle === 'thunder_violet' || sw.windStyle === 'xuanmo_gold' || sw.windStyle === 'xuanmo_crimson' ? 56 : 46);
       const isChileGold = sw.windStyle === 'chile_gold';
       const isLqlJade = sw.windStyle === 'lql_jade';
-      const isFrost = Boolean(!isChileGold && !isLqlJade && (sw.frost || sw.team === 'hero'));
+      const isThunderViolet = sw.windStyle === 'thunder_violet';
+      const isXieGold = sw.windStyle === 'xuanmo_gold';
+      const isXieCrimson = sw.windStyle === 'xuanmo_crimson';
+      const isFrost = Boolean(!isChileGold && !isLqlJade && !isThunderViolet && !isXieGold && !isXieCrimson && (sw.frost || sw.team === 'hero'));
       ctx.save();
       ctx.translate(sw.x, sw.y - elev);
       ctx.rotate(sw.angle);
@@ -4750,7 +4753,15 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
 
       if (!silhouetteOnly) {
         const halo = ctx.createRadialGradient(4, 0, 4, -8, 0, r * 1.08);
-        if (isChileGold) {
+        if (isXieCrimson) {
+          halo.addColorStop(0, sw.reflected ? 'rgba(255, 224, 152, 0.74)' : 'rgba(248, 78, 86, 0.58)');
+          halo.addColorStop(0.55, sw.reflected ? 'rgba(222, 82, 62, 0.36)' : 'rgba(116, 22, 34, 0.32)');
+          halo.addColorStop(1, 'rgba(34, 12, 20, 0)');
+        } else if (isXieGold) {
+          halo.addColorStop(0, sw.reflected ? 'rgba(255, 240, 178, 0.70)' : 'rgba(232, 194, 110, 0.54)');
+          halo.addColorStop(0.55, sw.reflected ? 'rgba(196, 138, 48, 0.34)' : 'rgba(58, 44, 62, 0.30)');
+          halo.addColorStop(1, 'rgba(26, 20, 34, 0)');
+        } else if (isChileGold) {
           halo.addColorStop(0, sw.reflected ? 'rgba(255, 232, 148, 0.62)' : 'rgba(232, 186, 98, 0.48)');
           halo.addColorStop(0.55, sw.reflected ? 'rgba(202, 118, 42, 0.30)' : 'rgba(92, 68, 34, 0.26)');
           halo.addColorStop(1, 'rgba(38, 28, 16, 0)');
@@ -4758,6 +4769,10 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
           halo.addColorStop(0, sw.reflected ? 'rgba(182, 255, 224, 0.64)' : 'rgba(110, 232, 176, 0.46)');
           halo.addColorStop(0.55, sw.reflected ? 'rgba(54, 198, 144, 0.30)' : 'rgba(28, 82, 62, 0.26)');
           halo.addColorStop(1, 'rgba(18, 46, 36, 0)');
+        } else if (isThunderViolet) {
+          halo.addColorStop(0, sw.reflected ? 'rgba(244, 234, 255, 0.72)' : 'rgba(196, 164, 255, 0.54)');
+          halo.addColorStop(0.55, sw.reflected ? 'rgba(148, 108, 248, 0.36)' : 'rgba(72, 48, 128, 0.28)');
+          halo.addColorStop(1, 'rgba(28, 20, 48, 0)');
         } else {
           halo.addColorStop(0, isFrost ? 'rgba(206, 246, 255, 0.48)' : 'rgba(255, 198, 152, 0.42)');
           halo.addColorStop(0.55, isFrost ? 'rgba(66, 136, 168, 0.24)' : 'rgba(42, 34, 36, 0.24)');
@@ -4769,7 +4784,7 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
 
       ctx.fillStyle = silhouetteOnly
         ? INK.CHAR
-        : isChileGold ? '#231b12' : isLqlJade ? '#132a22' : '#18222a';
+        : isXieCrimson ? '#2d0c16' : isXieGold ? '#1c1624' : isChileGold ? '#231b12' : isLqlJade ? '#132a22' : isThunderViolet ? '#1e1630' : '#18222a';
       ctx.beginPath();
       ctx.moveTo(r * 0.56, 0);
       ctx.quadraticCurveTo(r * 0.22, -r * 0.92, -r * 0.34, -r * 1.04);
@@ -4781,23 +4796,35 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
 
       if (!silhouetteOnly) {
         ctx.lineCap = 'round';
-        ctx.strokeStyle = isChileGold
-          ? (sw.reflected ? '#fff2b8' : '#e8be66')
-          : isLqlJade
-            ? (sw.reflected ? '#c8ffe6' : '#7cf0bc')
-            : isFrost ? '#d8f8ff' : (sw.heavy ? '#ffb68a' : '#eef6fc');
+        ctx.strokeStyle = isXieCrimson
+          ? (sw.reflected ? '#ffe8a8' : '#ff5860')
+          : isXieGold
+            ? (sw.reflected ? '#fff5c8' : '#ebc26c')
+            : isChileGold
+              ? (sw.reflected ? '#fff2b8' : '#e8be66')
+              : isLqlJade
+                ? (sw.reflected ? '#c8ffe6' : '#7cf0bc')
+                : isThunderViolet
+                  ? (sw.reflected ? '#f4ecff' : '#c6a4ff')
+                  : isFrost ? '#d8f8ff' : (sw.heavy ? '#ffb68a' : '#eef6fc');
         ctx.lineWidth = (sw.heavy || sw.reflected) ? 3.4 : 2.5;
         ctx.beginPath(); ctx.arc(-r * 0.08, 0, r * 0.72, -0.96, 0.96); ctx.stroke();
 
-        ctx.strokeStyle = isChileGold
-          ? 'rgba(218, 162, 74, 0.62)'
-          : isLqlJade
-            ? 'rgba(84, 212, 156, 0.62)'
-            : isFrost ? 'rgba(128, 212, 238, 0.58)' : 'rgba(196, 178, 156, 0.48)';
+        ctx.strokeStyle = isXieCrimson
+          ? 'rgba(238, 72, 78, 0.70)'
+          : isXieGold
+            ? 'rgba(226, 184, 92, 0.66)'
+            : isChileGold
+              ? 'rgba(218, 162, 74, 0.62)'
+              : isLqlJade
+                ? 'rgba(84, 212, 156, 0.62)'
+                : isThunderViolet
+                  ? 'rgba(164, 128, 250, 0.68)'
+                  : isFrost ? 'rgba(128, 212, 238, 0.58)' : 'rgba(196, 178, 156, 0.48)';
         ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(-r * 0.30, 0, r * 0.82, -0.82, 0.82); ctx.stroke();
 
-        ctx.fillStyle = isChileGold ? '#f6d88e' : isLqlJade ? '#9effd4' : (isFrost ? '#e4fbff' : '#f2dfc2');
+        ctx.fillStyle = isChileGold ? '#f6d88e' : isLqlJade ? '#9effd4' : isThunderViolet ? '#e4d4ff' : (isFrost ? '#e4fbff' : '#f2dfc2');
         ctx.beginPath();
         ctx.arc(-r * 0.24, -r * 0.62, 2.2, 0, Math.PI * 2);
         ctx.arc(-r * 0.40, r * 0.48, 1.9, 0, Math.PI * 2);

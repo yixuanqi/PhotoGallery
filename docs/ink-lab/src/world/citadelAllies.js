@@ -115,6 +115,8 @@ export function createCitadelAlliesSystem({ heightCache }) {
     shoutedEntry: false,
     shoutedSanctum: false,
     shoutedVictory: false,
+    p2Rallied: false,
+    p3Rallied: false,
     afterimages: [],
   }));
 
@@ -131,6 +133,8 @@ export function createCitadelAlliesSystem({ heightCache }) {
       a.shoutedEntry = false;
       a.shoutedSanctum = false;
       a.shoutedVictory = false;
+      a.p2Rallied = false;
+      a.p3Rallied = false;
       a.afterimages = [];
     }
   }
@@ -191,6 +195,9 @@ export function createCitadelAlliesSystem({ heightCache }) {
         a.murmur = { text: a.victoryLine, life: 4.0, maxLife: 4.0 };
       } else if (xieAwake && !a.shoutedSanctum) {
         a.shoutedSanctum = true;
+        if (worldFacts && typeof worldFacts.set === 'function') {
+          worldFacts.set('citadel_allies_rallied', true);
+        }
         // 若盟友仍在外城，直接跃至内殿外缘助阵（不穿墙不掉崖）
         if (a.x < 28550) {
           a.x = a.sanctumX;
@@ -198,6 +205,18 @@ export function createCitadelAlliesSystem({ heightCache }) {
           a.terrainZ = heightCache.sampleWalkableZ(a.x, a.y, factsProxy);
         }
         a.murmur = { text: a.sanctumLine, life: 3.6, maxLife: 3.6 };
+      } else if (xieAwake && xieBoss && xieBoss.phase2 && !a.p2Rallied) {
+        a.p2Rallied = true;
+        a.attackCd = 0;
+        if (xieBoss.m3Stats) xieBoss.m3Stats.allyAssists = (xieBoss.m3Stats.allyAssists || 0) + 1;
+        a.murmur = { text: '血月剑阵既起，我来替你牵制侧翼！', life: 3.0, maxLife: 3.0 };
+        onEffect?.({ type: 'ally_strike', x: a.x, y: a.y - 46, angle: a.facing, color: a.accentColor, heavy: true });
+      } else if (xieAwake && xieBoss && xieBoss.phase3 && !a.p3Rallied) {
+        a.p3Rallied = true;
+        a.attackCd = 0;
+        if (xieBoss.m3Stats) xieBoss.m3Stats.allyAssists = (xieBoss.m3Stats.allyAssists || 0) + 1;
+        a.murmur = { text: '此乃最后一境，放手与他决断！', life: 3.0, maxLife: 3.0 };
+        onEffect?.({ type: 'ally_strike', x: a.x, y: a.y - 46, angle: a.facing, color: a.accentColor, heavy: true });
       } else if (!a.shoutedEntry && Math.hypot(hero.x - a.x, hero.y - a.y) < 560) {
         a.shoutedEntry = true;
         a.murmur = { text: a.entryLine, life: 3.4, maxLife: 3.4 };
@@ -248,6 +267,9 @@ export function createCitadelAlliesSystem({ heightCache }) {
             });
           }
           onAllyStrikeEnemy?.(a, target);
+          if (target === xieBoss && xieBoss && xieBoss.m3Stats) {
+            xieBoss.m3Stats.allyAssists = (xieBoss.m3Stats.allyAssists || 0) + 1;
+          }
           onEffect?.({
             type: 'ally_strike',
             x: target.x,

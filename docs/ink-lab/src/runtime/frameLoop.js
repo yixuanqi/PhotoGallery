@@ -273,7 +273,6 @@ export function installFrameLoop(app) {
     app.fx.impactFrame = 0.045;
     app.spawnShockwave(qBoss.x, qBoss.y - 36, { maxR: 155, color: '#8ae4ce', inkColor: INK.CHAR, heavy: true, duration: 0.45 });
     app.spawnInkFlicks(qBoss.x, qBoss.y - 36, 1, 22, '#8ae4ce', 1.3, 85);
-    app.showSaveToast('护体琴罡碎裂！近身连斩或按 E 发动「断弦破音」', 2.6);
   }
   function onQinDemonPhase2(qBoss) {
     app.audio.play('qin_guangling_sweep', { pan: app.audioPanAt(qBoss.x) });
@@ -289,6 +288,10 @@ export function installFrameLoop(app) {
     app.spawnShockwave(qBoss.x, qBoss.y - 34, { maxR: 185, color: '#f2cc7c', inkColor: INK.CHAR, heavy: true, duration: 0.55 });
     app.spawnHealWisps(app.hero.x, app.hero.y - 28, 18);
     if (app.lockedTarget === qBoss) app.lockedTarget = null;
+    if (app.bossRematch && app.bossRematch.active && app.bossRematch.bossKey === 'qinmo') {
+      app.finishBossRematch?.({ won: true });
+      return;
+    }
     app.worldFacts.set('boss_qinmo_defeated', true);
     const firstClaim = app.worldFacts.set('reward_claimed_boss_qinmo', true);
     if (firstClaim) {
@@ -352,9 +355,7 @@ export function installFrameLoop(app) {
       app.pebbleCd = res.cd || 0.55;
     } else if (res.reason === 'empty') {
       app.pebbleCd = 0.25;
-      const spec = HIDDEN_WEAPONS[res.id] || HIDDEN_WEAPONS.pebble;
       app.audio.play('guard_block');
-      app.showSaveToast(`${spec.name}已用尽 · 可在营火或据点兵架补充（按 G 切飞石）`, 2.2);
     }
   }
 
@@ -498,7 +499,7 @@ export function installFrameLoop(app) {
       lastRafNow = now;
       const fStart = performance.now();
       frameCore(now, fStart, rafDeltaMs);
-      app.testBridge?.onAfterFrame?.(performance.now() - fStart, app._perfFrame);
+      app.onAfterFrame?.(performance.now() - fStart, app._perfFrame);
       consecutiveFrameErrors = 0;
       heartbeatAccum += 0.0167;
       if (heartbeatAccum >= 12.0) {
@@ -533,6 +534,11 @@ export function installFrameLoop(app) {
     if (gp.connected) {
       if (app.cutsceneDir.active) {
         if (gp.navConfirm || gp.navCancel || gp.justPause) app.skipInkCutscene();
+      } else if (app.startupIntro && app.startupIntro.isActive()) {
+        if (gp.navConfirm || gp.navCancel || gp.justPause) {
+          app.audio.unlock();
+          app.startupIntro.skip();
+        }
       } else if (app.modalState) {
         const n = app.modalState.options.length;
         const curOpt = app.modalState.options[app.modalState.selectedIdx];
@@ -587,13 +593,19 @@ export function installFrameLoop(app) {
       }
     }
 
-    // 标题封面动态暮沙丹霞孤台远景（实景俯瞰 32,000 × 19,000 真孤台与崖下云雾）
+    // 10s 宋元水墨开篇过场动画逐帧驱动
+    if (app.startupIntro && app.startupIntro.isActive()) {
+      app.startupIntro.update(rawDt);
+    }
+    document.body.classList.toggle('compendium-open', Boolean(app.compendium && app.compendium.open));
+
+    // 初始化主菜单动态暮沙丹霞孤台远景（右侧构图留白，实景俯瞰 56,000 × 35,000 连续水墨大陆）
     if (app.ui.onTitleScreen) {
       app.stage.time = (app.stage.time || 0) + rawDt;
       if (app.continent) app.continent.updateMist(rawDt * 0.65);
       const baseZ = app.hero ? (app.hero.terrainZ || 2.0) : 2.0;
-      const baseX = app.hero ? app.hero.x + 120 : 10200;
-      const baseY = app.hero ? app.hero.y - baseZ * CLIFF_H + 30 : 9650 - 2.0 * CLIFF_H;
+      const baseX = app.hero ? app.hero.x + 150 : 10200;
+      const baseY = app.hero ? app.hero.y - baseZ * CLIFF_H + 26 : 9650 - 2.0 * CLIFF_H;
       app.camX = lerp(app.camX, baseX + Math.sin(now * 0.00034) * 84, Math.min(1, rawDt * 2.0));
       app.camY = lerp(app.camY, baseY + Math.cos(now * 0.00026) * 24, Math.min(1, rawDt * 2.0));
     }
@@ -656,7 +668,11 @@ export function installFrameLoop(app) {
                 ? 'liuqinglan'
                 : musicBoss && musicBoss.archetype === 'chile_windlord'
                   ? 'chile_windlord'
-                  : (musicBoss && musicBoss.archetype === 'general' ? 'pei_xiao' : 'drum'),
+                  : musicBoss && musicBoss.archetype === 'thunder_lord'
+                    ? 'thunder_lord'
+                    : musicBoss && musicBoss.archetype === 'xiewujiu'
+                      ? 'xiewujiu'
+                      : (musicBoss && musicBoss.archetype === 'general' ? 'pei_xiao' : 'drum'),
       paused: Boolean(app.ui.paused || app.ui.onTitleScreen || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden),
     });
     app.audio.updateExplorationMusic(rawDt, {
@@ -999,7 +1015,7 @@ export function installFrameLoop(app) {
                 app.spawnShockwave(nearCave.x, nearCave.y - 18, { maxR: 112, color: INK.GOLD, heavy: true, duration: 0.40 });
                 app.spawnHealWisps(app.hero.x, app.hero.y - 38, 16);
                 const cnt = getSwordSoulCount(app.worldFacts);
-                app.showSaveToast(`已凝古剑魄（共 ${cnt}/${getTotalSwordSoulDefs()} 缕 · 营火可淬炼筋骨）`, 3.4);
+                app.showSaveToast(`古剑魄 · ${cnt}/${getTotalSwordSoulDefs()}`, 2.8);
               }
               app.showLore({
                 kind: 'sword_soul',
@@ -1228,7 +1244,7 @@ export function installFrameLoop(app) {
             en.awake = true;
             applyHitToEnemy(en, app.hero, hMove, {
               onEffect: app.handleEffect,
-              mercyEligible: en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'yantuo' || (en.archetype === 'liuqinglan' || en.archetype === 'chile_windlord'),
+              mercyEligible: en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'yantuo' || (en.archetype === 'liuqinglan' || en.archetype === 'chile_windlord' || en.archetype === 'thunder_lord'),
             });
             if (en.animState === 'dead' && en.caveGuardianFactKey) {
               app.worldFacts.set(en.caveGuardianFactKey, true);
@@ -1417,6 +1433,7 @@ export function installFrameLoop(app) {
         else if (mercyTarget.archetype === 'chiwei') app.onChiweiDefeated({ spared: true, bossRig: mercyTarget });
         else if (mercyTarget.archetype === 'liuqinglan') app.onLiuqinglanDefeated({ spared: true, bossRig: mercyTarget });
         else if (mercyTarget.archetype === 'chile_windlord') app.onChileWindlordDefeated({ spared: true, bossRig: mercyTarget });
+        else if (mercyTarget.archetype === 'thunder_lord') app.onThunderLordDefeated({ spared: true, bossRig: mercyTarget });
         else app.onBossDefeated({ spared: true });
       } else if (mercyTarget && !app.hero.combat.activeMove && app.pendingAttackPressed && app.ui.duelResult !== 'lose') {
         app.pendingAttackPressed = false;
@@ -1898,7 +1915,7 @@ export function installFrameLoop(app) {
               }
             }
             if (shatteredShield) {
-              app.showSaveToast('天雷引铁！玄铁重盾/石碑应声崩裂', 2.6);
+              app.spawnShockwave(st.x, st.y - 24, { maxR: 128, color: '#c4dcff', heavy: true, duration: 0.36 });
             }
             // 3) 落雷引燃邻近油坛/油池 & 辟雷玄羽衣化学响应
             for (const pr of app.stage.props || []) {
@@ -2136,7 +2153,6 @@ export function installFrameLoop(app) {
               applyHitToEnemy(tgt, app.hero, {
                 id: 'plunge_cleave', dmg: heavyDmg, postureDmg: tgt.maxPosture + 20, heavy: true, guardBreak: true, isPlunge: true,
               }, { onEffect: app.handleEffect });
-              app.showSaveToast('天降断甲！重盾/石碑应声崩碎', 2.2);
             } else {
               applyHitToEnemy(tgt, app.hero, {
                 id: 'plunge_cleave', dmg: Math.max(tgt.hp + 20, 140), postureDmg: tgt.maxPosture, heavy: true, guardBreak: true, isPlunge: true, isStealthKill: true, isExecution: true,
@@ -4037,7 +4053,7 @@ export function installFrameLoop(app) {
                       ? `铁壁固守 · 反抽火雷破盾 (${hudBoss.shieldHp || 0}/4)`
                       : `玄铁重壁 · 盾甲 ${hudBoss.shieldHp || 0}/4`)
                 : hudBoss.archetype === 'xiewujiu'
-                  ? (hudBoss.phase3 ? '血月镇狱' : hudBoss.phase2 ? '玄墨惊锋' : '玄墨都督')
+                  ? (hudBoss.phase3 ? '三境 · 独断赤沙' : hudBoss.phase2 ? '二境 · 血月裂穹' : '一境 · 镇抚玄墨')
                   : hudBoss.archetype === 'qinmo'
                     ? (hudBoss.animState === 'staggered' ? '破罡虚弱 · 可处决' : hudBoss.phase2 ? `御琴凌空 · 琴罡 ${Math.round(hudBoss.aegis)}%` : `琴罡护体 ${Math.round(hudBoss.aegis)}%`)
                     : (hudBoss.phase2 ? '陌刀狂势' : '镇关悍将');
@@ -4065,7 +4081,7 @@ export function installFrameLoop(app) {
     const fStart = performance.now();
     const nextNow = (app.lastNow || performance.now()) + Math.max(1, Math.min(50, dtMs));
     frameCore(nextNow, fStart, dtMs);
-    app.testBridge?.onAfterFrame?.(performance.now() - fStart, app._perfFrame);
+    app.onAfterFrame?.(performance.now() - fStart, app._perfFrame);
   };
   app.frame = frame;
   app.startLoop = () => {

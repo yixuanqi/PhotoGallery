@@ -71,6 +71,7 @@ export function createGamepadBridge() {
     rt: false,
     select: false,
     start: false,
+    l3: false,
     r3: false,
     up: false,
     down: false,
@@ -197,7 +198,7 @@ export function createGamepadBridge() {
 
     prev.a = cur.a; prev.b = cur.b; prev.x = cur.x; prev.y = cur.y;
     prev.lb = cur.lb; prev.rb = cur.rb; prev.lt = cur.lt; prev.rt = cur.rt;
-    prev.select = cur.select; prev.start = cur.start; prev.r3 = cur.r3;
+    prev.select = cur.select; prev.start = cur.start; prev.l3 = cur.l3; prev.r3 = cur.r3;
     prev.up = cur.up; prev.down = cur.down; prev.left = cur.left; prev.right = cur.right;
     prev.stickUp = cur.stickUp; prev.stickDown = cur.stickDown;
     prev.stickLeft = cur.stickLeft; prev.stickRight = cur.stickRight;

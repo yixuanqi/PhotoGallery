@@ -30,6 +30,9 @@ import {
   createLiuqinglanRig,
   createMireToadRig,
   createChileWindlordRig,
+  createThunderHalberdierRig,
+  createMagnetBruiserRig,
+  createThunderLordRig,
   createLassoHunterRig,
   createSteppeMaulerRig,
   createSteppeScoutRig,
@@ -279,6 +282,9 @@ export function installSessionController(app) {
       else if (spec.archetype === 'lasso_hunter') en = createLassoHunterRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'steppe_mauler') en = createSteppeMaulerRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'chile_windlord') en = createChileWindlordRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'thunder_halberdier') en = createThunderHalberdierRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'magnet_bruiser') en = createMagnetBruiserRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'thunder_lord') en = createThunderLordRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'vineguard') en = createVineguardRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'liuqinglan') en = createLiuqinglanRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'xiewujiu') en = createXiewujiuRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
@@ -662,6 +668,11 @@ export function installSessionController(app) {
   }
 
   function requestSaveAtRestPoint(restPointId) {
+    // 试剑快照不能修改常规营火进度，也不能写回大世界存记。
+    if (app.bossRematch?.active) {
+      app.lastSaveNotice = '试剑期间暂不存记';
+      return { ok: false, reason: 'rematch' };
+    }
     const campId = CAMPFIRE_DEFS[restPointId] ? restPointId : app.worldState.lastRestPointId || DEFAULT_CAMPFIRE_ID;
     app.worldState.lastRestPointId = campId;
     app.worldState.litCampfires.add(campId);
@@ -776,6 +787,20 @@ export function installSessionController(app) {
       }
       return;
     }
+    if (app.startupIntro && app.startupIntro.isActive()) {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyE') {
+        e.preventDefault();
+        if (!e.repeat) {
+          app.audio.unlock();
+          app.startupIntro.skip();
+        }
+      }
+      return;
+    }
+    if (app.compendium && app.compendium.open) {
+      handleCompendiumKeydown(e, app.compendium, { audio: app.audio });
+      return;
+    }
     if (app.ui.onTitleScreen && app.titleState.visible) {
       const n = app.titleState.options.length;
       if (e.code === 'ArrowUp' || e.code === 'KeyW') {
@@ -793,13 +818,13 @@ export function installSessionController(app) {
       } else if (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat && app.titleState.options[app.titleState.selectedIdx]) {
+          app.audio.unlock();
           app.titleState.options[app.titleState.selectedIdx].action();
         }
+      } else if (e.code === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) app.openSettingsModal?.(() => app.closeMemoryModal?.());
       }
-      return;
-    }
-    if (app.compendium && app.compendium.open) {
-      handleCompendiumKeydown(e, app.compendium, { audio: app.audio });
       return;
     }
     if (e.code === 'KeyB' && !e.repeat && !app.worldState.transition) {

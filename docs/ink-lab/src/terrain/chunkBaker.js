@@ -113,6 +113,11 @@ function fastNoise(x, y) {
   return top + (bot - top) * ty;
 }
 
+/** 高频宣纸纤维/微粒单点查表（省去双线性 4 点插值，微粒质感更利落且提速 ~4×） */
+function quickNoise(x, y) {
+  return NOISE_LUT[(((y | 0) & NOISE_LUT_MASK) << 8) | ((x | 0) & NOISE_LUT_MASK)];
+}
+
 /** 细锐山脊裂纹噪声（返回值 0..1，1 = 细裂纹中心，绝不产生规律黑点阵！） */
 function ridgeNoise(x, y) {
   const n = fastNoise(x, y);
@@ -153,11 +158,12 @@ function gradeInto(r, g, b, S, snowWeight, outRgb, citadelWeight = 0, burntWeigh
 
 function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, rim, foot, S, outRgb) {
   // 宣纸干湿皴擦肌理（细密宣纸纤纹 + 干笔飞白颗粒 + 湿墨漫染，彻底打破模糊喷枪渐变底图感！）
-  const paperFiber = (fastNoise(wx * 0.92 + wy * 0.14, wy * 0.24 - wx * 0.08) - 0.5) * 4.8
-    + (fastNoise(wx * 0.26 - wy * 0.12, wy * 0.86 + wx * 0.10) - 0.5) * 3.8;
-  const dryCun = (ridgeNoise(wx * 0.14 + wy * 0.05 + 11, wy * 0.22 - wx * 0.04 + 7) - 0.5) * 7.2;
-  const grain = ((fastNoise(wx * 0.58, wy * 0.58) - 0.5) * 5.2
-    + (fastNoise(wx * 0.16, wy * 0.16) - 0.5) * 8.5
+  const paperFiber = (quickNoise(wx * 0.92 + wy * 0.14, wy * 0.24 - wx * 0.08) - 0.5) * 4.8
+    + (quickNoise(wx * 0.26 - wy * 0.12, wy * 0.86 + wx * 0.10) - 0.5) * 3.8;
+  const midN = fastNoise(wx * 0.16 + wy * 0.04 + 11, wy * 0.20 - wx * 0.03 + 7);
+  const dryCun = ((1.0 - Math.abs(midN * 2.0 - 1.0)) - 0.5) * 7.2;
+  const grain = ((quickNoise(wx * 0.58, wy * 0.58) - 0.5) * 5.2
+    + (midN - 0.5) * 8.5
     + paperFiber * (0.55 + 0.55 * S.paper)
     + dryCun * 0.65) * S.grain;
   const wash = ((fastNoise(wx * 0.022 + 17, wy * 0.022 + 41) - 0.5) * 0.20

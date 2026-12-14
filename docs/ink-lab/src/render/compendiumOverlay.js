@@ -24,6 +24,9 @@ import {
   createLiuqinglanRig,
   createMireToadRig,
   createChileWindlordRig,
+  createThunderHalberdierRig,
+  createMagnetBruiserRig,
+  createThunderLordRig,
   createLassoHunterRig,
   createSteppeMaulerRig,
   createSteppeScoutRig,
@@ -89,6 +92,9 @@ const PREVIEW_ATTACK_MOVES = Object.freeze({
   lasso_hunter: 'lh_lasso_cast',
   steppe_mauler: 'sm_maul_slam',
   chile_windlord: 'cw_gale_cleave',
+  thunder_halberdier: 'th_halberd_thrust',
+  magnet_bruiser: 'mb_magnet_slam',
+  thunder_lord: 'tl_volt_cleave',
   liuqinglan: 'lql_fan_flurry',
 });
 
@@ -119,6 +125,9 @@ function buildPreviewEnemyRig(renderId) {
   lasso_hunter: () => createLassoHunterRig(0, 0, { startCombat: true }),
   steppe_mauler: () => createSteppeMaulerRig(0, 0, { startCombat: true }),
   chile_windlord: () => createChileWindlordRig(0, 0, { startCombat: true }),
+  thunder_halberdier: () => createThunderHalberdierRig(0, 0, { startCombat: true }),
+  magnet_bruiser: () => createMagnetBruiserRig(0, 0, { startCombat: true }),
+  thunder_lord: () => createThunderLordRig(0, 0, { startCombat: true }),
     liuqinglan: () => createLiuqinglanRig(0, 0, { startCombat: true }),
   };
   const fn = map[renderId];

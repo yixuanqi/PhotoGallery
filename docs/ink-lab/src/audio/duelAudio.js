@@ -2352,6 +2352,167 @@ export function createDuelAudio() {
       return;
     }
 
+    if (style === 'thunder_lord') {
+      // 九霄伏雷君 · 陆沧霆 32 步两境独立战曲：古编钟重拍 + 急战鼓 + 古筝激弦电芒 + 二境远雷沉滚！
+      const isP2 = phase >= 2;
+      const stepDur = isP2 ? 0.132 : 0.170;
+      bossBeatTimer = stepDur;
+      const step = bossStepIdx % 32;
+      bossStepIdx += 1;
+
+      const zhengP1 = [
+        0, null, 3, null,  5, null, 7, null,   8, null, 5, null,  3, null, null, null,
+        2, null, 5, null,  7, null, 8, null,  10, null, 8, null,  5, null, 3, null,
+      ];
+      const zhengP2 = [
+        5, 7, 8, 10,   12, 10, 8, 7,   8, 10, 12, 10,   8, 7, 5, 3,
+        7, 8, 10, 12,  10, 8, 7, 5,    8, 7, 5, 3,      5, 3, 2, 0,
+      ];
+      const drumPat = isP2
+        ? [1, 0, 0.5, 1,  0.85, 0, 0.7, 0.5,  1, 0, 0.6, 0.9,  0.85, 0.5, 0.75, 0.4,
+           1, 0, 0.6, 1,  0.9, 0.4, 0.8, 0.5,  1, 0.5, 0.7, 1,  0.9, 0.6, 0.8, 0.5]
+        : [1, 0, 0, 0,    0.75, 0, 0.45, 0,   0.95, 0, 0, 0.4,  0.75, 0, 0.5, 0,
+           1, 0, 0, 0.45, 0.8, 0, 0.5, 0,     0.95, 0, 0.45, 0, 0.8, 0, 0.5, 0];
+      const bellPat = [
+        1, 0, 0, 0,  0, 0, 0, 0,   0, 0, 0, 0,  0, 0, 0, 0,
+        2, 0, 0, 0,  0, 0, 0, 0,   0, 0, 0, 0,  0, 0, 0, 0,
+      ];
+      const note = (isP2 ? zhengP2 : zhengP1)[step];
+      const pan = Math.sin(step * 0.42) * 0.36;
+      if (note !== null) {
+        playZhengNote(note, (isP2 ? 0.145 : 0.118) * volDrum, {
+          pan,
+          rate: isP2 ? 1.03 : 1.0,
+          targetBus: dryBus,
+          metaKind: isP2 ? 'thunder_music_p2' : 'thunder_music_p1',
+        });
+      }
+      const dHit = drumPat[step];
+      if (dHit > 0) {
+        playBaked('war_drum', {
+          vol: (isP2 ? 0.165 : 0.135) * dHit * volDrum,
+          rate: (step % 8 === 0 ? 0.88 : 1.08) * jitter(0.03),
+          pan: -pan * 0.4,
+          targetBus: dryBus,
+          metaKind: 'thunder_music_drum',
+        });
+      }
+      const bHit = bellPat[step];
+      if (bHit > 0) {
+        playBaked('bronze_bell', {
+          vol: (isP2 ? 0.145 : 0.115) * volDrum,
+          rate: bHit === 1 ? 0.86 : 1.04,
+          pan: bHit === 1 ? -0.24 : 0.24,
+          targetBus: dryBus,
+          metaKind: 'thunder_music_bell',
+        });
+      }
+      if (isP2 && (step === 8 || step === 24)) {
+        playBaked('thunder_roll', {
+          vol: 0.125 * volDrum,
+          rate: 0.92 * jitter(0.04),
+          lpFreq: 680,
+          targetBus: dryBus,
+          metaKind: 'thunder_music_roll',
+        });
+      }
+      return;
+    }
+
+    // N3 玄墨大都督 · 谢无咎三境递增独立终局战曲：《镇抚玄墨》(P1) →《血月裂穹》(P2) →《独断赤沙》(P3)
+    if (style === 'xiewujiu') {
+      const p = phase >= 3 ? 3 : phase >= 2 ? 2 : 1;
+      bossBeatTimer = p === 3 ? 0.130 : p === 2 ? 0.155 : 0.185;
+      const step = bossStepIdx % 32;
+      bossStepIdx += 1;
+
+      const drumPat = p === 3
+        ? [1.0, 0.35, 0.62, 0.38, 0.96, 0.44, 0.72, 0.45, 0.98, 0.38, 0.68, 0.42, 0.95, 0.48, 0.78, 0.50,
+           1.0, 0.36, 0.66, 0.40, 0.96, 0.44, 0.74, 0.46, 0.98, 0.42, 0.70, 0.46, 0.96, 0.52, 0.84, 0.62]
+        : p === 2
+          ? [0.95, 0, 0.48, 0.28, 0.88, 0, 0.58, 0.32, 0.92, 0, 0.52, 0.30, 0.86, 0.36, 0.64, 0,
+             0.95, 0, 0.50, 0.30, 0.88, 0.32, 0.60, 0.28, 0.92, 0, 0.56, 0.34, 0.88, 0.40, 0.68, 0.38]
+          : [0.90, 0, 0, 0.26, 0.78, 0, 0.34, 0, 0.86, 0, 0, 0.28, 0.76, 0, 0.42, 0,
+             0.90, 0, 0, 0.28, 0.80, 0, 0.38, 0, 0.88, 0, 0.32, 0, 0.82, 0, 0.48, 0];
+      const qinPat = [
+        0, -1, -1, -1, 3, -1, 2, -1, 0, -1, -1, -1, 5, -1, 3, -1,
+        2, -1, -1, -1, 4, -1, 3, -1, 1, -1, -1, -1, 0, -1, 3, -1,
+      ];
+      const zhengPat = p === 3
+        ? [0, 5, 8, 9, 12, 9, 8, 5, 3, 7, 10, 12, 11, 9, 7, 5,
+           0, 6, 9, 11, 12, 11, 9, 6, 4, 8, 10, 12, 11, 8, 5, 3]
+        : [0, -1, 5, -1, 8, 9, -1, 5, 3, -1, 7, -1, 10, 9, -1, 7,
+           0, -1, 6, -1, 9, 11, -1, 6, 4, -1, 8, -1, 10, 8, -1, 5];
+      const bellPat = p === 3
+        ? [1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0]
+        : [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+      const dHit = drumPat[step];
+      if (dHit > 0) {
+        playBaked('war_drum', {
+          vol: (p === 3 ? 0.22 : p === 2 ? 0.19 : 0.16) * dHit * volDrum,
+          rate: (step % 8 === 0 ? 0.80 : step % 4 === 0 ? 0.94 : 1.12) * jitter(0.028),
+          targetBus: dryBus,
+          metaKind: 'xiewujiu_music_drum',
+        });
+      }
+      if (p >= 2 && (step % 4 === 2)) {
+        playBaked('wood_clack', {
+          vol: (p === 3 ? 0.088 : 0.068) * volDrum,
+          rate: (step % 8 === 2 ? 1.14 : 1.28) * jitter(0.04),
+          pan: step % 8 === 2 ? -0.26 : 0.26,
+          targetBus: dryBus,
+          metaKind: 'xiewujiu_music_clack',
+        });
+      }
+      if (p === 1) {
+        const qNote = qinPat[step];
+        if (qNote >= 0) {
+          playGuqinNote(qNote, 0.175 * volDrum, {
+            pan: (step % 8 < 4) ? -0.18 : 0.18,
+            targetBus: dryBus,
+            metaKind: 'xiewujiu_music_guqin',
+          });
+        }
+      } else {
+        const zNote = zhengPat[step];
+        if (zNote >= 0) {
+          playZhengNote(zNote, (p === 3 ? 0.165 : 0.140) * volDrum, {
+            pan: ((step % 8) - 3.5) * 0.075,
+            targetBus: dryBus,
+            metaKind: 'xiewujiu_music_zheng',
+          });
+        }
+        if (step === 0 || step === 16) {
+          playMatouqinNote(step === 0 ? 0 : 2, (p === 3 ? 0.13 : 0.11) * volDrum, {
+            pan: step === 0 ? -0.22 : 0.22,
+            targetBus: dryBus,
+            metaKind: 'xiewujiu_music_bow',
+          });
+        }
+      }
+      const bHit = bellPat[step];
+      if (bHit > 0) {
+        playBaked('bronze_bell', {
+          vol: (p === 3 ? 0.155 : p === 2 ? 0.130 : 0.125) * volDrum,
+          rate: bHit === 1 ? 0.80 : 0.96,
+          pan: bHit === 1 ? -0.22 : 0.22,
+          targetBus: dryBus,
+          metaKind: 'xiewujiu_music_bell',
+        });
+      }
+      if (p === 3 && (step === 12 || step === 28)) {
+        playBaked('thunder_roll', {
+          vol: 0.115 * volDrum,
+          rate: 0.86 * jitter(0.04),
+          lpFreq: 620,
+          targetBus: dryBus,
+          metaKind: 'xiewujiu_music_roll',
+        });
+      }
+      return;
+    }
+
     const p = phase >= 3 ? 3 : phase >= 2 ? 2 : 1;
     const stepDur = p === 3 ? 0.235 : p === 2 ? 0.29 : 0.39;
     bossBeatTimer = stepDur;
@@ -2863,6 +3024,86 @@ export function createDuelAudio() {
       emit('thunder_roll', { vol: 0.78, rate: 1.26 * j, duck: 0.42 });
       emit('parry_perfect', { vol: 0.46, rate: 1.38 * j, delay: 0.01 });
       emit('chain_snap', { vol: 0.42, rate: 1.52 * j, delay: 0.02 });
+    } else if (kind === 'tl_volt_cleave') {
+      // 陆沧霆 · 掣电斩：重刀破风 + 电流噼啪 + 沉喝
+      emit('slash_heavy', { vol: 0.64, rate: 1.04 * j });
+      emit('chain_snap', { vol: 0.36, rate: 1.48 * j, delay: 0.01 });
+      emit('vocal_kiai_heavy', { vol: 0.42, rate: 1.02 * j });
+    } else if (kind === 'tl_arc_blades') {
+      // 陆沧霆 · 紫电弧刃：古筝高弦急掠 + 紫电撕空
+      playZhengNote(10, 0.28 * distGain, { pan, rate: 1.08, targetBus: sfxBus, metaKind: kind });
+      emit('slash_heavy', { vol: 0.62, rate: 1.24 * j, delay: 0.01 });
+      emit('chain_snap', { vol: 0.44, rate: 1.56 * j, delay: 0.02 });
+    } else if (kind === 'tl_storm_rush') {
+      // 陆沧霆 · 雷霆贯穹突：沉雷蓄势 + 奔雷疾冲 + 厉喝
+      emit('thunder_roll', { vol: 0.74, rate: 1.12 * j, duck: 0.38 });
+      emit('iaido_draw', { vol: 0.56, rate: 1.22 * j, delay: 0.015 });
+      emit('vocal_warn_shout', { vol: 0.48, rate: 1.04 * j });
+    } else if (kind === 'tl_sky_ritual') {
+      // 陆沧霆 · 引雷聚穹：古编钟长鸣 + 高空滚雷聚集
+      emit('bronze_bell', { vol: 0.72, rate: 0.92 * j, duck: 0.32 });
+      emit('thunder_roll', { vol: 0.64, rate: 0.84 * j, delay: 0.04, lpFreq: 760 });
+    } else if (kind === 'tl_pillar_shock') {
+      // 陆沧霆 · 撞柱导雷反噬大破势：雷轰柱震 + 电流爆裂
+      emit('thunder_roll', { vol: 0.94, rate: 1.08 * j, duck: 0.68 });
+      emit('hit_stone', { vol: 0.76, rate: 0.82 * j, delay: 0.01 });
+      emit('parry_perfect', { vol: 0.54, rate: 1.34 * j, delay: 0.02 });
+    } else if (kind === 'tl_thunder_dive') {
+      // 陆沧霆 · 掠电重劈：疾风重斩 + 雷弧落响
+      emit('slash_heavy', { vol: 0.68, rate: 0.94 * j });
+      emit('thunder_roll', { vol: 0.58, rate: 1.22 * j, delay: 0.02 });
+      emit('vocal_kiai_heavy', { vol: 0.44, rate: 0.98 * j });
+    } else if (kind === 'tl_ritual_break') {
+      // 陆沧霆 · 聚雷吟唱被打断反噬：碎钟断雷 + 破势喘息
+      emit('posture_break', { vol: 0.92, rate: 1.04 * j, duck: 0.72 });
+      emit('bronze_bell', { vol: 0.54, rate: 1.32 * j, delay: 0.01 });
+      emit('vocal_break_gasp', { vol: 0.40, rate: 1.02 * j, delay: 0.03 });
+    } else if (kind === 'xw_ceremonial_cleave') {
+      // N3 谢无咎一境 · 镇抚仪刀劈：沉重长刀破风 + 战鼓 + 沉喝
+      emit('slash_heavy', { vol: 0.68, rate: 0.84 * j, duck: 0.34 });
+      emit('war_drum', { vol: 0.44, rate: 0.86 * j, delay: 0.02 });
+      emit('vocal_kiai_heavy', { vol: 0.42, rate: 0.86 * j });
+    } else if (kind === 'xw_ink_surge') {
+      // N3 谢无咎一境 · 玄墨压场弧：墨浪风拂 + 低音古琴扫弦
+      emit('slash_heavy', { vol: 0.58, rate: 0.96 * j, duck: 0.28 });
+      emit('cloth_whoosh', { vol: 0.36, rate: 0.82 * j, delay: 0.02 });
+      playGuqinNote(0, 0.32, { pan, targetBus: sfxBus, metaKind: kind });
+      playGuqinNote(3, 0.26, { delay: 0.04, pan, targetBus: sfxBus, metaKind: kind });
+    } else if (kind === 'xw_blood_array') {
+      // N3 谢无咎二境 · 血月凌空剑阵：三剑齐鸣出鞘 + 急筝杀音
+      emit('iaido_draw', { vol: 0.76, rate: 1.18 * j, duck: 0.42 });
+      playZhengNote(8, 0.34, { pan, targetBus: sfxBus, metaKind: kind });
+      playZhengNote(11, 0.30, { delay: 0.035, pan, targetBus: sfxBus, metaKind: kind });
+      playZhengNote(12, 0.26, { delay: 0.07, pan, targetBus: sfxBus, metaKind: kind });
+    } else if (kind === 'xw_eclipse_cleft') {
+      // N3 谢无咎二境 · 血月断穹斩：重鼓震石 + 玄墨裂地
+      emit('slash_heavy', { vol: 0.74, rate: 0.80 * j, duck: 0.50 });
+      emit('hit_stone', { vol: 0.62, rate: 0.78 * j, delay: 0.03 });
+      emit('war_drum', { vol: 0.58, rate: 0.76 * j, delay: 0.02 });
+    } else if (kind === 'xw_ink_ritual') {
+      // N3 谢无咎二/三境 · 血月聚墨阵吟唱：沉浑青铜大钟 + 远雷聚势
+      emit('bronze_bell', { vol: 0.66, rate: 0.76 * j, duck: 0.38 });
+      emit('thunder_roll', { vol: 0.44, rate: 0.82 * j, delay: 0.04, lpFreq: 680 });
+      emit('vocal_warn_shout', { vol: 0.46, rate: 0.84 * j, delay: 0.02 });
+    } else if (kind === 'xw_ritual_break') {
+      // N3 谢无咎 · 聚墨阵被重劈/拔刀打断：碎钟破势 + 沉喘
+      emit('posture_break', { vol: 0.96, rate: 0.98 * j, duck: 0.76 });
+      emit('bronze_bell', { vol: 0.56, rate: 1.24 * j, delay: 0.015 });
+      emit('vocal_break_gasp', { vol: 0.42, rate: 0.92 * j, delay: 0.03 });
+    } else if (kind === 'xw_iaido_duel') {
+      // N3 谢无咎三境 · 独断赤沙居合：清越拔刀金鸣 + 血月厉喝
+      emit('iaido_draw', { vol: 0.92, rate: 1.24 * j, duck: 0.54 });
+      emit('guard_steel', { vol: 0.48, rate: 1.32 * j, delay: 0.025 });
+      emit('vocal_warn_shout', { vol: 0.48, rate: 0.90 * j });
+    } else if (kind === 'xw_blade_reflect') {
+      // N3 谢无咎 · 玄墨/血月剑阵被弹反回击：浑厚铁鸣 + 筝弦震颤
+      emit('parry_perfect', { vol: 0.94, rate: 1.06 * j, duck: 0.62 });
+      emit('guard_steel', { vol: 0.54, rate: 0.92 * j, delay: 0.02 });
+      playZhengNote(9, 0.32, { delay: 0.03, pan, targetBus: sfxBus, metaKind: kind });
+    } else if (kind === 'xw_duel_flurry') {
+      // N3 谢无咎三境 · 独断连弹快斩：利刃疾斩 + 钢沿微震
+      emit('slash_light', { vol: 0.58, rate: 1.16 * j, duck: 0.24 });
+      emit('guard_steel', { vol: 0.34, rate: 1.24 * j, delay: 0.015, lpFreq: 4800 });
     } else if (kind === 'guqin_chord') {
       // Karplus-Strong 真丝弦五声拨奏（宫商角徵羽 D-E-G-A-D）
       const seq = [5, 6, 7, 8, 5];

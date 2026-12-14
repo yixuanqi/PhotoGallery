@@ -208,8 +208,26 @@ export function buildFinalChoiceModalData({ bossStates, facts = null, evidenceSo
   };
 }
 
+export const OUTER_REALM_ECHO_SPECS = Object.freeze([
+  Object.freeze({
+    id: 'liuqinglan',
+    factKey: 'boss_liuqinglan_defeated',
+    epilogueClause: '南岭苍翠雨林毒瘴既散，碧渊百草重荣',
+  }),
+  Object.freeze({
+    id: 'chile_windlord',
+    factKey: 'boss_chile_defeated',
+    epilogueClause: '西漠敕勒长风归寂，古牧商道重开',
+  }),
+  Object.freeze({
+    id: 'thunder_lord',
+    factKey: 'boss_thunder_defeated',
+    epilogueClause: '紫电雷台九霄息怒，引雷古庙重归宁静',
+  }),
+]);
+
 /**
- * 结算最终结局文案与状态（严格校验 choice 合法性，动态拼装真实证物与存活盟友证词）。
+ * 结算最终结局文案与状态（严格校验 choice 合法性，动态拼装真实证物、存活盟友证词与外域因果回响）。
  */
 export function resolveEnding({ choice, bossStates, facts = null, evidenceSources = [] }) {
   const evalRes = evaluateEndingEligibility({ bossStates, facts, evidenceSources });
@@ -225,6 +243,9 @@ export function resolveEnding({ choice, bossStates, facts = null, evidenceSource
   const lines = [];
   const proofClauses = proofs.map((id) => INDEPENDENT_EVIDENCE_SPECS[id].epilogueClause);
   const allyClauses = allies.map((id) => REGIONAL_BOSS_SPECS[id].allyWorldEffects.epilogueLine);
+  const outerEchoClauses = OUTER_REALM_ECHO_SPECS
+    .filter((sp) => hasFact(facts, sp.factKey))
+    .map((sp) => sp.epilogueClause);
 
   if (choice === 'expose') {
     if (proofClauses.length > 0 && allyClauses.length > 0) {
@@ -238,6 +259,9 @@ export function resolveEnding({ choice, bossStates, facts = null, evidenceSource
 
     if (allyClauses.length > 0) {
       lines.push(`${allyClauses.join('；')}。`);
+    }
+    if (outerEchoClauses.length > 0) {
+      lines.push(`四方外域亦随之传讯：${outerEchoClauses.join('；')}。`);
     }
     if (hasLaoChen) {
       lines.push('归乡枪卒老陈凭路引连夜东归凉州，终于见到了久别的闺女。');
@@ -255,6 +279,9 @@ export function resolveEnding({ choice, bossStates, facts = null, evidenceSource
     if (allyClauses.length > 0) {
       lines.push(`${allyClauses.join('；')}。`);
     }
+    if (outerEchoClauses.length > 0) {
+      lines.push(`行路所过外域亦有余响：${outerEchoClauses.join('；')}。`);
+    }
     if (hasLaoChen) {
       lines.push('老陈凭路引连夜东归凉州，终于见到了久别的闺女。');
     }
@@ -266,9 +293,24 @@ export function resolveEnding({ choice, bossStates, facts = null, evidenceSource
   }
 
   const endType = choice === 'expose' ? 'expose_justice' : 'slay_vengeance';
+  const endingBranch = choice === 'expose'
+    ? ((proofs.length >= 2 && allies.length >= 2) || outerEchoClauses.length >= 1 ? 'true_scroll' : 'expose_scroll')
+    : (proofs.length === 0 && allies.length === 0 ? 'lone_blade' : 'ink_fragment');
+  const scrollMeta = {
+    true_scroll: { scrollTitle: '真结局 · 悬墨归心', scrollSeal: '明', areaBanner: '悬 墨 归 心' },
+    expose_scroll: { scrollTitle: '昭雪结局 · 碎印开仓', scrollSeal: '雪', areaBanner: '昭 雪 天 下' },
+    lone_blade: { scrollTitle: '孤剑结局 · 独断赤沙', scrollSeal: '孤', areaBanner: '独 断 赤 沙' },
+    ink_fragment: { scrollTitle: '悬墨残章 · 赤沙余墨', scrollSeal: '墨', areaBanner: '玄 墨 残 章' },
+  }[endingBranch];
+
   return {
     choice,
     endType,
+    endingBranch,
+    scrollTitle: scrollMeta.scrollTitle,
+    scrollSeal: scrollMeta.scrollSeal,
+    areaBanner: scrollMeta.areaBanner,
+    outerEchoCount: outerEchoClauses.length,
     title: choice === 'expose' ? '终局 · 昭雪天下' : '终局 · 立斩玄墨',
     subTitle: choice === 'expose' ? '碎印开仓 · 破晓天光' : '孤刀断仇 · 破晓天光',
     timeIdAfterEnding: 'dawn',

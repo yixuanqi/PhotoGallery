@@ -14,6 +14,12 @@ export function resolveThunderSubRegion(wx, wy) {
   if (Math.hypot(wx - 39200, wy - 6800) <= 1350) {
     return { id: 'thunder_temple', name: '引雷古庙' };
   }
+  if (Math.hypot(wx - 43800, wy - 8200) <= 1350) {
+    return { id: 'magnet_rift', name: '磁矿裂谷' };
+  }
+  if (Math.hypot(wx - 46200, wy - 11800) <= 1350) {
+    return { id: 'thunder_sanctum', name: '天穹雷坛' };
+  }
   return { id: 'thunder_wild', name: '紫电雷台' };
 }
 
@@ -44,6 +50,28 @@ export function buildThunderScenicFlora(heightCache) {
     ['th_e_tt_scree_nw', 'thunder_scree_rock',   38720, 6460, 1.16],
     ['th_e_tt_scree_s',  'thunder_scree_rock',   39190, 7340, 1.08],
     ['th_e_tt_scree_ne', 'thunder_scree_rock',   39760, 6360, 0.96],
+  ].forEach(([id, type, x, y, scale]) => {
+    push(solver.tryPlace({ id, type, x, y, scale }, { maxRadius: 72 }));
+  });
+
+  // Phase E3-R2 「磁矿裂谷」外缘框景焦松与玄武岩峰（东侧 ~35% 留白！）
+  [
+    ['th_e_mr_tree_nw',  'thunder_charred_tree', 43060, 7790, 1.24],
+    ['th_e_mr_tree_s',   'thunder_charred_tree', 43690, 8820, 1.14],
+    ['th_e_mr_spire_w',  'basalt_spire',         43020, 8290, 1.32],
+    ['th_e_mr_spire_n',  'basalt_spire',         43680, 7640, 1.20],
+    ['th_e_mr_scree_s',  'thunder_scree_rock',   44180, 8740, 1.08],
+  ].forEach(([id, type, x, y, scale]) => {
+    push(solver.tryPlace({ id, type, x, y, scale }, { maxRadius: 72 }));
+  });
+
+  // Phase E3-R3 「天穹雷坛」外缘框景焦松、岩峰与碎石（东/东南 ~36% 游斗留白！）
+  [
+    ['th_e_ts_tree_nw',  'thunder_charred_tree', 45420, 11260, 1.28],
+    ['th_e_ts_tree_sw',  'thunder_charred_tree', 45490, 12340, 1.16],
+    ['th_e_ts_spire_w',  'basalt_spire',         45360, 11840, 1.36],
+    ['th_e_ts_spire_n',  'basalt_spire',         46160, 11180, 1.22],
+    ['th_e_ts_scree_s',  'thunder_scree_rock',   46020, 12420, 1.10],
   ].forEach(([id, type, x, y, scale]) => {
     push(solver.tryPlace({ id, type, x, y, scale }, { maxRadius: 72 }));
   });
@@ -282,6 +310,7 @@ export function createThunderBiomeEngine({ heightCache, spriteBank = null }) {
         const pr = props[i];
         if (!pr) continue;
         if ((pr.chargeCd || 0) > 0) pr.chargeCd = Math.max(0, pr.chargeCd - dt);
+        if ((pr.overloadCd || 0) > 0) pr.overloadCd = Math.max(0, pr.overloadCd - dt);
         if ((pr.arcGlow || 0) > 0) pr.arcGlow = Math.max(0, pr.arcGlow - dt);
         if ((pr.ringCd || 0) > 0) pr.ringCd = Math.max(0, pr.ringCd - dt);
         if ((pr.ringAnim || 0) > 0) pr.ringAnim = Math.max(0, pr.ringAnim - dt);

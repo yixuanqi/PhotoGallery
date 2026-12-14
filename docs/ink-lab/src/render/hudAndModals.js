@@ -23,6 +23,7 @@ import {
   getFastTravelTargets,
   loadOrMigrateSaveV4,
 } from '../core/saveMemory.js';
+import { COMPENDIUM_ENTRIES } from '../core/compendiumCatalog.js';
 import { REST_POINTS } from '../core/worldMemory.js';
 
 export function installHudAndModals(app) {
@@ -119,20 +120,103 @@ export function installHudAndModals(app) {
     app.clearAllHeld();
   }
 
-  // === 商业级水墨标题封面、暂停菜单、系统设置与隐藏山洞切换 ===
+  // === 商业级水墨初始化主菜单、暂停菜单、系统设置与隐藏山洞切换 ===
   const titleOverlayEl = document.getElementById('title-overlay');
   const titleMenuEl = document.getElementById('title-menu');
   const titleSaveNoteEl = document.getElementById('title-save-note');
+  const titleInitStripEl = document.getElementById('title-init-strip');
   const titleState = { visible: false, selectedIdx: 0, options: [] };
+  const INIT_TOD_OPTIONS = Object.freeze([
+    { id: 'dusk', label: '暮沙残阳' },
+    { id: 'wind', label: '苍昼朔风' },
+    { id: 'night', label: '血月孤夜' },
+  ]);
+  const INIT_ZOOM_OPTIONS = Object.freeze([
+    { val: 0.80, label: '远景广卷' },
+    { val: 0.90, label: '标准画幅' },
+    { val: 1.04, label: '近景临锋' },
+  ]);
+  const initPrefs = {
+    timeId: 'dusk',
+    zoomIdx: 1,
+    attireId: 'attire_wanderer',
+  };
+
+  function applyInitPrefsLive() {
+    if (app.stage) app.stage.timeId = initPrefs.timeId;
+    const zSpec = INIT_ZOOM_OPTIONS[initPrefs.zoomIdx] || INIT_ZOOM_OPTIONS[1];
+    app.ui.zoom = zSpec.val;
+    if (app.heroBuild && app.hero && initPrefs.attireId) {
+      app.heroBuild.equipAttire?.(initPrefs.attireId, app.hero);
+    }
+  }
+
+  function renderInitStrip() {
+    if (!titleInitStripEl) return;
+    titleInitStripEl.innerHTML = '';
+    const todObj = INIT_TOD_OPTIONS.find((x) => x.id === initPrefs.timeId) || INIT_TOD_OPTIONS[0];
+    const zoomObj = INIT_ZOOM_OPTIONS[initPrefs.zoomIdx] || INIT_ZOOM_OPTIONS[1];
+    const ctrlHidden = Boolean(document.getElementById('controls-bar')?.classList.contains('user-hidden'));
+    const pills = [
+      {
+        text: `时辰 · ${todObj.label}`,
+        onClick: () => {
+          const idx = INIT_TOD_OPTIONS.findIndex((x) => x.id === initPrefs.timeId);
+          initPrefs.timeId = INIT_TOD_OPTIONS[(idx + 1) % INIT_TOD_OPTIONS.length].id;
+          applyInitPrefsLive();
+          app.audio.play('stamp_mark');
+          renderInitStrip();
+        },
+      },
+      {
+        text: `画幅 · ${zoomObj.label}`,
+        onClick: () => {
+          initPrefs.zoomIdx = (initPrefs.zoomIdx + 1) % INIT_ZOOM_OPTIONS.length;
+          applyInitPrefsLive();
+          app.audio.play('stamp_mark');
+          renderInitStrip();
+        },
+      },
+      {
+        text: `键位 · ${ctrlHidden ? '隐藏' : '静默淡隐'}`,
+        onClick: () => {
+          document.getElementById('controls-bar')?.classList.toggle('user-hidden');
+          app.audio.play('stamp_mark');
+          renderInitStrip();
+        },
+      },
+    ];
+    for (const p of pills) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'title-init-pill';
+      btn.textContent = p.text;
+      btn.addEventListener('click', () => {
+        btn.blur();
+        app.audio.unlock();
+        p.onClick();
+      });
+      titleInitStripEl.appendChild(btn);
+    }
+  }
 
   function renderTitleScreen() {
     if (!titleOverlayEl || !titleMenuEl) return;
+    renderInitStrip();
     titleMenuEl.innerHTML = '';
     titleState.options.forEach((opt, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `title-btn${idx === titleState.selectedIdx ? ' selected' : ''}`;
-      btn.textContent = opt.label;
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = opt.label;
+      btn.appendChild(labelSpan);
+      if (opt.tag) {
+        const tagSpan = document.createElement('span');
+        tagSpan.className = 'title-btn-tag';
+        tagSpan.textContent = opt.tag;
+        btn.appendChild(tagSpan);
+      }
       btn.addEventListener('mouseenter', () => {
         if (!titleState.visible || titleState.selectedIdx === idx) return;
         titleState.selectedIdx = idx;
@@ -155,6 +239,93 @@ export function installHudAndModals(app) {
     titleOverlayEl?.classList.remove('visible');
     document.body.classList.remove('title-active');
     app.clearAllHeld();
+  }
+
+  function openInitPrepModal(returnFn, focusIdx = 0) {
+    const todObj = INIT_TOD_OPTIONS.find((x) => x.id === initPrefs.timeId) || INIT_TOD_OPTIONS[0];
+    const zoomObj = INIT_ZOOM_OPTIONS[initPrefs.zoomIdx] || INIT_ZOOM_OPTIONS[1];
+    const unlockedAttires = (app.heroBuild && app.heroBuild.getUnlockedAttires)
+      ? app.heroBuild.getUnlockedAttires()
+      : ['attire_wanderer'];
+    const curAttireId = unlockedAttires.includes(initPrefs.attireId) ? initPrefs.attireId : unlockedAttires[0];
+    initPrefs.attireId = curAttireId;
+    const attireSpec = HERO_ATTIRES[curAttireId] || HERO_ATTIRES.attire_wanderer;
+    const vols = app.audio.getVolumes();
+    const ctrlHidden = Boolean(document.getElementById('controls-bar')?.classList.contains('user-hidden'));
+
+    const stepTod = (dir = 1) => {
+      const idx = INIT_TOD_OPTIONS.findIndex((x) => x.id === initPrefs.timeId);
+      initPrefs.timeId = INIT_TOD_OPTIONS[(idx + dir + INIT_TOD_OPTIONS.length) % INIT_TOD_OPTIONS.length].id;
+      applyInitPrefsLive();
+      app.audio.play('stamp_mark');
+      renderInitStrip();
+      openInitPrepModal(returnFn, 0);
+    };
+    const stepZoom = (dir = 1) => {
+      initPrefs.zoomIdx = (initPrefs.zoomIdx + dir + INIT_ZOOM_OPTIONS.length) % INIT_ZOOM_OPTIONS.length;
+      applyInitPrefsLive();
+      app.audio.play('stamp_mark');
+      renderInitStrip();
+      openInitPrepModal(returnFn, 1);
+    };
+    const stepAttire = (dir = 1) => {
+      if (unlockedAttires.length <= 1) return;
+      const idx = unlockedAttires.indexOf(initPrefs.attireId);
+      initPrefs.attireId = unlockedAttires[(idx + dir + unlockedAttires.length) % unlockedAttires.length];
+      applyInitPrefsLive();
+      app.audio.play('stamp_mark');
+      openInitPrepModal(returnFn, 2);
+    };
+    const stepMasterVol = (dir = 1) => {
+      const nv = clamp(Math.round((vols.master + dir * 0.1) * 10) / 10, 0, 1);
+      app.audio.setVolumes({ master: nv });
+      app.persistUserSettings?.();
+      app.audio.play('stamp_mark');
+      openInitPrepModal(returnFn, 3);
+    };
+
+    openMemoryModal({
+      title: '启程整备 · 初始设策',
+      portrait: 'hero',
+      desc: '所有时辰与画幅调整均在后方实景水墨长卷实时生效；地域宝衣仅提供物理化学红利，初装即可纯五键通全图。',
+      selectedIdx: focusIdx,
+      options: [
+        {
+          label: `启程时辰：${todObj.label}`,
+          action: () => stepTod(1),
+          onAdjust: (d) => stepTod(d),
+        },
+        {
+          label: `画幅视野：${zoomObj.label}（${zoomObj.val.toFixed(2)}×）`,
+          action: () => stepZoom(1),
+          onAdjust: (d) => stepZoom(d),
+        },
+        {
+          label: `初始行装：${attireSpec ? attireSpec.name : '玄青游侠装'}${unlockedAttires.length > 1 ? `（${unlockedAttires.indexOf(curAttireId) + 1}/${unlockedAttires.length}）` : '（初装）'}`,
+          action: () => stepAttire(1),
+          onAdjust: (d) => stepAttire(d),
+        },
+        {
+          label: `主音量：${Math.round(vols.master * 100)}%`,
+          action: () => stepMasterVol(1),
+          onAdjust: (d) => stepMasterVol(d),
+        },
+        {
+          label: `底部键位栏：${ctrlHidden ? '始终隐藏（纯净画卷）' : '静默淡隐（推荐）'}`,
+          action: () => {
+            document.getElementById('controls-bar')?.classList.toggle('user-hidden');
+            app.audio.play('stamp_mark');
+            renderInitStrip();
+            openInitPrepModal(returnFn, 4);
+          },
+        },
+        {
+          label: '返回初始化菜单',
+          action: () => returnFn(),
+        },
+      ],
+      onCancel: () => returnFn(),
+    });
   }
 
   function openControlsRefModal(returnFn) {
@@ -369,35 +540,52 @@ export function installHudAndModals(app) {
     const logBadge = sum && (sum.errorCount > 0 || sum.detectedPreviousHardCrash)
       ? `（异常 ${sum.errorCount}${sum.detectedPreviousHardCrash ? '+闪退' : ''}）`
       : '';
+    const pauseOpts = [
+      { label: '继续游历', action: () => closeMemoryModal() },
+    ];
+    if (app.bossRematch && app.bossRematch.active) {
+      pauseOpts.push({
+        label: `退出试剑 · 归返营火（${app.bossRematch.shortName || '当前首领'}）`,
+        action: () => {
+          closeMemoryModal();
+          app.finishBossRematch?.({ won: false, aborted: true });
+        },
+      });
+    }
+    pauseOpts.push(
+      {
+        label: '万物墨录（草木 · 生灵 · 群雄）',
+        action: () => {
+          closeMemoryModal();
+          if (app.compendium) {
+            app.compendium.open = true;
+            app.clearAllHeld?.();
+            app.audio?.play?.('relic_read');
+          }
+        },
+      },
+      { label: '系统设置', action: () => openSettingsModal(() => openPauseMenu()) },
+      { label: `运行日志与崩溃诊断${logBadge}`, action: () => openDiagnosticsModal(() => openPauseMenu()) },
+      {
+        label: '返回标题封面',
+        action: () => {
+          if (app.bossRematch && app.bossRematch.active) {
+            app.finishBossRematch?.({ won: false, aborted: true });
+          }
+          closeMemoryModal();
+          openTitleScreen();
+        },
+      },
+    );
     openMemoryModal({
-      title: '游历暂歇',
-      desc: app.worldState.activeCave
-        ? `当前所处：${app.worldState.activeCave.def.name}（隐窟）`
-        : `当前所处：${getRegionDef(app.worldState.currentRegion).name} · ${getTimePreset(app.stage).label}`,
+      title: app.bossRematch && app.bossRematch.active ? `试剑暂歇 · ${app.bossRematch.shortName}` : '游历暂歇',
+      desc: app.bossRematch && app.bossRematch.active
+        ? `当前正于独立试剑快照中对阵「${app.bossRematch.label}」，退场将原位归还营火，不改写大世界进度。`
+        : app.worldState.activeCave
+          ? `当前所处：${app.worldState.activeCave.def.name}（隐窟）`
+          : `当前所处：${getRegionDef(app.worldState.currentRegion).name} · ${getTimePreset(app.stage).label}`,
       selectedIdx: 0,
-      options: [
-        { label: '继续游历', action: () => closeMemoryModal() },
-        {
-          label: '万物墨录（草木 · 生灵 · 群雄）',
-          action: () => {
-            closeMemoryModal();
-            if (app.compendium) {
-              app.compendium.open = true;
-              app.clearAllHeld?.();
-              app.audio?.play?.('relic_read');
-            }
-          },
-        },
-        { label: '系统设置', action: () => openSettingsModal(() => openPauseMenu()) },
-        { label: `运行日志与崩溃诊断${logBadge}`, action: () => openDiagnosticsModal(() => openPauseMenu()) },
-        {
-          label: '返回标题封面',
-          action: () => {
-            closeMemoryModal();
-            openTitleScreen();
-          },
-        },
-      ],
+      options: pauseOpts,
       onCancel: () => closeMemoryModal(),
     });
   }
@@ -412,13 +600,21 @@ export function installHudAndModals(app) {
     titleState.visible = true;
     titleState.selectedIdx = 0;
 
-    const hasSave = mem.status === 'ok' && Boolean(mem.data);
+    if (app.stage && INIT_TOD_OPTIONS.some((x) => x.id === app.stage.timeId)) {
+      initPrefs.timeId = app.stage.timeId;
+    }
+
     const problem = mem.status === 'corrupt' ? '本地存记已损坏'
       : mem.status === 'unsupported_version' ? '当前版本无法读取这份存记' : '';
+    const hasSave = mem.status === 'ok' && Boolean(mem.data);
+    const totalCampfires = CAMPFIRE_IDS.length;
+    const totalComp = COMPENDIUM_ENTRIES.length;
     if (titleSaveNoteEl) {
       if (hasSave) {
         const cDef = CAMPFIRE_DEFS[mem.data.lastCampfireId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
-        titleSaveNoteEl.textContent = `已有江湖留记：${cDef.label}（已亮营火 ${mem.data.litCampfires.length}/${CAMPFIRE_IDS.length}）`;
+        const bossCleared = Object.values(mem.data.bossStates || {}).filter((st) => st && st !== 'undefeated').length
+          + (mem.data.worldFacts?.boss_qinmo_defeated === true ? 1 : 0);
+        titleSaveNoteEl.textContent = `已有江湖留记：${cDef.label} · 营火 ${mem.data.litCampfires.length}/${totalCampfires} · 已破首领 ${bossCleared} · 墨录 ${totalComp} 卷`;
       } else if (problem) {
         titleSaveNoteEl.textContent = `${problem}，原档已保留。选择「新启古道」可备份后清空重开。`;
       } else if (mem.status === 'unavailable') {
@@ -426,13 +622,14 @@ export function installHudAndModals(app) {
       } else if (mem.status === 'archived_v3' && mem.notice) {
         titleSaveNoteEl.textContent = mem.notice;
       } else {
-        titleSaveNoteEl.textContent = `${WORLD_W.toLocaleString('en-US')} × ${WORLD_H.toLocaleString('en-US')} 连续水墨大陆 · 循地标、炊烟与崖势自在游历`;
+        titleSaveNoteEl.textContent = `${WORLD_W.toLocaleString('en-US')} × ${WORLD_H.toLocaleString('en-US')} 连续水墨大陆 · 十六流域 · ${totalCampfires} 营火 · 九大首领 · 万物墨录 ${totalComp} 卷`;
       }
     }
     const opts = [];
     if (hasSave) {
       opts.push({
         label: '继续江湖',
+        tag: '续读留记',
         action: () => {
           closeTitleScreen();
           app.applyWorldMemoryToSession(mem.data);
@@ -442,19 +639,47 @@ export function installHudAndModals(app) {
     if (hasSave || problem) {
       opts.push({
         label: '新启古道',
+        tag: '重头游历',
         action: () => openConfirmNewGameModal(mem.data, problem, closeMemoryModal),
       });
     } else {
       opts.push({
         label: '孤刀入关',
+        tag: '踏入西口',
         action: () => {
           closeTitleScreen();
           app.resetSlice(false);
+          applyInitPrefsLive();
         },
       });
     }
     opts.push({
+      label: '启程整备',
+      tag: '时辰·画幅·行装',
+      action: () => openInitPrepModal(() => closeMemoryModal()),
+    });
+    opts.push({
+      label: '万物墨录',
+      tag: `${totalComp} 卷图鉴`,
+      action: () => {
+        if (app.compendium) {
+          app.compendium.open = true;
+          app.audio.play('relic_read');
+        }
+      },
+    });
+    opts.push({
+      label: '重观序幕',
+      tag: '10秒水墨开篇',
+      action: () => {
+        if (app.startupIntro) {
+          app.startupIntro.start({ reset: true });
+        }
+      },
+    });
+    opts.push({
       label: '系统设置',
+      tag: '声效·键位·诊断',
       action: () => openSettingsModal(() => closeMemoryModal()),
     });
     titleState.options = opts;
@@ -496,6 +721,7 @@ export function installHudAndModals(app) {
             closeMemoryModal();
             closeTitleScreen();
             app.resetSlice(false);
+            applyInitPrefsLive();
             showSaveToast(problem ? '原档已备份，重行古道' : '旧记已清，重行古道', 2.6);
           },
         },
@@ -570,7 +796,7 @@ export function installHudAndModals(app) {
         label: `${r.name}（${r.costText}）${ok ? '' : ' [料缺]'}`,
         action: () => {
           if (!app.heroBuild.craftRecipe(r.id, app.hero)) {
-            showSaveToast('备料不足（斩苇、破冰或击敌可获）', 2.2);
+            showSaveToast('备料不足', 2.0);
             return;
           }
           app.heroBuild.applyStatsToHero(app.hero);
@@ -692,7 +918,7 @@ export function installHudAndModals(app) {
         action: () => {
           const forged = app.heroBuild.forgeWeapon(app.hero);
           if (!forged) {
-            showSaveToast('玄铁碎锋不足（完成古庙试炼、参悟试锋石或击败首领可获）', 2.8);
+            showSaveToast('玄铁碎锋不足', 2.2);
             return;
           }
           app.audio.play('parry_perfect');
@@ -794,6 +1020,28 @@ export function installHudAndModals(app) {
     });
   }
 
+  function openBossRematchModal(restId) {
+    const list = app.getUnlockedRematchBosses ? app.getUnlockedRematchBosses() : [];
+    const opts = list.map((sp) => ({
+      label: `试剑 · ${sp.name}`,
+      action: () => {
+        closeMemoryModal();
+        app.startBossRematch?.(sp.key, restId);
+      },
+    }));
+    opts.push({ label: '返回营火', action: () => openCampfireModal(restId) });
+    openMemoryModal({
+      title: '营火试剑台 · 重试诸雄',
+      portrait: 'hero',
+      desc: list.length
+        ? `已可重战 ${list.length} 位败于刀下的江湖诸雄。入场自动留存独立快照，胜负或暂退均原位归还营火，不污染主世界进度。`
+        : '尚无已击败之首领可入试剑台。',
+      selectedIdx: 0,
+      options: opts,
+      onCancel: () => openCampfireModal(restId),
+    });
+  }
+
   function openCampfireModal(restId) {
     const rp = CAMPFIRE_DEFS[restId] || REST_POINTS[restId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
     const bSt = app.heroBuild.state;
@@ -841,6 +1089,13 @@ export function installHudAndModals(app) {
       });
     }
     if (!app.worldState.activeCave) {
+      const unlockedRematch = app.getUnlockedRematchBosses ? app.getUnlockedRematchBosses() : [];
+      if (unlockedRematch.length > 0) {
+        opts.push({
+          label: `试剑台 · 重试诸雄（已解锁 ${unlockedRematch.length} 位）`,
+          action: () => openBossRematchModal(restId),
+        });
+      }
       opts.push({
         label: '营火小憩观景（入画静坐）',
         action: () => {
@@ -892,6 +1147,7 @@ export function installHudAndModals(app) {
   app.openDiagnosticsModal = openDiagnosticsModal;
   app.openCrashDiagnosticModal = openCrashDiagnosticModal;
   app.openTitleScreen = openTitleScreen;
+  app.openInitPrepModal = openInitPrepModal;
   app.clearSaveForNewRun = clearSaveForNewRun;
   app.openConfirmNewGameModal = openConfirmNewGameModal;
   app.openEntryChoiceModal = openEntryChoiceModal;
@@ -900,5 +1156,6 @@ export function installHudAndModals(app) {
   app.openFastTravelModal = openFastTravelModal;
   app.openSwordSoulRefineModal = openSwordSoulRefineModal;
   app.openWeaponForgeModal = openWeaponForgeModal;
+  app.openBossRematchModal = openBossRematchModal;
   app.openCampfireModal = openCampfireModal;
 }

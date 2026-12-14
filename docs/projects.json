@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 64,
+  "catalogVersion": 65,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-14",
@@ -1150,7 +1150,7 @@
         "icon": "✦",
         "category": "online",
         "description": "在赤砂与水墨交织的荒野里游历、探路和交锋，循着传闻与遗迹发现悬墨世界的故事。",
-        "note": "v0.43.0 · PC 横屏试玩。登上紫电雷台，探访引雷古庙。沿途共有 19 处营火，可歇脚存记。",
+        "note": "v1.0.0 · PC 横屏试玩。穿越磁矿裂谷，登上天穹雷坛。点亮 21 处营火，在试剑台重战旧敌。",
         "linkText": "↗ 进入赤沙悬墨",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/ink-lab",
         "palette": [

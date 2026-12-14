@@ -24,6 +24,8 @@ export const ECOLOGY_ROUTINES = Object.freeze({
   steppe_watch: { label: '牧野长风巡哨', patrolSpeed: 76, pauseSec: 2.0, banterInterval: 7.2 },
   steppe_boss: { label: '古牧巨石阵候战', patrolSpeed: 54, pauseSec: 3.0, banterInterval: 8.8 },
   temple_silent: { label: '引雷古庙静守', patrolSpeed: 0, pauseSec: 6.0, banterInterval: 14.0 },
+  thunder_patrol: { label: '磁矿裂谷巡雷', patrolSpeed: 64, pauseSec: 2.8, banterInterval: 8.4 },
+  thunder_boss: { label: '天穹雷坛候战', patrolSpeed: 56, pauseSec: 3.0, banterInterval: 9.2 },
 });
 
 /**

@@ -93,6 +93,10 @@ export function installProgressionFlow(app) {
     app.ui.duelResult = 'lose';
     app.hideLore();
     app.clearAllHeld();
+    if (app.bossRematch && app.bossRematch.active) {
+      finishBossRematch({ won: false, aborted: false });
+      return;
+    }
     triggerHeroDeath(app.hero, { knockX: knockDir * 210 });
     app.handleEffect({ type: 'hurt', x: app.hero.x, y: app.hero.y - 68, hitstop: 0.08, shake: 12, zoom: 0.04 });
     // 主角倒下后立即停掉所有存活敌人的连招、追击与亮光，绝不鞭尸
@@ -259,11 +263,12 @@ export function installProgressionFlow(app) {
       facts: app.worldFacts,
     });
     app.worldFacts.set('ending_path', resolved.choice);
+    app.worldFacts.set('ending_branch', resolved.endingBranch || resolved.choice);
     app.worldFacts.set('ending_completed', true);
     app.worldFacts.set('dawn_unlocked', true);
     if (resolved.trueEndingUnlocked) app.worldFacts.set('true_ending_unlocked', true);
     if (app.worldState.bossStates) {
-      app.worldState.bossStates.xiewujiu = resolved.choice === 'expose' ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
+      app.worldState.bossStates.xiewujiu = resolved.choice === 'expose' ? 'exposed' : BOSS_STATES.SLAIN;
     }
     // 终局后血月散尽、天光破晓（零重烘切至 dawn，开启全图自由游历）
     if (app.stage) app.stage.timeId = resolved.timeIdAfterEnding || 'dawn';
@@ -290,14 +295,14 @@ export function installProgressionFlow(app) {
     const descText = `${resolved.epilogueText}\n\n${sealSummary}`;
 
     app.showAreaTitle(
-      resolved.choice === 'expose' ? '昭 雪 天 下' : '玄 墨 既 破',
-      '',
-      2.4,
-      { seal: resolved.choice === 'expose' ? '明' : '斩' },
+      resolved.areaBanner || (resolved.choice === 'expose' ? '昭 雪 天 下' : '玄 墨 既 破'),
+      resolved.subTitle || '',
+      2.6,
+      { seal: resolved.scrollSeal || (resolved.choice === 'expose' ? '明' : '斩') },
     );
     app.requestSaveAtRestPoint?.(app.worldState.lastRestPointId || 'camp_citadel_inner');
     openEndingModal({
-      title: resolved.title,
+      title: resolved.scrollTitle || resolved.title,
       portrait: 'hero',
       desc: descText,
     });
@@ -370,7 +375,6 @@ export function installProgressionFlow(app) {
           label: '收刀留步 · 继续游历江湖',
           action: () => {
             app.closeMemoryModal();
-            app.showSaveToast('总坛血月已散，仍可自由游历十二疆域', 3.0);
           },
         },
         {
@@ -504,7 +508,6 @@ export function installProgressionFlow(app) {
         onDone: () => {
           app.worldState.ironGateAnimProgress = 1;
           app.persistWorldMemory?.();
-          app.showSaveToast('已悟「破甲震雷」· 反抽火雷伤害翻倍、爆裂范围大增，铁闸东道已直通凉州总坛！', 4.2);
         },
       });
       if (!played) {
@@ -579,9 +582,6 @@ export function installProgressionFlow(app) {
       },
       onDone: () => {
         app.persistWorldMemory?.();
-        if (!app.worldFacts.has('shen_ice_wall_shattered')) {
-          app.showSaveToast('已悟「驭风断刃」· 长按 J 重劈或 K 拔刀斩可挥出霜风剑气，斩碎东崖玄冰壁！', 4.2);
-        }
       },
     });
     if (!played) {
@@ -651,6 +651,34 @@ export function installProgressionFlow(app) {
       app.spawnShockwave?.(cwRig.x, cwRig.y - 46, { maxR: 176, color: '#f2ca6e', heavy: true, duration: 0.56 });
     }
     app.showAreaTitle('长 风 归 寂', '', 2.6, { seal: '朔' });
+    app.syncHeroSkillsFromFacts?.();
+    app.persistWorldMemory?.();
+  }
+
+  function onThunderLordDefeated({ spared = false, bossRig = null } = {}) {
+    if (app.worldFacts.has('boss_thunder_defeated')) return;
+    app.worldFacts.set('boss_thunder_defeated', true);
+    app.heroBuild?.addIronShards(1);
+    const allied = Boolean(spared);
+    const tlRig = bossRig || (app.enemies || []).find((e) => e && e.archetype === 'thunder_lord') || null;
+    if (allied) {
+      app.worldFacts.set('thunder_lord_spared', true);
+      settleSparedBossRig('thunder_lord', tlRig);
+      standDownFaction('thunder', '伏雷君既已收锋……雷台铜卒不再阻拦！');
+      if (tlRig) {
+        setEnemyMurmur(tlRig, '“好一柄引雷破势之刃！此去九霄云开，雷台为你让路。”', 4.8, { allowInCombat: true });
+      }
+    }
+    if (app.worldState.bossStates) {
+      app.worldState.bossStates.thunder_lord = allied ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
+    }
+    app.audio?.play?.('parry_perfect');
+    app.fx.flashPulse = Math.max(app.fx.flashPulse || 0, 0.26);
+    app.fx.shake = Math.max(app.fx.shake || 0, 9.0);
+    if (tlRig) {
+      app.spawnShockwave?.(tlRig.x, tlRig.y - 46, { maxR: 184, color: '#d8c4ff', heavy: true, duration: 0.56 });
+    }
+    app.showAreaTitle('九 霄 雷 息', '', 2.6, { seal: '霆' });
     app.syncHeroSkillsFromFacts?.();
     app.persistWorldMemory?.();
   }
@@ -844,6 +872,246 @@ export function installProgressionFlow(app) {
     }
   }
 
+  // ==================== Phase G (N4): 营火「试剑台（Boss Rematch）」独立快照重战 ====================
+  const BOSS_REMATCH_SPECS = Object.freeze([
+    { key: 'pei',            factKey: 'boss_defeated',            archetype: 'general',        name: '镇抚司悍将 · 裴骁',     shortName: '裴骁',   heroX: 13320, heroY: 9600,  bossX: 13520, bossY: 9600 },
+    { key: 'qinmo',          factKey: 'boss_qinmo_defeated',      isQinDemon: true,            name: '青绿竹海 · 琴魔素商',   shortName: '素商',   heroX: 21400, heroY: 13240, bossX: 21400, bossY: 13080 },
+    { key: 'shen',           factKey: 'boss_shen_defeated',       archetype: 'shen',           name: '断碑剑宗 · 沈孤鸿',     shortName: '沈孤鸿', heroX: 24020, heroY: 5460,  bossX: 24210, bossY: 5450 },
+    { key: 'yantuo',         factKey: 'boss_yantuo_defeated',     archetype: 'yantuo',         name: '镇关铁壁 · 严拓',       shortName: '严拓',   heroX: 23940, heroY: 9600,  bossX: 24140, bossY: 9600 },
+    { key: 'liuqinglan',     factKey: 'boss_liuqinglan_defeated', archetype: 'liuqinglan',     name: '碧渊瘴主 · 柳青岚',     shortName: '柳青岚', heroX: 43560, heroY: 29410, bossX: 43760, bossY: 29400 },
+    { key: 'chile_windlord', factKey: 'boss_chile_defeated',      archetype: 'chile_windlord', name: '敕勒长风主 · 呼延朔',   shortName: '呼延朔', heroX: 17640, heroY: 29185, bossX: 17840, bossY: 29185 },
+    { key: 'thunder_lord',   factKey: 'boss_thunder_defeated',    archetype: 'thunder_lord',   name: '九霄伏雷君 · 陆沧霆',   shortName: '陆沧霆', heroX: 45960, heroY: 11810, bossX: 46180, bossY: 11800 },
+    { key: 'xiewujiu',       factKey: 'boss_xiewujiu_defeated',   archetype: 'xiewujiu',       name: '玄墨大都督 · 谢无咎',   shortName: '谢无咎', heroX: 29420, heroY: 9600,  bossX: 29615, bossY: 9600 },
+  ]);
+
+  function getUnlockedRematchBosses() {
+    if (!app.worldFacts) return [];
+    return BOSS_REMATCH_SPECS.filter((sp) => app.worldFacts.has(sp.factKey));
+  }
+
+  function clearStageProjectilesForRematch() {
+    if (!app.stage) return;
+    if (app.stage.arrows) app.stage.arrows.length = 0;
+    if (app.stage.darts) app.stage.darts.length = 0;
+    if (app.stage.smokeClouds) app.stage.smokeClouds.length = 0;
+    if (app.stage.hooks) app.stage.hooks.length = 0;
+    if (app.stage.bombs) app.stage.bombs.length = 0;
+    if (app.stage.swordWaves) app.stage.swordWaves.length = 0;
+    if (app.stage.hazardStrikes) app.stage.hazardStrikes.length = 0;
+    if (app.stage.fireZones) app.stage.fireZones.length = 0;
+  }
+
+  function startBossRematch(bossKey, originRestId = null) {
+    const spec = BOSS_REMATCH_SPECS.find((sp) => sp.key === bossKey);
+    if (!spec || !app.hero) return { ok: false, error: `Unknown rematch boss: ${bossKey}` };
+    if (app.worldState.activeCave) app.exitCaveToContinent?.();
+    if (app.modalState) app.closeMemoryModal?.();
+    app.clearAllHeld?.();
+
+    const originCampId = originRestId || app.worldState.lastRestPointId || DEFAULT_CAMPFIRE_ID;
+    const snapshot = {
+      originRestId: originCampId,
+      heroX: app.hero.x,
+      heroY: app.hero.y,
+      heroFacing: app.hero.facing || 0,
+      heroHp: app.hero.hp,
+      heroGourds: app.hero.gourds,
+      timeId: app.stage ? app.stage.timeId : 'dusk',
+      bossKey: spec.key,
+      bossPrev: null,
+      bossRigRef: null,
+    };
+
+    clearStageProjectilesForRematch();
+    app.hero.x = spec.heroX;
+    app.hero.y = spec.heroY;
+    app.hero.vx = 0;
+    app.hero.vy = 0;
+    app.hero.facing = 0;
+    app.hero.faceSign = 1;
+    app.hero.hp = app.hero.maxHp;
+    app.hero.posture = 0;
+    app.hero.stamina = app.hero.maxStamina || 100;
+    app.hero.gourds = Math.max(app.hero.maxGourds || 3, app.hero.gourds || 0);
+    app.hero.animState = 'idle';
+    app.hero.iframes = 0;
+    app.heroHpLag = app.hero.maxHp;
+    if (app.continent && app.continent.heightCache) {
+      app.hero.terrainZ = app.continent.heightCache.sampleZ(spec.heroX, spec.heroY);
+    }
+    app.syncActiveStage?.();
+
+    if (spec.isQinDemon) {
+      app.bossRematch = { active: true, bossKey: spec.key, label: spec.name, shortName: spec.shortName, snapshot };
+      app.startQinDemonDuel?.({ rematch: true });
+      app.snapCameraToHero?.();
+      return { ok: true, bossKey: spec.key, label: spec.name };
+    }
+
+    const rig = (app.enemies || []).find((e) => e && e.archetype === spec.archetype);
+    if (!rig) {
+      app.hero.x = snapshot.heroX;
+      app.hero.y = snapshot.heroY;
+      app.syncActiveStage?.();
+      return { ok: false, error: `Boss rig not found: ${spec.archetype}` };
+    }
+
+    snapshot.bossRigRef = rig;
+    snapshot.bossPrev = {
+      x: rig.x,
+      y: rig.y,
+      hp: rig.hp,
+      posture: rig.posture,
+      animState: rig.animState,
+      standDown: Boolean(rig.standDown),
+      yielded: Boolean(rig.yielded),
+      hiddenMigrated: Boolean(rig.hiddenMigrated),
+      awake: Boolean(rig.awake),
+      alertState: rig.alertState,
+      phase2: Boolean(rig.phase2),
+      phase3: Boolean(rig.phase3),
+      bladeLen: rig.bladeLen,
+      shieldIntact: rig.shieldIntact,
+      shieldHp: rig.shieldHp,
+      miasmaShield: rig.miasmaShield,
+      miasmaShieldActive: rig.miasmaShieldActive,
+    };
+
+    rig.hiddenMigrated = false;
+    rig.standDown = false;
+    rig.yielded = false;
+    rig.awake = true;
+    rig.alertState = 'combat';
+    rig.animState = 'stalk';
+    rig.x = spec.bossX;
+    rig.y = spec.bossY;
+    rig.vx = 0;
+    rig.vy = 0;
+    rig.faceSign = -1;
+    rig.facing = Math.PI;
+    rig.hp = rig.maxHp;
+    rig.posture = 0;
+    rig.staggerTimer = 0;
+    rig.stunTimer = 0;
+    rig.phase2 = false;
+    rig.phase3 = false;
+    rig.phaseInvulnTimer = 0;
+    rig.mercyTriggered = false;
+    rig.mercyLockTimer = 0;
+    rig.combat.activeMove = null;
+    rig.activeArc = null;
+    rig.bladeLen = rig.profile?.bladeLen || rig.bladeLen;
+    if (rig.archetype === 'yantuo') {
+      rig.shieldIntact = true;
+      rig.shieldHp = 4;
+    }
+    if (rig.archetype === 'liuqinglan') {
+      rig.miasmaShield = rig.maxMiasmaShield || 100;
+      rig.miasmaShieldActive = true;
+      rig.miasmaShieldRegenCd = 0;
+    }
+    if (rig.m3Stats) {
+      for (const k of Object.keys(rig.m3Stats)) rig.m3Stats[k] = 0;
+    }
+
+    app.boss = rig;
+    app.bossHpLag = rig.hp;
+    app.bossRematch = { active: true, bossKey: spec.key, label: spec.name, shortName: spec.shortName, snapshot };
+    app.snapCameraToHero?.();
+    app.audio.play('blood_moon');
+    app.showAreaTitle(`试 剑 · ${spec.shortName}`, '独立试剑快照 · 战毕原位归还', 2.4, { seal: '剑' });
+    return { ok: true, bossKey: spec.key, label: spec.name, bossHp: rig.hp };
+  }
+
+  function finishBossRematch({ won = false, aborted = false } = {}) {
+    const rm = app.bossRematch;
+    if (!rm || !rm.active) return { ok: false, error: 'No active boss rematch' };
+    const snap = rm.snapshot;
+    app.bossRematch = null;
+    if (app.modalState) app.closeMemoryModal?.();
+    app.clearAllHeld?.();
+    clearStageProjectilesForRematch();
+
+    if (app.fx && app.fx.inkDomain) {
+      app.fx.inkDomain.active = false;
+      app.fx.inkDomain.expanding = false;
+      app.fx.inkDomain.dissolving = false;
+      app.fx.inkDomain.progress = 0;
+    }
+    app.continent?.unregisterWeatherZone?.('boss_shen_blizzard');
+    app.continent?.unregisterWeatherZone?.('boss_liuqinglan_rain');
+    app.continent?.unregisterWeatherZone?.('boss_chile_gale');
+    app.continent?.unregisterWeatherZone?.('boss_peixiao_sandstorm');
+
+    if (snap.bossKey === 'qinmo' && app.continent && app.continent.qinDemonBoss) {
+      app.continent.qinDemonBoss.reset({ defeated: Boolean(app.worldFacts && app.worldFacts.has('boss_qinmo_defeated')) });
+    } else if (snap.bossRigRef && snap.bossPrev) {
+      const rig = snap.bossRigRef;
+      const prev = snap.bossPrev;
+      rig.x = prev.x;
+      rig.y = prev.y;
+      rig.vx = 0;
+      rig.vy = 0;
+      rig.hp = prev.hp;
+      rig.posture = prev.posture;
+      rig.animState = prev.animState;
+      rig.standDown = prev.standDown;
+      rig.yielded = prev.yielded;
+      rig.hiddenMigrated = prev.hiddenMigrated;
+      rig.awake = prev.awake;
+      rig.alertState = prev.alertState;
+      rig.phase2 = prev.phase2;
+      rig.phase3 = prev.phase3;
+      rig.bladeLen = prev.bladeLen;
+      if (prev.shieldIntact !== undefined) rig.shieldIntact = prev.shieldIntact;
+      if (prev.shieldHp !== undefined) rig.shieldHp = prev.shieldHp;
+      if (prev.miasmaShield !== undefined) rig.miasmaShield = prev.miasmaShield;
+      if (prev.miasmaShieldActive !== undefined) rig.miasmaShieldActive = prev.miasmaShieldActive;
+      rig.combat.activeMove = null;
+      rig.activeArc = null;
+    }
+
+    if (app.stage && snap.timeId) app.stage.timeId = snap.timeId;
+    app.ui.duelResult = null;
+    app.syncBanner?.('');
+    if (app.hero) {
+      app.hero.x = snap.heroX;
+      app.hero.y = snap.heroY;
+      app.hero.vx = 0;
+      app.hero.vy = 0;
+      app.hero.facing = snap.heroFacing;
+      app.hero.hp = app.hero.maxHp;
+      app.hero.posture = 0;
+      app.hero.stamina = app.hero.maxStamina || 100;
+      app.hero.gourds = Math.max(snap.heroGourds || 0, app.hero.maxGourds || 3);
+      app.hero.animState = 'idle';
+      app.hero.deathT = 0;
+      app.hero.iframes = 0;
+      app.heroHpLag = app.hero.maxHp;
+      if (app.continent && app.continent.heightCache) {
+        app.hero.terrainZ = app.continent.heightCache.sampleZ(snap.heroX, snap.heroY);
+      }
+    }
+    app.lockedTarget = null;
+    app.syncActiveStage?.();
+    app.snapCameraToHero?.();
+    app.audio.play(won ? 'shrine_solve' : 'campfire_rest');
+    app.fx.healVignette = 0.45;
+    app.showAreaTitle(
+      won ? '试 剑 既 毕' : (aborted ? '归 返 营 火' : '试 剑 暂 歇'),
+      '',
+      2.2,
+      { seal: won ? '胜' : '归' },
+    );
+    return {
+      ok: true,
+      won: Boolean(won),
+      aborted: Boolean(aborted),
+      restoredX: Math.round(app.hero ? app.hero.x : 0),
+      restoredY: Math.round(app.hero ? app.hero.y : 0),
+    };
+  }
+
   app.selectAfterlightSurvivor = selectAfterlightSurvivor;
   app.computeVerifiedOffscreenEntry = computeVerifiedOffscreenEntry;
   app.activateAfterlight = activateAfterlight;
@@ -860,5 +1128,9 @@ export function installProgressionFlow(app) {
   app.onChiweiDefeated = onChiweiDefeated;
   app.onLiuqinglanDefeated = onLiuqinglanDefeated;
   app.onChileWindlordDefeated = onChileWindlordDefeated;
+  app.onThunderLordDefeated = onThunderLordDefeated;
   app.onBossDefeated = onBossDefeated;
+  app.getUnlockedRematchBosses = getUnlockedRematchBosses;
+  app.startBossRematch = startBossRematch;
+  app.finishBossRematch = finishBossRematch;
 }

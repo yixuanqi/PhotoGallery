@@ -17,6 +17,7 @@ import { installStoryDirector } from './narrative/storyDirector.js';
 import { installVfxSystem } from './render/vfxSystem.js';
 import { installProgressionFlow } from './runtime/progressionFlow.js';
 import { installHudAndModals } from './render/hudAndModals.js';
+import { createStartupIntro } from './render/startupIntro.js';
 import { createCompendiumController } from './render/compendiumOverlay.js';
 import { createMapFogState } from './world/mapFogSystem.js';
 import { installCombatResolver } from './runtime/combatResolver.js';
@@ -260,10 +261,24 @@ function boot() {
   installSessionController(app);
   installFrameLoop(app);
 
-  // 初始化丹霞孤台世界并展开标题封面，启动时只读取一次存档。
+  // 宋元水墨序幕，按 Enter、Space、Esc、E 或点击跳过。
+  app.startupIntro = createStartupIntro({
+    overlayEl: document.getElementById('startup-intro-overlay'),
+    canvasEl: document.getElementById('startup-intro-canvas'),
+    skipBtnEl: document.getElementById('startup-intro-skip'),
+    audio: app.audio,
+    onComplete: () => {
+      if (app.ui.onTitleScreen) app.openTitleScreen();
+    },
+  });
+
+  // 初始化 56,000 × 35,000 连续水墨大陆并展开 10s 开篇过场 + 初始化主菜单（v4 存档自动迁移归档 v3 旧卷）
   const bootMem = loadOrMigrateSaveV4();
   app.resetSlice(false, { silentTitle: true });
   app.openTitleScreen(bootMem);
+  if (!app.skipStartupIntro && app.startupIntro) {
+    app.startupIntro.start({ reset: true });
+  }
   if (bootMem.status === 'archived_v3' && bootMem.notice) {
     app.showSaveToast(bootMem.notice, 4.6);
   } else if (bootMem.status === 'unavailable') {
@@ -283,7 +298,7 @@ function boot() {
       app.continent.disposeResources();
     }
   }, {
-    shouldConfirmClose: () => Boolean(app.ui && !app.ui.onTitleScreen && !app.autotestMode),
+    shouldConfirmClose: () => Boolean(app.ui && !app.ui.onTitleScreen && !app.skipClosePrompt),
   });
   crashLogger.recordHeartbeat();
   if (crashLogger.getSummary().detectedPreviousHardCrash) {

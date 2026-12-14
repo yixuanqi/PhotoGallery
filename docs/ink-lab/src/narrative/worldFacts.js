@@ -144,6 +144,7 @@ export const WORLD_SEALS = [
   { fact: 'boss_yantuo_defeated',  label: '铁闸既破' },
   { fact: 'boss_liuqinglan_defeated', label: '瘴消碧渊' },
   { fact: 'boss_chile_defeated', label: '长风归寂' },
+  { fact: 'boss_thunder_defeated', label: '九霄雷息' },
   { fact: 'dropped_east_drawbridge', label: '吊桥归环' },
   { fact: 'read_liangzhou_gate_seal', label: '总坛门阙' },
   { fact: 'citadel_allies_rallied', label: '故人破阵' },

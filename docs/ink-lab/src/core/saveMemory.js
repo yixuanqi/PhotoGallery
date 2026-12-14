@@ -213,6 +213,26 @@ export const CAMPFIRE_DEFS = Object.freeze({
     spawnY: 7060,
     faceSign: 1,
   }),
+  camp_thunder_rift: Object.freeze({
+    id: 'camp_thunder_rift',
+    regionId: 'thunder_plateau',
+    label: '磁矿裂谷 · 谷西营火',
+    x: 43340,
+    y: 8420,
+    spawnX: 43305,
+    spawnY: 8445,
+    faceSign: 1,
+  }),
+  camp_thunder_sanctum: Object.freeze({
+    id: 'camp_thunder_sanctum',
+    regionId: 'thunder_plateau',
+    label: '天穹雷坛 · 坛西营火',
+    x: 45640,
+    y: 11660,
+    spawnX: 45605,
+    spawnY: 11685,
+    faceSign: 1,
+  }),
 });
 
 export const CAMPFIRE_IDS = Object.freeze(Object.keys(CAMPFIRE_DEFS));
@@ -321,6 +341,7 @@ function savedBossStates(raw, facts) {
   for (const [id, defeated] of [
     ['liuqinglan', 'boss_liuqinglan_defeated'],
     ['chile_windlord', 'boss_chile_defeated'],
+    ['thunder_lord', 'boss_thunder_defeated'],
   ]) {
     const state = raw?.[id];
     if (VALID_REGIONAL_STATES.has(state) && state !== BOSS_STATES.UNDEFEATED) {
