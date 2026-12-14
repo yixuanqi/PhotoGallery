@@ -265,10 +265,10 @@ export function installVfxSystem(app) {
       app.audio.play('reed_rustle', { pan: audioPanAt(ev.x) });
     } else if (ev.type === 'dash') {
       app.audio.play(ev.silent ? 'reed_rustle' : 'dash', { pan: audioPanAt(ev.x) });
-      if (!ev.silent && typeof spawnDustPuff === 'function') {
+      if (!ev.silent) {
         const backX = -Math.cos(ev.angle || 0);
         const backY = -Math.sin(ev.angle || 0);
-        spawnDustPuff(ev.x + backX * 8, ev.y + 2, backX, backY, 5);
+        spawnInkFlicks(ev.x + backX * 8, ev.y + 2, backX >= 0 ? 1 : -1, 5, '#b8a88e', 0.72, 26, Math.atan2(backY, backX));
       }
     } else if (ev.type === 'footstep') {
       let surf = 'sand';
@@ -291,7 +291,17 @@ export function installVfxSystem(app) {
         dist: 0,
       });
     } else if (ev.type === 'slash_light' || ev.type === 'enemy_whoosh_light') {
-      app.audio.play('slash_light');
+      const panVal = audioPanAt(ev.x);
+      if (ev.type === 'enemy_whoosh_light' && ev.moveId && (ev.moveId === 'lql_fan_flurry' || ev.moveId === 'lql_jade_sweep' || ev.moveId === 'lql_venom_dive' || ev.moveId === 'cw_gale_follow' || ev.moveId === 'cw_step_lunge')) {
+        app.audio.play(ev.moveId, { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_light' && (ev.archetype === 'steppe_wolf' || ev.archetype === 'mire_toad')) {
+        app.audio.play('beast_wolf_growl', { pan: panVal });
+      } else {
+        app.audio.play('slash_light', { pan: panVal });
+        if (ev.type === 'slash_light' && app.hero && app.hero.combat?.activeMove?.id === 'slash_2') {
+          app.audio.play('vocal_kiai_light', { pan: panVal });
+        }
+      }
       if (ev.type === 'slash_light') {
         spawnInkFlicks(ev.x, ev.y, ev.faceSign, 7, (app.hero && app.hero.frostBladeTimer > 0) ? '#b8f2ff' : INK.CINNABAR, 0.85, 35, ev.angle);
         const galeWaveOk = Boolean(
@@ -311,7 +321,17 @@ export function installVfxSystem(app) {
         }
       }
     } else if (ev.type === 'slash_heavy_whoosh' || ev.type === 'enemy_whoosh_heavy') {
-      app.audio.play('slash_heavy');
+      const panVal = audioPanAt(ev.x);
+      if (ev.type === 'enemy_whoosh_heavy' && ev.moveId && (ev.moveId === 'lql_miasma_vortex' || ev.moveId === 'lql_jade_sweep' || ev.moveId === 'lql_venom_dive' || ev.moveId === 'cw_gale_cleave' || ev.moveId === 'cw_wind_crescent' || ev.moveId === 'cw_whirl_tempest' || ev.moveId === 'cw_gale_charge')) {
+        app.audio.play(ev.moveId, { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && (ev.archetype === 'steppe_wolf' || ev.archetype === 'mire_toad')) {
+        app.audio.play('beast_wolf_growl', { pan: panVal });
+      } else {
+        app.audio.play('slash_heavy', { pan: panVal });
+        if (ev.type === 'slash_heavy_whoosh') {
+          app.audio.play('vocal_kiai_heavy', { pan: panVal });
+        }
+      }
       if (ev.type === 'slash_heavy_whoosh') {
         spawnInkFlicks(ev.x, ev.y - 16, ev.faceSign, 10, INK.GOLD, 0.95, 22, ev.angle);
         if (app.hero && app.hero.inscriptions && app.hero.inscriptions.frostGuard && app.hero.combat.activeMove && app.hero.combat.activeMove.id === 'slash_3') {
@@ -575,6 +595,12 @@ export function installVfxSystem(app) {
         }
       } else if (ev.archetype === 'yantuo') {
         showAreaTitle('镇 关 铁 壁 · 严 拓', '焦土重甲', 2.8);
+      } else if (ev.archetype === 'liuqinglan') {
+        app.audio.play('lql_miasma_vortex', { pan: audioPanAt(ev.x) });
+        showAreaTitle('碧 渊 瘴 主 · 柳 青 岚', '古榕天坑', 2.8, { seal: '岚' });
+      } else if (ev.archetype === 'chile_windlord') {
+        app.audio.play('steppe_war_horn', { pan: audioPanAt(ev.x) });
+        showAreaTitle('敕 勒 长 风 主 · 呼 延 朔', '古牧巨石阵', 2.8, { seal: '朔' });
       } else if (ev.archetype === 'xiewujiu') {
         app.audio.play('blood_moon');
         showAreaTitle('玄 墨 大 都 督 · 谢 无 咎', '血月总坛', 3.0);
@@ -633,6 +659,18 @@ export function installVfxSystem(app) {
           fadeRadius: 280,
           weatherId: 'rain',
           intensity: 0.62,
+          active: true,
+        });
+      } else if (ev.archetype === 'chile_windlord') {
+        showAreaTitle('长 风 破 阵', '二境 · 敕勒狂风', 2.5, { seal: '朔' });
+        app.continent?.registerWeatherZone?.({
+          id: 'boss_chile_gale',
+          x: 17800,
+          y: 29200,
+          radius: 820,
+          fadeRadius: 280,
+          weatherId: 'sandstorm',
+          intensity: 0.52,
           active: true,
         });
       } else if (ev.archetype === 'yantuo') {
@@ -834,9 +872,10 @@ export function installVfxSystem(app) {
         }
       }
     } else if (ev.type === 'lql_wind_blades') {
-      app.audio.play('shen_sword_wave', { pan: audioPanAt(ev.x) });
+      app.audio.play('lql_wind_blades', { pan: audioPanAt(ev.x) });
       const baseA = typeof ev.angle === 'number' ? ev.angle : 0;
-      for (const offA of [-0.24, 0, 0.24]) {
+      const spreadList = (ev.enemy && ev.enemy.phase2) ? [-0.26, 0, 0.26] : [-0.22, 0, 0.22];
+      for (const offA of spreadList) {
         spawnSwordWave(app.stage, {
           owner: ev.enemy,
           team: 'enemy',
@@ -844,15 +883,132 @@ export function installVfxSystem(app) {
           y: ev.y - 46,
           groundY: ev.y,
           angle: baseA + offA,
-          speed: 520,
+          speed: (ev.enemy && ev.enemy.phase2) ? 545 : 510,
           dmg: 14,
           postureDmg: 20,
           heavy: false,
           frost: false,
-          life: 0.92,
+          windStyle: 'lql_jade',
+          life: 1.02,
         });
       }
       spawnInkFlicks(ev.x, ev.y - 46, ev.faceSign || -1, 14, '#70e8a8', 1.15, 58, baseA);
+      // M3 天坑毒孢联动：柳青岚扇出翠叶风刃时，若近旁 240px 内有完好毒孢，风势震爆最近一颗化为毒瘴雾！
+      if (ev.enemy && ev.enemy.archetype === 'liuqinglan' && app.stage && Array.isArray(app.stage.props)) {
+        let bestPod = null;
+        let bestD = 240;
+        for (const pr of app.stage.props) {
+          if (!pr || pr.type !== 'spore_pod' || pr.intact === false) continue;
+          const d = Math.hypot(pr.x - ev.x, pr.y - ev.y);
+          if (d < bestD) { bestD = d; bestPod = pr; }
+        }
+        if (bestPod) {
+          bestPod.intact = false;
+          if (bestPod.regrows) bestPod.regrowTimer = 18.0;
+          spawnMiasmaCloud(app.stage, bestPod.x, bestPod.y, { r: 150, life: 6.0, onEffect: handleEffect });
+          if (ev.enemy.m3Stats) ev.enemy.m3Stats.sporeDetonations = (ev.enemy.m3Stats.sporeDetonations || 0) + 1;
+        }
+      }
+    } else if (ev.type === 'cw_wind_blades') {
+      app.audio.play('cw_wind_crescent', { pan: audioPanAt(ev.x) });
+      const baseA = typeof ev.angle === 'number' ? ev.angle : 0;
+      const spreads = (ev.enemy && ev.enemy.phase2) ? [-0.22, 0, 0.22] : [-0.14, 0.14];
+      for (const offA of spreads) {
+        spawnSwordWave(app.stage, {
+          owner: ev.enemy,
+          team: 'enemy',
+          x: ev.x,
+          y: ev.y - 50,
+          groundY: ev.y,
+          angle: baseA + offA,
+          speed: (ev.enemy && ev.enemy.phase2) ? 580 : 540,
+          dmg: 16,
+          postureDmg: 24,
+          heavy: Boolean(ev.enemy && ev.enemy.phase2),
+          frost: false,
+          windStyle: 'chile_gold',
+          life: 1.05,
+        });
+      }
+      spawnShockwave(ev.x, ev.y - 46, { maxR: 92, color: '#f0c468', inkColor: '#281e12', heavy: false, duration: 0.30 });
+      spawnInkFlicks(ev.x, ev.y - 50, ev.faceSign || -1, 16, '#e8be66', 1.22, 64, baseA);
+    } else if (ev.type === 'cw_megalith_crash') {
+      app.audio.play('cw_megalith_crash', { pan: audioPanAt(ev.x) });
+      app.audio.play('posture_break', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.125);
+      fx.shake = Math.max(fx.shake, 18);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.075);
+      fx.impactFrame = Math.max(fx.impactFrame, 0.04);
+      fx.flashPulse = Math.max(fx.flashPulse, 0.26);
+      spawnShockwave(ev.x, ev.y, { maxR: 186, color: '#e8c474', inkColor: INK.CHAR, heavy: true, squashY: 0.48, duration: 0.48 });
+      spawnShockwave(ev.x, ev.y - 24, { maxR: 118, color: '#d8cbb2', inkColor: '#2a241c', heavy: true, squashY: 0.56, duration: 0.36 });
+      spawnSlamDebris(ev.x, ev.y, ev.faceSign || 1, true);
+      spawnInkFlicks(ev.x, ev.y - 36, ev.faceSign || 1, 26, '#d8b468', 1.38, 86);
+    } else if (ev.type === 'cw_wolf_horn_start') {
+      app.audio.play('cw_wolf_horn', { pan: audioPanAt(ev.x) });
+      fx.shake = Math.max(fx.shake, 6.5);
+      spawnShockwave(ev.x, ev.y - 78, { maxR: 150, color: '#f4ce72', inkColor: '#2a2014', heavy: false, squashY: 0.55, duration: 0.52 });
+      spawnInkFlicks(ev.x, ev.y - 82, ev.faceSign || -1, 12, '#f0c864', 1.05, 48);
+    } else if (ev.type === 'cw_wolf_horn_summon') {
+      app.spawnChileHornWolves?.(ev.enemy);
+    } else if (ev.type === 'cw_horn_interrupted') {
+      app.audio.play('posture_break', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.115);
+      fx.shake = Math.max(fx.shake, 15);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.068);
+      fx.impactFrame = Math.max(fx.impactFrame, 0.036);
+      spawnShockwave(ev.x, ev.y, { maxR: 158, color: '#ffd978', inkColor: '#9c2c1c', heavy: true, duration: 0.42 });
+      spawnInkFlicks(ev.x, ev.y, ev.faceSign || 1, 22, '#f4c45c', 1.32, 74);
+    } else if (ev.type === 'cw_wind_reflected_hit') {
+      app.audio.play('parry_perfect', { pan: audioPanAt(ev.x) });
+      app.audio.play('cw_wind_crescent', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.105);
+      fx.shake = Math.max(fx.shake, 13);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.055);
+      spawnClash(ev.x, ev.y, { duration: 0.36, perfect: true });
+      spawnShockwave(ev.x, ev.y, { maxR: 138, color: '#ffe48a', inkColor: INK.CHAR, heavy: true, duration: 0.38 });
+      spawnInkFlicks(ev.x, ev.y, 1, 20, '#f2c866', 1.26, 68);
+    } else if (ev.type === 'lql_shield_shatter') {
+      app.audio.play('lql_shield_shatter', { pan: audioPanAt(ev.x) });
+      app.audio.play('posture_break', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.125);
+      fx.shake = Math.max(fx.shake, 16);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.072);
+      fx.impactFrame = Math.max(fx.impactFrame, 0.04);
+      fx.flashPulse = Math.max(fx.flashPulse, 0.24);
+      spawnClash(ev.x, ev.y, { duration: 0.40, perfect: true });
+      spawnShockwave(ev.x, ev.y, { maxR: 168, color: '#9effd4', inkColor: '#16382b', heavy: true, duration: 0.44 });
+      spawnShockwave(ev.x, ev.y + 10, { maxR: 112, color: '#52e0a4', inkColor: INK.CHAR, heavy: true, squashY: 0.52, duration: 0.34 });
+      spawnInkFlicks(ev.x, ev.y, 1, 26, '#84f6c4', 1.38, 82);
+    } else if (ev.type === 'thunder_chain_arc') {
+      app.audio.play('thunder_chain_arc', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.065);
+      fx.shake = Math.max(fx.shake, 11);
+      spawnShockwave(ev.x, ev.y, { maxR: 136, color: '#d4c4ff', inkColor: '#241b36', heavy: true, duration: 0.38 });
+      spawnInkFlicks(ev.x, ev.y, 1, 18, '#c8b0ff', 1.22, 68);
+    } else if (ev.type === 'thunder_bell_ring') {
+      app.audio.play('thunder_bell_ring', { pan: audioPanAt(ev.x) });
+      fx.shake = Math.max(fx.shake, 5.5);
+      spawnShockwave(ev.x, ev.y, { maxR: 158, color: '#a8d8c2', inkColor: '#263832', heavy: false, squashY: 0.46, duration: 0.48 });
+      spawnInkFlicks(ev.x, ev.y, 1, 12, '#d8c27a', 1.05, 46);
+    } else if (ev.type === 'thunder_strike') {
+      app.audio.play('thunder_strike', { pan: audioPanAt(ev.x) });
+      fx.shake = Math.max(fx.shake, 13);
+      spawnShockwave(ev.x, ev.y, { maxR: 148, color: '#d8ccff', inkColor: INK.CHAR, heavy: true, squashY: 0.48, duration: 0.40 });
+      spawnInkFlicks(ev.x, ev.y - 24, 1, 18, '#c8b6ff', 1.24, 84);
+    } else if (ev.type === 'thunder_robe_mitigate') {
+      app.audio.play('thunder_bell_ring', { pan: audioPanAt(ev.x) });
+      spawnShockwave(ev.x, ev.y, { maxR: 84, color: '#c4b0ff', inkColor: '#241c38', heavy: false, duration: 0.32 });
+      spawnInkFlicks(ev.x, ev.y, 1, 10, '#d8c8ff', 0.95, 42);
+    } else if (ev.type === 'thunder_parry_enchant') {
+      app.audio.play('parry_perfect', { pan: audioPanAt(ev.x) });
+      app.audio.play('thunder_chain_arc', { pan: audioPanAt(ev.x) });
+      fx.hitstop = Math.max(fx.hitstop, 0.115);
+      fx.shake = Math.max(fx.shake, 14);
+      fx.camZoomPulse = Math.max(fx.camZoomPulse, 0.068);
+      spawnClash(ev.x, ev.y, { duration: 0.40, perfect: true });
+      spawnShockwave(ev.x, ev.y, { maxR: 148, color: '#e2d4ff', inkColor: '#2a1d44', heavy: true, duration: 0.42 });
+      spawnInkFlicks(ev.x, ev.y, ev.faceSign || 1, 22, '#cbb4ff', 1.32, 72);
     } else if (ev.type === 'war_drum_break') {
       app.audio.play('pillar_collapse', { pan: audioPanAt(ev.x) });
       app.audio.play('posture_break', { pan: audioPanAt(ev.x) });
@@ -1014,7 +1170,8 @@ export function installVfxSystem(app) {
       const isReedCross = ev.style === 'reed_trap';
       const isFrostCrack = ev.style === 'frost_sword';
       const isEmberFissure = ev.style === 'ember';
-      app.audio.play(isEmberFissure ? 'fire_ignite' : isFrostCrack ? 'ice_shatter' : isReedCross ? 'slash_heavy' : 'ground_slam');
+      const isVine = ev.style === 'vine';
+      app.audio.play(isEmberFissure ? 'fire_ignite' : isFrostCrack ? 'ice_shatter' : isVine ? 'lql_vine_eruption' : isReedCross ? 'slash_heavy' : 'ground_slam');
       fx.shake = Math.max(fx.shake, 11);
       const waveColor = isFrostCrack ? '#c8ecff' : isEmberFissure ? '#ff8e36' : INK.CINNABAR;
       if (isEmberFissure) {
@@ -1106,7 +1263,10 @@ export function installVfxSystem(app) {
         }
       }
     } else if (ev.type === 'enemy_unblockable_warn') {
-      app.audio.play('unblockable_warn');
+      if (ev.archetype === 'steppe_wolf' || ev.archetype === 'mire_toad') {
+        app.audio.play('beast_wolf_growl', { pan: audioPanAt(ev.x) });
+      }
+      app.audio.play('unblockable_warn', { pan: audioPanAt(ev.x) });
     } else if (ev.type === 'yantuo_fire_sacrifice') {
       // 小兵在火海中焚灭化作赤金火魂飞入严拓体内回血！
       app.audio.play('fire_ignite', { pan: audioPanAt(ev.x) });
@@ -1272,7 +1432,9 @@ export function installVfxSystem(app) {
         && app.continent.inkSanctuaries.triggerPebbleWaterSplash(ev.x, ev.y);
       const hitRfWater = !hitOasisWater && app.continent && app.continent.rainforestBiome
         && app.continent.rainforestBiome.triggerPebbleWaterSplash(ev.x, ev.y);
-      app.audio.play((hitOasisWater || hitRfWater) ? 'oasis_spring' : 'pebble_land', { pan: audioPanAt(ev.x) });
+      const hitGrWater = !hitOasisWater && !hitRfWater && app.continent && app.continent.grasslandBiome
+        && app.continent.grasslandBiome.triggerPebbleWaterSplash(ev.x, ev.y);
+      app.audio.play((hitOasisWater || hitRfWater || hitGrWater) ? 'oasis_spring' : 'pebble_land', { pan: audioPanAt(ev.x) });
     } else if (ev.type === 'dart_throw') {
       app.audio.play('slash_light', { pan: audioPanAt(ev.x) });
     } else if (ev.type === 'dart_hit') {
@@ -1349,6 +1511,7 @@ export function installVfxSystem(app) {
         else if (yBoss.archetype === 'shen') app.onShenDefeated({ spared: true, bossRig: yBoss });
         else if (yBoss.archetype === 'yantuo') app.onYantuoDefeated({ spared: true, bossRig: yBoss });
         else if (yBoss.archetype === 'liuqinglan') app.onLiuqinglanDefeated({ spared: true, bossRig: yBoss });
+        else if (yBoss.archetype === 'chile_windlord') app.onChileWindlordDefeated({ spared: true, bossRig: yBoss });
       }
     } else if (ev.type === 'execution_hit' || ev.type === 'enemy_defeated') {
       if (ev.type === 'execution_hit') {
@@ -1410,6 +1573,8 @@ export function installVfxSystem(app) {
             app.onYantuoDefeated({ spared: false, bossRig: deadEn });
         } else if (deadEn && deadEn.archetype === 'liuqinglan') {
           app.onLiuqinglanDefeated({ spared: false, bossRig: deadEn });
+        } else if (deadEn && deadEn.archetype === 'chile_windlord') {
+          app.onChileWindlordDefeated({ spared: false, bossRig: deadEn });
           } else if (deadEn.archetype === 'xiewujiu') {
             app.onXiewujiuDefeated();
           } else {

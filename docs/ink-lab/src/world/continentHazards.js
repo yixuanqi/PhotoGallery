@@ -189,6 +189,7 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
     const rawWater = !onBridge && ((rv > 0.35 && z < 0.25) || ecoWater);
     const basin = resolveBasinAtPoint(x, y);
     const isSnow = basin.id === 'north_snow' || basin.id === 'ne_transition';
+    const isGrassland = basin.id === 'grassland' || basin.id === 'marsh_pass';
     const rainInt = weatherState ? (weatherState.rainIntensity || 0) : 0;
     const sandInt = weatherState ? (weatherState.sandIntensity || 0) : 0;
     const snowInt = weatherState ? (weatherState.snowIntensity || 0) : 0;
@@ -204,9 +205,13 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
     const inDarkZone = darkAmt >= 0.22;
     const inOilTrench = Boolean(sampleUnlitOilTrenchAt(x, y));
 
-    // 动态天象强风（雪岭六息朔风 OR 风沙/暴雪/雷暴狂风）：贴靠掩体同样触发避风！
+    // 动态天象强风（雪岭六息朔风 / 苍茫草原西风带 / 风沙暴雪雷暴狂风）：贴靠掩体同样触发避风！
+    const inRelayWindBelt = isGrassland && x >= 15920 && x <= 17450 && y >= 24260 && y <= 25200;
+    const steppeWind = isGrassland
+      ? Math.max(galeState.steppeStrength || 0.34, inRelayWindBelt ? 0.78 : 0.28)
+      : 0;
     const weatherGale = Math.max(sandInt * 0.68, snowInt * 0.62, stormInt * 0.48);
-    const rawGale = Math.max(isSnow && galeState.active ? galeState.strength : 0, weatherGale);
+    const rawGale = Math.max(isSnow && galeState.active ? galeState.strength : 0, steppeWind, weatherGale);
     const effGale = (!inCoverShadow && rawGale > 0.12) ? rawGale : 0;
     const sheltered = Boolean(rawGale > 0.22 && inCoverShadow);
     const nearWarmth = Boolean((isSnow || snowInt > 0.35 || rainInt > 0.35) && isNearWarmHeatSource(x, y, litCampfires));
@@ -250,8 +255,8 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
       decel,
       galeStrength: effGale,
       galePhase: isSnow ? galeState.phase : (rawGale > 0.55 ? 'surge' : 'calm'),
-      galeDirX: weatherState ? weatherState.windDirX : galeState.dirX,
-      galeDirY: weatherState ? weatherState.windDirY : 0,
+      galeDirX: isGrassland ? 0.99 : (weatherState ? weatherState.windDirX : galeState.dirX),
+      galeDirY: isGrassland ? 0.12 : (weatherState ? weatherState.windDirY : 0),
     };
   }
 
@@ -261,6 +266,11 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
     const basin = resolveBasinAtPoint(hero.x, hero.y);
     activeBiomeId = basin.id;
     const inSnowZone = basin.id === 'north_snow' || basin.id === 'ne_transition';
+    const inGrasslandZone = basin.id === 'grassland' || basin.id === 'marsh_pass';
+    galeState.steppePhaseT = ((galeState.steppePhaseT || 0) + dt) % 14.0;
+    galeState.steppeStrength = inGrasslandZone
+      ? (0.34 + 0.52 * (0.5 + 0.5 * Math.sin((galeState.steppePhaseT / 14.0) * Math.PI * 2)))
+      : 0;
 
     // 1. 北域雪岭六息周期朔风（支持 Shen P2 强唤满级朔风）
     galeState.active = inSnowZone;

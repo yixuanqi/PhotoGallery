@@ -9,6 +9,8 @@ import { EAST_ROAD_REGION_SPEC } from './eastRoad.js';
 import { CITADEL_REGION_SPEC } from './citadel.js';
 import { TRANSITIONS_REGION_SPEC } from './transitions.js';
 import { RAINFOREST_REGION_SPEC } from './rainforest.js';
+import { GRASSLAND_REGION_SPEC } from './grassland.js';
+import { THUNDER_PLATEAU_REGION_SPEC } from './thunderPlateau.js';
 
 export const ALL_REGION_SPECS = Object.freeze([
   PLATEAU_REGION_SPEC,
@@ -19,6 +21,8 @@ export const ALL_REGION_SPECS = Object.freeze([
   CITADEL_REGION_SPEC,
   TRANSITIONS_REGION_SPEC,
   RAINFOREST_REGION_SPEC,
+  GRASSLAND_REGION_SPEC,
+  THUNDER_PLATEAU_REGION_SPEC,
 ]);
 
 export const REGION_SPEC_BY_ID = Object.freeze({
@@ -30,6 +34,8 @@ export const REGION_SPEC_BY_ID = Object.freeze({
   citadel: CITADEL_REGION_SPEC,
   transitions: TRANSITIONS_REGION_SPEC,
   rainforest: RAINFOREST_REGION_SPEC,
+  grassland: GRASSLAND_REGION_SPEC,
+  thunder_plateau: THUNDER_PLATEAU_REGION_SPEC,
 });
 
 export function computeGlobalRegionSummary() {

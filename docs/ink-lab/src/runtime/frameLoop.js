@@ -26,6 +26,7 @@ import {
   alertEnemyToCombat,
   applyHitToEnemy,
   createFlameMinionRig,
+  createSteppeWolfRig,
   drawEnemyGroundTelegraphs,
   drawGeneralInk,
   onEnemyAttackParried,
@@ -107,6 +108,7 @@ import {
   isCaveLineOfSightBlocked,
 } from '../world/worldCaves.js';
 import { REST_POINTS } from '../core/worldMemory.js';
+import { hasActiveCombat, inEnemyUpdateRange } from './combatProximity.js';
 
 export function installFrameLoop(app) {
   // HUD 节点
@@ -622,7 +624,7 @@ export function installFrameLoop(app) {
       && musicBoss && musicBoss.awake && musicBoss.animState !== 'dead' && !musicBoss.yielded && !musicBoss.standDown
       && app.ui.duelResult !== 'lose' && app.hero && app.hero.hp > 0,
     );
-    const inAnyCombat = Boolean(!app.worldState.activeCave && app.enemies && app.enemies.some((e) => !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat'));
+    const inAnyCombat = !app.worldState.activeCave && hasActiveCombat(app);
     const curRegId = app.worldState && app.worldState.currentRegion;
     const exploreBiome = app.worldState.activeCave
       ? (app.worldState.activeCave.def.space || 'cave')
@@ -631,9 +633,13 @@ export function installFrameLoop(app) {
             ? 'frost_cliff'
             : curRegId === 'citadel'
               ? 'citadel'
-              : (curRegId === 'south_river' || curRegId === 'sw_transition')
-                ? 'south_riverbed'
-                : 'post_main')
+              : (curRegId === 'rainforest' || curRegId === 'marsh_pass')
+                ? 'rainforest'
+                : curRegId === 'grassland'
+                  ? 'grassland'
+                  : (curRegId === 'south_river' || curRegId === 'sw_transition')
+                    ? 'south_riverbed'
+                    : 'post_main')
         : (app.stage && (app.stage.activeBiome || (app.stage.regionDef && app.stage.regionDef.terrain))) || 'post_main';
     app.audio.updateBossMusic(rawDt, {
       active: activeBossMusic,
@@ -646,7 +652,11 @@ export function installFrameLoop(app) {
             ? 'shen'
             : musicBoss && musicBoss.archetype === 'yantuo'
               ? 'yantuo'
-              : (musicBoss && musicBoss.archetype === 'general' ? 'pei_xiao' : 'drum'),
+              : musicBoss && musicBoss.archetype === 'liuqinglan'
+                ? 'liuqinglan'
+                : musicBoss && musicBoss.archetype === 'chile_windlord'
+                  ? 'chile_windlord'
+                  : (musicBoss && musicBoss.archetype === 'general' ? 'pei_xiao' : 'drum'),
       paused: Boolean(app.ui.paused || app.ui.onTitleScreen || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden),
     });
     app.audio.updateExplorationMusic(rawDt, {
@@ -863,7 +873,7 @@ export function installFrameLoop(app) {
           startCombatAction(app.hero, 'execute_finisher', { onEffect: app.handleEffect });
         } else if (app.pendingInteract && app.ui.duelResult !== 'lose') {
           const nearCave = getNearestCaveInteractable(caveRt, app.hero, app.worldFacts);
-          const inCaveCombat = caveEnemies.some((en) => en.animState !== 'dead' && en.alertState === 'combat');
+          const inCaveCombat = hasActiveCombat(app);
           if (nearCave) {
             if (nearCave.kind === 'portal') {
               app.requestExitCave(nearCave.ref);
@@ -1218,7 +1228,7 @@ export function installFrameLoop(app) {
             en.awake = true;
             applyHitToEnemy(en, app.hero, hMove, {
               onEffect: app.handleEffect,
-              mercyEligible: en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'yantuo' || en.archetype === 'liuqinglan',
+              mercyEligible: en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'yantuo' || (en.archetype === 'liuqinglan' || en.archetype === 'chile_windlord'),
             });
             if (en.animState === 'dead' && en.caveGuardianFactKey) {
               app.worldFacts.set(en.caveGuardianFactKey, true);
@@ -1406,6 +1416,7 @@ export function installFrameLoop(app) {
         else if (mercyTarget.archetype === 'shen') app.onShenDefeated({ spared: true, bossRig: mercyTarget });
         else if (mercyTarget.archetype === 'chiwei') app.onChiweiDefeated({ spared: true, bossRig: mercyTarget });
         else if (mercyTarget.archetype === 'liuqinglan') app.onLiuqinglanDefeated({ spared: true, bossRig: mercyTarget });
+        else if (mercyTarget.archetype === 'chile_windlord') app.onChileWindlordDefeated({ spared: true, bossRig: mercyTarget });
         else app.onBossDefeated({ spared: true });
       } else if (mercyTarget && !app.hero.combat.activeMove && app.pendingAttackPressed && app.ui.duelResult !== 'lose') {
         app.pendingAttackPressed = false;
@@ -1518,7 +1529,7 @@ export function installFrameLoop(app) {
         app.spawnCutFlash(qB.x, qB.y - 38, app.hero.faceSign, { heavy: true, execution: true, color: '#78e4cc' });
         app.applyQinDemonHit(82, 0, { aegisDmg: 0, isExecution: true });
       } else if (app.pendingInteract && app.ui.duelResult !== 'lose' && !app.hero.rappelRide && !app.hero.plungeLeap) {
-        const inCombatNow = app.enemies.some((e) => e.animState !== 'dead' && e.alertState === 'combat');
+        const inCombatNow = hasActiveCombat(app);
         const rappelAct = continent ? findNearestRappelAction(app.hero, continent.rappelPosts, factsProxy) : null;
         const bladeScarSpot = continent ? continent.getNearestBladeScar(app.hero) : getNearestBladeScar(app.stage, app.hero);
         const travelerSpot = continent ? continent.getNearestTraveler(app.hero) : getNearestTravelerNpc(app.stage, app.hero, app.worldFacts);
@@ -1599,7 +1610,7 @@ export function installFrameLoop(app) {
           }
           app.audio.play('parry_perfect');
           app.fx.flashPulse = Math.max(app.fx.flashPulse, 0.24);
-          const swCol = attireShrineSpot.theme === 'frost' ? '#9ce8ff' : '#5bd2ba';
+          const swCol = attireShrineSpot.theme === 'frost' ? '#9ce8ff' : (attireShrineSpot.theme === 'wind' ? '#f0ca72' : '#5bd2ba');
           app.spawnShockwave(attireShrineSpot.x, attireShrineSpot.y - 28, { maxR: 112, color: swCol, heavy: true, duration: 0.42 });
           app.spawnHealWisps(app.hero.x, app.hero.y - 36, 16);
           // 仅落极简 4 字朱印，绝不弹任何攻略或说教式文字提示！
@@ -1889,11 +1900,34 @@ export function installFrameLoop(app) {
             if (shatteredShield) {
               app.showSaveToast('天雷引铁！玄铁重盾/石碑应声崩裂', 2.6);
             }
-            // 3) 落雷引燃邻近油坛/油池
+            // 3) 落雷引燃邻近油坛/油池 & 辟雷玄羽衣化学响应
             for (const pr of app.stage.props || []) {
               if (pr.type === 'oil_jar' && pr.intact && Math.hypot(pr.x - st.x, pr.y - st.y) <= 105) {
                 pr.intact = false;
                 igniteFireAt(app.stage, pr.x, pr.y, 96, app.enemies, { onEffect: app.handleEffect, onHazardHit: app.applyHazardHit });
+              }
+            }
+            if (continent.thunderBiome && app.stage && Array.isArray(app.stage.props)) {
+              continent.thunderBiome.triggerConductorNear(app.stage.props, app.enemies, st.x, st.y, 118, { onEffect: app.handleEffect, fromLightning: true });
+            }
+            if (app.hero && app.hero.hp > 0 && Math.hypot(app.hero.x - st.x, (app.hero.y - st.y) * 1.25) <= 84) {
+              const attire = app.hero.attireSpec || null;
+              const hasRobe = Boolean(attire && (attire.id === 'attire_thunder_robe' || attire.parryLightningEnchant));
+              const dmgMult = (attire && typeof attire.lightningDmgMult === 'number') ? attire.lightningDmgMult : 1.0;
+              if (hasRobe && app.hero.combat && app.hero.combat.parryWindow > 0) {
+                app.hero.combat.parryWindow = 0;
+                app.hero.combat.riposteWindow = 1.10;
+                app.hero.iframes = Math.max(app.hero.iframes || 0, 0.42);
+                app.hero.thunderBladeTimer = Math.max(app.hero.thunderBladeTimer || 0, 8.0);
+                app.handleEffect?.({ type: 'thunder_parry_enchant', x: app.hero.x, y: app.hero.y - 46, faceSign: app.hero.faceSign || 1 });
+              } else if ((app.hero.iframes || 0) <= 0) {
+                const lDmg = Math.max(4, Math.round(25 * dmgMult));
+                app.hero.hp = Math.max(1, app.hero.hp - lDmg);
+                app.hero.hitFlash = 0.22;
+                app.hero.iframes = 0.36;
+                if (hasRobe && dmgMult < 0.99) {
+                  app.handleEffect?.({ type: 'thunder_robe_mitigate', x: app.hero.x, y: app.hero.y - 38 });
+                }
               }
             }
           },
@@ -1927,7 +1961,7 @@ export function installFrameLoop(app) {
           const wantsWake = Math.hypot(moveXIn, moveYIn) > 0.15
             || app.pendingDash || app.pendingAttackPressed || app.pendingGuardPressed
             || app.held.shift || app.modalState || app.worldState.mapOpen
-            || app.enemies.some((e) => e && !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat' && Math.hypot(e.x - app.hero.x, e.y - app.hero.y) < 420);
+            || hasActiveCombat(app, 420);
           if (wantsWake) {
             stopScenicRest();
           } else {
@@ -2155,7 +2189,7 @@ export function installFrameLoop(app) {
             return it ? [...app.enemies, it] : app.enemies;
           })(),
           lockedTarget: app.lockedTarget,
-          inCombatNow: app.enemies.some((e) => e && !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat' && Math.hypot(e.x - app.hero.x, e.y - app.hero.y) < 540),
+          inCombatNow: hasActiveCombat(app, 540),
           onEffect: app.handleEffect,
         });
         // 零空气墙 12px 子步连续高度场移动：四面真悬崖自然拦截，东崖吊桥/盘山斜坡流畅通行！
@@ -2214,7 +2248,7 @@ export function installFrameLoop(app) {
       if (continent && continent.entityStreamer) {
         continent.entityStreamer.update(app.hero.x, app.hero.y);
       }
-      const nearbyEnemies = app.enemies.filter((e) => !e.hiddenMigrated && (Math.hypot(e.x - app.hero.x, e.y - app.hero.y) <= 1350 || Boolean(e.afterlightState)));
+      const nearbyEnemies = app.enemies.filter((e) => !e.hiddenMigrated && (inEnemyUpdateRange(app.hero, e) || Boolean(e.afterlightState)));
       const combatMelees = nearbyEnemies
         .filter((e) => e.animState !== 'dead' && e.alertState === 'combat' && !e.isBoss && e.archetype !== 'archer' && e.archetype !== 'bomber')
         .sort((a, b) => Math.hypot(a.x - app.hero.x, a.y - app.hero.y) - Math.hypot(b.x - app.hero.x, b.y - app.hero.y));
@@ -2529,6 +2563,52 @@ export function installFrameLoop(app) {
         }
       }
 
+
+      // M3 敕勒长风主「吹角聚狼」蓄力召狼函数（仅在 cw_wolf_horn_call 未被打断完成吹角时触发，硬上限 <= 2 不堆怪！）
+      if (!app.spawnChileHornWolves) {
+        app.spawnChileHornWolves = (cwBoss) => {
+          if (!cwBoss || cwBoss.animState === 'dead' || cwBoss.standDown || cwBoss.yielded) return 0;
+          cwBoss._wolfSummoned = true;
+          app.audio.play('cw_wolf_horn', { pan: app.audioPanAt(cwBoss.x) });
+          const aliveWolves = app.enemies.filter((e) => e && e.isChileWolf && e.animState !== 'dead').length;
+          const needW = Math.max(0, 2 - aliveWolves);
+          const bds = app.curBounds();
+          const wolfOffsets = [[-145, -95], [-115, 110]];
+          for (let k = 0; k < needW; k++) {
+            const [ox, oy] = wolfOffsets[k];
+            const sx = clamp(cwBoss.x + ox, bds.x1 + 40, bds.x2 - 40);
+            const sy = clamp(cwBoss.y + oy, bds.y1 + 40, bds.y2 - 40);
+            const wf = createSteppeWolfRig(sx, sy, { name: '风啸苍原狼', startCombat: true });
+            wf.id = `chile_wind_wolf_${k}`;
+            wf.regionId = 'grassland';
+            wf.faction = 'grassland';
+            wf.isChileWolf = true;
+            const zW = heightCache ? heightCache.sampleZ(sx, sy) : (cwBoss.terrainZ || 0.06);
+            initActorHeight(wf, zW, 0, CONTINUOUS_CLIFF_H);
+            wf.elevVisual = wf.z;
+            wf.ai.mode = app.ui.aiMode;
+            app.enemies.push(wf);
+          }
+          if (needW > 0) {
+            if (cwBoss.m3Stats) cwBoss.m3Stats.hornSummons = (cwBoss.m3Stats.hornSummons || 0) + 1;
+            app.audio?.play?.('boss_phase2', { pan: app.audioPanAt(cwBoss.x) });
+            app.fx.shake = Math.max(app.fx.shake, 8);
+            setEnemyMurmur(cwBoss, '“啸风起——双狼随我合围！”', 3.0, { allowInCombat: true });
+          }
+          return needW;
+        };
+      }
+      {
+        const cwBoss = (app.enemies || []).find((e) => e && e.archetype === 'chile_windlord');
+        if (cwBoss) {
+          if (cwBoss.animState === 'dead' || cwBoss.animState === 'mercy_kneel' || cwBoss.standDown || cwBoss.yielded || app.hero.hp <= 0) {
+            for (let wi = app.enemies.length - 1; wi >= 0; wi--) {
+              if (app.enemies[wi] && app.enemies[wi].isChileWolf) app.enemies.splice(wi, 1);
+            }
+          }
+        }
+      }
+
       // 东南百丈落日巨瀑物理激流机制（零文字提示！未着蛟龙鳞甲靠近瀑口/瀑底即受激流推回岸边并水花四溅）
       if (!app.worldState.activeCave && !app.hero.waterfallRide && !app.hero.rappelRide && continent && typeof continent.getNearestWaterfallAction === 'function') {
         const curAttireWf = app.hero.attireSpec || getHeroAttireSpec(app.hero.attireId);
@@ -2779,6 +2859,22 @@ export function installFrameLoop(app) {
             onWaterSplash: (wx) => app.audio.play('footstep', { surface: 'water', run: true, pan: app.audioPanAt(wx) }),
           });
         }
+        if (continent.grasslandBiome) {
+          continent.grasslandBiome.update(dt, {
+            hero: app.hero,
+            enemies: app.enemies,
+            props: app.stage ? app.stage.props : null,
+            onWaterSplash: (wx) => app.audio.play('footstep', { surface: 'water', run: true, pan: app.audioPanAt(wx) }),
+          });
+        }
+        if (continent.thunderBiome) {
+          continent.thunderBiome.update(dt, {
+            hero: app.hero,
+            enemies: app.enemies,
+            props: app.stage ? app.stage.props : null,
+            onEffect: app.handleEffect,
+          });
+        }
       if (continent.inkSanctuaries) {
           continent.inkSanctuaries.update(dt, {
             hero: app.hero,
@@ -2795,7 +2891,7 @@ export function installFrameLoop(app) {
           });
         }
         if (continent.wayfinder) {
-          const inCbt = app.enemies.some((e) => e && !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat' && Math.hypot(e.x - app.hero.x, e.y - app.hero.y) < 580);
+          const inCbt = hasActiveCombat(app, 580);
           continent.wayfinder.update(dt, {
             hero: app.hero,
             inCombat: inCbt,
@@ -3172,6 +3268,24 @@ export function installFrameLoop(app) {
             renderMode: activeRenderMode,
           });
         }
+        if (app.continent.grasslandBiome) {
+          app.continent.grasslandBiome.collectDepthDrawables(drawQueue, {
+            hero: app.hero,
+            viewRect,
+            time: now * 0.001,
+            windGust: app.stage ? (app.stage.windGust || 1.0) : 1.0,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.thunderBiome) {
+          app.continent.thunderBiome.collectDepthDrawables(drawQueue, {
+            hero: app.hero,
+            viewRect,
+            time: now * 0.001,
+            renderMode: activeRenderMode,
+          });
+        }
         if (app.continent.inkSanctuaries) {
           app.continent.inkSanctuaries.collectDepthDrawables(drawQueue, {
             hero: app.hero,
@@ -3258,6 +3372,9 @@ export function installFrameLoop(app) {
               }
               if (app.continent.rainforestBiome) {
                 app.continent.rainforestBiome.drawHeroWaterSubmersion(c, app.hero, now * 0.001, activeRenderMode);
+              }
+              if (app.continent.grasslandBiome) {
+                app.continent.grasslandBiome.drawHeroWaterSubmersion(c, app.hero, now * 0.001, activeRenderMode);
               }
             }
           },
@@ -3352,6 +3469,28 @@ export function installFrameLoop(app) {
           viewRect,
           time: now * 0.001,
           timeId: app.stage ? app.stage.timeId : 'dusk',
+          renderMode: activeRenderMode,
+        });
+      }
+      if (app.continent && app.continent.grasslandBiome && !silhouetteOnly) {
+        app.continent.grasslandBiome.renderForeground(wCtx, {
+          camX: app.camX,
+          camY: app.camY,
+          hero: app.hero,
+          viewRect,
+          time: now * 0.001,
+          timeId: app.stage ? app.stage.timeId : 'dusk',
+          renderMode: activeRenderMode,
+        });
+      }
+      if (app.continent && app.continent.thunderBiome && !silhouetteOnly) {
+        app.continent.thunderBiome.renderForeground(wCtx, {
+          camX: app.camX,
+          camY: app.camY,
+          viewW: app.w,
+          viewH: app.h,
+          zoom: app.ui.zoom || 1,
+          time: now * 0.001,
           renderMode: activeRenderMode,
         });
       }
@@ -3553,7 +3692,7 @@ export function installFrameLoop(app) {
         const pTrav = app.continent.getNearestTraveler(app.hero);
         let promptTxt = '';
         if (rAct) promptTxt = rAct.kind === 'locked_rappel' ? rAct.label : `E · ${rAct.label}`;
-        else if (pWfAct && (pWfAct.kind === 'waterfall_dive' || pWfAct.kind === 'waterfall_ascend')) promptTxt = `E · ${pWfAct.label}`;
+        else if (pWfAct && (pWfAct.kind === 'waterfall_dive' || pWfAct.kind === 'waterfall_ascend') && !hasActiveCombat(app)) promptTxt = `E · ${pWfAct.label}`;
         else if (pBeacon) promptTxt = `E · 点亮「${pBeacon.name}」`;
         else if (pAttire) promptTxt = `E · 拾取「${pAttire.label}」`;
         else if (pScar) promptTxt = `E · ${pScar.label || '参悟残锋'}`;

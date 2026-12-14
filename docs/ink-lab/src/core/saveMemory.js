@@ -1,8 +1,9 @@
-// Phase 0: 32,000 × 19,000 全域 v4 存档结构、12 处独立营火传送规则与 v3 旧档归档迁移
+// v4 存档、独立营火传送规则与 v3 旧档归档迁移
 // 纯逻辑、支持浏览器 localStorage 与 Node.js 注入式存储测试；绝不触碰 ink_lab.settings.v1。
 
 import {
   BOSS_STATES,
+  VALID_REGIONAL_STATES,
   createInitialBossStates,
   normalizeBossStates,
 } from '../narrative/bossStateMachine.js';
@@ -12,6 +13,7 @@ import { sanitizeMapFogData } from '../world/mapFogSystem.js';
 
 export const SAVE_VERSION_V4 = 4;
 export const SAVE_KEY_V4 = 'ink_lab.world_memory.v4';
+export const SAVE_BACKUP_KEY_V4 = 'ink_lab.world_memory.v4_backup';
 export const LEGACY_SAVE_KEY_V3 = 'ink_lab.world_memory.v1';
 export const LEGACY_ARCHIVE_KEY_V3 = 'ink_lab.world_memory.v3_archive';
 export const PRESERVED_SETTINGS_KEY = 'ink_lab.settings.v1';
@@ -19,7 +21,7 @@ export const V3_ARCHIVE_NOTICE = '山河重绘 · 旧版残卷已归档，请开
 
 export const DEFAULT_CAMPFIRE_ID = 'camp_plateau_west';
 
-/** 12 处独立营火定义（严格对齐 WORLD_MAP_DESIGN.md v3.2 §5.2 与 OPEN_WORLD_EXECUTION_PLAN.md §2.2） */
+/** 营火 ID 跨版本稳定，扩展地图时只新增独立条目。 */
 export const CAMPFIRE_DEFS = Object.freeze({
   camp_plateau_west: Object.freeze({
     id: 'camp_plateau_west',
@@ -161,6 +163,56 @@ export const CAMPFIRE_DEFS = Object.freeze({
     spawnY: 23625,
     faceSign: 1,
   }),
+  camp_grassland_relay: Object.freeze({
+    id: 'camp_grassland_relay',
+    regionId: 'grassland',
+    label: '牧野长风驿 · 驿南营火',
+    x: 15580,
+    y: 25120,
+    spawnX: 15540,
+    spawnY: 25145,
+    faceSign: 1,
+  }),
+  camp_grassland_ford: Object.freeze({
+    id: 'camp_grassland_ford',
+    regionId: 'grassland',
+    label: '弯河芦苇渡 · 渡北营火',
+    x: 17545,
+    y: 26285,
+    spawnX: 17505,
+    spawnY: 26310,
+    faceSign: 1,
+  }),
+  camp_grassland_fort: Object.freeze({
+    id: 'camp_grassland_fort',
+    regionId: 'grassland',
+    label: '残旗古牧垒 · 垒西营火',
+    x: 21560,
+    y: 24180,
+    spawnX: 21520,
+    spawnY: 24205,
+    faceSign: 1,
+  }),
+  camp_grassland_megalith: Object.freeze({
+    id: 'camp_grassland_megalith',
+    regionId: 'grassland',
+    label: '古牧巨石阵 · 坛北营火',
+    x: 17150,
+    y: 28880,
+    spawnX: 17115,
+    spawnY: 28905,
+    faceSign: 1,
+  }),
+  camp_thunder_temple: Object.freeze({
+    id: 'camp_thunder_temple',
+    regionId: 'thunder_plateau',
+    label: '引雷古庙 · 庙南营火',
+    x: 38895,
+    y: 7035,
+    spawnX: 38855,
+    spawnY: 7060,
+    faceSign: 1,
+  }),
 });
 
 export const CAMPFIRE_IDS = Object.freeze(Object.keys(CAMPFIRE_DEFS));
@@ -263,6 +315,23 @@ export function getFastTravelTargets({ litCampfires = [], currentCampId = null, 
     .map((id) => CAMPFIRE_DEFS[id]);
 }
 
+// 主线只统计四位区域首领。额外首领单独存读，旧档若只记下战果事实也能恢复。
+function savedBossStates(raw, facts) {
+  const states = normalizeBossStates(raw);
+  for (const [id, defeated] of [
+    ['liuqinglan', 'boss_liuqinglan_defeated'],
+    ['chile_windlord', 'boss_chile_defeated'],
+  ]) {
+    const state = raw?.[id];
+    if (VALID_REGIONAL_STATES.has(state) && state !== BOSS_STATES.UNDEFEATED) {
+      states[id] = state;
+    } else if (facts[defeated] === true) {
+      states[id] = facts[id + '_spared'] === true ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
+    }
+  }
+  return states;
+}
+
 /** 构造规范化 v4 存档快照 */
 export function createSaveSnapshotV4({
   lastCampfireId = DEFAULT_CAMPFIRE_ID,
@@ -280,12 +349,19 @@ export function createSaveSnapshotV4({
   savedAt = Date.now(),
 } = {}) {
   const safeCamp = VALID_CAMPFIRE_SET.has(lastCampfireId) ? lastCampfireId : DEFAULT_CAMPFIRE_ID;
-  const normBoss = normalizeBossStates(bossStates);
   const cleanFacts = sanitizeFacts(typeof worldFacts?.serialize === 'function' ? worldFacts.serialize() : worldFacts);
+  const normBoss = savedBossStates(bossStates, cleanFacts);
   const cleanEvidence = sanitizeEvidenceSources(evidenceSources, cleanFacts);
   const cleanLit = sanitizeLitCampfires(litCampfires, safeCamp);
   const cleanDiffs = sanitizeEntityDiffs(entityDiffs);
 
+  // 旧尾声把「昭雪」写成普通首领的 spared_allied，规范化时会退回未击败。
+  // 只认已完成的明确选择，首领退场与玩家作出终局选择之间可能还有存档。
+  if (cleanFacts.boss_xiewujiu_defeated === true && cleanFacts.ending_completed === true
+    && (cleanFacts.ending_path === 'slay' || cleanFacts.ending_path === 'expose')) {
+    endingChoice = cleanFacts.ending_path;
+    normBoss.xiewujiu = endingChoice === 'expose' ? 'exposed' : BOSS_STATES.SLAIN;
+  }
   const xiewujiuDone = normBoss.xiewujiu !== BOSS_STATES.UNDEFEATED || Boolean(cleanFacts.boss_xiewujiu_defeated);
   let safeTime = VALID_TIME_IDS.has(timeId) ? timeId : 'dusk';
   if (safeTime === 'dawn' && !xiewujiuDone) {
@@ -330,14 +406,21 @@ export function validateSaveV4(raw) {
   if (typeof raw.lastCampfireId !== 'string' || !VALID_CAMPFIRE_SET.has(raw.lastCampfireId)) {
     return { status: 'corrupt', data: null };
   }
-  if (!Array.isArray(raw.litCampfires)) {
+  if (!Array.isArray(raw.litCampfires) || raw.litCampfires.some(id => !VALID_CAMPFIRE_SET.has(id))) {
     return { status: 'corrupt', data: null };
   }
   if (!raw.bossStates || typeof raw.bossStates !== 'object' || Array.isArray(raw.bossStates)) {
     return { status: 'corrupt', data: null };
   }
-  if (!Array.isArray(raw.evidenceSources)) {
+  if (!Array.isArray(raw.evidenceSources)
+    || (raw.discoveredCompendium !== undefined && !Array.isArray(raw.discoveredCompendium))) {
     return { status: 'corrupt', data: null };
+  }
+  for (const field of ['worldFacts', 'entityDiffs', 'heroBuild', 'mapFog']) {
+    const value = raw[field];
+    if (value != null && (typeof value !== 'object' || Array.isArray(value))) {
+      return { status: 'corrupt', data: null };
+    }
   }
   if (typeof raw.timeId !== 'string' || !VALID_TIME_IDS.has(raw.timeId)) {
     return { status: 'corrupt', data: null };
@@ -375,12 +458,50 @@ export function resolveSafeSpawnForSave(saveData) {
   };
 }
 
+function parseStoredV4(raw) {
+  try {
+    return validateSaveV4(JSON.parse(raw));
+  } catch {
+    return { status: 'corrupt', data: null };
+  }
+}
+
+// 普通存档保留首次备份。主动清除前另存不同的当前档，包含不可解析的原始字节。
+// 新开一局不能自动从备份恢复，否则有意清除的存记会重新出现。
+function backupBeforeChange(storage, raw, { clearing = false } = {}) {
+  if (raw == null) return true;
+  try {
+    let key = SAVE_BACKUP_KEY_V4;
+    let backup = storage.getItem(key);
+    for (let i = 2; clearing && backup != null && backup !== raw; i++) {
+      key = SAVE_BACKUP_KEY_V4 + '.' + i;
+      backup = storage.getItem(key);
+    }
+    if (backup == null) {
+      storage.setItem(key, raw);
+      if (storage.getItem(key) !== raw) {
+        storage.removeItem(key);
+        return false;
+      }
+    }
+    return storage.getItem(SAVE_KEY_V4) === raw;
+  } catch {
+    return false;
+  }
+}
+
 export function clearWorldMemoryV4(storage = null) {
   const st = resolveStorage(storage);
   if (!st.ok) return { ok: false, reason: 'unavailable' };
   try {
+    if (!backupBeforeChange(st.storage, st.storage.getItem(SAVE_KEY_V4), { clearing: true })) {
+      return { ok: false, reason: 'backup_failed' };
+    }
     st.storage.removeItem(SAVE_KEY_V4);
     st.storage.removeItem(LEGACY_SAVE_KEY_V3);
+    if (st.storage.getItem(SAVE_KEY_V4) != null || st.storage.getItem(LEGACY_SAVE_KEY_V3) != null) {
+      return { ok: false, reason: 'verify_failed' };
+    }
     return { ok: true, reason: null };
   } catch {
     return { ok: false, reason: 'blocked' };
@@ -395,7 +516,7 @@ export function formatSaveSummaryV4(data) {
   const tLbl = timeLabels[data.timeId] || '暮沙残阳';
   const hp = data.hero ? `${data.hero.hp}/${data.hero.maxHp}` : '100/100';
   const g = data.hero && typeof data.hero.gourds === 'number' ? data.hero.gourds : 1;
-  return `${camp.label} · ${tLbl} · 已亮营火 ${litCnt}/12 · 气血 ${hp} · 葫芦 ×${g}`;
+  return `${camp.label} · ${tLbl} · 已亮营火 ${litCnt}/${CAMPFIRE_IDS.length} · 气血 ${hp} · 葫芦 ×${g}`;
 }
 
 export function saveWorldMemoryV4(snapshot, storage = null) {
@@ -406,6 +527,14 @@ export function saveWorldMemoryV4(snapshot, storage = null) {
   const st = resolveStorage(storage);
   if (!st.ok) return { ok: false, reason: 'unavailable', data: null };
   try {
+    const previous = st.storage.getItem(SAVE_KEY_V4);
+    if (previous != null) {
+      const { status } = parseStoredV4(previous);
+      if (status !== 'ok') return { ok: false, reason: status, data: null };
+      if (!backupBeforeChange(st.storage, previous)) {
+        return { ok: false, reason: 'backup_failed', data: null };
+      }
+    }
     const encoded = JSON.stringify(checked.data);
     st.storage.setItem(SAVE_KEY_V4, encoded);
     if (st.storage.getItem(SAVE_KEY_V4) !== encoded) {
@@ -433,14 +562,8 @@ export function loadOrMigrateSaveV4(storage = null) {
     return { status: 'unavailable', notice: null, data: null };
   }
 
-  if (rawV4 != null && rawV4 !== '') {
-    try {
-      const parsed = JSON.parse(rawV4);
-      const res = validateSaveV4(parsed);
-      return { status: res.status, notice: null, data: res.data };
-    } catch {
-      return { status: 'corrupt', notice: null, data: null };
-    }
+  if (rawV4 != null) {
+    return { ...parseStoredV4(rawV4), notice: null };
   }
 
   // 检测并归档旧版 v3 存档（绝不改动 ink_lab.settings.v1）

@@ -152,10 +152,16 @@ function gradeInto(r, g, b, S, snowWeight, outRgb, citadelWeight = 0, burntWeigh
 }
 
 function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, rim, foot, S, outRgb) {
+  // 宣纸干湿皴擦肌理（细密宣纸纤纹 + 干笔飞白颗粒 + 湿墨漫染，彻底打破模糊喷枪渐变底图感！）
+  const paperFiber = (fastNoise(wx * 0.92 + wy * 0.14, wy * 0.24 - wx * 0.08) - 0.5) * 4.8
+    + (fastNoise(wx * 0.26 - wy * 0.12, wy * 0.86 + wx * 0.10) - 0.5) * 3.8;
+  const dryCun = (ridgeNoise(wx * 0.14 + wy * 0.05 + 11, wy * 0.22 - wx * 0.04 + 7) - 0.5) * 7.2;
   const grain = ((fastNoise(wx * 0.58, wy * 0.58) - 0.5) * 5.2
-    + (fastNoise(wx * 0.16, wy * 0.16) - 0.5) * 8.5) * S.grain;
-  const wash = ((fastNoise(wx * 0.022 + 17, wy * 0.022 + 41) - 0.5) * 0.19
-    + (fastNoise(wx * 0.078 + 9, wy * 0.078 + 73) - 0.5) * 0.11) * (0.40 + 0.60 * S.grain);
+    + (fastNoise(wx * 0.16, wy * 0.16) - 0.5) * 8.5
+    + paperFiber * (0.55 + 0.55 * S.paper)
+    + dryCun * 0.65) * S.grain;
+  const wash = ((fastNoise(wx * 0.022 + 17, wy * 0.022 + 41) - 0.5) * 0.20
+    + (fastNoise(wx * 0.078 + 9, wy * 0.078 + 73) - 0.5) * 0.13) * (0.42 + 0.58 * S.grain);
 
   const hi = smoothstep(1.25, 2.02, z);
   const lo = smoothstep(0.85, 0.08, z);
@@ -332,32 +338,42 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
     b += (rb - b) * k;
   }
   if ((bw.grassland || 0) > 0.004) {
-    // 苍茫大草原：青黄风浪草海 + 暖金牧野高坡 + 浅翠草纹
+    // 苍茫大草原：青黄风浪草海 + 暖金牧野高坡 + 干笔风草肌理与石土微粒过渡
     const k = bw.grassland * 0.90;
     const windWave = Math.sin(wx * 0.014 + wy * 0.020 + fastNoise(wx * 0.022, wy * 0.022) * 3.8) * 0.5 + 0.5;
     const meadowN = fastNoise(wx * 0.028 + 7, wy * 0.028 + 41);
-    const gr = lerp(148, 184, meadowN * 0.62 + windWave * 0.38);
-    const gg = lerp(164, 188, meadowN * 0.52 + windWave * 0.48);
-    const gb = lerp(92, 118, meadowN * 0.58 + windWave * 0.42);
+    const turfStroke = smoothstep(0.36, 0.78, fastNoise(wx * 0.11 + wy * 0.03, wy * 0.24 - wx * 0.04));
+    const soilReveal = smoothstep(0.68, 0.92, fastNoise(wx * 0.068 + 19, wy * 0.056 + 37)) * (1 - road * 0.6);
+    let gr = lerp(142, 186, meadowN * 0.58 + windWave * 0.42);
+    let gg = lerp(158, 190, meadowN * 0.48 + windWave * 0.52);
+    let gb = lerp(88, 118, meadowN * 0.56 + windWave * 0.44);
+    // 细密顺风草笔触与石土斑过渡
+    gr = lerp(gr, 124, turfStroke * 0.18);
+    gg = lerp(gg, 146, turfStroke * 0.18);
+    gb = lerp(gb, 78,  turfStroke * 0.18);
+    gr = lerp(gr, 174, soilReveal * 0.34);
+    gg = lerp(gg, 152, soilReveal * 0.34);
+    gb = lerp(gb, 110, soilReveal * 0.34);
     r += (gr - r) * k;
     g += (gg - g) * k;
     b += (gb - b) * k;
   }
   if ((bw.thunder || 0) > 0.004) {
-    // 紫电雷台：深沉玄青玄武焦岩 + 灰银裂石板 + 极克制的靛青雷纹矿脉（彻底去除脏紫粉灰！）
+    // 紫电雷台：深沉玄青玄武焦岩 + 灰银裂石板 + 斧劈碎石微粒与克制靛青雷纹矿脉
     const k = bw.thunder * 0.94;
     const basaltN = fastNoise(wx * 0.032 + 17, wy * 0.032 + 31);
-    const fissure = smoothstep(0.76, 0.94, ridgeNoise(wx * 0.036 + 5, wy * 0.036 + 11));
-    const slatePatch = smoothstep(0.45, 0.80, fastNoise(wx * 0.072 - 9, wy * 0.064 + 19));
-    let tr = lerp(52, 78, basaltN);
-    let tg = lerp(56, 82, basaltN);
-    let tb = lerp(68, 98, basaltN);
-    tr = lerp(tr, 96, slatePatch * 0.34);
-    tg = lerp(tg, 102, slatePatch * 0.34);
-    tb = lerp(tb, 116, slatePatch * 0.34);
-    tr = lerp(tr, 104, fissure * 0.55);
+    const fissure = smoothstep(0.74, 0.93, ridgeNoise(wx * 0.036 + 5, wy * 0.036 + 11));
+    const slatePatch = smoothstep(0.42, 0.78, fastNoise(wx * 0.072 - 9, wy * 0.064 + 19));
+    const chipGran = (fastNoise(wx * 0.36 + 3, wy * 0.36 + 29) - 0.5) * 14;
+    let tr = lerp(50, 78, basaltN) + chipGran * 0.78;
+    let tg = lerp(55, 83, basaltN) + chipGran * 0.82;
+    let tb = lerp(68, 100, basaltN) + chipGran * 0.95;
+    tr = lerp(tr, 98, slatePatch * 0.36);
+    tg = lerp(tg, 104, slatePatch * 0.36);
+    tb = lerp(tb, 118, slatePatch * 0.36);
+    tr = lerp(tr, 102, fissure * 0.55);
     tg = lerp(tg, 118, fissure * 0.55);
-    tb = lerp(tb, 158, fissure * 0.55);
+    tb = lerp(tb, 160, fissure * 0.55);
     r += (tr - r) * k;
     g += (tg - g) * k;
     b += (tb - b) * k;
@@ -466,7 +482,10 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
     const inKapokSdfBox = (wx > 46080 && wx < 47920 && wy > 22740 && wy < 24090)
       ? (smoothstep(46080, 46260, wx) * smoothstep(47920, 47740, wx) * smoothstep(22740, 22920, wy) * smoothstep(24090, 23910, wy))
       : 0;
-    const sdfOverrideFade = Math.max(inCypressSdfBox, inKapokSdfBox);
+    const inReedBendSdfBox = (wx > 17020 && wx < 19200 && wy > 26060 && wy < 27020)
+      ? (smoothstep(17020, 17200, wx) * smoothstep(19200, 19020, wx) * smoothstep(26060, 26220, wy) * smoothstep(27020, 26860, wy))
+      : 0;
+    const sdfOverrideFade = Math.max(inCypressSdfBox, inKapokSdfBox, inReedBendSdfBox);
     const wM = smoothstep(0.05, 0.52, river) * zWaterFade * (1 - sdfOverrideFade);
     const deepM = smoothstep(0.45, 0.92, river);
     const shoreFoam = smoothstep(0.08, 0.26, river) * smoothstep(0.46, 0.22, river);
@@ -493,6 +512,20 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
   r = r * light + grain;
   g = g * light + grain * 0.94;
   b = b * light + grain * 0.84;
+
+  // 受光冷暖节奏：迎西北微坡暖金抬亮、背东南微坡青黛冷收（严守雨林/雷台冷色纯度）
+  const coolZoneDamp = clamp(1 - (bw.thunder || 0) * 0.72 - (bw.rainforest || 0) * 0.55 - bw.snow * 0.65, 0.18, 1);
+  if (hill > 0.02) {
+    const warmPulse = hill * 11 * coolZoneDamp;
+    r += warmPulse;
+    g += warmPulse * 0.58;
+    b -= warmPulse * 0.32;
+  } else if (hill < -0.02) {
+    const coolPulse = -hill * 10;
+    r -= coolPulse * 0.62;
+    g -= coolPulse * 0.18;
+    b += coolPulse * 0.55;
+  }
 
   const cool = clamp(sh * S.cool, 0, 1);
   r = lerp(r, r * 0.82, cool * 0.78);
@@ -1294,6 +1327,37 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
       macroLut.sampleMacroBiome(wx, wy, bwTmp);
       const hType = cellHash(gx, gy, 317);
 
+      // 3.5) 宣纸干湿皴擦笔触：在 1:1 烘焙块上稀疏扫出 2-3 笔宋元披麻/斧劈短皴与石土微粒，消除平滑底图感
+      if (!isDomain && hA > 0.44 && hA < 0.76) {
+        const isGr = (bwTmp.grassland || 0) > 0.35;
+        const isTh = (bwTmp.thunder || 0) > 0.35;
+        const isRf = (bwTmp.rainforest || 0) > 0.35;
+        const isSn = bwTmp.snow > 0.48;
+        const strokeAng = isGr ? (-0.18 + (hB - 0.5) * 0.28) : (isTh ? (0.48 + (hB - 0.5) * 0.36) : ((hB - 0.5) * 0.72));
+        const strokes = hA > 0.62 ? 3 : 2;
+        ctx.strokeStyle = isSn
+          ? 'rgba(104, 124, 142, 0.16)'
+          : isTh
+            ? 'rgba(26, 32, 46, 0.24)'
+            : isRf
+              ? 'rgba(28, 72, 52, 0.18)'
+              : isGr
+                ? 'rgba(102, 112, 54, 0.20)'
+                : 'rgba(98, 66, 38, 0.18)';
+        ctx.lineWidth = isTh ? 1.15 : 0.95;
+        ctx.beginPath();
+        for (let st = 0; st < strokes; st++) {
+          const ox = (cellHash(gx, gy, 701 + st * 7) - 0.5) * 26;
+          const oy = (cellHash(gx, gy, 703 + st * 7) - 0.5) * 14;
+          const slen = 10 + cellHash(gx, gy, 705 + st * 7) * 14;
+          const dx = Math.cos(strokeAng) * slen;
+          const dy = Math.sin(strokeAng) * slen * 0.58;
+          ctx.moveTo(sx + ox - dx * 0.5, sy + oy - dy * 0.5);
+          ctx.quadraticCurveTo(sx + ox + dy * 0.18, sy + oy - dx * 0.12, sx + ox + dx * 0.5, sy + oy + dy * 0.5);
+        }
+        ctx.stroke();
+      }
+
       if ((bwTmp.rainforest || 0) > 0.42 && !isDomain && hType < 0.44) {
         // Phase E1-R1 苍翠雨林专属地被微细节：散落湿润宽阔落叶 + 小簇细嫩蕨芽（替代沙漠砂岩裂纹！）
         const leafCnt = hA > 0.65 ? 3 : 2;
@@ -1363,13 +1427,13 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
                     ? '#a6a48e'
                     : (bwTmp.burnt > 0.45 ? '#5b5148' : '#b8855a');
           ctx.strokeStyle = isDomain
-            ? 'rgba(42, 46, 52, 0.38)'
+            ? 'rgba(42, 46, 52, 0.34)'
             : (bwTmp.thunder || 0) > 0.38
-              ? 'rgba(18, 20, 28, 0.72)'
+              ? 'rgba(22, 26, 36, 0.42)'
               : (bwTmp.rainforest || 0) > 0.38
-                ? 'rgba(24, 46, 38, 0.60)'
-                : 'rgba(46, 28, 18, 0.62)';
-          ctx.lineWidth = 0.95;
+                ? 'rgba(24, 46, 38, 0.38)'
+                : 'rgba(54, 34, 22, 0.38)';
+          ctx.lineWidth = 0.85;
           ctx.beginPath();
           ctx.moveTo(px - rx, py + ry * 0.2);
           ctx.lineTo(px - rx * 0.45, py - ry);

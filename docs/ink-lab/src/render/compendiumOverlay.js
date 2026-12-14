@@ -23,6 +23,11 @@ import {
   createDartStalkerRig,
   createLiuqinglanRig,
   createMireToadRig,
+  createChileWindlordRig,
+  createLassoHunterRig,
+  createSteppeMaulerRig,
+  createSteppeScoutRig,
+  createSteppeWolfRig,
   createMossBruteRig,
   createVineHunterRig,
   createVineguardRig,
@@ -79,6 +84,11 @@ const PREVIEW_ATTACK_MOVES = Object.freeze({
   vine_hunter: 'vh_curved_combo',
   moss_brute: 'mb_root_slam',
   mire_toad: 'mt_tongue_lash',
+  steppe_wolf: 'sw_pounce_bite',
+  steppe_scout: 'ss_wind_shot',
+  lasso_hunter: 'lh_lasso_cast',
+  steppe_mauler: 'sm_maul_slam',
+  chile_windlord: 'cw_gale_cleave',
   liuqinglan: 'lql_fan_flurry',
 });
 
@@ -104,6 +114,11 @@ function buildPreviewEnemyRig(renderId) {
     vine_hunter: () => createVineHunterRig(0, 0, { startCombat: true }),
     moss_brute: () => createMossBruteRig(0, 0, { startCombat: true }),
     mire_toad: () => createMireToadRig(0, 0, { startCombat: true }),
+  steppe_wolf: () => createSteppeWolfRig(0, 0, { startCombat: true }),
+  steppe_scout: () => createSteppeScoutRig(0, 0, { startCombat: true }),
+  lasso_hunter: () => createLassoHunterRig(0, 0, { startCombat: true }),
+  steppe_mauler: () => createSteppeMaulerRig(0, 0, { startCombat: true }),
+  chile_windlord: () => createChileWindlordRig(0, 0, { startCombat: true }),
     liuqinglan: () => createLiuqinglanRig(0, 0, { startCombat: true }),
   };
   const fn = map[renderId];

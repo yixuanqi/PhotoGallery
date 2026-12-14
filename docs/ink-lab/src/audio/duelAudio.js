@@ -423,6 +423,233 @@ export function createDuelAudio() {
     };
   }
 
+  /** 9. 物理武侠人声气口合成（声门脉冲 + 双共振峰胸腔声道 + 柔宽气声，严格低通防 2–6kHz 刺耳尖峰！） */
+  function renderVocalEffort({ f0Start = 140, f0End = 96, f1 = 480, f2 = 1120, breathAmt = 0.34, dur = 0.24, rough = 0.14 } = {}) {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const effLen = Math.min(len, Math.floor(dur * sr));
+      const voiced = new Float32Array(len);
+      const formant2 = new Float32Array(len);
+      const air = new Float32Array(len);
+      let ph = rng() * Math.PI * 2;
+      const pitchJ = 0.94 + rng() * 0.12;
+      for (let i = 0; i < effLen; i++) {
+        const t = i / sr;
+        const u = t / Math.max(0.01, dur);
+        const atk = Math.min(1, t / 0.018);
+        const rel = Math.pow(Math.max(0, 1 - u), 1.45);
+        const env = atk * rel;
+        const f0 = (f0Start + (f0End - f0Start) * Math.pow(u, 0.72)) * pitchJ * (1 + Math.sin(t * 145) * rough * 0.08);
+        ph += (2 * Math.PI * f0) / sr;
+        // 温润声门谐波串（3 阶低谐波，绝不直接向 2–6kHz 注入尖锐方波）
+        const glot = Math.sin(ph) * 0.62 + Math.sin(ph * 2) * 0.28 + Math.sin(ph * 3) * 0.14 + Math.sin(ph * 4) * 0.06;
+        const rasp = (rng() * 2 - 1) * rough;
+        const src = softClip(glot + rasp, 1.45) * env;
+        voiced[i] = src;
+        formant2[i] = src * 0.78;
+        air[i] = (rng() * 2 - 1) * env * breathAmt;
+      }
+      applyBiquadInPlace(voiced, sr, 'bandpass', f1 * (0.94 + rng() * 0.12), 2.4);
+      applyBiquadInPlace(formant2, sr, 'bandpass', f2 * (0.94 + rng() * 0.12), 2.8);
+      applyBiquadInPlace(voiced, sr, 'lowpass', 1550, 0.75);
+      applyBiquadInPlace(formant2, sr, 'lowpass', 1750, 0.75);
+      // 宽频柔和气息分布于 2.2–4.6kHz，防止单频尖峰同时赋予真实人声气口质感
+      applyBiquadInPlace(air, sr, 'highpass', 1400, 0.65);
+      applyBiquadInPlace(air, sr, 'lowpass', 4600, 0.65);
+      for (let i = 0; i < len; i++) {
+        buf[i] += voiced[i] * 0.92 + formant2[i] * 0.44 + air[i] * 0.52;
+      }
+    };
+  }
+
+  /** 10. 物理狼/豹兽吼低咆（胸腔低频振幅调制 + 喉咙粗糙摩擦 + 柔气哈气，零高频刺峰） */
+  function renderBeastGrowl() {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const dur = len / sr;
+      const throat = new Float32Array(len);
+      const rasp = new Float32Array(len);
+      let ph = rng() * Math.PI * 2;
+      const baseF = 76 + rng() * 22;
+      const modHz = 25 + rng() * 9;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const u = t / dur;
+        const env = Math.min(1, t / 0.045) * Math.pow(Math.max(0, 1 - u), 1.15);
+        const fInst = baseF * (1.12 - 0.34 * u + Math.sin(t * 21) * 0.03);
+        ph += (2 * Math.PI * fInst) / sr;
+        const growlMod = 0.62 + 0.38 * Math.sin(2 * Math.PI * modHz * t);
+        const raw = Math.sin(ph) * 0.65 + Math.sin(ph * 2) * 0.36 + Math.sin(ph * 3) * 0.22;
+        throat[i] = softClip(raw * 1.4, 1.8) * growlMod * env;
+        rasp[i] = (rng() * 2 - 1) * growlMod * env * 0.55;
+      }
+      applyBiquadInPlace(throat, sr, 'bandpass', 240 + rng() * 90, 1.5);
+      applyBiquadInPlace(throat, sr, 'lowpass', 1280, 0.72);
+      applyBiquadInPlace(rasp, sr, 'bandpass', 1450 + rng() * 280, 0.75);
+      applyBiquadInPlace(rasp, sr, 'lowpass', 4200, 0.65);
+      for (let i = 0; i < len; i++) {
+        buf[i] += throat[i] * 1.05 + rasp[i] * 0.36;
+      }
+    };
+  }
+
+  /** 11. 物理草原牛角/战角长鸣（五度扬起铜管/骨角基频 + 温和号管共振 + 宽频风息） */
+  function renderSteppeWarHorn() {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const dur = len / sr;
+      const horn = new Float32Array(len);
+      const breath = new Float32Array(len);
+      let ph = rng() * Math.PI * 2;
+      const fLow = 116.54 * (0.97 + rng() * 0.06); // Bb2
+      const fHi = fLow * 1.26; // D3 雄浑大三/五度扬角
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const u = t / dur;
+        const atk = Math.min(1, Math.pow(t / 0.14, 1.25));
+        const rel = u > 0.66 ? Math.pow(Math.max(0, 1 - (u - 0.66) / 0.34), 1.55) : 1.0;
+        const env = atk * rel;
+        const lift = Math.min(1, Math.max(0, (u - 0.18) / 0.24));
+        const fInst = (fLow + (fHi - fLow) * (lift * lift * (3 - 2 * lift))) * (1 + Math.sin(t * 28) * 0.0045);
+        ph += (2 * Math.PI * fInst) / sr;
+        const brass = Math.sin(ph) * 0.64 + Math.sin(ph * 2) * 0.44 + Math.sin(ph * 3) * 0.28
+          + Math.sin(ph * 4) * 0.14 + Math.sin(ph * 5) * 0.07;
+        horn[i] = softClip(brass, 1.38) * env;
+        breath[i] = (rng() * 2 - 1) * env * 0.16;
+      }
+      applyBiquadInPlace(horn, sr, 'lowpass', 1480, 0.72);
+      applyBiquadInPlace(breath, sr, 'bandpass', 2400, 0.68);
+      for (let i = 0; i < len; i++) {
+        buf[i] += horn[i] * 0.92 + breath[i] * 0.28;
+      }
+    };
+  }
+
+  /** 12. 物理雨林竹笛急奏音色（清越竹管音头 + 笛膜微颤 + 柔气吐音） */
+  function renderDiziNote(freq) {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const dur = len / sr;
+      const air = new Float32Array(len);
+      let ph = rng() * Math.PI * 2;
+      const vibHz = 5.4 + rng() * 0.8;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const u = t / dur;
+        const atk = Math.min(1, t / 0.042);
+        const rel = u > 0.56 ? Math.pow(Math.max(0, 1 - (u - 0.56) / 0.44), 1.55) : 1.0;
+        const env = atk * rel;
+        const fInst = freq * (1 - 0.014 * Math.exp(-t * 24)) * (1 + Math.sin(2 * Math.PI * vibHz * t) * 0.0065 * Math.min(1, t / 0.16));
+        ph += (2 * Math.PI * fInst) / sr;
+        const body = Math.sin(ph) * 0.78 + Math.sin(ph * 2) * 0.19 * env + Math.sin(ph * 3) * 0.06 * env;
+        buf[i] += softClip(body, 1.15) * env * 0.78;
+        air[i] = (rng() * 2 - 1) * (Math.exp(-t * 16) * 0.55 + env * 0.18);
+      }
+      applyBiquadInPlace(buf, sr, 'lowpass', 2450, 0.72);
+      applyBiquadInPlace(air, sr, 'bandpass', 2800, 0.85);
+      for (let i = 0; i < len; i++) buf[i] += air[i] * 0.22;
+    };
+  }
+
+  /** 13. 物理草原马头琴/胡笳拉弦（弓毛擦弦 + 木腔共鸣 + 苍凉滑音颤弓） */
+  function renderMatouqinNote(freq) {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const dur = len / sr;
+      const body = new Float32Array(len);
+      const bow = new Float32Array(len);
+      let ph = rng() * Math.PI * 2;
+      const vibHz = 4.8 + rng() * 0.7;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const u = t / dur;
+        const atk = Math.min(1, Math.pow(t / 0.11, 1.15));
+        const rel = u > 0.62 ? Math.pow(Math.max(0, 1 - (u - 0.62) / 0.38), 1.45) : 1.0;
+        const env = atk * rel;
+        const slide = 1 - 0.032 * Math.exp(-t * 12);
+        const fInst = freq * slide * (1 + Math.sin(2 * Math.PI * vibHz * t) * 0.008 * Math.min(1, t / 0.22));
+        ph += (2 * Math.PI * fInst) / sr;
+        const saw = Math.sin(ph) * 0.62 + Math.sin(ph * 2) * 0.36 + Math.sin(ph * 3) * 0.20 + Math.sin(ph * 4) * 0.10;
+        body[i] = softClip(saw, 1.32) * env;
+        bow[i] = (rng() * 2 - 1) * env * 0.22;
+      }
+      applyBiquadInPlace(body, sr, 'lowpass', 1650, 0.75);
+      applyBiquadInPlace(bow, sr, 'bandpass', 2350, 0.75);
+      for (let i = 0; i < len; i++) buf[i] += body[i] * 0.88 + bow[i] * 0.22;
+    };
+  }
+
+  /** 14. 雨林玉碎铃（清脆柔和银玉微振，低刺耳度防 2–6kHz 单频峰） */
+  function renderJadeBell() {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const chime = new Float32Array(len);
+      const air = new Float32Array(len);
+      addModalResonators(chime, sr, rng, {
+        freqs: [1280, 1740, 2180, 2940],
+        amps: [0.46, 0.42, 0.24, 0.14],
+        decays: [0.16, 0.13, 0.09, 0.06],
+        delay: 0.002,
+      });
+      addModalResonators(chime, sr, rng, {
+        freqs: [1420, 1920, 2560],
+        amps: [0.32, 0.28, 0.14],
+        decays: [0.12, 0.09, 0.06],
+        delay: 0.028 + rng() * 0.018,
+      });
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        air[i] = (rng() * 2 - 1) * Math.exp(-t * 18) * 0.22;
+      }
+      applyBiquadInPlace(chime, sr, 'lowpass', 3400, 0.72);
+      applyBiquadInPlace(air, sr, 'bandpass', 3000, 0.65);
+      for (let i = 0; i < len; i++) buf[i] += chime[i] * 0.85 + air[i] * 0.35;
+    };
+  }
+
+  /** 15. 雨林碧潭蛙鸣 & 温润林间虫鸣（绝不使用刺耳高频正弦，保证久听自然松弛） */
+  function renderFrogCroak() {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const body = new Float32Array(len);
+      const air = new Float32Array(len);
+      let ph = rng() * Math.PI * 2;
+      const baseF = 185 + rng() * 45;
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const pulse1 = Math.exp(-Math.pow((t - 0.065) / 0.042, 2));
+        const pulse2 = Math.exp(-Math.pow((t - 0.175) / 0.048, 2)) * 0.78;
+        const env = pulse1 + pulse2;
+        const rib = 0.55 + 0.45 * Math.sin(2 * Math.PI * 34 * t);
+        const fInst = baseF * (0.9 + 0.32 * env);
+        ph += (2 * Math.PI * fInst) / sr;
+        body[i] = (Math.sin(ph) * 0.7 + Math.sin(ph * 2) * 0.3) * env * rib;
+        air[i] = (rng() * 2 - 1) * env * 0.18;
+      }
+      applyBiquadInPlace(body, sr, 'bandpass', 420 + rng() * 120, 1.8);
+      applyBiquadInPlace(body, sr, 'lowpass', 1100, 0.7);
+      applyBiquadInPlace(air, sr, 'bandpass', 2400, 0.7);
+      for (let i = 0; i < len; i++) buf[i] += body[i] * 0.92 + air[i] * 0.14;
+    };
+  }
+
+  function renderJungleCicada() {
+    return (buf, sr, rng) => {
+      const len = buf.length;
+      const dur = len / sr;
+      const buzz = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const u = t / dur;
+        const env = Math.sin(u * Math.PI) * (0.52 + 0.48 * Math.sin(2 * Math.PI * (12 + (rng() * 0.001)) * t));
+        buzz[i] = (rng() * 2 - 1) * env;
+      }
+      applyBiquadInPlace(buzz, sr, 'bandpass', 1650 + rng() * 260, 1.15);
+      applyBiquadInPlace(buzz, sr, 'lowpass', 2800, 0.72);
+      for (let i = 0; i < len; i++) buf[i] += buzz[i] * 0.78;
+    };
+  }
+
   // ==================== 二、全量离线物理拟音采样池定义 ====================
 
   function bakeFoleyBank() {
@@ -1035,6 +1262,31 @@ export function createDuelAudio() {
       xiao_2:             { count: 1, dur: 2.15, baseSeed: 6021, peak: 0.78, render: renderXiaoNote(587.33) },
       xiao_3:             { count: 1, dur: 2.15, baseSeed: 6031, peak: 0.78, render: renderXiaoNote(659.25) },
       xiao_4:             { count: 1, dur: 2.15, baseSeed: 6041, peak: 0.78, render: renderXiaoNote(783.99) },
+
+      // M2 战斗人声气口、兽吼与草原号角拟音池（全 3 变体防复读 + 严格压制 2-6.5kHz 刺耳度）
+      vocal_kiai_light:   { count: 3, dur: 0.22, baseSeed: 6401, peak: 0.78, render: renderVocalEffort({ f0Start: 148, f0End: 110, f1: 490, f2: 1180, breathAmt: 0.44, dur: 0.17, rough: 0.12 }) },
+      vocal_kiai_heavy:   { count: 3, dur: 0.30, baseSeed: 6451, peak: 0.86, render: renderVocalEffort({ f0Start: 156, f0End: 88,  f1: 520, f2: 1140, breathAmt: 0.38, dur: 0.26, rough: 0.20 }) },
+      vocal_warn_shout:   { count: 3, dur: 0.32, baseSeed: 6501, peak: 0.88, render: renderVocalEffort({ f0Start: 208, f0End: 136, f1: 600, f2: 1360, breathAmt: 0.42, dur: 0.28, rough: 0.22 }) },
+      vocal_hurt_grunt:   { count: 3, dur: 0.24, baseSeed: 6551, peak: 0.82, render: renderVocalEffort({ f0Start: 132, f0End: 78,  f1: 360, f2: 860,  breathAmt: 0.32, dur: 0.20, rough: 0.18 }) },
+      vocal_break_gasp:   { count: 3, dur: 0.30, baseSeed: 6601, peak: 0.76, render: renderVocalEffort({ f0Start: 122, f0End: 84,  f1: 420, f2: 960,  breathAmt: 0.56, dur: 0.26, rough: 0.14 }) },
+      beast_wolf_growl:   { count: 3, dur: 0.56, baseSeed: 6651, peak: 0.88, render: renderBeastGrowl() },
+      steppe_war_horn:    { count: 3, dur: 1.32, baseSeed: 6701, peak: 0.86, render: renderSteppeWarHorn() },
+
+      // M2 雨林竹笛五声、碎铃、蛙鸣虫鸣 & 草原马头琴/胡笳池
+      dizi_0:             { count: 1, dur: 0.92, baseSeed: 6801, peak: 0.80, render: renderDiziNote(587.33) },  // D5
+      dizi_1:             { count: 1, dur: 0.90, baseSeed: 6811, peak: 0.80, render: renderDiziNote(659.25) },  // E5
+      dizi_2:             { count: 1, dur: 0.88, baseSeed: 6821, peak: 0.80, render: renderDiziNote(783.99) },  // G5
+      dizi_3:             { count: 1, dur: 0.86, baseSeed: 6831, peak: 0.80, render: renderDiziNote(880.00) },  // A5
+      dizi_4:             { count: 1, dur: 0.84, baseSeed: 6841, peak: 0.80, render: renderDiziNote(987.77) },  // B5
+      dizi_5:             { count: 1, dur: 0.82, baseSeed: 6851, peak: 0.80, render: renderDiziNote(1174.66) }, // D6
+      jade_bell:          { count: 3, dur: 0.38, baseSeed: 6901, peak: 0.72, render: renderJadeBell() },
+      frog_croak:         { count: 3, dur: 0.34, baseSeed: 6951, peak: 0.74, render: renderFrogCroak() },
+      jungle_cicada:      { count: 3, dur: 0.86, baseSeed: 6981, peak: 0.58, render: renderJungleCicada() },
+      matouqin_0:         { count: 1, dur: 1.35, baseSeed: 7001, peak: 0.84, render: renderMatouqinNote(146.83) }, // D3
+      matouqin_1:         { count: 1, dur: 1.30, baseSeed: 7011, peak: 0.84, render: renderMatouqinNote(174.61) }, // F3
+      matouqin_2:         { count: 1, dur: 1.25, baseSeed: 7021, peak: 0.84, render: renderMatouqinNote(196.00) }, // G3
+      matouqin_3:         { count: 1, dur: 1.20, baseSeed: 7031, peak: 0.84, render: renderMatouqinNote(220.00) }, // A3
+      matouqin_4:         { count: 1, dur: 1.15, baseSeed: 7041, peak: 0.84, render: renderMatouqinNote(261.63) }, // C4
     };
 
     foleyBank = Object.create(null);
@@ -1045,11 +1297,16 @@ export function createDuelAudio() {
     const priorityOrder = [
       'step_sand', 'step_stone', 'slash_light', 'hit_cloth_light', 'guard_steel', 'parry_perfect',
       'cloth_whoosh', 'wood_clack', 'war_drum', 'slash_heavy', 'hit_garrison_light', 'hit_cloth_heavy',
+      'vocal_kiai_light', 'vocal_kiai_heavy', 'vocal_warn_shout', 'vocal_hurt_grunt', 'vocal_break_gasp',
+      'beast_wolf_growl', 'steppe_war_horn',
       'hit_garrison_heavy', 'hit_heavy_light', 'hit_heavy_heavy', 'hit_stone', 'guard_heavy', 'guard_stone',
       'step_ice', 'step_water', 'whetstone_rub', 'fire_crackle', 'wing_flutter', 'reed_brush', 'pot_shatter', 'water_pour', 'bow_draw', 'bow_release',
       'chain_snap', 'fire_whoosh', 'pebble_bounce', 'ice_crack', 'iaido_draw', 'execution', 'posture_break',
-      'water_drip', 'guqin_0', 'guqin_2', 'guqin_3', 'guqin_5', 'guqin_6', 'guqin_7', 'guqin_1', 'guqin_4', 'guqin_8',
+      'water_drip', 'jade_bell', 'frog_croak', 'jungle_cicada',
+      'guqin_0', 'guqin_2', 'guqin_3', 'guqin_5', 'guqin_6', 'guqin_7', 'guqin_1', 'guqin_4', 'guqin_8',
       'xiao_0', 'xiao_2', 'xiao_3', 'xiao_1', 'xiao_4', 'bronze_bell', 'thunder_roll',
+      'dizi_0', 'dizi_1', 'dizi_2', 'dizi_3', 'dizi_4', 'dizi_5',
+      'matouqin_0', 'matouqin_1', 'matouqin_2', 'matouqin_3', 'matouqin_4',
       'zheng_0', 'zheng_3', 'zheng_5', 'zheng_6', 'zheng_8', 'zheng_9', 'zheng_11', 'zheng_1', 'zheng_2', 'zheng_4', 'zheng_7', 'zheng_10', 'zheng_12',
     ];
     for (let round = 0; round < 5; round++) {
@@ -1100,6 +1357,8 @@ export function createDuelAudio() {
       else if (spaceName === 'cliff') reverbBuffers.cliff = buildImpulseBuffer(1.12, 2.45, 2500, 0.115, [0.028, 0.064, 0.115, 0.178]);
       else if (spaceName === 'citadel') reverbBuffers.citadel = buildImpulseBuffer(0.88, 2.30, 1850, 0.068, [0.014, 0.031, 0.052, 0.081]);
       else if (spaceName === 'cave') reverbBuffers.cave = buildImpulseBuffer(1.28, 1.92, 1320, 0.058, [0.009, 0.019, 0.033, 0.049, 0.072]);
+      else if (spaceName === 'rainforest') reverbBuffers.rainforest = buildImpulseBuffer(0.68, 2.55, 1680, 0.036, [0.012, 0.028, 0.049, 0.074]);
+      else if (spaceName === 'grassland') reverbBuffers.grassland = buildImpulseBuffer(0.32, 3.85, 2200, 0, [0.018, 0.044]);
       else reverbBuffers.desert = buildImpulseBuffer(0.24, 3.6, 2100, 0, [0.014, 0.032]);
     }
     return reverbBuffers[spaceName] || reverbBuffers.desert;
@@ -1228,32 +1487,42 @@ export function createDuelAudio() {
     return true;
   }
 
-  /** 可选外置实录采样覆盖接口（如后续在 assets/sfx/ 放入真实 .ogg/.mp3 录音，可无缝接管指定池并保留程序物理兜底！） */
+  /** 可选外置实录采样覆盖接口（如后续在 assets/sfx/ 放入真实 .ogg/.mp3/.wav 录音，可无缝接管指定池并保留程序物理兜底！） */
   async function loadExternalSamples(manifestMap = {}) {
-    if (!ctx || !manifestMap || typeof fetch !== 'function') return { loaded: 0 };
+    if (!ctx || !manifestMap || typeof fetch !== 'function') {
+      return { loaded: 0, replacedPools: [], fallbackPools: Object.keys(manifestMap || {}) };
+    }
     if (!foleyBank) foleyBank = Object.create(null);
     let loaded = 0;
+    const replacedPools = [];
+    const fallbackPools = [];
     for (const [poolName, urls] of Object.entries(manifestMap)) {
       const list = Array.isArray(urls) ? urls : [urls];
       const decoded = [];
       for (const url of list) {
         try {
+          if (typeof url !== 'string' || !url.trim()) continue;
           const resp = await fetch(url);
           if (!resp.ok) continue;
           const ab = await resp.arrayBuffer();
-          const buf = await ctx.decodeAudioData(ab);
-          if (buf) decoded.push(buf);
+          const buf = await ctx.decodeAudioData(ab.slice(0));
+          if (buf && buf.length > 0) decoded.push(buf);
         } catch (_) {
-          // 离线/缺文件时自动回退至物理建模采样池，零报错
+          // 离线/缺文件/损坏音频时自动回退至物理建模采样池，零报错
         }
       }
       if (decoded.length > 0) {
         foleyBank[poolName] = decoded;
         delete shuffleBags[poolName];
+        replacedPools.push(poolName);
         loaded += decoded.length;
+      } else {
+        // 确保降级路径立刻保有物理建模兜底池可用
+        ensureFoleyPool(poolName);
+        fallbackPools.push(poolName);
       }
     }
-    return { loaded };
+    return { loaded, replacedPools, fallbackPools };
   }
 
   function buildDriveCurve(k = 24) {
@@ -1493,6 +1762,15 @@ export function createDuelAudio() {
     } else if (biome === 'citadel' || biome === 'iron_gate') {
       nextSpace = 'citadel';
       targetWet = 0.26;
+    } else if (biome === 'rainforest' || biome === 'marsh_pass') {
+      nextSpace = 'rainforest';
+      targetWet = 0.18;
+    } else if (biome === 'grassland') {
+      nextSpace = 'grassland';
+      targetWet = 0.07;
+    } else if (biome === 'thunder_plateau' || biome === 'thunder_gorge') {
+      nextSpace = 'cliff';
+      targetWet = 0.24;
     }
     if (nextSpace !== curSpace) {
       curSpace = nextSpace;
@@ -1505,6 +1783,7 @@ export function createDuelAudio() {
   function updateAmbience({
     windGust = 1.0,
     nearWater = 0,
+    nearWaterfall = 0,
     nearFire = 0,
     rainIntensity = 0,
     stormIntensity = 0,
@@ -1526,27 +1805,44 @@ export function createDuelAudio() {
     const isCave = biome === 'cave' || (typeof biome === 'string' && biome.startsWith('cave_'));
     const isCliff = biome === 'frost_cliff' || biome === 'sword_tomb';
     const isCanal = biome === 'canal_tunnels' || biome === 'canal_sanctum';
-    // 晴天静风极轻柔（几乎化入空气静谧），仅在风沙/暴雪/雷暴或霜崖阵风时自然抬升低通截止与响度！
-    const severeWind = Math.max(sandIntensity, blizzardIntensity, stormIntensity * 0.85);
+    const isRainforest = biome === 'rainforest' || biome === 'marsh_pass';
+    const isGrassland = biome === 'grassland';
+    const isThunder = biome === 'thunder_plateau' || biome === 'thunder_gorge';
+    // 晴天静风极轻柔；苍茫大草原突出开阔长风呼啸动态，苍翠雨林突出低沉瀑布轰鸣，紫电雷台突出高崖低沉压风！
+    const severeWind = Math.max(sandIntensity, blizzardIntensity, stormIntensity * 0.85, isThunder ? 0.35 : 0);
     const wTarget = isCave
       ? 0.004
       : isCanal
         ? 0.005
-        : Math.min(0.068, (0.012 + Math.max(0, windGust - 0.85) * 0.014 + severeWind * 0.032) * (isCliff ? 1.18 : 1.0) * (1 - fogDensity * 0.30));
+        : isGrassland
+          ? Math.min(0.072, (0.022 + Math.max(0, windGust - 0.72) * 0.024 + severeWind * 0.028) * (1 - fogDensity * 0.22))
+          : isRainforest
+            ? Math.min(0.048, (0.015 + Math.max(0, windGust - 0.85) * 0.012 + rainIntensity * 0.016))
+            : Math.min(0.068, (0.012 + Math.max(0, windGust - 0.85) * 0.014 + severeWind * 0.032) * (isCliff ? 1.18 : 1.0) * (1 - fogDensity * 0.30));
     const wFreq = isCave
       ? 160
-      : (isCliff || blizzardIntensity > 0.35)
-        ? (260 + windGust * 95 + blizzardIntensity * 180)
-        : sandIntensity > 0.35
-          ? (240 + windGust * 85 + sandIntensity * 165)
-          : (180 + windGust * 58 + stormIntensity * 120);
+      : isGrassland
+        ? (225 + windGust * 105 + severeWind * 145)
+        : isRainforest
+          ? (210 + windGust * 48 + rainIntensity * 90)
+          : (isCliff || blizzardIntensity > 0.35)
+            ? (260 + windGust * 95 + blizzardIntensity * 180)
+            : sandIntensity > 0.35
+              ? (240 + windGust * 85 + sandIntensity * 165)
+              : (180 + windGust * 58 + stormIntensity * 120);
     windFilter.frequency.setTargetAtTime(Math.min(680, Math.max(150, wFreq)), now, 0.32);
     windGain.gain.setTargetAtTime(wTarget, now, 0.32);
 
-    // 溪水底噪严格仅响应真实水源（不再借给营火发 340Hz 怪嗡鸣！）
+    // 溪水与远近瀑布低频轰鸣（严格仅响应真实水源/雨林瀑布，零高 Q 管鸣）
     const caveDamp = isCave ? 0.007 : 0;
-    const wfTarget = Math.min(0.048, nearWater * 0.036 + caveDamp);
-    const wfFreq = isCave ? 560 : (680 + nearWater * 260);
+    const wfProx = Math.max(0, Math.min(1, nearWaterfall || 0));
+    const rfBaseMist = isRainforest ? 0.010 : 0;
+    const wfTarget = Math.min(0.064, Math.max(nearWater * 0.036, wfProx * 0.056) + caveDamp + rfBaseMist);
+    const wfFreq = isCave
+      ? 560
+      : wfProx > 0.12
+        ? (310 + wfProx * 320) // 远瀑沉闷低频轰鸣 -> 近瀑舒展宽水幕
+        : (680 + nearWater * 260);
     waterFilter.frequency.setTargetAtTime(wfFreq, now, 0.24);
     waterGain.gain.setTargetAtTime(wfTarget, now, 0.24);
 
@@ -1627,6 +1923,76 @@ export function createDuelAudio() {
     [3,  0, 0.96, 2], [5,  null, 0.82, 0], [9,  3,    0.94, 0], [11, null, 0.92, 0],
     [12, 5, 1.00, 1], [11, 3,    0.88, 0], [9,  0,    0.94, 0], [5,  0,    1.00, 3],
   ];
+
+  // 柳青岚 · 苍翠雨林 32 步两境战曲（参照《十面埋伏/广陵散》32 步密度：竹笛疾音 + 竹梆急鼓 + 玉碎铃）
+  // [diziIdx|null, drumHit(0..1), bellAccent(0|1|2), clack(0|1)]
+  const SCORE_LQL_P1 = [
+    [2, 0.90, 1, 0], [null, 0.00, 0, 1], [3, 0.55, 0, 0], [4, 0.00, 0, 1],
+    [2, 0.82, 0, 0], [1, 0.45, 1, 0], [0, 0.00, 0, 1], [1, 0.72, 0, 0],
+    [3, 0.95, 1, 0], [null, 0.38, 0, 1], [4, 0.62, 0, 0], [5, 0.00, 2, 0],
+    [4, 0.84, 0, 1], [3, 0.48, 0, 0], [2, 0.76, 1, 1], [null, 0.40, 0, 0],
+    [0, 0.92, 1, 0], [2, 0.00, 0, 1], [3, 0.60, 0, 0], [2, 0.44, 1, 0],
+    [4, 0.86, 0, 1], [3, 0.00, 0, 0], [1, 0.68, 0, 1], [0, 0.42, 1, 0],
+    [2, 0.96, 2, 0], [3, 0.46, 0, 1], [4, 0.72, 0, 0], [2, 0.00, 1, 1],
+    [1, 0.88, 0, 0], [0, 0.52, 0, 1], [2, 0.74, 1, 0], [null, 0.50, 0, 1],
+  ];
+  const SCORE_LQL_P2 = [
+    [4, 1.00, 2, 1], [5, 0.52, 0, 0], [4, 0.78, 1, 1], [3, 0.48, 0, 1],
+    [2, 0.96, 0, 0], [3, 0.62, 1, 1], [4, 0.82, 0, 0], [5, 0.58, 2, 1],
+    [3, 1.00, 1, 0], [2, 0.50, 0, 1], [4, 0.86, 1, 0], [3, 0.56, 0, 1],
+    [1, 0.94, 0, 0], [2, 0.64, 1, 1], [0, 0.88, 2, 0], [2, 0.52, 0, 1],
+    [5, 1.00, 2, 1], [4, 0.56, 0, 0], [3, 0.84, 1, 1], [4, 0.54, 0, 0],
+    [2, 0.96, 0, 1], [1, 0.66, 1, 0], [3, 0.82, 0, 1], [2, 0.58, 2, 0],
+    [4, 1.00, 1, 1], [3, 0.60, 0, 0], [2, 0.88, 1, 1], [1, 0.54, 0, 1],
+    [0, 0.98, 2, 0], [2, 0.68, 0, 1], [3, 0.86, 1, 0], [4, 0.72, 0, 1],
+  ];
+
+  // 敕勒长风主 · 呼延朔 32 步两境草原战曲（马头琴/胡笳拉弦 + 急蹄双鼓 + 雄浑草原战角！）
+  // [matouqinIdx|null, hoofDrum(0..1), hornOrXiao(0=none,1=horn,2=xiao), steel(0|1)]
+  const SCORE_CHILE_P1 = [
+    [0, 1.00, 1, 0], [null, 0.00, 0, 0], [null, 0.52, 0, 0], [2, 0.68, 0, 0],
+    [3, 0.92, 0, 1], [null, 0.44, 0, 0], [2, 0.64, 0, 0], [1, 0.00, 0, 0],
+    [0, 0.96, 0, 0], [null, 0.48, 0, 0], [1, 0.62, 2, 0], [2, 0.50, 0, 0],
+    [3, 0.90, 0, 1], [4, 0.46, 0, 0], [3, 0.74, 0, 0], [2, 0.42, 0, 0],
+    [4, 1.00, 0, 0], [null, 0.50, 0, 0], [3, 0.70, 0, 1], [2, 0.48, 0, 0],
+    [1, 0.92, 2, 0], [null, 0.44, 0, 0], [0, 0.72, 0, 0], [1, 0.52, 0, 0],
+    [2, 0.96, 0, 1], [3, 0.50, 0, 0], [4, 0.78, 0, 0], [3, 0.46, 0, 0],
+    [2, 0.94, 0, 0], [1, 0.56, 0, 1], [0, 0.84, 0, 0], [null, 0.48, 0, 0],
+  ];
+  const SCORE_CHILE_P2 = [
+    [0, 1.00, 1, 1], [2, 0.58, 0, 0], [3, 0.76, 0, 0], [4, 0.62, 0, 1],
+    [3, 0.98, 0, 0], [2, 0.60, 0, 0], [4, 0.82, 2, 1], [3, 0.56, 0, 0],
+    [2, 1.00, 0, 1], [1, 0.62, 0, 0], [0, 0.80, 0, 0], [2, 0.64, 0, 1],
+    [3, 0.96, 0, 0], [4, 0.66, 0, 0], [3, 0.86, 0, 1], [2, 0.58, 0, 0],
+    [4, 1.00, 1, 1], [3, 0.64, 0, 0], [2, 0.82, 0, 0], [3, 0.62, 0, 1],
+    [4, 0.98, 2, 0], [3, 0.66, 0, 0], [1, 0.84, 0, 1], [0, 0.60, 0, 0],
+    [2, 1.00, 0, 1], [3, 0.68, 0, 0], [4, 0.86, 0, 0], [2, 0.62, 0, 1],
+    [1, 0.96, 0, 0], [0, 0.72, 0, 0], [3, 0.90, 0, 1], [0, 0.68, 0, 0],
+  ];
+
+  function playDiziNote(idx, vol = 0.12, { delay = 0, pan = 0, rate = 1.0, targetBus = null, metaKind = 'dizi_music' } = {}) {
+    const safeIdx = Math.max(0, Math.min(5, idx | 0));
+    playBaked(`dizi_${safeIdx}`, {
+      vol,
+      rate: rate * jitter(0.004),
+      pan,
+      delay,
+      targetBus: targetBus || dryBus,
+      metaKind,
+    });
+  }
+
+  function playMatouqinNote(idx, vol = 0.14, { delay = 0, pan = 0, rate = 1.0, targetBus = null, metaKind = 'matouqin_music' } = {}) {
+    const safeIdx = Math.max(0, Math.min(4, idx | 0));
+    playBaked(`matouqin_${safeIdx}`, {
+      vol,
+      rate: rate * jitter(0.004),
+      pan,
+      delay,
+      targetBus: targetBus || dryBus,
+      metaKind,
+    });
+  }
 
   function updateBossMusic(dt, { active = false, phase = 1, paused = false, style = 'drum' } = {}) {
     if (!active || paused || muted || volDrum <= 0.005 || !ctx || ctx.state !== 'running') {
@@ -1859,6 +2225,133 @@ export function createDuelAudio() {
       return;
     }
 
+    if (style === 'liuqinglan') {
+      // 柳青岚「碧渊瘴主」32 步两境专属战曲：一境《拂岚竹影》清越竹笛急鼓碎铃 / 二境《雨落瘴旋》急笛重拍幽弦！
+      const isP2 = phase >= 2;
+      const score = isP2 ? SCORE_LQL_P2 : SCORE_LQL_P1;
+      const stepDur = isP2 ? 0.138 : 0.160;
+      bossBeatTimer = stepDur;
+      const step = bossStepIdx % score.length;
+      const [diziIdx, drumHit, bellAcc, clack] = score[step];
+      bossStepIdx += 1;
+      const pan = Math.sin(step * 0.58) * 0.30;
+
+      if (diziIdx !== null) {
+        playDiziNote(diziIdx, (isP2 ? 0.125 : 0.105) * volDrum, {
+          pan,
+          rate: isP2 ? 1.03 : 1.0,
+          targetBus: dryBus,
+          metaKind: isP2 ? 'lql_music_p2' : 'lql_music_p1',
+        });
+      }
+      if (drumHit > 0) {
+        playBaked('war_drum', {
+          vol: (isP2 ? 0.19 : 0.15) * drumHit * volDrum,
+          rate: (step % 8 === 0 ? 1.02 : 1.18) * jitter(0.03),
+          pan: -pan * 0.4,
+          targetBus: dryBus,
+          metaKind: 'lql_music_drum',
+        });
+      }
+      if (bellAcc > 0) {
+        playBaked('jade_bell', {
+          vol: (bellAcc === 2 ? 0.115 : 0.075) * volDrum,
+          rate: (bellAcc === 2 ? 1.12 : 0.98) * jitter(0.04),
+          pan: pan * 0.9,
+          targetBus: dryBus,
+          metaKind: 'lql_music_bell',
+        });
+      }
+      if (clack > 0) {
+        playBaked('wood_clack', {
+          vol: (isP2 ? 0.088 : 0.064) * volDrum,
+          rate: (step % 4 === 1 ? 1.32 : 1.14) * jitter(0.04),
+          pan: -pan * 0.6,
+          targetBus: dryBus,
+          metaKind: 'lql_music_clack',
+        });
+      }
+      if (step === 0 || (isP2 && step === 16)) {
+        playGuqinNote(step === 0 ? 0 : 2, (isP2 ? 0.115 : 0.085) * volDrum, {
+          rate: 0.88,
+          pan: 0,
+          targetBus: dryBus,
+          metaKind: 'lql_music_drone',
+        });
+      }
+      return;
+    }
+
+    if (style === 'chile_windlord') {
+      // 敕勒长风主 · 呼延朔 32 步两境专属草原战曲：一境《敕勒长风》马头琴胡笳+急蹄双鼓+战角 / 二境《破阵狂飙》狂澜急蹄！
+      const isP2 = phase >= 2;
+      const score = isP2 ? SCORE_CHILE_P2 : SCORE_CHILE_P1;
+      const stepDur = isP2 ? 0.142 : 0.168;
+      bossBeatTimer = stepDur;
+      const step = bossStepIdx % score.length;
+      const [mqIdx, hoofHit, hornCode, steel] = score[step];
+      bossStepIdx += 1;
+      const pan = Math.sin(step * 0.52) * 0.28;
+
+      if (mqIdx !== null) {
+        playMatouqinNote(mqIdx, (isP2 ? 0.165 : 0.145) * volDrum, {
+          pan,
+          rate: isP2 && step % 8 === 0 ? 1.0 : 1.0,
+          targetBus: dryBus,
+          metaKind: isP2 ? 'chile_music_p2' : 'chile_music_p1',
+        });
+      }
+      if (hoofHit > 0) {
+        const baseDrum = (isP2 ? 0.22 : 0.18) * hoofHit * volDrum;
+        playBaked('war_drum', {
+          vol: baseDrum,
+          rate: (step % 8 === 0 ? 0.84 : step % 4 === 0 ? 0.96 : 1.14) * jitter(0.03),
+          pan: -pan * 0.35,
+          targetBus: dryBus,
+          metaKind: 'chile_music_hoof',
+        });
+        // 草原急蹄双鼓附点（马蹄奔腾感）
+        if (hoofHit >= 0.76) {
+          playBaked('war_drum', {
+            vol: baseDrum * 0.56,
+            rate: 1.24 * jitter(0.03),
+            delay: stepDur * 0.48,
+            pan: pan * 0.35,
+            targetBus: dryBus,
+            metaKind: 'chile_music_hoof',
+          });
+        }
+      }
+      if (hornCode === 1) {
+        playBaked('steppe_war_horn', {
+          vol: (isP2 ? 0.155 : 0.125) * volDrum,
+          rate: (isP2 ? 1.04 : 0.98) * jitter(0.02),
+          pan: step === 0 ? -0.22 : 0.22,
+          targetBus: dryBus,
+          metaKind: 'chile_music_horn',
+        });
+      } else if (hornCode === 2) {
+        playBaked(`xiao_${(step >> 2) % 4}`, {
+          vol: (isP2 ? 0.088 : 0.074) * volDrum,
+          rate: 0.96,
+          pan: -pan * 0.7,
+          targetBus: dryBus,
+          metaKind: 'chile_music_hujia',
+        });
+      }
+      if (steel > 0) {
+        playBaked('guard_steel', {
+          vol: (isP2 ? 0.095 : 0.068) * volDrum,
+          rate: (isP2 ? 0.92 : 0.82) * jitter(0.04),
+          pan: pan * 0.8,
+          lpFreq: 2500,
+          targetBus: dryBus,
+          metaKind: 'chile_music_steel',
+        });
+      }
+      return;
+    }
+
     const p = phase >= 3 ? 3 : phase >= 2 ? 2 : 1;
     const stepDur = p === 3 ? 0.235 : p === 2 ? 0.29 : 0.39;
     bossBeatTimer = stepDur;
@@ -1922,6 +2415,9 @@ export function createDuelAudio() {
     const isCanal = biome === 'canal_tunnels' || biome === 'canal_sanctum';
     const isCliff = biome === 'frost_cliff' || biome === 'sword_tomb';
     const isCitadel = biome === 'iron_gate' || biome === 'citadel';
+    const isRainforest = biome === 'rainforest' || biome === 'marsh_pass';
+    const isGrassland = biome === 'grassland';
+    const isThunder = biome === 'thunder_plateau' || biome === 'thunder_gorge';
 
     if (isCave || isCanal) {
       playBaked('water_drip', {
@@ -1932,6 +2428,69 @@ export function createDuelAudio() {
         playGuqinNote(Math.floor(Math.random() * 4), 0.036, { delay: 0.45, pan: (Math.random() - 0.5) * 0.35, targetBus: ambBus });
       }
       exploreNoteTimer = 6.2 + Math.random() * 5.8;
+    } else if (isRainforest) {
+      // 苍翠雨林独立生态声场：碧潭蛙鸣 + 林冠柔虫鸣 + 稀疏竹笛留白（绝不喧宾夺主）
+      const roll = Math.random();
+      const basePan = (Math.random() - 0.5) * 0.58;
+      if (roll < 0.42) {
+        playBaked('frog_croak', {
+          vol: 0.042, rate: jitter(0.08), pan: basePan,
+          targetBus: ambBus, metaKind: 'explore_rainforest_frog',
+        });
+        if (Math.random() < 0.38) {
+          playBaked('water_drip', { vol: 0.030, rate: jitter(0.12), delay: 0.55, pan: -basePan * 0.6, targetBus: ambBus, metaKind: 'explore_drip' });
+        }
+      } else if (roll < 0.74) {
+        playBaked('jungle_cicada', {
+          vol: 0.034, rate: jitter(0.06), pan: basePan,
+          targetBus: ambBus, metaKind: 'explore_rainforest_insect',
+        });
+      } else {
+        const d0 = Math.floor(Math.random() * 4);
+        playDiziNote(d0, 0.044, { pan: basePan * 0.6, targetBus: ambBus, metaKind: 'explore_rainforest_dizi' });
+        playDiziNote(Math.min(5, d0 + 1), 0.034, { delay: 0.72, pan: -basePan * 0.4, targetBus: ambBus, metaKind: 'explore_rainforest_dizi' });
+      }
+      exploreNoteTimer = 10.5 + Math.random() * 7.5;
+    } else if (isGrassland) {
+      // 苍茫大草原独立生态声场：稀疏苍凉马头琴/胡笳与孤箫长风留白
+      const basePan = (Math.random() - 0.5) * 0.40;
+      if (Math.random() < 0.58) {
+        const m0 = Math.floor(Math.random() * 4);
+        playMatouqinNote(m0, 0.052, { pan: basePan, targetBus: ambBus, metaKind: 'explore_grassland_hujia' });
+        if (Math.random() < 0.45) {
+          playMatouqinNote((m0 + 2) % 5, 0.040, { delay: 1.15, pan: -basePan * 0.5, targetBus: ambBus, metaKind: 'explore_grassland_hujia' });
+        }
+      } else {
+        let idx = Math.floor(Math.random() * XIAO_COUNT);
+        if (idx === exploreLastNote) idx = (idx + 1) % XIAO_COUNT;
+        exploreLastNote = idx;
+        playBaked(`xiao_${idx}`, {
+          vol: 0.044, rate: 0.94 * jitter(0.008), pan: basePan,
+          targetBus: ambBus, metaKind: 'explore_grassland_xiao',
+        });
+      }
+      exploreNoteTimer = 12.5 + Math.random() * 8.5;
+    } else if (isThunder) {
+      // Phase E3 (N1) 紫电雷台独立生态声场：低频远雷沉滚 + 稀疏古编钟清鸣
+      const basePan = (Math.random() - 0.5) * 0.52;
+      if (Math.random() < 0.56) {
+        playBaked('thunder_roll', {
+          vol: 0.048, rate: 0.78 * jitter(0.06), pan: basePan, lpFreq: 480,
+          targetBus: ambBus, metaKind: 'explore_thunder_rumble',
+        });
+      } else {
+        playBaked('bronze_bell', {
+          vol: 0.042, rate: 0.92 * jitter(0.04), pan: basePan,
+          targetBus: ambBus, metaKind: 'explore_thunder_bell',
+        });
+        if (Math.random() < 0.40) {
+          playBaked('bronze_bell', {
+            vol: 0.030, rate: 1.16 * jitter(0.04), delay: 0.95, pan: -basePan * 0.5,
+            targetBus: ambBus, metaKind: 'explore_thunder_bell',
+          });
+        }
+      }
+      exploreNoteTimer = 11.0 + Math.random() * 7.5;
     } else if (isCliff) {
       let idx = Math.floor(Math.random() * XIAO_COUNT);
       if (idx === exploreLastNote) idx = (idx + 1) % XIAO_COUNT;
@@ -2032,12 +2591,15 @@ export function createDuelAudio() {
     } else if (kind === 'posture_break') {
       parryStreak = 0;
       playBaked('posture_break', { vol: 0.98, rate: jitter(0.03), pan, duck: 0.78 });
+      playBaked('vocal_break_gasp', { vol: 0.34, rate: jitter(0.05), delay: 0.03, pan });
     } else if (kind === 'hero_hurt') {
       parryStreak = 0;
       playBaked('hit_garrison_heavy', { vol: 0.88, rate: 0.86 * j, pan: 0, duck: 0.55 });
+      playBaked('vocal_hurt_grunt', { vol: 0.42, rate: j, delay: 0.015, pan: 0 });
     } else if (kind === 'hero_guard_break') {
       parryStreak = 0;
       playBaked('posture_break', { vol: 0.86, rate: 1.12, pan: 0, duck: 0.65 });
+      playBaked('vocal_break_gasp', { vol: 0.40, rate: 0.96 * j, delay: 0.025, pan: 0 });
     } else if (kind === 'ground_slam') {
       playBaked('hit_stone', { vol: 0.92, rate: 0.74 * j, pan, duck: 0.55 });
       playBaked('war_drum', { vol: 0.68, rate: 0.78 * j, pan });
@@ -2070,9 +2632,100 @@ export function createDuelAudio() {
       playBaked('war_drum', { vol: 0.50, rate: 0.80 * j, delay: 0.012, pan });
     } else if (kind === 'yantuo_bomb_bat') {
       // 挥刀反抽黑火雷：清脆精钢击铁 + 灼热破空呼啸
-      playBaked('parry_steel', { vol: 0.66, rate: 1.18 * j, pan });
+      playBaked('parry_perfect', { vol: 0.66, rate: 1.18 * j, pan });
       playBaked('slash_heavy', { vol: 0.56, rate: 1.24 * j, delay: 0.01, pan });
-      playBaked('fire_ignite', { vol: 0.34, rate: 1.15 * j, delay: 0.025, pan });
+      playBaked('fire_whoosh', { vol: 0.34, rate: 1.15 * j, delay: 0.025, pan });
+    } else if (kind === 'vocal_kiai_light') {
+      emit('vocal_kiai_light', { vol: 0.34, rate: j });
+    } else if (kind === 'vocal_kiai_heavy') {
+      emit('vocal_kiai_heavy', { vol: 0.48, rate: j });
+    } else if (kind === 'vocal_warn_shout') {
+      emit('vocal_warn_shout', { vol: 0.54, rate: j });
+    } else if (kind === 'vocal_hurt_grunt') {
+      emit('vocal_hurt_grunt', { vol: 0.44, rate: j });
+    } else if (kind === 'vocal_break_gasp') {
+      emit('vocal_break_gasp', { vol: 0.42, rate: j });
+    } else if (kind === 'beast_wolf_growl') {
+      emit('beast_wolf_growl', { vol: 0.62, rate: j });
+    } else if (kind === 'steppe_war_horn') {
+      emit('steppe_war_horn', { vol: 0.68, rate: jitter(0.025), duck: 0.25 });
+    } else if (kind === 'lql_fan_flurry') {
+      // 柳青岚 · 碧扇三连掠：急促折扇破风 + 玉碎铃 + 轻叱气口
+      emit('cloth_whoosh', { vol: 0.56, rate: 1.28 * j });
+      emit('jade_bell', { vol: 0.34, rate: 1.16 * j, delay: 0.02 });
+      emit('vocal_kiai_light', { vol: 0.28, rate: 1.18 * j });
+    } else if (kind === 'lql_jade_sweep') {
+      // 柳青岚 · 翠岚横扫：长弧扇风 + 湿润竹叶翻涌 + 低沉短鼓
+      emit('slash_heavy', { vol: 0.54, rate: 1.08 * j });
+      emit('reed_brush', { vol: 0.44, rate: 1.12 * j, delay: 0.02 });
+      emit('jade_bell', { vol: 0.26, rate: 0.94 * j, delay: 0.04 });
+    } else if (kind === 'lql_wind_blades') {
+      // 柳青岚 · 翠叶风刃：清越竹笛急音 + 三道裂风刃鸣
+      playDiziNote(4, 0.24 * distGain, { pan, rate: 1.04, targetBus: sfxBus, metaKind: kind });
+      emit('slash_heavy', { vol: 0.58, rate: 1.24 * j, delay: 0.015 });
+      emit('jade_bell', { vol: 0.28, rate: 1.22 * j, delay: 0.03 });
+    } else if (kind === 'lql_venom_dive') {
+      // 柳青岚 · 毒岚掠影：俯冲疾风 + 瘴雾翻涌 + 厉叱气口
+      emit('cloth_whoosh', { vol: 0.64, rate: 1.36 * j });
+      emit('water_pour', { vol: 0.36, rate: 1.32 * j, delay: 0.02, lpFreq: 2100 });
+      emit('vocal_warn_shout', { vol: 0.38, rate: 1.18 * j });
+    } else if (kind === 'lql_vine_eruption') {
+      // 柳青岚 · 青藤破土：地下沉闷根裂 + 破土湿泥 + 碎铃回震
+      emit('hit_stone', { vol: 0.64, rate: 0.78 * j });
+      emit('reed_brush', { vol: 0.52, rate: 0.86 * j, delay: 0.03 });
+      emit('jade_bell', { vol: 0.32, rate: 0.88 * j, delay: 0.05 });
+    } else if (kind === 'lql_miasma_vortex') {
+      // 柳青岚 · 翠渊瘴旋：旋风呼啸 + 竹笛高啸 + 毒岚重鼓
+      playDiziNote(5, 0.28 * distGain, { pan, targetBus: sfxBus, metaKind: kind });
+      emit('fire_whoosh', { vol: 0.56, rate: 1.22 * j, lpFreq: 1850 });
+      emit('war_drum', { vol: 0.44, rate: 1.06 * j, delay: 0.02 });
+      emit('vocal_warn_shout', { vol: 0.42, rate: 1.16 * j });
+    } else if (kind === 'lql_shield_shatter') {
+      // 柳青岚 · 瘴盾震碎（M3 反抽风刃破盾强正反馈）
+      emit('ice_crack', { vol: 0.76, rate: 1.06 * j, duck: 0.55 });
+      emit('jade_bell', { vol: 0.44, rate: 1.28 * j, delay: 0.02 });
+      emit('vocal_break_gasp', { vol: 0.36, rate: 1.14 * j, delay: 0.04 });
+    } else if (kind === 'cw_gale_cleave') {
+      // 呼延朔 · 孤风斩马：沉重陌刀劲风 + 武将沉喝 + 战鼓重拍
+      emit('slash_heavy', { vol: 0.66, rate: 0.90 * j });
+      emit('vocal_kiai_heavy', { vol: 0.46, rate: 0.94 * j });
+      emit('war_drum', { vol: 0.42, rate: 0.86 * j, delay: 0.015 });
+    } else if (kind === 'cw_gale_follow') {
+      // 呼延朔 · 回锋截风：快节奏反手劲风 + 钢锋寒鸣 + 轻喝
+      emit('slash_light', { vol: 0.56, rate: 1.10 * j });
+      emit('iaido_draw', { vol: 0.42, rate: 1.18 * j, delay: 0.01 });
+      emit('vocal_kiai_light', { vol: 0.36, rate: 0.96 * j });
+    } else if (kind === 'cw_wind_crescent') {
+      // 呼延朔 · 敕勒风刃：马头琴拉弦急掠 + 狂风刀气破空
+      playMatouqinNote(3, 0.28 * distGain, { pan, rate: 1.06, targetBus: sfxBus, metaKind: kind });
+      emit('slash_heavy', { vol: 0.64, rate: 1.18 * j, delay: 0.015 });
+      emit('cloth_whoosh', { vol: 0.44, rate: 1.28 * j, delay: 0.02 });
+    } else if (kind === 'cw_step_lunge') {
+      // 呼延朔 · 踏风疾刺：疾踏沙尘 + 裂风尖啸 + 厉喝
+      emit('step_sand', { vol: 0.54, rate: 0.88 * j });
+      emit('iaido_draw', { vol: 0.56, rate: 1.14 * j, delay: 0.02 });
+      emit('vocal_kiai_heavy', { vol: 0.42, rate: 1.04 * j });
+    } else if (kind === 'cw_whirl_tempest') {
+      // 呼延朔 · 旋风破势斩：连续旋风呼啸 + 战鼓急擂 + 武将厉喝
+      emit('slash_heavy', { vol: 0.68, rate: 0.96 * j });
+      emit('slash_heavy', { vol: 0.54, rate: 1.14 * j, delay: 0.14 });
+      emit('war_drum', { vol: 0.52, rate: 0.88 * j, delay: 0.02 });
+      emit('vocal_warn_shout', { vol: 0.48, rate: 0.92 * j });
+    } else if (kind === 'cw_gale_charge') {
+      // 呼延朔 · 长风破阵突：雄浑草原战角 + 奔雷急踏 + 武将厉喝
+      emit('steppe_war_horn', { vol: 0.54, rate: 1.08 * j });
+      emit('war_drum', { vol: 0.56, rate: 0.84 * j, delay: 0.03 });
+      emit('vocal_warn_shout', { vol: 0.50, rate: 0.94 * j });
+    } else if (kind === 'cw_wolf_horn') {
+      // 呼延朔 · 吹角聚狼：雄浑草原战角 + 双狼低咆回应
+      emit('steppe_war_horn', { vol: 0.72, rate: 0.98 * j, duck: 0.35 });
+      emit('beast_wolf_growl', { vol: 0.54, rate: 1.06 * j, delay: 0.24, pan: -0.32 });
+      emit('beast_wolf_growl', { vol: 0.48, rate: 0.92 * j, delay: 0.42, pan: 0.32 });
+    } else if (kind === 'cw_megalith_crash') {
+      // 呼延朔 · 撞碎古牧巨石柱：崩石闷雷 + 破势喘息
+      emit('hit_stone', { vol: 0.96, rate: 0.66 * j, duck: 0.68 });
+      emit('war_drum', { vol: 0.74, rate: 0.68 * j, delay: 0.02 });
+      emit('vocal_break_gasp', { vol: 0.50, rate: 0.90 * j, delay: 0.08 });
     } else if (kind === 'shen_sword_wave') {
       playBaked('slash_heavy', { vol: 0.62, rate: 1.28 * j, pan });
       playBaked('ice_crack', { vol: 0.34, rate: 1.38 * j, delay: 0.015, pan, lpFreq: 5200 });
@@ -2086,9 +2739,10 @@ export function createDuelAudio() {
       playBaked('slash_heavy', { vol: 0.72, rate: 0.92 * j, delay: 0.015, pan });
       playBaked('war_drum', { vol: 0.64, rate: 0.80, delay: 0.02, pan });
     } else if (kind === 'unblockable_warn') {
-      // 危字杀意：沉重战鼓单击 + 干脆拔刃磨鞘寒鸣（取代刺耳电子蜂鸣！）
+      // 危字杀意：沉重战鼓单击 + 拔刃磨鞘寒鸣 + 厉喝气口（取代刺耳电子蜂鸣！）
       playBaked('war_drum', { vol: 0.52, rate: 0.92, pan });
       playBaked('iaido_draw', { vol: 0.46, rate: 1.38 * j, pan, lpFreq: 5600 });
+      playBaked('vocal_warn_shout', { vol: 0.36, rate: j, delay: 0.02, pan });
     } else if (kind === 'evade_shadow') {
       // 见影瞬步：衣袂疾掠 + 极轻竹梆空灵定拍（零电子和弦）
       playBaked('cloth_whoosh', { vol: 0.54, rate: 1.24 * j, pan });
@@ -2200,6 +2854,15 @@ export function createDuelAudio() {
       playBaked('thunder_roll', { vol: 0.56, rate: 0.76 * j, pan, lpFreq: 520 });
     } else if (kind === 'thunder_crack') {
       playBaked('thunder_roll', { vol: 0.92, rate: 1.04 * j, pan, duck: 0.48 });
+    } else if (kind === 'thunder_bell_ring') {
+      // 避雷古铜铃清鸣：古铜钟余韵 + 轻灵玉铃
+      emit('bronze_bell', { vol: 0.72, rate: 1.18 * j, duck: 0.25 });
+      emit('jade_bell', { vol: 0.34, rate: 0.94 * j, delay: 0.02 });
+    } else if (kind === 'thunder_chain_arc') {
+      // 古铜引雷柱链式导电弧：沉雷爆裂 + 精钢电击噼啪
+      emit('thunder_roll', { vol: 0.78, rate: 1.26 * j, duck: 0.42 });
+      emit('parry_perfect', { vol: 0.46, rate: 1.38 * j, delay: 0.01 });
+      emit('chain_snap', { vol: 0.42, rate: 1.52 * j, delay: 0.02 });
     } else if (kind === 'guqin_chord') {
       // Karplus-Strong 真丝弦五声拨奏（宫商角徵羽 D-E-G-A-D）
       const seq = [5, 6, 7, 8, 5];

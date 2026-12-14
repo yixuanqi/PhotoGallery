@@ -2,7 +2,6 @@
 import { createBrushBank } from './render/brushEngine.js';
 import { createGamepadBridge, loadGameSettings, saveGameSettings } from './core/gameSettings.js';
 import { createCrashLogger } from './core/crashLogger.js';
-import { installTestBridge } from './core/testBridge.js';
 import { createDuelAudio } from './audio/duelAudio.js';
 import { createWorldFacts } from './narrative/worldFacts.js';
 import { createHeroBuildState } from './combat/heroBuild.js';
@@ -260,18 +259,13 @@ function boot() {
   installCombatResolver(app);
   installSessionController(app);
   installFrameLoop(app);
-  installTestBridge(app);
 
-  // 初始化 32,000 × 19,000 丹霞孤台世界并展开商业水墨标题封面（v4 存档自动迁移归档 v3 旧卷）
+  // 初始化丹霞孤台世界并展开标题封面，启动时只读取一次存档。
   const bootMem = loadOrMigrateSaveV4();
   app.resetSlice(false, { silentTitle: true });
-  app.openTitleScreen();
+  app.openTitleScreen(bootMem);
   if (bootMem.status === 'archived_v3' && bootMem.notice) {
     app.showSaveToast(bootMem.notice, 4.6);
-  } else if (bootMem.status === 'corrupt') {
-    app.showSaveToast('旧存记已损坏，可启新程', 3.2);
-  } else if (bootMem.status === 'unsupported_version') {
-    app.showSaveToast('存记版本不受支持，可启新程', 3.2);
   } else if (bootMem.status === 'unavailable') {
     app.showSaveToast('浏览器未开放本地存记，本局照常游玩', 3.0);
   }

@@ -76,9 +76,38 @@ export function installCombatResolver(app) {
           && app.continent.inkSanctuaries.triggerWaterSlash(app.hero.x, app.hero.y, app.hero.facing || 0, heavySlash);
         const hitRf = !hitSanc && app.continent.rainforestBiome
           && app.continent.rainforestBiome.triggerWaterSlash(app.hero.x, app.hero.y, app.hero.facing || 0, heavySlash);
-        if (hitSanc || hitRf) {
+        const hitGr = !hitSanc && !hitRf && app.continent.grasslandBiome
+          && app.continent.grasslandBiome.triggerWaterSlash(app.hero.x, app.hero.y, app.hero.facing || 0, heavySlash);
+        if (hitSanc || hitRf || hitGr) {
           app.hero.combat._waterSlashFired = true;
           app.audio.play('oasis_spring', { pan: app.audioPanAt(app.hero.x) });
+        }
+        // 草原干燥枯草捆：火锋或重劈火星命中即点燃并借西风向东铺开狭长火道！
+        if (app.continent.grasslandBiome && (heavySlash || (app.hero.buildVisuals && app.hero.buildVisuals.fireBlade) || (app.hero.combat.emberTimer || 0) > 0)) {
+          const hx = app.hero.x + Math.cos(app.hero.facing || 0) * 66;
+          const hy = app.hero.y + Math.sin(app.hero.facing || 0) * 52;
+          if (app.continent.grasslandBiome.igniteHayBaleNear(app.stage?.props, hx, hy, 96)) {
+            app.audio.play('fire_ignite', { pan: app.audioPanAt(hx) });
+          }
+        }
+        // 草原「引风残旗桩」：任意近战挥刀斩断拉绳 -> 旗杆向东轰然倾倒砸晕重装敌兵！
+        if (app.continent.grasslandBiome && !app.hero.combat._bannerChopFired) {
+          const cxB = app.hero.x + Math.cos(app.hero.facing || 0) * 62;
+          const cyB = app.hero.y + Math.sin(app.hero.facing || 0) * 48;
+          if (app.continent.grasslandBiome.chopBannerPoleNear(app.stage?.props, app.enemies, cxB, cyB, 92) > 0) {
+            app.hero.combat._bannerChopFired = true;
+            app.audio.play('rope_snap', { pan: app.audioPanAt(cxB) });
+            app.audio.play('tree_fell', { pan: app.audioPanAt(cxB + 60) });
+          }
+        }
+        // Phase E3 (N1) 紫电雷台原生交互物：重劈/居合/雷刃击打「古铜引雷柱」触发导电链；任意挥刀斩响「避雷古铜铃」展开清鸣卸电环！
+        if (app.continent.thunderBiome) {
+          const tx = app.hero.x + Math.cos(app.hero.facing || 0) * 68;
+          const ty = app.hero.y + Math.sin(app.hero.facing || 0) * 52;
+          if (heavySlash || (app.hero.thunderBladeTimer || 0) > 0 || hMove.isIaido || hMove.guardBreak) {
+            app.continent.thunderBiome.triggerConductorNear(app.stage?.props, app.enemies, tx, ty, 108, { onEffect: app.handleEffect });
+          }
+          app.continent.thunderBiome.ringThunderBellNear(app.stage?.props, app.enemies, tx, ty, 102, { onEffect: app.handleEffect });
         }
       }
       // 主角在竹海挥刀亦可劈断近身翠竹，卷起青绿竹叶！
@@ -213,7 +242,7 @@ export function installCombatResolver(app) {
           }
           applyHitToEnemy(en, app.hero, effMove, {
             onEffect: app.handleEffect,
-            mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'liuqinglan',
+            mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || (en.archetype === 'liuqinglan' || en.archetype === 'chile_windlord'),
           });
         }
       }
@@ -246,23 +275,38 @@ export function installCombatResolver(app) {
           const heroViewDot = (-sepX / sepD) * Math.cos(app.hero.facing) + (-sepY / sepD) * Math.sin(app.hero.facing);
           const heroFacingEn = heroViewDot >= -0.25;
 
-          // 完美弹反（高对比黑白一闪 + 灼金星芒 + 双气环 + 刀刃燃金；已悟「燃锋弹反」时刀锋附燃锋金焰 4.5s！）
-          if (app.hero.combat.parryWindow > 0 && !eMove.unblockable && heroFacingEn) {
+          // 完美弹反（高对比黑白一闪 + 灼金星芒 + 双气环 + 刀刃燃金；支持呼延朔「长风破阵突」极限弹反「借风反切」！）
+          if (app.hero.combat.parryWindow > 0 && (!eMove.unblockable || eMove.limitParryable) && heroFacingEn) {
             app.hero.combat.parryWindow = 0;
-            app.hero.combat.riposteWindow = 0.92;
+            app.hero.combat.riposteWindow = eMove.limitParryable ? 1.15 : 0.92;
             if (app.hero.skills && app.hero.skills.parryEmber) app.hero.combat.emberTimer = 4.5;
-            app.hero.iframes = Math.max(app.hero.iframes, 0.28);
-            app.hero.vx = (sepX / sepD) * 105;
-            app.hero.vy = (sepY / sepD) * 78;
+            app.hero.iframes = Math.max(app.hero.iframes, eMove.limitParryable ? 0.36 : 0.28);
+            app.hero.vx = (sepX / sepD) * (eMove.limitParryable ? -140 : 105);
+            app.hero.vy = (sepY / sepD) * (eMove.limitParryable ? -90 : 78);
 
             app.audio.play('parry_perfect', { pan: app.audioPanAt(midX) });
-            app.fx.hitstop = 0.108; app.fx.shake = 14; app.fx.camZoomPulse = 0.065; app.fx.inkContrastFlash = 0.52;
+            app.fx.hitstop = eMove.limitParryable ? 0.122 : 0.108;
+            app.fx.shake = eMove.limitParryable ? 16 : 14;
+            app.fx.camZoomPulse = eMove.limitParryable ? 0.078 : 0.065;
+            app.fx.inkContrastFlash = 0.52;
             app.kickCamera(Math.atan2(sepY, sepX), 12.0);
             app.fx.impactFrame = 0.036;
             app.spawnClash(midX, midY, { duration: 0.38, perfect: true });
-            app.spawnShockwave(midX, midY, { maxR: 112, color: '#ffe696', heavy: true, duration: 0.36 });
-            app.spawnInkFlicks(midX, midY, app.hero.faceSign, 16, '#ffe696', 1.12, 48, app.hero.facing);
-            if (eMove.isVineWhip) {
+            app.spawnShockwave(midX, midY, { maxR: eMove.limitParryable ? 138 : 112, color: '#ffe696', heavy: true, duration: 0.36 });
+            app.spawnInkFlicks(midX, midY, app.hero.faceSign, eMove.limitParryable ? 22 : 16, '#ffe696', 1.18, 52, app.hero.facing);
+            if (eMove.limitParryable && en.archetype === 'chile_windlord') {
+              // M3 极限弹反「借风反切」：强断呼延朔长风破阵突并重创架势！
+              en.combat.activeMove = null;
+              en.activeArc = null;
+              en.posture = Math.min(en.maxPosture, (en.posture || 0) + 42);
+              en.animState = 'staggered';
+              en.staggerTimer = Math.max(en.staggerTimer || 0, 1.55);
+              en.vx = -(sepX / sepD) * 185;
+              en.vy = -(sepY / sepD) * 130;
+              if (en.m3Stats) en.m3Stats.limitParries = (en.m3Stats.limitParries || 0) + 1;
+              app.audio.play('cw_gale_charge', { pan: app.audioPanAt(en.x) });
+              app.spawnShockwave(en.x, en.y - 46, { maxR: 126, color: '#f4c868', inkColor: INK.CHAR, heavy: true, duration: 0.40 });
+            } else if (eMove.isVineWhip) {
               en.posture = Math.min(en.maxPosture, (en.posture || 0) + 30);
               en.stunTimer = Math.max(en.stunTimer || 0, 1.15);
               app.spawnInkFlicks(midX, midY, app.hero.faceSign, 14, '#58df92', 1.15, 52, app.hero.facing);
@@ -286,7 +330,7 @@ export function installCombatResolver(app) {
                 guardBreak: true,
               }, {
                 onEffect: app.handleEffect,
-                mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'liuqinglan',
+                mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || (en.archetype === 'liuqinglan' || en.archetype === 'chile_windlord'),
               });
               if (stormBoost && Array.isArray(app.enemies)) {
                 for (const other of app.enemies) {
@@ -386,20 +430,35 @@ export function installCombatResolver(app) {
           const facingWave = heroFacingPoint(sw.x - sw.vx * 0.2, sw.groundY - sw.vy * 0.2, -0.35);
           if (app.hero.combat.parryWindow > 0 && facingWave) {
             sw.team = 'hero';
-            sw.frost = true;
-            sw.vx = -sw.vx * 1.35;
-            sw.vy = -sw.vy * 1.35;
+            sw.reflected = true;
+            const isCustomWind = sw.windStyle === 'chile_gold' || sw.windStyle === 'lql_jade';
+            if (!isCustomWind) sw.frost = true;
+            if (sw.owner && sw.owner.animState !== 'dead' && sw.owner.animState !== 'mercy_kneel') {
+              const rDx = sw.owner.x - sw.x;
+              const rDy = sw.owner.y - sw.groundY;
+              const rD = Math.hypot(rDx, rDy) || 1;
+              const rSpd = Math.max(760, Math.hypot(sw.vx, sw.vy) * 1.42);
+              sw.vx = (rDx / rD) * rSpd;
+              sw.vy = (rDy / rD) * rSpd;
+            } else {
+              sw.vx = -sw.vx * 1.38;
+              sw.vy = -sw.vy * 1.38;
+            }
             sw.angle = Math.atan2(sw.vy, sw.vx);
-            sw.life = 0.95;
-            sw.dmg = 34;
-            sw.postureDmg = 46;
+            sw.life = 1.15;
+            sw.dmg = isCustomWind ? 36 : 34;
+            sw.postureDmg = isCustomWind ? 42 : 46;
             app.hero.combat.parryWindow = 0;
-            app.hero.combat.riposteWindow = 0.92;
+            app.hero.combat.riposteWindow = 0.96;
+            app.hero.iframes = Math.max(app.hero.iframes || 0, 0.24);
             if (app.hero.skills && app.hero.skills.parryEmber) app.hero.combat.emberTimer = 4.5;
             app.audio.play('parry_perfect', { pan: app.audioPanAt(sw.x) });
-            app.fx.hitstop = 0.085; app.fx.shake = 12;
+            app.fx.hitstop = isCustomWind ? 0.095 : 0.085;
+            app.fx.shake = isCustomWind ? 14 : 12;
+            const reflectColor = sw.windStyle === 'chile_gold' ? '#ffe082' : sw.windStyle === 'lql_jade' ? '#8cf8cc' : '#d8f4ff';
             app.spawnClash(sw.x, sw.y, { duration: 0.36, perfect: true });
-            app.spawnShockwave(sw.x, sw.y, { maxR: 98, color: '#d8f4ff', heavy: true, duration: 0.32 });
+            app.spawnShockwave(sw.x, sw.y, { maxR: isCustomWind ? 114 : 98, color: reflectColor, heavy: true, duration: 0.34 });
+            app.spawnInkFlicks(sw.x, sw.y, app.hero.faceSign, 14, reflectColor, 1.15, 52, sw.angle);
             continue;
           }
           if (app.hero.iframes > 0) {
@@ -431,7 +490,9 @@ export function installCombatResolver(app) {
           let consumed = false;
           for (const en of app.enemies) {
             if (en.animState === 'dead' || en.animState === 'mercy_kneel') continue;
-            if (Math.hypot(sw.x - en.x, (sw.groundY - en.y) * 1.15) <= 58) {
+            // M3 弹反 Boss 风刃优先穿兵直击原施放 Boss，避免小兵误挡核心碎盾/对波正反馈！
+            if (sw.reflected && sw.owner && sw.owner.isBoss && sw.owner.animState !== 'dead' && en !== sw.owner) continue;
+            if (Math.hypot(sw.x - en.x, (sw.groundY - en.y) * 1.15) <= 62) {
               if (sw.frost && en.inWater) {
                 en.frozenTimer = Math.max(en.frozenTimer || 0, 3.4);
                 en.vx = 0;
@@ -439,9 +500,38 @@ export function installCombatResolver(app) {
               } else if (sw.frost && en.archetype === 'yantuo' && en.phase2) {
                 en.scorchChillTimer = Math.max(en.scorchChillTimer || 0, 3.2);
               }
-              applyHitToEnemy(en, app.hero, { dmg: sw.dmg, postureDmg: sw.postureDmg, heavy: true, guardBreak: true }, {
+              // M3 柳青岚弹反「翠叶风刃」反抽震碎「翠扇瘴盾」！
+              if (sw.reflected && sw.windStyle === 'lql_jade' && en.archetype === 'liuqinglan') {
+                if (en.m3Stats) en.m3Stats.windBladeReflectHits = (en.m3Stats.windBladeReflectHits || 0) + 1;
+                if (en.miasmaShieldActive) {
+                  en.miasmaShield = 0;
+                  en.miasmaShieldActive = false;
+                  en.miasmaShieldRegenCd = 15.0;
+                  if (en.m3Stats) en.m3Stats.shieldShatters = (en.m3Stats.shieldShatters || 0) + 1;
+                  en.combat.activeMove = null;
+                  en.activeArc = null;
+                  en.animState = 'staggered';
+                  en.staggerTimer = Math.max(en.staggerTimer || 0, 2.65);
+                  en.posture = Math.min(en.maxPosture || 170, (en.posture || 0) + 48);
+                  app.handleEffect?.({ type: 'lql_shield_shatter', x: en.x, y: en.y - 68, boss: en, source: 'wind_blade_reflect' });
+                } else {
+                  en.stunTimer = Math.max(en.stunTimer || 0, 1.05);
+                }
+              }
+              // M3 呼延朔弹反「墨金贯风刃」对波反抽破势！
+              if (sw.reflected && sw.windStyle === 'chile_gold' && en.archetype === 'chile_windlord') {
+                if (en.m3Stats) en.m3Stats.windBladeReflectHits = (en.m3Stats.windBladeReflectHits || 0) + 1;
+                if (en.combat && en.combat.activeMove && !en.combat.activeMove.hyperArmor) {
+                  en.combat.activeMove = null;
+                  en.activeArc = null;
+                }
+                en.stunTimer = Math.max(en.stunTimer || 0, 0.95);
+                en.posture = Math.min(en.maxPosture || 175, (en.posture || 0) + 38);
+                app.handleEffect?.({ type: 'cw_wind_reflected_hit', x: en.x, y: en.y - 64, boss: en });
+              }
+              applyHitToEnemy(en, app.hero, { dmg: sw.dmg, postureDmg: sw.postureDmg, heavy: true, guardBreak: true, isReflectedWindBlade: Boolean(sw.reflected && sw.windStyle) }, {
                 onEffect: app.handleEffect,
-                mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || en.archetype === 'liuqinglan',
+                mercyEligible: (en.archetype === 'general' && app.worldFacts.hasTruthLead()) || en.archetype === 'yantuo' || en.archetype === 'chiwei' || en.archetype === 'shen' || (en.archetype === 'liuqinglan' || en.archetype === 'chile_windlord'),
               });
               consumed = true;
               break;

@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
+  <meta name="game-version" content="0.43.0" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>赤沙悬墨 · 孤刀入关</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%239c241a'/%3E%3Crect x='5' y='5' width='54' height='54' rx='6' fill='none' stroke='%23f4d8a8' stroke-width='2.5'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fdf0d5' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
@@ -127,42 +128,6 @@
     .lore-text-wrap { flex: 1 1 auto; min-width: 0; }
     .lore-title { font-size: 13.5px; font-weight: 700; letter-spacing: 0.18em; color: #f2cc7c; margin-bottom: 8px; }
     .lore-body { font-size: 13px; line-height: 1.82; color: #ebd9b6; letter-spacing: 0.05em; display: flex; flex-direction: column; gap: 6px; }
-
-    /* 右上调试台：商业版默认隐藏（按 F9 或 URL 加 ?debug=1 唤出） */
-    #review-panel {
-      display: none;
-      position: fixed; top: 14px; right: 16px; z-index: 15;
-      width: 238px; border-radius: 8px; overflow: hidden;
-      background: rgba(22, 16, 12, 0.82);
-      border: 1px solid rgba(216, 162, 74, 0.45);
-      color: #f4e4c4; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
-    }
-    #review-panel.debug-visible { display: block; }
-    #review-panel.collapsed { width: auto; }
-    .panel-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 7px 11px; border-bottom: 1px solid rgba(216, 162, 74, 0.22);
-      font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #f2cc7c;
-    }
-    #review-panel.collapsed .panel-head { border-bottom: none; }
-    #review-panel.collapsed .panel-title { display: none; }
-    #btn-panel-toggle {
-      background: transparent; border: 1px solid rgba(235, 216, 176, 0.35);
-      color: #f4e4c4; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 11px;
-    }
-    #review-panel.collapsed .panel-body { display: none; }
-    .panel-body { padding: 9px 11px 10px; display: flex; flex-direction: column; gap: 8px; }
-    .ctrl-group label { display: block; font-size: 11px; color: #cbb38a; margin-bottom: 4px; }
-    .btn-row { display: flex; gap: 5px; flex-wrap: wrap; }
-    .chip {
-      flex: 1 1 auto; padding: 4px 6px; border-radius: 5px; cursor: pointer;
-      background: rgba(235, 216, 176, 0.10); color: #efe0be;
-      border: 1px solid rgba(216, 162, 74, 0.28); font-family: inherit; font-size: 11.5px;
-    }
-    .chip:hover { background: rgba(235, 216, 176, 0.22); }
-    .chip.active { background: #9c2b22; border-color: #f2cc7c; color: #fff5d6; font-weight: 700; }
-    .chip.action-chip { border-color: rgba(230, 184, 92, 0.55); color: #ffe5a3; }
-    #fps-tag { font-size: 11px; color: #b9a482; text-align: right; }
 
     /* P3 视觉降噪静默键位栏：精简核心操作，游历 4.5s 后自动淡隐为轻雾，按 H 显隐或悬停即清 */
     #controls-bar {
@@ -405,87 +370,6 @@
       <div class="lore-body" id="lore-body"></div>
     </div>
   </section>
-
-  <aside id="review-panel" class="collapsed">
-    <div class="panel-head">
-      <span class="panel-title">3/4 俯视角荒野调试台</span>
-      <button type="button" id="btn-panel-toggle">切片调试台</button>
-    </div>
-    <div class="panel-body">
-      <div class="ctrl-group">
-        <label>天色时辰（亦可在篝火按 E 流转）</label>
-        <div class="btn-row">
-          <button type="button" class="chip active" data-tod="dusk">暮沙残阳</button>
-          <button type="button" class="chip" data-tod="wind">苍昼朔风</button>
-          <button type="button" class="chip" data-tod="night">血月孤夜</button>
-        </div>
-      </div>
-      <div class="ctrl-group">
-        <label>快速传送路段</label>
-        <div class="btn-row">
-          <button type="button" class="chip action-chip" data-warp="260">篝火</button>
-          <button type="button" class="chip action-chip" data-warp="680">茶棚</button>
-          <button type="button" class="chip action-chip" data-warp="840">哨刀手</button>
-          <button type="button" class="chip action-chip" data-warp="1180">长矛卒</button>
-          <button type="button" class="chip action-chip" data-warp="1360">弓手</button>
-          <button type="button" class="chip action-chip" data-warp="1760">裴骁</button>
-        </div>
-        <div class="btn-row" style="margin-top:4px;">
-          <button type="button" class="chip" data-region-warp="0,-1">北碑林</button>
-          <button type="button" class="chip" data-region-warp="0,1">古河床</button>
-          <button type="button" class="chip" data-region-warp="-1,0">西沙口</button>
-          <button type="button" class="chip" data-region-warp="1,0">东烽道</button>
-          <button type="button" class="chip" data-region-warp="0,2">枯河暗渠</button>
-          <button type="button" class="chip" data-region-warp="1,2">赤苇水闸</button>
-          <button type="button" class="chip" data-region-warp="0,-2">霜骨绝壁</button>
-          <button type="button" class="chip" data-region-warp="1,-2">绝壁剑冢</button>
-          <button type="button" class="chip" data-region-warp="2,0">焚粮荒营</button>
-          <button type="button" class="chip" data-region-warp="3,0">铁闸关</button>
-          <button type="button" class="chip" data-region-warp="4,0">凉州总坛</button>
-          <button type="button" class="chip action-chip" data-region-warp="oasis">月牙绿洲</button>
-          <button type="button" class="chip action-chip" data-region-warp="bamboo">青绿竹海</button>
-          <button type="button" class="chip action-chip" data-region-warp="qinmo">琴魔·素商</button>
-        </div>
-      </div>
-      <div class="ctrl-group">
-        <label>敌兵 AI</label>
-        <div class="btn-row">
-          <button type="button" class="chip active" data-aimode="duel">实战博弈</button>
-          <button type="button" class="chip" data-aimode="parry_drill">弹反专练</button>
-          <button type="button" class="chip" data-aimode="passive">静止观景</button>
-        </div>
-      </div>
-      <div class="ctrl-group">
-        <label>检验与流速</label>
-        <div class="btn-row">
-          <button type="button" class="chip active" data-style="ink">纯水墨</button>
-          <button type="button" class="chip" data-style="skeleton">骨骼</button>
-          <button type="button" class="chip" data-style="silhouette">剪影</button>
-        </div>
-        <div class="btn-row" style="margin-top:4px;">
-          <button type="button" class="chip active" data-speed="1.0">1.0x</button>
-          <button type="button" class="chip" data-speed="0.3">0.3x 慢放</button>
-          <button type="button" class="chip" data-speed="pause">暂停</button>
-        </div>
-        <div class="btn-row" style="margin-top:4px;">
-          <button type="button" class="chip" data-zoom="0.78">远景</button>
-          <button type="button" class="chip active" data-zoom="0.90">标准视野</button>
-          <button type="button" class="chip" data-zoom="1.08">近景</button>
-        </div>
-      </div>
-      <div class="ctrl-group">
-        <div class="btn-row">
-          <button type="button" class="chip action-chip" id="btn-reset-duel">重行古道 (R)</button>
-          <button type="button" class="chip" id="btn-mute">音效：开</button>
-        </div>
-        <div class="btn-row" style="margin-top:4px;">
-          <button type="button" class="chip" id="btn-load-memory">续读存记</button>
-          <button type="button" class="chip" id="btn-clear-memory">清空存记</button>
-        </div>
-      </div>
-      <div id="fps-tag">60 FPS</div>
-    </div>
-  </aside>
 
   <div id="controls-bar">
     <span><kbd>WASD</kbd>/<kbd>Shift</kbd> 游历 · <kbd>Z</kbd> 潜行</span>

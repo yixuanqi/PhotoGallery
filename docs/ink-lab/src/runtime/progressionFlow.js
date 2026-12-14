@@ -130,6 +130,7 @@ export function installProgressionFlow(app) {
     app.hero.deathT = 0;
     app.heroHpLag = app.hero.maxHp;
     app.continent?.unregisterWeatherZone?.('boss_liuqinglan_rain');
+    app.continent?.unregisterWeatherZone?.('boss_chile_gale');
     if (app.continent && app.continent.qinDemonBoss && app.continent.qinDemonBoss.boss.awake) {
       app.continent.qinDemonBoss.reset({ defeated: Boolean(app.worldFacts && app.worldFacts.has('boss_qinmo_defeated')) });
     }
@@ -619,6 +620,41 @@ export function installProgressionFlow(app) {
     app.persistWorldMemory?.();
   }
 
+
+  function onChileWindlordDefeated({ spared = false, bossRig = null } = {}) {
+    if (app.worldFacts.has('boss_chile_defeated')) return;
+    app.worldFacts.set('boss_chile_defeated', true);
+    app.heroBuild?.addIronShards(1);
+    const allied = Boolean(spared);
+    const cwRig = bossRig || (app.enemies || []).find((e) => e && e.archetype === 'chile_windlord') || null;
+    if (allied) {
+      app.worldFacts.set('chile_windlord_spared', true);
+      settleSparedBossRig('chile_windlord', cwRig);
+      standDownFaction('grassland', '呼延朔既已敛锋……草原各部不再阻拦！');
+      if (cwRig) {
+        setEnemyMurmur(cwRig, '“好痛快的一场顺风刀！此去牧野万里，长风皆为你让道。”', 4.8, { allowInCombat: true });
+      }
+    }
+    if (Array.isArray(app.enemies)) {
+      for (let i = app.enemies.length - 1; i >= 0; i--) {
+        if (app.enemies[i] && app.enemies[i].isChileWolf) app.enemies.splice(i, 1);
+      }
+    }
+    app.continent?.unregisterWeatherZone?.('boss_chile_gale');
+    if (app.worldState.bossStates) {
+      app.worldState.bossStates.chile_windlord = allied ? BOSS_STATES.SPARED_ALLIED : BOSS_STATES.SLAIN;
+    }
+    app.audio?.play?.('parry_perfect');
+    app.fx.flashPulse = Math.max(app.fx.flashPulse || 0, 0.24);
+    app.fx.shake = Math.max(app.fx.shake || 0, 8.5);
+    if (cwRig) {
+      app.spawnShockwave?.(cwRig.x, cwRig.y - 46, { maxR: 176, color: '#f2ca6e', heavy: true, duration: 0.56 });
+    }
+    app.showAreaTitle('长 风 归 寂', '', 2.6, { seal: '朔' });
+    app.syncHeroSkillsFromFacts?.();
+    app.persistWorldMemory?.();
+  }
+
   function onChiweiDefeated({ spared = false, bossRig = null } = {}) {
     if (app.worldFacts.has('boss_chiwei_defeated')) return;
     app.heroBuild?.addIronShards(1);
@@ -823,5 +859,6 @@ export function installProgressionFlow(app) {
   app.onShenDefeated = onShenDefeated;
   app.onChiweiDefeated = onChiweiDefeated;
   app.onLiuqinglanDefeated = onLiuqinglanDefeated;
+  app.onChileWindlordDefeated = onChileWindlordDefeated;
   app.onBossDefeated = onBossDefeated;
 }

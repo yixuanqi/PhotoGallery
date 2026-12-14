@@ -54,6 +54,35 @@ export const PROP_PLACEMENT_SPECS = Object.freeze({
   bamboo_chime:          Object.freeze({ layer: 'interact', habitat: 'dry_land_only', footprintR: 24,  minSpacing: 28, maxSlope: 0.014 }),
   vine_rock:             Object.freeze({ layer: 'interact', habitat: 'dry_land_only', footprintR: 28,  minSpacing: 32, maxSlope: 0.014 }),
 
+  // --- Phase E2 苍茫大草原专属原生物件层（严禁复用沙漠物件！） ---
+  steppe_elm:            Object.freeze({ layer: 'canopy',   habitat: 'dry_land_only', footprintR: 38,  minSpacing: 34, maxSlope: 0.014 }),
+  steppe_relay_ruin:     Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 48,  minSpacing: 26, maxSlope: 0.014 }),
+  steppe_earth_wall:     Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 40,  minSpacing: 22, maxSlope: 0.015 }),
+  steppe_wagon:          Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 34,  minSpacing: 20, maxSlope: 0.015 }),
+  steppe_hitching_post:  Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 18,  minSpacing: 16, maxSlope: 0.015 }),
+  steppe_tall_grass:     Object.freeze({ layer: 'ground',   habitat: 'dry_land_only', footprintR: 26,  minSpacing: 10, maxSlope: 0.016, roadMargin: 4 }),
+  steppe_wildflower:     Object.freeze({ layer: 'ground',   habitat: 'dry_land_only', footprintR: 18,  minSpacing: 10, maxSlope: 0.016, roadMargin: 4 }),
+  steppe_weeping_willow: Object.freeze({ layer: 'canopy',   habitat: 'riparian',      footprintR: 28,  minSpacing: 28, maxSlope: 0.016 }),
+  steppe_reed_bed:       Object.freeze({ layer: 'ground',   habitat: 'riparian',      footprintR: 24,  minSpacing: 12, maxSlope: 0.018 }),
+  steppe_ferry_pier:     Object.freeze({ layer: 'mid',      habitat: 'riparian',      footprintR: 24,  minSpacing: 18, maxSlope: 0.016 }),
+  steppe_hay_bale:       Object.freeze({ layer: 'interact', habitat: 'dry_land_only', footprintR: 20,  minSpacing: 22, maxSlope: 0.016 }),
+  steppe_windmill_ruin:  Object.freeze({ layer: 'canopy',   habitat: 'dry_land_only', footprintR: 46,  minSpacing: 32, maxSlope: 0.014 }),
+  steppe_sheepfold_fence:Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 32,  minSpacing: 16, maxSlope: 0.016 }),
+  steppe_banner_pole:    Object.freeze({ layer: 'interact', habitat: 'dry_land_only', footprintR: 20,  minSpacing: 24, maxSlope: 0.015 }),
+  steppe_trilithon:      Object.freeze({ layer: 'canopy',   habitat: 'dry_land_only', footprintR: 48,  minSpacing: 34, maxSlope: 0.014 }),
+  steppe_megalith:       Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 34,  minSpacing: 26, maxSlope: 0.014 }),
+  steppe_prayer_cairn:   Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 24,  minSpacing: 20, maxSlope: 0.015 }),
+
+  // --- Phase E3 (N1) 紫电雷台专属原生物件层（严禁复用沙漠/雨林/草原物件！） ---
+  thunder_temple_ruin:   Object.freeze({ layer: 'canopy',   habitat: 'dry_land_only', footprintR: 48,  minSpacing: 34, maxSlope: 0.014 }),
+  thunder_charred_tree:  Object.freeze({ layer: 'canopy',   habitat: 'dry_land_only', footprintR: 36,  minSpacing: 30, maxSlope: 0.014 }),
+  basalt_spire:          Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 28,  minSpacing: 22, maxSlope: 0.015 }),
+  thunder_pillar:        Object.freeze({ layer: 'mid',      habitat: 'dry_land_only', footprintR: 26,  minSpacing: 24, maxSlope: 0.015 }),
+  copper_conductor:      Object.freeze({ layer: 'interact', habitat: 'dry_land_only', footprintR: 24,  minSpacing: 28, maxSlope: 0.015 }),
+  thunder_bell:          Object.freeze({ layer: 'interact', habitat: 'dry_land_only', footprintR: 22,  minSpacing: 26, maxSlope: 0.015 }),
+  magnet_vein:           Object.freeze({ layer: 'ground',   habitat: 'dry_land_only', footprintR: 28,  minSpacing: 16, maxSlope: 0.016, roadMargin: 6 }),
+  thunder_scree_rock:    Object.freeze({ layer: 'ground',   habitat: 'dry_land_only', footprintR: 20,  minSpacing: 12, maxSlope: 0.016, roadMargin: 6 }),
+
   // --- 高空悬垂层 (overhead) ---
   hanging_liana_curtain: Object.freeze({
     layer: 'overhead',

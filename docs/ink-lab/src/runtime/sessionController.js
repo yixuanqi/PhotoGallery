@@ -1,20 +1,18 @@
-// 世界初始化、洞窟进出、存读档、键鼠/调试台绑定与空间音频同步（从 main.js 拆分）
+// 世界初始化、洞窟进出、存读档、键鼠绑定与空间音频同步（从 main.js 拆分）
 import { clamp } from '../core/math.js';
+import { hasActiveCombat } from './combatProximity.js';
 import { CONTINUOUS_CLIFF_H, initActorHeight } from '../physics/elevation.js';
 import {
   CAMPFIRE_DEFS,
-  CAMPFIRE_IDS,
-  clearWorldMemoryV4,
   createSaveSnapshotV4,
   DEFAULT_CAMPFIRE_ID,
-  formatSaveSummaryV4,
   loadOrMigrateSaveV4,
   resolveSafeSpawnForSave,
   saveWorldMemoryV4,
 } from '../core/saveMemory.js';
 import { BOSS_STATES, createInitialBossStates } from '../narrative/bossStateMachine.js';
 import { INDEPENDENT_EVIDENCE_SPECS, sanitizeEvidenceSources } from '../narrative/endingResolver.js';
-import { CLIFF_H, resolveBasinAtPoint } from '../terrain/continentSpec.js';
+import { CLIFF_H, resolveBasinAtPoint, WATERFALL_PASSAGES } from '../terrain/continentSpec.js';
 import { buildFactsProxy, CONTINENT_BOUNDS } from '../world/continentWorld.js';
 import {
   createArcherRig,
@@ -31,6 +29,11 @@ import {
   createDartStalkerRig,
   createLiuqinglanRig,
   createMireToadRig,
+  createChileWindlordRig,
+  createLassoHunterRig,
+  createSteppeMaulerRig,
+  createSteppeScoutRig,
+  createSteppeWolfRig,
   createMossBruteRig,
   createVineHunterRig,
   createVineguardRig,
@@ -53,7 +56,6 @@ import { createHeroBuildState, MAP_STAMP_TYPES } from '../combat/heroBuild.js';
 import {
   DEFAULT_REGION_ID,
   getRegionDef,
-  REGION_WARP_SPOTS,
   resolveRegionAtPoint,
   SEAMLESS_OUTER_ENEMIES,
 } from '../world/worldRegions.js';
@@ -234,7 +236,7 @@ export function installSessionController(app) {
     const st = createWorldStage(timeId, DEFAULT_REGION_ID);
     if (app.globalStoryFlags) st.storyFlags = app.globalStoryFlags;
     else app.globalStoryFlags = st.storyFlags;
-    // 将 32,000 × 19,000 连续大陆边界、物件与芦苇挂入舞台，供箭矢/投掷/破坏/油坛引爆复用
+    // 将连续大陆边界、物件与芦苇挂入舞台，供箭矢/投掷/破坏/油坛引爆复用
     if (app.continent) {
       st.continentMode = true;
       st.bounds = CONTINENT_BOUNDS;
@@ -272,6 +274,11 @@ export function installSessionController(app) {
       else if (spec.archetype === 'vine_hunter') en = createVineHunterRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'moss_brute') en = createMossBruteRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'mire_toad') en = createMireToadRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'steppe_wolf') en = createSteppeWolfRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'steppe_scout') en = createSteppeScoutRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'lasso_hunter') en = createLassoHunterRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'steppe_mauler') en = createSteppeMaulerRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
+      else if (spec.archetype === 'chile_windlord') en = createChileWindlordRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'vineguard') en = createVineguardRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'liuqinglan') en = createLiuqinglanRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
       else if (spec.archetype === 'xiewujiu') en = createXiewujiuRig(spec.x, spec.y, { aggroX: spec.aggroX, name: spec.name, story: customStory });
@@ -330,7 +337,7 @@ export function installSessionController(app) {
   }
 
   function enterRegion(regionId, { arriveX = null, arriveY = null, arriveFacing = null, silentTitle = false } = {}) {
-    // 32,000 × 19,000 连续大陆精准落脚（读档、离窟、营火传送）
+    // 连续大陆精准落脚（读档、离窟、营火传送）
     app.worldState.activeCave = null;
     const defCamp = CAMPFIRE_DEFS[regionId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
     const tx = arriveX != null ? arriveX : defCamp.spawnX;
@@ -358,7 +365,7 @@ export function installSessionController(app) {
     if (app.continent && app.continent.qinDemonBoss) {
       app.continent.qinDemonBoss.reset({ defeated: Boolean(app.worldFacts && app.worldFacts.has('boss_qinmo_defeated')) });
     }
-    if (app.continent && app.continent.weather) { app.continent.weather.unregisterWeatherZone?.('boss_peixiao_sandstorm'); app.continent.weather.unregisterWeatherZone?.('boss_shen_blizzard'); app.continent.weather.reset(); syncWeatherChips(); }
+    if (app.continent && app.continent.weather) { app.continent.weather.unregisterWeatherZone?.('boss_peixiao_sandstorm'); app.continent.weather.unregisterWeatherZone?.('boss_shen_blizzard'); app.continent.weather.unregisterWeatherZone?.('boss_chile_gale'); app.continent.weather.reset(); }
     app.hero.combat.activeMove = null; app.hero.activeArc = null; app.hero.animState = 'idle';
     const basin = resolveBasinAtPoint(tx, ty);
     app.worldState.currentRegion = basin.id;
@@ -484,7 +491,7 @@ export function installSessionController(app) {
     syncCitadelGarrison();
     app.audio.setSpace('post_main');
     app.syncBanner('');
-    syncTimeChips();
+    app.syncTimeChips?.();
     warmUpRigPoses();
     if (!silentTitle) {
       app.showAreaTitle('丹 霞 孤 台', '云崖断驿 · 初始高台', 3.0);
@@ -639,19 +646,29 @@ export function installSessionController(app) {
     const camp = CAMPFIRE_DEFS[restPointId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
     if (res.ok) {
       app.sessionDetachedFromSave = false;
-      app.showSaveToast(`已在「${camp.label}」落笔存记`, 2.6);
+      app.lastSaveNotice = `已在「${camp.label}」落笔存记`;
     } else {
-      app.showSaveToast('浏览器未开放本地存记，本局照常游玩', 3.0);
+      const messages = {
+        corrupt: '保存失败，原档已损坏并保留。请回到封面选择「新启古道」处理。',
+        unsupported_version: '保存失败，原档版本不兼容，已保留。请回到封面选择「新启古道」处理。',
+        backup_failed: '备份失败，原档已保留。请检查本地存储空间和权限。',
+        verify_failed: '无法确认存记已写入，请检查本地存储空间后重试。',
+        invalid_snapshot: '当前进度校验失败，本次未保存。',
+      };
+      app.lastSaveNotice = messages[res.reason] || '本次未保存，请检查本地存储空间和权限。';
     }
+    app.showSaveToast(app.lastSaveNotice, res.ok ? 2.6 : 4.8);
+    return res;
   }
 
   function requestSaveAtRestPoint(restPointId) {
     const campId = CAMPFIRE_DEFS[restPointId] ? restPointId : app.worldState.lastRestPointId || DEFAULT_CAMPFIRE_ID;
     app.worldState.lastRestPointId = campId;
     app.worldState.litCampfires.add(campId);
-    const inCombatNow = app.enemies.some((e) => e.animState !== 'dead' && e.alertState === 'combat');
+    const inCombatNow = hasActiveCombat(app);
     if (inCombatNow || app.hero.hp <= 0 || app.ui.duelResult === 'lose') {
-      app.showSaveToast('战事或险情未歇，暂未存记', 2.2);
+      app.lastSaveNotice = '战事或险情未歇，暂未存记';
+      app.showSaveToast(app.lastSaveNotice, 2.2);
       return;
     }
     app.syncFactsFromWorld();
@@ -669,7 +686,7 @@ export function installSessionController(app) {
       mapFog: app.mapFog ? app.mapFog.serialize() : null,
       timeId: app.stage ? app.stage.timeId : 'dusk',
     });
-    commitSaveSnapshot(snapshot, campId);
+    return commitSaveSnapshot(snapshot, campId);
   }
 
   function retryCurrentRun() {
@@ -710,17 +727,6 @@ export function installSessionController(app) {
       return;
     }
     app.audio.unlock();
-    if (e.code === 'F9') {
-      e.preventDefault();
-      if (!e.repeat && panelEl) {
-        panelEl.classList.toggle('debug-visible');
-        if (panelEl.classList.contains('debug-visible')) {
-          panelEl.classList.remove('collapsed');
-          if (toggleBtn) toggleBtn.textContent = '收起';
-        }
-      }
-      return;
-    }
     if (app.cutsceneDir.active) {
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyE') {
         e.preventDefault();
@@ -892,7 +898,7 @@ export function installSessionController(app) {
     }
     if (e.code === 'KeyM' && !e.repeat) {
       app.audio.setMuted(!app.audio.isMuted());
-      updateMuteBtn();
+      app.updateMuteBtn?.();
     }
     if (e.code === 'KeyH' && !e.repeat) {
       const bar = document.getElementById('controls-bar');
@@ -960,7 +966,7 @@ export function installSessionController(app) {
         app.worldState.mapPage = app.worldState.mapPage === 'map' ? 'rumors' : 'map';
         app.audio.play('relic_read');
       } else if (hit && hit.hitCampfireId && app.worldState.mapPage === 'map') {
-        const inCombatNow = app.enemies.some((en) => en && !en.hiddenMigrated && en.animState !== 'dead' && en.alertState === 'combat' && Math.hypot(en.x - app.hero.x, en.y - app.hero.y) < 580);
+        const inCombatNow = hasActiveCombat(app, 580);
         if (inCombatNow) {
           app.audio.play('guard_block');
           app.showSaveToast('近身战事未歇，暂无法缩地驿行', 2.2);
@@ -981,168 +987,12 @@ export function installSessionController(app) {
     }
   });
 
-  // 评审调试台绑定
-  const bindGroup = (attr, setter) => {
-    document.querySelectorAll(`[data-${attr}]`).forEach((btn) => {
-      btn.addEventListener('click', () => {
-        btn.blur();
-        app.audio.unlock();
-        document.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        setter(btn.dataset[attr]);
-      });
-    });
-  };
-  function syncTimeChips() {
-    document.querySelectorAll('[data-tod]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tod === app.stage.timeId);
-    });
-  }
-  function syncWeatherChips() {
-    const curW = app.continent && app.continent.weather ? app.continent.weather.getState().targetId : 'clear';
-    document.querySelectorAll('[data-weather]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.weather === curW);
-    });
-  }
-  bindGroup('tod', (v) => {
-    app.stage.timeId = v;
-    app.audio.play('campfire_rest');
-    app.fx.flashPulse = 0.16;
-  });
-  // 全局动态天象已退役，改为由局部 Boss 战区按需挂载天气区域（此处不再绑定全局手动天象按钮）
-  bindGroup('aimode', (v) => {
-    app.ui.aiMode = v;
-    for (const en of app.enemies) { en.ai.mode = v; en.ai.attackCd = 0.5; }
-  });
-  bindGroup('style', (v) => { app.ui.renderStyle = v; });
-  bindGroup('speed', (v) => {
-    if (v === 'pause') app.ui.paused = true;
-    else { app.ui.paused = false; app.ui.timeScale = Number(v); }
-  });
-  bindGroup('zoom', (v) => {
-    app.ui.zoom = clamp(Number(v) || 0.90, 0.72, 1.18);
-  });
   app.canvas.addEventListener('wheel', (e) => {
     if (app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open)) return;
     e.preventDefault();
     const step = e.deltaY > 0 ? -0.05 : 0.05;
     app.ui.zoom = clamp(Math.round((app.ui.zoom + step) * 100) / 100, 0.72, 1.16);
-    document.querySelectorAll('[data-zoom]').forEach((b) => {
-      b.classList.toggle('active', Math.abs(Number(b.dataset.zoom) - app.ui.zoom) < 0.04);
-    });
   }, { passive: false });
-
-  document.querySelectorAll('[data-warp]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      btn.blur();
-      clearAllHeld();
-      app.audio.unlock();
-      app.worldState.mapOpen = false;
-      const targetX = Number(btn.dataset.warp);
-      if (app.worldState.currentRegion !== DEFAULT_REGION_ID) {
-        enterRegion(DEFAULT_REGION_ID, { arriveX: targetX, arriveY: 518, arriveFacing: 0, silentTitle: true });
-      } else {
-        app.hero.x = targetX;
-        app.hero.y = 518;
-        initActorHeight(app.hero, 0, 0, LEGACY_ELEV_UNIT_PX);
-        app.hero.vx = 0; app.hero.vy = 0;
-        snapCameraToHero();
-      }
-    });
-  });
-  document.querySelectorAll('[data-region-warp]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      btn.blur();
-      clearAllHeld();
-      app.audio.unlock();
-      app.worldState.mapOpen = false;
-      const rid = btn.dataset.regionWarp;
-      if (rid === 'oasis') {
-        // 落位于十倍月牙绿洲北侧沙丘高坡，顺坡缓步而下即可一览整个下凹碧泉绿洲！
-        enterRegion('south_river', { arriveX: 6800, arriveY: 14560, arriveFacing: Math.PI * 0.5 });
-      } else if (rid === 'bamboo') {
-        enterRegion('south_river', { arriveX: 21400, arriveY: 13240, arriveFacing: -Math.PI * 0.5 });
-      } else if (rid === 'qinmo') {
-        enterRegion('south_river', { arriveX: 21580, arriveY: 13030, arriveFacing: 0 });
-      } else {
-        const spot = REGION_WARP_SPOTS[rid] || { x: 318, y: 506 };
-        enterRegion(rid, { arriveX: spot.x, arriveY: spot.y, arriveFacing: 0 });
-      }
-    });
-  });
-
-  document.getElementById('btn-reset-duel')?.addEventListener('click', (e) => { e.currentTarget.blur(); app.audio.unlock(); retryCurrentRun(); });
-  document.getElementById('btn-load-memory')?.addEventListener('click', (e) => {
-    e.currentTarget.blur();
-    app.audio.unlock();
-    const res = loadOrMigrateSaveV4();
-    if (res.status === 'ok' && res.data) {
-      app.closeMemoryModal();
-      applyWorldMemoryToSession(res.data);
-    } else if (res.status === 'archived_v3' && res.notice) {
-      app.showSaveToast(res.notice, 3.6);
-    } else if (res.status === 'unavailable') {
-      app.showSaveToast('浏览器未开放本地存记', 2.4);
-    } else if (res.status === 'corrupt' || res.status === 'unsupported_version') {
-      app.showSaveToast('本地存记损坏或版本不兼容', 2.6);
-    } else {
-      app.showSaveToast('当前尚无本地存记', 2.2);
-    }
-  });
-  document.getElementById('btn-clear-memory')?.addEventListener('click', (e) => {
-    e.currentTarget.blur();
-    app.audio.unlock();
-    const res = loadOrMigrateSaveV4();
-    if (res.status === 'empty') {
-      app.showSaveToast('当前尚无本地存记', 2.2);
-      return;
-    }
-    if (res.status === 'unavailable') {
-      app.showSaveToast('浏览器未开放本地存记', 2.4);
-      return;
-    }
-    app.openMemoryModal({
-      title: '确认清空本地存记？',
-      desc: res.status === 'ok' && res.data
-        ? `即将清空：${formatSaveSummaryV4(res.data)}`
-        : '即将清除不可读的旧存记数据。',
-      selectedIdx: 0,
-      options: [
-        { label: '取消', action: () => app.closeMemoryModal() },
-        {
-          label: '确认清空存记',
-          action: () => {
-            clearWorldMemoryV4();
-            app.sessionDetachedFromSave = false;
-            app.closeMemoryModal();
-            app.showSaveToast('已清空本地存记', 2.4);
-          },
-        },
-      ],
-      onCancel: () => app.closeMemoryModal(),
-    });
-  });
-  const muteBtn = document.getElementById('btn-mute');
-  function updateMuteBtn() {
-    if (muteBtn) muteBtn.textContent = app.audio.isMuted() ? '音效：关' : '音效：开';
-  }
-  muteBtn?.addEventListener('click', () => {
-    muteBtn.blur();
-    app.audio.unlock();
-    app.audio.setMuted(!app.audio.isMuted());
-    updateMuteBtn();
-  });
-
-  const toggleBtn = document.getElementById('btn-panel-toggle');
-  const panelEl = document.getElementById('review-panel');
-  if (panelEl && typeof window !== 'undefined' && window.location && window.location.search.includes('debug=1')) {
-    panelEl.classList.add('debug-visible');
-  }
-  toggleBtn?.addEventListener('click', () => {
-    toggleBtn.blur();
-    panelEl?.classList.toggle('collapsed');
-    if (toggleBtn) toggleBtn.textContent = panelEl?.classList.contains('collapsed') ? '切片调试台' : '收起';
-  });
 
   function startHeroZipline(zSpot) {
     if (!zSpot || !app.hero || app.hero.hp <= 0 || app.hero.ziplineRide || app.hero.rappelRide) return false;
@@ -1186,13 +1036,25 @@ export function installSessionController(app) {
         ? 'frost_cliff'
         : regId === 'citadel'
           ? 'citadel'
-          : (regId === 'south_river' || regId === 'sw_transition')
-            ? 'south_riverbed'
-            : 'post_main';
+          : (regId === 'rainforest' || regId === 'marsh_pass')
+            ? 'rainforest'
+            : regId === 'grassland'
+              ? 'grassland'
+              : (regId === 'south_river' || regId === 'sw_transition')
+                ? 'south_riverbed'
+                : 'post_main';
     }
 
-    // 1) 水流近度：涉水为 1.0；临近浅水渠或蓄水深渊按 380px 平滑衰减；地下暗渠保有极淡潮湿水声底噪
+    // 1) 水流与百丈巨瀑近度：涉水为 1.0；临近落日巨瀑按 1450px 平滑起低频瀑布轰鸣！
     let nearWater = app.hero.inWater ? 1.0 : ((biome === 'canal_tunnels' || biome === 'canal_sanctum') ? 0.22 : 0);
+    let nearWaterfall = 0;
+    for (let i = 0; i < WATERFALL_PASSAGES.length; i++) {
+      const wf = WATERFALL_PASSAGES[i];
+      const dWf = Math.hypot(hx - wf.cascadeX, hy - wf.cascadeY);
+      if (dWf < 1450) {
+        nearWaterfall = Math.max(nearWaterfall, Math.pow(1 - dWf / 1450, 1.35));
+      }
+    }
     if (nearWater < 1.0) {
       for (const wz of app.stage.waterZones || []) {
         const qx = clamp(hx, wz.x1, wz.x2);
@@ -1233,18 +1095,19 @@ export function installSessionController(app) {
       const sAmb = app.continent.inkSanctuaries.sampleSanctuaryAmbience(hx, hy);
       if (sAmb.nearWater > nearWater) nearWater = sAmb.nearWater;
     }
-    return { nearWater: clamp(nearWater, 0, 1), nearFire: clamp(nearFire, 0, 1), biome };
+    return { nearWater: clamp(nearWater, 0, 1), nearWaterfall: clamp(nearWaterfall, 0, 1), nearFire: clamp(nearFire, 0, 1), biome };
   }
 
   function syncSpatialAudio(force = false) {
     if (!app.stage || !app.hero) return;
-    const { nearWater, nearFire, biome } = sampleAmbienceLevels();
+    const { nearWater, nearWaterfall, nearFire, biome } = sampleAmbienceLevels();
     const isPausedAudio = Boolean(app.ui.paused || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden);
     if (force) app.audio.setSpace(biome);
     const wSt = app.continent && app.continent.weather ? app.continent.weather.getState() : null;
     app.audio.updateAmbience({
       windGust: app.stage.windGust || 1.0,
       nearWater,
+      nearWaterfall,
       nearFire,
       rainIntensity: wSt ? wSt.rainIntensity : 0,
       stormIntensity: wSt ? wSt.stormIntensity : 0,
@@ -1273,9 +1136,6 @@ export function installSessionController(app) {
     return state;
   }
 
-  app.muteBtn = muteBtn;
-  app.toggleBtn = toggleBtn;
-  app.panelEl = panelEl;
   app.performEnterCave = performEnterCave;
   app.performExitCave = performExitCave;
   app.requestEnterCave = requestEnterCave;
@@ -1294,9 +1154,6 @@ export function installSessionController(app) {
   app.requestSaveAtRestPoint = requestSaveAtRestPoint;
   app.retryCurrentRun = retryCurrentRun;
   app.clearAllHeld = clearAllHeld;
-  app.syncTimeChips = syncTimeChips;
-  app.syncWeatherChips = syncWeatherChips;
-  app.updateMuteBtn = updateMuteBtn;
   app.startHeroZipline = startHeroZipline;
   app.sampleAmbienceLevels = sampleAmbienceLevels;
   app.syncSpatialAudio = syncSpatialAudio;

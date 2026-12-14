@@ -217,6 +217,27 @@ export const RAINFOREST_WATER_BODIES = Object.freeze([
       [38415, 25235, 92],
     ]),
   }),
+  // Phase E2-R2 苍茫大草原 · 弯河芦苇渡 Smooth-Min 宽湾河道（与宏观 GRASSLAND_RIVER 100% 合流，中含河心芦苇干沙洲！）
+  buildRibbonBody({
+    id: 'gr_reed_bend_river',
+    subRegion: 'reed_bend_ford',
+    kind: 'ribbon',
+    zRef: 0.0,
+    seed: 4.7,
+    bankCol: 'rgba(120, 126, 86, 0.34)',
+    outerCol: 'rgba(54, 140, 134, 0.66)',
+    coreCol: 'rgba(116, 206, 198, 0.46)',
+    foamCol: 'rgba(244, 255, 250, 0.48)',
+    ctrlPts: Object.freeze([
+      [16960, 26594, 198],
+      [17440, 26602, 184],
+      [17780, 26598, 146],
+      [18120, 26582, 224],
+      [18420, 26552, 286],
+      [18760, 26518, 228],
+      [19240, 26462, 200],
+    ]),
+  }),
   // Phase E1-R4.5 幽菌毒瘴渊 · 马蹄形深渊毒瘴水壕（环绕 NE→E→S→SW，西北敞开宽阔干地古根主入口，彻底破除死闭水环！）
   buildRibbonBody({
     id: 'rf_abyss_moat',
@@ -333,6 +354,52 @@ export const RAINFOREST_CROSSINGS = Object.freeze([
       { x: 43382, y: 29628, rx: 22, ry: 11, rot: 0.18 },
     ]),
   }),
+  // Phase E2-R2 苍茫大草原 · 弯河芦苇渡 2.5D 旧木桩栈桥（96° 微斜跨窄泓，双侧粗木麻绳护栏物理硬锁！）
+  Object.freeze({
+    id: 'gr_reed_wood_bridge',
+    subRegion: 'reed_bend_ford',
+    kind: 'bamboo_bridge',
+    deckSurface: 'wood',
+    hasRails: true,
+    zRef: 0.0,
+    cx: 17780,
+    cy: 26598,
+    angle: 1.675516,
+    halfLen: 96,
+    halfW: 28,
+    endA: Object.freeze({ x: 17780 - Math.cos(1.675516) * 96, y: 26598 - Math.sin(1.675516) * 96 }),
+    endB: Object.freeze({ x: 17780 + Math.cos(1.675516) * 96, y: 26598 + Math.sin(1.675516) * 96 }),
+  }),
+  // Phase E2-R2 弯河芦苇渡 · 东翼北段 2 石汀步（北岸芦苇荡 → 河心干沙洲，方案 A 全程干爽！）
+  Object.freeze({
+    id: 'gr_reed_stones_n',
+    subRegion: 'reed_bend_ford',
+    kind: 'stepping_stones',
+    deckSurface: 'stone',
+    stonePathHalfW: 22,
+    zRef: 0.0,
+    endA: Object.freeze({ x: 18335, y: 26398 }),
+    endB: Object.freeze({ x: 18392, y: 26518 }),
+    stones: Object.freeze([
+      { x: 18356, y: 26440, rx: 22, ry: 12, rot:  0.14 },
+      { x: 18376, y: 26480, rx: 23, ry: 12, rot: -0.08 },
+    ]),
+  }),
+  // Phase E2-R2 弯河芦苇渡 · 东翼南段 2 石汀步（河心干沙洲 → 南岸残垣后翼，方案 A 全程干爽！）
+  Object.freeze({
+    id: 'gr_reed_stones_s',
+    subRegion: 'reed_bend_ford',
+    kind: 'stepping_stones',
+    deckSurface: 'stone',
+    stonePathHalfW: 22,
+    zRef: 0.0,
+    endA: Object.freeze({ x: 18436, y: 26586 }),
+    endB: Object.freeze({ x: 18495, y: 26710 }),
+    stones: Object.freeze([
+      { x: 18456, y: 26628, rx: 22, ry: 12, rot:  0.18 },
+      { x: 18476, y: 26668, rx: 23, ry: 12, rot: -0.10 },
+    ]),
+  }),
   // 琴魔 · 青绿竹海朱栏木拱桥（同步接入物理侧栏护栏，彻底根治从桥栏侧面横走下水穿模！）
   Object.freeze({
     id: 'sanctuary_bamboo_arch',
@@ -371,8 +438,9 @@ function buildClearanceZones() {
     if (cr.endA) zones.push({ id: `clear:${cr.id}_a`, kind: 'bridgehead', x: cr.endA.x, y: cr.endA.y, r: 78 });
     if (cr.endB) zones.push({ id: `clear:${cr.id}_b`, kind: 'bridgehead', x: cr.endB.x, y: cr.endB.y, r: 78 });
   }
-  // 雨林 Boss 柳青岚初始战位净空
+  // 雨林 Boss 柳青岚初始战位净空 & 草原领主敕勒长风主初始战位净空
   zones.push({ id: 'clear:boss_liuqinglan', kind: 'boss_spawn', x: 43800, y: 29376, r: 110 });
+  zones.push({ id: 'clear:boss_chile_windlord', kind: 'boss_spawn', x: 17845, y: 29210, r: 110 });
   return Object.freeze(zones);
 }
 
@@ -429,6 +497,24 @@ export function evalShrinePondWaterSD(wx, wy) {
  * 幽菌毒瘴渊 · 马蹄形深渊毒瘴水壕连续 SDF（马蹄水壕 + 南镜潭 + 柔圆首尾 Smooth-Min 融合）
  * 供 bakeAbyssMoatWaterSprite 离屏水墨烘焙、方案 A 水陆物理与 Gate E3-d 100% 同源读取！
  */
+/**
+ * 苍茫大草原 · 弯河芦苇渡连续水墨 SDF（弯河主泓 + 宽湾镜潭平滑并集，再平滑挖出河心干沙洲！）
+ * 供 bakeReedBendWaterSprite 离屏水墨烘焙、方案 A 水陆物理与 Gate E3-d 100% 同源读取！
+ */
+export function evalReedBendWaterSD(wx, wy) {
+  const riv = RAINFOREST_WATER_BY_ID.gr_reed_bend_river;
+  const dRibbon = evalWaterBodySignedDist(riv, wx, wy);
+  const dLagoon = Math.hypot((wx - 18415) / 1.85, (wy - 26552) / 0.92) - 148;
+  const dWater = sminPoly(dRibbon, dLagoon, 34);
+  // 平滑挖出河心干地芦苇沙洲 (18415, 26552, rx=96, ry=44, 微倾 -6°)
+  const ca = Math.cos(0.105);
+  const sa = Math.sin(0.105);
+  const lx = (wx - 18415) * ca - (wy - 26552) * sa;
+  const ly = (wx - 18415) * sa + (wy - 26552) * ca;
+  const dIsland = (Math.hypot(lx / 96, ly / 44) - 1.0) * 62;
+  return -sminPoly(-dWater, dIsland, 18);
+}
+
 export function evalAbyssMoatWaterSD(wx, wy) {
   const moat = RAINFOREST_WATER_BY_ID.rf_abyss_moat;
   const dRibbon = evalWaterBodySignedDist(moat, wx, wy);
@@ -701,9 +787,10 @@ function evalClearanceDist(wx, wy) {
  * 避免桥头干岸被底层宽噪声河槽误判为涉水！
  */
 export function isInHighResSdfWaterOverride(wx, wy) {
-  const inCypress = (wx > 33640 && wx < 35580 && wy > 19420 && wy < 20420);
-  const inKapok   = (wx > 46140 && wx < 47860 && wy > 22800 && wy < 24030);
-  return inCypress || inKapok;
+  const inCypress  = (wx > 33640 && wx < 35580 && wy > 19420 && wy < 20420);
+  const inKapok    = (wx > 46140 && wx < 47860 && wy > 22800 && wy < 24030);
+  const inReedBend = (wx > 17080 && wx < 19140 && wy > 26120 && wy < 26960);
+  return inCypress || inKapok || inReedBend;
 }
 
 export function sampleSurfaceAt(wx, wy, { heightCache = null, facts = null, includeMacroRivers = true } = {}) {
@@ -764,13 +851,22 @@ export function sampleSurfaceAt(wx, wy, { heightCache = null, facts = null, incl
     }
   }
 
+  // 6) 苍茫大草原 · 弯河芦苇渡连续 Smooth-Min SDF（渲染 = 物理 = Gate E3-d 100% 同源！）
+  if (wx >= 16920 && wx <= 19280 && wy >= 26080 && wy <= 27040) {
+    const rbSd = evalReedBendWaterSD(wx, wy);
+    if (rbSd < waterSignedDist) {
+      waterSignedDist = rbSd;
+      waterBodyId = 'gr_reed_bend_river';
+    }
+  }
+
   for (let i = 0; i < RAINFOREST_WATER_BODIES.length; i++) {
     const wb = RAINFOREST_WATER_BODIES[i];
     if (
       wb.id === 'rf_mother_pool' || wb.id === 'rf_mother_spring'
       || wb.id === 'rf_cypress_creek' || wb.id === 'rf_corridor_stream'
       || wb.id === 'rf_kapok_stream' || wb.id === 'rf_shrine_pond'
-      || wb.id === 'rf_abyss_moat'
+      || wb.id === 'rf_abyss_moat' || wb.id === 'gr_reed_bend_river'
     ) continue;
     const sd = evalWaterBodySignedDist(wb, wx, wy);
     if (sd < waterSignedDist) {

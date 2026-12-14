@@ -61,6 +61,8 @@ import { createInkSanctuariesSystem } from './inkSanctuaries.js';
 import { createQinDemonBossSystem } from './qinDemonBoss.js';
 import { createRainforestAtmosphereSystem } from './rainforestAtmosphere.js';
 import { createRainforestBiomeEngine } from './rainforestBiomeEngine.js';
+import { createGrasslandBiomeEngine } from './grasslandBiomeEngine.js';
+import { createThunderBiomeEngine } from './thunderBiomeEngine.js';
 import { computeCitadelBattleState } from '../narrative/citadelBattleState.js';
 
 export const CONTINENT_BOUNDS = Object.freeze({
@@ -72,10 +74,7 @@ export const CONTINENT_BOUNDS = Object.freeze({
 
 export function buildFactsProxy(worldFacts) {
   const has = (k) => (worldFacts ? worldFacts.has(k) : false);
-  const devDecree = typeof window !== 'undefined' && window.location
-    && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
-    && window.location.search.includes('decree=1');
-  const ironDecree = devDecree || has('has_iron_decree') || has('boss_defeated') || has('boss_spared');
+  const ironDecree = has('has_iron_decree') || has('boss_defeated') || has('boss_spared');
   return {
     has_iron_decree: ironDecree,
     dropped_cliff_zipline: has('dropped_cliff_zipline'),
@@ -149,11 +148,19 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
   function buildPropCoverFootprint(p) {
     if (!p || !p.type) return null;
     const sc = p.scale || 1;
-    if (p.type === 'ruined_wall' || p.type === 'jungle_ruin_wall') {
-      const hw = Math.max(24, (p.w || 140) * 0.46);
+    if (p.type === 'ruined_wall' || p.type === 'jungle_ruin_wall' || p.type === 'steppe_earth_wall') {
+      const hw = Math.max(24, (p.w || 136) * 0.46);
       return { x1: p.x - hw, y1: p.y - 12, x2: p.x + hw, y2: p.y + 10, coverKind: 'half', prop: p };
     }
-    if (p.type === 'cart_wreck' || p.type === 'mossy_fallen_log') {
+    if (p.type === 'steppe_relay_ruin' || p.type === 'steppe_windmill_ruin' || p.type === 'thunder_temple_ruin') {
+      const hw = (p.type === 'steppe_windmill_ruin' ? 42 : p.type === 'thunder_temple_ruin' ? 54 : 64) * sc;
+      return { x1: p.x - hw, y1: p.y - 20, x2: p.x + hw, y2: p.y + 14, coverKind: 'full', prop: p };
+    }
+    if (p.type === 'steppe_sheepfold_fence') {
+      const hw = 48 * sc;
+      return { x1: p.x - hw, y1: p.y - 10, x2: p.x + hw, y2: p.y + 10, coverKind: 'half', prop: p };
+    }
+    if (p.type === 'cart_wreck' || p.type === 'mossy_fallen_log' || p.type === 'steppe_wagon') {
       return { x1: p.x - 38, y1: p.y - 14, x2: p.x + 38, y2: p.y + 12, coverKind: 'half', prop: p };
     }
     if (p.type === 'wood_barricade') {
@@ -167,8 +174,15 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
       const ry = 12 * sc;
       return { x1: p.x - rx, y1: p.y - ry, x2: p.x + rx, y2: p.y + ry * 0.85, coverKind: sc >= 1.15 ? 'full' : 'half', prop: p };
     }
-    if (p.type === 'pillar' || p.type === 'thunder_pillar') {
-      return { x1: p.x - 16, y1: p.y - 10, x2: p.x + 16, y2: p.y + 10, coverKind: 'full', prop: p };
+    if (p.type === 'pillar' || p.type === 'thunder_pillar' || p.type === 'steppe_megalith' || p.type === 'copper_conductor' || p.type === 'thunder_bell') {
+      const rx = p.type === 'steppe_megalith' ? 24 * sc : 16;
+      return { x1: p.x - rx, y1: p.y - 12, x2: p.x + rx, y2: p.y + 12, coverKind: 'full', prop: p };
+    }
+    if (p.type === 'steppe_trilithon') {
+      return { x1: p.x - 54 * sc, y1: p.y - 18, x2: p.x + 54 * sc, y2: p.y + 14, coverKind: 'full', prop: p };
+    }
+    if (p.type === 'steppe_prayer_cairn') {
+      return { x1: p.x - 22 * sc, y1: p.y - 10, x2: p.x + 22 * sc, y2: p.y + 10, coverKind: 'half', prop: p };
     }
     if (p.type === 'watchtower') {
       return { x1: p.x - 32, y1: p.y - 15, x2: p.x + 32, y2: p.y + 12, coverKind: 'full', prop: p };
@@ -190,7 +204,7 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
   function isCoverObstacleActive(ob) {
     const p = ob && ob.prop;
     if (!p) return false;
-    if ((p.type === 'pillar' || p.type === 'wood_barricade' || p.type === 'frost_ice_wall') && p.hp != null && p.hp <= 0) return false;
+    if ((p.type === 'pillar' || p.type === 'steppe_megalith' || p.type === 'wood_barricade' || p.type === 'frost_ice_wall') && ((p.hp != null && p.hp <= 0) || p.collapsed)) return false;
     return true;
   }
 
@@ -355,6 +369,8 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
   const qinDemonBoss = createQinDemonBossSystem({ heightCache, inkSanctuaries });
   const rainforestAtmosphere = createRainforestAtmosphereSystem();
   const rainforestBiome = createRainforestBiomeEngine({ heightCache, spriteBank: inkWashSprites });
+  const grasslandBiome = createGrasslandBiomeEngine({ heightCache, spriteBank: inkWashSprites });
+  const thunderBiome = createThunderBiomeEngine({ heightCache, spriteBank: inkWashSprites });
 
   const mistClouds = [];
   for (let i = 0; i < 48; i++) {
@@ -524,7 +540,12 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
     return best;
   }
 
-  const fernCovers = allProps.filter((p) => p && p.type === 'fern_cluster');
+  const isStealthFoliage = (p) => Boolean(p && (p.type === 'fern_cluster' || p.type === 'steppe_tall_grass' || p.type === 'steppe_reed_bed'));
+  const fernCovers = [
+    ...allProps.filter(isStealthFoliage),
+    ...((rainforestBiome && rainforestBiome.scenicFlora) ? rainforestBiome.scenicFlora.filter(isStealthFoliage) : []),
+    ...((grasslandBiome && grasslandBiome.scenicFlora) ? grasslandBiome.scenicFlora.filter(isStealthFoliage) : []),
+  ];
 
   function isActorInReedCover(x, y) {
     for (let i = 0; i < allReeds.length; i++) {
@@ -912,6 +933,8 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
     });
     inkSanctuaries.drawGroundLayer(ctx, { viewRect, time, renderMode });
     rainforestBiome.drawGroundLayer(ctx, { viewRect, time, renderMode });
+    grasslandBiome.drawGroundLayer(ctx, { viewRect, time, renderMode });
+    thunderBiome.drawGroundLayer(ctx, { viewRect, time, renderMode });
     qinDemonBoss.drawGroundAttacks(ctx, { viewRect, time, renderMode });
     geologicalWonders.drawGroundLayer(ctx, { viewRect, time, renderMode });
     hazards.drawGroundHazards(ctx, { stage, viewRect, time, renderMode });
@@ -1111,6 +1134,8 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
     qinDemonBoss,
     rainforestAtmosphere,
     rainforestBiome,
+    grasslandBiome,
+    thunderBiome,
     beacons: allBeacons,
     enemySpecs: allEnemySpecs,
     strongholds: allStrongholds,

@@ -83,9 +83,9 @@ export const RAINFOREST_REGION_SPEC = Object.freeze({
         { id: 'rf_wc_wall_n',    type: 'jungle_ruin_wall',  dx:  -10, dy: -215, w: 158, h: 42 },
         { id: 'rf_wc_log_w',     type: 'mossy_fallen_log',  dx: -245, dy:  -30, scale: 1.16 },
         { id: 'rf_wc_log_e',     type: 'mossy_fallen_log',  dx:  175, dy:   12, scale: 1.12 },
-        { id: 'rf_wc_rock_w',    type: 'mossy_boulder',     dx: -185, dy: -115, scale: 1.16 },
-        { id: 'rf_wc_rock_mid',  type: 'mossy_boulder',     dx:  -28, dy:   48, scale: 1.18 },
-        { id: 'rf_wc_rock_e',    type: 'mossy_boulder',     dx:  185, dy:  -75, scale: 1.14 },
+        { id: 'rf_wc_rock_w',    type: 'mossy_boulder',     dx: -185, dy: -115, scale: 1.24 },
+        { id: 'rf_wc_rock_mid',  type: 'mossy_boulder',     dx:  -28, dy:   48, scale: 1.14 },
+        { id: 'rf_wc_rock_e',    type: 'mossy_boulder',     dx:  232, dy:  -52, scale: 1.04 },
         { id: 'rf_wc_rock_sw',   type: 'mossy_boulder',     dx: -395, dy:   80, scale: 1.08 },
         { id: 'rf_wc_rock_s',    type: 'mossy_boulder',     dx:  140, dy:  335, scale: 1.12 },
         // 中层没骨阔叶（龟背竹 / 芭蕉 / 滴水巨芋）
@@ -155,7 +155,7 @@ export const RAINFOREST_REGION_SPEC = Object.freeze({
         { id: 'rf_bs_giant_nw',  type: 'canopy_giant',      dx: -520, dy: -215, scale: 1.28 },
         // 非对称双斜置残垣 + 中庭切分空地的掩体岩与东翼倒木
         { id: 'rf_bs_wall_nw',   type: 'jungle_ruin_wall',  dx: -135, dy: -195, w: 148, h: 42 },
-        { id: 'rf_bs_wall_ne',   type: 'jungle_ruin_wall',  dx:  165, dy: -165, w: 136, h: 40 },
+        { id: 'rf_bs_wall_ne',   type: 'jungle_ruin_wall',  dx:  185, dy: -148, w: 132, h: 38 },
         { id: 'rf_bs_log_e',     type: 'mossy_fallen_log',  dx:  215, dy:   -5, scale: 1.16 },
         { id: 'rf_bs_rock_mid',  type: 'mossy_boulder',     dx:  -45, dy:    5, scale: 1.18 },
         { id: 'rf_bs_rock_ne',   type: 'mossy_boulder',     dx:  115, dy:  -75, scale: 1.12 },
@@ -224,8 +224,8 @@ export const RAINFOREST_REGION_SPEC = Object.freeze({
         { id: 'rf_ms_wall_se',   type: 'jungle_ruin_wall',  dx:  205, dy:  102, w: 138, h: 38 },
         { id: 'rf_ms_log_ne',    type: 'mossy_fallen_log',  dx:  215, dy: -125, scale: 1.18 },
         { id: 'rf_ms_log_sw',    type: 'mossy_fallen_log',  dx: -195, dy:   82, scale: 1.12 },
-        { id: 'rf_ms_rock_w',    type: 'mossy_boulder',     dx: -295, dy:  -30, scale: 1.24 },
-        { id: 'rf_ms_rock_e',    type: 'mossy_boulder',     dx:  265, dy:  -45, scale: 1.22 },
+        { id: 'rf_ms_rock_w',    type: 'mossy_boulder',     dx: -295, dy:  -30, scale: 1.26 },
+        { id: 'rf_ms_rock_e',    type: 'mossy_boulder',     dx:  268, dy:   22, scale: 1.14 },
         { id: 'rf_ms_rock_s',    type: 'mossy_boulder',     dx:  -55, dy:  145, scale: 1.12 },
         { id: 'rf_ms_rock_nw',   type: 'mossy_boulder',     dx: -490, dy:  -85, scale: 1.18 },
         // 中层没骨阔叶（龟背竹 / 芭蕉，分布在西北入场通道与外崖边缘）
@@ -243,7 +243,7 @@ export const RAINFOREST_REGION_SPEC = Object.freeze({
         { id: 'rf_ms_fern_5',    type: 'fern_cluster',      dx: -565, dy:  235, scale: 1.24 },
         // 6 处严格依附苔岩/倒木/残垣的幽蓝荧光菌（<=55px 有宿主零漂浮！）
         { id: 'rf_ms_mush_1',    type: 'glow_mushroom',     dx: -260, dy:   -2, scale: 1.12 },
-        { id: 'rf_ms_mush_2',    type: 'glow_mushroom',     dx:  232, dy:  -22, scale: 1.10 },
+        { id: 'rf_ms_mush_2',    type: 'glow_mushroom',     dx:  234, dy:   42, scale: 1.06 },
         { id: 'rf_ms_mush_3',    type: 'glow_mushroom',     dx:  180, dy:  -98, scale: 1.06 },
         { id: 'rf_ms_mush_4',    type: 'glow_mushroom',     dx: -168, dy:  118, scale: 1.08 },
         { id: 'rf_ms_mush_5',    type: 'glow_mushroom',     dx:  -18, dy:  158, scale: 1.04 },

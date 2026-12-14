@@ -221,41 +221,131 @@ export function createCliffCascadesSystem({ heightCache }) {
           }
         }
 
-        // D) 崖唇与崖腰 5 块湿润墨石分水岩（顶覆翡翠青苔 + 水面溅沫，彻底打破“贴纸感”！）
-        const splitRocks = [
-          { ox: -0.49, oy: 0.04, rx: 28, ry: 18 },
-          { ox: -0.22, oy: 0.06, rx: 19, ry: 13 },
-          { ox:  0.03, oy: 0.28, rx: 21, ry: 15 },
-          { ox:  0.27, oy: 0.08, rx: 18, ry: 13 },
-          { ox:  0.49, oy: 0.05, rx: 30, ry: 19 },
+        // D) 非对称崖肩抱地苔岩与瀑口分水岩（外侧深墨压实崖缘、仅迎水侧卷起碎沫；彻底移除半空孤石与硬黑描边！）
+        const lipRocks = [
+          { ox: -0.53, oy: -0.02, rx: 36, ry: 21, tilt: -0.10, waterSide:  1, isShoulder: true },
+          { ox: -0.19, oy:  0.03, rx: 17, ry: 10, tilt:  0.06, waterSide:  0, isShoulder: false },
+          { ox:  0.27, oy:  0.05, rx: 14, ry:  9, tilt: -0.08, waterSide:  0, isShoulder: false },
+          { ox:  0.51, oy: -0.01, rx: 28, ry: 17, tilt:  0.14, waterSide: -1, isShoulder: true },
         ];
-        for (let rk = 0; rk < splitRocks.length; rk++) {
-          const sr = splitRocks[rk];
-          const rx = c.x + sr.ox * w;
-          const ry = topY + sr.oy * h;
-          const rg = ctx.createLinearGradient(rx, ry - sr.ry, rx, ry + sr.ry);
-          rg.addColorStop(0, '#465852');
-          rg.addColorStop(0.55, '#2b3836');
-          rg.addColorStop(1, '#1a2424');
-          ctx.fillStyle = rg;
-          ctx.strokeStyle = '#141a1a';
-          ctx.lineWidth = 1.5;
+        const drawWaterfallInkRock = (rx, ry, radX, radY, tilt, { submerged = false, waterSide = 0, isShoulder = false } = {}) => {
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.rotate(tilt);
+          // 岩石底座与崖缘/水线深墨压地暗影（向东南收沉，让岩石真正咬进崖土与深潭）
+          const baseWash = ctx.createRadialGradient(radX * 0.14, radY * 0.36, radX * 0.10, radX * 0.10, radY * 0.42, radX * 1.24);
+          baseWash.addColorStop(0, submerged ? 'rgba(18, 56, 62, 0.56)' : 'rgba(22, 34, 28, 0.52)');
+          baseWash.addColorStop(0.58, submerged ? 'rgba(24, 78, 82, 0.28)' : 'rgba(26, 38, 32, 0.24)');
+          baseWash.addColorStop(1, 'rgba(22, 42, 40, 0)');
+          ctx.fillStyle = baseWash;
           ctx.beginPath();
-          ctx.moveTo(rx - sr.rx, ry + sr.ry * 0.35);
-          ctx.lineTo(rx - sr.rx * 0.68, ry - sr.ry * 0.72);
-          ctx.lineTo(rx + sr.rx * 0.15, ry - sr.ry);
-          ctx.lineTo(rx + sr.rx * 0.85, ry - sr.ry * 0.45);
-          ctx.lineTo(rx + sr.rx, ry + sr.ry * 0.42);
-          ctx.lineTo(rx + sr.rx * 0.25, ry + sr.ry * 0.82);
-          ctx.lineTo(rx - sr.rx * 0.62, ry + sr.ry * 0.75);
+          ctx.ellipse(radX * 0.08, radY * 0.46, radX * 1.16, radY * 0.54, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 有机不规则斧劈石体（受光西北暖青灰 -> 背光东南深黛石青，底座宽实压进崖面）
+          const rg = ctx.createLinearGradient(-radX * 0.85, -radY, radX * 0.85, radY * 0.75);
+          rg.addColorStop(0, submerged ? '#56706a' : (isShoulder ? '#627468' : '#586d67'));
+          rg.addColorStop(0.50, submerged ? '#364b49' : '#3a4944');
+          rg.addColorStop(1, submerged ? '#1f3032' : '#232e2c');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.moveTo(-radX * 1.04, radY * 0.44);
+          ctx.lineTo(-radX * 0.82, -radY * 0.42);
+          ctx.lineTo(-radX * 0.22, -radY * 0.96);
+          ctx.lineTo(radX * 0.32, -radY * 0.82);
+          ctx.lineTo(radX * 0.88, -radY * 0.24);
+          ctx.lineTo(radX * 1.02, radY * 0.46);
+          ctx.quadraticCurveTo(radX * 0.14, radY * 0.66, -radX * 1.04, radY * 0.44);
           ctx.closePath();
           ctx.fill();
-          ctx.stroke();
-          // 岩顶青苔湿绿笔触
-          ctx.fillStyle = 'rgba(66, 138, 96, 0.72)';
+
+          // 岩面西北受光石棱 + 断续斧劈短皴（零卡通闭口描边）
+          ctx.fillStyle = 'rgba(164, 184, 174, 0.22)';
           ctx.beginPath();
-          ctx.ellipse(rx - sr.rx * 0.15, ry - sr.ry * 0.56, sr.rx * 0.55, sr.ry * 0.30, -0.15, 0, Math.PI * 2);
+          ctx.moveTo(-radX * 0.76, -radY * 0.38);
+          ctx.lineTo(-radX * 0.22, -radY * 0.92);
+          ctx.lineTo(radX * 0.20, -radY * 0.44);
+          ctx.lineTo(-radX * 0.36, -radY * 0.08);
+          ctx.closePath();
           ctx.fill();
+
+          ctx.strokeStyle = 'rgba(24, 34, 30, 0.36)';
+          ctx.lineWidth = 1.0;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-radX * 0.72, -radY * 0.38);
+          ctx.lineTo(-radX * 0.20, -radY * 0.92);
+          ctx.lineTo(radX * 0.30, -radY * 0.78);
+          ctx.moveTo(-radX * 0.08, -radY * 0.64);
+          ctx.lineTo(radX * 0.16, radY * 0.18);
+          ctx.moveTo(radX * 0.26, -radY * 0.38);
+          ctx.lineTo(radX * 0.54, radY * 0.22);
+          ctx.stroke();
+
+          // 没骨青苔湿绿点染（崖肩岩多苔，分水岩薄苔）
+          const mossG = ctx.createRadialGradient(-radX * 0.14, -radY * 0.52, 1, -radX * 0.14, -radY * 0.52, radX * 0.68);
+          mossG.addColorStop(0, isShoulder ? 'rgba(66, 138, 88, 0.80)' : 'rgba(68, 142, 96, 0.62)');
+          mossG.addColorStop(0.62, 'rgba(48, 112, 76, 0.36)');
+          mossG.addColorStop(1, 'rgba(44, 100, 70, 0)');
+          ctx.fillStyle = mossG;
+          ctx.beginPath();
+          ctx.ellipse(-radX * 0.12, -radY * 0.48, radX * 0.62, radY * 0.34, -0.14, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 水沫只贴合真实迎水侧与半淹水线，绝不在干崖肩岩底画整圈白底！
+          if (submerged) {
+            const subTint = ctx.createLinearGradient(0, radY * 0.08, 0, radY * 0.62);
+            subTint.addColorStop(0, 'rgba(54, 148, 146, 0)');
+            subTint.addColorStop(0.55, 'rgba(56, 152, 150, 0.48)');
+            subTint.addColorStop(1, 'rgba(220, 248, 250, 0.62)');
+            ctx.fillStyle = subTint;
+            ctx.beginPath();
+            ctx.ellipse(0, radY * 0.36, radX * 1.06, radY * 0.34, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (waterSide !== 0) {
+            // 崖肩岩仅在临瀑一侧激起碎白水花
+            const fx = waterSide * radX * 0.62;
+            const foamG = ctx.createRadialGradient(fx, radY * 0.24, 2, fx, radY * 0.24, radX * 0.58);
+            foamG.addColorStop(0, 'rgba(238, 252, 254, 0.68)');
+            foamG.addColorStop(0.6, 'rgba(194, 236, 240, 0.24)');
+            foamG.addColorStop(1, 'rgba(194, 236, 240, 0)');
+            ctx.fillStyle = foamG;
+            ctx.beginPath();
+            ctx.ellipse(fx, radY * 0.26, radX * 0.54, radY * 0.26, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // 瀑中低矮分水岩被上游急流翻卷过肩
+            const crestG = ctx.createRadialGradient(0, radY * 0.30, 1, 0, radY * 0.30, radX * 0.96);
+            crestG.addColorStop(0, 'rgba(240, 252, 254, 0.64)');
+            crestG.addColorStop(0.55, 'rgba(190, 234, 240, 0.24)');
+            crestG.addColorStop(1, 'rgba(190, 234, 240, 0)');
+            ctx.fillStyle = crestG;
+            ctx.beginPath();
+            ctx.ellipse(0, radY * 0.32, radX * 0.94, radY * 0.28, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        };
+
+        for (let rk = 0; rk < lipRocks.length; rk++) {
+          const sr = lipRocks[rk];
+          drawWaterfallInkRock(c.x + sr.ox * w, topY + sr.oy * h, sr.rx, sr.ry, sr.tilt, {
+            submerged: false,
+            waterSide: sr.waterSide,
+            isShoulder: sr.isShoulder,
+          });
+        }
+
+        // D2) 潭底水线半淹暗礁（非对称大小，紧贴瀑底水面并被前景水雾云团半遮挡！）
+        const poolRocks = [
+          { ox: -0.39, dy: 15, rx: 27, ry: 13, tilt: -0.09 },
+          { ox:  0.31, dy: 21, rx: 19, ry: 10, tilt:  0.12 },
+        ];
+        for (let rk = 0; rk < poolRocks.length; rk++) {
+          const pr = poolRocks[rk];
+          drawWaterfallInkRock(c.x + windShift * 0.8 + pr.ox * w, botY + pr.dy, pr.rx, pr.ry, pr.tilt, {
+            submerged: true,
+          });
         }
 
         // E) 瀑底翻滚升腾的 9 团多层次水雾云团 + 3 圈扩展碧潭涟漪

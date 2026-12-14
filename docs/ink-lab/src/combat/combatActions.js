@@ -4463,6 +4463,7 @@ export const ENEMY_MOVES = {
     glintAt: 0.16,
     dmg: 15, postureDmg: 20, reach: 128,
     unblockable: false, accent: 'emerald', heavy: false,
+    chainTo: 'lql_jade_sweep', chainAt: 0.82, chainChance: 0.48,
     arcSpec: { startAngle: -2.05, endAngle: 1.35, radius: 108, scaleX: 1.14, scaleY: 0.84, thickness: 26, offsetX: 16, offsetY: -4 },
     keyframes: [
       { t: 0.00, ease: 'outQuad', lean: -0.08, crouch: 10, twist: -0.80, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: -18, y: -10 }, handFar: { x: 22, y: 8 },  bladeAngle: -2.25, twoHanded: false },
@@ -4689,7 +4690,7 @@ export const ENEMY_MOVES = {
     ],
   },
   lql_wind_blades: {
-    id: 'lql_wind_blades', label: '柳青岚 · 翠叶风刃', duration: 0.94, windBladesAt: 0.44, lungeStart: 0.24, lungeEnd: 0.48, lungeSpeed: 180, activeStart: 0.40, activeEnd: 0.58, parryStart: 0.34, parryEnd: 0.56, glintAt: 0.28, dmg: 16, postureDmg: 22, reach: 125, unblockable: false, accent: 'emerald', heavy: false,
+    id: 'lql_wind_blades', label: '柳青岚 · 翠叶风刃', duration: 0.94, windBladesAt: 0.44, windBladeStyle: 'lql_jade', lungeStart: 0.24, lungeEnd: 0.48, lungeSpeed: 180, activeStart: 0.40, activeEnd: 0.58, parryStart: 0.34, parryEnd: 0.56, glintAt: 0.28, dmg: 16, postureDmg: 22, reach: 125, unblockable: false, accent: 'emerald', heavy: false,
     arcSpec: { startAngle: -1.75, endAngle: 1.25, radius: 112, scaleX: 1.18, scaleY: 0.82, thickness: 24, offsetX: 16, offsetY: -4 },
     keyframes: [
       { t: 0.00, ease: 'outQuad', lean: -0.10, crouch: 10, twist: -0.84, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: -20, y: -12 }, handFar: { x: 22, y: 6 },  bladeAngle: -2.2, twoHanded: false },
@@ -4706,6 +4707,253 @@ export const ENEMY_MOVES = {
       { t: 1.00, ease: 'smooth',  lean: 0.04,  crouch: 7,  twist: -0.14, strideNear: -12, strideFar: 14,  liftNear: 0, liftFar: 0, handNear: { x: 16, y: 16 },  handFar: { x: -10, y: 20 }, bladeAngle: 1.95, twoHanded: false },
     ],
   },
+  // ==================== Phase E2-R1 · 苍茫大草原原生招式（苍原猎狼 + 牧野风斥候） ====================
+  sw_pounce_bite: {
+    id: 'sw_pounce_bite', label: '苍原猎狼 · 弧步飞扑', duration: 0.78, lungeStart: 0.24, lungeEnd: 0.56, lungeSpeed: 540, activeStart: 0.34, activeEnd: 0.58, parryStart: 0.26, parryEnd: 0.56, glintAt: 0.20, dmg: 15, postureDmg: 20, reach: 132, unblockable: false, accent: 'ink', heavy: false,
+    arcSpec: { startAngle: -0.92, endAngle: 0.76, radius: 108, scaleX: 1.18, scaleY: 0.68, thickness: 18, offsetX: 20, offsetY: -4 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.16, crouch: 28, twist: -0.25, strideNear: -20, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 14, y: 12 }, handFar: { x: 8, y: 14 }, bladeAngle: 0.2, twoHanded: false },
+      { t: 0.44, ease: 'snap',    lean: 0.32, crouch: 12, twist: 0.25,  strideNear: 28,  strideFar: -22, liftNear: 12, liftFar: 10, handNear: { x: 34, y: 2 }, handFar: { x: 24, y: 6 }, bladeAngle: 0.0, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.14, crouch: 24, twist: 0.0,   strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 14 }, handFar: { x: 10, y: 16 }, bladeAngle: 0.3, twoHanded: false },
+    ],
+  },
+  sw_flank_snap: {
+    id: 'sw_flank_snap', label: '苍原猎狼 · 侧跃撕咬', duration: 0.58, lungeStart: 0.18, lungeEnd: 0.42, lungeSpeed: 380, activeStart: 0.26, activeEnd: 0.46, parryStart: 0.20, parryEnd: 0.44, glintAt: 0.16, dmg: 12, postureDmg: 16, reach: 108, unblockable: false, accent: 'ink', heavy: false,
+    arcSpec: { startAngle: -1.10, endAngle: 0.85, radius: 88, scaleX: 1.10, scaleY: 0.72, thickness: 16, offsetX: 16, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.14, crouch: 26, twist: -0.35, strideNear: -18, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 14, y: 12 }, handFar: { x: 8, y: 14 }, bladeAngle: 0.2, twoHanded: false },
+      { t: 0.34, ease: 'snap',    lean: 0.28, crouch: 18, twist: 0.40,  strideNear: 22,  strideFar: -16, liftNear: 6, liftFar: 4, handNear: { x: 30, y: 6 }, handFar: { x: 18, y: 10 }, bladeAngle: 0.0, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.14, crouch: 24, twist: 0.0,   strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 14 }, handFar: { x: 10, y: 16 }, bladeAngle: 0.3, twoHanded: false },
+    ],
+  },
+  sw_hurt: {
+    id: 'sw_hurt', label: '受创', duration: 0.36, lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.22, crouch: 22, twist: -0.35, strideNear: -14, strideFar: 14, liftNear: 0, liftFar: 0, handNear: { x: -8, y: 16 }, handFar: { x: 10, y: 12 }, bladeAngle: -0.4, twoHanded: false },
+      { t: 1.00, ease: 'smooth', lean: 0.14,  crouch: 24, twist: 0.0,   strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 14 }, handFar: { x: 10, y: 16 }, bladeAngle: 0.3, twoHanded: false },
+    ],
+  },
+  ss_wind_shot: {
+    id: 'ss_wind_shot', label: '牧野风斥候 · 顺风疾矢', duration: 0.96, isRanged: true, fireAt: 0.54, arrowSpeed: 820, arrowDmg: 12, arrowPostureDmg: 15,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, glintAt: 0.36, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'gold', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.10, crouch: 18, twist: -0.45, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 24, y: -6 }, handFar: { x: -4, y: -4 }, bladeAngle: 0.0, twoHanded: false, bowPull: 0.25 },
+      { t: 0.50, ease: 'linear',  lean: 0.14, crouch: 20, twist: -0.58, strideNear: -20, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: 28, y: -8 }, handFar: { x: -12, y: -6 }, bladeAngle: 0.0, twoHanded: false, bowPull: 1.0 },
+      { t: 0.64, ease: 'snap',    lean: 0.06, crouch: 16, twist: -0.22, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 22, y: -6 }, handFar: { x: -6, y: -2 }, bladeAngle: -0.06, twoHanded: false, bowPull: 0.0 },
+      { t: 1.00, ease: 'smooth',  lean: 0.08, crouch: 14, twist: -0.14, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 18, y: 12 }, handFar: { x: 8, y: 14 }, bladeAngle: 0.22, twoHanded: false, bowPull: 0.0 },
+    ],
+  },
+  ss_step_retreat: {
+    id: 'ss_step_retreat', label: '牧野风斥候 · 踏草滑撤', duration: 0.44, lungeStart: 0.08, lungeEnd: 0.56, lungeSpeed: -480, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'gold', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.16,  crouch: 22, twist: -0.20, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 8 }, handFar: { x: -8, y: 12 }, bladeAngle: 0.15, twoHanded: false },
+      { t: 0.36, ease: 'snap',    lean: -0.14, crouch: 16, twist: 0.18,  strideNear: 18,  strideFar: -22, liftNear: 10, liftFar: 8, handNear: { x: 22, y: 0 }, handFar: { x: -12, y: 10 }, bladeAngle: -0.10, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.08,  crouch: 14, twist: -0.14, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 18, y: 12 }, handFar: { x: 8, y: 14 }, bladeAngle: 0.22, twoHanded: false },
+    ],
+  },
+  ss_dagger_slash: {
+    id: 'ss_dagger_slash', label: '牧野风斥候 · 骨匕贴切', duration: 0.54, lungeStart: 0.16, lungeEnd: 0.38, lungeSpeed: 280, activeStart: 0.26, activeEnd: 0.44, parryStart: 0.20, parryEnd: 0.42, glintAt: 0.16, dmg: 11, postureDmg: 14, reach: 96, unblockable: false, accent: 'gold', heavy: false,
+    arcSpec: { startAngle: -1.40, endAngle: 0.90, radius: 84, scaleX: 1.10, scaleY: 0.78, thickness: 18, offsetX: 14, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.10, crouch: 18, twist: -0.65, strideNear: -18, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: -12, y: 0 }, handFar: { x: 14, y: 12 }, bladeAngle: -1.65, twoHanded: false },
+      { t: 0.32, ease: 'snap',    lean: 0.24, crouch: 14, twist: 0.54,  strideNear: 22,  strideFar: -16, liftNear: 0, liftFar: 0, handNear: { x: 30, y: 8 },  handFar: { x: -10, y: 16 }, bladeAngle: 0.46, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.08, crouch: 14, twist: -0.14, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 18, y: 12 }, handFar: { x: 8, y: 14 }, bladeAngle: 0.22, twoHanded: false },
+    ],
+  },
+  ss_hurt: {
+    id: 'ss_hurt', label: '受创', duration: 0.34, lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1, dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.22, crouch: 12, twist: -0.40, strideNear: -14, strideFar: 12, liftNear: 0, liftFar: 0, handNear: { x: -12, y: 16 }, handFar: { x: 12, y: 10 }, bladeAngle: -0.8, twoHanded: false },
+      { t: 1.00, ease: 'smooth', lean: 0.08,  crouch: 14, twist: -0.14, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 18, y: 12 }, handFar: { x: 8, y: 14 }, bladeAngle: 0.22, twoHanded: false },
+    ],
+  },
+  // --- Phase E2-R2 弯河芦苇渡 · 第 3 类草原原生零斗笠兵种「套索牧猎 (lasso_hunter)」 ---
+  lh_lasso_cast: {
+    id: 'lh_lasso_cast', label: '套索牧猎 · 疾甩牛筋索', duration: 0.88,
+    lungeStart: 0.26, lungeEnd: 0.44, lungeSpeed: 110,
+    activeStart: 0.36, activeEnd: 0.48, parryStart: 0.28, parryEnd: 0.48,
+    glintAt: 0.22, hookAt: 0.38, isRanged: true,
+    dmg: 11, postureDmg: 18, reach: 102, unblockable: false, accent: 'gold', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.06, crouch: 12, twist: -0.78, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: -22, y: -14 }, handFar: { x: 24, y: -6 }, bladeAngle: -2.25, twoHanded: false },
+      { t: 0.34, ease: 'smooth',  lean: 0.14,  crouch: 15, twist: -0.92, strideNear: -22, strideFar: 24, liftNear: 0, liftFar: 2, handNear: { x: -26, y: -18 }, handFar: { x: 28, y: -8 }, bladeAngle: -2.55, twoHanded: false },
+      { t: 0.46, ease: 'snap',    lean: 0.34,  crouch: 16, twist: 0.76,  strideNear: -20, strideFar: 30, liftNear: 0, liftFar: 0, handNear: { x: 38, y: 2 },   handFar: { x: 14, y: -2 }, bladeAngle: 0.08, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.08,  crouch: 10, twist: -0.14, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 14 },  handFar: { x: 8, y: 16 },  bladeAngle: 1.35, twoHanded: false },
+    ],
+  },
+  lh_curved_cut: {
+    id: 'lh_curved_cut', label: '套索牧猎 · 牧弯回斩', duration: 0.64,
+    lungeStart: 0.18, lungeEnd: 0.44, lungeSpeed: 330,
+    activeStart: 0.28, activeEnd: 0.48, parryStart: 0.22, parryEnd: 0.46,
+    glintAt: 0.18, dmg: 14, postureDmg: 18, reach: 112, unblockable: false, accent: 'gold', heavy: false,
+    arcSpec: { startAngle: -1.60, endAngle: 1.05, radius: 92, scaleX: 1.12, scaleY: 0.80, thickness: 20, offsetX: 16, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.06, crouch: 14, twist: -0.74, strideNear: -20, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: -16, y: -6 }, handFar: { x: 18, y: 10 }, bladeAngle: -2.05, twoHanded: false },
+      { t: 0.32, ease: 'snap',    lean: 0.24,  crouch: 14, twist: 0.58,  strideNear: 26,  strideFar: -18, liftNear: 0, liftFar: 0, handNear: { x: 34, y: 8 },  handFar: { x: -12, y: 16 }, bladeAngle: 0.52, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.08,  crouch: 10, twist: -0.14, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 14 },  handFar: { x: 8, y: 16 },  bladeAngle: 1.35, twoHanded: false },
+    ],
+  },
+  lh_hurt: {
+    id: 'lh_hurt', label: '受创', duration: 0.34,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1,
+    dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.24, crouch: 10, twist: -0.44, strideNear: -14, strideFar: 12, liftNear: 0, liftFar: 0, handNear: { x: -14, y: 16 }, handFar: { x: 12, y: 10 }, bladeAngle: -1.1, twoHanded: false },
+      { t: 1.00, ease: 'smooth', lean: 0.08,  crouch: 10, twist: -0.14, strideNear: -14, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: 16, y: 14 },  handFar: { x: 8, y: 16 },  bladeAngle: 1.35, twoHanded: false },
+    ],
+  },
+  // --- Phase E2-R3 残旗古牧垒 · 第 4 类草原零斗笠重装「夯锤重牧 (steppe_mauler)」 ---
+  sm_maul_slam: {
+    id: 'sm_maul_slam', label: '夯锤重牧 · 牧锤重夯', duration: 1.12,
+    lungeStart: 0.30, lungeEnd: 0.56, lungeSpeed: 290,
+    activeStart: 0.48, activeEnd: 0.68, parryStart: 0.38, parryEnd: 0.66,
+    glintAt: 0.28, dmg: 24, postureDmg: 34, reach: 146,
+    unblockable: false, accent: 'gold', heavy: true,
+    arcSpec: { startAngle: -2.25, endAngle: 0.95, radius: 124, scaleX: 1.18, scaleY: 0.84, thickness: 30, offsetX: 20, offsetY: 2 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.14, crouch: 18, twist: -0.68, strideNear: -24, strideFar: 26, liftNear: 0, liftFar: 0, handNear: { x: -16, y: -32 }, handFar: { x: -4, y: -26 }, bladeAngle: -2.55, twoHanded: true, gripSpread: 22 },
+      { t: 0.54, ease: 'snap',    lean: 0.34,  crouch: 26, twist: 0.48,  strideNear: 28,  strideFar: -22, liftNear: 0, liftFar: 0, handNear: { x: 40, y: 18 },   handFar: { x: 24, y: 22 },  bladeAngle: 0.72,  twoHanded: true, gripSpread: 22 },
+      { t: 1.00, ease: 'smooth',  lean: 0.14,  crouch: 16, twist: -0.18, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 12 },   handFar: { x: 8, y: 18 },   bladeAngle: 1.15,  twoHanded: true, gripSpread: 22 },
+    ],
+  },
+  sm_maul_sweep: {
+    id: 'sm_maul_sweep', label: '夯锤重牧 · 旋身横抡', duration: 0.94,
+    lungeStart: 0.24, lungeEnd: 0.54, lungeSpeed: 310,
+    activeStart: 0.40, activeEnd: 0.64, parryStart: 0.32, parryEnd: 0.62,
+    glintAt: 0.24, dmg: 19, postureDmg: 26, reach: 140,
+    unblockable: false, accent: 'gold', heavy: true,
+    arcSpec: { startAngle: -1.85, endAngle: 1.25, radius: 118, scaleX: 1.22, scaleY: 0.72, thickness: 26, offsetX: 18, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.06, crouch: 18, twist: -0.88, strideNear: -24, strideFar: 24, liftNear: 0, liftFar: 0, handNear: { x: -24, y: 4 },  handFar: { x: -10, y: 12 }, bladeAngle: -2.42, twoHanded: true, gripSpread: 22 },
+      { t: 0.48, ease: 'snap',    lean: 0.24,  crouch: 20, twist: 0.86,  strideNear: 26,  strideFar: -22, liftNear: 0, liftFar: 0, handNear: { x: 42, y: 6 },   handFar: { x: 24, y: 14 },  bladeAngle: 0.82,  twoHanded: true, gripSpread: 22 },
+      { t: 1.00, ease: 'smooth',  lean: 0.14,  crouch: 16, twist: -0.18, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 12 },  handFar: { x: 8, y: 18 },   bladeAngle: 1.15,  twoHanded: true, gripSpread: 22 },
+    ],
+  },
+  sm_charge_ram: {
+    id: 'sm_charge_ram', label: '夯锤重牧 · 铁肩猛撞', duration: 1.02,
+    lungeStart: 0.24, lungeEnd: 0.64, lungeSpeed: 490,
+    activeStart: 0.36, activeEnd: 0.68, parryStart: 0.30, parryEnd: 0.66,
+    glintAt: 0.20, dmg: 22, postureDmg: 32, reach: 136,
+    unblockable: true, accent: 'gold', heavy: true,
+    arcSpec: { startAngle: -0.85, endAngle: 0.75, radius: 112, scaleX: 1.24, scaleY: 0.74, thickness: 26, offsetX: 22, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.22, crouch: 26, twist: -0.45, strideNear: -28, strideFar: 28, liftNear: 0, liftFar: 0, handNear: { x: -12, y: 8 },  handFar: { x: 8, y: 14 },  bladeAngle: -1.45, twoHanded: true, gripSpread: 22 },
+      { t: 0.48, ease: 'snap',    lean: 0.40, crouch: 22, twist: 0.36,  strideNear: 34,  strideFar: -26, liftNear: 0, liftFar: 0, handNear: { x: 38, y: 10 }, handFar: { x: 20, y: 16 }, bladeAngle: 0.18,  twoHanded: true, gripSpread: 22 },
+      { t: 1.00, ease: 'smooth',  lean: 0.14, crouch: 16, twist: -0.18, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 12 }, handFar: { x: 8, y: 18 },  bladeAngle: 1.15,  twoHanded: true, gripSpread: 22 },
+    ],
+  },
+  sm_hurt: {
+    id: 'sm_hurt', label: '受创', duration: 0.36,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1,
+    dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.18, crouch: 14, twist: -0.35, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: -10, y: 16 }, handFar: { x: 10, y: 14 }, bladeAngle: -0.8, twoHanded: true, gripSpread: 22 },
+      { t: 1.00, ease: 'smooth', lean: 0.14,  crouch: 16, twist: -0.18, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 12 },  handFar: { x: 8, y: 18 },  bladeAngle: 1.15, twoHanded: true, gripSpread: 22 },
+    ],
+  },
+  // ==================== Phase E2-R4 苍茫大草原领主「敕勒长风主 · 呼延朔 (chile_windlord)」 ====================
+  cw_gale_cleave: {
+    id: 'cw_gale_cleave', label: '敕勒长风主 · 孤风斩马', duration: 0.92,
+    lungeStart: 0.22, lungeEnd: 0.50, lungeSpeed: 360,
+    activeStart: 0.36, activeEnd: 0.56, parryStart: 0.28, parryEnd: 0.54,
+    glintAt: 0.20, dmg: 19, postureDmg: 26, reach: 152,
+    unblockable: false, accent: 'gold', heavy: true,
+    chainTo: 'cw_gale_follow', chainAt: 0.68,
+    arcSpec: { startAngle: -2.05, endAngle: 1.05, radius: 132, scaleX: 1.22, scaleY: 0.80, thickness: 28, offsetX: 20, offsetY: -2 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.10, crouch: 14, twist: -0.82, strideNear: -24, strideFar: 26, liftNear: 0, liftFar: 0, handNear: { x: -20, y: -24 }, handFar: { x: -6, y: -18 }, bladeAngle: -2.45, twoHanded: true, gripSpread: 24 },
+      { t: 0.44, ease: 'snap',    lean: 0.28,  crouch: 18, twist: 0.72,  strideNear: 30,  strideFar: -22, liftNear: 0, liftFar: 0, handNear: { x: 44, y: 12 },   handFar: { x: 26, y: 18 },  bladeAngle: 0.58,  twoHanded: true, gripSpread: 24 },
+      { t: 1.00, ease: 'smooth',  lean: 0.10,  crouch: 12, twist: -0.16, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 14 },   handFar: { x: 6, y: 20 },   bladeAngle: 1.25,  twoHanded: true, gripSpread: 24 },
+    ],
+  },
+  cw_gale_follow: {
+    id: 'cw_gale_follow', label: '敕勒长风主 · 回锋截风', duration: 0.78,
+    lungeStart: 0.16, lungeEnd: 0.44, lungeSpeed: 390,
+    activeStart: 0.28, activeEnd: 0.50, parryStart: 0.22, parryEnd: 0.48,
+    glintAt: 0.16, dmg: 21, postureDmg: 28, reach: 150,
+    unblockable: false, accent: 'gold', heavy: true,
+    arcSpec: { startAngle: 1.35, endAngle: -1.65, radius: 130, scaleX: 1.22, scaleY: 0.78, thickness: 28, offsetX: 20, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.16,  crouch: 16, twist: 0.76,  strideNear: 24,  strideFar: -20, liftNear: 0, liftFar: 0, handNear: { x: 34, y: 16 },   handFar: { x: 18, y: 22 },  bladeAngle: 0.92,  twoHanded: true, gripSpread: 24 },
+      { t: 0.36, ease: 'snap',    lean: -0.06, crouch: 12, twist: -0.82, strideNear: -20, strideFar: 28,  liftNear: 0, liftFar: 0, handNear: { x: -16, y: -16 }, handFar: { x: 4, y: -8 },   bladeAngle: -2.15, twoHanded: true, gripSpread: 24 },
+      { t: 1.00, ease: 'smooth',  lean: 0.10,  crouch: 12, twist: -0.16, strideNear: -16, strideFar: 18,  liftNear: 0, liftFar: 0, handNear: { x: 20, y: 14 },   handFar: { x: 6, y: 20 },   bladeAngle: 1.25,  twoHanded: true, gripSpread: 24 },
+    ],
+  },
+  cw_wind_crescent: {
+    id: 'cw_wind_crescent', label: '敕勒长风主 · 墨金贯风刃', duration: 0.94,
+    windBladesAt: 0.44, windBladeStyle: 'chile_gold', lungeStart: 0.22, lungeEnd: 0.46, lungeSpeed: 220,
+    activeStart: 0.38, activeEnd: 0.56, parryStart: 0.32, parryEnd: 0.54,
+    glintAt: 0.26, dmg: 18, postureDmg: 24, reach: 138,
+    unblockable: false, accent: 'gold', heavy: false,
+    arcSpec: { startAngle: -1.85, endAngle: 1.20, radius: 124, scaleX: 1.20, scaleY: 0.80, thickness: 24, offsetX: 18, offsetY: -4 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.10, crouch: 12, twist: -0.88, strideNear: -20, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: -22, y: -10 }, handFar: { x: -8, y: -4 }, bladeAngle: -2.30, twoHanded: true, gripSpread: 24 },
+      { t: 0.44, ease: 'snap',    lean: 0.24,  crouch: 14, twist: 0.84,  strideNear: 28,  strideFar: -20, liftNear: 0, liftFar: 0, handNear: { x: 46, y: 4 },    handFar: { x: 28, y: 10 }, bladeAngle: 0.42, twoHanded: true, gripSpread: 24 },
+      { t: 1.00, ease: 'smooth',  lean: 0.10,  crouch: 12, twist: -0.16, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 14 },   handFar: { x: 6, y: 20 },  bladeAngle: 1.25, twoHanded: true, gripSpread: 24 },
+    ],
+  },
+  cw_step_lunge: {
+    id: 'cw_step_lunge', label: '敕勒长风主 · 踏风疾刺', duration: 0.84,
+    lungeStart: 0.22, lungeEnd: 0.54, lungeSpeed: 540,
+    activeStart: 0.34, activeEnd: 0.56, parryStart: 0.26, parryEnd: 0.54,
+    glintAt: 0.18, dmg: 20, postureDmg: 26, reach: 158,
+    unblockable: false, accent: 'gold', heavy: true,
+    arcSpec: { startAngle: -0.55, endAngle: 0.55, radius: 136, scaleX: 1.28, scaleY: 0.62, thickness: 24, offsetX: 28, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.14, crouch: 22, twist: -0.62, strideNear: -26, strideFar: 26, liftNear: 0, liftFar: 0, handNear: { x: -16, y: 4 },  handFar: { x: 4, y: 8 },  bladeAngle: -0.18, twoHanded: true, gripSpread: 24 },
+      { t: 0.42, ease: 'snap',    lean: 0.36, crouch: 18, twist: 0.38,  strideNear: 34,  strideFar: -24, liftNear: 0, liftFar: 0, handNear: { x: 48, y: 2 },   handFar: { x: 30, y: 6 }, bladeAngle: 0.04,  twoHanded: true, gripSpread: 24 },
+      { t: 1.00, ease: 'smooth',  lean: 0.10, crouch: 12, twist: -0.16, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 14 },  handFar: { x: 6, y: 20 }, bladeAngle: 1.25,  twoHanded: true, gripSpread: 24 },
+    ],
+  },
+  cw_whirl_tempest: {
+    id: 'cw_whirl_tempest', label: '敕勒长风主 · 旋风破势斩', duration: 1.06,
+    lungeStart: 0.24, lungeEnd: 0.62, lungeSpeed: 380,
+    activeStart: 0.38, activeEnd: 0.66, parryStart: 0.30, parryEnd: 0.64,
+    glintAt: 0.22, dmg: 25, postureDmg: 36, reach: 158,
+    unblockable: false, accent: 'gold', heavy: true,
+    arcSpec: { startAngle: -2.55, endAngle: 2.35, radius: 142, scaleX: 1.18, scaleY: 0.78, thickness: 32, offsetX: 14, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.08, crouch: 20, twist: -0.96, strideNear: -24, strideFar: 26, liftNear: 0, liftFar: 0, handNear: { x: -24, y: -4 }, handFar: { x: -10, y: 4 }, bladeAngle: -2.65, twoHanded: true, gripSpread: 24 },
+      { t: 0.48, ease: 'snap',    lean: 0.26,  crouch: 16, twist: 0.94,  strideNear: 30,  strideFar: -24, liftNear: 0, liftFar: 0, handNear: { x: 46, y: 4 },   handFar: { x: 28, y: 10 }, bladeAngle: 0.85, twoHanded: true, gripSpread: 24 },
+      { t: 1.00, ease: 'smooth',  lean: 0.10,  crouch: 12, twist: -0.16, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 14 },  handFar: { x: 6, y: 20 },  bladeAngle: 1.25, twoHanded: true, gripSpread: 24 },
+    ],
+  },
+  cw_gale_charge: {
+    id: 'cw_gale_charge', label: '敕勒长风主 · 长风破阵突', duration: 1.24,
+    lungeStart: 0.32, lungeEnd: 0.74, lungeSpeed: 690,
+    activeStart: 0.36, activeEnd: 0.74, parryStart: 0.32, parryEnd: 0.72,
+    glintAt: 0.18, dmg: 28, postureDmg: 40, reach: 156,
+    unblockable: true, limitParryable: true, windRailTelegraph: true, accent: 'gold', heavy: true,
+    arcSpec: { startAngle: -0.78, endAngle: 0.78, radius: 144, scaleX: 1.32, scaleY: 0.70, thickness: 30, offsetX: 30, offsetY: 0 },
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: 0.22, crouch: 26, twist: -0.52, strideNear: -30, strideFar: 28, liftNear: 0, liftFar: 0, handNear: { x: -18, y: 6 },  handFar: { x: 2, y: 10 }, bladeAngle: -0.25, twoHanded: true, gripSpread: 24 },
+      { t: 0.30, ease: 'outQuad', lean: 0.28, crouch: 30, twist: -0.60, strideNear: -32, strideFar: 30, liftNear: 0, liftFar: 0, handNear: { x: -22, y: 8 },  handFar: { x: 0, y: 12 }, bladeAngle: -0.28, twoHanded: true, gripSpread: 24 },
+      { t: 0.52, ease: 'snap',    lean: 0.44, crouch: 22, twist: 0.34,  strideNear: 38,  strideFar: -28, liftNear: 0, liftFar: 0, handNear: { x: 50, y: 4 },   handFar: { x: 32, y: 8 }, bladeAngle: 0.06,  twoHanded: true, gripSpread: 24 },
+      { t: 1.00, ease: 'smooth',  lean: 0.10, crouch: 12, twist: -0.16, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 14 },  handFar: { x: 6, y: 20 }, bladeAngle: 1.25,  twoHanded: true, gripSpread: 24 },
+    ],
+  },
+  cw_wolf_horn_call: {
+    id: 'cw_wolf_horn_call', label: '敕勒长风主 · 吹角聚狼', duration: 1.65,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0,
+    activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1,
+    glintAt: 0.14, hornSummonAt: 0.80, isHornCall: true, canInterruptHeavy: true, hyperArmor: true,
+    dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'gold', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'outQuad', lean: -0.06, crouch: 16, twist: -0.28, strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0, handNear: { x: 18, y: 16 },  handFar: { x: 14, y: -14 }, bladeAngle: 1.48, twoHanded: false },
+      { t: 0.24, ease: 'outQuad', lean: -0.18, crouch: 10, twist: -0.14, strideNear: -20, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: 24, y: 22 },  handFar: { x: 10, y: -28 }, bladeAngle: 1.56, twoHanded: false },
+      { t: 0.78, ease: 'smooth',  lean: -0.24, crouch: 8,  twist: -0.10, strideNear: -22, strideFar: 22, liftNear: 0, liftFar: 0, handNear: { x: 26, y: 24 },  handFar: { x: 12, y: -32 }, bladeAngle: 1.58, twoHanded: false },
+      { t: 1.00, ease: 'smooth',  lean: 0.10,  crouch: 12, twist: -0.16, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 14 },  handFar: { x: 6, y: 20 },  bladeAngle: 1.25, twoHanded: true, gripSpread: 24 },
+    ],
+  },
+  cw_hurt: {
+    id: 'cw_hurt', label: '受创', duration: 0.34,
+    lungeStart: 0, lungeEnd: 0, lungeSpeed: 0, activeStart: 1, activeEnd: 1, parryStart: 1, parryEnd: 1,
+    dmg: 0, postureDmg: 0, reach: 0, unblockable: false, accent: 'ink', heavy: false,
+    keyframes: [
+      { t: 0.00, ease: 'snap',   lean: -0.20, crouch: 12, twist: -0.38, strideNear: -16, strideFar: 16, liftNear: 0, liftFar: 0, handNear: { x: -12, y: 16 }, handFar: { x: 10, y: 14 }, bladeAngle: -0.9, twoHanded: true, gripSpread: 24 },
+      { t: 1.00, ease: 'smooth', lean: 0.10,  crouch: 12, twist: -0.16, strideNear: -16, strideFar: 18, liftNear: 0, liftFar: 0, handNear: { x: 20, y: 14 },  handFar: { x: 6, y: 20 },  bladeAngle: 1.25, twoHanded: true, gripSpread: 24 },
+    ],
+  }
 };
 
 /** 主角架刀/弹反静态姿态（横刀立于胸前斜护，完美弹反窗微带前压劲力） */

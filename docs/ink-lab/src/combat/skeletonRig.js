@@ -1037,7 +1037,9 @@ export function updateSwordsmanRig(rig, dt, {
       const burstCurve = u < 0.78
         ? (1.16 * Math.sin((u / 0.78) * Math.PI * 0.85 + 0.15))
         : (0.26 * (1 - (u - 0.78) / 0.22));
-      const spd = (rig.isStealthSlide ? 640 : 880) * burstCurve;
+      const dashAttire = rig.attireSpec || getHeroAttireSpec(rig.attireId);
+      const dashMult = (dashAttire && dashAttire.dashSpeedMult) ? dashAttire.dashSpeedMult : 1.0;
+      const spd = (rig.isStealthSlide ? 640 : 880) * dashMult * burstCurve;
       rig.vx = Math.cos(rig.dashAngle) * spd;
       rig.vy = Math.sin(rig.dashAngle) * spd * 0.84;
       const curTrace = rig.blinkTraces[rig.blinkTraces.length - 1];
@@ -1112,23 +1114,26 @@ export function updateSwordsmanRig(rig, dt, {
         rig.vineSnareTimer = Math.max(0, rig.vineSnareTimer - dt);
         speedMult *= 0.64;
       }
-      // 霜骨绝壁 & 动态强风力学（零滑步）：沿真实 2D 风向逆风受阻、顺风借风微提速！
+      // 霜骨绝壁 / 苍茫草原西风带 & 动态强风力学（零滑步）：逆风受阻、顺风提速；穿「逐风牧野装」免逆风且顺风疾驰翻倍！
       if (terrainPhysics && terrainPhysics.galeStrength > 0.05) {
         const gs = terrainPhysics.galeStrength;
         const gDirX = terrainPhysics.galeDirX ?? -1;
         const gDirY = terrainPhysics.galeDirY ?? 0;
         const align = nx * gDirX + ny * gDirY; // +1 顺风，-1 逆风
         const hasGaleMastery = Boolean(rig.skills && rig.skills.galeBlade);
+        const hasWindAttire = Boolean(attireSp && attireSp.windMastery);
         if (align < -0.15) {
-          const headPenalty = hasGaleMastery ? 0.14 : 0.42;
+          const headPenalty = hasWindAttire ? 0.0 : (hasGaleMastery ? 0.14 : 0.42);
           speedMult *= (1 - headPenalty * gs * Math.min(1, -align));
         } else if (align > 0.15) {
-          speedMult *= (1 + 0.16 * gs * Math.min(1, align));
+          const tailBonus = hasWindAttire ? 0.34 : 0.18;
+          speedMult *= (1 + tailBonus * gs * Math.min(1, align));
         }
       }
-      // P2 脱战「踏风疾行」：非战斗状态持续疾跑满 1.35s 自动平滑提速至 510 px/s，大幅缩短大地图跑图空窗！
+      // P2 脱战「踏风疾行」：非战斗状态持续疾跑满 1.35s（着逐风牧野装仅需 ~0.73s！）平滑提速，大地图跑图酣畅！
       if (canSprint && !inCombatNow && !isAir && !rig.crouching) {
-        rig.windstrideHold = (rig.windstrideHold || 0) + dt;
+        const wsRamp = (attireSp && attireSp.windStrideRampMult) ? attireSp.windStrideRampMult : 1.0;
+        rig.windstrideHold = (rig.windstrideHold || 0) + dt * wsRamp;
         const targetWs = rig.windstrideHold >= 1.35 ? 1.0 : 0.0;
         rig.windstrideBlend = lerp(rig.windstrideBlend || 0, targetWs, Math.min(1, dt * 4.5));
         if ((rig.windstrideBlend || 0) > 0.55 && Math.floor(rig.animTime * 16) !== rig._lastWsAfterT) {
@@ -3040,7 +3045,8 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     if (silhouetteOnly || ap.shoulderStyle === 'none') return;
     const isFrost = ap.shoulderStyle === 'frost_jade';
     const isDragon = ap.shoulderStyle === 'dragon_scale';
-    if (!isFrost && !isDragon) return;
+    const isSteppe = ap.shoulderStyle === 'steppe_pelt';
+    if (!isFrost && !isDragon && !isSteppe) return;
     ctx.save();
     for (const [sh, sign] of [[j.shFar, 1], [j.shNear, -1]]) {
       ctx.save();
@@ -3060,7 +3066,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
         ctx.strokeStyle = '#eefaff';
         ctx.lineWidth = 1.05;
         ctx.beginPath(); ctx.moveTo(-6, -1); ctx.quadraticCurveTo(0, -3.5, 6.5, 0); ctx.stroke();
-      } else {
+      } else if (isDragon) {
         ctx.fillStyle = '#1a4246';
         ctx.strokeStyle = '#0e1f22';
         ctx.lineWidth = 1.35;
@@ -3070,6 +3076,21 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
         ctx.strokeStyle = '#5bd2ba';
         ctx.lineWidth = 1.15;
         ctx.beginPath(); ctx.arc(0, 0.5, 6.2, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      } else if (isSteppe) {
+        // 逐风牧野装 · 浅赭毛毡苇编披肩 + 金丝滚边
+        ctx.fillStyle = '#c4a87a';
+        ctx.strokeStyle = '#382a1c';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-10.5, -1.5);
+        ctx.quadraticCurveTo(0, -6.2, 10.5, -1.0);
+        ctx.lineTo(8.5, 6.2);
+        ctx.quadraticCurveTo(0, 8.2, -8.5, 5.5);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#e8c474';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath(); ctx.moveTo(-7.5, 3.6); ctx.quadraticCurveTo(0, 5.6, 7.5, 4.0); ctx.stroke();
       }
       ctx.restore();
     }
@@ -3241,6 +3262,41 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       ctx.beginPath();
       ctx.ellipse(rig.x, rig.y + 1, 14 + rp * 26, (14 + rp * 26) * 0.36, 0, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (ap.auraStyle === 'steppe_wind' && (rig.animState === 'run' || rig.animState === 'walk' || rig.animState === 'dash')) {
+      // 逐风牧野装 · 行步/疾跑时足边飘拂极淡浅金风丝
+      const spdFactor = rig.animState === 'run' || rig.animState === 'dash' ? 1.0 : 0.45;
+      for (let k = 0; k < 2; k++) {
+        const ph = (tA * 1.15 + k * 0.5) % 1;
+        const env = Math.sin(ph * Math.PI) * spdFactor;
+        const wx0 = rig.x - f * (10 + ph * 28);
+        const wy0 = rig.y - 16 - k * 14 + Math.sin(tA * 4 + k * 2) * 3;
+        ctx.strokeStyle = `rgba(232, 206, 142, ${(env * 0.52).toFixed(3)})`;
+        ctx.lineWidth = 1.35;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(wx0, wy0);
+        ctx.quadraticCurveTo(wx0 - f * 12, wy0 - 3, wx0 - f * 24, wy0 + 1);
+        ctx.stroke();
+      }
+    } else if (ap.auraStyle === 'thunder_arc' || (rig.thunderBladeTimer || 0) > 0) {
+      // 辟雷玄羽衣 / 雷刃附魔：周身极克制苍紫微电丝（零刺眼花哨）
+      const activeBlade = (rig.thunderBladeTimer || 0) > 0;
+      const arcCnt = activeBlade ? 3 : 2;
+      for (let k = 0; k < arcCnt; k++) {
+        const ph = (tA * 1.45 + k * 0.37) % 1;
+        const env = Math.sin(ph * Math.PI);
+        const ax = j.chest.x + Math.sin(tA * 3.4 + k * 2.5) * (activeBlade ? 24 : 18);
+        const ay = j.pelvis.y - ph * 44;
+        ctx.strokeStyle = activeBlade
+          ? `rgba(216, 196, 255, ${(env * 0.82).toFixed(3)})`
+          : `rgba(176, 148, 246, ${(env * 0.46).toFixed(3)})`;
+        ctx.lineWidth = activeBlade ? 1.8 : 1.25;
+        ctx.beginPath();
+        ctx.moveTo(ax - 4, ay + 5);
+        ctx.lineTo(ax + 3, ay);
+        ctx.lineTo(ax - 2, ay - 6);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }

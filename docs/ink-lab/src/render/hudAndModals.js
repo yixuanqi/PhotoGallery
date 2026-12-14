@@ -12,9 +12,11 @@ import {
   WEAPON_TIERS,
 } from '../combat/heroBuild.js';
 import { getRegionDef } from '../world/worldRegions.js';
+import { WORLD_W, WORLD_H } from '../terrain/continentSpec.js';
 import { getSwordSoulCount, getTotalSwordSoulDefs } from '../world/worldCaves.js';
 import {
   CAMPFIRE_DEFS,
+  CAMPFIRE_IDS,
   clearWorldMemoryV4,
   DEFAULT_CAMPFIRE_ID,
   formatSaveSummaryV4,
@@ -75,7 +77,7 @@ export function installHudAndModals(app) {
         btn.className = `memory-opt${idx === app.modalState.selectedIdx ? ' selected' : ''}`;
         btn.textContent = opt.label;
         btn.addEventListener('mouseenter', () => {
-          if (!app.modalState || app.modalState.selectedIdx === idx) return;
+          if (!app.modalState || opt.destructive || app.modalState.selectedIdx === idx) return;
           app.modalState.selectedIdx = idx;
           renderMemoryModal();
         });
@@ -400,7 +402,7 @@ export function installHudAndModals(app) {
     });
   }
 
-  function openTitleScreen() {
+  function openTitleScreen(mem = loadOrMigrateSaveV4()) {
     closeMemoryModal();
     app.hideLore();
     app.worldState.mapOpen = false;
@@ -410,16 +412,21 @@ export function installHudAndModals(app) {
     titleState.visible = true;
     titleState.selectedIdx = 0;
 
-    const mem = loadOrMigrateSaveV4();
     const hasSave = mem.status === 'ok' && Boolean(mem.data);
+    const problem = mem.status === 'corrupt' ? '本地存记已损坏'
+      : mem.status === 'unsupported_version' ? '当前版本无法读取这份存记' : '';
     if (titleSaveNoteEl) {
       if (hasSave) {
         const cDef = CAMPFIRE_DEFS[mem.data.lastCampfireId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
-        titleSaveNoteEl.textContent = `已有江湖留记：${cDef.label}（已亮营火 ${mem.data.litCampfires.length}/12）`;
+        titleSaveNoteEl.textContent = `已有江湖留记：${cDef.label}（已亮营火 ${mem.data.litCampfires.length}/${CAMPFIRE_IDS.length}）`;
+      } else if (problem) {
+        titleSaveNoteEl.textContent = `${problem}，原档已保留。选择「新启古道」可备份后清空重开。`;
+      } else if (mem.status === 'unavailable') {
+        titleSaveNoteEl.textContent = '无法读取本地存记。可继续游玩，请检查浏览器的存储权限。';
       } else if (mem.status === 'archived_v3' && mem.notice) {
         titleSaveNoteEl.textContent = mem.notice;
       } else {
-        titleSaveNoteEl.textContent = '32,000 × 19,000 连续水墨大陆 · 循地标、炊烟与崖势自在游历';
+        titleSaveNoteEl.textContent = `${WORLD_W.toLocaleString('en-US')} × ${WORLD_H.toLocaleString('en-US')} 连续水墨大陆 · 循地标、炊烟与崖势自在游历`;
       }
     }
     const opts = [];
@@ -431,29 +438,11 @@ export function installHudAndModals(app) {
           app.applyWorldMemoryToSession(mem.data);
         },
       });
+    }
+    if (hasSave || problem) {
       opts.push({
         label: '新启古道',
-        action: () => {
-          openMemoryModal({
-            title: '新启古道？',
-            desc: `开启新程将覆盖已有留记（${formatSaveSummaryV4(mem.data)}），确认重头游历？`,
-            selectedIdx: 0,
-            options: [
-              { label: '暂不覆盖，返回封面', action: () => closeMemoryModal() },
-              {
-                label: '清空旧记 · 孤刀入关',
-                action: () => {
-                  clearWorldMemoryV4();
-                  app.sessionDetachedFromSave = false;
-                  closeMemoryModal();
-                  closeTitleScreen();
-                  app.resetSlice(false);
-                },
-              },
-            ],
-            onCancel: () => closeMemoryModal(),
-          });
-        },
+        action: () => openConfirmNewGameModal(mem.data, problem, closeMemoryModal),
       });
     } else {
       opts.push({
@@ -472,29 +461,46 @@ export function installHudAndModals(app) {
     renderTitleScreen();
   }
 
-  function openConfirmNewGameModal(savedData) {
-    const camp = CAMPFIRE_DEFS[savedData.lastCampfireId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
+  function clearSaveForNewRun() {
+    const cleared = clearWorldMemoryV4();
+    if (cleared.ok) {
+      app.sessionDetachedFromSave = false;
+      return true;
+    }
+    const back = () => openTitleScreen();
     openMemoryModal({
-      title: '确认覆盖旧记？',
-      desc: `此举将抹去「${camp.label}」已有存记并从西口重来，确认继续？`,
+      title: '未能清空存记',
+      desc: cleared.reason === 'backup_failed'
+        ? '备份失败，原档已保留。请检查本地存储空间和权限后重试。'
+        : '无法确认存记已清空，已停止重开。请检查本地存储权限后重试。',
+      options: [{ label: '返回封面', action: back }],
+      onCancel: back,
+    });
+    return false;
+  }
+
+  function openConfirmNewGameModal(savedData, problem = '', cancel = () => openEntryChoiceModal(savedData)) {
+    openMemoryModal({
+      title: '确认清空旧记并重开？',
+      desc: problem
+        ? `${problem}。确认后会先在本机备份原档，再清空当前进度并从西口启程。若要保留当前进度，请取消。`
+        : `重开将清空已有留记（${formatSaveSummaryV4(savedData)}）。确认重新启程？`,
       selectedIdx: 0,
       options: [
+        { label: '取消，保留原档', action: cancel },
         {
-          label: '取消，返回',
-          action: () => openEntryChoiceModal(savedData),
-        },
-        {
-          label: '确认清空并重开',
+          label: problem ? '确认备份、清空并重开' : '确认清空并重开',
+          destructive: true,
           action: () => {
-            clearWorldMemoryV4();
-            app.sessionDetachedFromSave = false;
+            if (!clearSaveForNewRun()) return;
             closeMemoryModal();
+            closeTitleScreen();
             app.resetSlice(false);
-            showSaveToast('旧记已清，重行古道', 2.6);
+            showSaveToast(problem ? '原档已备份，重行古道' : '旧记已清，重行古道', 2.6);
           },
         },
       ],
-      onCancel: () => openEntryChoiceModal(savedData),
+      onCancel: cancel,
     });
   }
 
@@ -741,7 +747,7 @@ export function installHudAndModals(app) {
       label: `流转天色时辰（当前：${curTName} → 下一时辰）`,
       action: () => {
         cycleTimeOfDay(app.stage);
-        app.syncTimeChips();
+        app.syncTimeChips?.();
         app.audio.play('campfire_rest');
         openWeatherWaitModal(restId);
       },
@@ -855,14 +861,14 @@ export function installHudAndModals(app) {
       label: `流转天色时辰（当前：${getTimePreset(app.stage).label} · 暮沙 / 朔风 / 血月）`,
       action: () => {
         cycleTimeOfDay(app.stage);
-        app.syncTimeChips();
+        app.syncTimeChips?.();
         app.audio.play('campfire_rest');
         openCampfireModal(restId);
       },
     });
     openMemoryModal({
       title: app.worldState.activeCave ? `避风篝火 · ${app.worldState.activeCave.def.name}` : `营火歇脚 · ${rp.label}`,
-      desc: `气血与酒葫芦已复满并存记。\n当前着装：${curAttire.name}  |  佩刀：${curW.name}  |  气血上限：${app.hero.maxHp}  |  刀装：${eqSummary}`,
+      desc: `气血与酒葫芦已复满。${app.lastSaveNotice || ''}\n当前着装：${curAttire.name}  |  佩刀：${curW.name}  |  气血上限：${app.hero.maxHp}  |  刀装：${eqSummary}`,
       selectedIdx: 0,
       options: opts,
       onCancel: () => closeMemoryModal(),
@@ -886,6 +892,7 @@ export function installHudAndModals(app) {
   app.openDiagnosticsModal = openDiagnosticsModal;
   app.openCrashDiagnosticModal = openCrashDiagnosticModal;
   app.openTitleScreen = openTitleScreen;
+  app.clearSaveForNewRun = clearSaveForNewRun;
   app.openConfirmNewGameModal = openConfirmNewGameModal;
   app.openEntryChoiceModal = openEntryChoiceModal;
   app.openInscriptionModal = openInscriptionModal;

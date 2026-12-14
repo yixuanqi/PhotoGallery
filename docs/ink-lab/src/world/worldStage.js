@@ -1476,6 +1476,7 @@ export function spawnFireBomb(stage, { owner = null, x, y, targetX, targetY }) {
 export function spawnSwordWave(stage, {
   owner = null, team = 'enemy', x, y, groundY = null, angle = 0,
   speed = 620, dmg = 16, postureDmg = 22, heavy = false, frost = false, life = 1.05,
+  windStyle = null, reflected = false,
 }) {
   if (!stage || !stage.swordWaves) return;
   stage.swordWaves.push({
@@ -1488,6 +1489,8 @@ export function spawnSwordWave(stage, {
     dmg, postureDmg,
     heavy: Boolean(heavy),
     frost: Boolean(frost),
+    windStyle: windStyle || null,
+    reflected: Boolean(reflected),
     iceSampleDist: 44,
     life,
     maxLife: life,
@@ -2059,6 +2062,21 @@ export function resolveWeaponEnvHits(stage, actor, move, enemies, { onEffect = n
               label: '毒孢瘴爆',
             });
             en.stunTimer = Math.max(en.stunTimer || 0, en.isBoss ? 0.55 : 1.25);
+            // M3 场地联动：毒孢瘴爆直接侵蚀柳青岚「翠扇瘴盾」55 点，归零当场碎盾大破势！
+            if (en.archetype === 'liuqinglan' && en.miasmaShieldActive) {
+              en.miasmaShield = Math.max(0, (en.miasmaShield || 0) - 55);
+              if (en.miasmaShield <= 0) {
+                en.miasmaShieldActive = false;
+                en.miasmaShieldRegenCd = 15.0;
+                en.posture = Math.min(en.maxPosture || 170, (en.posture || 0) + 42);
+                en.animState = 'staggered';
+                en.staggerTimer = Math.max(en.staggerTimer || 0, 2.35);
+                if (en.combat) en.combat.activeMove = null;
+                en.activeArc = null;
+                if (en.m3Stats) en.m3Stats.shieldShatters = (en.m3Stats.shieldShatters || 0) + 1;
+                onEffect?.({ type: 'lql_shield_shatter', x: en.x, y: en.y - 68, boss: en, source: 'spore_pod' });
+              }
+            }
           }
         }
       }
@@ -2315,11 +2333,13 @@ export function resolveWeaponEnvHits(stage, actor, move, enemies, { onEffect = n
 /** 每帧推进环境风场、物理布幡、坠落灯笼、油池/烈焰与拾取物 */
 /** 独立更新三类暗器投射物与墨烟（大世界与室内洞窟共用，确保洞窟内同样可用飞石/飞镖/墨烟丸！） */
 export function updateHiddenWeaponProjectiles(stage, enemies, dt, {
+  hero = null,
   bounds = null,
   props = null,
   obstacleTest = null,
   weatherState = null,
   onEffect = null,
+  onHazardHit = null,
   onNoise = null,
   onDartHitEnemy = null,
   onDartLanded = null,
@@ -2886,11 +2906,13 @@ export function updateWorldStage(stage, hero, enemies, dt, {
 
   // 统一更新三类武侠暗器（飞石/玄铁飞镖/墨烟丸）、声波纹与墨烟团
   updateHiddenWeaponProjectiles(stage, enemies, dt, {
+    hero,
     bounds: stage.bounds || WORLD_BOUNDS,
     props: stage.props,
     obstacleTest,
     weatherState,
     onEffect,
+    onHazardHit,
     onNoise,
     onDartHitEnemy,
     onDartLanded,
@@ -3107,6 +3129,19 @@ export function updateWorldStage(stage, hero, enemies, dt, {
     for (let i = stage.swordWaves.length - 1; i >= 0; i--) {
       const sw = stage.swordWaves[i];
       sw.life -= dt;
+      // M3 对波反抽追踪：完美弹反后的风刃自动微幅制导回原施放 Boss，形成高爽感对波反馈！
+      if (sw.reflected && sw.team === 'hero' && sw.owner && sw.owner.animState !== 'dead' && sw.owner.animState !== 'mercy_kneel') {
+        const dx = sw.owner.x - sw.x;
+        const dy = sw.owner.y - sw.groundY;
+        const d = Math.hypot(dx, dy) || 1;
+        const spd = Math.max(660, Math.hypot(sw.vx, sw.vy));
+        const tgtVx = (dx / d) * spd;
+        const tgtVy = (dy / d) * spd;
+        const blend = Math.min(1, dt * 11.5);
+        sw.vx += (tgtVx - sw.vx) * blend;
+        sw.vy += (tgtVy - sw.vy) * blend;
+        sw.angle = Math.atan2(sw.vy, sw.vx);
+      }
       const stepDist = Math.hypot(sw.vx, sw.vy) * dt;
       sw.x += sw.vx * dt;
       sw.y += sw.vy * dt;

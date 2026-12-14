@@ -21,6 +21,9 @@ export const ECOLOGY_ROUTINES = Object.freeze({
   citadel_rampart_alert: { label: '总坛箭楼戒备', patrolSpeed: 56, pauseSec: 2.6, banterInterval: 7.6 },
   rainforest_patrol: { label: '雨林藤寨巡防', patrolSpeed: 72, pauseSec: 2.1, banterInterval: 7.4 },
   miasma_ritual: { label: '碧渊瘴坛静修', patrolSpeed: 52, pauseSec: 3.2, banterInterval: 8.6 },
+  steppe_watch: { label: '牧野长风巡哨', patrolSpeed: 76, pauseSec: 2.0, banterInterval: 7.2 },
+  steppe_boss: { label: '古牧巨石阵候战', patrolSpeed: 54, pauseSec: 3.0, banterInterval: 8.8 },
+  temple_silent: { label: '引雷古庙静守', patrolSpeed: 0, pauseSec: 6.0, banterInterval: 14.0 },
 });
 
 /**

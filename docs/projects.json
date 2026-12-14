@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 63,
+  "catalogVersion": 64,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-14",
   "projects": [
     {
       "id": "galaxy",
@@ -1150,7 +1150,7 @@
         "icon": "✦",
         "category": "online",
         "description": "在赤砂与水墨交织的荒野里游历、探路和交锋，循着传闻与遗迹发现悬墨世界的故事。",
-        "note": "当前试玩版本为 v40e。",
+        "note": "v0.43.0 · PC 横屏试玩。登上紫电雷台，探访引雷古庙。沿途共有 19 处营火，可歇脚存记。",
         "linkText": "↗ 进入赤沙悬墨",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/ink-lab",
         "palette": [
@@ -1168,7 +1168,7 @@
         ],
         "radius": 1.85
       },
-      "lastUpdated": "2026-12-11"
+      "lastUpdated": "2026-12-14"
     },
     {
       "id": "rc-park",

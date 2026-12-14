@@ -142,6 +142,7 @@ export function createInitialBossStates() {
     yantuo: BOSS_STATES.UNDEFEATED,
     xiewujiu: BOSS_STATES.UNDEFEATED,
     liuqinglan: BOSS_STATES.UNDEFEATED,
+    chile_windlord: BOSS_STATES.UNDEFEATED,
   };
 }
 

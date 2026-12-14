@@ -1,6 +1,26 @@
-# 赤沙悬墨
-《赤沙悬墨》是一款以水墨表现赤砂荒野的俯视角动作探索游戏。当前网页体验为 v40e。
-- [在线体验](https://yixuanqi.github.io/PhotoGallery/ink-lab/)
-- WASD 游历，按住 Ctrl 下蹲静步，Shift 疾跑，Tab 打开舆图，Esc 打开设置。完整操作说明见游戏页面。
-- 项目使用浏览器原生 JavaScript 模块、Canvas 2D 和 Web Audio，没有外部依赖。源码按职责拆分在 `src/` 下：`core`、`physics`、`terrain`、`world`、`combat`、`render`、`audio`、`narrative`、`runtime`，入口为 `src/main.js`。
-- 使用 HTTP 服务打开 `index.html`，从仓库根目录运行 `python -m http.server 8080 --directory docs` 后访问 `http://localhost:8080/ink-lab/`。
+# 赤沙悬墨 · 孤刀入关
+
+[在线试玩](https://yixuanqi.github.io/PhotoGallery/ink-lab/) · [星海索引](https://yixuanqi.github.io/PhotoGallery/galaxy/)
+
+**v0.43.0 · PC 横屏试玩**
+
+从丹霞孤台的营火旁出发，穿过草原与雨林，登上紫电雷台探访引雷古庙。地图为 56,000 × 35,000，共有 19 处营火。
+
+## 键鼠操作
+
+- 按 Enter 进入或继续江湖，Esc 收卷、返回或打开暂停菜单。
+- WASD 移动，Shift 疾跑，Z 切换潜行，空格垫步。
+- J 连斩，L 弹反，长按 K 蓄力拔刀。
+- Tab 查看舆图，B 打开图鉴，E 与场景互动或在营火处歇脚存记。
+
+进度保存在当前浏览器。请在同一设备、浏览器和站点续玩。此版本可读取 v40e 存记，首次改写前会备份旧档。若遇到损坏提示，请先取消重开，避免清空进度。
+
+## 本地运行
+
+项目使用原生 JavaScript 模块、Canvas 2D 和 Web Audio。入口为 `index.html`，运行代码从 `src/main.js` 加载。Windows 下可在仓库根目录运行以下命令。
+
+```powershell
+py -3 -m http.server 8080 --bind 127.0.0.1 --directory docs
+```
+
+在浏览器打开 [本地试玩](http://127.0.0.1:8080/ink-lab/)。公开目录只包含入口、运行源码和本说明，开发测试桥与自动化工具均不随站点发布。
