@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tea-simulator": {
+      "url": "https://${traeapp.hostname}/__trae_mcp",
+      "auth": "trae"
+    }
+  }
+}

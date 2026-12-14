@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "microclimate-valley": {
+      "url": "https://${traeapp.hostname}/__trae_mcp",
+      "auth": "trae"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "app_id": "app_local_microclimate_valley",
+  "channel": "local",
+  "package_path": "./package",
+  "display": {
+    "name": "microclimate-valley",
+    "summary": "在水彩长卷里用手势和对话安排四季、风雨与镜头。",
+    "description": "从海湾漫游到雪峰，手动调节天气与机位。登录后收藏喜欢的场景，重新打开恢复书签，还可以请 TRAE 读回收藏时的风雨和镜头。画面为互动模拟。",
+    "tags": [
+      "天气模拟",
+      "四季",
+      "互动景观"
+    ]
+  },
+  "entry": {
+    "has_global_ui": true
+  }
+}

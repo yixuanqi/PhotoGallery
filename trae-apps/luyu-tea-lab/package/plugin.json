@@ -1,0 +1,21 @@
+{
+  "name": "tea-simulator",
+  "version": "0.4.6",
+  "skills": "./skills/",
+  "description": "在三维茶席上亲手泡茶，读懂水温与浸泡时间怎样影响风味。",
+  "author": {
+    "name": "TRAE"
+  },
+  "i18n": {
+    "display_name": {
+      "en": "Lu Yu · Tea Room",
+      "zh-cn": "陆羽·茶境",
+      "ja": "陸羽・茶境"
+    },
+    "description": {
+      "en": "Brew three teas by hand and review the simulated flavors of your last cup.",
+      "zh-cn": "在三维茶席上亲手泡茶，读懂水温与浸泡时间怎样影响风味。",
+      "ja": "三種類の茶を淹れ、直近の一杯の風味をシミュレーションで振り返ります。"
+    }
+  }
+}

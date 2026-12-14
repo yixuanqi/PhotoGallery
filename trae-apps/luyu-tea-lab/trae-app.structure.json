@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "phase": "project",
+  "files": {
+    "manifest": "trae-app.release.json",
+    "local_manifest": "trae-app.json",
+    "package_json": "package.json",
+    "capabilities": "package/capabilities.json",
+    "server_source": "server/main.ts",
+    "mcp_source": "server/main.ts",
+    "host_source": "web/main.ts",
+    "ui_source": "web/main.ts",
+    "web_source": "web/index.html",
+    "build_source": "scripts/build.mjs",
+    "server": "dist/server.mjs",
+    "mcp_html": "dist/mcp-app.html",
+    "web_html": "dist/index.html"
+  }
+}

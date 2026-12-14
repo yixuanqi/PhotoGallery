@@ -1,0 +1,21 @@
+{
+  "name": "microclimate-valley",
+  "version": "1.9.8",
+  "skills": "./skills/",
+  "description": "在水彩长卷里用手势和对话安排四季、风雨与镜头。",
+  "author": {
+    "name": "yixuanqi"
+  },
+  "i18n": {
+    "display_name": {
+      "zh-cn": "微气候山谷",
+      "en": "Microclimate Valley",
+      "ja": "微気候の谷"
+    },
+    "description": {
+      "zh-cn": "在水彩长卷里用手势和对话安排四季、风雨与镜头。",
+      "en": "Shape the seasons and weather, frame a view and revisit your saved scenes.",
+      "ja": "季節や天気を変え、お気に入りの風景を保存して再び訪れます。"
+    }
+  }
+}

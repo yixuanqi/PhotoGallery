@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "@byted-trae/create-trae-app-kit",
+    "version": "0.1.1"
+  },
+  "dependencies": {
+    "@byted-trae/trae-app-kit": "0.1.0",
+    "@byted-trae/trae-app-tools": "0.1.1"
+  }
+}

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+plugin/
+.trae/
+.trae-app-data/
+.trae-app-release/
+.trae-app-private/
+.env
+.env.*
+*.local.json
+*.log
+coverage/
+test-results/
+playwright-report/
+.DS_Store
+/web/index.html
+/web/scene.js

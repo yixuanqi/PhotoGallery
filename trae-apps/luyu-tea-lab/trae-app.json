@@ -1,0 +1,18 @@
+{
+  "app_id": "app_local_luyu_tea_lab",
+  "channel": "local",
+  "package_path": "./package",
+  "display": {
+    "name": "tea-simulator",
+    "summary": "在三维茶席上亲手泡茶，读懂水温与浸泡时间怎样影响风味。",
+    "description": "选择明前龙井、祁门红茶或茉莉银针，体验不同室温下的投茶、注水、出汤与续泡。品茗笺展示六项风味变化，登录后还能在对话里复盘最近同步的一泡。风味和成分数值均为教学模拟，仅供比较冲泡趋势。",
+    "tags": [
+      "茶文化",
+      "冲泡模拟",
+      "互动教学"
+    ]
+  },
+  "entry": {
+    "has_global_ui": true
+  }
+}

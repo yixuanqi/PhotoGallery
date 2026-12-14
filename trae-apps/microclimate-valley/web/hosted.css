@@ -1,0 +1,125 @@
+/* The Kit banner occupies real space. The drawing surface and input map share that space. */
+:root { --host-bar: 0px; }
+body #app {
+  position: fixed;
+  top: var(--host-bar);
+  left: 0;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  isolation: isolate;
+}
+body.force-landscape #app { top: var(--host-bar); }
+#app :is(.hud-season-pill, .hud-top-right, .gesture-hint, .journal-backdrop, .title-overlay, .skip-intro-btn, .trae-narration, .trae-audio-gate) {
+  position: absolute;
+}
+#app .gesture-hint, #app .trae-narration {
+  bottom: calc(76px + var(--safe-bottom));
+  max-width: min(540px, calc(100% - 24px));
+}
+#app .trae-narration {
+  width: max-content;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  border-radius: 15px;
+}
+#traeNarration.visible ~ .gesture-hint, #app.details-open .gesture-hint, #app.details-open .trae-narration { visibility: hidden; }
+#app #btnHandMode {
+  display: flex;
+  width: auto;
+  gap: 4px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 12px;
+  padding-inline: 7px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+#app #btnHandMode.active { background: #235e56; color: #fff9e7; }
+#cloudDock {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 20px - var(--safe-left) - var(--safe-right));
+  z-index: 16;
+  color: #343e37;
+  font: 12px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+body:is(.intro-active,.cinema-mode) #cloudDock, body:not(.intro-active) #cloudLogin, #app [hidden] { display: none !important; }
+#cloudLogin {
+  position: absolute;
+  top: calc(14px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
+  z-index: 27;
+}
+.cloud-strip, #savedScene, #cloudLogin {
+  border-radius: 17px;
+  background: rgba(255, 251, 237, .93);
+  border: 1px solid #725a432b;
+  box-shadow: 0 3px 14px #2138442b;
+  backdrop-filter: blur(10px);
+}
+.cloud-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 7px 6px 15px;
+}
+.observation { min-width: 0; margin-right: 6px; }
+#liveCamera, #cloudState { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#cloudState { color: #295d50; font-weight: 600; }
+#cloudDock[data-error] #cloudState { color: #943c20; }
+#liveCamera { color: #60584c; font-size: 11px; }
+#cloudDock button, #cloudLogin {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  color: #305c53;
+  font: 600 13px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;
+  padding: 7px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#cloudDock button { background: transparent; }
+#cloudDock button:hover { background: #dce8df; }
+#cloudDock button.primary, #cloudLogin { background: #245c50; color: #fff9e7; }
+#cloudDock button.primary:hover, #cloudLogin:hover { background: #133f35; }
+#cloudDock button:disabled { opacity: .65; cursor: default; }
+#app button:focus-visible { outline: 2px solid #d68728; outline-offset: 2px; }
+#savedScene {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  right: 0;
+  width: min(350px, var(--stage-w) - 22px);
+  padding: 12px 15px;
+  line-height: 1.75;
+  max-height: calc(var(--stage-h) - 136px);
+  overflow: auto;
+}
+#savedTitle { display: block; padding-right: 25px; overflow-wrap: anywhere; font-size: 14px; }
+#cloudDock #closeScene { position: absolute; right: 5px; top: 3px; font-size: 19px; }
+#savedScene .footnote { font-size: 11px; color: #706758; }
+@media (max-width: 540px) {
+  .cloud-strip { padding-inline: 9px 5px; gap: 1px; }
+  #cloudDock button { padding: 7px 6px; font-size: 12px; }
+  #app .hud-season-pill { left: calc(9px + var(--safe-left)); }
+  #app .hud-top-right { right: calc(9px + var(--safe-right)); }
+}
+@media (max-width: 400px) {
+  body:not(.force-landscape) #cloudDock { width: calc(100% - 16px); }
+  body:not(.force-landscape) .cloud-strip { flex-wrap: wrap; justify-content: center; }
+  body:not(.force-landscape) .observation { width: 100%; text-align: center; }
+  body:not(.force-landscape) #app .trae-narration, body:not(.force-landscape) #app .gesture-hint { bottom: 103px; }
+  #app #handModeLabel { display: none; }
+}
+@media (max-height: 380px) {
+  #cloudDock { bottom: calc(6px + var(--safe-bottom)); }
+  .cloud-strip { padding-block: 3px; }
+  #app .trae-narration, #app .gesture-hint { bottom: 58px; }
+}

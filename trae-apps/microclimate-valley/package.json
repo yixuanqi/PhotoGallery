@@ -1,0 +1,43 @@
+{
+  "name": "microclimate-valley",
+  "version": "1.9.8",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "lint": "eslint . --ext .js,.mjs,.cjs,.ts,.tsx,.mts,.cts --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run lint && npm run typecheck && trae-app build && trae-app check --project-dir .",
+    "build": "npm run lint && npm run typecheck && trae-app build",
+    "start": "node dist/server.mjs",
+    "prepare:site": "trae-app prepare-site",
+    "prepare:release": "trae-app prepare-release",
+    "test": "node --test",
+    "precheck": "node scripts/pack-valley.mjs",
+    "prebuild": "node scripts/pack-valley.mjs",
+    "preprepare:release": "node scripts/pack-valley.mjs"
+  },
+  "dependencies": {
+    "@byted-trae/trae-app-kit": "0.1.0",
+    "@modelcontextprotocol/ext-apps": "2.0.3",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.2.0"
+  },
+  "devDependencies": {
+    "@byted-trae/trae-app-tools": "0.1.1",
+    "@types/node": "20.19.43",
+    "@typescript-eslint/parser": "7.18.0",
+    "esbuild": "0.25.12",
+    "eslint": "8.57.1",
+    "light-my-request": "6.6.0",
+    "typescript": "7.0.2"
+  },
+  "overrides": {
+    "@typescript-eslint/parser": {
+      "typescript": "5.9.3"
+    }
+  }
+}

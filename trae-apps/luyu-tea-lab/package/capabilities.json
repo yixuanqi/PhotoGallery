@@ -1,0 +1,6 @@
+{
+  "capabilities": {
+    "skills": "./skills",
+    "mcpServers": "./.mcp.json"
+  }
+}

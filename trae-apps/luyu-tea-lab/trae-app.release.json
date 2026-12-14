@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "hosting_mode": "hosted",
+  "enable_one_click_login": true,
+  "profile": {
+    "name": "陆羽·茶境",
+    "summary": "在三维茶席上亲手泡茶，读懂水温与浸泡时间怎样影响风味。",
+    "description": "选择明前龙井、祁门红茶或茉莉银针，体验不同室温下的投茶、注水、出汤与续泡。品茗笺展示六项风味变化，登录后还能在对话里复盘最近同步的一泡。风味和成分数值均为教学模拟，仅供比较冲泡趋势。",
+    "usage_guide": "在电脑上打开茶席，点右上角问号可启用单手倾倒。拖火折子到炉口点火，点茶罐选茶。把茶则、热水壶依次拖到玻璃杯口松手，浸泡后把玻璃杯拖到白瓷盏口出汤。点品茗杯看品茗笺，待左下角显示已同步，在 TRAE 里问『下一泡只改一个变量，怎么调？』",
+    "tags": [
+      "茶文化",
+      "冲泡模拟",
+      "互动教学"
+    ],
+    "category_ids": [
+      "education_learning"
+    ]
+  },
+  "package": {
+    "descriptor_url": "/package/index.json"
+  },
+  "has_global_ui": true
+}
