@@ -2,18 +2,18 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="game-version" content="1.0.0" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="game-version" content="1.1.0" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>赤沙悬墨 · 孤刀入关</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%239c241a'/%3E%3Crect x='5' y='5' width='54' height='54' rx='6' fill='none' stroke='%23f4d8a8' stroke-width='2.5'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fdf0d5' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
   <style>
-    * { box-sizing: border-box; user-select: none; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
-      background: #171310;
+      margin: 0; padding: 0; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden;
+      background: #171310; overscroll-behavior: none;
       font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
     }
-    #stage-canvas { display: block; width: 100%; height: 100%; cursor: default; }
+    #stage-canvas { display: block; width: 100%; height: 100%; cursor: default; touch-action: none; }
 
     /* P3 商业级水墨宣纸质感 HUD（漆墨卷轴 + 朱金印角 + 领域反差自适应） */
     @keyframes inkScrollUnfold {
@@ -389,6 +389,303 @@
     .title-foot {
       font-size: 11px; color: #aa926c; letter-spacing: 0.05em; margin-top: 2px; white-space: nowrap;
     }
+
+    /* ==================== 移动端 AAA 水墨 ARPG 触控操控台 & 全屏幕响应式适配 ==================== */
+    body.touch-device #controls-bar { display: none !important; }
+    body.touch-device #lore-scroll.visible { pointer-events: auto; cursor: pointer; }
+    body.touch-device #hero-gourd {
+      pointer-events: auto; cursor: pointer; touch-action: none;
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 8px; border-radius: 999px;
+      background: rgba(154, 42, 32, 0.36);
+      border: 1px solid rgba(232, 184, 96, 0.56);
+      color: #ffe8b4; font-weight: 700;
+      transition: transform 0.08s, background 0.12s, opacity 0.16s;
+    }
+    body.touch-device #hero-gourd.pressed { transform: scale(0.92); background: rgba(186, 54, 38, 0.78); }
+    body.touch-device #hero-gourd.empty { opacity: 0.44; background: rgba(46, 36, 28, 0.40); border-color: rgba(180, 150, 108, 0.32); }
+    body.touch-device #hero-throwable {
+      pointer-events: auto; cursor: pointer; touch-action: none;
+      padding: 1px 7px; border-radius: 999px;
+      background: rgba(34, 26, 20, 0.48);
+      border: 1px solid rgba(216, 162, 74, 0.34);
+      color: #e6cca0;
+      transition: transform 0.08s, border-color 0.12s;
+    }
+    body.touch-device #hero-throwable.pressed { transform: scale(0.93); border-color: #f2cc7c; color: #fff4d4; }
+
+    #touch-controls {
+      position: fixed; inset: 0; z-index: 19;
+      pointer-events: none; display: none;
+      touch-action: none;
+    }
+    #touch-controls.visible { display: block; }
+
+    /* 左半屏隐形动态浮墨摇杆响应区（轻触即生，松手淡隐） */
+    #touch-joy-zone {
+      position: fixed;
+      left: 0; bottom: 0;
+      width: 42vw; max-width: 340px; height: 68dvh; max-height: 290px;
+      pointer-events: auto; touch-action: none;
+    }
+    #touch-joy-base {
+      position: absolute;
+      left: max(76px, calc(env(safe-area-inset-left) + 72px));
+      bottom: max(74px, calc(env(safe-area-inset-bottom) + 68px));
+      transform: translate(-50%, 50%);
+      width: 108px; height: 108px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(24, 18, 13, 0.24), rgba(16, 12, 9, 0.46));
+      border: 1.5px solid rgba(216, 162, 74, 0.36);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.26), inset 0 0 12px rgba(242, 204, 124, 0.08);
+      opacity: 0.30;
+      pointer-events: none;
+      transition: opacity 0.18s ease, border-color 0.14s, background 0.14s;
+    }
+    #touch-joy-base.active {
+      opacity: 0.92;
+      border-color: rgba(242, 204, 124, 0.80);
+      background: radial-gradient(circle, rgba(36, 24, 18, 0.42), rgba(16, 12, 9, 0.64));
+    }
+    #touch-joy-base.sprint {
+      border-color: #ffe39c;
+      box-shadow: 0 0 16px rgba(242, 204, 124, 0.38), inset 0 0 14px rgba(242, 204, 124, 0.18);
+    }
+    #touch-joy-knob {
+      position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      width: 42px; height: 42px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #4a3428, #1c1410);
+      border: 1.8px solid rgba(232, 184, 96, 0.82);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+      pointer-events: none;
+    }
+
+    /* 左侧边缘微缩潜行钮（Boss 战中自动隐藏，绝不干扰战斗视野） */
+    #touch-btn-crouch {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(148px, calc(env(safe-area-inset-bottom) + 144px));
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: auto; touch-action: none; cursor: pointer;
+      font-family: inherit; font-size: 12px; font-weight: 700;
+      background: rgba(22, 16, 12, 0.54);
+      border: 1px solid rgba(216, 162, 74, 0.38);
+      color: #e4cca2; opacity: 0.68;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30);
+      transition: transform 0.08s, opacity 0.16s, background 0.14s, border-color 0.14s;
+    }
+    #touch-btn-crouch.toggled {
+      opacity: 0.96; border-color: #f2cc7c;
+      background: rgba(146, 46, 34, 0.84); color: #fff6da;
+    }
+
+    /* 底部中央动态可点击情境交互条（无交互物时彻底隐藏，零常驻占位） */
+    #touch-context-btn {
+      position: fixed;
+      left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: none; align-items: center; gap: 7px;
+      max-width: min(340px, calc(100vw - 260px));
+      padding: 6px 16px; border-radius: 999px;
+      pointer-events: auto; touch-action: none; cursor: pointer;
+      background: linear-gradient(180deg, rgba(30, 22, 16, 0.90), rgba(18, 13, 10, 0.88));
+      border: 1.3px solid rgba(232, 184, 96, 0.72);
+      color: #fae8be; font-family: inherit; font-size: 12.5px; font-weight: 700;
+      letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 240, 200, 0.18);
+      transition: transform 0.08s, border-color 0.14s, background 0.14s;
+    }
+    #touch-context-btn.visible { display: inline-flex; }
+    #touch-context-btn.pressed { transform: translateX(-50%) scale(0.94); background: rgba(156, 43, 34, 0.92); }
+    #touch-context-btn.urgent {
+      border-color: #ff9c78;
+      background: linear-gradient(180deg, rgba(164, 42, 32, 0.92), rgba(102, 22, 18, 0.92));
+      color: #fff6de;
+      box-shadow: 0 0 18px rgba(236, 78, 56, 0.56);
+    }
+    .touch-ctx-dot {
+      width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto;
+      background: #f2cc7c; box-shadow: 0 0 8px rgba(242, 204, 124, 0.8);
+    }
+    #touch-context-btn.urgent .touch-ctx-dot { background: #ffe8b0; }
+
+    /* 右下角 ARPG 黄金扇形 4 键武学印钮（+ 逐影解锁后浮现第 5 印） */
+    #touch-action-pad {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      width: 212px; height: 152px;
+      pointer-events: none; touch-action: none;
+    }
+    .touch-btn {
+      position: absolute; pointer-events: auto; touch-action: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border-radius: 50%; cursor: pointer;
+      font-family: inherit; font-weight: 700; line-height: 1;
+      background: radial-gradient(circle at 35% 30%, rgba(36, 26, 20, 0.78), rgba(18, 13, 10, 0.82));
+      border: 1.5px solid rgba(216, 162, 74, 0.50);
+      color: #f6e2b6;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 238, 198, 0.16);
+      transition: transform 0.08s, background 0.12s, border-color 0.12s, box-shadow 0.12s;
+    }
+    .touch-btn.pressed {
+      transform: scale(0.91);
+      background: radial-gradient(circle, rgba(164, 44, 34, 0.90), rgba(112, 26, 20, 0.88));
+      border-color: #ffe39c; color: #fff8e2;
+    }
+    .touch-btn.charging {
+      border-color: #ffe39c;
+      box-shadow: 0 0 18px rgba(242, 204, 124, 0.62);
+    }
+    .touch-btn-glyph { position: relative; z-index: 2; }
+    .touch-btn-sub {
+      position: relative; z-index: 2;
+      font-size: 9px; font-weight: 600; letter-spacing: 0.04em;
+      color: rgba(235, 212, 166, 0.84); margin-top: 2px;
+    }
+    .charge-ring-svg {
+      position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px);
+      transform: rotate(-90deg); pointer-events: none; opacity: 0;
+      transition: opacity 0.10s ease;
+    }
+    .touch-btn.charging .charge-ring-svg { opacity: 1; }
+    .charge-ring-track { fill: none; stroke: rgba(255, 240, 200, 0.14); stroke-width: 3; }
+    .charge-ring-fill {
+      fill: none; stroke: #f4cc74; stroke-width: 3.2; stroke-linecap: round;
+      stroke-dasharray: 213.6; stroke-dashoffset: 213.6;
+    }
+
+    .touch-btn.primary {
+      right: 6px; bottom: 8px; width: 68px; height: 68px; font-size: 23px;
+      border-width: 2px; border-color: rgba(232, 92, 68, 0.86);
+      background: radial-gradient(circle at 35% 30%, rgba(146, 38, 28, 0.84), rgba(74, 20, 16, 0.88));
+    }
+    #touch-btn-parry   { right: 86px;  bottom: 10px; width: 54px; height: 54px; font-size: 17px; }
+    #touch-btn-dash    { right: 148px; bottom: 26px; width: 50px; height: 50px; font-size: 15px; }
+    #touch-btn-special { right: 74px;  bottom: 74px; width: 50px; height: 50px; font-size: 15px; }
+    #touch-btn-blink   { right: 134px; bottom: 84px; width: 44px; height: 44px; font-size: 14px; display: none; border-color: rgba(138, 224, 204, 0.70); color: #d6faf0; }
+
+    /* 顶部极简双印钮（舆图/长按引风 + 暂歇菜单；安全避让微信/小游戏右上胶囊） */
+    #touch-top-bar {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(112px, calc(env(safe-area-inset-right) + 104px));
+      display: flex; gap: 7px; align-items: center;
+      pointer-events: auto; touch-action: none;
+    }
+    .touch-top-pill {
+      padding: 5px 12px; border-radius: 999px; cursor: pointer;
+      background: rgba(20, 15, 11, 0.72);
+      border: 1px solid rgba(216, 162, 74, 0.42);
+      color: #f0dcb4; font-family: inherit; font-size: 12px; letter-spacing: 0.08em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30);
+      transition: transform 0.08s, background 0.12s, border-color 0.12s;
+    }
+    .touch-top-pill.pressed { transform: scale(0.94); background: rgba(156, 43, 34, 0.88); border-color: #f2cc7c; color: #fff6da; }
+
+    #touch-overlay-close {
+      position: fixed; z-index: 26;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      display: none; padding: 7px 16px; border-radius: 999px; cursor: pointer;
+      background: rgba(156, 43, 34, 0.88); border: 1.5px solid #f2cc7c;
+      color: #fff6da; font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.14em;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.46);
+    }
+    #touch-overlay-close.visible { display: inline-flex; align-items: center; }
+
+    /* 移动端横屏（如 844×390）与窄屏紧凑自适应 */
+    @media (max-height: 540px), (max-width: 960px) {
+      #hero-hud {
+        top: max(8px, env(safe-area-inset-top));
+        left: max(10px, env(safe-area-inset-left));
+        min-width: 196px; max-width: 248px; padding: 6px 10px 5px;
+      }
+      .hud-name { font-size: 12px; }
+      .hud-sub { font-size: 10px; max-width: 126px; }
+      .hud-foot { font-size: 10px; margin-top: 3px; }
+      #boss-hud {
+        top: max(8px, env(safe-area-inset-top));
+        width: min(290px, calc(100vw - 440px)); min-width: 176px;
+        padding: 5px 10px;
+      }
+      #lore-scroll {
+        bottom: 12px; width: min(560px, calc(100vw - 24px));
+        padding: 10px 14px; gap: 10px;
+        max-height: 58dvh; overflow-y: auto;
+      }
+      .lore-title { font-size: 12.5px; margin-bottom: 5px; }
+      .lore-body { font-size: 12px; line-height: 1.62; gap: 4px; }
+      .memory-card {
+        width: min(460px, calc(100vw - 24px));
+        max-height: calc(100dvh - 18px); overflow-y: auto;
+        padding: 14px 18px 12px;
+      }
+      .memory-title { font-size: 15.5px; margin-bottom: 4px; }
+      .memory-desc { font-size: 11.5px; line-height: 1.58; margin-bottom: 10px; }
+      .memory-options { gap: 6px; margin-bottom: 8px; }
+      .memory-opt { padding: 6px 12px; font-size: 13px; }
+      .memory-hint { font-size: 10px; }
+
+      #title-overlay {
+        padding: max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-left));
+      }
+      .title-panel {
+        width: min(448px, calc(100vw - 32px));
+        max-height: calc(100dvh - 16px); overflow-y: auto;
+        padding: 13px 16px 11px; gap: 8px;
+      }
+      .title-seal { width: 26px; height: 34px; font-size: 10.5px; line-height: 1.0; }
+      .title-main { font-size: 25px; letter-spacing: 0.20em; }
+      .title-sub { font-size: 11px; letter-spacing: 0.18em; padding-left: 42px; margin-top: -6px; }
+      .title-save-note { font-size: 11px; padding: 5px 9px; line-height: 1.45; }
+      .title-init-pill { padding: 4px 7px; font-size: 10.5px; }
+      .title-menu {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      }
+      .title-menu .title-btn:first-child { grid-column: 1 / -1; }
+      .title-btn { padding: 7px 12px; font-size: 13px; letter-spacing: 0.14em; }
+      .title-btn-tag { font-size: 10px; }
+      .title-foot { font-size: 10px; white-space: normal; line-height: 1.4; }
+    }
+
+    @media (max-width: 600px) {
+      #title-overlay { justify-content: center; padding: 14px; }
+      .title-panel { width: min(360px, calc(100vw - 24px)); }
+      .title-menu { display: flex; flex-direction: column; }
+      #boss-hud { top: 72px; width: calc(100vw - 24px); left: 50%; }
+      #touch-top-bar { right: max(12px, env(safe-area-inset-right)); }
+    }
+
+    /* 阅读时给收卷按钮单留一行，正文可直接轻触或上下滑动。 */
+    body.touch-device #lore-scroll.visible {
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 40px);
+      z-index: 20; touch-action: pan-y;
+    }
+    @media (min-width: 740px) and (max-width: 1080px) {
+      body.touch-device #lore-scroll.visible {
+        width: min(560px, calc(100vw - 360px)); left: calc(50% - 44px);
+      }
+    }
+    @media (min-width: 540px) and (max-width: 800px) {
+      #touch-context-btn {
+        left: calc(50% - 42px);
+        max-width: min(340px, calc(100vw - 370px));
+        white-space: normal; padding-inline: 10px;
+      }
+    }
+    @media (max-width: 539px) {
+      #touch-context-btn {
+        bottom: calc(max(12px, env(safe-area-inset-bottom)) + 162px);
+        max-width: calc(100vw - 38px);
+        white-space: normal;
+      }
+      body.touch-device #lore-scroll.visible {
+        bottom: calc(max(12px, env(safe-area-inset-bottom)) + 204px);
+        max-height: calc(100dvh - 248px); overflow-y: auto;
+      }
+    }
   </style>
 </head>
 <body>
@@ -428,14 +725,14 @@
       <div class="title-head">
         <div class="title-seal">赤沙</div>
         <h1 class="title-main">赤沙悬墨</h1>
-        <span class="title-ver">v1.0.0</span>
+        <span class="title-ver">v1.1.0</span>
       </div>
-      <div class="title-sub">孤刀入关 · 十六流域无名残卷</div>
+      <div class="title-sub">孤刀入关 · 无名残卷</div>
       <div class="title-rule"></div>
       <div class="title-save-note" id="title-save-note"></div>
       <div class="title-init-strip" id="title-init-strip"></div>
       <div class="title-menu" id="title-menu"></div>
-      <div class="title-foot">W/S 或 ↑/↓ 选择 · Enter / E 启程 · 支持手柄 · Esc 设置</div>
+      <div class="title-foot" id="title-foot">W/S 或 ↑/↓ 选择 · Enter / E 启程 · 支持手柄与触屏</div>
     </div>
   </section>
   <div id="memory-modal" role="dialog" aria-modal="true">
@@ -458,6 +755,33 @@
       <div class="lore-body" id="lore-body"></div>
     </div>
   </section>
+
+  <button type="button" id="touch-overlay-close">返回</button>
+  <div id="touch-controls" aria-label="移动端水墨触控操控台">
+    <div id="touch-top-bar">
+      <button type="button" class="touch-top-pill" id="touch-btn-map" title="轻点开图 · 长按引风">图</button>
+      <button type="button" class="touch-top-pill" id="touch-btn-pause">歇</button>
+    </div>
+    <div id="touch-joy-zone">
+      <div id="touch-joy-base"><div id="touch-joy-knob"></div></div>
+    </div>
+    <button type="button" id="touch-btn-crouch" title="潜行">隐</button>
+    <button type="button" id="touch-context-btn"><span class="touch-ctx-dot"></span><span id="touch-context-label">交互</span></button>
+    <div id="touch-action-pad">
+      <button type="button" class="touch-btn primary" id="touch-btn-attack">
+        <svg class="charge-ring-svg" viewBox="0 0 76 76"><circle class="charge-ring-track" cx="38" cy="38" r="34"></circle><circle class="charge-ring-fill" id="touch-attack-ring" cx="38" cy="38" r="34"></circle></svg>
+        <span class="touch-btn-glyph">斩</span>
+      </button>
+      <button type="button" class="touch-btn" id="touch-btn-parry"><span class="touch-btn-glyph">弹</span></button>
+      <button type="button" class="touch-btn" id="touch-btn-dash"><span class="touch-btn-glyph">掠</span></button>
+      <button type="button" class="touch-btn" id="touch-btn-special">
+        <svg class="charge-ring-svg" viewBox="0 0 76 76"><circle class="charge-ring-track" cx="38" cy="38" r="34"></circle><circle class="charge-ring-fill" id="touch-special-ring" cx="38" cy="38" r="34"></circle></svg>
+        <span class="touch-btn-glyph" id="touch-special-glyph">暗</span>
+        <span class="touch-btn-sub" id="touch-special-sub">飞石</span>
+      </button>
+      <button type="button" class="touch-btn" id="touch-btn-blink"><span class="touch-btn-glyph">影</span></button>
+    </div>
+  </div>
 
   <div id="controls-bar">
     <span><kbd>WASD</kbd>/<kbd>Shift</kbd> 游历 · <kbd>Z</kbd> 潜行</span>

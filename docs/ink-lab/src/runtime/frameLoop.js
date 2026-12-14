@@ -207,6 +207,20 @@ export function installFrameLoop(app) {
     app.pendingLockCycle = false;
   }
 
+  function applyTouchSoftAim(enemyList) {
+    if (!app.touchControls || !app.touchControls.isEnabled()) return;
+    if (app.lockedTarget || app.ui.duelResult === 'lose') return;
+    if (!app.pendingAttackPressed && !app.pendingGuardPressed && !app.pendingThrow) return;
+    const cands = findLockCandidates(enemyList, 280);
+    if (!cands.length) return;
+    cands.sort((a, b) => b.score - a.score);
+    const tgt = cands[0].en;
+    const ang = Math.atan2(tgt.y - app.hero.y, tgt.x - app.hero.x);
+    app.hero.facing = ang;
+    app.hero.depthFacing = Math.sin(ang);
+    if (Math.abs(Math.cos(ang)) > 0.14) app.hero.faceSign = Math.cos(ang) >= 0 ? 1 : -1;
+  }
+
   function startScenicRest(vista) {
     if (!vista || !app.scenicRest || app.worldState.activeCave) return;
     app.scenicRest.active = true;
@@ -598,6 +612,8 @@ export function installFrameLoop(app) {
       app.startupIntro.update(rawDt);
     }
     document.body.classList.toggle('compendium-open', Boolean(app.compendium && app.compendium.open));
+    app.touchControls?.syncVisualState?.();
+    const tc = (app.touchControls && app.touchControls.isEnabled()) ? app.touchControls.getState() : null;
 
     // 初始化主菜单动态暮沙丹霞孤台远景（右侧构图留白，实景俯瞰 56,000 × 35,000 连续水墨大陆）
     if (app.ui.onTitleScreen) {
@@ -1028,16 +1044,17 @@ export function installFrameLoop(app) {
             }
           }
         }
-        const moveXIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.right ? 1 : 0) - (app.held.left ? 1 : 0)) + (gp.connected ? gp.moveX : 0), -1, 1);
-        const moveYIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.down ? 1 : 0) - (app.held.up ? 1 : 0)) + (gp.connected ? gp.moveY : 0), -1, 1);
+        const moveXIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.right ? 1 : 0) - (app.held.left ? 1 : 0)) + (gp.connected ? gp.moveX : 0) + (tc ? tc.moveX : 0), -1, 1);
+        const moveYIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.down ? 1 : 0) - (app.held.up ? 1 : 0)) + (gp.connected ? gp.moveY : 0) + (tc ? tc.moveY : 0), -1, 1);
         const cb = caveRt.bounds;
         if (app.heroBuild) app.heroBuild.tickBuffs(dt, app.hero);
         processLockOnInputs(caveEnemies);
+        applyTouchSoftAim(caveEnemies);
         updateSwordsmanRig(app.hero, dt, {
           moveX: moveXIn,
           moveY: moveYIn,
-          wantRun: app.held.shift || (gp.connected && gp.wantRun),
-          wantCrouch: app.ui.duelResult !== 'lose' && (app.held.crouch || (gp.connected && app.gpCrouchToggled)),
+          wantRun: app.held.shift || (gp.connected && gp.wantRun) || Boolean(tc && tc.wantRun),
+          wantCrouch: app.ui.duelResult !== 'lose' && (app.held.crouch || (gp.connected && app.gpCrouchToggled) || Boolean(tc && tc.crouchToggled)),
           wantDraw: app.ui.duelResult !== 'lose' && (app.held.draw || (gp.connected && gp.drawHeld)),
           guardPressed: app.ui.duelResult !== 'lose' && app.pendingGuardPressed,
           guardHeld: app.ui.duelResult !== 'lose' && (app.held.guard || (gp.connected && gp.guardHeld)),
@@ -1970,8 +1987,8 @@ export function installFrameLoop(app) {
         app.hero.posture = Math.max(0, (app.hero.posture || 0) - 18 * dt);
         app.hero.stamina = Math.min(app.hero.maxStamina || 100, (app.hero.stamina || 0) + 14 * dt);
       }
-      const moveXIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.right ? 1 : 0) - (app.held.left ? 1 : 0)) + (gp.connected ? gp.moveX : 0), -1, 1);
-      const moveYIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.down ? 1 : 0) - (app.held.up ? 1 : 0)) + (gp.connected ? gp.moveY : 0), -1, 1);
+      const moveXIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.right ? 1 : 0) - (app.held.left ? 1 : 0)) + (gp.connected ? gp.moveX : 0) + (tc ? tc.moveX : 0), -1, 1);
+      const moveYIn = app.ui.duelResult === 'lose' ? 0 : clamp(((app.held.down ? 1 : 0) - (app.held.up ? 1 : 0)) + (gp.connected ? gp.moveY : 0) + (tc ? tc.moveY : 0), -1, 1);
       // 静坐入画：任意移动、闪避、出招或受惊进入战斗立刻平滑起身恢复操控
       if (app.scenicRest) {
         if (app.scenicRest.active) {
@@ -2184,11 +2201,15 @@ export function installFrameLoop(app) {
         }
         const preHeroX = app.hero.x;
         const preHeroY = app.hero.y;
+        const softPool = (!app.worldState.activeCave && continent && continent.qinDemonBoss && continent.qinDemonBoss.boss.awake)
+          ? [...app.enemies, continent.qinDemonBoss.boss]
+          : app.enemies;
+        applyTouchSoftAim(softPool);
         updateSwordsmanRig(app.hero, dt, {
           moveX: moveXIn,
           moveY: moveYIn,
-          wantRun: app.held.shift || (gp.connected && gp.wantRun),
-          wantCrouch: app.ui.duelResult !== 'lose' && (app.held.crouch || (gp.connected && app.gpCrouchToggled)),
+          wantRun: app.held.shift || (gp.connected && gp.wantRun) || Boolean(tc && tc.wantRun),
+          wantCrouch: app.ui.duelResult !== 'lose' && (app.held.crouch || (gp.connected && app.gpCrouchToggled) || Boolean(tc && tc.crouchToggled)),
           wantDraw: app.ui.duelResult !== 'lose' && (app.held.draw || (gp.connected && gp.drawHeld)),
           guardPressed: app.ui.duelResult !== 'lose' && app.pendingGuardPressed,
           guardHeld: app.ui.duelResult !== 'lose' && (app.held.guard || (gp.connected && gp.guardHeld)),
@@ -3125,6 +3146,7 @@ export function installFrameLoop(app) {
       ? Math.sin(clamp(app.cutsceneDir.timer / app.cutsceneDir.duration, 0, 1) * Math.PI) * (app.cutsceneDir.zoomBoost || 0.14)
       : 0;
     const effZoom = app.ui.zoom * autoFit * (1 + app.fx.camZoomPulse + cutsceneZoomBoost);
+    app._lastEffZoom = effZoom;
     const shakeScale = app.gameSettings.screenShake ? 1 : 0;
     const shakeOffX = ((app.fx.shake > 0.2 ? Math.sin(now * 0.068) * app.fx.shake * 0.52 * app.fx.shakeDir : 0) + app.fx.camKickX) * shakeScale;
     const shakeOffY = ((app.fx.shake > 0.2 ? Math.cos(now * 0.084) * app.fx.shake * 0.32 : 0) + app.fx.camKickY) * shakeScale;
@@ -3615,6 +3637,27 @@ export function installFrameLoop(app) {
     app.ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
     if (app.worldState.activeCave) {
       drawCaveLightingOverlay(app.ctx, app.worldState.activeCave, app.hero, app.worldFacts, app.camX, app.camY, effZoom, app.viewW, app.viewH, now * 0.001, silhouetteOnly);
+      if (!app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen) {
+        const caveRtNow = app.worldState.activeCave;
+        const caveEs = caveRtNow.enemies || [];
+        const cMercy = caveEs.find((e) => e && e.animState === 'mercy_kneel' && Math.hypot(e.x - app.hero.x, (e.y - app.hero.y) * 1.25) <= 135);
+        const cStag = caveEs.find((e) => e && e.animState === 'staggered' && Math.hypot(e.x - app.hero.x, (e.y - app.hero.y) * 1.25) <= 135);
+        const nearCaveNow = getNearestCaveInteractable(caveRtNow, app.hero, app.worldFacts);
+        let cTxt = '';
+        let cUrg = false;
+        if (cMercy) { cTxt = '留其一命'; cUrg = true; }
+        else if (cStag) { cTxt = '断弦处决'; cUrg = true; }
+        else if (nearCaveNow) {
+          cTxt = (nearCaveNow.label || nearCaveNow.ref?.label || nearCaveNow.ref?.title || '交互').replace(/^E\s*·\s*/, '');
+        }
+        app._hasNearInteractPrompt = Boolean(cTxt);
+        app._nearInteractText = cTxt;
+        app._nearInteractUrgent = cUrg;
+      } else {
+        app._hasNearInteractPrompt = false;
+        app._nearInteractText = '';
+        app._nearInteractUrgent = false;
+      }
     } else if (app.continent && !silhouetteOnly) {
       const srState = app.scenicRest;
       const effOverlook = (srState && srState.blend > 0.05 && srState.vista)
@@ -3707,7 +3750,21 @@ export function installFrameLoop(app) {
           : null;
         const pTrav = app.continent.getNearestTraveler(app.hero);
         let promptTxt = '';
-        if (rAct) promptTxt = rAct.kind === 'locked_rappel' ? rAct.label : `E · ${rAct.label}`;
+        let promptUrgent = false;
+        const nearMercy = app.enemies.find((e) => e && !e.hiddenMigrated && e.animState === 'mercy_kneel' && Math.hypot(e.x - app.hero.x, (e.y - app.hero.y) * 1.25) <= 135);
+        const nearStag = app.enemies.find((e) => e && !e.hiddenMigrated && e.animState === 'staggered' && Math.hypot(e.x - app.hero.x, (e.y - app.hero.y) * 1.25) <= 135)
+          || (app.continent.qinDemonBoss && app.continent.qinDemonBoss.boss.awake && app.continent.qinDemonBoss.boss.animState === 'staggered'
+              && Math.hypot(app.hero.x - app.continent.qinDemonBoss.boss.x, app.hero.y - app.continent.qinDemonBoss.boss.y) <= 138
+              ? app.continent.qinDemonBoss.boss : null);
+        const nearStealth = !nearStag && app.enemies.find((e) =>
+          e && !e.hiddenMigrated && !e.isBoss && e.animState !== 'dead' && e.alertState !== 'combat'
+          && Math.hypot(e.x - app.hero.x, (e.y - app.hero.y) * 1.35) <= 104
+          && (app.hero.crouching || ((app.hero.x - e.x) * (e.faceSign || 1) < 0)),
+        );
+        if (nearMercy) { promptTxt = 'E · 留其一命'; promptUrgent = true; }
+        else if (nearStag) { promptTxt = 'E · 断弦处决'; promptUrgent = true; }
+        else if (nearStealth) { promptTxt = 'E · 暗袭一击'; promptUrgent = true; }
+        else if (rAct) promptTxt = rAct.kind === 'locked_rappel' ? rAct.label : `E · ${rAct.label}`;
         else if (pWfAct && (pWfAct.kind === 'waterfall_dive' || pWfAct.kind === 'waterfall_ascend') && !hasActiveCombat(app)) promptTxt = `E · ${pWfAct.label}`;
         else if (pBeacon) promptTxt = `E · 点亮「${pBeacon.name}」`;
         else if (pAttire) promptTxt = `E · 拾取「${pAttire.label}」`;
@@ -3729,19 +3786,28 @@ export function installFrameLoop(app) {
           const isLit = app.worldState.litCampfires.has(pCamp.id);
           promptTxt = isLit ? `E · 歇脚整备「${pCamp.label}」` : `E · 点亮「${pCamp.label}」`;
         }
-        if (promptTxt) {
+        app._hasNearInteractPrompt = Boolean(promptTxt);
+        app._nearInteractText = promptTxt ? promptTxt.replace(/^E\s*·\s*/, '') : '';
+        app._nearInteractUrgent = promptUrgent;
+        // 移动端使用底部中央可点击 DOM 情境条 (#touch-context-btn)，彻底消除非可点画布提示叠影！
+        if (promptTxt && !tc) {
+          const promptY = app.viewH - 102;
           app.ctx.save();
           app.ctx.font = 'bold 13px "Songti SC", "STSong", serif';
           app.ctx.textAlign = 'center';
-          const tw = app.ctx.measureText(promptTxt).width + 32;
+          const tw = app.ctx.measureText(promptTxt).width + 28;
           app.ctx.fillStyle = 'rgba(20, 16, 12, 0.84)';
           app.ctx.strokeStyle = 'rgba(220, 176, 112, 0.55)';
           app.ctx.lineWidth = 1.1;
-          app.ctx.beginPath(); app.ctx.roundRect(app.viewW * 0.5 - tw * 0.5, app.viewH - 102, tw, 30, 15); app.ctx.fill(); app.ctx.stroke();
+          app.ctx.beginPath(); app.ctx.roundRect(app.viewW * 0.5 - tw * 0.5, promptY, tw, 28, 14); app.ctx.fill(); app.ctx.stroke();
           app.ctx.fillStyle = '#f8e6be';
-          app.ctx.fillText(promptTxt, app.viewW * 0.5, app.viewH - 82.5);
+          app.ctx.fillText(promptTxt, app.viewW * 0.5, promptY + 18.5);
           app.ctx.restore();
         }
+      } else {
+        app._hasNearInteractPrompt = false;
+        app._nearInteractText = '';
+        app._nearInteractUrgent = false;
       }
     }
 
@@ -3943,7 +4009,7 @@ export function installFrameLoop(app) {
       if (app.heroBuild && app.heroBuild.state.buffs.fireBladeTimer > 0) pills.push(`<span class="status-pill ember">赤硝刃 ${Math.ceil(app.heroBuild.state.buffs.fireBladeTimer)}s</span>`);
       if (app.heroBuild && app.heroBuild.state.buffs.calmTeaTimer > 0) pills.push(`<span class="status-pill">清心茶 ${Math.ceil(app.heroBuild.state.buffs.calmTeaTimer)}s</span>`);
       if ((app.hero.frostBladeTimer || 0) > 0) pills.push(`<span class="status-pill frost">寒霜刃 ${Math.ceil(app.hero.frostBladeTimer)}s</span>`);
-      if (app.hero.crouching) pills.push('<span class="status-pill">静步潜行 (Z)</span>');
+      if (app.hero.crouching) pills.push(`<span class="status-pill">${tc ? '静步潜行' : '静步潜行 (Z)'}</span>`);
       if ((app.hero.windstrideBlend || 0) >= 0.55) pills.push('<span class="status-pill frost">踏风疾行</span>');
       if ((app.hero.oasisLightStepTimer || 0) > 0) pills.push(`<span class="status-pill frost">碧泉轻身 ${Math.ceil(app.hero.oasisLightStepTimer)}s</span>`);
       const allyCnt = app.continent && app.continent.citadelAllies ? app.continent.citadelAllies.getActiveAllyCount() : 0;
@@ -3984,7 +4050,9 @@ export function installFrameLoop(app) {
       const spec = HIDDEN_WEAPONS[th.activeId] || HIDDEN_WEAPONS.pebble;
       const maxCap = getHeroThrowableMax(app.hero, spec.id);
       const cntTxt = maxCap === Infinity ? '∞' : `${th[spec.id] || 0}/${maxCap}`;
-      const nextText = `${spec.shortName} ${cntTxt} · C/G`;
+      const nextText = (app.touchControls && app.touchControls.isEnabled())
+        ? `${spec.shortName} ${cntTxt}`
+        : `${spec.shortName} ${cntTxt} · C/G`;
       if (hThrowableEl._lastTxt !== nextText) {
         hThrowableEl.textContent = nextText;
         hThrowableEl._lastTxt = nextText;

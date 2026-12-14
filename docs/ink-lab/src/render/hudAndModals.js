@@ -12,18 +12,15 @@ import {
   WEAPON_TIERS,
 } from '../combat/heroBuild.js';
 import { getRegionDef } from '../world/worldRegions.js';
-import { WORLD_W, WORLD_H } from '../terrain/continentSpec.js';
 import { getSwordSoulCount, getTotalSwordSoulDefs } from '../world/worldCaves.js';
 import {
   CAMPFIRE_DEFS,
-  CAMPFIRE_IDS,
   clearWorldMemoryV4,
   DEFAULT_CAMPFIRE_ID,
   formatSaveSummaryV4,
   getFastTravelTargets,
   loadOrMigrateSaveV4,
 } from '../core/saveMemory.js';
-import { COMPENDIUM_ENTRIES } from '../core/compendiumCatalog.js';
 import { REST_POINTS } from '../core/worldMemory.js';
 
 export function installHudAndModals(app) {
@@ -125,6 +122,7 @@ export function installHudAndModals(app) {
   const titleMenuEl = document.getElementById('title-menu');
   const titleSaveNoteEl = document.getElementById('title-save-note');
   const titleInitStripEl = document.getElementById('title-init-strip');
+  const titleFootEl = document.getElementById('title-foot');
   const titleState = { visible: false, selectedIdx: 0, options: [] };
   const INIT_TOD_OPTIONS = Object.freeze([
     { id: 'dusk', label: '暮沙残阳' },
@@ -177,15 +175,17 @@ export function installHudAndModals(app) {
           renderInitStrip();
         },
       },
-      {
+    ];
+    if (!(app.touchControls && app.touchControls.isEnabled())) {
+      pills.push({
         text: `键位 · ${ctrlHidden ? '隐藏' : '静默淡隐'}`,
         onClick: () => {
           document.getElementById('controls-bar')?.classList.toggle('user-hidden');
           app.audio.play('stamp_mark');
           renderInitStrip();
         },
-      },
-    ];
+      });
+    }
     for (const p of pills) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -552,6 +552,15 @@ export function installHudAndModals(app) {
         },
       });
     }
+    if (!app.worldState.activeCave && !(app.bossRematch && app.bossRematch.active)) {
+      pauseOpts.push({
+        label: '清风引路（寻觅近处地标）',
+        action: () => {
+          closeMemoryModal();
+          app.triggerGuidingWind?.();
+        },
+      });
+    }
     pauseOpts.push(
       {
         label: '万物墨录（草木 · 生灵 · 群雄）',
@@ -607,14 +616,10 @@ export function installHudAndModals(app) {
     const problem = mem.status === 'corrupt' ? '本地存记已损坏'
       : mem.status === 'unsupported_version' ? '当前版本无法读取这份存记' : '';
     const hasSave = mem.status === 'ok' && Boolean(mem.data);
-    const totalCampfires = CAMPFIRE_IDS.length;
-    const totalComp = COMPENDIUM_ENTRIES.length;
     if (titleSaveNoteEl) {
       if (hasSave) {
         const cDef = CAMPFIRE_DEFS[mem.data.lastCampfireId] || CAMPFIRE_DEFS[DEFAULT_CAMPFIRE_ID];
-        const bossCleared = Object.values(mem.data.bossStates || {}).filter((st) => st && st !== 'undefeated').length
-          + (mem.data.worldFacts?.boss_qinmo_defeated === true ? 1 : 0);
-        titleSaveNoteEl.textContent = `已有江湖留记：${cDef.label} · 营火 ${mem.data.litCampfires.length}/${totalCampfires} · 已破首领 ${bossCleared} · 墨录 ${totalComp} 卷`;
+        titleSaveNoteEl.textContent = `江湖留记 · ${cDef.label}`;
       } else if (problem) {
         titleSaveNoteEl.textContent = `${problem}，原档已保留。选择「新启古道」可备份后清空重开。`;
       } else if (mem.status === 'unavailable') {
@@ -622,8 +627,19 @@ export function installHudAndModals(app) {
       } else if (mem.status === 'archived_v3' && mem.notice) {
         titleSaveNoteEl.textContent = mem.notice;
       } else {
-        titleSaveNoteEl.textContent = `${WORLD_W.toLocaleString('en-US')} × ${WORLD_H.toLocaleString('en-US')} 连续水墨大陆 · 十六流域 · ${totalCampfires} 营火 · 九大首领 · 万物墨录 ${totalComp} 卷`;
+        titleSaveNoteEl.textContent = '风沙漫关，残碑无字 · 循烟火与山势自问前路';
       }
+    }
+    if (titleFootEl) {
+      titleFootEl.textContent = app.touchControls && app.touchControls.isEnabled()
+        ? '轻触启程 · 随时可于上方切换时辰与画幅'
+        : 'W/S 或 ↑/↓ 选择 · Enter / E 启程 · 支持手柄与触屏';
+    }
+    const skipBtnEl = document.getElementById('startup-intro-skip');
+    if (skipBtnEl) {
+      skipBtnEl.textContent = app.touchControls && app.touchControls.isEnabled()
+        ? '轻触跳过序幕'
+        : '跳过序幕 · Space';
     }
     const opts = [];
     if (hasSave) {
@@ -660,7 +676,7 @@ export function installHudAndModals(app) {
     });
     opts.push({
       label: '万物墨录',
-      tag: `${totalComp} 卷图鉴`,
+      tag: '草木·生灵·群雄',
       action: () => {
         if (app.compendium) {
           app.compendium.open = true;

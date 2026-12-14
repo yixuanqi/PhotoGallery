@@ -1,6 +1,7 @@
 // 《赤沙悬墨》主装配入口（模块化瘦身版：仅负责核心上下文创建、子系统挂载与启动）
 import { createBrushBank } from './render/brushEngine.js';
 import { createGamepadBridge, loadGameSettings, saveGameSettings } from './core/gameSettings.js';
+import { createTouchControls } from './core/touchControls.js';
 import { createCrashLogger } from './core/crashLogger.js';
 import { createDuelAudio } from './audio/duelAudio.js';
 import { createWorldFacts } from './narrative/worldFacts.js';
@@ -261,12 +262,16 @@ function boot() {
   installSessionController(app);
   installFrameLoop(app);
 
+  // 移动端宋元水墨多点触控系统（自动识别触屏设备；PC 零侵入）
+  app.touchControls = createTouchControls(app);
+
   // 宋元水墨序幕，按 Enter、Space、Esc、E 或点击跳过。
   app.startupIntro = createStartupIntro({
     overlayEl: document.getElementById('startup-intro-overlay'),
     canvasEl: document.getElementById('startup-intro-canvas'),
     skipBtnEl: document.getElementById('startup-intro-skip'),
     audio: app.audio,
+    bank: app.bank,
     onComplete: () => {
       if (app.ui.onTitleScreen) app.openTitleScreen();
     },

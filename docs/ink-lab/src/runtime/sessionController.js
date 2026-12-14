@@ -719,10 +719,10 @@ export function installSessionController(app) {
     app.held.up = false; app.held.down = false; app.held.left = false; app.held.right = false;
     app.held.shift = false; app.held.crouch = false; app.held.draw = false; app.held.attack = false; app.held.guard = false;
     app.gpCrouchToggled = false;
+    app.touchControls?.clearInputs?.();
   }
 
   window.addEventListener('blur', clearAllHeld);
-  window.addEventListener('pointercancel', clearAllHeld);
   window.addEventListener('compositionstart', clearAllHeld);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearAllHeld();
