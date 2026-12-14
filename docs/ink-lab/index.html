@@ -673,12 +673,12 @@
     }
     @media (min-width: 740px) and (max-width: 1080px) {
       body.touch-device #lore-scroll.visible {
-        width: min(560px, calc(100vw - 360px)); left: calc(50% - 44px);
+        width: min(560px, calc(100vw - 404px)); left: calc(50% - 62px);
       }
     }
     @media (min-width: 540px) and (max-width: 800px) {
       #touch-context-btn {
-        left: calc(50% - 42px);
+        left: calc(50% - 78px - max(0px, env(safe-area-inset-right) - 14px));
         max-width: min(340px, calc(100vw - 370px));
         white-space: normal; padding-inline: 10px;
       }
