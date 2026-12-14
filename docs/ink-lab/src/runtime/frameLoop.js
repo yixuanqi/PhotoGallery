@@ -3128,6 +3128,11 @@ export function installFrameLoop(app) {
         document.body.classList.toggle('cutscene-active', wantCutsceneCls);
         app._lastCutsceneCls = wantCutsceneCls;
       }
+      const wantOverlayCls = Boolean((app.worldState && app.worldState.mapOpen) || (app.compendium && app.compendium.open));
+      if (app._lastOverlayCls !== wantOverlayCls) {
+        document.body.classList.toggle('canvas-overlay-open', wantOverlayCls);
+        app._lastOverlayCls = wantOverlayCls;
+      }
       if (!app.ui.onTitleScreen && !app.modalState) {
         app._controlsQuietTimer = (app._controlsQuietTimer || 0) + rawDt;
         const bar = app._controlsBarEl || (app._controlsBarEl = document.getElementById('controls-bar'));

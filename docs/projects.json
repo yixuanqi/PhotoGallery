@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 66,
+  "catalogVersion": 67,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-14",
@@ -1150,7 +1150,7 @@
         "icon": "✦",
         "category": "online",
         "description": "在赤砂与水墨交织的荒野里游历、探路和交锋，循着传闻与遗迹发现悬墨世界的故事。",
-        "note": "v1.1.0 · 横屏试玩。手机上左手移动，右手连斩、弹反与垫步。也可用键鼠或手柄在营火试剑台再战旧敌。",
+        "note": "v1.2.0 · 横屏试玩。放大触屏战斗键，优化舆图与墨录，调整首领出招节奏与交锋音效。",
         "linkText": "↗ 进入赤沙悬墨",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/ink-lab",
         "palette": [

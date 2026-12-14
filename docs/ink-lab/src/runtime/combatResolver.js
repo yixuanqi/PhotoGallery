@@ -42,7 +42,21 @@ export function installCombatResolver(app) {
       const d = Math.hypot(dx, dy) || 1;
       return (dx / d) * Math.cos(app.hero.facing) + (dy / d) * Math.sin(app.hero.facing) >= minDot;
     };
-    const applyHeroGuardBlock = (rawPostureCost, knockVx, knockVy, hitX, hitY, sparkAngle) => {
+    const resolveEnemyWeaponClass = (en, eMove = null) => {
+      if (!en) return '';
+      const mvId = eMove && eMove.id ? String(eMove.id) : '';
+      if (mvId === 'modao_pommel_bash' || mvId === 'shield_bash' || mvId === 'mb_magnet_slam' || mvId === 'sm_maul_slam') {
+        return 'blunt_pommel';
+      }
+      const arch = en.archetype;
+      if (arch === 'general' || arch === 'chile_windlord' || arch === 'thunder_lord') return 'modao_heavy';
+      if (arch === 'yantuo' || arch === 'shieldman' || arch === 'monolith' || arch === 'steppe_mauler' || arch === 'magnet_bruiser') return 'shield_iron';
+      if (arch === 'liuqinglan') return 'fan_jade';
+      if (arch === 'shen' || arch === 'chiwei' || arch === 'xiewujiu' || arch === 'vine_hunter' || arch === 'vineguard') return 'sword_light';
+      if (arch === 'spearman' || arch === 'thunder_halberdier') return 'spear_pole';
+      return '';
+    };
+    const applyHeroGuardBlock = (rawPostureCost, knockVx, knockVy, hitX, hitY, sparkAngle, weaponClass = '') => {
       const cost = Math.max(4, Math.round(rawPostureCost * heroGuardPostureMult()));
       app.hero.posture = Math.min(app.hero.maxPosture, app.hero.posture + cost);
       app.hero.postureRegenDelay = 2.3;
@@ -59,7 +73,7 @@ export function installCombatResolver(app) {
         app.spawnShockwave(app.hero.x, app.hero.y - 46, { maxR: 92, color: '#ff5642', heavy: true, duration: 0.32 });
         startCombatAction(app.hero, 'hurt_recoil', { onEffect: null });
       } else {
-        app.audio.play('guard_block', { pan: app.audioPanAt(hitX) });
+        app.audio.play('guard_block', { pan: app.audioPanAt(hitX), weaponClass });
         app.spawnInkFlicks(hitX, hitY, -app.hero.faceSign, 6, '#d8e8f2', 0.75, 25, sparkAngle);
       }
     };
@@ -182,7 +196,7 @@ export function installCombatResolver(app) {
 
       const hitSet = app.hero.combat.hitTargets;
       const hCanHitThis = hActive && hitSet && !hitSet.has(en);
-      const eCanHitHero = eActive && !en.combat.didHitHero;
+      const eCanHitHero = eActive && !en.combat.didHitHero && !(eMove && eMove.isReposition);
 
       const sepX = app.hero.x - en.x;
       const sepY = app.hero.y - en.y;
@@ -202,7 +216,7 @@ export function installCombatResolver(app) {
         en.vx = -(sepX / sepD) * 210;
         en.vy = -(sepY / sepD) * 155;
 
-        app.audio.play('parry_perfect', { pan: app.audioPanAt(midX) });
+        app.audio.play('parry_perfect', { pan: app.audioPanAt(midX), weaponClass: resolveEnemyWeaponClass(en, eMove) });
         app.fx.hitstop = 0.105; app.fx.shake = 14; app.fx.camZoomPulse = 0.062; app.fx.inkContrastFlash = 0.54;
         app.fx.impactFrame = 0.036;
         app.spawnClash(midX, midY, { duration: 0.38, perfect: true });
@@ -284,7 +298,8 @@ export function installCombatResolver(app) {
             app.hero.vx = (sepX / sepD) * (eMove.limitParryable ? -140 : 105);
             app.hero.vy = (sepY / sepD) * (eMove.limitParryable ? -90 : 78);
 
-            app.audio.play('parry_perfect', { pan: app.audioPanAt(midX) });
+            const enWeaponCls = resolveEnemyWeaponClass(en, eMove);
+            app.audio.play('parry_perfect', { pan: app.audioPanAt(midX), weaponClass: enWeaponCls });
             app.fx.hitstop = eMove.limitParryable ? 0.122 : 0.108;
             app.fx.shake = eMove.limitParryable ? 16 : 14;
             app.fx.camZoomPulse = eMove.limitParryable ? 0.078 : 0.065;
@@ -356,6 +371,7 @@ export function installCombatResolver(app) {
               (sepX / sepD) * 195,
               (sepY / sepD) * 140,
               midX, midY, eAng,
+              resolveEnemyWeaponClass(en, eMove),
             );
             continue;
           }

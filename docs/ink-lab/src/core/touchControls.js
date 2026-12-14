@@ -515,12 +515,15 @@ export function createTouchControls(app) {
       || overlayOpen,
     );
     rootEl.classList.toggle('visible', !hidePad);
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('canvas-overlay-open', overlayOpen);
+    }
     if (closeOverlayBtn) {
       // 静坐时摇杆和战斗键全部隐藏，给纯触屏玩家保留起身入口。
       const resting = app.scenicRest?.active && !overlayOpen && !app.modalState && !app.ui?.onTitleScreen;
       const label = resting ? '起身' : '返回';
       if (closeOverlayBtn.textContent !== label) closeOverlayBtn.textContent = label;
-      closeOverlayBtn.classList.toggle('visible', state.enabled && (overlayOpen || Boolean(resting)));
+      closeOverlayBtn.classList.toggle('visible', state.enabled && Boolean(resting));
     }
     if (hidePad && state.joyPointerId !== null) {
       resetJoystick();

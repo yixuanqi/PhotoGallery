@@ -970,6 +970,16 @@ export function installSessionController(app) {
       const rect = app.canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
+      const lr = app.compendium.listRect;
+      if (lr && mx >= lr.x && mx <= lr.x + lr.w && my >= lr.y && my <= lr.y + lr.h) {
+        app.compendium._drag = {
+          pid: e.pointerId,
+          startY: my,
+          startScroll: app.compendium.scrollOffset || 0,
+          moved: false,
+          rowH: lr.rowH || 30,
+        };
+      }
       handleCompendiumClick(mx, my, app.compendium, { audio: app.audio });
       return;
     }
@@ -980,7 +990,17 @@ export function installSessionController(app) {
       const hit = screenPointToWorldOnMap(mx, my, app.viewW, app.viewH, {
         litCampfires: app.worldState.litCampfires,
       });
-      if (hit && hit.hitOpenCompendium) {
+      if (hit && hit.hitClose) {
+        app.worldState.mapOpen = false;
+        app.audio.play('relic_read');
+      } else if (hit && hit.hitCycleStamp) {
+        const curIdx = MAP_STAMP_TYPES.findIndex((t) => t.id === app.worldState.activeStampType);
+        const nextType = MAP_STAMP_TYPES[(curIdx + 1) % MAP_STAMP_TYPES.length];
+        if (nextType) {
+          app.worldState.activeStampType = nextType.id;
+          app.audio.play('stamp_mark');
+        }
+      } else if (hit && hit.hitOpenCompendium) {
         app.worldState.mapOpen = false;
         if (app.compendium) {
           app.compendium.open = true;
@@ -1012,8 +1032,33 @@ export function installSessionController(app) {
     }
   });
 
+  app.canvas.addEventListener('pointermove', (e) => {
+    const drag = app.compendium && app.compendium.open ? app.compendium._drag : null;
+    if (!drag || e.pointerId !== drag.pid) return;
+    const rect = app.canvas.getBoundingClientRect();
+    const my = e.clientY - rect.top;
+    const dy = my - drag.startY;
+    if (Math.abs(dy) >= 8) drag.moved = true;
+    if (drag.moved) {
+      const deltaRows = Math.round(-dy / Math.max(18, drag.rowH));
+      app.compendium.scrollOffset = Math.max(0, drag.startScroll + deltaRows);
+    }
+  });
+  const endCompDrag = (e) => {
+    if (app.compendium && app.compendium._drag && app.compendium._drag.pid === e.pointerId) {
+      app.compendium._drag = null;
+    }
+  };
+  app.canvas.addEventListener('pointerup', endCompDrag);
+  app.canvas.addEventListener('pointercancel', endCompDrag);
+
   app.canvas.addEventListener('wheel', (e) => {
-    if (app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open)) return;
+    if (app.compendium && app.compendium.open) {
+      e.preventDefault();
+      app.compendium.scrollOffset = Math.max(0, (app.compendium.scrollOffset || 0) + (e.deltaY > 0 ? 1 : -1));
+      return;
+    }
+    if (app.modalState || app.worldState.mapOpen) return;
     e.preventDefault();
     const step = e.deltaY > 0 ? -0.05 : 0.05;
     app.ui.zoom = clamp(Math.round((app.ui.zoom + step) * 100) / 100, 0.72, 1.16);

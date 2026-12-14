@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="game-version" content="1.1.0" />
+  <meta name="game-version" content="1.2.0" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>赤沙悬墨 · 孤刀入关</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%239c241a'/%3E%3Crect x='5' y='5' width='54' height='54' rx='6' fill='none' stroke='%23f4d8a8' stroke-width='2.5'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fdf0d5' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
@@ -393,6 +393,14 @@
     /* ==================== 移动端 AAA 水墨 ARPG 触控操控台 & 全屏幕响应式适配 ==================== */
     body.touch-device #controls-bar { display: none !important; }
     body.touch-device #lore-scroll.visible { pointer-events: auto; cursor: pointer; }
+    /* 全屏水墨长卷（舆图 / 万物墨录）开启时立即隐藏局内血条与底栏，杜绝任何过渡残影或叠字！ */
+    body.canvas-overlay-open #hero-hud,
+    body.canvas-overlay-open #boss-hud,
+    body.canvas-overlay-open #lore-scroll,
+    body.canvas-overlay-open #controls-bar {
+      display: none !important;
+      pointer-events: none !important;
+    }
     body.touch-device #hero-gourd {
       pointer-events: auto; cursor: pointer; touch-action: none;
       display: inline-flex; align-items: center; gap: 3px;
@@ -510,12 +518,12 @@
     }
     #touch-context-btn.urgent .touch-ctx-dot { background: #ffe8b0; }
 
-    /* 右下角 ARPG 黄金扇形 4 键武学印钮（+ 逐影解锁后浮现第 5 印） */
+    /* 右下角 ARPG 黄金扇形 4 键武学印钮（大拇指盲拍人体工学尺寸 + 逐影解锁后浮现第 5 印） */
     #touch-action-pad {
       position: fixed;
       right: max(14px, env(safe-area-inset-right));
-      bottom: max(12px, env(safe-area-inset-bottom));
-      width: 212px; height: 152px;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      width: 248px; height: 176px;
       pointer-events: none; touch-action: none;
     }
     .touch-btn {
@@ -524,9 +532,9 @@
       border-radius: 50%; cursor: pointer;
       font-family: inherit; font-weight: 700; line-height: 1;
       background: radial-gradient(circle at 35% 30%, rgba(36, 26, 20, 0.78), rgba(18, 13, 10, 0.82));
-      border: 1.5px solid rgba(216, 162, 74, 0.50);
+      border: 1.8px solid rgba(216, 162, 74, 0.54);
       color: #f6e2b6;
-      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 238, 198, 0.16);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 238, 198, 0.18);
       transition: transform 0.08s, background 0.12s, border-color 0.12s, box-shadow 0.12s;
     }
     .touch-btn.pressed {
@@ -541,8 +549,8 @@
     .touch-btn-glyph { position: relative; z-index: 2; }
     .touch-btn-sub {
       position: relative; z-index: 2;
-      font-size: 9px; font-weight: 600; letter-spacing: 0.04em;
-      color: rgba(235, 212, 166, 0.84); margin-top: 2px;
+      font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em;
+      color: rgba(235, 212, 166, 0.86); margin-top: 3px;
     }
     .charge-ring-svg {
       position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px);
@@ -557,14 +565,14 @@
     }
 
     .touch-btn.primary {
-      right: 6px; bottom: 8px; width: 68px; height: 68px; font-size: 23px;
-      border-width: 2px; border-color: rgba(232, 92, 68, 0.86);
+      right: 6px; bottom: 6px; width: 82px; height: 82px; font-size: 28px;
+      border-width: 2.2px; border-color: rgba(232, 92, 68, 0.88);
       background: radial-gradient(circle at 35% 30%, rgba(146, 38, 28, 0.84), rgba(74, 20, 16, 0.88));
     }
-    #touch-btn-parry   { right: 86px;  bottom: 10px; width: 54px; height: 54px; font-size: 17px; }
-    #touch-btn-dash    { right: 148px; bottom: 26px; width: 50px; height: 50px; font-size: 15px; }
-    #touch-btn-special { right: 74px;  bottom: 74px; width: 50px; height: 50px; font-size: 15px; }
-    #touch-btn-blink   { right: 134px; bottom: 84px; width: 44px; height: 44px; font-size: 14px; display: none; border-color: rgba(138, 224, 204, 0.70); color: #d6faf0; }
+    #touch-btn-parry   { right: 102px; bottom: 10px; width: 64px; height: 64px; font-size: 20px; }
+    #touch-btn-dash    { right: 178px; bottom: 26px; width: 60px; height: 60px; font-size: 18px; }
+    #touch-btn-special { right: 82px;  bottom: 86px; width: 60px; height: 60px; font-size: 18px; }
+    #touch-btn-blink   { right: 156px; bottom: 98px; width: 52px; height: 52px; font-size: 16px; display: none; border-color: rgba(138, 224, 204, 0.72); color: #d6faf0; }
 
     /* 顶部极简双印钮（舆图/长按引风 + 暂歇菜单；安全避让微信/小游戏右上胶囊） */
     #touch-top-bar {
@@ -725,7 +733,7 @@
       <div class="title-head">
         <div class="title-seal">赤沙</div>
         <h1 class="title-main">赤沙悬墨</h1>
-        <span class="title-ver">v1.1.0</span>
+        <span class="title-ver">v1.2.0</span>
       </div>
       <div class="title-sub">孤刀入关 · 无名残卷</div>
       <div class="title-rule"></div>

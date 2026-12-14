@@ -33,9 +33,11 @@ export function createDuelAudio() {
   let volAmb = 0.85;
   let volDrum = 0.85;
 
-  // 连续弹反音高递进状态
+  // 连续弹反 / 拼刀连段声学演进状态（彻底消灭机械「当当当」复读！）
   let parryStreak = 0;
   let lastParryTime = -10;
+  let clashStreak = 0;
+  let lastClashTime = -10;
 
   // 常驻环境声场节点（直连 master 绕开卷积混响 + 宽频低 Q 柔通，彻底杜绝空管/相位/电流杂音！）
   let ambStarted = false;
@@ -699,18 +701,23 @@ export function createDuelAudio() {
       });
     };
 
-    const renderHeavyArmorHit = (heavy) => (buf, sr, rng) => {
+    const renderHeavyArmorHit = (heavy) => (buf, sr, rng, variantIdx = 0) => {
+      const vMode = variantIdx % 5;
+      const fScale = [1.0, 0.86, 0.78, 1.12, 0.92][vMode];
+      const scrapeBoost = vMode === 1 ? 1.38 : (vMode === 2 ? 0.72 : 1.0);
+      const punchBoost = vMode === 2 ? 1.42 : (vMode === 4 ? 1.24 : 1.0);
       addBodyPunch(buf, sr, {
-        f0: (heavy ? 136 : 158) * (0.94 + rng() * 0.12),
-        f1: heavy ? 28 : 38, dur: heavy ? 0.20 : 0.13, amp: heavy ? 0.92 : 0.72,
+        f0: (heavy ? 132 : 154) * (0.94 + rng() * 0.12) * (vMode === 2 ? 0.85 : 1.0),
+        f1: heavy ? 26 : 36, dur: heavy ? 0.22 : 0.14, amp: (heavy ? 0.96 : 0.76) * punchBoost,
       });
       addSteelContactScrape(buf, sr, rng, {
-        scrapeDur: heavy ? 0.044 : 0.030, fc1: 2900, fc2: 5600, amp: heavy ? 1.05 : 0.85,
+        scrapeDur: (heavy ? 0.044 : 0.030) * (vMode === 1 ? 1.45 : 1.0),
+        fc1: 2700 * fScale, fc2: 5200 * fScale, amp: (heavy ? 1.02 : 0.82) * scrapeBoost,
       });
       addBladeEdgeRing(buf, sr, rng, {
-        freqs: [2180, 3520, 5340],
-        amps: [heavy ? 0.28 : 0.22, heavy ? 0.22 : 0.16, heavy ? 0.14 : 0.10],
-        decays: [heavy ? 0.056 : 0.036, heavy ? 0.038 : 0.026, 0.022],
+        freqs: [2040 * fScale, 3320 * fScale, 5040 * fScale],
+        amps: [heavy ? 0.26 : 0.20, heavy ? 0.20 : 0.14, heavy ? 0.12 : 0.09],
+        decays: [heavy ? 0.052 : 0.034, heavy ? 0.036 : 0.024, 0.020],
       });
     };
 
@@ -727,57 +734,101 @@ export function createDuelAudio() {
       });
     };
 
-    const renderGuardBlock = (mat) => (buf, sr, rng) => {
+    // 5 组真正差异化物理格挡变体：0脆磕 / 1刮刃摩擦 / 2刀背沉震 / 3双触斜卸 / 4重锋长吟
+    const renderGuardBlock = (mat) => (buf, sr, rng, variantIdx = 0) => {
       if (mat === 'stone') { renderStoneHit()(buf, sr, rng); return; }
       const isH = mat === 'heavy';
+      const vMode = variantIdx % 5;
+      const fSc = [1.04, 0.85, 0.74, 1.14, 0.91][vMode];
+      const dSc = [0.68, 1.18, 0.82, 0.88, 1.38][vMode];
+      const scrapeDur = (isH ? 0.036 : 0.028) * (vMode === 1 ? 1.72 : vMode === 0 ? 0.65 : 1.08);
       addSteelContactScrape(buf, sr, rng, {
-        scrapeDur: isH ? 0.038 : 0.028,
-        fc1: isH ? 3150 : 4150, fc2: isH ? 5800 : 7100,
-        amp: isH ? 1.18 : 1.12, chatterHz: isH ? 150 : 210,
+        scrapeDur,
+        fc1: (isH ? 2850 : 3850) * fSc,
+        fc2: (isH ? 5300 : 6600) * fSc,
+        amp: (isH ? 1.14 : 1.08) * (vMode === 1 ? 1.35 : vMode === 2 ? 0.74 : 1.0),
+        chatterHz: (isH ? 142 : 196) * (vMode === 1 ? 1.32 : 1.0),
       });
+      if (vMode === 3) {
+        addSteelContactScrape(buf, sr, rng, {
+          scrapeDur: 0.022, fc1: 4800 * fSc, fc2: 7600 * fSc, amp: 0.64, delay: 0.017, chatterHz: 255,
+        });
+      }
       addBladeEdgeRing(buf, sr, rng, {
-        freqs: isH ? [2080, 3340, 5120] : [2720, 4260, 6480],
-        amps: isH ? [0.28, 0.22, 0.14] : [0.26, 0.21, 0.13],
-        decays: isH ? [0.052, 0.038, 0.024] : [0.036, 0.026, 0.018],
+        freqs: isH
+          ? [1780 * fSc, 2940 * fSc, 4580 * fSc]
+          : [2480 * fSc, 3920 * fSc, 5980 * fSc],
+        amps: vMode === 2
+          ? [0.16, 0.12, 0.08]
+          : vMode === 4
+            ? [0.34, 0.25, 0.16]
+            : [0.24, 0.19, 0.12],
+        decays: [
+          (isH ? 0.050 : 0.036) * dSc,
+          (isH ? 0.036 : 0.025) * dSc,
+          (isH ? 0.022 : 0.017) * dSc,
+        ],
       });
       addBodyPunch(buf, sr, {
-        f0: isH ? 185 : 215, f1: isH ? 84 : 98,
-        dur: isH ? 0.058 : 0.042, amp: isH ? 0.34 : 0.22,
+        f0: (isH ? 168 : 205) * (vMode === 2 ? 0.82 : 1.0),
+        f1: isH ? 62 : 84,
+        dur: (isH ? 0.072 : 0.048) * (vMode === 2 ? 1.45 : vMode === 4 ? 1.30 : 1.0),
+        amp: (isH ? 0.44 : 0.26) * (vMode === 2 ? 1.65 : vMode === 4 ? 1.35 : 1.0),
       });
     };
 
-    const renderParryPerfect = () => (buf, sr, rng) => {
+    // 5 组真正差异化完美弹反变体：避开千篇一律单频「当当当」，兼顾清脆卸锋、刮刃火花与沉钢震鸣！
+    const renderParryPerfect = () => (buf, sr, rng, variantIdx = 0) => {
+      const vMode = variantIdx % 5;
+      const fSc = [1.02, 0.88, 0.79, 1.11, 0.94][vMode];
+      const dSc = [0.76, 1.05, 1.24, 0.86, 1.36][vMode];
       addSteelContactScrape(buf, sr, rng, {
-        scrapeDur: 0.042, fc1: 4900, fc2: 8100, amp: 1.32, delay: 0.0, chatterHz: 240,
+        scrapeDur: vMode === 1 ? 0.064 : 0.040,
+        fc1: 4550 * fSc, fc2: 7650 * fSc,
+        amp: vMode === 1 ? 1.48 : 1.26, delay: 0.0, chatterHz: vMode === 1 ? 290 : 225,
       });
       addSteelContactScrape(buf, sr, rng, {
-        scrapeDur: 0.022, fc1: 6400, fc2: 9400, amp: 0.68, delay: 0.011, chatterHz: 290,
+        scrapeDur: vMode === 3 ? 0.032 : 0.020,
+        fc1: 6100 * fSc, fc2: 8900 * fSc,
+        amp: vMode === 3 ? 0.88 : 0.58, delay: vMode === 3 ? 0.018 : 0.011, chatterHz: 280,
       });
       addBladeEdgeRing(buf, sr, rng, {
-        freqs: [2880, 4440, 6360, 8540],
-        amps: [0.42, 0.34, 0.24, 0.14],
-        decays: [0.098, 0.074, 0.052, 0.036],
+        freqs: [2620 * fSc, 4080 * fSc, 5940 * fSc, 8120 * fSc],
+        amps: vMode === 2
+          ? [0.34, 0.26, 0.18, 0.10]
+          : vMode === 4
+            ? [0.46, 0.36, 0.26, 0.16]
+            : [0.38, 0.30, 0.22, 0.13],
+        decays: [0.092 * dSc, 0.068 * dSc, 0.048 * dSc, 0.032 * dSc],
         delay: 0.001,
       });
-      addBodyPunch(buf, sr, { f0: 235, f1: 108, dur: 0.044, amp: 0.20 });
+      addBodyPunch(buf, sr, {
+        f0: vMode === 2 ? 175 : 225,
+        f1: vMode === 2 ? 58 : 96,
+        dur: vMode === 2 ? 0.088 : 0.052,
+        amp: vMode === 2 ? 0.54 : (vMode === 4 ? 0.42 : 0.24),
+      });
     };
 
-    const renderSlashAir = (heavy) => (buf, sr, rng) => {
+    const renderSlashAir = (heavy) => (buf, sr, rng, variantIdx = 0) => {
+      const vMode = variantIdx % 5;
+      const fSc = [1.0, 0.86, 1.15, 0.92, 1.07][vMode];
       const len = buf.length;
       const body = new Float32Array(len);
       const edge = new Float32Array(len);
       const tipWhistle = new Float32Array(len);
+      const skew = [0.68, 0.54, 0.82, 0.62, 0.74][vMode];
       for (let i = 0; i < len; i++) {
         const u = i / len;
-        const env = Math.sin(Math.pow(u, 0.70) * Math.PI);
+        const env = Math.sin(Math.pow(u, skew) * Math.PI);
         const w = rng() * 2 - 1;
-        body[i] = w * env * (heavy ? 0.66 : 0.46);
-        edge[i] = w * env * Math.pow(1 - u, 0.8) * (heavy ? 0.34 : 0.26);
-        tipWhistle[i] = w * Math.pow(Math.sin(u * Math.PI), 2.1) * 0.22;
+        body[i] = w * env * (heavy ? 0.68 : 0.46);
+        edge[i] = w * env * Math.pow(1 - u, 0.78) * (heavy ? 0.36 : 0.28);
+        tipWhistle[i] = w * Math.pow(Math.sin(u * Math.PI), 2.1) * (vMode === 2 ? 0.30 : 0.20);
       }
-      applyBiquadInPlace(body, sr, 'bandpass', (heavy ? 860 : 1580) * (0.92 + rng() * 0.16), 1.35);
-      applyBiquadInPlace(edge, sr, 'bandpass', (heavy ? 2350 : 3750) * (0.92 + rng() * 0.16), 2.2);
-      applyBiquadInPlace(tipWhistle, sr, 'bandpass', heavy ? 1320 : 2480, 4.2);
+      applyBiquadInPlace(body, sr, 'bandpass', (heavy ? 820 : 1520) * fSc * (0.94 + rng() * 0.12), 1.32);
+      applyBiquadInPlace(edge, sr, 'bandpass', (heavy ? 2250 : 3650) * fSc * (0.94 + rng() * 0.12), 2.1);
+      applyBiquadInPlace(tipWhistle, sr, 'bandpass', (heavy ? 1260 : 2420) * fSc, 4.0);
       for (let i = 0; i < len; i++) buf[i] = body[i] + edge[i] + tipWhistle[i];
     };
 
@@ -1191,15 +1242,15 @@ export function createDuelAudio() {
       hit_cloth_heavy:    { count: 4, dur: 0.28, baseSeed: 202,  peak: 0.96, render: renderFleshHit(true) },
       hit_garrison_light: { count: 4, dur: 0.16, baseSeed: 303,  peak: 0.90, render: renderGarrisonHit(false) },
       hit_garrison_heavy: { count: 4, dur: 0.25, baseSeed: 404,  peak: 0.96, render: renderGarrisonHit(true) },
-      hit_heavy_light:    { count: 4, dur: 0.17, baseSeed: 505,  peak: 0.92, render: renderHeavyArmorHit(false) },
-      hit_heavy_heavy:    { count: 4, dur: 0.24, baseSeed: 606,  peak: 0.96, render: renderHeavyArmorHit(true) },
+      hit_heavy_light:    { count: 5, dur: 0.17, baseSeed: 505,  peak: 0.92, render: renderHeavyArmorHit(false) },
+      hit_heavy_heavy:    { count: 5, dur: 0.24, baseSeed: 606,  peak: 0.96, render: renderHeavyArmorHit(true) },
       hit_stone:          { count: 4, dur: 0.26, baseSeed: 707,  peak: 0.94, render: renderStoneHit() },
-      guard_steel:        { count: 4, dur: 0.16, baseSeed: 808,  peak: 0.88, render: renderGuardBlock('garrison') },
-      guard_heavy:        { count: 4, dur: 0.19, baseSeed: 909,  peak: 0.92, render: renderGuardBlock('heavy') },
+      guard_steel:        { count: 5, dur: 0.17, baseSeed: 808,  peak: 0.88, render: renderGuardBlock('garrison') },
+      guard_heavy:        { count: 5, dur: 0.21, baseSeed: 909,  peak: 0.92, render: renderGuardBlock('heavy') },
       guard_stone:        { count: 4, dur: 0.26, baseSeed: 1010, peak: 0.90, render: renderGuardBlock('stone') },
-      parry_perfect:      { count: 4, dur: 0.34, baseSeed: 1111, peak: 0.96, render: renderParryPerfect() },
-      slash_light:        { count: 4, dur: 0.11, baseSeed: 1212, peak: 0.48, render: renderSlashAir(false) },
-      slash_heavy:        { count: 4, dur: 0.20, baseSeed: 1313, peak: 0.58, render: renderSlashAir(true) },
+      parry_perfect:      { count: 5, dur: 0.35, baseSeed: 1111, peak: 0.96, render: renderParryPerfect() },
+      slash_light:        { count: 5, dur: 0.11, baseSeed: 1212, peak: 0.48, render: renderSlashAir(false) },
+      slash_heavy:        { count: 5, dur: 0.21, baseSeed: 1313, peak: 0.58, render: renderSlashAir(true) },
       iaido_draw:         { count: 3, dur: 0.24, baseSeed: 1366, peak: 0.88, render: renderIaidoDraw() },
       execution:          { count: 3, dur: 0.44, baseSeed: 1414, peak: 0.98, render: renderExecution() },
       posture_break:      { count: 3, dur: 0.36, baseSeed: 1515, peak: 0.96, render: renderPostureBreak() },
@@ -2700,7 +2751,45 @@ export function createDuelAudio() {
       parryStreak = 0;
     }
     lastParryTime = t;
-    return Math.pow(1.059463, parryStreak);
+    // 非等距五声式微扬阶梯，避免机械半音电梯音感
+    const steps = [1.0, 0.94, 1.08, 1.03, 1.15, 1.10, 1.20];
+    return steps[parryStreak] || 1.0;
+  }
+
+  /** 拼刀连段声学节律引擎（1.05s 内区分：0 试锋脆磕 -> 1 咬刃刮擦 -> 2+ 震锋沉响，彻底消灭“当当当”！） */
+  function nextClashStep() {
+    const t = ctx ? ctx.currentTime : 0;
+    if (t - lastClashTime <= 1.05) {
+      clashStreak = Math.min(5, clashStreak + 1);
+    } else {
+      clashStreak = 0;
+    }
+    lastClashTime = t;
+    return clashStreak;
+  }
+
+  function resolveWeaponClashProfile(weaponClass, mat) {
+    if (weaponClass === 'blunt_pommel') {
+      return { pool: 'guard_heavy', rate: 0.72, lpFreq: 2100, blunt: true, drumVol: 0.46 };
+    }
+    if (weaponClass === 'modao_heavy') {
+      return { pool: 'guard_heavy', rate: 0.84, lpFreq: 4200, blunt: false, drumVol: 0.32 };
+    }
+    if (weaponClass === 'shield_iron') {
+      return { pool: 'guard_heavy', rate: 0.74, lpFreq: 2800, blunt: false, drumVol: 0.40 };
+    }
+    if (weaponClass === 'fan_jade') {
+      return { pool: 'guard_steel', rate: 1.18, lpFreq: 6800, fan: true, drumVol: 0.14 };
+    }
+    if (weaponClass === 'sword_light') {
+      return { pool: 'guard_steel', rate: 1.08, lpFreq: 6400, blunt: false, drumVol: 0.18 };
+    }
+    if (weaponClass === 'spear_pole') {
+      return { pool: 'guard_steel', rate: 0.96, lpFreq: 5200, woodSnap: true, drumVol: 0.22 };
+    }
+    if (mat === 'stone') return { pool: 'guard_stone', rate: 0.94, lpFreq: 3200, blunt: false, drumVol: 0.34 };
+    if (mat === 'heavy') return { pool: 'guard_heavy', rate: 0.88, lpFreq: 4500, blunt: false, drumVol: 0.28 };
+    return { pool: 'guard_steel', rate: 1.0, lpFreq: 5800, blunt: false, drumVol: 0.20 };
   }
 
   // ==================== 三、统一事件拟音分派（全面去电子波形，全链路多层物理拟音！） ====================
@@ -2742,13 +2831,69 @@ export function createDuelAudio() {
         : 'hit_cloth_heavy';
       playBaked(key, { vol: 1.0, rate: j, pan, duck: 0.65 });
     } else if (kind === 'guard_block') {
-      const key = mat === 'stone' ? 'guard_stone' : mat === 'heavy' ? 'guard_heavy' : 'guard_steel';
-      playBaked(key, { vol: 0.86, rate: j, pan, duck: 0.30 });
+      const wCls = (opts && opts.weaponClass) || '';
+      const step = nextClashStep();
+      const prof = resolveWeaponClashProfile(wCls, mat);
+      const stepRates = [1.04, 0.91, 0.84, 1.09, 0.95, 0.87];
+      const stepRate = (stepRates[step] || 1.0) * prof.rate * jitter(0.055);
+      if (prof.blunt) {
+        // 刀柄/盾钝撞：闷实木铁沉撞 + 低鼓，绝不发清脆「当」！
+        playBaked('hit_stone', { vol: 0.68, rate: 0.82 * j, pan, lpFreq: 1950, duck: 0.34, metaKind: kind });
+        playBaked('war_drum', { vol: prof.drumVol, rate: 0.86 * j, delay: 0.008, pan, metaKind: kind });
+        playBaked('guard_heavy', { vol: 0.34, rate: 0.72 * j, pan, lpFreq: 2100, metaKind: kind });
+      } else if (prof.fan) {
+        playBaked('wood_clack', { vol: 0.56, rate: 1.18 * j, pan, metaKind: kind });
+        playBaked('cloth_whoosh', { vol: 0.42, rate: 1.24 * j, delay: 0.008, pan, metaKind: kind });
+        playBaked('guard_steel', { vol: 0.48, rate: stepRate, pan, lpFreq: 5400, metaKind: kind });
+      } else {
+        const lpCut = step === 0 ? prof.lpFreq : step === 1 ? Math.max(2600, prof.lpFreq * 0.82) : Math.min(7200, prof.lpFreq * 1.12);
+        playBaked(prof.pool, { vol: step >= 2 ? 0.92 : 0.82, rate: stepRate, pan, lpFreq: lpCut, duck: step >= 2 ? 0.38 : 0.26, metaKind: kind });
+        if (step === 1) {
+          // 第 2 刀：叠加刃口咬合滑擦 + 急促风掠，听感为「嚓铿」而非重复「当」
+          playBaked('iaido_draw', { vol: 0.28, rate: 1.26 * j, delay: 0.006, pan, lpFreq: 4200, metaKind: kind });
+          playBaked('cloth_whoosh', { vol: 0.22, rate: 1.12 * j, delay: 0.012, pan, metaKind: kind });
+        } else if (step >= 2) {
+          // 第 3 刀+：沉臂震响 + 轻气口收束，形成完整三拍起承转合！
+          playBaked('war_drum', { vol: prof.drumVol, rate: 0.84 * j, delay: 0.006, pan, metaKind: kind });
+          if (prof.woodSnap) playBaked('wood_clack', { vol: 0.34, rate: 0.88 * j, delay: 0.010, pan, metaKind: kind });
+        }
+      }
     } else if (kind === 'parry_normal') {
-      playBaked('guard_steel', { vol: 0.90, rate: 1.12 * j, pan, duck: 0.42 });
+      const wCls = (opts && opts.weaponClass) || '';
+      const step = nextClashStep();
+      const prof = resolveWeaponClashProfile(wCls, mat);
+      const stepRates = [1.06, 0.94, 0.86, 1.12, 0.98, 0.90];
+      playBaked(prof.pool, { vol: 0.88, rate: (stepRates[step] || 1.0) * prof.rate * jitter(0.05), pan, lpFreq: prof.lpFreq, duck: 0.40, metaKind: kind });
+      if (step === 1) playBaked('iaido_draw', { vol: 0.30, rate: 1.32 * j, delay: 0.006, pan, lpFreq: 4600, metaKind: kind });
+      else if (step >= 2) playBaked('war_drum', { vol: prof.drumVol * 0.9, rate: 0.88 * j, delay: 0.008, pan, metaKind: kind });
     } else if (kind === 'parry_perfect') {
+      const wCls = (opts && opts.weaponClass) || '';
+      const step = nextClashStep();
       const pMult = nextParryPitchMult();
-      playBaked('parry_perfect', { vol: 0.98, rate: pMult * jitter(0.025), pan, duck: 0.72 });
+      const prof = resolveWeaponClashProfile(wCls, mat);
+      const baseRate = pMult * (prof.rate * 0.45 + 0.55) * jitter(0.045);
+      if (prof.blunt) {
+        // 弹开刀柄/重锤钝撞：沉闷震开 + 短钢鸣，彻底摆脱铁皮「当」感
+        playBaked('hit_stone', { vol: 0.72, rate: 0.86 * j, pan, lpFreq: 2200, duck: 0.65, metaKind: kind });
+        playBaked('parry_perfect', { vol: 0.62, rate: 0.78 * j, delay: 0.005, pan, lpFreq: 3600, metaKind: kind });
+        playBaked('war_drum', { vol: 0.44, rate: 0.82 * j, delay: 0.010, pan, metaKind: kind });
+      } else if (prof.fan) {
+        playBaked('parry_perfect', { vol: 0.78, rate: 1.14 * baseRate, pan, lpFreq: 6800, duck: 0.62, metaKind: kind });
+        playBaked('jade_bell', { vol: 0.34, rate: 1.08 * j, delay: 0.012, pan, metaKind: kind });
+        playBaked('cloth_whoosh', { vol: 0.32, rate: 1.28 * j, delay: 0.008, pan, metaKind: kind });
+      } else {
+        const lpCut = step === 0 ? Math.min(7200, prof.lpFreq * 1.18) : step === 1 ? Math.max(3200, prof.lpFreq * 0.92) : 0;
+        playBaked('parry_perfect', { vol: step >= 2 ? 0.98 : 0.90, rate: baseRate, pan, lpFreq: lpCut, duck: 0.72, metaKind: kind });
+        if (step === 1) {
+          // 连续第 2 弹：刃锋斜卸滑火星（刮刃 + 轻风）
+          playBaked('iaido_draw', { vol: 0.36, rate: 1.22 * j, delay: 0.008, pan, lpFreq: 5200, metaKind: kind });
+          playBaked('cloth_whoosh', { vol: 0.24, rate: 1.18 * j, delay: 0.012, pan, metaKind: kind });
+        } else if (step >= 2) {
+          // 连续第 3 弹+：震锋重鸣 + 沉鼓收势 + 轻喝气口
+          playBaked('war_drum', { vol: Math.min(0.46, prof.drumVol + 0.12), rate: 0.82 * j, delay: 0.006, pan, metaKind: kind });
+          playBaked('vocal_kiai_light', { vol: 0.22, rate: 1.04 * j, delay: 0.016, pan, metaKind: kind });
+        }
+      }
     } else if (kind === 'posture_break') {
       parryStreak = 0;
       playBaked('posture_break', { vol: 0.98, rate: jitter(0.03), pan, duck: 0.78 });
@@ -2771,6 +2916,66 @@ export function createDuelAudio() {
       playBaked('iaido_draw', { vol: 0.56, rate: 1.48 * j, pan, lpFreq: 5600 });
       playBaked('guard_steel', { vol: 0.34, rate: 1.38 * j, delay: 0.04, pan, lpFreq: 4800 });
       playBaked('war_drum', { vol: 0.28, rate: 0.84, delay: 0.02, pan });
+    } else if (kind === 'pei_modao_sweep') {
+      // 裴骁 · 陌刀厚风横扫：低沉宽刃破空 + 沉步踏沙 + 铁甲微震
+      emit('slash_heavy', { vol: 0.74, rate: 0.78 * j, lpFreq: 2800 });
+      emit('cloth_whoosh', { vol: 0.44, rate: 0.80 * j, delay: 0.012 });
+      emit('step_sand', { vol: 0.48, rate: 0.82 * j, delay: 0.02 });
+    } else if (kind === 'pei_pommel_thud') {
+      // 裴骁 · 刀柄撞击：厚木铁钝击 + 沉喝，彻底区别于金属劈砍
+      emit('wood_clack', { vol: 0.62, rate: 0.74 * j, lpFreq: 1800 });
+      emit('war_drum', { vol: 0.48, rate: 0.88 * j, delay: 0.01 });
+      emit('vocal_kiai_light', { vol: 0.34, rate: 0.82 * j });
+    } else if (kind === 'pei_whirl_wind') {
+      // 裴骁 · 旋风重劈：双段大风涡 + 低沉战鼓 + 沉喝
+      emit('slash_heavy', { vol: 0.78, rate: 0.74 * j });
+      emit('cloth_whoosh', { vol: 0.56, rate: 0.76 * j, delay: 0.04 });
+      emit('war_drum', { vol: 0.44, rate: 0.80 * j, delay: 0.02 });
+      emit('vocal_kiai_heavy', { vol: 0.38, rate: 0.84 * j });
+    } else if (kind === 'pei_feint_growl') {
+      // 裴骁 · 变拍慢刀/危招：沉重蓄力低喝 + 拖刀砂响
+      emit('vocal_warn_shout', { vol: 0.44, rate: 0.80 * j });
+      emit('whetstone_rub', { vol: 0.48, rate: 0.78 * j, delay: 0.02, lpFreq: 2600 });
+      emit('slash_heavy', { vol: 0.66, rate: 0.72 * j, delay: 0.04 });
+    } else if (kind === 'pei_flame_cleave') {
+      // 裴骁二境 · 燃锋烈斩：炙焰破风 + 重铁扫空 + 战鼓
+      emit('fire_whoosh', { vol: 0.62, rate: 0.92 * j });
+      emit('slash_heavy', { vol: 0.72, rate: 0.78 * j, delay: 0.015 });
+      emit('war_drum', { vol: 0.42, rate: 0.82 * j, delay: 0.02 });
+    } else if (kind === 'pei_backstep_drag') {
+      // 裴骁 · 退步拖刀：踏沙后撤 + 刀背刮石火星
+      emit('step_sand', { vol: 0.56, rate: 0.84 * j });
+      emit('whetstone_rub', { vol: 0.54, rate: 0.88 * j, delay: 0.03, lpFreq: 3200 });
+      emit('cloth_whoosh', { vol: 0.36, rate: 0.92 * j, delay: 0.01 });
+    } else if (kind === 'chiwei_twin_slice') {
+      // 赤苇 · 暗渠双刀急掠：轻快布风 + 芦苇翻响 + 脆刃双掠
+      emit('cloth_whoosh', { vol: 0.54, rate: 1.28 * j });
+      emit('slash_light', { vol: 0.56, rate: 1.22 * j, delay: 0.015 });
+      emit('reed_brush', { vol: 0.32, rate: 1.16 * j, delay: 0.02 });
+    } else if (kind === 'chiwei_crimson_slash') {
+      // 赤苇 · 血苇弧斩：高频撕风 + 锐厉短叱 + 暗渠水气
+      emit('slash_heavy', { vol: 0.64, rate: 1.24 * j });
+      emit('vocal_kiai_light', { vol: 0.34, rate: 1.14 * j });
+      emit('step_water', { vol: 0.32, rate: 1.10 * j, delay: 0.02 });
+    } else if (kind === 'shen_swift_blade') {
+      // 沈孤鸿 · 霜崖快剑：清越轻刃 + 寒风微啸
+      emit('slash_light', { vol: 0.54, rate: 1.28 * j });
+      emit('iaido_draw', { vol: 0.32, rate: 1.36 * j, delay: 0.01, lpFreq: 5200 });
+    } else if (kind === 'shen_counter_ring') {
+      // 沈孤鸿 · 听风横剑/绝壁重斩：寒冰清鸣 + 剑气破空
+      emit('ice_crack', { vol: 0.42, rate: 1.22 * j, lpFreq: 4200 });
+      emit('iaido_draw', { vol: 0.68, rate: 1.18 * j, delay: 0.015 });
+      emit('vocal_kiai_light', { vol: 0.28, rate: 0.96 * j });
+    } else if (kind === 'yantuo_heavy_chop') {
+      // 严拓 · 玄铁重斧劈砍：极沉闷风 + 攻城重鼓 + 沉吼
+      emit('slash_heavy', { vol: 0.80, rate: 0.68 * j, lpFreq: 2200 });
+      emit('war_drum', { vol: 0.56, rate: 0.74 * j, delay: 0.012 });
+      emit('vocal_kiai_heavy', { vol: 0.44, rate: 0.76 * j });
+    } else if (kind === 'yantuo_flame_cleave') {
+      // 严拓 · 焦土烈焰劈：烈火暴燃 + 沉重破空 + 铁链响
+      emit('fire_whoosh', { vol: 0.76, rate: 0.86 * j });
+      emit('slash_heavy', { vol: 0.72, rate: 0.72 * j, delay: 0.02 });
+      emit('chain_snap', { vol: 0.36, rate: 0.84 * j, delay: 0.03 });
     } else if (kind === 'brazier_snuff') {
       playBaked('cloth_whoosh', { vol: 0.56, rate: 1.24 * j, pan });
       playBaked('water_pour', { vol: 0.34, rate: 1.48 * j, delay: 0.02, pan, lpFreq: 2600 });

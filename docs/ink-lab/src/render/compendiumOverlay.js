@@ -200,10 +200,43 @@ function getOrCreateHeroPreview(ctrl) {
   return ctrl.heroPreviewRig;
 }
 
+function wrapCanvasText(ctx, text, maxW, maxLines = 2) {
+  if (!text) return [];
+  const chars = Array.from(String(text));
+  const lines = [];
+  let cur = '';
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (ch === '\n') {
+      lines.push(cur);
+      cur = '';
+      if (lines.length >= maxLines) break;
+      continue;
+    }
+    const test = cur + ch;
+    if (cur && ctx.measureText(test).width > maxW) {
+      if (lines.length + 1 >= maxLines) {
+        let trimmed = cur;
+        while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxW) {
+          trimmed = trimmed.slice(0, -1);
+        }
+        lines.push(`${trimmed}…`);
+        return lines;
+      }
+      lines.push(cur);
+      cur = ch;
+    } else {
+      cur = test;
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  return lines;
+}
+
 function stepAndDrawPreviewEntity(ctx, ctrl, entry, {
-  cx, cy, dt, silhouetteOnly, renderMode, continent, spriteBank, hero = null,
+  cx, cy, dt, silhouetteOnly, renderMode, continent, spriteBank, hero = null, fitScale = 1,
 }) {
-  const zoom = ZOOM_LEVELS[ctrl.zoomIdx] || 1.5;
+  const zoom = (ZOOM_LEVELS[ctrl.zoomIdx] || 1.5) * fitScale;
   const pose = POSES[ctrl.poseIdx]?.id || 'idle';
   const simDt = ctrl.paused ? 0 : Math.min(0.033, Math.max(0.004, dt || 0.016));
   if (!ctrl.paused) ctrl.simTime += simDt;
@@ -475,14 +508,21 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
   if (!ctrl || !ctrl.open) return;
   ctrl.hitboxes = [];
 
+  const compact = viewH <= 520 || viewW <= 920;
+  const isTouch = typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('touch-device'));
+  const capsuleSafeRight = isTouch ? 104 : 18;
+
   ctx.save();
   ctx.fillStyle = 'rgba(16, 12, 9, 0.78)';
   ctx.fillRect(0, 0, viewW, viewH);
 
-  const scrollW = Math.min(980, viewW - 32);
-  const scrollH = Math.min(640, viewH - 28);
+  const marginX = compact ? 10 : 16;
+  const marginY = compact ? 8 : 14;
+  const scrollW = Math.min(980, viewW - marginX * 2);
+  const scrollH = Math.min(640, viewH - marginY * 2);
   const sx = Math.round((viewW - scrollW) * 0.5);
   const sy = Math.round((viewH - scrollH) * 0.5);
+  const padX = compact ? 14 : 24;
 
   const parchment = ctx.createLinearGradient(sx, sy, sx + scrollW, sy + scrollH);
   parchment.addColorStop(0, '#f1e6cc');
@@ -490,7 +530,7 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
   parchment.addColorStop(1, '#d8c49c');
   ctx.fillStyle = parchment;
   ctx.strokeStyle = '#36281b';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = compact ? 1.8 : 2.4;
   ctx.beginPath();
   ctx.roundRect(sx, sy, scrollW, scrollH, 8);
   ctx.fill();
@@ -498,83 +538,128 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
 
   ctx.strokeStyle = 'rgba(54, 40, 27, 0.36)';
   ctx.lineWidth = 1.0;
-  ctx.strokeRect(sx + 10, sy + 10, scrollW - 20, scrollH - 20);
+  ctx.strokeRect(sx + 8, sy + 8, scrollW - 16, scrollH - 16);
+
+  // ==================== 顶栏：左侧原生「返回」+ 标题，右侧动态排版分类与全览（严格避让胶囊） ====================
+  const headerH = compact ? 44 : 58;
+  const tabH = compact ? 26 : 28;
+  const tabY = sy + (compact ? 11 : 19);
+
+  // 左侧「← 返回」印钮
+  const backW = compact ? 54 : 62;
+  const backX = sx + padX;
+  ctx.fillStyle = 'rgba(156, 43, 34, 0.14)';
+  ctx.strokeStyle = 'rgba(142, 40, 30, 0.65)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath(); ctx.roundRect(backX, tabY, backW, tabH, 5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7a1e16';
+  ctx.font = compact ? 'bold 11.5px "Songti SC", serif' : 'bold 12px "Songti SC", serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('← 返回', backX + backW * 0.5, tabY + (compact ? 17 : 19));
+  ctrl.hitboxes.push({ x: backX, y: tabY, w: backW, h: tabH, kind: 'close' });
 
   const totalDisc = discoveredSet ? discoveredSet.size : 1;
   const totalAll = COMPENDIUM_ENTRIES.length;
+  const titleX = backX + backW + (compact ? 10 : 14);
   ctx.fillStyle = '#241a12';
-  ctx.font = 'bold 21px "Songti SC", "STSong", serif';
+  ctx.font = compact ? 'bold 16px "Songti SC", "STSong", serif' : 'bold 21px "Songti SC", "STSong", serif';
   ctx.textAlign = 'left';
-  ctx.fillText('万 物 墨 录', sx + 28, sy + 42);
+  const titleTxt = compact ? '万物墨录' : '万 物 墨 录';
+  ctx.fillText(titleTxt, titleX, tabY + (compact ? 18 : 22));
+  let leftEndX = titleX + ctx.measureText(titleTxt).width + 8;
 
-  ctx.fillStyle = '#b42c22';
-  ctx.beginPath(); ctx.roundRect(sx + 144, sy + 23, 22, 22, 3); ctx.fill();
-  ctx.fillStyle = '#f5ebd6';
-  ctx.font = 'bold 13px "Songti SC", serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('录', sx + 155, sy + 39);
+  if (!compact) {
+    ctx.fillStyle = '#b42c22';
+    ctx.beginPath(); ctx.roundRect(leftEndX, tabY + 3, 21, 21, 3); ctx.fill();
+    ctx.fillStyle = '#f5ebd6';
+    ctx.font = 'bold 12.5px "Songti SC", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('录', leftEndX + 10.5, tabY + 18);
+    leftEndX += 30;
+  }
 
   ctx.fillStyle = '#5c4936';
-  ctx.font = '12px "Songti SC", serif';
+  ctx.font = compact ? '11px "Songti SC", serif' : '12px "Songti SC", serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`已收录 ${totalDisc} / ${totalAll}`, sx + 178, sy + 39);
+  const cntTxt = compact ? `${totalDisc}/${totalAll}` : `已收录 ${totalDisc}/${totalAll}`;
+  ctx.fillText(cntTxt, leftEndX, tabY + (compact ? 17 : 19));
+  leftEndX += ctx.measureText(cntTxt).width + 10;
 
-  let tabX = sx + 286;
-  const tabY = sy + 19;
+  // 右侧按钮组（3 分类 + 全览开关，PC 端末尾补 ✕）：严格限定在 [leftEndX, rightLimit] 内，数学上零重叠！
+  const closeDeskW = isTouch ? 0 : 34;
+  const rightLimit = sx + scrollW - Math.max(padX, capsuleSafeRight) - closeDeskW;
+  const availRightW = Math.max(220, rightLimit - leftEndX);
+  const gapTab = compact ? 5 : 8;
+  const modeW = clamp(Math.floor(availRightW * (compact ? 0.22 : 0.24)), 62, 118);
+  const catsAvailW = availRightW - modeW - gapTab * COMPENDIUM_CATEGORIES.length;
+  const catW = clamp(Math.floor(catsAvailW / COMPENDIUM_CATEGORIES.length), 58, 106);
+  const totalRightW = catW * COMPENDIUM_CATEGORIES.length + modeW + gapTab * COMPENDIUM_CATEGORIES.length;
+  let tabX = Math.max(leftEndX, rightLimit - totalRightW);
+
   for (let i = 0; i < COMPENDIUM_CATEGORIES.length; i++) {
     const cat = COMPENDIUM_CATEGORIES[i];
     const catList = getEntriesByCategory(cat.id);
     const catFound = catList.filter((e) => e.alwaysUnlocked || (discoveredSet && discoveredSet.has(e.id))).length;
     const isAct = ctrl.category === cat.id;
-    const tw = 104;
     ctx.fillStyle = isAct ? 'rgba(156, 43, 34, 0.16)' : 'rgba(54, 40, 27, 0.06)';
     ctx.strokeStyle = isAct ? '#8e281e' : 'rgba(54, 40, 27, 0.34)';
-    ctx.lineWidth = isAct ? 1.6 : 1.0;
-    ctx.beginPath(); ctx.roundRect(tabX, tabY, tw, 28, 5); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = isAct ? 1.5 : 1.0;
+    ctx.beginPath(); ctx.roundRect(tabX, tabY, catW, tabH, 5); ctx.fill(); ctx.stroke();
     ctx.fillStyle = isAct ? '#7a1e16' : '#3a2c1e';
-    ctx.font = isAct ? 'bold 13px "Songti SC", serif' : '12px "Songti SC", serif';
+    ctx.font = compact
+      ? (isAct ? 'bold 11px "Songti SC", serif' : '11px "Songti SC", serif')
+      : (isAct ? 'bold 13px "Songti SC", serif' : '12px "Songti SC", serif');
     ctx.textAlign = 'center';
-    ctx.fillText(`${cat.label} ${catFound}/${catList.length}`, tabX + tw * 0.5, tabY + 19);
-    ctrl.hitboxes.push({ x: tabX, y: tabY, w: tw, h: 28, kind: 'category', value: cat.id });
-    tabX += tw + 10;
+    ctx.fillText(`${cat.label} ${catFound}/${catList.length}`, tabX + catW * 0.5, tabY + (compact ? 17 : 19));
+    ctrl.hitboxes.push({ x: tabX, y: tabY, w: catW, h: tabH, kind: 'category', value: cat.id });
+    tabX += catW + gapTab;
   }
 
-  const modeW = 128;
-  const modeX = sx + scrollW - 186;
+  const modeX = tabX;
   ctx.fillStyle = ctrl.previewAll ? 'rgba(38, 108, 94, 0.18)' : 'rgba(54, 40, 27, 0.08)';
   ctx.strokeStyle = ctrl.previewAll ? '#226658' : 'rgba(54, 40, 27, 0.42)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.roundRect(modeX, tabY, modeW, 28, 5); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.roundRect(modeX, tabY, modeW, tabH, 5); ctx.fill(); ctx.stroke();
   ctx.fillStyle = ctrl.previewAll ? '#195045' : '#3a2c1e';
-  ctx.font = 'bold 12px "Songti SC", serif';
+  ctx.font = compact ? 'bold 11px "Songti SC", serif' : 'bold 12px "Songti SC", serif';
   ctx.textAlign = 'center';
-  ctx.fillText(ctrl.previewAll ? '全览模式 · G' : '遭遇收录 · G', modeX + modeW * 0.5, tabY + 19);
-  ctrl.hitboxes.push({ x: modeX, y: tabY, w: modeW, h: 28, kind: 'toggle_preview_all' });
+  const modeTxt = isTouch || compact
+    ? (ctrl.previewAll ? '全览中' : '遭遇录')
+    : (ctrl.previewAll ? '全览模式 · G' : '遭遇收录 · G');
+  ctx.fillText(modeTxt, modeX + modeW * 0.5, tabY + (compact ? 17 : 19));
+  ctrl.hitboxes.push({ x: modeX, y: tabY, w: modeW, h: tabH, kind: 'toggle_preview_all' });
 
-  const closeX = sx + scrollW - 46;
-  ctx.fillStyle = 'rgba(156, 43, 34, 0.12)';
-  ctx.strokeStyle = 'rgba(140, 40, 30, 0.55)';
-  ctx.beginPath(); ctx.roundRect(closeX, tabY, 28, 28, 5); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#7a1e16';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('✕', closeX + 14, tabY + 19);
-  ctrl.hitboxes.push({ x: closeX, y: tabY, w: 28, h: 28, kind: 'close' });
+  if (!isTouch) {
+    const closeX = sx + scrollW - padX - 28;
+    ctx.fillStyle = 'rgba(156, 43, 34, 0.12)';
+    ctx.strokeStyle = 'rgba(140, 40, 30, 0.55)';
+    ctx.beginPath(); ctx.roundRect(closeX, tabY, 28, tabH, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#7a1e16';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('✕', closeX + 14, tabY + (compact ? 18 : 19));
+    ctrl.hitboxes.push({ x: closeX, y: tabY, w: 28, h: tabH, kind: 'close' });
+  }
 
   ctx.strokeStyle = 'rgba(54, 40, 27, 0.24)';
   ctx.lineWidth = 1.0;
-  ctx.beginPath(); ctx.moveTo(sx + 22, sy + 58); ctx.lineTo(sx + scrollW - 22, sy + 58); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sx + padX, sy + headerH); ctx.lineTo(sx + scrollW - padX, sy + headerH); ctx.stroke();
 
-  const listX = sx + 24;
-  const listY = sy + 70;
-  const listW = 248;
-  const listH = scrollH - 104;
+  // ==================== 左栏目录（自适应宽度 + 触控拖拽滑动 + 滚动条） ====================
+  const footerReserve = compact ? 14 : 34;
+  const listX = sx + padX;
+  const listY = sy + headerH + (compact ? 8 : 12);
+  const listW = compact ? Math.round(clamp(scrollW * 0.30, 178, 224)) : 248;
+  const listH = scrollH - (listY - sy) - footerReserve;
   const entries = getEntriesByCategory(ctrl.category);
   const activeEntry = getActiveCompendiumEntry(ctrl);
-  const rowH = 34;
-  const maxVisible = Math.max(1, Math.floor(listH / rowH));
-  if (ctrl.selectedIdx < ctrl.scrollOffset) ctrl.scrollOffset = ctrl.selectedIdx;
-  if (ctrl.selectedIdx >= ctrl.scrollOffset + maxVisible) ctrl.scrollOffset = ctrl.selectedIdx - maxVisible + 1;
+  const rowH = compact ? 28 : 34;
+  const maxVisible = Math.max(1, Math.floor((listH - 10) / rowH));
+  if (!ctrl._drag) {
+    if (ctrl.selectedIdx < ctrl.scrollOffset) ctrl.scrollOffset = ctrl.selectedIdx;
+    if (ctrl.selectedIdx >= ctrl.scrollOffset + maxVisible) ctrl.scrollOffset = ctrl.selectedIdx - maxVisible + 1;
+  }
   ctrl.scrollOffset = clamp(ctrl.scrollOffset, 0, Math.max(0, entries.length - maxVisible));
+  ctrl.listRect = { x: listX, y: listY, w: listW, h: listH, rowH };
 
   ctx.fillStyle = 'rgba(38, 28, 18, 0.05)';
   ctx.strokeStyle = 'rgba(54, 40, 27, 0.20)';
@@ -586,46 +671,66 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
     const item = entries[idx];
     const isSel = idx === ctrl.selectedIdx;
     const isDisc = Boolean(item.alwaysUnlocked || (discoveredSet && discoveredSet.has(item.id)));
-    const ry = listY + 6 + i * rowH;
+    const ry = listY + 5 + i * rowH;
 
     if (isSel) {
       ctx.fillStyle = 'rgba(156, 43, 34, 0.16)';
       ctx.strokeStyle = '#8e281e';
-      ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.roundRect(listX + 6, ry, listW - 12, rowH - 4, 4); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.roundRect(listX + 5, ry, listW - 14, rowH - 3, 4); ctx.fill(); ctx.stroke();
     }
     ctx.fillStyle = isDisc ? '#b42c22' : 'rgba(84, 68, 52, 0.32)';
-    ctx.beginPath(); ctx.arc(listX + 19, ry + (rowH - 4) * 0.5, isDisc ? 3.5 : 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(listX + 16, ry + (rowH - 3) * 0.5, isDisc ? 3.2 : 2.4, 0, Math.PI * 2); ctx.fill();
 
     ctx.textAlign = 'left';
-    ctx.font = isSel ? 'bold 13px "Songti SC", serif' : '13px "Songti SC", serif';
+    ctx.font = compact
+      ? (isSel ? 'bold 11.5px "Songti SC", serif' : '11.5px "Songti SC", serif')
+      : (isSel ? 'bold 13px "Songti SC", serif' : '13px "Songti SC", serif');
     ctx.fillStyle = isDisc || ctrl.previewAll ? (isSel ? '#6e1912' : '#241a12') : 'rgba(64, 52, 40, 0.56)';
     const dispName = (isDisc || ctrl.previewAll) ? item.name : '？？？';
-    ctx.fillText(dispName, listX + 30, ry + 19);
+    ctx.fillText(dispName, listX + 26, ry + (compact ? 17 : 19));
 
     if (isDisc || ctrl.previewAll) {
       ctx.textAlign = 'right';
-      ctx.font = '10px "Songti SC", serif';
+      ctx.font = compact ? '9.5px "Songti SC", serif' : '10px "Songti SC", serif';
       ctx.fillStyle = 'rgba(72, 56, 42, 0.65)';
       const shortHab = item.habitat.split('·')[0].trim();
-      ctx.fillText(shortHab, listX + listW - 14, ry + 19);
+      ctx.fillText(shortHab, listX + listW - 14, ry + (compact ? 17 : 19));
     }
-    ctrl.hitboxes.push({ x: listX + 6, y: ry, w: listW - 12, h: rowH - 4, kind: 'entry', value: idx });
+    ctrl.hitboxes.push({ x: listX + 5, y: ry, w: listW - 14, h: rowH - 3, kind: 'entry', value: idx });
   }
 
-  const stageX = listX + listW + 18;
+  // 右侧微缩滚动轨提示
+  if (entries.length > maxVisible) {
+    const trackH = listH - 12;
+    const thumbH = Math.max(22, (maxVisible / entries.length) * trackH);
+    const ratio = ctrl.scrollOffset / Math.max(1, entries.length - maxVisible);
+    const thumbY = listY + 6 + ratio * (trackH - thumbH);
+    ctx.fillStyle = 'rgba(54, 40, 27, 0.14)';
+    ctx.fillRect(listX + listW - 6, listY + 6, 3, trackH);
+    ctx.fillStyle = 'rgba(142, 40, 30, 0.55)';
+    ctx.beginPath(); ctx.roundRect(listX + listW - 6, thumbY, 3, thumbH, 1.5); ctx.fill();
+  }
+
+  // ==================== 右栏：实景赏鉴台（自适应缩放防裁切）+ 等宽五钮 + 自动折行物志 ====================
+  const colGap = compact ? 12 : 18;
+  const stageX = listX + listW + colGap;
   const stageY = listY;
-  const stageW = sx + scrollW - 24 - stageX;
-  const stageH = listH - 134;
+  const stageW = sx + scrollW - padX - stageX;
+  const ctrlBarH = compact ? 24 : 26;
+  const noteH = compact ? 74 : 88;
+  const gapV = compact ? 7 : 10;
+  const stageH = Math.max(106, listH - ctrlBarH - noteH - gapV * 2);
   const backdrop = BACKDROPS[ctrl.backdropIdx] || BACKDROPS[0];
   const zoom = ZOOM_LEVELS[ctrl.zoomIdx] || 1.5;
+  const fitScale = clamp((stageH - 16) / 228, 0.52, 1.0);
 
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(stageX, stageY, stageW, stageH, 6);
   ctx.clip();
 
-  drawCompendiumBackdrop(ctx, stageX, stageY, stageW, stageH, backdrop.id, zoom);
+  drawCompendiumBackdrop(ctx, stageX, stageY, stageW, stageH, backdrop.id, zoom * fitScale);
 
   if (activeEntry) {
     const isDisc = Boolean(activeEntry.alwaysUnlocked || (discoveredSet && discoveredSet.has(activeEntry.id)));
@@ -635,62 +740,78 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
     if (!showFull) ctx.globalAlpha = 0.42;
     stepAndDrawPreviewEntity(ctx, ctrl, activeEntry, {
       cx: stageX + stageW * 0.5,
-      cy: stageY + stageH * 0.56,
+      cy: stageY + stageH * 0.54,
       dt,
       silhouetteOnly: !showFull,
       renderMode,
       continent,
       spriteBank,
       hero,
+      fitScale,
     });
     ctx.restore();
 
     ctx.textAlign = 'left';
-    ctx.font = '11px "Songti SC", serif';
-    ctx.fillStyle = backdrop.id === 'night' ? 'rgba(232, 222, 202, 0.72)' : 'rgba(46, 34, 24, 0.65)';
+    ctx.font = compact ? '10.5px "Songti SC", serif' : '11px "Songti SC", serif';
+    ctx.fillStyle = backdrop.id === 'night' ? 'rgba(232, 222, 202, 0.74)' : 'rgba(46, 34, 24, 0.68)';
     const poseLabel = POSES[ctrl.poseIdx]?.label || '静立';
     ctx.fillText(
       `${zoom.toFixed(1)}× · ${backdrop.label} · ${poseLabel}${ctrl.paused ? '（定格）' : ''}`,
-      stageX + 14,
-      stageY + 22,
+      stageX + 12,
+      stageY + (compact ? 18 : 22),
     );
 
     if (!showFull) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 14px "Songti SC", serif';
+      ctx.font = compact ? 'bold 12.5px "Songti SC", serif' : 'bold 14px "Songti SC", serif';
       ctx.fillStyle = backdrop.id === 'night' ? 'rgba(232, 222, 202, 0.62)' : 'rgba(64, 48, 34, 0.62)';
-      ctx.fillText('未曾逢面 · 仅留淡影', stageX + stageW * 0.5, stageY + stageH - 18);
+      ctx.fillText('未曾逢面 · 仅留淡影', stageX + stageW * 0.5, stageY + stageH - 14);
     }
   }
   ctx.restore();
 
   ctx.strokeStyle = 'rgba(54, 40, 27, 0.44)';
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.3;
   ctx.beginPath(); ctx.roundRect(stageX, stageY, stageW, stageH, 6); ctx.stroke();
 
-  const barY = stageY + stageH + 10;
-  let bx = stageX;
-  const drawCtrlBtn = (label, w, active, kind, value = null) => {
-    ctx.fillStyle = active ? 'rgba(156, 43, 34, 0.16)' : 'rgba(54, 40, 27, 0.07)';
-    ctx.strokeStyle = active ? '#8e281e' : 'rgba(54, 40, 27, 0.32)';
-    ctx.lineWidth = active ? 1.4 : 1.0;
-    ctx.beginPath(); ctx.roundRect(bx, barY, w, 26, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = active ? '#7a1e16' : '#322518';
-    ctx.font = active ? 'bold 11.5px "Songti SC", serif' : '11.5px "Songti SC", serif';
+  // 五枚观赏操控钮：按 stageW 精确等分，100% 永不右溢！
+  const barY = stageY + stageH + gapV;
+  const btnGap = compact ? 5 : 8;
+  const ctrlItems = (isTouch || compact)
+    ? [
+        { label: `缩放 ${zoom.toFixed(1)}×`, active: false, kind: 'cycle_zoom' },
+        { label: `朝向 ${ctrl.faceSign >= 0 ? '右' : '左'}`, active: false, kind: 'flip_face' },
+        { label: `底纸 ${backdrop.label}`, active: false, kind: 'cycle_backdrop' },
+        { label: `姿态 ${POSES[ctrl.poseIdx]?.label || '静立'}`, active: false, kind: 'cycle_pose' },
+        { label: ctrl.paused ? '继续动态' : '单帧定格', active: ctrl.paused, kind: 'toggle_pause' },
+      ]
+    : [
+        { label: `缩放 ${zoom.toFixed(1)}× · Z/X`, active: false, kind: 'cycle_zoom' },
+        { label: `朝向 ${ctrl.faceSign >= 0 ? '右' : '左'} · F`, active: false, kind: 'flip_face' },
+        { label: `底纸 ${backdrop.label} · C`, active: false, kind: 'cycle_backdrop' },
+        { label: `姿态 ${POSES[ctrl.poseIdx]?.label || '静立'} · V`, active: false, kind: 'cycle_pose' },
+        { label: ctrl.paused ? '继续动态 · P' : '单帧定格 · P', active: ctrl.paused, kind: 'toggle_pause' },
+      ];
+  const btnW = Math.floor((stageW - btnGap * (ctrlItems.length - 1)) / ctrlItems.length);
+  for (let i = 0; i < ctrlItems.length; i++) {
+    const it = ctrlItems[i];
+    const bx = stageX + i * (btnW + btnGap);
+    const wThis = i === ctrlItems.length - 1 ? (stageX + stageW - bx) : btnW;
+    ctx.fillStyle = it.active ? 'rgba(156, 43, 34, 0.16)' : 'rgba(54, 40, 27, 0.07)';
+    ctx.strokeStyle = it.active ? '#8e281e' : 'rgba(54, 40, 27, 0.32)';
+    ctx.lineWidth = it.active ? 1.4 : 1.0;
+    ctx.beginPath(); ctx.roundRect(bx, barY, wThis, ctrlBarH, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = it.active ? '#7a1e16' : '#322518';
+    ctx.font = compact
+      ? (it.active ? 'bold 10.5px "Songti SC", serif' : '10.5px "Songti SC", serif')
+      : (it.active ? 'bold 11.5px "Songti SC", serif' : '11.5px "Songti SC", serif');
     ctx.textAlign = 'center';
-    ctx.fillText(label, bx + w * 0.5, barY + 17);
-    ctrl.hitboxes.push({ x: bx, y: barY, w, h: 26, kind, value });
-    bx += w + 8;
-  };
+    ctx.fillText(it.label, bx + wThis * 0.5, barY + (compact ? 16 : 17));
+    ctrl.hitboxes.push({ x: bx, y: barY, w: wThis, h: ctrlBarH, kind: it.kind });
+  }
 
-  drawCtrlBtn(`缩放 ${zoom.toFixed(1)}× · Z/X`, 108, false, 'cycle_zoom');
-  drawCtrlBtn(`朝向 ${ctrl.faceSign >= 0 ? '右' : '左'} · F`, 88, false, 'flip_face');
-  drawCtrlBtn(`底纸 ${backdrop.label} · C`, 96, false, 'cycle_backdrop');
-  drawCtrlBtn(`姿态 ${POSES[ctrl.poseIdx]?.label || '静立'} · V`, 96, false, 'cycle_pose');
-  drawCtrlBtn(ctrl.paused ? '继续动态 · P' : '单帧定格 · P', 92, ctrl.paused, 'toggle_pause');
-
-  const noteY = barY + 34;
-  const noteH = 88;
+  // 下方物志说明卡（严格像素级折行，绝不右溢！）
+  const noteY = barY + ctrlBarH + gapV;
   ctx.fillStyle = 'rgba(38, 28, 18, 0.055)';
   ctx.strokeStyle = 'rgba(54, 40, 27, 0.22)';
   ctx.lineWidth = 1.0;
@@ -699,24 +820,52 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
   if (activeEntry) {
     const isDisc = Boolean(activeEntry.alwaysUnlocked || (discoveredSet && discoveredSet.has(activeEntry.id)));
     const showFull = isDisc || ctrl.previewAll;
+    const textMaxW = Math.max(120, stageW - 26);
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#241a12';
-    ctx.font = 'bold 16px "Songti SC", serif';
-    ctx.fillText(showFull ? activeEntry.name : '未录之物', stageX + 16, noteY + 26);
 
+    ctx.fillStyle = '#241a12';
+    ctx.font = compact ? 'bold 13.5px "Songti SC", serif' : 'bold 16px "Songti SC", serif';
+    const nameStr = showFull ? activeEntry.name : '未录之物';
+    ctx.fillText(nameStr, stageX + 13, noteY + (compact ? 20 : 25));
+    const nameW = ctx.measureText(nameStr).width;
+
+    // 紧凑模式下将副标题并排置于名称右侧，省出一整行留给正文折行！
     ctx.fillStyle = '#8a2b20';
-    ctx.font = '12px "Songti SC", serif';
-    ctx.fillText(showFull ? `${activeEntry.title}  ·  出没：${activeEntry.habitat}` : '行历山河，逢面即录', stageX + 16, noteY + 46);
+    ctx.font = compact ? '10.5px "Songti SC", serif' : '12px "Songti SC", serif';
+    const subStr = showFull ? `${activeEntry.title} · 出没：${activeEntry.habitat}` : '行历山河，逢面即录';
+    if (compact) {
+      const subStartX = stageX + 13 + nameW + 14;
+      const subAvailW = Math.max(60, stageX + stageW - 12 - subStartX);
+      const subLines = wrapCanvasText(ctx, subStr, subAvailW, 1);
+      if (subLines[0]) ctx.fillText(subLines[0], subStartX, noteY + 20);
+    } else {
+      const subLines = wrapCanvasText(ctx, subStr, textMaxW, 1);
+      if (subLines[0]) ctx.fillText(subLines[0], stageX + 13, noteY + 45);
+    }
 
     ctx.fillStyle = '#463728';
-    ctx.font = '12.5px "Songti SC", serif';
-    ctx.fillText(showFull ? activeEntry.inkNote : '纸面尚留淡墨轮廓，待亲身行至其境方可补全物志。', stageX + 16, noteY + 70);
+    ctx.font = compact ? '11.5px "Songti SC", serif' : '12.5px "Songti SC", serif';
+    const noteStr = showFull ? activeEntry.inkNote : '纸面尚留淡墨轮廓，待亲身行至其境方可补全物志。';
+    const noteLines = wrapCanvasText(ctx, noteStr, textMaxW, 2);
+    const noteStartY = noteY + (compact ? 40 : 66);
+    const lineStep = compact ? 16 : 18;
+    for (let li = 0; li < noteLines.length; li++) {
+      ctx.fillText(noteLines[li], stageX + 13, noteStartY + li * lineStep);
+    }
   }
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(54, 40, 27, 0.72)';
-  ctx.font = '11.5px "Songti SC", serif';
-  ctx.fillText('W/S 选目 · Q/E 切类 · Z/X 缩放 · F 转向 · C 换底纸 · V 切姿态 · P 定格 · G 切换全览 · B/Esc 合卷', sx + scrollW * 0.5, sy + scrollH - 13);
+  if (!compact) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(54, 40, 27, 0.72)';
+    ctx.font = '11.5px "Songti SC", serif';
+    ctx.fillText(
+      isTouch
+        ? '轻触左侧目录赏鉴 · 上下滑动翻阅 · 轻触右上切换分类'
+        : 'W/S 选目 · Q/E 切类 · Z/X 缩放 · F 转向 · C 换底纸 · V 切姿态 · P 定格 · G 切换全览 · B/Esc 合卷',
+      sx + scrollW * 0.5,
+      sy + scrollH - 13,
+    );
+  }
 
   ctx.restore();
 }

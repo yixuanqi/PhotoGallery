@@ -1088,7 +1088,7 @@ export const ENEMY_MOVES = {
     activeStart: 0.24, activeEnd: 0.42,
     parryStart: 0.18, parryEnd: 0.40,
     glintAt: 0.18,
-    chainTo: 'modao_sweep', chainAt: 0.74,
+    chainTo: 'modao_sweep', chainAt: 0.74, chainChance: 0.56,
     dmg: 13, postureDmg: 34, reach: 106,
     unblockable: false, accent: 'gold', heavy: false,
     arcSpec: {
@@ -1124,6 +1124,43 @@ export const ENEMY_MOVES = {
         strideNear: -18, strideFar: 20, liftNear: 0, liftFar: 0,
         handNear: { x: 12, y: 22 }, handFar: { x: -2, y: 22 },
         bladeAngle: -0.55, twoHanded: true, gripSpread: 18,
+      },
+    ],
+  },
+
+  // 4.5 退步拖刀（打破贴脸反复拼铁死循环：后撤拉距 + 刀背刮沙，45% 概率顺势反切突刺）
+  modao_backstep_drag: {
+    id: 'modao_backstep_drag',
+    label: '陌刀 · 退步拖锋',
+    duration: 0.46,
+    lungeStart: 0.08, lungeEnd: 0.58, lungeSpeed: -460,
+    activeStart: 0.96, activeEnd: 0.98,
+    parryStart: 0.96, parryEnd: 0.98,
+    glintAt: 0.99,
+    chainTo: 'modao_rush', chainAt: 0.84, chainChance: 0.44,
+    dmg: 0, postureDmg: 0, reach: 0,
+    unblockable: false, accent: 'gold', heavy: false, isReposition: true,
+    keyframes: [
+      {
+        t: 0.00, ease: 'outQuad',
+        lean: 0.12, crouch: 12, twist: -0.25,
+        strideNear: -14, strideFar: 18, liftNear: 0, liftFar: 0,
+        handNear: { x: 10, y: 20 }, handFar: { x: -4, y: 22 },
+        bladeAngle: -0.65, twoHanded: true, gripSpread: 20,
+      },
+      {
+        t: 0.45, ease: 'smooth',
+        lean: -0.22, crouch: 18, twist: -0.58,
+        strideNear: -32, strideFar: 26, liftNear: 4, liftFar: 0,
+        handNear: { x: -10, y: 26 }, handFar: { x: -24, y: 24 },
+        bladeAngle: -2.45, twoHanded: true, gripSpread: 22,
+      },
+      {
+        t: 1.00, ease: 'smooth',
+        lean: 0.04, crouch: 10, twist: -0.18,
+        strideNear: -20, strideFar: 22, liftNear: 0, liftFar: 0,
+        handNear: { x: 6, y: 22 }, handFar: { x: -8, y: 24 },
+        bladeAngle: -1.95, twoHanded: true, gripSpread: 22,
       },
     ],
   },

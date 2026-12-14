@@ -938,7 +938,11 @@ function buildEnemyBase(archetype, x, y, { aggroX = 0, startCombat = false, name
       counterCd: 0,
       feintCd: 0,
       flankSign: Math.random() < 0.5 ? 1 : -1,
+      recentMoves: [],
+      moveCooldowns: Object.create(null),
+      guardFatigue: 0,
     },
+    _aiVarietyStats: { totalPicks: 0, immediateRepeats: 0, uniqueMoves: [] },
     combat: {
       activeMove: null,
       elapsed: 0,
@@ -1462,6 +1466,132 @@ function checkBossPhase2(enemy, onEffect) {
   }
 }
 
+function weaponClassForEnemy(enemy) {
+  if (!enemy) return '';
+  const arch = enemy.archetype;
+  if (arch === 'general' || arch === 'chile_windlord' || arch === 'thunder_lord') return 'modao_heavy';
+  if (arch === 'yantuo' || arch === 'shieldman' || arch === 'monolith' || arch === 'steppe_mauler' || arch === 'magnet_bruiser') return 'shield_iron';
+  if (arch === 'liuqinglan') return 'fan_jade';
+  if (arch === 'shen' || arch === 'chiwei' || arch === 'xiewujiu' || arch === 'vine_hunter' || arch === 'vineguard') return 'sword_light';
+  if (arch === 'spearman' || arch === 'thunder_halberdier') return 'spear_pole';
+  return '';
+}
+
+/**
+ * 全局 Boss 防复读 + 单招冷却加权选招导演（彻底消灭全图 Boss 连续抽同一招的机械感！）
+ * - 强制屏蔽上一招（候选 >= 2 时权重归零，零连续复读）
+ * - 对倒数第二招降权至 0.28×，对处于单招冷却中的强招降权至 0.08×
+ * - 自动记录招式多样性遥测供 boss_pacing / peixiao 门禁量化校验
+ */
+function pickBossMove(enemy, candidates, { onEffect = null } = {}) {
+  const ai = enemy.ai;
+  if (!ai.recentMoves) ai.recentMoves = [];
+  if (!ai.moveCooldowns) ai.moveCooldowns = Object.create(null);
+  const valid = candidates.filter((c) => c && c.id && ENEMY_MOVES[c.id] && (c.weight || 0) > 0);
+  if (!valid.length) return null;
+
+  const last1 = ai.recentMoves.length > 0 ? ai.recentMoves[ai.recentMoves.length - 1] : null;
+  const last2 = ai.recentMoves.length > 1 ? ai.recentMoves[ai.recentMoves.length - 2] : null;
+  const scored = valid.map((c) => {
+    let w = c.weight;
+    if (valid.length >= 2 && c.id === last1) w = 0;
+    else if (c.id === last2) w *= 0.28;
+    if ((ai.moveCooldowns[c.id] || 0) > 0) w *= 0.08;
+    return { ...c, effW: w };
+  });
+
+  let totalW = scored.reduce((s, c) => s + c.effW, 0);
+  if (totalW <= 0.0001) {
+    // 兜底：若全部处于冷却，仍优先避开上一招
+    for (const c of scored) c.effW = (valid.length >= 2 && c.id === last1) ? 0.01 : Math.max(0.1, c.weight);
+    totalW = scored.reduce((s, c) => s + c.effW, 0);
+  }
+  let r = Math.random() * totalW;
+  let chosen = scored[scored.length - 1];
+  for (let i = 0; i < scored.length; i++) {
+    r -= scored[i].effW;
+    if (r <= 0) { chosen = scored[i]; break; }
+  }
+
+  if (!enemy._aiVarietyStats) enemy._aiVarietyStats = { totalPicks: 0, immediateRepeats: 0, uniqueMoves: [] };
+  enemy._aiVarietyStats.totalPicks += 1;
+  if (last1 && chosen.id === last1) enemy._aiVarietyStats.immediateRepeats += 1;
+  if (!enemy._aiVarietyStats.uniqueMoves.includes(chosen.id)) enemy._aiVarietyStats.uniqueMoves.push(chosen.id);
+
+  ai.recentMoves.push(chosen.id);
+  if (ai.recentMoves.length > 3) ai.recentMoves.shift();
+  if (chosen.cd && chosen.cd > 0) {
+    ai.moveCooldowns[chosen.id] = chosen.cd;
+  }
+  startEnemyMove(enemy, chosen.id, { onEffect });
+  return chosen.id;
+}
+
+function pickBossRetaliationMove(enemy, { onEffect = null, preferRanged = false } = {}) {
+  const arch = enemy.archetype;
+  if (arch === 'general') {
+    const pool = [
+      { id: 'modao_backstep_drag', weight: 0.30, cd: 3.6 },
+      { id: 'modao_pommel_bash', weight: 0.22, cd: 3.4 },
+      { id: 'modao_delay_feint', weight: 0.22, cd: 2.8 },
+      { id: 'modao_counter', weight: 0.16, cd: 2.8 },
+      { id: enemy.phase2 ? 'modao_iaido_chain_1' : 'modao_iaido_flash', weight: preferRanged ? 0.30 : 0.14, cd: 4.6 },
+    ];
+    if (enemy.phase2) pool.push({ id: 'modao_whirl_cleave', weight: 0.18, cd: 4.8 });
+    return pickBossMove(enemy, pool, { onEffect });
+  }
+  if (arch === 'shen') {
+    return pickBossMove(enemy, [
+      { id: 'shen_riposte_flash', weight: 0.34, cd: 2.8 },
+      { id: 'shen_blink_sheath', weight: 0.32, cd: 3.8 },
+      { id: 'shen_counter_stance', weight: 0.22, cd: 4.0 },
+      { id: 'shen_swift_1', weight: 0.18, cd: 2.4 },
+    ], { onEffect });
+  }
+  if (arch === 'chiwei') {
+    return pickBossMove(enemy, [
+      { id: 'chiwei_backflip', weight: 0.36, cd: 3.2 },
+      { id: 'chiwei_phantom_cross', weight: 0.34, cd: 3.6 },
+      { id: 'chiwei_crimson_arc', weight: 0.30, cd: 2.8 },
+    ], { onEffect });
+  }
+  if (arch === 'yantuo') {
+    const pool = enemy.phase2
+      ? [
+          { id: 'yantuo_quake_ring', weight: 0.36, cd: 4.2 },
+          { id: 'yantuo_flame_cleave', weight: 0.34, cd: 3.0 },
+          { id: 'yantuo_inferno_whirl', weight: 0.30, cd: 4.6 },
+        ]
+      : [
+          { id: 'yantuo_shield_charge', weight: 0.36, cd: 3.8 },
+          { id: 'yantuo_heavy_chop', weight: 0.34, cd: 2.6 },
+          { id: 'yantuo_bastion_brace', weight: 0.30, cd: 4.2 },
+        ];
+    return pickBossMove(enemy, pool, { onEffect });
+  }
+  if (arch === 'xiewujiu') {
+    const pool = enemy.phase3
+      ? [
+          { id: 'xw_iaido_duel', weight: 0.34, cd: 3.8 },
+          { id: 'xw_rapid_duel_flurry', weight: 0.34, cd: 3.2 },
+          { id: 'xw_eclipse_cleft', weight: 0.32, cd: 4.0 },
+        ]
+      : enemy.phase2
+        ? [
+            { id: 'xw_blood_sword_array', weight: 0.36, cd: 3.8 },
+            { id: 'xw_counter_riposte', weight: 0.32, cd: 2.8 },
+            { id: 'xw_eclipse_cleft', weight: 0.32, cd: 3.6 },
+          ]
+        : [
+            { id: 'xw_counter_riposte', weight: 0.42, cd: 2.6 },
+            { id: 'xw_ink_surge_sweep', weight: 0.32, cd: 3.0 },
+            { id: 'xw_ceremonial_cleave', weight: 0.26, cd: 2.8 },
+          ];
+    return pickBossMove(enemy, pool, { onEffect });
+  }
+  return pickBossMove(enemy, [{ id: enemy.profile.counterMove, weight: 1 }], { onEffect });
+}
+
 export function startEnemyMove(enemy, moveId, { onEffect = null } = {}) {
   const move = ENEMY_MOVES[moveId];
   if (!move) return;
@@ -1513,6 +1643,8 @@ export function startEnemyMove(enemy, moveId, { onEffect = null } = {}) {
     onEffect?.({ type: 'tl_sky_ritual_start', x: enemy.x, y: enemy.y, faceSign: enemy.faceSign });
   } else if (move.isXieRitual) {
     onEffect?.({ type: 'xw_ink_ritual_start', x: enemy.x, y: enemy.y, faceSign: enemy.faceSign });
+  } else if (move.isReposition) {
+    onEffect?.({ type: 'enemy_whoosh_light', x: enemy.x, y: enemy.y - 44, faceSign: enemy.faceSign, archetype: enemy.archetype, moveId: move.id });
   } else if (move.isEvade) {
     onEffect?.({ type: 'dash', x: enemy.x, y: enemy.y });
   }
@@ -1796,6 +1928,7 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
     enemy.animState = 'guard';
     enemy.ai.guardTimer = enemy.archetype === 'raider' ? 0.36 : 0.55;
     enemy.ai.blockedStreak += 1;
+    enemy.ai.guardFatigue = Math.min(3.5, (enemy.ai.guardFatigue || 0) + 1.0);
     enemy.posture = Math.min(enemy.maxPosture, enemy.posture + Math.round((move.postureDmg || 14) * 0.55));
     enemy.postureRegenDelay = 2.6;
     const kb = enemy.archetype === 'raider' ? 175 : 140;
@@ -1805,7 +1938,12 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
 
     const midX = (hero.x + enemy.x) * 0.5;
     const midY = (hero.y + enemy.y) * 0.5 - 70;
-    onEffect?.({ type: 'enemy_guard', material: enemy.profile.armorType || 'garrison', x: midX, y: midY, faceSign: -f, angle: Math.atan2(-toHY, -toHX), hitstop: 0.045, shake: 6 });
+    onEffect?.({
+      type: 'enemy_guard',
+      material: enemy.profile.armorType || 'garrison',
+      weaponClass: weaponClassForEnemy(enemy),
+      x: midX, y: midY, faceSign: -f, angle: Math.atan2(-toHY, -toHX), hitstop: 0.045, shake: 6,
+    });
 
     if (enemy.posture >= enemy.maxPosture) {
       triggerEnemyStagger(enemy, onEffect);
@@ -1819,6 +1957,8 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
       if (enemy.archetype === 'raider' && enemy.ai.backstepCd <= 0 && Math.random() < 0.45) {
         enemy.ai.backstepCd = 2.4;
         startEnemyMove(enemy, 'raider_backstep', { onEffect });
+      } else if (enemy.isBoss) {
+        pickBossRetaliationMove(enemy, { onEffect });
       } else {
         startEnemyMove(enemy, enemy.profile.counterMove, { onEffect });
       }
@@ -2008,42 +2148,19 @@ export function applyHitToEnemy(enemy, hero, move, { onEffect = null, mercyEligi
   let didRetaliate = false;
   if (canRetaliateNow) {
     const archH = enemy.archetype;
-    const thresh = (archH === 'shen' || archH === 'chiwei') ? 2 : (enemy.isBoss ? 2.5 : 3);
+    const thresh = (archH === 'shen' || archH === 'chiwei') ? 2.5 : (enemy.isBoss ? 3.0 : 3);
     const allowBreakRetaliate = enemy.isBoss || !move.guardBreak;
     if (enemy.ai.hitStreak >= thresh && allowBreakRetaliate) {
       enemy.ai.hitStreak = 0;
-      enemy.ai.counterCd = enemy.isBoss ? (enemy.phase2 ? 1.25 : 1.70) : 3.2;
+      enemy.ai.counterCd = enemy.isBoss ? (enemy.phase2 ? 2.05 : 2.75) : 3.2;
       enemy.facing = Math.atan2(toHY, toHX);
       enemy.depthFacing = Math.sin(enemy.facing);
       enemy.faceSign = hero.x >= enemy.x ? 1 : -1;
-      if (archH === 'shen') {
+      const wClsH = weaponClassForEnemy(enemy);
+      if (archH === 'shen' || archH === 'xiewujiu' || archH === 'general' || archH === 'chiwei' || archH === 'yantuo') {
         didRetaliate = true;
-        onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 72, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, (move.heavy || move.isIaido) ? 'shen_blink_sheath' : (Math.random() < 0.55 ? 'shen_riposte_flash' : 'shen_counter_stance'), { onEffect });
-      } else if (archH === 'xiewujiu') {
-        didRetaliate = true;
-        onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 76, faceSign: enemy.faceSign });
-        startEnemyMove(
-          enemy,
-          enemy.phase3
-            ? (Math.random() < 0.50 ? 'xw_iaido_duel' : 'xw_rapid_duel_flurry')
-            : enemy.phase2
-              ? (Math.random() < 0.52 ? 'xw_blood_sword_array' : 'xw_counter_riposte')
-              : 'xw_counter_riposte',
-          { onEffect },
-        );
-      } else if (archH === 'general') {
-        didRetaliate = true;
-        onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 76, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, enemy.phase2 ? 'modao_iaido_chain_1' : (Math.random() < 0.55 ? 'modao_pommel_bash' : 'modao_iaido_flash'), { onEffect });
-      } else if (archH === 'chiwei') {
-        didRetaliate = true;
-        onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 68, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, Math.random() < 0.55 ? 'chiwei_phantom_cross' : 'chiwei_backflip', { onEffect });
-      } else if (archH === 'yantuo') {
-        didRetaliate = true;
-        onEffect?.({ type: 'enemy_deflect_counter', x: (hero.x + enemy.x) * 0.5, y: enemy.y - 78, faceSign: enemy.faceSign });
-        startEnemyMove(enemy, enemy.phase2 ? 'yantuo_quake_ring' : 'yantuo_shield_charge', { onEffect });
+        onEffect?.({ type: 'enemy_deflect_counter', weaponClass: wClsH, x: (hero.x + enemy.x) * 0.5, y: enemy.y - 74, faceSign: enemy.faceSign });
+        pickBossRetaliationMove(enemy, { onEffect, preferRanged: Boolean(move.heavy || move.isIaido) });
       } else if (archH === 'raider' && (enemy.ai.backstepCd || 0) <= 0) {
         didRetaliate = true;
         enemy.ai.backstepCd = 2.6;
@@ -4064,22 +4181,32 @@ export function updateGeneralRig(enemy, hero, dt, {
       }
       startEnemyMove(enemy, move.chainTo, { onEffect });
     } else if (p >= 1.0) {
+      const endedMove = c.activeMove;
       c.activeMove = null;
       enemy.activeArc = null;
       enemy.animState = 'stalk';
-      const p2Scale = enemy.phase3 ? 0.60 : (enemy.phase2 ? 0.72 : 1.0);
+      const p2Scale = enemy.phase3 ? 0.68 : (enemy.phase2 ? 0.78 : 1.0);
+      // 攻防呼吸节奏：重终结/危招/居合后留出清晰喘息反击窗，拉距步后快速衔接压迫，轻探招保持灵动变拍
+      const isFinisher = Boolean(
+        endedMove && (endedMove.unblockable || endedMove.heavy || endedMove.isPeiIaido || /_(2|3|finisher|slam|whirl|vortex|rush|charge|cleft)$/.test(endedMove.id || '')),
+      );
+      const isReposition = Boolean(endedMove && (endedMove.isReposition || endedMove.id === 'chiwei_backflip'));
       ai.attackCd = arch === 'archer'
         ? (ai.mode === 'parry_drill' ? 0.72 : (1.15 + Math.random() * 0.55))
         : ai.mode === 'parry_drill'
           ? 0.62
           : enemy.isBoss
-            ? (0.26 + Math.random() * 0.22) * p2Scale
+            ? (isReposition
+                ? (0.16 + Math.random() * 0.14)
+                : isFinisher
+                  ? (0.62 + Math.random() * 0.30) * p2Scale
+                  : (0.32 + Math.random() * 0.22) * p2Scale)
             : (0.38 + Math.random() * 0.34) * p2Scale;
       ai.intent = arch === 'spearman' ? (dist < 130 ? 'retreat' : 'circle')
         : enemy.isBoss
-          ? (Math.random() < 0.70 ? 'circle' : 'retreat')
+          ? (isReposition ? 'stalk' : (isFinisher ? (Math.random() < 0.62 ? 'circle' : 'retreat') : (Math.random() < 0.74 ? 'circle' : 'stalk')))
           : (Math.random() < 0.48 ? 'circle' : 'retreat');
-      ai.intentTimer = enemy.isBoss ? (0.32 + Math.random() * 0.28) : (0.46 + Math.random() * 0.42);
+      ai.intentTimer = enemy.isBoss ? (isFinisher ? (0.52 + Math.random() * 0.32) : (0.32 + Math.random() * 0.24)) : (0.46 + Math.random() * 0.42);
       ai.strafeDir = Math.random() < 0.5 ? 1 : -1;
     }
 
@@ -4227,6 +4354,12 @@ export function updateGeneralRig(enemy, hero, dt, {
     enemy.facing = lerpAngleE(enemy.facing ?? wantAngle, wantAngle, Math.min(1, dt * (enemy.blindTimer > 0 ? 3.5 : 11)));
     if (Math.abs(Math.cos(enemy.facing)) > 0.14) enemy.faceSign = Math.cos(enemy.facing) >= 0 ? 1 : -1;
     ai.attackCd = Math.max(0, ai.attackCd - dt);
+    if (ai.guardFatigue > 0) ai.guardFatigue = Math.max(0, ai.guardFatigue - dt * 0.55);
+    if (ai.moveCooldowns) {
+      for (const mk in ai.moveCooldowns) {
+        if (ai.moveCooldowns[mk] > 0) ai.moveCooldowns[mk] = Math.max(0, ai.moveCooldowns[mk] - dt);
+      }
+    }
     if (arch === 'chiwei') {
       enemy.snuffCd = Math.max(0, (enemy.snuffCd ?? 4) - dt);
       enemy.waterRippleCd = Math.max(0, (enemy.waterRippleCd || 0) - dt);
@@ -4279,12 +4412,13 @@ export function updateGeneralRig(enemy, hero, dt, {
       const heroAttacking = Boolean(hero.combat.activeMove || hero.combat.charging);
 
       if (ai.mode === 'duel' && heroAttacking && dist < 150 && hero.combat.activeMove) {
+        const effGuardChance = prof.guardChance * Math.max(0.20, 1 - (ai.guardFatigue || 0) * 0.36);
         if (arch === 'raider' && ai.backstepCd <= 0 && Math.random() < 0.08) {
           ai.backstepCd = 2.6;
           startEnemyMove(enemy, 'raider_backstep', { onEffect });
-        } else if (!hero.combat.activeMove.heavy && Math.random() < prof.guardChance) {
+        } else if (!hero.combat.activeMove.heavy && Math.random() < effGuardChance) {
           enemy.animState = 'guard';
-          ai.guardTimer = arch === 'raider' ? 0.30 : 0.44;
+          ai.guardTimer = arch === 'raider' ? 0.30 : 0.42;
         }
       }
 
@@ -4329,49 +4463,52 @@ export function updateGeneralRig(enemy, hero, dt, {
             ai.intent = 'stalk';
           }
         } else if (arch === 'xiewujiu') {
-          // N3 终局总考 · 玄墨大都督三境阶梯 AI：一境镇抚玄墨 / 二境血月裂穹 / 三境独断赤沙
-          const r = Math.random();
+          // N3 终局总考 · 玄墨大都督三境阶梯 AI（接入全局防复读与单招冷却导演）
           if (enemy.phase3) {
-            if ((enemy._xieRitualCd || 0) <= 0 && dist > 150 && r < 0.24) {
-              startEnemyMove(enemy, 'xw_ink_ritual', { onEffect });
+            if ((enemy._xieRitualCd || 0) <= 0 && dist > 150 && Math.random() < 0.24) {
+              pickBossMove(enemy, [{ id: 'xw_ink_ritual', weight: 1, cd: 8.0 }], { onEffect });
             } else if (dist > 220 && dist <= 520) {
-              startEnemyMove(enemy, r < 0.54 ? 'xw_iaido_duel' : (r < 0.84 ? 'xw_blood_sword_array' : 'xiewujiu_xuanmo_cross'), { onEffect });
+              pickBossMove(enemy, [
+                { id: 'xw_iaido_duel', weight: 0.44, cd: 3.8 },
+                { id: 'xw_blood_sword_array', weight: 0.34, cd: 4.2 },
+                { id: 'xiewujiu_xuanmo_cross', weight: 0.22, cd: 4.0 },
+              ], { onEffect });
             } else if (dist <= 220) {
-              const pick = r < 0.34
-                ? 'xw_rapid_duel_flurry'
-                : r < 0.62
-                  ? 'xw_iaido_duel'
-                  : r < 0.82
-                    ? 'xw_eclipse_cleft'
-                    : 'xw_blood_sword_array';
-              startEnemyMove(enemy, pick, { onEffect });
+              pickBossMove(enemy, [
+                { id: 'xw_rapid_duel_flurry', weight: 0.30, cd: 3.0 },
+                { id: 'xw_iaido_duel', weight: 0.26, cd: 4.0 },
+                { id: 'xw_eclipse_cleft', weight: 0.24, cd: 3.8 },
+                { id: 'xw_blood_sword_array', weight: 0.20, cd: 4.4 },
+              ], { onEffect });
             }
           } else if (enemy.phase2) {
-            if ((enemy._xieRitualCd || 0) <= 0 && dist > 160 && r < 0.28) {
-              startEnemyMove(enemy, 'xw_ink_ritual', { onEffect });
+            if ((enemy._xieRitualCd || 0) <= 0 && dist > 160 && Math.random() < 0.28) {
+              pickBossMove(enemy, [{ id: 'xw_ink_ritual', weight: 1, cd: 8.5 }], { onEffect });
             } else if (dist > 220 && dist <= 500) {
-              startEnemyMove(enemy, r < 0.62 ? 'xw_blood_sword_array' : 'xw_eclipse_cleft', { onEffect });
+              pickBossMove(enemy, [
+                { id: 'xw_blood_sword_array', weight: 0.56, cd: 4.0 },
+                { id: 'xw_eclipse_cleft', weight: 0.44, cd: 3.6 },
+              ], { onEffect });
             } else if (dist <= 220) {
-              const pick = r < 0.38
-                ? 'xw_blood_sword_array'
-                : r < 0.72
-                  ? 'xw_eclipse_cleft'
-                  : r < 0.88
-                    ? 'xw_ceremonial_cleave'
-                    : 'xw_counter_riposte';
-              startEnemyMove(enemy, pick, { onEffect });
+              pickBossMove(enemy, [
+                { id: 'xw_blood_sword_array', weight: 0.30, cd: 4.2 },
+                { id: 'xw_eclipse_cleft', weight: 0.30, cd: 3.8 },
+                { id: 'xw_ceremonial_cleave', weight: 0.22, cd: 2.6 },
+                { id: 'xw_counter_riposte', weight: 0.18, cd: 3.2 },
+              ], { onEffect });
             }
           } else {
-            // 一境「镇抚玄墨」：纯五键立回正手仪刀、玄墨金弧对波与见切反挑
             if (dist > 220 && dist <= 460) {
-              startEnemyMove(enemy, r < 0.68 ? 'xw_ink_surge_sweep' : 'xw_ceremonial_cleave', { onEffect });
+              pickBossMove(enemy, [
+                { id: 'xw_ink_surge_sweep', weight: 0.60, cd: 3.0 },
+                { id: 'xw_ceremonial_cleave', weight: 0.40, cd: 2.6 },
+              ], { onEffect });
             } else if (dist <= 220) {
-              const pick = r < 0.48
-                ? 'xw_ceremonial_cleave'
-                : r < 0.78
-                  ? 'xw_ink_surge_sweep'
-                  : 'xw_counter_riposte';
-              startEnemyMove(enemy, pick, { onEffect });
+              pickBossMove(enemy, [
+                { id: 'xw_ceremonial_cleave', weight: 0.42, cd: 2.4 },
+                { id: 'xw_ink_surge_sweep', weight: 0.34, cd: 3.2 },
+                { id: 'xw_counter_riposte', weight: 0.24, cd: 3.4 },
+              ], { onEffect });
             }
           }
         } else if (arch === 'shieldman') {
@@ -4396,20 +4533,41 @@ export function updateGeneralRig(enemy, hero, dt, {
             startEnemyMove(enemy, 'bomber_lob', { onEffect });
           }
         } else if (arch === 'yantuo') {
-          const r = Math.random();
           if (!enemy.phase2 && enemy.shieldIntact) {
             if (dist > 225 && dist <= 470) {
-              startEnemyMove(enemy, r < 0.54 ? 'yantuo_bastion_brace' : (r < 0.84 ? 'yantuo_bomb_barrage' : 'yantuo_shield_charge'), { onEffect });
+              pickBossMove(enemy, [
+                { id: 'yantuo_bastion_brace', weight: 0.46, cd: 4.5 },
+                { id: 'yantuo_bomb_barrage', weight: 0.32, cd: 3.8 },
+                { id: 'yantuo_shield_charge', weight: 0.22, cd: 4.2 },
+              ], { onEffect });
             } else if (dist > 155 && dist <= 225) {
-              startEnemyMove(enemy, r < 0.48 ? 'yantuo_shield_charge' : (r < 0.78 ? 'yantuo_bastion_brace' : 'yantuo_bomb_barrage'), { onEffect });
+              pickBossMove(enemy, [
+                { id: 'yantuo_shield_charge', weight: 0.42, cd: 4.0 },
+                { id: 'yantuo_bastion_brace', weight: 0.32, cd: 4.5 },
+                { id: 'yantuo_bomb_barrage', weight: 0.26, cd: 3.8 },
+              ], { onEffect });
             } else if (dist <= 155) {
-              startEnemyMove(enemy, r < 0.34 ? 'yantuo_heavy_chop' : r < 0.62 ? 'yantuo_shield_charge' : r < 0.84 ? 'yantuo_bastion_brace' : 'yantuo_bomb_barrage', { onEffect });
+              pickBossMove(enemy, [
+                { id: 'yantuo_heavy_chop', weight: 0.34, cd: 2.6 },
+                { id: 'yantuo_shield_charge', weight: 0.26, cd: 4.2 },
+                { id: 'yantuo_bastion_brace', weight: 0.22, cd: 4.6 },
+                { id: 'yantuo_bomb_barrage', weight: 0.18, cd: 4.0 },
+              ], { onEffect });
             }
           } else {
             if (dist > 215 && dist <= 460) {
-              startEnemyMove(enemy, r < 0.48 ? 'yantuo_trench_slam' : (r < 0.78 ? 'yantuo_bomb_barrage' : 'yantuo_inferno_whirl'), { onEffect });
+              pickBossMove(enemy, [
+                { id: 'yantuo_trench_slam', weight: 0.44, cd: 4.2 },
+                { id: 'yantuo_bomb_barrage', weight: 0.30, cd: 3.8 },
+                { id: 'yantuo_inferno_whirl', weight: 0.26, cd: 4.6 },
+              ], { onEffect });
             } else if (dist <= 215) {
-              startEnemyMove(enemy, r < 0.32 ? 'yantuo_trench_slam' : r < 0.58 ? 'yantuo_quake_ring' : r < 0.82 ? 'yantuo_inferno_whirl' : 'yantuo_flame_cleave', { onEffect });
+              pickBossMove(enemy, [
+                { id: 'yantuo_trench_slam', weight: 0.28, cd: 4.2 },
+                { id: 'yantuo_quake_ring', weight: 0.26, cd: 4.4 },
+                { id: 'yantuo_inferno_whirl', weight: 0.24, cd: 4.6 },
+                { id: 'yantuo_flame_cleave', weight: 0.22, cd: 2.8 },
+              ], { onEffect });
             }
           }
         } else if (arch === 'monolith') {
@@ -4424,26 +4582,30 @@ export function updateGeneralRig(enemy, hero, dt, {
           }
         } else if (arch === 'shen') {
           const galeSurge = Boolean(stage && stage.galeState && stage.galeState.active && stage.galeState.phase === 'surge');
-          const r = Math.random();
           if (dist > 255 && dist <= 480) {
-            // 中远距：瞬步侧翼横江一闪 / 万剑归冢剑幕 / 顺风三叠剑气
-            const pickFar = r < 0.36 ? 'shen_blink_sheath' : r < 0.68 ? 'shen_sword_rain' : (galeSurge ? 'shen_wind_triad' : 'shen_gale_draw');
-            startEnemyMove(enemy, pickFar, { onEffect });
+            pickBossMove(enemy, [
+              { id: 'shen_blink_sheath', weight: 0.36, cd: 4.0 },
+              { id: 'shen_sword_rain', weight: 0.32, cd: 4.6 },
+              { id: galeSurge ? 'shen_wind_triad' : 'shen_gale_draw', weight: 0.32, cd: 3.4 },
+            ], { onEffect });
           } else if (dist > 155 && dist <= 255) {
-            // 中距立回：瞬步居合 / 霜风三叠剑 / 二境绝崖连斩 / 拔剑气
-            const pickMid = (enemy.phase2 && r < 0.32)
-              ? 'shen_domain_flurry_1'
-              : r < 0.54 ? 'shen_blink_sheath' : r < 0.78 ? 'shen_wind_triad' : 'shen_sword_rain';
-            startEnemyMove(enemy, pickMid, { onEffect });
+            const poolMid = [
+              { id: 'shen_blink_sheath', weight: 0.30, cd: 4.0 },
+              { id: 'shen_wind_triad', weight: 0.28, cd: 3.4 },
+              { id: 'shen_sword_rain', weight: 0.22, cd: 4.8 },
+              { id: 'shen_gale_draw', weight: 0.20, cd: 3.0 },
+            ];
+            if (enemy.phase2) poolMid.push({ id: 'shen_domain_flurry_1', weight: 0.30, cd: 4.2 });
+            pickBossMove(enemy, poolMid, { onEffect });
           } else if (dist <= 155) {
-            // 近身剑斗：主动摆「听风横剑」防反架势 + 快快慢三连变拍 + 二境绝崖四连 + 断崖墨锋裂！
-            let pickClose;
-            if (r < 0.24) pickClose = 'shen_counter_stance';
-            else if (enemy.phase2 && r < 0.54) pickClose = 'shen_domain_flurry_1';
-            else if (r < 0.76) pickClose = 'shen_swift_1';
-            else if (r < 0.90) pickClose = 'shen_blink_sheath';
-            else pickClose = 'shen_sky_cleave';
-            startEnemyMove(enemy, pickClose, { onEffect });
+            const poolClose = [
+              { id: 'shen_counter_stance', weight: 0.22, cd: 4.4 },
+              { id: 'shen_swift_1', weight: 0.28, cd: 2.6 },
+              { id: 'shen_blink_sheath', weight: 0.22, cd: 4.0 },
+              { id: 'shen_sky_cleave', weight: 0.20, cd: 4.2 },
+            ];
+            if (enemy.phase2) poolClose.push({ id: 'shen_domain_flurry_1', weight: 0.28, cd: 4.4 });
+            pickBossMove(enemy, poolClose, { onEffect });
           }
         } else if (arch === 'hookman') {
           if (enemy.blindTimer > 0 || !enemy.lanternIntact) {
@@ -4476,15 +4638,19 @@ export function updateGeneralRig(enemy, hero, dt, {
               onEffect?.({ type: 'brazier_snuff', x: litBrazier.x, y: litBrazier.y - 24 });
               startEnemyMove(enemy, 'chiwei_snuff_dash', { onEffect });
             } else if (dist > 175 && dist < 365) {
-              const rMid = Math.random();
-              const pickMid = rMid < 0.44 ? 'chiwei_ink_wave' : (rMid < 0.78 ? 'chiwei_ambush_lunge' : 'chiwei_phantom_cross');
-              startEnemyMove(enemy, pickMid, { onEffect });
+              pickBossMove(enemy, [
+                { id: 'chiwei_ink_wave', weight: 0.42, cd: 3.4 },
+                { id: 'chiwei_ambush_lunge', weight: 0.34, cd: 3.2 },
+                { id: 'chiwei_phantom_cross', weight: 0.24, cd: 4.0 },
+              ], { onEffect });
             } else if (dist <= 175) {
-              const r = Math.random();
-              const pick = r < (enemy.phase2 ? 0.30 : 0.22)
-                ? 'chiwei_phantom_cross'
-                : r < 0.52 ? 'chiwei_crimson_arc' : r < 0.76 ? 'chiwei_twin_flurry' : 'chiwei_ink_wave';
-              startEnemyMove(enemy, pick, { onEffect });
+              pickBossMove(enemy, [
+                { id: 'chiwei_phantom_cross', weight: enemy.phase2 ? 0.28 : 0.22, cd: 4.0 },
+                { id: 'chiwei_crimson_arc', weight: 0.28, cd: 3.0 },
+                { id: 'chiwei_twin_flurry', weight: 0.26, cd: 2.8 },
+                { id: 'chiwei_ink_wave', weight: 0.18, cd: 3.6 },
+                { id: 'chiwei_backflip', weight: 0.16, cd: 3.8 },
+              ], { onEffect });
             }
           }
         } else if (arch === 'archer') {
@@ -4572,49 +4738,65 @@ export function updateGeneralRig(enemy, hero, dt, {
           }
         } else if (arch === 'thunder_lord') {
           if (enemy.phase2 && (enemy._skyRitualCd || 0) <= 0 && enemy.hp > 1 && enemy.hp <= enemy.maxHp * 0.55) {
-            startEnemyMove(enemy, 'tl_sky_ritual', { onEffect });
+            pickBossMove(enemy, [{ id: 'tl_sky_ritual', weight: 1, cd: 8.5 }], { onEffect });
           } else if (dist > 180 && dist <= 470) {
-            const rFar = Math.random();
-            if (enemy.phase2 && rFar < 0.42) startEnemyMove(enemy, 'tl_storm_rush', { onEffect });
-            else if (rFar < 0.78) startEnemyMove(enemy, 'tl_arc_blades', { onEffect });
-            else startEnemyMove(enemy, 'tl_thunder_dive', { onEffect });
+            const poolFar = [
+              { id: 'tl_arc_blades', weight: 0.42, cd: 3.6 },
+              { id: 'tl_thunder_dive', weight: 0.28, cd: 4.0 },
+            ];
+            if (enemy.phase2) poolFar.push({ id: 'tl_storm_rush', weight: 0.38, cd: 4.6 });
+            pickBossMove(enemy, poolFar, { onEffect });
           } else if (dist <= 180) {
-            const rC = Math.random();
-            if (enemy.phase2 && rC < 0.34) startEnemyMove(enemy, 'tl_storm_rush', { onEffect });
-            else if (rC < 0.66) startEnemyMove(enemy, 'tl_volt_cleave', { onEffect });
-            else if (rC < 0.84) startEnemyMove(enemy, 'tl_thunder_dive', { onEffect });
-            else startEnemyMove(enemy, 'tl_arc_blades', { onEffect });
+            const poolClose = [
+              { id: 'tl_volt_cleave', weight: 0.34, cd: 2.6 },
+              { id: 'tl_thunder_dive', weight: 0.24, cd: 4.0 },
+              { id: 'tl_arc_blades', weight: 0.22, cd: 3.8 },
+            ];
+            if (enemy.phase2) poolClose.push({ id: 'tl_storm_rush', weight: 0.30, cd: 4.6 });
+            pickBossMove(enemy, poolClose, { onEffect });
           }
         } else if (arch === 'chile_windlord') {
           if (enemy.phase2 && !enemy._wolfSummoned && (enemy._wolfHornCd || 0) <= 0 && enemy.hp > 1 && enemy.hp <= enemy.maxHp * 0.48) {
-            startEnemyMove(enemy, 'cw_wolf_horn_call', { onEffect });
+            pickBossMove(enemy, [{ id: 'cw_wolf_horn_call', weight: 1, cd: 9.0 }], { onEffect });
           } else if (dist > 180 && dist <= 460) {
-            const rFar = Math.random();
-            if (enemy.phase2 && rFar < 0.44) startEnemyMove(enemy, 'cw_gale_charge', { onEffect });
-            else if (rFar < 0.78) startEnemyMove(enemy, 'cw_wind_crescent', { onEffect });
-            else startEnemyMove(enemy, 'cw_step_lunge', { onEffect });
+            const poolFar = [
+              { id: 'cw_wind_crescent', weight: 0.40, cd: 3.6 },
+              { id: 'cw_step_lunge', weight: 0.28, cd: 3.4 },
+            ];
+            if (enemy.phase2) poolFar.push({ id: 'cw_gale_charge', weight: 0.38, cd: 4.6 });
+            pickBossMove(enemy, poolFar, { onEffect });
           } else if (dist <= 180) {
-            const rC = Math.random();
-            if (enemy.phase2 && rC < 0.32) startEnemyMove(enemy, 'cw_whirl_tempest', { onEffect });
-            else if (enemy.phase2 && rC < 0.56) startEnemyMove(enemy, 'cw_gale_charge', { onEffect });
-            else if (rC < 0.78) startEnemyMove(enemy, 'cw_gale_cleave', { onEffect });
-            else startEnemyMove(enemy, 'cw_wind_crescent', { onEffect });
+            const poolClose = [
+              { id: 'cw_gale_cleave', weight: 0.32, cd: 2.6 },
+              { id: 'cw_wind_crescent', weight: 0.24, cd: 3.8 },
+              { id: 'cw_step_lunge', weight: 0.20, cd: 3.4 },
+            ];
+            if (enemy.phase2) {
+              poolClose.push({ id: 'cw_whirl_tempest', weight: 0.28, cd: 4.6 });
+              poolClose.push({ id: 'cw_gale_charge', weight: 0.24, cd: 4.8 });
+            }
+            pickBossMove(enemy, poolClose, { onEffect });
           }
         } else if (arch === 'liuqinglan') {
           const shieldBias = enemy.miasmaShieldActive ? 0.14 : 0;
           if (dist > 180 && dist < 440) {
-            const rFar = Math.random();
-            if (rFar < 0.34 + shieldBias) startEnemyMove(enemy, 'lql_wind_blades', { onEffect });
-            else if (enemy.phase2 && rFar < 0.74) startEnemyMove(enemy, 'lql_vine_eruption', { onEffect });
-            else startEnemyMove(enemy, 'lql_venom_dive', { onEffect });
+            const poolFar = [
+              { id: 'lql_wind_blades', weight: 0.38 + shieldBias, cd: 3.4 },
+              { id: 'lql_venom_dive', weight: 0.34, cd: 3.6 },
+            ];
+            if (enemy.phase2) poolFar.push({ id: 'lql_vine_eruption', weight: 0.34, cd: 4.4 });
+            pickBossMove(enemy, poolFar, { onEffect });
           } else if (dist <= 180) {
-            const rL = Math.random();
-            const pickL = (enemy.phase2 && rL < 0.24)
-              ? 'lql_miasma_vortex'
-              : (enemy.phase2 && rL < 0.42)
-                ? 'lql_vine_eruption'
-                : rL < (0.64 - shieldBias) ? 'lql_fan_flurry' : rL < 0.80 ? 'lql_jade_sweep' : 'lql_wind_blades';
-            startEnemyMove(enemy, pickL, { onEffect });
+            const poolClose = [
+              { id: 'lql_fan_flurry', weight: 0.32, cd: 2.8 },
+              { id: 'lql_jade_sweep', weight: 0.26, cd: 2.8 },
+              { id: 'lql_wind_blades', weight: 0.22 + shieldBias, cd: 3.6 },
+            ];
+            if (enemy.phase2) {
+              poolClose.push({ id: 'lql_miasma_vortex', weight: 0.26, cd: 4.8 });
+              poolClose.push({ id: 'lql_vine_eruption', weight: 0.22, cd: 4.6 });
+            }
+            pickBossMove(enemy, poolClose, { onEffect });
           }
         } else if (arch === 'raider') {
           if (dist > 148 && dist < 305) {
@@ -4633,26 +4815,46 @@ export function updateGeneralRig(enemy, hero, dt, {
             startEnemyMove(enemy, r < 0.56 ? 'spear_poke_1' : r < 0.80 ? 'spear_sweep' : 'spear_charge_unblockable', { onEffect });
           }
         } else {
+          // 镇抚司悍将 · 裴骁（general）三组变拍节奏编排 + 严格防复读与单招冷却（绝不连续复读柄击/居合！）
+          const iaidoMove = enemy.phase2 ? 'modao_iaido_chain_1' : 'modao_iaido_flash';
           if (hero.combat.charging && dist < 310 && dist > 110) {
-            startEnemyMove(enemy, enemy.phase2 ? 'modao_iaido_chain_1' : 'modao_iaido_flash', { onEffect });
-          } else if (dist > 205 && dist < 380 && Math.random() < 0.74) {
-            const rFar = Math.random();
-            startEnemyMove(enemy, enemy.phase2
-              ? (rFar < 0.62 ? 'modao_iaido_chain_1' : 'modao_rush')
-              : (rFar < 0.58 ? 'modao_iaido_flash' : 'modao_rush'), { onEffect });
-          } else if (dist <= 108 && Math.random() < 0.50) {
-            startEnemyMove(enemy, 'modao_pommel_bash', { onEffect });
+            pickBossMove(enemy, [
+              { id: iaidoMove, weight: 0.56, cd: 4.6 },
+              { id: 'modao_rush', weight: 0.44, cd: 3.6 },
+            ], { onEffect });
+          } else if (dist > 205 && dist < 380 && Math.random() < 0.78) {
+            pickBossMove(enemy, [
+              { id: iaidoMove, weight: 0.46, cd: 4.8 },
+              { id: 'modao_rush', weight: 0.40, cd: 3.8 },
+              { id: 'modao_unblockable', weight: 0.14, cd: 5.2 },
+            ], { onEffect });
+          } else if (dist <= 112) {
+            const closePool = [
+              { id: 'modao_pommel_bash', weight: 0.24, cd: 3.6 },
+              { id: 'modao_backstep_drag', weight: 0.26, cd: 4.0 },
+              { id: 'modao_delay_feint', weight: 0.22, cd: 3.0 },
+              { id: 'modao_sweep', weight: 0.16, cd: 2.6 },
+              { id: 'modao_combo_1', weight: 0.16, cd: 3.2 },
+            ];
+            if (enemy.phase2) {
+              closePool.push({ id: 'modao_whirl_cleave', weight: 0.20, cd: 4.8 });
+              closePool.push({ id: 'modao_triple_1', weight: 0.18, cd: 4.4 });
+            }
+            pickBossMove(enemy, closePool, { onEffect });
           } else if (dist <= 205) {
-            const roll = Math.random();
-            let pick;
-            if (enemy.phase2 && roll < 0.30) pick = 'modao_iaido_chain_1';
-            else if (!enemy.phase2 && roll < 0.28) pick = 'modao_iaido_flash';
-            else if (enemy.phase2 && roll < 0.50) pick = 'modao_triple_1';
-            else if (roll < 0.66) pick = 'modao_delay_feint';
-            else if (enemy.phase2 && roll < 0.78) pick = 'modao_whirl_cleave';
-            else if (roll < 0.88) pick = 'modao_combo_1';
-            else pick = 'modao_unblockable';
-            startEnemyMove(enemy, pick, { onEffect });
+            const midPool = [
+              { id: 'modao_delay_feint', weight: 0.24, cd: 3.0 },
+              { id: 'modao_combo_1', weight: 0.22, cd: 3.2 },
+              { id: 'modao_sweep', weight: 0.18, cd: 2.6 },
+              { id: iaidoMove, weight: 0.18, cd: 4.8 },
+              { id: 'modao_unblockable', weight: 0.16, cd: 5.2 },
+              { id: 'modao_backstep_drag', weight: 0.12, cd: 4.2 },
+            ];
+            if (enemy.phase2) {
+              midPool.push({ id: 'modao_triple_1', weight: 0.22, cd: 4.6 });
+              midPool.push({ id: 'modao_whirl_cleave', weight: 0.18, cd: 5.0 });
+            }
+            pickBossMove(enemy, midPool, { onEffect });
           }
         }
       }

@@ -298,6 +298,16 @@ export function installVfxSystem(app) {
         app.audio.play('xw_duel_flurry', { pan: panVal });
       } else if (ev.type === 'enemy_whoosh_light' && ev.moveId === 'xw_ink_surge_sweep') {
         app.audio.play('xw_ink_surge', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_light' && ev.moveId === 'modao_pommel_bash') {
+        app.audio.play('pei_pommel_thud', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_light' && ev.moveId === 'modao_backstep_drag') {
+        app.audio.play('pei_backstep_drag', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_light' && ev.archetype === 'general') {
+        app.audio.play('pei_modao_sweep', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_light' && ev.archetype === 'chiwei') {
+        app.audio.play('chiwei_twin_slice', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_light' && ev.archetype === 'shen') {
+        app.audio.play('shen_swift_blade', { pan: panVal });
       } else if (ev.type === 'enemy_whoosh_light' && (ev.archetype === 'steppe_wolf' || ev.archetype === 'mire_toad')) {
         app.audio.play('beast_wolf_growl', { pan: panVal });
       } else {
@@ -336,6 +346,19 @@ export function installVfxSystem(app) {
         app.audio.play('xw_iaido_duel', { pan: panVal });
       } else if (ev.type === 'enemy_whoosh_heavy' && (ev.moveId === 'xw_rapid_duel_finisher' || ev.moveId === 'xw_counter_riposte')) {
         app.audio.play('xw_duel_flurry', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && ev.archetype === 'general') {
+        if (ev.moveId === 'modao_whirl_cleave') app.audio.play('pei_whirl_wind', { pan: panVal });
+        else if (ev.moveId === 'modao_delay_feint' || ev.moveId === 'modao_unblockable') app.audio.play('pei_feint_growl', { pan: panVal });
+        else if (ev.moveId === 'modao_pommel_bash') app.audio.play('pei_pommel_thud', { pan: panVal });
+        else if (ev.moveId === 'modao_combo_2' || ev.moveId === 'modao_triple_3' || ev.moveId === 'modao_rush') app.audio.play('pei_flame_cleave', { pan: panVal });
+        else app.audio.play('pei_modao_sweep', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && ev.archetype === 'chiwei') {
+        app.audio.play('chiwei_crimson_slash', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && ev.archetype === 'shen') {
+        app.audio.play('shen_counter_ring', { pan: panVal });
+      } else if (ev.type === 'enemy_whoosh_heavy' && ev.archetype === 'yantuo') {
+        if (ev.moveId === 'yantuo_flame_cleave' || ev.moveId === 'yantuo_quake_ring') app.audio.play('yantuo_flame_cleave', { pan: panVal });
+        else app.audio.play('yantuo_heavy_chop', { pan: panVal });
       } else if (ev.type === 'enemy_whoosh_heavy' && (ev.archetype === 'steppe_wolf' || ev.archetype === 'mire_toad')) {
         app.audio.play('beast_wolf_growl', { pan: panVal });
       } else {
@@ -1167,7 +1190,7 @@ export function installVfxSystem(app) {
       app.audio.play('guard_block', { material: 'stone' });
       spawnClash(ev.x, ev.y, { duration: 0.20, perfect: false });
     } else if (ev.type === 'enemy_deflect_counter') {
-      app.audio.play('parry_perfect');
+      app.audio.play('parry_perfect', { pan: audioPanAt(ev.x), weaponClass: ev.weaponClass || 'modao_heavy' });
       fx.hitstop = Math.max(fx.hitstop, 0.065);
       fx.shake = Math.max(fx.shake, 9);
       spawnClash(ev.x, ev.y, { duration: 0.34, perfect: true });
@@ -1458,7 +1481,7 @@ export function installVfxSystem(app) {
       spawnClash(ev.x, ev.y, { duration: 0.28, perfect: false });
       spawnInkFlicks(ev.x, ev.y, ev.faceSign || 1, 10, '#ffae48', 0.96, 38, ev.angle);
     } else if (ev.type === 'enemy_guard') {
-      app.audio.play('guard_block', { material: ev.material || 'garrison', pan: audioPanAt(ev.x) });
+      app.audio.play('guard_block', { material: ev.material || 'garrison', weaponClass: ev.weaponClass || '', pan: audioPanAt(ev.x) });
       spawnClash(ev.x, ev.y, { duration: 0.24, perfect: false });
       spawnInkFlicks(ev.x, ev.y, ev.faceSign, 6, '#dce8f2', 0.8, 30, ev.angle);
     } else if (ev.type === 'ally_strike') {
