@@ -470,8 +470,9 @@ export function createStartupIntro({
   function resizeCanvas() {
     if (!canvasEl) return { w: 1280, h: 720 };
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(320, window.innerWidth || 1280);
-    const h = Math.max(240, window.innerHeight || 720);
+    const rect = canvasEl.getBoundingClientRect ? canvasEl.getBoundingClientRect() : null;
+    const w = Math.max(1, Math.round((rect && rect.width > 1) ? rect.width : (window.innerWidth || 1280)));
+    const h = Math.max(1, Math.round((rect && rect.height > 1) ? rect.height : (window.innerHeight || 720)));
     const pw = Math.round(w * dpr);
     const ph = Math.round(h * dpr);
     if (canvasEl.width !== pw || canvasEl.height !== ph) {

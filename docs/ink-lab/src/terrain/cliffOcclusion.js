@@ -143,8 +143,9 @@ export function createCliffOcclusionCompositor() {
         }
         const ch = lastCh;
         if (!ch || !ch.srcY) continue;
-        const lx = Math.floor((sx - ch.scrX0) / BAKE_SCALE);
-        const ly = Math.floor((sy - ch.scrY0) / BAKE_SCALE);
+        const bScale = ch.bakeScale || BAKE_SCALE;
+        const lx = Math.floor((sx - ch.scrX0) / bScale);
+        const ly = Math.floor((sy - ch.scrY0) / bScale);
         if (lx < 0 || lx >= ch.bw || ly < 0 || ly >= ch.bh) continue;
         const srcWorldY = ch.srcY[ly * ch.bw + lx];
         if (srcWorldY > entity.y - 8) {

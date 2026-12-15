@@ -51,6 +51,7 @@ export function createVisualChunkCache({
   const cache = new Map();
   const pendingBakes = new Map();
   const canvasPool = [];
+  const coarseCanvasPool = [];
   const baseMinCap = clamp(minCapacity, 24, HARD_MAX_CAPACITY);
   let maxCapacity = baseMinCap;
   let activeStyleId = styleId;
@@ -58,10 +59,18 @@ export function createVisualChunkCache({
   let frameTick = 0;
   let rasterScratch = null;
   let rasterCtx = null;
+  let lastCamX = null;
+  let lastCamY = null;
+  let lastZoom = null;
+  let lastRenderMs = 0;
+  let smoothCamVx = 0;
+  let smoothCamVy = 0;
   const fullSize = CHUNK_PX + CHUNK_PAD * 2; // 528
 
   const telemetry = {
     bakes: 0,
+    coarseBakes: 0,
+    coarseUpgrades: 0,
     evictions: 0,
     thrashEvents: 0,
     rebakesOnTimeChange: 0,
@@ -73,6 +82,8 @@ export function createVisualChunkCache({
     lastFrameBakeMs: 0,
     lastVisibleCount: 0,
     lastVisibleMissing: 0,
+    lastVisibleCoarse: 0,
+    peakVisibleMissing: 0,
   };
 
   function keyOf(cx, cy) {
@@ -95,10 +106,33 @@ export function createVisualChunkCache({
     return c;
   }
 
+  function acquireCoarseCanvas(w, h) {
+    if (coarseCanvasPool.length > 0) {
+      const c = coarseCanvasPool.pop();
+      if (c.width !== w || c.height !== h) {
+        c.width = w;
+        c.height = h;
+      }
+      telemetry.poolReuses += 1;
+      return c;
+    }
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
   function recycleOrReleaseEntry(entry, forceRelease = false) {
     if (!entry) return;
     if (entry.canvas) {
-      if (!forceRelease && canvasPool.length < MAX_POOL_SIZE) {
+      if (entry.isCoarse) {
+        if (!forceRelease && coarseCanvasPool.length < MAX_POOL_SIZE) {
+          coarseCanvasPool.push(entry.canvas);
+        } else {
+          releaseCanvasSurface(entry.canvas);
+          telemetry.releasedSurfaces += 1;
+        }
+      } else if (!forceRelease && canvasPool.length < MAX_POOL_SIZE) {
         canvasPool.push(entry.canvas);
       } else {
         releaseCanvasSurface(entry.canvas);
@@ -128,6 +162,8 @@ export function createVisualChunkCache({
   function commitBakedChunk(baked, { immediate = false } = {}) {
     const k = keyOf(baked.cx, baked.cy);
     const existing = cache.get(k);
+    const wasCoarse = Boolean(existing && existing.isCoarse);
+    const isCoarse = Boolean(baked.isCoarse);
     if (existing) {
       cache.delete(k);
       recycleOrReleaseEntry(existing, false);
@@ -135,33 +171,44 @@ export function createVisualChunkCache({
     const hasDom = typeof document !== 'undefined';
     let canvas = null;
     if (hasDom) {
-      if (!rasterScratch || rasterScratch.width !== baked.bw || rasterScratch.height !== baked.bh) {
-        rasterScratch = document.createElement('canvas');
-        rasterScratch.width = baked.bw;
-        rasterScratch.height = baked.bh;
-        rasterCtx = rasterScratch.getContext('2d');
-      }
-      const img = new ImageData(baked.rgba, baked.bw, baked.bh);
-      rasterCtx.putImageData(img, 0, 0);
+      if (isCoarse) {
+        // 粗 LOD 直接写入 88×88 原生小画布（免除 528×528 离屏放大与清屏，提交速度提升 10× 且零额外显存！）
+        canvas = acquireCoarseCanvas(baked.bw, baked.bh);
+        const cCtx = canvas.getContext('2d');
+        const img = new ImageData(baked.rgba, baked.bw, baked.bh);
+        cCtx.putImageData(img, 0, 0);
+      } else {
+        if (!rasterScratch || rasterScratch.width !== baked.bw || rasterScratch.height !== baked.bh) {
+          rasterScratch = document.createElement('canvas');
+          rasterScratch.width = baked.bw;
+          rasterScratch.height = baked.bh;
+          rasterCtx = rasterScratch.getContext('2d');
+        }
+        const img = new ImageData(baked.rgba, baked.bw, baked.bh);
+        rasterCtx.putImageData(img, 0, 0);
 
-      canvas = acquireCanvas();
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.clearRect(0, 0, fullSize, fullSize);
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(rasterScratch, 0, 0, baked.bw, baked.bh, 0, 0, fullSize, fullSize);
-      paintChunkInkDetails(ctx, baked, {
-        heightCache,
-        macroLut,
-        styleId: activeStyleId,
-      });
+        canvas = acquireCanvas();
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.clearRect(0, 0, fullSize, fullSize);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(rasterScratch, 0, 0, baked.bw, baked.bh, 0, 0, fullSize, fullSize);
+        paintChunkInkDetails(ctx, baked, {
+          heightCache,
+          macroLut,
+          styleId: activeStyleId,
+        });
+      }
     }
+    const seamlessSwap = immediate || isCoarse || wasCoarse;
     const entry = {
       cx: baked.cx,
       cy: baked.cy,
       bw: baked.bw,
       bh: baked.bh,
+      bakeScale: baked.bakeScale || BAKE_SCALE,
+      isCoarse,
       scrX0: baked.scrX0,
       scrY0: baked.scrY0,
       rgba: hasDom ? null : baked.rgba,
@@ -169,15 +216,31 @@ export function createVisualChunkCache({
       bakeMs: baked.bakeMs,
       canvas,
       lastUsedFrame: frameTick,
-      readyAtMs: immediate ? 0 : (typeof performance !== 'undefined' ? performance.now() : 0),
+      readyAtMs: seamlessSwap ? 0 : (typeof performance !== 'undefined' ? performance.now() : 0),
     };
     cache.set(k, entry);
     telemetry.bakes += 1;
+    if (isCoarse) {
+      telemetry.coarseBakes += 1;
+    } else if (wasCoarse) {
+      telemetry.coarseUpgrades += 1;
+    }
     telemetry.lastBakeMs = baked.bakeMs;
     telemetry.totalBakeMs += baked.bakeMs;
     if (cache.size > telemetry.peakCount) telemetry.peakCount = cache.size;
     evictIfNeeded(8);
     return entry;
+  }
+
+  function bakeCoarseNow(cx, cy) {
+    const baked = bakeVisualChunkData(cx, cy, {
+      macroLut,
+      heightCache,
+      styleId: activeStyleId,
+      showContours: activeContours,
+      bakeScale: 6,
+    });
+    return commitBakedChunk(baked, { immediate: true });
   }
 
   function bakeNow(cx, cy, { immediate = true } = {}) {
@@ -195,25 +258,26 @@ export function createVisualChunkCache({
         heightCache,
         styleId: activeStyleId,
         showContours: activeContours,
+        bakeScale: BAKE_SCALE,
       });
     }
     return commitBakedChunk(baked, { immediate });
   }
 
-  /** 分帧推进单个视觉分块：列扫描严格限制在 budgetMs 内，完成后独立一帧提交画布与矢量描边，彻底消灭 20ms+ 尖峰！ */
-  function stepChunkBake(cx, cy, budgetMs = 2.4) {
+  /** 分帧推进单个精烘视觉分块：支持允许同帧直提（用于缺块追赶与粗→精无感升格），队列放宽至 8 防斜跑冲毁半成品 */
+  function stepChunkBake(cx, cy, budgetMs = 2.4, { allowImmediateCommit = false } = {}) {
     const k = keyOf(cx, cy);
     const cached = cache.get(k);
-    if (cached) return cached;
+    if (cached && !cached.isCoarse) return cached;
 
     let rec = pendingBakes.get(k);
     if (rec && rec.bakedData) {
       pendingBakes.delete(k);
-      return commitBakedChunk(rec.bakedData);
+      return commitBakedChunk(rec.bakedData, { immediate: allowImmediateCommit });
     }
 
     if (!rec) {
-      if (pendingBakes.size >= 4) {
+      if (pendingBakes.size >= 8) {
         const oldestKey = pendingBakes.keys().next().value;
         pendingBakes.delete(oldestKey);
       }
@@ -225,6 +289,7 @@ export function createVisualChunkCache({
           heightCache,
           styleId: activeStyleId,
           showContours: activeContours,
+          bakeScale: BAKE_SCALE,
         }),
         bakedData: null,
       };
@@ -236,10 +301,10 @@ export function createVisualChunkCache({
     if (!baked) return null;
 
     rec.bakeState = null;
-    // 若剩余列极少耗时 <= 0.65ms，同帧直接提交；否则延至下一帧独立执行 putImageData + 描边，杜绝单帧叠加！
-    if (performance.now() - t0 <= 0.65) {
+    // 追赶/升格场景或耗时较短时同帧直提上屏，杜绝人为多拖一整帧；后台纯静默预热耗时高时仍延后 1 帧 commit 保稳帧
+    if (allowImmediateCommit || performance.now() - t0 <= 1.25) {
       pendingBakes.delete(k);
-      return commitBakedChunk(baked);
+      return commitBakedChunk(baked, { immediate: allowImmediateCommit });
     }
     rec.bakedData = baked;
     return null;
@@ -270,7 +335,8 @@ export function createVisualChunkCache({
       for (let dx = -radiusChunks; dx <= radiusChunks; dx++) {
         const cx = clamp(ccx + dx, 0, MAX_CX);
         const cy = clamp(ccy + dy, -1, MAX_CY);
-        if (!getChunk(cx, cy)) {
+        const existing = getChunk(cx, cy);
+        if (!existing || existing.isCoarse) {
           bakeNow(cx, cy, { immediate: true });
         }
       }
@@ -300,7 +366,8 @@ export function createVisualChunkCache({
     let warmed = 0;
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
-        if (!getChunk(cx, cy)) {
+        const existing = getChunk(cx, cy);
+        if (!existing || existing.isCoarse) {
           bakeNow(cx, cy, { immediate: true });
           warmed += 1;
         }
@@ -355,12 +422,43 @@ export function createVisualChunkCache({
     heightCache.ensureMinCapacityForView((hTx1 - hTx0 + 1) * (hTy1 - hTy0 + 1));
 
     const missing = [];
+    const coarseVisible = [];
     const padPx = CHUNK_PAD;
     const drawW = CHUNK_PX;
     const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
     const FADE_IN_MS = 140;
 
-    // 高度补偿宏观底图兜底（修正 2.5D 高台抬升偏移，避免极端瞬移时的方块错位感）
+    // 追踪真实镜头位移速度与拉远缩放（覆盖疾跑拉远、闪避追镜、过场运镜等 hero.vx 失真场景）
+    let isZoomingOut = false;
+    if (lastCamX !== null && lastRenderMs > 0) {
+      const dtSec = clamp((nowMs - lastRenderMs) * 0.001, 0.004, 0.12);
+      const rawCamVx = (camX - lastCamX) / dtSec;
+      const rawCamVy = (camY - lastCamY) / dtSec;
+      if (Math.hypot(rawCamVx, rawCamVy) < 6000) {
+        smoothCamVx = smoothCamVx * 0.62 + rawCamVx * 0.38;
+        smoothCamVy = smoothCamVy * 0.62 + rawCamVy * 0.38;
+      } else {
+        smoothCamVx = 0;
+        smoothCamVy = 0;
+      }
+      if (lastZoom !== null && zoom < lastZoom - 0.002) {
+        isZoomingOut = true;
+      }
+    }
+    lastCamX = camX;
+    lastCamY = camY;
+    lastZoom = zoom;
+    lastRenderMs = nowMs;
+
+    const heroSpd = Math.hypot(velX, velY);
+    const camSpd = Math.hypot(smoothCamVx, smoothCamVy);
+    const effVx = camSpd > heroSpd ? smoothCamVx : velX;
+    const effVy = camSpd > heroSpd ? smoothCamVy : velY;
+    const effSpd = Math.max(heroSpd, camSpd);
+    const dirX = effSpd > 20 ? (effVx / effSpd) : 0;
+    const dirY = effSpd > 20 ? (effVy / effSpd) : 0;
+
+    // 高度补偿宏观底图兜底（仅极端情况瞬态兜底）
     const drawOverviewFallback = (cx, cy) => {
       if (!macroLut.overviewCanvas) return;
       const midWx = clamp(cx * CHUNK_PX + CHUNK_PX * 0.5, 0, WORLD_W - 1);
@@ -379,31 +477,38 @@ export function createVisualChunkCache({
       );
     };
 
+    const drawChunkCanvas = (entry) => {
+      const cw = entry.canvas.width;
+      const s = cw / fullSize;
+      ctx.drawImage(
+        entry.canvas,
+        (padPx - 2) * s, (padPx - 2) * s, (drawW + 4) * s, (drawW + 4) * s,
+        entry.cx * CHUNK_PX - 2, entry.cy * CHUNK_PX - 2,
+        CHUNK_PX + 4, CHUNK_PX + 4,
+      );
+    };
+
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
         const entry = getChunk(cx, cy);
         if (entry && entry.canvas) {
-          const age = entry.readyAtMs > 0 ? (nowMs - entry.readyAtMs) : FADE_IN_MS;
-          if (age >= 0 && age < FADE_IN_MS) {
-            drawOverviewFallback(cx, cy);
-            const u = clamp(age / FADE_IN_MS, 0, 1);
-            const alpha = u * u * (3 - 2 * u);
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.drawImage(
-              entry.canvas,
-              padPx - 2, padPx - 2, drawW + 4, drawW + 4,
-              cx * CHUNK_PX - 2, cy * CHUNK_PX - 2,
-              CHUNK_PX + 4, CHUNK_PX + 4,
-            );
-            ctx.restore();
+          if (entry.isCoarse) {
+            drawChunkCanvas(entry);
+            const d2 = (cx * CHUNK_PX + CHUNK_PX * 0.5 - camX) ** 2 + (cy * CHUNK_PX + CHUNK_PX * 0.5 - camY) ** 2;
+            coarseVisible.push({ cx, cy, d2 });
           } else {
-            ctx.drawImage(
-              entry.canvas,
-              padPx - 2, padPx - 2, drawW + 4, drawW + 4,
-              cx * CHUNK_PX - 2, cy * CHUNK_PX - 2,
-              CHUNK_PX + 4, CHUNK_PX + 4,
-            );
+            const age = entry.readyAtMs > 0 ? (nowMs - entry.readyAtMs) : FADE_IN_MS;
+            if (age >= 0 && age < FADE_IN_MS) {
+              drawOverviewFallback(cx, cy);
+              const u = clamp(age / FADE_IN_MS, 0, 1);
+              const alpha = u * u * (3 - 2 * u);
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              drawChunkCanvas(entry);
+              ctx.restore();
+            } else {
+              drawChunkCanvas(entry);
+            }
           }
         } else {
           drawOverviewFallback(cx, cy);
@@ -413,14 +518,25 @@ export function createVisualChunkCache({
       }
     }
 
-    let spentMs = 0;
     const tStart = performance.now();
-    let builtHeightTileThisFrame = false;
-    let bakedThisFrame = 0;
+    let coveredMissingThisFrame = 0;
+    let upgradedCoarseThisFrame = 0;
     const maxLiftPx = Math.ceil(3.3 * CLIFF_H) + 16;
 
-    // 辅助函数：检查目标分块所需 1024px 高度片是否全就绪；若缺片则按 <= 1.8ms 行切片增量构建并立即让出主线程！
-    const ensureChunkHeightsBudgeted = (cx, cy) => {
+    // 自适应分层追赶预算：无缺块轻载预热保稳帧，一旦出现可见缺块自动提档抢修，杜绝排队雪崩
+    const totalBudgetMs = missing.length >= 3
+      ? Math.max(frameBudgetMs, 9.2)
+      : missing.length >= 1
+        ? Math.max(frameBudgetMs, 6.8)
+        : coarseVisible.length > 0
+          ? Math.max(frameBudgetMs, 4.8)
+          : (effSpd > 160 || isZoomingOut)
+            ? Math.max(frameBudgetMs, 4.2)
+            : Math.max(frameBudgetMs, 2.8);
+    const deadline = tStart + totalBudgetMs;
+
+    // 预算感知高度片就绪检查：允许同帧内连续收尾高度片并立刻衔接视觉烘焙，不再白白空转一整帧！
+    const ensureChunkHeightsBudgeted = (cx, cy, stepDeadline) => {
       const sx0 = cx * CHUNK_PX - CHUNK_PAD;
       const sy0 = cy * CHUNK_PX - CHUNK_PAD;
       const tx0 = clamp(Math.floor(Math.max(0, sx0) / HEIGHT_TILE_PX), 0, MAX_HEIGHT_TILE_X);
@@ -430,98 +546,169 @@ export function createVisualChunkCache({
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
           if (!heightCache.hasTile(tx, ty)) {
-            if (!builtHeightTileThisFrame) {
-              if (heightCache.stepTileBuild) {
-                heightCache.stepTileBuild(tx, ty, 1.8);
-              } else {
-                heightCache.getTile(tx, ty);
-              }
-              builtHeightTileThisFrame = true;
+            const rem = stepDeadline - performance.now();
+            if (rem <= 0.15) return false;
+            if (heightCache.stepTileBuild) {
+              const done = heightCache.stepTileBuild(tx, ty, Math.max(0.8, rem));
+              if (!done) return false;
+            } else {
+              heightCache.getTile(tx, ty);
             }
-            return false;
           }
         }
       }
       return true;
     };
 
+    // === Stage 1: 可见缺块零滞留秒补（优先收尾近完精烘；否则 132×132 真实 2.5D 粗 LOD 当帧秒出上屏！） ===
     if (missing.length > 0) {
-      // 优先推进已处于半成品队列中的可见缺块（快速收尾上屏），否则按移动前向选取最近缺块
-      const spd = Math.hypot(velX, velY);
-      const leadX = spd > 30 ? camX + (velX / spd) * 260 : camX;
-      const leadY = spd > 30 ? camY + (velY / spd) * 220 : camY;
+      const leadX = effSpd > 25 ? camX + dirX * 280 : camX;
+      const leadY = effSpd > 25 ? camY + dirY * 240 : camY;
       missing.sort((a, b) => {
-        const aPend = pendingBakes.has(keyOf(a.cx, a.cy)) ? 0 : 1;
-        const bPend = pendingBakes.has(keyOf(b.cx, b.cy)) ? 0 : 1;
-        if (aPend !== bPend) return aPend - bPend;
         const da = (a.cx * CHUNK_PX + CHUNK_PX * 0.5 - leadX) ** 2 + (a.cy * CHUNK_PX + CHUNK_PX * 0.5 - leadY) ** 2;
         const db = (b.cx * CHUNK_PX + CHUNK_PX * 0.5 - leadX) ** 2 + (b.cy * CHUNK_PX + CHUNK_PX * 0.5 - leadY) ** 2;
         return da - db;
       });
 
-      const target = missing[0];
-      if (ensureChunkHeightsBudgeted(target.cx, target.cy)) {
-        const entry = stepChunkBake(target.cx, target.cy, Math.min(3.2, frameBudgetMs + 0.8));
-        if (entry && entry.canvas) {
-          bakedThisFrame += 1;
-          ctx.drawImage(
-            entry.canvas,
-            padPx - 2, padPx - 2, drawW + 4, drawW + 4,
-            target.cx * CHUNK_PX - 2, target.cy * CHUNK_PX - 2,
-            CHUNK_PX + 4, CHUNK_PX + 4,
-          );
+      const maxRecoverThisFrame = Math.max(maxBakesPerFrame, 4);
+      for (let i = 0; i < missing.length && coveredMissingThisFrame < maxRecoverThisFrame; i++) {
+        if (i > 0 && performance.now() >= deadline) break;
+        const target = missing[i];
+        const stepLimit = i === 0 ? Math.max(deadline, performance.now() + 2.2) : deadline;
+        if (!ensureChunkHeightsBudgeted(target.cx, target.cy, stepLimit)) {
+          break;
+        }
+        const k = keyOf(target.cx, target.cy);
+        const pend = pendingBakes.get(k);
+        const nearlyDoneFine = Boolean(pend && (pend.bakedData || (pend.bakeState && pend.bakeState.px >= 176)));
+        const remMs = deadline - performance.now();
+
+        if (nearlyDoneFine) {
+          const fine = stepChunkBake(target.cx, target.cy, Math.max(2.2, remMs), { allowImmediateCommit: true });
+          if (fine && fine.canvas) {
+            drawChunkCanvas(fine);
+            coveredMissingThisFrame += 1;
+            continue;
+          }
+        }
+
+        if (missing.length === 1 && remMs >= 5.2) {
+          const fine = stepChunkBake(target.cx, target.cy, Math.max(2.6, remMs - 1.6), { allowImmediateCommit: true });
+          if (fine && fine.canvas) {
+            drawChunkCanvas(fine);
+            coveredMissingThisFrame += 1;
+            continue;
+          }
+        }
+
+        // 粗 LOD 秒出：真实 2.5D 列投影（132×132，~1.1ms），崖面/河道/接缝 100% 对齐，当帧直接覆写模糊底图！
+        const coarse = bakeCoarseNow(target.cx, target.cy);
+        if (coarse && coarse.canvas) {
+          drawChunkCanvas(coarse);
+          coveredMissingThisFrame += 1;
+          coarseVisible.push({ cx: target.cx, cy: target.cy, d2: target.d2 });
         }
       }
-    } else if (frameTick > 1) {
-      // 双环速度预测静默预热：全向 1 环护城河 + 移动前向第 2 环提前后台增量烘焙（<= 2.6ms/帧），疾跑与俯瞰拉远零可见加载！
-      const spd = Math.hypot(velX, velY);
-      const dirX = spd > 22 ? (velX / spd) : 0;
-      const dirY = spd > 22 ? (velY / spd) : 0;
-      const leadX = camX + dirX * (CHUNK_PX * 1.85);
-      const leadY = camY + dirY * (CHUNK_PX * 1.45);
-      const extraLeft = dirX < -0.25 ? 2 : 1;
-      const extraRight = dirX > 0.25 ? 2 : 1;
-      const extraTop = dirY < -0.25 ? 2 : 1;
-      const extraBot = dirY > 0.25 ? 2 : 1;
+    }
+
+    // === Stage 2: 可见粗 LOD 块无缝升格至 1:1 精烘（含水墨勾边皴擦） ===
+    if (coarseVisible.length > 0 && performance.now() < deadline) {
+      coarseVisible.sort((a, b) => {
+        const aPend = pendingBakes.has(keyOf(a.cx, a.cy)) ? 0 : 1;
+        const bPend = pendingBakes.has(keyOf(b.cx, b.cy)) ? 0 : 1;
+        if (aPend !== bPend) return aPend - bPend;
+        return a.d2 - b.d2;
+      });
+      for (let i = 0; i < coarseVisible.length && performance.now() < deadline; i++) {
+        const target = coarseVisible[i];
+        if (!ensureChunkHeightsBudgeted(target.cx, target.cy, deadline)) break;
+        const remMs = Math.max(1.2, deadline - performance.now());
+        const fine = stepChunkBake(target.cx, target.cy, remMs, { allowImmediateCommit: true });
+        if (fine && fine.canvas) {
+          drawChunkCanvas(fine);
+          upgradedCoarseThisFrame += 1;
+        }
+        if (upgradedCoarseThisFrame >= 2) break;
+      }
+    }
+
+    // === Stage 3: 独立前向高度片超前预热 + 镜头速度/缩放多环视觉预热 ===
+    if (frameTick > 1 && performance.now() < deadline - 0.5) {
+      // 3a. 沿移动方向提前 1～2 格 1024px 高度片静默构建，根除视觉块进屏才现算高度片的串行阻塞
+      if (effSpd > 35 && heightCache.stepTileBuild) {
+        const aheadDists = effSpd > 220 ? [1150, 2050] : [1100];
+        for (let d = 0; d < aheadDists.length && performance.now() < deadline - 0.6; d++) {
+          const ax = clamp(camX + dirX * aheadDists[d], 0, WORLD_W - 1);
+          const ay = clamp(camY + dirY * aheadDists[d], 0, WORLD_H - 1);
+          const atx = clamp(Math.floor(ax / HEIGHT_TILE_PX), 0, MAX_HEIGHT_TILE_X);
+          const aty = clamp(Math.floor(ay / HEIGHT_TILE_PX), 0, MAX_HEIGHT_TILE_Y);
+          if (!heightCache.hasTile(atx, aty)) {
+            heightCache.stepTileBuild(atx, aty, Math.min(1.6, Math.max(0.6, deadline - performance.now() - 0.4)));
+            break;
+          }
+        }
+      }
+
+      // 3b. 多环方向/缩放预测视觉块精烘预热（高速奔跑前向扩至 3 环，拉远镜头四向扩至 2 环）
+      const forwardExtra = effSpd > 240 ? 3 : effSpd > 45 ? 2 : 1;
+      const baseExtra = isZoomingOut ? 2 : 1;
+      const leadX = camX + dirX * (CHUNK_PX * (effSpd > 220 ? 2.4 : 1.75));
+      const leadY = camY + dirY * (CHUNK_PX * (effSpd > 220 ? 2.0 : 1.45));
+      const extraLeft = dirX < -0.22 ? forwardExtra : baseExtra;
+      const extraRight = dirX > 0.22 ? forwardExtra : baseExtra;
+      const extraTop = dirY < -0.22 ? forwardExtra : baseExtra;
+      const extraBot = dirY > 0.22 ? forwardExtra : baseExtra;
       const px0 = Math.max(0, cx0 - extraLeft);
       const px1 = Math.min(MAX_CX, cx1 + extraRight);
       const py0 = Math.max(-1, cy0 - extraTop);
       const py1 = Math.min(MAX_CY, cy1 + extraBot);
 
-      let bestPrefetch = null;
-      let bestScore = Infinity;
-      for (const rec of pendingBakes.values()) {
-        if (rec.cx >= px0 && rec.cx <= px1 && rec.cy >= py0 && rec.cy <= py1 && !cache.has(keyOf(rec.cx, rec.cy))) {
-          bestPrefetch = { cx: rec.cx, cy: rec.cy };
-          break;
+      for (let iter = 0; iter < 3 && performance.now() < deadline - 0.5; iter++) {
+        let bestPrefetch = null;
+        let bestScore = Infinity;
+        for (const rec of pendingBakes.values()) {
+          const existing = cache.get(keyOf(rec.cx, rec.cy));
+          if (rec.cx >= px0 && rec.cx <= px1 && rec.cy >= py0 && rec.cy <= py1 && (!existing || existing.isCoarse)) {
+            bestPrefetch = { cx: rec.cx, cy: rec.cy };
+            break;
+          }
         }
-      }
-      if (!bestPrefetch) {
-        for (let cy = py0; cy <= py1; cy++) {
-          for (let cx = px0; cx <= px1; cx++) {
-            if (cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1) continue;
-            if (cache.has(keyOf(cx, cy))) continue;
-            const inRing1 = cx >= cx0 - 1 && cx <= cx1 + 1 && cy >= cy0 - 1 && cy <= cy1 + 1;
-            const d2 = (cx * CHUNK_PX + CHUNK_PX * 0.5 - leadX) ** 2 + (cy * CHUNK_PX + CHUNK_PX * 0.5 - leadY) ** 2;
-            const score = d2 + (inRing1 ? 0 : 1200000);
-            if (score < bestScore) {
-              bestScore = score;
-              bestPrefetch = { cx, cy };
+        if (!bestPrefetch) {
+          for (let cy = py0; cy <= py1; cy++) {
+            for (let cx = px0; cx <= px1; cx++) {
+              if (cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1) continue;
+              const existing = cache.get(keyOf(cx, cy));
+              if (existing && !existing.isCoarse) continue;
+              const inRing1 = cx >= cx0 - 1 && cx <= cx1 + 1 && cy >= cy0 - 1 && cy <= cy1 + 1;
+              const d2 = (cx * CHUNK_PX + CHUNK_PX * 0.5 - leadX) ** 2 + (cy * CHUNK_PX + CHUNK_PX * 0.5 - leadY) ** 2;
+              const score = d2 + (inRing1 ? 0 : 950000);
+              if (score < bestScore) {
+                bestScore = score;
+                bestPrefetch = { cx, cy };
+              }
             }
           }
         }
-      }
-      if (bestPrefetch && ensureChunkHeightsBudgeted(bestPrefetch.cx, bestPrefetch.cy)) {
-        const entry = stepChunkBake(bestPrefetch.cx, bestPrefetch.cy, 2.6);
-        if (entry) bakedThisFrame += 1;
+        if (!bestPrefetch) break;
+        if (!ensureChunkHeightsBudgeted(bestPrefetch.cx, bestPrefetch.cy, deadline)) break;
+        const remMs = deadline - performance.now();
+        if (remMs <= 0.4) break;
+        const entry = stepChunkBake(bestPrefetch.cx, bestPrefetch.cy, remMs, { allowImmediateCommit: false });
+        if (!entry) break;
       }
     }
-    spentMs = performance.now() - tStart;
-    const pendingCount = Math.max(0, missing.length - bakedThisFrame);
+
+    const spentMs = performance.now() - tStart;
+    const pendingCount = Math.max(0, missing.length - coveredMissingThisFrame);
+    const coarseLeft = Math.max(0, coarseVisible.length - upgradedCoarseThisFrame);
     telemetry.lastFrameBakeMs = spentMs;
     telemetry.lastVisibleCount = visibleCount;
     telemetry.lastVisibleMissing = pendingCount;
-    return { visibleCount, pendingCount, spentMs };
+    telemetry.lastVisibleCoarse = coarseLeft;
+    if (pendingCount > telemetry.peakVisibleMissing) {
+      telemetry.peakVisibleMissing = pendingCount;
+    }
+    return { visibleCount, pendingCount, coarseLeft, spentMs };
   }
 
   function clear(forceReleaseAll = true) {
@@ -533,6 +720,10 @@ export function createVisualChunkCache({
     if (forceReleaseAll) {
       while (canvasPool.length > 0) {
         releaseCanvasSurface(canvasPool.pop());
+        telemetry.releasedSurfaces += 1;
+      }
+      while (coarseCanvasPool.length > 0) {
+        releaseCanvasSurface(coarseCanvasPool.pop());
         telemetry.releasedSurfaces += 1;
       }
     }

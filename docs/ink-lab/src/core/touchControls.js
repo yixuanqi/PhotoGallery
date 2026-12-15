@@ -452,6 +452,18 @@ export function createTouchControls(app) {
       if (app.ui?.onTitleScreen || app.modalState || app.worldState?.mapOpen || app.compendium?.open) return;
       if (Math.hypot(e.clientX - tapStartX, e.clientY - tapStartY) > 16) return;
       if (performance.now() - tapStartT > 300) return;
+      if (app.cutsceneDir && app.cutsceneDir.active) {
+        app.skipInkCutscene?.();
+        return;
+      }
+      if (app.scenicRest && app.scenicRest.active) {
+        app.stopScenicRest?.();
+        return;
+      }
+      if (app.ui.duelResult === 'lose') {
+        app.respawnAtLastCampfire?.();
+        return;
+      }
 
       const rect = stageCanvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;

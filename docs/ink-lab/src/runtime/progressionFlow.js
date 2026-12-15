@@ -113,7 +113,8 @@ export function installProgressionFlow(app) {
       en.vy = 0;
     }
     app.worldState.deathModalTimer = 1.15;
-    app.syncBanner('命 陨 断 驿 · 按 R 归 返 营 火');
+    const isTouchNow = Boolean(app.touchControls && app.touchControls.isEnabled());
+    app.syncBanner(isTouchNow ? '命 陨 断 驿 · 轻 触 归 返 营 火' : '命 陨 断 驿 · 按 R 归 返 营 火');
   }
 
   /** 阵亡后回到最近歇脚营火重整（完整保留已悟残锋、线索与已破局状态，绝不粗暴清空整局进度！） */

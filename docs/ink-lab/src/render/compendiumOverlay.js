@@ -510,7 +510,7 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
 
   const compact = viewH <= 520 || viewW <= 920;
   const isTouch = typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('touch-device'));
-  const capsuleSafeRight = isTouch ? 104 : 18;
+  const capsuleSafeRight = isTouch ? 122 : 18;
 
   ctx.save();
   ctx.fillStyle = 'rgba(16, 12, 9, 0.78)';
@@ -717,9 +717,9 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
   const stageX = listX + listW + colGap;
   const stageY = listY;
   const stageW = sx + scrollW - padX - stageX;
-  const ctrlBarH = compact ? 24 : 26;
-  const noteH = compact ? 74 : 88;
-  const gapV = compact ? 7 : 10;
+  const ctrlBarH = compact ? 29 : 26;
+  const noteH = compact ? 70 : 88;
+  const gapV = compact ? 6 : 10;
   const stageH = Math.max(106, listH - ctrlBarH - noteH - gapV * 2);
   const backdrop = BACKDROPS[ctrl.backdropIdx] || BACKDROPS[0];
   const zoom = ZOOM_LEVELS[ctrl.zoomIdx] || 1.5;
@@ -806,7 +806,7 @@ export function drawCompendiumOverlay(ctx, viewW, viewH, ctrl, {
       ? (it.active ? 'bold 10.5px "Songti SC", serif' : '10.5px "Songti SC", serif')
       : (it.active ? 'bold 11.5px "Songti SC", serif' : '11.5px "Songti SC", serif');
     ctx.textAlign = 'center';
-    ctx.fillText(it.label, bx + wThis * 0.5, barY + (compact ? 16 : 17));
+    ctx.fillText(it.label, bx + wThis * 0.5, barY + (compact ? 18.5 : 17));
     ctrl.hitboxes.push({ x: bx, y: barY, w: wThis, h: ctrlBarH, kind: it.kind });
   }
 

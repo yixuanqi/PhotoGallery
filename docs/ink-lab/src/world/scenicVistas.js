@@ -389,7 +389,7 @@ export function createScenicVistasSystem({ heightCache, spriteBank = null }) {
   }
 
   /** 静坐入画期间在画卷右下角绘制淡雅水墨竖排/横排诗意落款（零黑框遮挡风景） */
-  function drawScenicRestOverlay(ctx, scenicRest, { viewW, viewH, time }) {
+  function drawScenicRestOverlay(ctx, scenicRest, { viewW, viewH, time, isTouch = false }) {
     if (!scenicRest || scenicRest.blend <= 0.02 || !Number.isFinite(viewW) || !Number.isFinite(viewH) || viewW < 64) return;
     const b = clamp(scenicRest.blend, 0, 1);
     const v = scenicRest.vista;
@@ -441,7 +441,7 @@ export function createScenicVistasSystem({ heightCache, spriteBank = null }) {
     ctx.textAlign = 'right';
     ctx.font = '12px "Songti SC", "STSong", serif';
     ctx.fillStyle = '#d8c39a';
-    ctx.fillText('静坐回气中 · 轻动方向键或按 E 起身', viewW - 36, viewH - barH - 14);
+    ctx.fillText(isTouch ? '静坐回气中 · 轻触画面起身' : '静坐回气中 · 轻动方向键或按 E 起身', viewW - 36, viewH - barH - 14);
     ctx.restore();
   }
 

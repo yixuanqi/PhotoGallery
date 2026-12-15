@@ -744,11 +744,14 @@ export function createVisualChunkBakeState(cx, cy, {
   heightCache,
   styleId = 'C',
   showContours = false,
+  bakeScale = BAKE_SCALE,
 }) {
   const S = TERRAIN_STYLES[styleId] || TERRAIN_STYLES.C;
+  const effScale = bakeScale >= 6 ? 6 : bakeScale >= 4 ? 4 : BAKE_SCALE;
+  const isCoarse = effScale > BAKE_SCALE;
   const fullSize = CHUNK_PX + CHUNK_PAD * 2; // 528
-  const bw = fullSize / BAKE_SCALE;          // 264
-  const bh = fullSize / BAKE_SCALE;          // 264
+  const bw = fullSize / effScale;            // 264 (fine) | 132 | 88 (fast coarse LOD)
+  const bh = fullSize / effScale;            // 264 (fine) | 132 | 88 (fast coarse LOD)
 
   const rgba = new Uint8ClampedArray(bw * bh * 4);
   const srcY = new Uint16Array(bw * bh);
@@ -790,6 +793,9 @@ export function createVisualChunkBakeState(cx, cy, {
     S,
     macroLut,
     showContours,
+    bakeScale: effScale,
+    invBakeScale: 1 / effScale,
+    isCoarse,
     bw,
     bh,
     scrX0,
@@ -827,6 +833,7 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
   const deadline = hasBudget ? t0 + budgetMs : Infinity;
   const {
     cx, cy, S, macroLut, showContours,
+    bakeScale, invBakeScale, isCoarse,
     bw, bh, scrX0, scrY0,
     txMin, txMax, tyMin, tyMax,
     tileGrid, tightWyStart, tightWyEnd,
@@ -837,9 +844,9 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
 
   while (st.px < bw) {
     const px = st.px;
-    const wx = clamp(scrX0 + px * BAKE_SCALE, 0, WORLD_W - 1.001);
+    const wx = clamp(scrX0 + px * bakeScale, 0, WORLD_W - 1.001);
     const txIdx = clamp(((wx / HEIGHT_TILE_PX) | 0) - txMin, 0, txMax - txMin);
-    const localX1 = px * BAKE_SCALE;
+    const localX1 = px * bakeScale;
     let prevPy = null;
     let prevPyF = 0;
     let prevZ = 0;
@@ -850,7 +857,7 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
     let lastRimPy = -999;
     let lastSidePy = -999;
 
-    for (let wy = tightWyStart; wy <= tightWyEnd; wy += BAKE_SCALE) {
+    for (let wy = tightWyStart; wy <= tightWyEnd; wy += bakeScale) {
       const tyIdx = clamp(((wy / HEIGHT_TILE_PX) | 0) - tyMin, 0, tyMax - tyMin);
       const tile = tileGrid[tyIdx][txIdx];
       const dim = tile.dim;
@@ -870,7 +877,7 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
       const z0 = fZ[i00] + (fZ[i10] - fZ[i00]) * txFrac;
       const z1 = fZ[i01] + (fZ[i11] - fZ[i01]) * txFrac;
       const z = z0 + (z1 - z0) * tyFrac;
-      const pyF = (wy - z * CLIFF_H - scrY0) * 0.5;
+      const pyF = (wy - z * CLIFF_H - scrY0) * invBakeScale;
       const py = Math.floor(pyF);
 
       if (((prevPy === null || prevPy < 0) && py < 0) || (prevPy !== null && prevPy >= bh && py >= bh)) {
@@ -985,7 +992,7 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
             ? clamp((row + 0.5 - prevPyF) * invSpanF, 0, 1)
             : (span === 0 ? 1 : clamp((row - last) / span, 0, 1));
           const zRow = prevZ + (z - prevZ) * t;
-          const wyRow = wy - (1 - t) * BAKE_SCALE;
+          const wyRow = wy - (1 - t) * bakeScale;
           const rockRow = prevRock + (curRock - prevRock) * t;
           const footRow = prevFoot + (foot - prevFoot) * t;
           const pixel = row * bw + px;
@@ -1019,9 +1026,9 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
           rgba[off + 3] = 255;
           srcY[pixel] = Math.max(0, Math.min(65535, Math.round(wyRow)));
         }
-        // 每 6px 水平间隔记录一段垂直崖面供 1:1 矢量斧劈裂隙层精绘
-        if ((px & 3) === 0 && absSpan >= 4 && endRow > firstRow + 2 && curRock > 0.45) {
-          cliffSpans.push(localX1, firstRow * BAKE_SCALE, endRow * BAKE_SCALE, prevZ, z, nx, bwObj.snow);
+        // 每 6px 水平间隔记录一段垂直崖面供 1:1 矢量斧劈裂隙层精绘（粗 LOD 跳过矢量锚点收集）
+        if (!isCoarse && (px & 3) === 0 && absSpan >= 4 && endRow > firstRow + 2 && curRock > 0.45) {
+          cliffSpans.push(localX1, firstRow * bakeScale, endRow * bakeScale, prevZ, z, nx, bwObj.snow);
         }
       } else {
         const invSpanF = hasPrev && Math.abs(spanF) > 0.05 ? 1 / spanF : 0;
@@ -1035,18 +1042,18 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
           rgba[off + 1] = pr1 + (colRgb[1] - pr1) * t;
           rgba[off + 2] = pr2 + (colRgb[2] - pr2) * t;
           rgba[off + 3] = 255;
-          srcY[pixel] = Math.max(0, Math.min(65535, Math.round(wy - (1 - t) * BAKE_SCALE)));
+          srcY[pixel] = Math.max(0, Math.min(65535, Math.round(wy - (1 - t) * bakeScale)));
         }
       }
 
-      // 收集稀疏崖唇勾边与东西侧崖锚点（供 1:1 528×528 矢量水墨层精准描骨！）
-      if ((px & 1) === 0 && py >= 1 && py < bh - 1) {
+      // 收集稀疏崖唇勾边与东西侧崖锚点（供 1:1 528×528 矢量水墨层精准描骨；粗 LOD 跳过！）
+      if (!isCoarse && (px & 1) === 0 && py >= 1 && py < bh - 1) {
         if (rim > 0.62 && road < 0.35 && stone < 0.45 && py - lastRimPy >= 2) {
-          rimSpans.push(localX1, py * BAKE_SCALE, z, nx, ny, rim);
+          rimSpans.push(localX1, py * bakeScale, z, nx, ny, rim);
           lastRimPy = py;
         }
         if ((px & 3) === 0 && Math.abs(nx) > 0.028 && slope > 0.032 && Math.abs(ny) < 0.024 && stone < 0.30 && py - lastSidePy >= 5) {
-          sideCliffs.push(localX1, py * BAKE_SCALE, z, nx, slope, bwObj.snow);
+          sideCliffs.push(localX1, py * bakeScale, z, nx, slope, bwObj.snow);
           lastSidePy = py;
         }
       }
@@ -1077,12 +1084,14 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
     cy,
     bw,
     bh,
+    bakeScale,
+    isCoarse,
     scrX0,
     scrY0,
     rgba,
     srcY,
     bakeMs: st.elapsedMs,
-    inkFeatures: { rimSpans, cliffSpans, sideCliffs },
+    inkFeatures: isCoarse ? null : { rimSpans, cliffSpans, sideCliffs },
   };
 }
 

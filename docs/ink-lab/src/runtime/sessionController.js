@@ -993,6 +993,9 @@ export function installSessionController(app) {
       if (hit && hit.hitClose) {
         app.worldState.mapOpen = false;
         app.audio.play('relic_read');
+      } else if (hit && hit.hitStampId) {
+        app.worldState.activeStampType = hit.hitStampId;
+        app.audio.play('stamp_mark');
       } else if (hit && hit.hitCycleStamp) {
         const curIdx = MAP_STAMP_TYPES.findIndex((t) => t.id === app.worldState.activeStampType);
         const nextType = MAP_STAMP_TYPES[(curIdx + 1) % MAP_STAMP_TYPES.length];

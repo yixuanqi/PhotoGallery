@@ -194,45 +194,82 @@ function wrapMapText(ctx, text, maxW, maxLines = 2) {
 function computeMapProjection(viewW, viewH) {
   const compact = viewH <= 520 || viewW <= 920;
   const isTouch = typeof document !== 'undefined' && Boolean(document.body?.classList?.contains('touch-device'));
-  const marginX = compact ? 10 : 18;
-  const marginY = compact ? 8 : 14;
+  const marginX = compact ? 8 : 18;
+  const marginY = compact ? 6 : 14;
   const scrollW = Math.min(920, viewW - marginX * 2);
   const scrollH = Math.min(620, viewH - marginY * 2);
   const sx = Math.round((viewW - scrollW) * 0.5);
   const sy = Math.round((viewH - scrollH) * 0.5);
   const padX = compact ? 14 : 26;
-  const capsuleSafeRight = isTouch ? 104 : padX;
+  const capsuleSafeRight = isTouch ? 122 : padX;
 
-  const btnH = compact ? 25 : 28;
-  const btnY = sy + (compact ? 11 : 19);
-  const closeBtn = { x: sx + padX, y: btnY, w: compact ? 54 : 62, h: btnH };
+  const btnH = compact ? 27 : 28;
+  const btnY = sy + (compact ? 10 : 19);
+  const closeBtn = { x: sx + padX, y: btnY, w: compact ? 58 : 62, h: btnH };
 
   const rightEdge = sx + scrollW - Math.max(padX, capsuleSafeRight);
-  const tabW = compact ? (isTouch ? 88 : 114) : 162;
-  const compW = compact ? (isTouch ? 74 : 92) : 120;
+  const tabW = compact ? (isTouch ? 86 : 110) : 162;
+  const compW = compact ? (isTouch ? 74 : 90) : 120;
   const btnGap = compact ? 6 : 10;
   const tabBtn = { x: rightEdge - tabW, y: btnY, w: tabW, h: btnH };
   const compBtn = { x: tabBtn.x - btnGap - compW, y: btnY, w: compW, h: btnH };
 
-  const subY = sy + (compact ? 47 : 62);
-  const stampBtn = {
-    x: rightEdge - (compact ? 74 : 96),
-    y: subY - (compact ? 14 : 15),
-    w: compact ? 74 : 96,
-    h: compact ? 20 : 22,
-  };
+  // 紧凑横屏（手机 780×360 ~ 932×430）：采用「左信息栏 + 右大画幅 1.6:1 舆图」黄金双栏，舆图面积暴增 2.2 倍！
+  const useSideLayout = compact && scrollW >= 540;
+  const headerBottom = sy + (compact ? 43 : 72);
+  const sideRect = useSideLayout
+    ? {
+        x: sx + padX,
+        y: headerBottom + 6,
+        w: Math.max(176, Math.min(212, Math.round(scrollW * 0.255))),
+        h: scrollH - (headerBottom + 6 - sy) - 12,
+      }
+    : null;
 
-  const mapX1 = sx + padX;
+  // 紧凑双栏下，左侧栏内置 2×2 直选四印按钮（疑 / 险 / 宝 / 胜），点击即切章！
+  const stampGridBtns = [];
+  if (useSideLayout && sideRect) {
+    const gPad = 8;
+    const gGap = 6;
+    const gW = Math.floor((sideRect.w - gPad * 2 - gGap) * 0.5);
+    const gH = 24;
+    const gTop = sideRect.y + sideRect.h - 24 - gH * 2 - gGap;
+    for (let i = 0; i < MAP_STAMP_TYPES.length && i < 4; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      stampGridBtns.push({
+        id: MAP_STAMP_TYPES[i].id,
+        label: MAP_STAMP_TYPES[i].label,
+        color: MAP_STAMP_TYPES[i].color,
+        x: sideRect.x + gPad + col * (gW + gGap),
+        y: gTop + row * (gH + gGap),
+        w: gW,
+        h: gH,
+      });
+    }
+  }
+
+  const subY = sy + (compact ? 47 : 62);
+  const stampBtn = useSideLayout
+    ? null
+    : {
+        x: rightEdge - 96,
+        y: subY - 15,
+        w: 96,
+        h: 22,
+      };
+
+  const mapX1 = useSideLayout ? (sideRect.x + sideRect.w + 10) : (sx + padX);
   const mapX2 = sx + scrollW - padX;
-  const mapY1 = sy + (compact ? 56 : 78);
-  const mapY2 = sy + scrollH - (compact ? 54 : 104);
+  const mapY1 = useSideLayout ? (headerBottom + 6) : (sy + 78);
+  const mapY2 = useSideLayout ? (sy + scrollH - 12) : (sy + scrollH - 104);
   const scale = Math.min((mapX2 - mapX1) / WORLD_W, (mapY2 - mapY1) / WORLD_H);
   const mapOffX = (mapX1 + mapX2) * 0.5 - (WORLD_W * 0.5) * scale;
   const mapOffY = (mapY1 + mapY2) * 0.5 - (WORLD_H * 0.5) * scale;
   return {
-    compact, isTouch, padX, scrollW, scrollH, sx, sy,
+    compact, isTouch, useSideLayout, padX, scrollW, scrollH, sx, sy,
     mapX1, mapX2, mapY1, mapY2, scale, mapOffX, mapOffY,
-    closeBtn, compBtn, tabBtn, stampBtn, subY,
+    closeBtn, compBtn, tabBtn, stampBtn, stampGridBtns, sideRect, headerBottom, subY,
   };
 }
 
@@ -240,19 +277,24 @@ function hitRect(mx, my, r) {
   return Boolean(r && mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h);
 }
 
-/** 将舆图上的鼠标/触屏点击坐标反算为真实世界坐标；若命中顶栏钮或已点亮营火则优先返回对应动作！ */
+/** 将舆图上的鼠标/触屏点击坐标反算为真实世界坐标；若命中顶栏钮、印章钮或已点亮营火则优先返回对应动作！ */
 export function screenPointToWorldOnMap(mx, my, viewW, viewH, { litCampfires = null } = {}) {
   const p = computeMapProjection(viewW, viewH);
   if (hitRect(mx, my, p.closeBtn)) return { hitClose: true };
   if (hitRect(mx, my, p.tabBtn)) return { hitTabToggle: true };
   if (hitRect(mx, my, p.compBtn)) return { hitOpenCompendium: true };
-  if (hitRect(mx, my, p.stampBtn)) return { hitCycleStamp: true };
+  if (p.stampBtn && hitRect(mx, my, p.stampBtn)) return { hitCycleStamp: true };
+  for (let i = 0; i < p.stampGridBtns.length; i++) {
+    if (hitRect(mx, my, p.stampGridBtns[i])) {
+      return { hitStampId: p.stampGridBtns[i].id };
+    }
+  }
 
   const mapW = WORLD_W * p.scale;
   const mapH = WORLD_H * p.scale;
   if (mx < p.mapOffX || mx > p.mapOffX + mapW || my < p.mapOffY || my > p.mapOffY + mapH) return null;
 
-  // 优先检测是否点击任意已点亮营火（移动端适当放大命中半径至 20px，支持舆图一键缩地驿行！）
+  // 优先检测是否点击任意已点亮营火（移动端适当放大命中半径至 22px，支持舆图一键缩地驿行！）
   let bestCamp = null;
   let bestD = p.isTouch ? 22 : 16;
   for (let i = 0; i < CAMPFIRE_IDS.length; i++) {
@@ -301,8 +343,8 @@ export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
 
   const proj = computeMapProjection(viewW, viewH);
   const {
-    compact, isTouch, padX, scrollW, scrollH, sx, sy, scale, mapOffX, mapOffY,
-    closeBtn, compBtn, tabBtn, stampBtn, subY,
+    compact, isTouch, useSideLayout, padX, scrollW, scrollH, sx, sy, scale, mapOffX, mapOffY,
+    closeBtn, compBtn, tabBtn, stampBtn, stampGridBtns, sideRect, headerBottom, subY,
   } = proj;
 
   const parchment = ctx.createLinearGradient(sx, sy, sx + scrollW, sy + scrollH);
@@ -368,12 +410,94 @@ export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
 
   if (mapPage === 'rumors') {
     ctx.textAlign = 'left';
-    ctx.font = compact ? 'bold 16px "Songti SC", "STSong", serif' : 'bold 20px "Songti SC", "STSong", serif';
+    ctx.font = compact ? 'bold 15.5px "Songti SC", "STSong", serif' : 'bold 20px "Songti SC", "STSong", serif';
     ctx.fillStyle = '#201811';
     ctx.fillText(compact ? '江湖风闻 · 三才刀装' : '江 湖 风 闻 录  ·  三 才 刀 装', titleX, closeBtn.y + (compact ? 18 : 22));
 
+    if (useSideLayout) {
+      ctx.strokeStyle = 'rgba(58, 44, 30, 0.24)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath(); ctx.moveTo(sx + padX, headerBottom); ctx.lineTo(sx + scrollW - padX, headerBottom); ctx.stroke();
+
+      // 移动端双栏《风闻·刀装》：左栏三才刀装与行囊材料，右栏江湖风闻手札（零拥挤！）
+      const bSt = heroBuild ? heroBuild.state : null;
+      const colY = headerBottom + 8;
+      const colH = scrollH - (colY - sy) - 12;
+      const leftW = Math.round((scrollW - padX * 2 - 12) * 0.43);
+      const rightX = sx + padX + leftW + 12;
+      const rightW = scrollW - padX * 2 - leftW - 12;
+
+      ctx.fillStyle = 'rgba(38, 28, 18, 0.05)';
+      ctx.strokeStyle = 'rgba(58, 44, 30, 0.22)';
+      ctx.beginPath(); ctx.roundRect(sx + padX, colY, leftW, colH, 6); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(rightX, colY, rightW, colH, 6); ctx.fill(); ctx.stroke();
+
+      let ly = colY + 20;
+      ctx.fillStyle = '#7c2218';
+      ctx.font = 'bold 12px "Songti SC", serif';
+      ctx.fillText('【行囊与古剑魄】', sx + padX + 10, ly);
+      ly += 19;
+      if (bSt) {
+        ctx.fillStyle = '#4e3722';
+        ctx.font = '11px "Songti SC", serif';
+        ctx.fillText(`古剑魄 ×${bSt.swordSouls}  ·  枯苇绒 ×${bSt.materials.reed_herb}`, sx + padX + 12, ly);
+        ly += 17;
+        ctx.fillText(`霜髓晶 ×${bSt.materials.frost_grass}  ·  赤硝铁 ×${bSt.materials.iron_nitre}`, sx + padX + 12, ly);
+        ly += 22;
+        ctx.strokeStyle = 'rgba(66, 52, 38, 0.18)';
+        ctx.beginPath(); ctx.moveTo(sx + padX + 10, ly - 10); ctx.lineTo(sx + padX + leftW - 10, ly - 10); ctx.stroke();
+        ctx.fillStyle = '#7c2218';
+        ctx.font = 'bold 12px "Songti SC", serif';
+        ctx.fillText('【三才刀装】', sx + padX + 10, ly + 4);
+        ly += 22;
+        for (const [slotKey, slotLabel] of [['guard', '刀镡'], ['tassel', '刀穗'], ['clasp', '鞘扣']]) {
+          const eqId = bSt.equipped[slotKey];
+          const info = eqId ? HERO_INSCRIPTIONS[eqId] : null;
+          ctx.fillStyle = '#261b12';
+          ctx.font = 'bold 11.5px "Songti SC", serif';
+          ctx.fillText(`${slotLabel}：${info ? info.name : '未佩'}`, sx + padX + 12, ly);
+          if (info && info.shortDesc) {
+            ctx.fillStyle = 'rgba(54, 42, 30, 0.80)';
+            ctx.font = '10.5px "Songti SC", serif';
+            const dLines = wrapMapText(ctx, info.shortDesc, leftW - 24, 1);
+            if (dLines[0]) ctx.fillText(dLines[0], sx + padX + 12, ly + 14);
+            ly += 34;
+          } else {
+            ly += 22;
+          }
+        }
+      }
+
+      let ry = colY + 20;
+      ctx.fillStyle = '#7c2218';
+      ctx.font = 'bold 12px "Songti SC", serif';
+      ctx.fillText('【沿途所闻手札】', rightX + 10, ry);
+      ry += 20;
+      const activeRumors = RUMOR_ENTRIES.filter((r) => worldFacts && r.check(worldFacts, visitedRegions));
+      if (!activeRumors.length) {
+        ctx.font = '11.5px "Songti SC", serif';
+        ctx.fillStyle = 'rgba(68, 54, 40, 0.76)';
+        const empLines = wrapMapText(ctx, '风沙初起，尚未听闻关外秘辛。不妨与废茶棚老马叙话，或留心戍卒碑铭。', rightW - 22, 3);
+        for (let li = 0; li < empLines.length; li++) ctx.fillText(empLines[li], rightX + 12, ry + li * 18);
+      } else {
+        for (const rm of activeRumors) {
+          if (ry > colY + colH - 26) break;
+          ctx.font = 'bold 11.5px "Songti SC", serif';
+          ctx.fillStyle = '#2c1d12';
+          ctx.fillText(`◆ ${rm.title}`, rightX + 10, ry);
+          ctx.font = '10.5px "Songti SC", serif';
+          ctx.fillStyle = 'rgba(52, 40, 28, 0.86)';
+          const rLines = wrapMapText(ctx, rm.text, rightW - 26, 2);
+          for (let li = 0; li < rLines.length; li++) ctx.fillText(rLines[li], rightX + 18, ry + 15 + li * 14);
+          ry += 18 + rLines.length * 15;
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
     const bSt = heroBuild ? heroBuild.state : null;
-    ctx.font = compact ? '11px "Songti SC", serif' : '12.5px "Songti SC", serif';
+    ctx.font = '12.5px "Songti SC", serif';
     ctx.fillStyle = '#5a3e28';
     const soulTxt = bSt
       ? `古剑魄 ×${bSt.swordSouls}  |  枯苇绒 ×${bSt.materials.reed_herb} · 霜髓晶 ×${bSt.materials.frost_grass} · 赤硝铁 ×${bSt.materials.iron_nitre}`
@@ -381,41 +505,39 @@ export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
     const soulLines = wrapMapText(ctx, soulTxt, scrollW - padX * 2, 1);
     if (soulLines[0]) ctx.fillText(soulLines[0], sx + padX, subY);
 
-    // 三才刀装栏
-    let curY = subY + (compact ? 20 : 28);
+    let curY = subY + 28;
     if (bSt) {
-      ctx.font = compact ? 'bold 12px "Songti SC", serif' : 'bold 13.5px "Songti SC", serif';
+      ctx.font = 'bold 13.5px "Songti SC", serif';
       ctx.fillStyle = '#7c2218';
       ctx.fillText('【当前三才刀装】', sx + padX, curY);
-      curY += compact ? 18 : 22;
+      curY += 22;
       for (const [slotKey, slotLabel] of [['guard', '刀镡'], ['tassel', '刀穗'], ['clasp', '鞘扣']]) {
         const eqId = bSt.equipped[slotKey];
         const info = eqId ? HERO_INSCRIPTIONS[eqId] : null;
-        ctx.font = compact ? 'bold 11.5px "Songti SC", serif' : 'bold 12.5px "Songti SC", serif';
+        ctx.font = 'bold 12.5px "Songti SC", serif';
         ctx.fillStyle = '#261b12';
         ctx.fillText(`${slotLabel}：${info ? info.name : '未佩'}`, sx + padX + 6, curY);
-        ctx.font = compact ? '11px "Songti SC", serif' : '12px "Songti SC", serif';
+        ctx.font = '12px "Songti SC", serif';
         ctx.fillStyle = 'rgba(54, 42, 30, 0.85)';
         if (info) {
           const descLines = wrapMapText(ctx, `— ${info.shortDesc}`, scrollW - padX * 2 - 120, 1);
           if (descLines[0]) ctx.fillText(descLines[0], sx + padX + 118, curY);
         }
-        curY += compact ? 18 : 22;
+        curY += 22;
       }
     }
 
     ctx.strokeStyle = 'rgba(66, 52, 38, 0.26)';
     ctx.beginPath(); ctx.moveTo(sx + padX, curY + 2); ctx.lineTo(sx + scrollW - padX, curY + 2); ctx.stroke();
 
-    // 江湖风闻手札列表
-    curY += compact ? 18 : 24;
-    ctx.font = compact ? 'bold 12px "Songti SC", serif' : 'bold 13.5px "Songti SC", serif';
+    curY += 24;
+    ctx.font = 'bold 13.5px "Songti SC", serif';
     ctx.fillStyle = '#7c2218';
     ctx.fillText('【沿途所闻手札】', sx + padX, curY);
     const activeRumors = RUMOR_ENTRIES.filter((r) => worldFacts && r.check(worldFacts, visitedRegions));
-    let ry = curY + (compact ? 20 : 26);
+    let ry = curY + 26;
     if (!activeRumors.length) {
-      ctx.font = compact ? '11.5px "Songti SC", serif' : '12.5px "Songti SC", serif';
+      ctx.font = '12.5px "Songti SC", serif';
       ctx.fillStyle = 'rgba(68, 54, 40, 0.72)';
       const empLines = wrapMapText(ctx, '风沙初起，尚未听闻关外秘辛。不妨与废茶棚老马叙话，或留心戍卒碑铭。', scrollW - padX * 2 - 12, 2);
       for (let li = 0; li < empLines.length; li++) ctx.fillText(empLines[li], sx + padX + 6, ry + li * 17);
@@ -423,10 +545,10 @@ export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
       const rumorMaxW = scrollW - padX * 2 - 24;
       for (const rm of activeRumors) {
         if (ry > sy + scrollH - 36) break;
-        ctx.font = compact ? 'bold 11.5px "Songti SC", serif' : 'bold 12.5px "Songti SC", serif';
+        ctx.font = 'bold 12.5px "Songti SC", serif';
         ctx.fillStyle = '#2c1d12';
         ctx.fillText(`◆ ${rm.title}`, sx + padX + 4, ry);
-        ctx.font = compact ? '11px "Songti SC", serif' : '12px "Songti SC", serif';
+        ctx.font = '12px "Songti SC", serif';
         ctx.fillStyle = 'rgba(52, 40, 28, 0.86)';
         const rLines = wrapMapText(ctx, rm.text, rumorMaxW, 2);
         for (let li = 0; li < rLines.length; li++) {
@@ -436,53 +558,58 @@ export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
       }
     }
 
-    if (!compact) {
-      ctx.textAlign = 'center';
-      ctx.font = '11.5px "Songti SC", serif';
-      ctx.fillStyle = 'rgba(54, 42, 30, 0.74)';
-      ctx.fillText(isTouch ? '轻触「← 返回」收卷 · 轻触右上「疆域舆图」切页' : '按 Q 返回舆图 · 按 Tab / Esc 收卷', sx + scrollW * 0.5, sy + scrollH - 16);
-    }
+    ctx.textAlign = 'center';
+    ctx.font = '11.5px "Songti SC", serif';
+    ctx.fillStyle = 'rgba(54, 42, 30, 0.74)';
+    ctx.fillText(isTouch ? '轻触「← 返回」收卷 · 轻触右上「疆域舆图」切页' : '按 Q 返回舆图 · 按 Tab / Esc 收卷', sx + scrollW * 0.5, sy + scrollH - 16);
     ctx.restore();
     return;
   }
 
   // 标题与当前所处流域（自动裁剪适配宽度，永不与按钮重叠！）
   ctx.textAlign = 'left';
-  ctx.font = compact ? 'bold 16px "Songti SC", "STSong", serif' : 'bold 20px "Songti SC", "STSong", serif';
+  ctx.font = compact ? 'bold 15.5px "Songti SC", "STSong", serif' : 'bold 20px "Songti SC", "STSong", serif';
   ctx.fillStyle = '#201811';
   const mapTitleStr = compact ? '赤沙悬墨 · 疆域舆图' : '赤 沙 悬 墨 · 五 万 六 千 尺 疆 域 舆 图';
   const fitTitle = wrapMapText(ctx, mapTitleStr, titleMaxW, 1)[0] || '疆域舆图';
   ctx.fillText(fitTitle, titleX, closeBtn.y + (compact ? 18 : 22));
 
-  ctx.font = compact ? '11px "Songti SC", "STSong", serif' : '12px "Songti SC", "STSong", serif';
-  ctx.fillStyle = 'rgba(54, 42, 30, 0.84)';
   const curBasin = hero ? resolveBasinAtPoint(hero.x, hero.y) : BASIN_DEFS[0];
   const litCount = litCampfires ? litCampfires.size : 1;
   const fogPct = mapFog ? Math.round(mapFog.getExploredRatio() * 100) : 100;
   const litBeaconsCnt = mapFog ? mapFog.getLitBeaconIds().length : WATCH_BEACON_SPECS.length;
   const stampTypeObj = MAP_STAMP_TYPES.find((t) => t.id === activeStampType) || MAP_STAMP_TYPES[2];
-  const shortBasinName = compact ? curBasin.name.split('·')[0].trim() : curBasin.name;
-  const subTxt = `${shortBasinName} · ${timeLabel} · 探索 ${fogPct}% · 望烽 ${litBeaconsCnt}/${WATCH_BEACON_SPECS.length} · 营火 ${litCount}/${CAMPFIRE_IDS.length}`;
-  const subMaxW = Math.max(120, stampBtn.x - (sx + padX) - 10);
-  const subLine = wrapMapText(ctx, subTxt, subMaxW, 1)[0] || subTxt;
-  ctx.fillText(subLine, sx + padX, subY);
 
-  // 可点击切换目印小胶囊（移动端无需键盘 1-4 即可切印章！）
-  ctx.fillStyle = 'rgba(156, 43, 34, 0.10)';
-  ctx.strokeStyle = 'rgba(140, 42, 32, 0.48)';
-  ctx.lineWidth = 1.0;
-  ctx.beginPath();
-  ctx.roundRect(stampBtn.x, stampBtn.y, stampBtn.w, stampBtn.h, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.font = compact ? 'bold 10.5px "Songti SC", serif' : 'bold 11.5px "Songti SC", serif';
-  ctx.fillStyle = '#7a1e16';
-  ctx.fillText(
-    (isTouch || compact) ? `目印：${stampTypeObj.label}` : `目印[1-4]：${stampTypeObj.label}`,
-    stampBtn.x + stampBtn.w * 0.5,
-    stampBtn.y + (compact ? 14 : 15),
-  );
+  if (useSideLayout) {
+    ctx.strokeStyle = 'rgba(58, 44, 30, 0.24)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath(); ctx.moveTo(sx + padX, headerBottom); ctx.lineTo(sx + scrollW - padX, headerBottom); ctx.stroke();
+  } else {
+    ctx.font = '12px "Songti SC", "STSong", serif';
+    ctx.fillStyle = 'rgba(54, 42, 30, 0.84)';
+    const subTxt = `${curBasin.name} · ${timeLabel} · 探索 ${fogPct}% · 望烽 ${litBeaconsCnt}/${WATCH_BEACON_SPECS.length} · 营火 ${litCount}/${CAMPFIRE_IDS.length}`;
+    const subMaxW = Math.max(120, (stampBtn ? stampBtn.x : (sx + scrollW - padX)) - (sx + padX) - 10);
+    const subLine = wrapMapText(ctx, subTxt, subMaxW, 1)[0] || subTxt;
+    ctx.fillText(subLine, sx + padX, subY);
+
+    if (stampBtn) {
+      ctx.fillStyle = 'rgba(156, 43, 34, 0.10)';
+      ctx.strokeStyle = 'rgba(140, 42, 32, 0.48)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.roundRect(stampBtn.x, stampBtn.y, stampBtn.w, stampBtn.h, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 11.5px "Songti SC", serif';
+      ctx.fillStyle = '#7a1e16';
+      ctx.fillText(
+        isTouch ? `目印：${stampTypeObj.label}` : `目印[1-4]：${stampTypeObj.label}`,
+        stampBtn.x + stampBtn.w * 0.5,
+        stampBtn.y + 15,
+      );
+    }
+  }
 
   const toM = (wx, wy) => ({ x: wx * scale + mapOffX, y: wy * scale + mapOffY });
 
@@ -749,9 +876,11 @@ export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
     ctx.restore();
   }
 
-  // 4. 玩家自定义朱砂目印
+  // 4. 玩家自定义朱砂目印（严格过滤老存档中越出舆图边界的异常目印！）
   if (heroBuild && heroBuild.state) {
     for (const st of heroBuild.state.mapStamps) {
+      if (!st || !Number.isFinite(st.x) || !Number.isFinite(st.y)) continue;
+      if (st.x < 0 || st.x > WORLD_W || st.y < 0 || st.y > WORLD_H) continue;
       const mp = toM(st.x, st.y);
       const tInfo = MAP_STAMP_TYPES.find((t) => t.id === st.typeId) || MAP_STAMP_TYPES[2];
       ctx.save();
@@ -801,8 +930,110 @@ export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
     ctx.restore();
   }
 
-  // 6. 底部自绘行迹栏（移动端紧凑两行，释放更大舆图画幅且杜绝 PC 键位提示）
-  if (compact) {
+  // 6. 移动端左栏行迹面板 + 直选四印 / 桌面端底栏行迹
+  if (useSideLayout && sideRect) {
+    ctx.fillStyle = 'rgba(38, 28, 18, 0.055)';
+    ctx.strokeStyle = 'rgba(58, 44, 30, 0.24)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.roundRect(sideRect.x, sideRect.y, sideRect.w, sideRect.h, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    const lx = sideRect.x + 10;
+    const rx = sideRect.x + sideRect.w - 10;
+    const innerW = sideRect.w - 20;
+    let cy = sideRect.y + 18;
+
+    // 当前所处流域 + 时辰
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 12.5px "Songti SC", serif';
+    ctx.fillStyle = '#7a1e16';
+    const basinShort = curBasin.name.split('·')[0].trim();
+    ctx.fillText(wrapMapText(ctx, `${basinShort} · ${timeLabel.slice(0, 2)}`, innerW, 1)[0], lx, cy);
+    cy += 16;
+
+    // 探索度进度条
+    ctx.font = '10.5px "Songti SC", serif';
+    ctx.fillStyle = '#523e2a';
+    ctx.fillText('山河探索', lx, cy);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 10.5px "Songti SC", serif';
+    ctx.fillText(`${fogPct}%`, rx, cy);
+    cy += 6;
+    ctx.fillStyle = 'rgba(54, 40, 27, 0.14)';
+    ctx.beginPath(); ctx.roundRect(lx, cy, innerW, 4, 2); ctx.fill();
+    ctx.fillStyle = '#a83022';
+    ctx.beginPath(); ctx.roundRect(lx, cy, Math.max(4, innerW * (fogPct / 100)), 4, 2); ctx.fill();
+    cy += 18;
+
+    // 探索统计 2 列对齐
+    const rows = [
+      ['望烽', `${litBeaconsCnt}/${WATCH_BEACON_SPECS.length}`, '营火', `${litCount}/${CAMPFIRE_IDS.length}`],
+      ['据点', `${clearedShCount}/${shList.length}`, '绝景', `${seenVistaCount}/${vistaList.length}`],
+      ['奇观', `${seenWonderCount}/${wonderList.length}`, '行迹', `${earnedSeals.length}`],
+    ];
+    const halfW = innerW * 0.5;
+    for (const [k1, v1, k2, v2] of rows) {
+      ctx.textAlign = 'left';
+      ctx.font = '10.5px "Songti SC", serif';
+      ctx.fillStyle = '#624d36';
+      ctx.fillText(k1, lx, cy);
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 10.5px "Songti SC", serif';
+      ctx.fillStyle = '#2a1e14';
+      ctx.fillText(v1, lx + halfW - 6, cy);
+
+      ctx.textAlign = 'left';
+      ctx.font = '10.5px "Songti SC", serif';
+      ctx.fillStyle = '#624d36';
+      ctx.fillText(k2, lx + halfW + 4, cy);
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 10.5px "Songti SC", serif';
+      ctx.fillStyle = '#2a1e14';
+      ctx.fillText(v2, rx, cy);
+      cy += 16;
+    }
+
+    // 分割线 + 已悟残锋
+    ctx.strokeStyle = 'rgba(58, 44, 30, 0.18)';
+    ctx.beginPath(); ctx.moveTo(lx, cy - 6); ctx.lineTo(rx, cy - 6); ctx.stroke();
+    cy += 6;
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 10.5px "Songti SC", serif';
+    ctx.fillStyle = '#5c3c22';
+    const scarShort = learnedScars.length
+      ? `残锋：${learnedScars.map((id) => (BLADE_SCARS[id] ? BLADE_SCARS[id].name : id)).join(' · ')}`
+      : '残锋：尚未参悟';
+    const scarLines = wrapMapText(ctx, scarShort, innerW, 2);
+    for (let li = 0; li < scarLines.length; li++) {
+      ctx.fillText(scarLines[li], lx, cy + li * 14);
+    }
+
+    // 底部 2×2 直选朱砂目印按钮（疑 / 险 / 宝 / 胜）
+    if (stampGridBtns.length) {
+      const labelY = stampGridBtns[0].y - 6;
+      ctx.textAlign = 'left';
+      ctx.font = '10px "Songti SC", serif';
+      ctx.fillStyle = '#6a5238';
+      ctx.fillText('轻触切换目印（点图面落印）', lx, labelY);
+      for (const sb of stampGridBtns) {
+        const isAct = sb.id === activeStampType;
+        ctx.fillStyle = isAct ? 'rgba(156, 43, 34, 0.18)' : 'rgba(54, 40, 27, 0.06)';
+        ctx.strokeStyle = isAct ? sb.color : 'rgba(54, 40, 27, 0.30)';
+        ctx.lineWidth = isAct ? 1.5 : 1.0;
+        ctx.beginPath(); ctx.roundRect(sb.x, sb.y, sb.w, sb.h, 4); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = isAct ? 'bold 11.5px "Songti SC", serif' : '11px "Songti SC", serif';
+        ctx.fillStyle = isAct ? sb.color : '#3a2c1e';
+        ctx.fillText(`「${sb.label}」`, sb.x + sb.w * 0.5, sb.y + 16);
+      }
+      ctx.textAlign = 'center';
+      ctx.font = '10px "Songti SC", serif';
+      ctx.fillStyle = 'rgba(72, 54, 38, 0.78)';
+      ctx.fillText('点已亮营火可缩地驿行', sideRect.x + sideRect.w * 0.5, sideRect.y + sideRect.h - 7);
+    }
+  } else if (compact) {
     const footerLineY = sy + scrollH - 46;
     ctx.strokeStyle = 'rgba(66, 52, 38, 0.24)';
     ctx.lineWidth = 1.0;
@@ -829,13 +1060,7 @@ export function drawInkWorldMapOverlay(ctx, viewW, viewH, {
     ctx.textAlign = 'center';
     ctx.font = '10.5px "Songti SC", "STSong", serif';
     ctx.fillStyle = 'rgba(54, 42, 30, 0.72)';
-    ctx.fillText(
-      isTouch
-        ? '轻触已亮营火：缩地驿行 · 轻触空白：落印/消印 · 轻触右上切换目印'
-        : '点击已亮营火缩地驿行 · 点击空白落印/消印 · Q 翻《风闻·刀装》',
-      sx + scrollW * 0.5,
-      sy + scrollH - 12,
-    );
+    ctx.fillText('轻触已亮营火缩地驿行 · 轻触空白落印/消印', sx + scrollW * 0.5, sy + scrollH - 12);
   } else {
     const footerY = sy + scrollH - 82;
     ctx.strokeStyle = 'rgba(66, 52, 38, 0.28)';

@@ -237,7 +237,7 @@ export const PLATEAU_REGION_SPEC = Object.freeze({
           type: 'blade_scar',
           dx: 20,
           dy: -20,
-          label: '参悟「崩山试锋石」（解锁长按 J 崩山斩）',
+          label: '参悟「崩山试锋石」',
         },
         { id: 'pl_altar_braz_1', type: 'brazier_stand', dx: -120, dy: -45 },
         { id: 'pl_altar_braz_2', type: 'brazier_stand', dx: 145, dy: -45 },

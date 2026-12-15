@@ -1039,12 +1039,15 @@ export function installAbilityInheritance(app) {
         ctx.moveTo(8, -62 + bob); ctx.lineTo(16, -71 + bob); ctx.lineTo(5, -66 + bob); ctx.closePath(); ctx.fill();
 
         if (i === 0) {
+          const isTouchT = Boolean(app.touchControls && app.touchControls.isEnabled());
           ctx.globalAlpha = 0.96;
           ctx.font = 'bold 12.5px "Songti SC", "STSong", serif';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#ffe8a8';
           ctx.fillText(
-            iaidoTrial.step === 'iaido_single' ? '长按 K 蓄势金鸣 → 松开拔刀斩' : '长按 K 穿身拔刀 · 一闪贯双影',
+            isTouchT
+              ? (iaidoTrial.step === 'iaido_single' ? '长按「绝」蓄势金鸣 → 松开拔刀斩' : '长按「绝」穿身拔刀 · 一闪贯双影')
+              : (iaidoTrial.step === 'iaido_single' ? '长按 K 蓄势金鸣 → 松开拔刀斩' : '长按 K 穿身拔刀 · 一闪贯双影'),
             0,
             -84,
           );
@@ -1085,10 +1088,11 @@ export function installAbilityInheritance(app) {
       ctx.beginPath(); ctx.ellipse(trial.ringX, rsy, 56, 26, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
 
+      const isTouchT = Boolean(app.touchControls && app.touchControls.isEnabled());
       ctx.font = 'bold 13px "Songti SC", "STSong", serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#e4fff8';
-      ctx.fillText('I / 右键 · 逐影穿环', trial.ringX, rsy - 36);
+      ctx.fillText(isTouchT ? '轻触「影」· 逐影穿环' : 'I / 右键 · 逐影穿环', trial.ringX, rsy - 36);
     } else if (trial.step === 'backstab_phantom' && trial.phantom && trial.phantom.alive) {
       const ph = trial.phantom;
       const psy = ph.y - ph.z * CONTINUOUS_CLIFF_H;
@@ -1123,11 +1127,18 @@ export function installAbilityInheritance(app) {
       ctx.fillStyle = '#a8f4e4';
       ctx.beginPath(); ctx.arc(0, -56 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
 
+      const isTouchT = Boolean(app.touchControls && app.touchControls.isEnabled());
       ctx.globalAlpha = 0.95;
       ctx.font = 'bold 12.5px "Songti SC", "STSong", serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = ph.backstabbedBlink ? '#ffe89c' : '#d8fff6';
-      ctx.fillText(ph.backstabbedBlink ? 'J · 逐影斩碎幻影' : 'I / 右键 · 绕背瞬移', 0, -76);
+      ctx.fillText(
+        isTouchT
+          ? (ph.backstabbedBlink ? '「斩」· 逐影斩碎幻影' : '轻触「影」· 绕背瞬移')
+          : (ph.backstabbedBlink ? 'J · 逐影斩碎幻影' : 'I / 右键 · 绕背瞬移'),
+        0,
+        -76,
+      );
       ctx.restore();
     }
     ctx.restore();
@@ -1137,15 +1148,24 @@ export function installAbilityInheritance(app) {
     if (silhouetteOnly || app.cutsceneDir?.active || app.ui.onTitleScreen) return;
     let label = '';
     let isIaidoBar = false;
+    const isTouchT = Boolean(app.touchControls && app.touchControls.isEnabled());
     if (trial.active) {
-      label = trial.step === 'blink_ring'
-        ? '逐影试锋 (1/2) · 按 I / 右键 瞬移掠影'
-        : '逐影试锋 (2/2) · 按 I / 右键 绕背 → J 斩碎青墨幻影';
+      label = isTouchT
+        ? (trial.step === 'blink_ring'
+            ? '逐影试锋 (1/2) · 轻触「影」瞬移掠影'
+            : '逐影试锋 (2/2) · 轻触「影」绕背 → 「斩」斩碎青墨幻影')
+        : (trial.step === 'blink_ring'
+            ? '逐影试锋 (1/2) · 按 I / 右键 瞬移掠影'
+            : '逐影试锋 (2/2) · 按 I / 右键 绕背 → J 斩碎青墨幻影');
     } else if (iaidoTrial.active) {
       isIaidoBar = true;
-      label = iaidoTrial.step === 'iaido_single'
-        ? '拔刀试锋 (1/2) · 长按 K 纳刀蓄势金鸣 → 松开拔刀斩碎刀影'
-        : '拔刀试锋 (2/2) · 长按 K 蓄势 → 一闪贯穿前后双影';
+      label = isTouchT
+        ? (iaidoTrial.step === 'iaido_single'
+            ? '拔刀试锋 (1/2) · 长按「绝」蓄势金鸣 → 松开拔刀斩碎刀影'
+            : '拔刀试锋 (2/2) · 长按「绝」蓄势 → 一闪贯穿前后双影')
+        : (iaidoTrial.step === 'iaido_single'
+            ? '拔刀试锋 (1/2) · 长按 K 纳刀蓄势金鸣 → 松开拔刀斩碎刀影'
+            : '拔刀试锋 (2/2) · 长按 K 蓄势 → 一闪贯穿前后双影');
     } else {
       return;
     }

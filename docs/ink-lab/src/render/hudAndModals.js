@@ -59,16 +59,26 @@ export function installHudAndModals(app) {
       modalPortraitEl.classList.toggle('has-portrait', Boolean(svg));
       modalHeaderEl?.classList.toggle('with-portrait', Boolean(svg));
     }
+    const isTouch = Boolean(app.touchControls && app.touchControls.isEnabled());
     if (modalHintEl) {
       const hasAdjust = app.modalState.options.some((o) => typeof o.onAdjust === 'function');
-      modalHintEl.textContent = hasAdjust
-        ? 'W/S 选栏 · A/D 调节 · Enter 切换 · Esc 返回'
-        : app.modalState.onCancel
-          ? 'W/S 或 ↑/↓ 选择 · Enter / E 确认 · Esc 取消'
-          : 'W/S 或 ↑/↓ 选择 · Enter / E 确认';
+      if (isTouch) {
+        modalHintEl.textContent = hasAdjust
+          ? '轻触选项调节 · 点空白处或返回收起'
+          : app.modalState.onCancel
+            ? '轻触选项确认 · 点空白处收起'
+            : '轻触选项确认';
+      } else {
+        modalHintEl.textContent = hasAdjust
+          ? 'W/S 选栏 · A/D 调节 · Enter 切换 · Esc 返回'
+          : app.modalState.onCancel
+            ? 'W/S 或 ↑/↓ 选择 · Enter / E 确认 · Esc 取消'
+            : 'W/S 或 ↑/↓ 选择 · Enter / E 确认';
+      }
     }
     if (modalOptsEl) {
       modalOptsEl.innerHTML = '';
+      modalOptsEl.classList.toggle('grid-2col', app.modalState.options.length >= 5);
       app.modalState.options.forEach((opt, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -88,6 +98,15 @@ export function installHudAndModals(app) {
       });
     }
     modalEl.classList.add('visible');
+  }
+
+  if (modalEl && !modalEl._backdropBound) {
+    modalEl._backdropBound = true;
+    modalEl.addEventListener('click', (e) => {
+      if (e.target === modalEl && app.modalState && typeof app.modalState.onCancel === 'function') {
+        app.modalState.onCancel();
+      }
+    });
   }
 
   function openMemoryModal(cfg) {
@@ -329,16 +348,25 @@ export function installHudAndModals(app) {
   }
 
   function openControlsRefModal(returnFn) {
+    const isTouch = Boolean(app.touchControls && app.touchControls.isEnabled());
+    const lines = isTouch
+      ? [
+          '【触屏】左半屏滑行移动（外推自动疾跑）· 左缘「隐」静步潜行',
+          '右下「斩」连击 / 长按蓄力重劈 · 「弹」完美弹反 / 长按格挡 · 「掠」垫步闪避',
+          '「暗/绝」短按掷暗器 / 上滑切暗器 / 解锁居合后长按蓄势拔刀',
+          '轻触敌身硬锁定（点空地解锁）· 点左上血条「酒葫芦」饮酒 · 底部情境条一键交互/处决',
+          '右上「图」轻点开舆图 / 长按清风引路 · 「歇」打开暂歇菜单与墨录',
+        ]
+      : [
+          '【键盘】WASD 游历 · Shift 疾跑 · Z 潜行(一键切换) · Space 轻功见影',
+          'J 轻斩 / 长按崩山 · K 蓄居合 · L / F 架刀弹反',
+          'V/中键 锁定(X 切目标) · E 交互/暗袭 · Q 饮酒 · C/G 暗器 · N 清风引路 · Tab 舆图 · Esc 暂停',
+          '【手柄】左摇杆/十字键 移动 · LT 疾跑 · L3 锁定 · R3 下蹲 · B/LB 见影',
+          'X 轻重斩 · Y 居合 · RB/RT 架刀弹反 · A 交互 · Select 舆图 · Start 暂停',
+        ];
     openMemoryModal({
-      title: '键位与手柄一览',
-      desc: [
-        '【键盘】WASD 游历 · Shift 疾跑 · Z 潜行(一键切换) · Space 轻功见影',
-        'J 轻斩 / 长按崩山 · K 蓄居合 · L / F 架刀弹反',
-        'V/中键 锁定(X 切目标) · E 交互/暗袭 · Q 饮酒 · C/G 暗器 · N 清风引路 · Tab 舆图 · Esc 暂停',
-        '【手柄】左摇杆/十字键 移动 · LT 疾跑 · L3 锁定 · R3 下蹲 · B/LB 见影',
-        'X 轻重斩 · Y 居合 · RB/RT 架刀弹反 · A 交互',
-        '十字键上 饮酒 · 十字键下 抛石 · Select 舆图 · Start 暂停',
-      ].join('\n'),
+      title: isTouch ? '触屏操控指南' : '键位与手柄一览',
+      desc: lines.join('\n'),
       selectedIdx: 0,
       options: [{ label: '返回设置', action: () => returnFn() }],
       onCancel: () => returnFn(),
@@ -346,6 +374,7 @@ export function installHudAndModals(app) {
   }
 
   function openSettingsModal(returnFn, keepIdx = 0) {
+    const isTouch = Boolean(app.touchControls && app.touchControls.isEnabled());
     const pct = (v) => `${Math.round(v * 100)}%`;
     const stepVol = (key, delta, idx) => {
       app.gameSettings[key] = clamp(Math.round((app.gameSettings[key] + delta) * 10) / 10, 0, 1);
@@ -362,7 +391,9 @@ export function installHudAndModals(app) {
     };
     openMemoryModal({
       title: '系统设置',
-      desc: '可按 A/D 或左右方向键微调音量，Enter / E 切换开关（自动保存）。',
+      desc: isTouch
+        ? '轻触下方选项调节音量与开关（自动保存）。'
+        : '可按 A/D 或左右方向键微调音量，Enter / E 切换开关（自动保存）。',
       selectedIdx: keepIdx,
       options: [
         {
@@ -416,7 +447,7 @@ export function installHudAndModals(app) {
           },
         },
         {
-          label: '操作键位与手柄一览',
+          label: isTouch ? '触屏操控指南' : '操作键位与手柄一览',
           action: () => openControlsRefModal(() => openSettingsModal(returnFn, 6)),
         },
         {

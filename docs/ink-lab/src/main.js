@@ -161,8 +161,12 @@ function boot() {
 
   app.resize = () => {
     app.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    app.viewW = Math.max(640, window.innerWidth);
-    app.viewH = Math.max(420, window.innerHeight);
+    const rect = app.canvas.getBoundingClientRect ? app.canvas.getBoundingClientRect() : null;
+    const cssW = (rect && rect.width > 1) ? rect.width : (window.innerWidth || 1280);
+    const cssH = (rect && rect.height > 1) ? rect.height : (window.innerHeight || 720);
+    // 严格 1:1 匹配真实视口像素，彻底消除手机横屏（360~390px）强制 420px 压扁导致的文字/舆图拉伸与热区偏移！
+    app.viewW = Math.max(1, Math.round(cssW));
+    app.viewH = Math.max(1, Math.round(cssH));
     app.canvas.width = Math.round(app.viewW * app.dpr);
     app.canvas.height = Math.round(app.viewH * app.dpr);
     app.charCanvas.width = app.canvas.width;
@@ -170,6 +174,13 @@ function boot() {
   };
   app.resize();
   window.addEventListener('resize', app.resize);
+  window.addEventListener('orientationchange', () => {
+    app.resize();
+    setTimeout(app.resize, 160);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', app.resize);
+  }
 
   app.syncControlsBar = () => {
     if (!app.hero || !app.hero.abilities) return;
@@ -308,7 +319,7 @@ function boot() {
   crashLogger.recordHeartbeat();
   if (crashLogger.getSummary().detectedPreviousHardCrash) {
     setTimeout(() => {
-      app.showSaveToast?.('检测到上次游玩异常闪退 · 按 Esc 暂停可一键导出诊断日志', 4.8);
+      app.showSaveToast?.('检测到上次游玩异常闪退 · 可在暂歇菜单一键导出诊断日志', 4.8);
     }, 900);
   }
 

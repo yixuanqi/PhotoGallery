@@ -895,8 +895,8 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
       viewH,
       velX: hero ? (hero.vx || 0) : 0,
       velY: hero ? (hero.vy || 0) : 0,
-      frameBudgetMs: isInkDomain ? 2.2 : 2.4,
-      maxBakesPerFrame: 1,
+      frameBudgetMs: isInkDomain ? 2.4 : 2.8,
+      maxBakesPerFrame: 4,
     });
     const S = TERRAIN_STYLES[activeCache.styleId] || TERRAIN_STYLES.C;
     if (!isInkDomain) {

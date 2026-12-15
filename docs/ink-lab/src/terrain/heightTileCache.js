@@ -233,8 +233,8 @@ export function createHeightTileCache({ minCapacity = 28 } = {}) {
     if (cache.has(k)) return true;
     let st = pendingBuilds.get(k);
     if (!st) {
-      // 控制同时挂起构建的碎片数，避免快速掉头积压内存
-      if (pendingBuilds.size >= 4) {
+      // 控制同时挂起构建的碎片数（放宽至 8，避免对角疾跑与折返时反复冲掉半成品高度片）
+      if (pendingBuilds.size >= 8) {
         const oldestPending = pendingBuilds.keys().next().value;
         pendingBuilds.delete(oldestPending);
       }

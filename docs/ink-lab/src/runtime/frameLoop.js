@@ -763,6 +763,11 @@ export function installFrameLoop(app) {
       }
     }
 
+    if (app.canvas && app.canvas.clientWidth > 1 && app.canvas.clientHeight > 1) {
+      if (Math.abs(app.canvas.clientWidth - app.viewW) >= 2 || Math.abs(app.canvas.clientHeight - app.viewH) >= 2) {
+        app.resize?.();
+      }
+    }
     const slowMult = app.fx.shadowSlow > 0 ? 0.34 : 1.0;
     const dt = (app.ui.paused || app.ui.onTitleScreen || app.cutsceneDir.active || Boolean(app.modalState) || app.worldState.mapOpen || (app.compendium && app.compendium.open) || Boolean(app.worldState.transition) || app.fx.hitstop > 0)
       ? 0 : rawDt * app.ui.timeScale * slowMult;
@@ -960,7 +965,7 @@ export function installFrameLoop(app) {
                   app.fx.healVignette = Math.max(app.fx.healVignette, 0.55);
                   app.spawnShockwave(nearCave.x, nearCave.y - 36, { maxR: 138, color: INK.GOLD, heavy: true, duration: 0.44 });
                   app.spawnHealWisps(app.hero.x, app.hero.y - 38, 22);
-                  app.showAreaTitle('绝 学 初 悟 · 轻 功 见 影', '已解锁 Space 瞬移闪避 · 获玄铁碎锋 ×1', 3.4);
+                  app.showAreaTitle('绝 学 初 悟 · 轻 功 见 影', tc ? '已解锁「掠」瞬移闪避 · 获玄铁碎锋 ×1' : '已解锁 Space 瞬移闪避 · 获玄铁碎锋 ×1', 3.4);
                 }
                 app.showLore({
                   kind: 'sword_soul',
@@ -1665,7 +1670,7 @@ export function installFrameLoop(app) {
               app.spawnShockwave(bladeScarSpot.x, bladeScarSpot.y - 26, { maxR: 110, color: INK.GOLD, heavy: true, duration: 0.40 });
               app.spawnHealWisps(app.hero.x, app.hero.y - 34, 16);
               if (scar.id === 'trial_heavy_cleave') {
-                app.showAreaTitle('绝 学 初 悟 · 崩 山 蓄 力', '已解锁长按 J 崩山斩 · 获玄铁碎锋 ×1', 3.2);
+                app.showAreaTitle('绝 学 初 悟 · 崩 山 蓄 力', tc ? '已解锁长按「斩」崩山斩 · 获玄铁碎锋 ×1' : '已解锁长按 J 崩山斩 · 获玄铁碎锋 ×1', 3.2);
               } else {
                 app.showSaveToast(`已悟残锋 · ${scar.name}`, 3.0);
               }
@@ -3708,6 +3713,7 @@ export function installFrameLoop(app) {
           viewW: app.viewW,
           viewH: app.viewH,
           time: now * 0.001,
+          isTouch: Boolean(tc),
         });
       }
       if (!app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen && app.continent.wayfinder) {
@@ -3948,7 +3954,7 @@ export function installFrameLoop(app) {
         app.ctx.textAlign = 'right';
         app.ctx.font = '11.5px "Songti SC", "STSong", serif';
         app.ctx.fillStyle = '#cbb38a';
-        app.ctx.fillText('Space / Esc 跳过', app.viewW - 22, app.viewH - barH * 0.42);
+        app.ctx.fillText(tc ? '轻触跳过' : 'Space / Esc 跳过', app.viewW - 22, app.viewH - barH * 0.42);
         app.ctx.restore();
       }
     }
