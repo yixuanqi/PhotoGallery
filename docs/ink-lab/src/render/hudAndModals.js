@@ -102,7 +102,17 @@ export function installHudAndModals(app) {
 
   if (modalEl && !modalEl._backdropBound) {
     modalEl._backdropBound = true;
+    // Touch actions can open a modal on pointerdown. Its synthetic click
+    // must not dismiss a dialog that was not there when the tap began.
+    let backdropPress = null;
+    modalEl.addEventListener('pointerdown', (e) => {
+      backdropPress = e.target === modalEl ? app.modalState : null;
+    }, true);
+    modalEl.addEventListener('pointercancel', () => { backdropPress = null; });
     modalEl.addEventListener('click', (e) => {
+      const startedHere = backdropPress && backdropPress === app.modalState;
+      backdropPress = null;
+      if (!startedHere) return;
       if (e.target === modalEl && app.modalState && typeof app.modalState.onCancel === 'function') {
         app.modalState.onCancel();
       }
