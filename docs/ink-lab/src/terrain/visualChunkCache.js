@@ -84,6 +84,9 @@ export function createVisualChunkCache({
     lastVisibleMissing: 0,
     lastVisibleCoarse: 0,
     peakVisibleMissing: 0,
+    lastWarmUpMs: 0,
+    lastWarmUpChunks: 0,
+    lastWarmUpAtMs: 0,
   };
 
   function keyOf(cx, cy) {
@@ -345,6 +348,7 @@ export function createVisualChunkCache({
 
   /** 启动/传送/出洞全视口同步预热：按真实分辨率与缩放一次烘齐整屏所有分块，彻底消除开屏与传送时的方块加载过程！ */
   function warmUpViewport(camX, camY, viewW = 1920, viewH = 1080, zoom = 0.95, extraRing = 0) {
+    const tWarm0 = typeof performance !== 'undefined' ? performance.now() : 0;
     const effZoom = Math.max(0.55, Number.isFinite(zoom) ? zoom : 0.95);
     const halfW = (Math.max(640, viewW) * 0.5) / effZoom + 96;
     const halfH = (Math.max(400, viewH) * 0.5) / effZoom + 96;
@@ -363,18 +367,42 @@ export function createVisualChunkCache({
     const hTy1 = clamp(Math.floor(Math.min(WORLD_H - 1, (cy1 + 1) * CHUNK_PX + 3.3 * CLIFF_H + 32) / HEIGHT_TILE_PX), 0, MAX_HEIGHT_TILE_Y);
     heightCache.ensureMinCapacityForView((hTx1 - hTx0 + 1) * (hTy1 - hTy0 + 1) + 4);
 
-    let warmed = 0;
+    // 优先按距镜头中心由近及远排序：时间预算内直出 1:1 精烘，超出预算的外围块以 2.5D 粗 LOD 秒出覆盖，
+    // 兼顾 PC 瞬间精烘与移动端传送/出洞零卡死（外围粗块在随后 2~3 帧平滑升格 1:1，全程 0 空白块）！
+    const targets = [];
+    const ccx = camX / CHUNK_PX - 0.5;
+    const ccy = camY / CHUNK_PX - 0.5;
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
         const existing = getChunk(cx, cy);
         if (!existing || existing.isCoarse) {
-          bakeNow(cx, cy, { immediate: true });
-          warmed += 1;
+          const d2 = (cx - ccx) * (cx - ccx) + (cy - ccy) * (cy - ccy);
+          targets.push({ cx, cy, d2, hasCoarse: Boolean(existing && existing.isCoarse) });
         }
+      }
+    }
+    targets.sort((a, b) => a.d2 - b.d2);
+
+    const fineBudgetMs = 36;
+    let warmed = 0;
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      const elapsed = typeof performance !== 'undefined' ? (performance.now() - tWarm0) : 0;
+      if (i === 0 || elapsed < fineBudgetMs) {
+        bakeNow(t.cx, t.cy, { immediate: true });
+        warmed += 1;
+      } else if (!t.hasCoarse) {
+        bakeCoarseNow(t.cx, t.cy);
+        warmed += 1;
       }
     }
     telemetry.lastVisibleCount = needCount;
     telemetry.lastVisibleMissing = 0;
+    if (typeof performance !== 'undefined' && warmed > 0) {
+      telemetry.lastWarmUpMs = Number((performance.now() - tWarm0).toFixed(1));
+      telemetry.lastWarmUpChunks = warmed;
+      telemetry.lastWarmUpAtMs = performance.now();
+    }
     return warmed;
   }
 

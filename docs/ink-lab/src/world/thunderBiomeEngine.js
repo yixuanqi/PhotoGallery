@@ -304,8 +304,9 @@ export function createThunderBiomeEngine({ heightCache, spriteBank = null }) {
   function update(dt, { hero, enemies, props, onEffect, onHeroHit } = {}) {
     if (!Number.isFinite(dt) || dt <= 0) return;
 
-    // 衰减机关冷却与发光
-    if (Array.isArray(props)) {
+    // 衰减机关冷却与发光（仅在断雷峡谷/雷台附近或存在活跃雷弧/雷钟时扫描 props，零全图空转）
+    const nearThunder = !hero || (hero.x >= 32500 && hero.y <= 17500);
+    if (Array.isArray(props) && (nearThunder || chainArcs.length > 0 || bellWards.length > 0)) {
       for (let i = 0; i < props.length; i++) {
         const pr = props[i];
         if (!pr) continue;

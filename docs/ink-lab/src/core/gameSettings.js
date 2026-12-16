@@ -10,7 +10,53 @@ export const DEFAULT_GAME_SETTINGS = Object.freeze({
   bossDrumVol: 0.85,
   screenShake: true,
   hitFlash: true,
+  perfMode: 'auto', // 'auto' | 'eco' | 'high'
 });
+
+const VALID_PERF_MODES = new Set(['auto', 'eco', 'high']);
+
+export function resolvePerfProfile(perfMode = 'auto', {
+  isTouch = false,
+  vw = 1280,
+  vh = 720,
+} = {}) {
+  const mode = VALID_PERF_MODES.has(perfMode) ? perfMode : 'auto';
+  const isMobileLike = Boolean(isTouch || Math.max(vw || 0, vh || 0) <= 960);
+  if (mode === 'eco') {
+    return {
+      mode: 'eco',
+      label: '省电低温 (30帧 · 低热)',
+      maxDpr: 1.15,
+      targetFps: 30,
+      isMobileLike,
+    };
+  }
+  if (mode === 'high') {
+    return {
+      mode: 'high',
+      label: '高清高帧 (60帧)',
+      maxDpr: 2.0,
+      targetFps: 60,
+      isMobileLike,
+    };
+  }
+  if (isMobileLike) {
+    return {
+      mode: 'auto',
+      label: '自动推荐 (45帧 · 降热)',
+      maxDpr: 1.35,
+      targetFps: 45,
+      isMobileLike: true,
+    };
+  }
+  return {
+    mode: 'auto',
+    label: '自动推荐 (60帧)',
+    maxDpr: 2.0,
+    targetFps: 60,
+    isMobileLike: false,
+  };
+}
 
 function clampSettingUnit(v, fallback) {
   const n = Number(v);
@@ -27,6 +73,7 @@ export function sanitizeGameSettings(raw) {
     bossDrumVol: clampSettingUnit(src.bossDrumVol, DEFAULT_GAME_SETTINGS.bossDrumVol),
     screenShake: typeof src.screenShake === 'boolean' ? src.screenShake : DEFAULT_GAME_SETTINGS.screenShake,
     hitFlash: typeof src.hitFlash === 'boolean' ? src.hitFlash : DEFAULT_GAME_SETTINGS.hitFlash,
+    perfMode: VALID_PERF_MODES.has(src.perfMode) ? src.perfMode : DEFAULT_GAME_SETTINGS.perfMode,
   };
 }
 

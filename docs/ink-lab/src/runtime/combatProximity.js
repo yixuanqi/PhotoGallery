@@ -4,9 +4,9 @@ export function inEnemyUpdateRange(hero, enemy) {
 }
 
 // 洞窟只检查当前房间。近身交互可指定更小的距离，保留各自的触发边界。
-export function hasActiveCombat(app, nearDistance = null) {
+export function hasActiveCombat(app, nearDistance = null, overworldEnemies = app.enemies) {
   const cave = app.worldState.activeCave;
-  const enemies = cave ? cave.enemies : app.enemies;
+  const enemies = cave ? cave.enemies : overworldEnemies;
   return (enemies || []).some((e) => {
     if (!e || e.hiddenMigrated || e.standDown || e.yielded || e.animState === 'dead'
       || e.animState === 'mercy_kneel' || e.alertState !== 'combat') return false;

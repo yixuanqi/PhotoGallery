@@ -886,6 +886,7 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
 
   function renderTerrainLayer(ctx, { camX, camY, zoom, viewW, viewH, time, factsProxy, renderMode = 'normal', stage = null, hero = null, animState = null }) {
     const isInkDomain = renderMode === 'ink_domain';
+    if (inkWashSprites.evictIdle) inkWashSprites.evictIdle();
     const activeCache = isInkDomain ? domainVisualCache : visualCache;
     const chunkStats = activeCache.renderVisibleChunks(ctx, {
       camX,
@@ -1082,13 +1083,17 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
   function getMemoryStats() {
     const vStats = visualCache.getMemoryStats ? visualCache.getMemoryStats() : { chunks: visualCache.size, capacity: visualCache.capacity, gpuEstMB: 0, releasedSurfaces: 0 };
     const dStats = domainVisualCache.getMemoryStats ? domainVisualCache.getMemoryStats() : { chunks: domainVisualCache.size, capacity: domainVisualCache.capacity, gpuEstMB: 0, releasedSurfaces: 0 };
+    const sStats = inkWashSprites.getMemoryStats ? inkWashSprites.getMemoryStats() : { count: 0, gpuEstMB: 0, biomes: {}, lastBakeEvent: null, bakeEvents: [] };
+    const terrainGpuMB = Number((vStats.gpuEstMB + dStats.gpuEstMB).toFixed(1));
     return {
       visual: vStats,
       domain: dStats,
+      sprites: sStats,
       heightTiles: heightCache.size,
       heightCap: heightCache.capacity,
       heightEstMB: Number(((heightCache.size * heightCache.bytesPerTile) / (1024 * 1024)).toFixed(1)),
-      totalGpuCanvasMB: Number((vStats.gpuEstMB + dStats.gpuEstMB).toFixed(1)),
+      totalGpuCanvasMB: terrainGpuMB,
+      totalAllCanvasMB: Number((terrainGpuMB + (sStats.gpuEstMB || 0)).toFixed(1)),
     };
   }
 

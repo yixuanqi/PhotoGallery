@@ -1034,7 +1034,7 @@ export function createInkSanctuariesSystem({ heightCache, spriteBank = null }) {
       ctx.save();
       const lakeSp = sprites.getOasisLake();
       if (!isDomain && lakeSp && lakeSp.canvas) {
-        ctx.drawImage(lakeSp.canvas, oasis.x - lakeSp.ax, lakeBaseSy - lakeSp.ay + 12);
+        ctx.drawImage(lakeSp.canvas, oasis.x - lakeSp.ax, lakeBaseSy - lakeSp.ay + 12, lakeSp.w, lakeSp.h);
       } else {
         ctx.strokeStyle = 'rgba(17, 15, 13, 0.52)'; ctx.lineWidth = 2.0;
         ctx.beginPath(); ctx.ellipse(oasis.x, lakeBaseSy + 80, 520, 200, 0, 0, Math.PI * 2); ctx.stroke();
@@ -1244,7 +1244,7 @@ export function createInkSanctuariesSystem({ heightCache, spriteBank = null }) {
       const denseSpine = bamboo.streamSpine || streamPts;
       const streamSp = sprites.getBambooStream();
       if (!isDomain && streamSp && streamSp.canvas) {
-        ctx.drawImage(streamSp.canvas, bamboo.x - streamSp.ax, bsy - streamSp.ay);
+        ctx.drawImage(streamSp.canvas, bamboo.x - streamSp.ax, bsy - streamSp.ay, streamSp.w, streamSp.h);
 
         // 1) 上瀑碧潭柔缓同心水波 + 下游「翠影汇潭」柔缓汇水波环
         const upPoolY = bamboo.y - 670 - bamboo.z * CLIFF_H;

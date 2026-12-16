@@ -457,12 +457,31 @@ export function installHudAndModals(app) {
           },
         },
         {
+          label: `性能画质：${(app.getPerfProfile ? app.getPerfProfile().label : '自动推荐')}`,
+          action: () => {
+            const order = ['auto', 'eco', 'high'];
+            const idx = order.indexOf(app.gameSettings.perfMode || 'auto');
+            app.gameSettings.perfMode = order[(idx + 1) % order.length];
+            app.applyGameSettingsToEngine();
+            app.audio.play('stamp_mark');
+            openSettingsModal(returnFn, 6);
+          },
+          onAdjust: (d) => {
+            const order = ['auto', 'eco', 'high'];
+            const idx = order.indexOf(app.gameSettings.perfMode || 'auto');
+            app.gameSettings.perfMode = order[(idx + (d < 0 ? order.length - 1 : 1)) % order.length];
+            app.applyGameSettingsToEngine();
+            app.audio.play('stamp_mark');
+            openSettingsModal(returnFn, 6);
+          },
+        },
+        {
           label: isTouch ? '触屏操控指南' : '操作键位与手柄一览',
-          action: () => openControlsRefModal(() => openSettingsModal(returnFn, 6)),
+          action: () => openControlsRefModal(() => openSettingsModal(returnFn, 7)),
         },
         {
           label: '运行日志与崩溃诊断（一键导出）',
-          action: () => openDiagnosticsModal(() => openSettingsModal(returnFn, 7)),
+          action: () => openDiagnosticsModal(() => openSettingsModal(returnFn, 8)),
         },
         {
           label: '返回',

@@ -933,7 +933,7 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
         // 1b) Smooth-Min 连续 SDF 离屏水墨清溪（100% Render = Physics = Gate E3-d 同源！）
         const cwSp = !isDomain && spriteBank ? spriteBank.getRainforestCypressWater?.() : null;
         if (cwSp && cwSp.canvas) {
-          ctx.drawImage(cwSp.canvas, cx - cwSp.ax, sy - cwSp.ay);
+          ctx.drawImage(cwSp.canvas, cx - cwSp.ax, sy - cwSp.ay, cwSp.w, cwSp.h);
 
           // 顺流轻盈飘移的 10 缕飞白细水丝
           const cS = RAINFOREST_WATER_BY_ID.rf_cypress_creek.samples;
@@ -1250,7 +1250,7 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
         // 2b) Smooth-Min 连续 SDF 离屏水墨深黛幽溪（100% Render = Physics = Gate E3-d 同源！）
         const flWSp = !isDomain && spriteBank ? spriteBank.getRainforestCorridorWater?.() : null;
         if (flWSp && flWSp.canvas) {
-          ctx.drawImage(flWSp.canvas, cx - flWSp.ax, sy - flWSp.ay);
+          ctx.drawImage(flWSp.canvas, cx - flWSp.ax, sy - flWSp.ay, flWSp.w, flWSp.h);
 
           // 顺流轻盈飘移的 9 缕飞白细水丝
           const fS = RAINFOREST_WATER_BY_ID.rf_corridor_stream.samples;
@@ -1399,7 +1399,7 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
         // 3b) Smooth-Min 连续 SDF 离屏水墨活水浅湾（100% 零 T 字硬角、零卡纸色带、浅滩透卵石与深泓石青自然分层！）
         const mwSp = !isDomain && spriteBank ? spriteBank.getRainforestMotherWater?.() : null;
         if (mwSp && mwSp.canvas) {
-          ctx.drawImage(mwSp.canvas, cx - mwSp.ax, sy - mwSp.ay);
+          ctx.drawImage(mwSp.canvas, cx - mwSp.ax, sy - mwSp.ay, mwSp.w, mwSp.h);
           const hx = 40304;
           const hy = 23524 - (-1.00) * CLIFF_H;
           const rBub = 8 + ((time * 13) % 16);
@@ -1557,7 +1557,7 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
         // Smooth-Min 连续 SDF 东翼高台清溪（100% Render = Physics = Gate E3-d 同源！）
         const kwSp = !isDomain && spriteBank ? spriteBank.getRainforestKapokWater?.() : null;
         if (kwSp && kwSp.canvas) {
-          ctx.drawImage(kwSp.canvas, cx - kwSp.ax, sy - kwSp.ay);
+          ctx.drawImage(kwSp.canvas, cx - kwSp.ax, sy - kwSp.ay, kwSp.w, kwSp.h);
 
           // 顺流飘移的 9 缕飞白水丝
           const kS = RAINFOREST_WATER_BY_ID.rf_kapok_stream.samples;
@@ -1790,7 +1790,7 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
         // Smooth-Min 连续 SDF 西南新月古药泉潭（承托 2 朵真水王莲 + 半潜巨蟾！）
         const spSp = !isDomain && spriteBank ? spriteBank.getRainforestShrinePond?.() : null;
         if (spSp && spSp.canvas) {
-          ctx.drawImage(spSp.canvas, scx - spSp.ax, ssy - spSp.ay);
+          ctx.drawImage(spSp.canvas, scx - spSp.ax, ssy - spSp.ay, spSp.w, spSp.h);
           // 泉潭柔涟漪与 2 尾锦鲤/翠鲦
           const pSy = 25252 - szBase * CLIFF_H;
           for (let k = 0; k < 2; k++) {
@@ -1858,7 +1858,7 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
         // 5b) Smooth-Min 连续 SDF 马蹄形深渊毒瘴水壕（100% Render = Physics = Gate E3-d 同源！）
         const abSp = !isDomain && spriteBank ? spriteBank.getRainforestAbyssMoat?.() : null;
         if (abSp && abSp.canvas) {
-          ctx.drawImage(abSp.canvas, cx - abSp.ax, sy - abSp.ay);
+          ctx.drawImage(abSp.canvas, cx - abSp.ax, sy - abSp.ay, abSp.w, abSp.h);
 
           // 沿马蹄水壕流动的 10 缕幽蓝荧光菌丝细水脉
           const aS = RAINFOREST_WATER_BY_ID.rf_abyss_moat.samples;

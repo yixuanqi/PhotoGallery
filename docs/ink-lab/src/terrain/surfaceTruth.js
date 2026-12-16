@@ -458,7 +458,9 @@ export function evalCypressValleyWaterSD(wx, wy) {
   const creek = RAINFOREST_WATER_BY_ID.rf_cypress_creek;
   const dCreek = evalWaterBodySignedDist(creek, wx, wy);
   // 西北巨瀑主潭出水口平滑衔接圆湾（彻底告别平直截断！）
-  const dOutflow = Math.hypot((wx - 33620) / 1.25, (wy - 19445) / 0.88) - 96;
+  const ox = (wx - 33620) * 0.8;
+  const oy = (wy - 19445) / 0.88;
+  const dOutflow = Math.sqrt(ox * ox + oy * oy) - 96;
   return sminPoly(dCreek, dOutflow, 44);
 }
 
@@ -469,7 +471,9 @@ export function evalCypressValleyWaterSD(wx, wy) {
 export function evalCorridorStreamWaterSD(wx, wy) {
   const stream = RAINFOREST_WATER_BY_ID.rf_corridor_stream;
   const dCreek = evalWaterBodySignedDist(stream, wx, wy);
-  const dBay = Math.hypot((wx - 35815) / 1.45, (wy - 22575) / 0.85) - 72;
+  const bx = (wx - 35815) / 1.45;
+  const by = (wy - 22575) / 0.85;
+  const dBay = Math.sqrt(bx * bx + by * by) - 72;
   return sminPoly(dCreek, dBay, 36);
 }
 
@@ -479,7 +483,9 @@ export function evalCorridorStreamWaterSD(wx, wy) {
 export function evalKapokStreamWaterSD(wx, wy) {
   const brook = RAINFOREST_WATER_BY_ID.rf_kapok_stream;
   const dBrook = evalWaterBodySignedDist(brook, wx, wy);
-  const dPool = Math.hypot((wx - 47105) / 1.35, (wy - 23355) / 0.85) - 74;
+  const px = (wx - 47105) / 1.35;
+  const py = (wy - 23355) / 0.85;
+  const dPool = Math.sqrt(px * px + py * py) - 74;
   return sminPoly(dBrook, dPool, 36);
 }
 
@@ -489,7 +495,9 @@ export function evalKapokStreamWaterSD(wx, wy) {
 export function evalShrinePondWaterSD(wx, wy) {
   const pond = RAINFOREST_WATER_BY_ID.rf_shrine_pond;
   const dPond = evalWaterBodySignedDist(pond, wx, wy);
-  const dCore = Math.hypot((wx - 38195) / 1.65, (wy - 25252) / 0.82) - 72;
+  const cx = (wx - 38195) / 1.65;
+  const cy = (wy - 25252) / 0.82;
+  const dCore = Math.sqrt(cx * cx + cy * cy) - 72;
   return sminPoly(dPond, dCore, 32);
 }
 
@@ -501,27 +509,34 @@ export function evalShrinePondWaterSD(wx, wy) {
  * 苍茫大草原 · 弯河芦苇渡连续水墨 SDF（弯河主泓 + 宽湾镜潭平滑并集，再平滑挖出河心干沙洲！）
  * 供 bakeReedBendWaterSprite 离屏水墨烘焙、方案 A 水陆物理与 Gate E3-d 100% 同源读取！
  */
+const REED_ISLAND_CA = Math.cos(0.105);
+const REED_ISLAND_SA = Math.sin(0.105);
 export function evalReedBendWaterSD(wx, wy) {
   const riv = RAINFOREST_WATER_BY_ID.gr_reed_bend_river;
   const dRibbon = evalWaterBodySignedDist(riv, wx, wy);
-  const dLagoon = Math.hypot((wx - 18415) / 1.85, (wy - 26552) / 0.92) - 148;
+  const gx = (wx - 18415) / 1.85;
+  const gy = (wy - 26552) / 0.92;
+  const dLagoon = Math.sqrt(gx * gx + gy * gy) - 148;
   const dWater = sminPoly(dRibbon, dLagoon, 34);
   // 平滑挖出河心干地芦苇沙洲 (18415, 26552, rx=96, ry=44, 微倾 -6°)
-  const ca = Math.cos(0.105);
-  const sa = Math.sin(0.105);
-  const lx = (wx - 18415) * ca - (wy - 26552) * sa;
-  const ly = (wx - 18415) * sa + (wy - 26552) * ca;
-  const dIsland = (Math.hypot(lx / 96, ly / 44) - 1.0) * 62;
+  const dx = wx - 18415;
+  const dy = wy - 26552;
+  const lx = (dx * REED_ISLAND_CA - dy * REED_ISLAND_SA) / 96;
+  const ly = (dx * REED_ISLAND_SA + dy * REED_ISLAND_CA) / 44;
+  const dIsland = (Math.sqrt(lx * lx + ly * ly) - 1.0) * 62;
   return -sminPoly(-dWater, dIsland, 18);
 }
 
 export function evalAbyssMoatWaterSD(wx, wy) {
   const moat = RAINFOREST_WATER_BY_ID.rf_abyss_moat;
   const dRibbon = evalWaterBodySignedDist(moat, wx, wy);
-  const dSouth = Math.hypot((wx - 43865) / 1.75, (wy - 29662) / 0.85) - 68;
-  const dNE = Math.hypot((wx - 43895) / 1.15, (wy - 29112) / 0.90) - 56;
-  const dSW = Math.hypot((wx - 43318) / 1.05, (wy - 29448) / 0.95) - 52;
-  return sminPoly(sminPoly(dRibbon, dSouth, 34), Math.min(dNE, dSW), 28);
+  const sx = (wx - 43865) / 1.75, sy = (wy - 29662) / 0.85;
+  const dSouth = Math.sqrt(sx * sx + sy * sy) - 68;
+  const nx = (wx - 43895) / 1.15, ny = (wy - 29112) / 0.90;
+  const dNE = Math.sqrt(nx * nx + ny * ny) - 56;
+  const wx2 = (wx - 43318) / 1.05, wy2 = (wy - 29448) / 0.95;
+  const dSW = Math.sqrt(wx2 * wx2 + wy2 * wy2) - 52;
+  return sminPoly(sminPoly(dRibbon, dSouth, 34), dNE < dSW ? dNE : dSW, 28);
 }
 
 export function evalMotherHubWaterSD(wx, wy) {
@@ -529,7 +544,8 @@ export function evalMotherHubWaterSD(wx, wy) {
   const spring = RAINFOREST_WATER_BY_ID.rf_mother_spring;
   const dBay = evalWaterBodySignedDist(pool, wx, wy);
   const dSpr = evalWaterBodySignedDist(spring, wx, wy);
-  const dHead = Math.hypot((wx - 40304) / 1.18, (wy - 23524) / 0.85) - 19;
+  const hx = (wx - 40304) / 1.18, hy = (wy - 23524) / 0.85;
+  const dHead = Math.sqrt(hx * hx + hy * hy) - 19;
   const dSprFull = sminPoly(dSpr, dHead, 20);
   return sminPoly(dBay, dSprFull, 46);
 }
@@ -543,17 +559,24 @@ export function evalWaterBodySignedDist(body, wx, wy) {
   if (body.kind === 'ribbon') {
     const pts = body.samples;
     let bestSd = 9999;
-    for (let i = 0; i < pts.length - 1; i++) {
+    const lastIdx = pts.length - 1;
+    for (let i = 0; i < lastIdx; i++) {
       const a = pts[i];
       const b = pts[i + 1];
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const l2 = dx * dx + dy * dy || 1;
-      const t = clamp(((wx - a.x) * dx + (wy - a.y) * dy) / l2, 0, 1);
-      const qx = a.x + dx * t;
-      const qy = a.y + dy * t;
-      const hw = lerp(a.hw, b.hw, t);
-      const sd = Math.hypot(wx - qx, wy - qy) - hw;
+      const l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((wx - a.x) * dx + (wy - a.y) * dy) / l2 : 0;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const ex = wx - (a.x + dx * t);
+      const ey = wy - (a.y + dy * t);
+      const hw = a.hw + (b.hw - a.hw) * t;
+      // 快速下界剔除：若曼哈顿粗下界已远大于 bestSd，跳过 sqrt
+      const absEx = ex < 0 ? -ex : ex;
+      const absEy = ey < 0 ? -ey : ey;
+      if ((absEx > absEy ? absEx : absEy) - hw >= bestSd) continue;
+      const sd = Math.sqrt(ex * ex + ey * ey) - hw;
       if (sd < bestSd) bestSd = sd;
     }
     return bestSd;
@@ -565,11 +588,9 @@ export function evalWaterBodySignedDist(body, wx, wy) {
     const lobe = 1
       + body.lobeA * Math.sin(a * body.lobeFreqA + body.lobePhaseA)
       + body.lobeB * Math.cos(a * body.lobeFreqB + body.lobePhaseB);
-    const bx = body.cx + Math.cos(a) * body.rx * lobe;
-    const by = body.cy + Math.sin(a) * body.ry * lobe;
-    const r = Math.hypot(dx, dy);
-    const rb = Math.hypot(bx - body.cx, by - body.cy);
-    return r - rb;
+    const bx = Math.cos(a) * body.rx * lobe;
+    const by = Math.sin(a) * body.ry * lobe;
+    return Math.sqrt(dx * dx + dy * dy) - Math.sqrt(bx * bx + by * by);
   }
   if (body.kind === 'lobed_ring') {
     const dx = wx - body.cx;
@@ -583,9 +604,11 @@ export function evalWaterBodySignedDist(body, wx, wy) {
     const ryOut = body.ry * lobe + hw * 0.58;
     const rxIn = Math.max(80, body.rx * lobe - hw);
     const ryIn = Math.max(48, body.ry * lobe - hw * 0.58);
-    const r = Math.hypot(dx, dy);
-    const rOut = Math.hypot(Math.cos(a) * rxOut, Math.sin(a) * ryOut);
-    const rIn = Math.hypot(Math.cos(a) * rxIn, Math.sin(a) * ryIn);
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const r = Math.sqrt(dx * dx + dy * dy);
+    const rOut = Math.sqrt((ca * rxOut) * (ca * rxOut) + (sa * ryOut) * (sa * ryOut));
+    const rIn = Math.sqrt((ca * rxIn) * (ca * rxIn) + (sa * ryIn) * (sa * ryIn));
     // 环内水体为负，中心祭坛岛 (r < rIn) 与环外干地 (r > rOut) 均为正！
     return Math.max(r - rOut, rIn - r);
   }

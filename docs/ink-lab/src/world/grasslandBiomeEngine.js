@@ -249,8 +249,9 @@ export function createGrasslandBiomeEngine({ heightCache, spriteBank = null }) {
       m.v = (m.v + 0.025 * step + Math.sin(m.phase + m.u * 9) * 0.004 * step + 1) % 1;
     }
 
-    // 1) 更新枯草捆余火计时与顺西风火道灼烧敌兵
-    if (Array.isArray(props)) {
+    // 1) 更新枯草捆余火计时与顺西风火道灼烧敌兵（仅在草原附近或存在活跃火道时扫描 props，零全图空转）
+    const nearGrassland = !hero || (hero.x <= 32500 && hero.y >= 16200);
+    if (Array.isArray(props) && (nearGrassland || windFireStrips.length > 0)) {
       for (let i = 0; i < props.length; i++) {
         const p = props[i];
         if (p && p.type === 'steppe_hay_bale' && (p.burnTimer || 0) > 0) {
@@ -442,7 +443,7 @@ export function createGrasslandBiomeEngine({ heightCache, spriteBank = null }) {
         // 2) Smooth-Min 连续 SDF 弯河与河心干沙洲（100% Render = Physics = Gate E3-d 同源！）
         const rwSp = !isDomain && spriteBank ? spriteBank.getSteppeReedBendWater?.() : null;
         if (rwSp && rwSp.canvas) {
-          ctx.drawImage(rwSp.canvas, cx - rwSp.ax, sy - rwSp.ay);
+          ctx.drawImage(rwSp.canvas, cx - rwSp.ax, sy - rwSp.ay, rwSp.w, rwSp.h);
 
           // 顺流飘移的 10 缕飞白水丝
           const rS = RAINFOREST_WATER_BY_ID.gr_reed_bend_river.samples;

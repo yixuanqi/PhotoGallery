@@ -1,8 +1,9 @@
 // 《赤沙悬墨》主装配入口（模块化瘦身版：仅负责核心上下文创建、子系统挂载与启动）
 import { createBrushBank } from './render/brushEngine.js';
-import { createGamepadBridge, loadGameSettings, saveGameSettings } from './core/gameSettings.js';
+import { createGamepadBridge, loadGameSettings, resolvePerfProfile, saveGameSettings } from './core/gameSettings.js';
 import { createTouchControls } from './core/touchControls.js';
 import { createCrashLogger } from './core/crashLogger.js';
+import { createPerfMonitor } from './core/perfMonitor.js';
 import { createDuelAudio } from './audio/duelAudio.js';
 import { createWorldFacts } from './narrative/worldFacts.js';
 import { createHeroBuildState } from './combat/heroBuild.js';
@@ -148,6 +149,24 @@ function boot() {
     ctrlBlinkEl,
   };
 
+  app.getPerfProfile = () => {
+    const isTouch = Boolean(
+      (app.touchControls && app.touchControls.enabled)
+      || (typeof window !== 'undefined' && (
+        'ontouchstart' in window
+        || (navigator && navigator.maxTouchPoints > 0)
+        || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+      )),
+    );
+    const vw = app.viewW || (typeof window !== 'undefined' ? window.innerWidth : 1280) || 1280;
+    const vh = app.viewH || (typeof window !== 'undefined' ? window.innerHeight : 720) || 720;
+    return resolvePerfProfile(app.gameSettings?.perfMode || 'auto', {
+      isTouch,
+      vw,
+      vh,
+    });
+  };
+
   app.applyGameSettingsToEngine = () => {
     app.audio.setVolumes({
       master: app.gameSettings.masterVol,
@@ -156,17 +175,21 @@ function boot() {
       drum: app.gameSettings.bossDrumVol,
     });
     app.gameSettings = saveGameSettings(app.gameSettings);
+    app.perfProfile = app.getPerfProfile();
+    if (typeof app.resize === 'function') app.resize();
   };
   app.applyGameSettingsToEngine();
 
   app.resize = () => {
-    app.dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = app.canvas.getBoundingClientRect ? app.canvas.getBoundingClientRect() : null;
     const cssW = (rect && rect.width > 1) ? rect.width : (window.innerWidth || 1280);
     const cssH = (rect && rect.height > 1) ? rect.height : (window.innerHeight || 720);
     // 严格 1:1 匹配真实视口像素，彻底消除手机横屏（360~390px）强制 420px 压扁导致的文字/舆图拉伸与热区偏移！
     app.viewW = Math.max(1, Math.round(cssW));
     app.viewH = Math.max(1, Math.round(cssH));
+    const prof = app.getPerfProfile();
+    app.perfProfile = prof;
+    app.dpr = Number(Math.min(window.devicePixelRatio || 1, prof.maxDpr || 2).toFixed(2));
     app.canvas.width = Math.round(app.viewW * app.dpr);
     app.canvas.height = Math.round(app.viewH * app.dpr);
     app.charCanvas.width = app.canvas.width;
@@ -272,9 +295,12 @@ function boot() {
   installCombatResolver(app);
   installSessionController(app);
   installFrameLoop(app);
+  app.perfMonitor = createPerfMonitor(app);
 
   // 移动端宋元水墨多点触控系统（自动识别触屏设备；PC 零侵入）
   app.touchControls = createTouchControls(app);
+  app.perfProfile = app.getPerfProfile();
+  app.resize();
 
   // 宋元水墨序幕，按 Enter、Space、Esc、E 或点击跳过。
   app.startupIntro = createStartupIntro({

@@ -509,11 +509,22 @@ export function installFrameLoop(app) {
 
   function frame(now) {
     try {
+      // 移动端降热帧率限幅（auto=45fps / eco=30fps；桌面默认 60fps）
+      const targetFps = (app.perfProfile && app.perfProfile.targetFps) ? app.perfProfile.targetFps : 60;
+      if (targetFps < 58 && lastRafNow > 0) {
+        const minInterval = (1000 / targetFps) - 1.5;
+        if (now - lastRafNow < minInterval) {
+          requestAnimationFrame(frame);
+          return;
+        }
+      }
       const rafDeltaMs = lastRafNow > 0 ? Math.max(0, now - lastRafNow) : 16.666;
       lastRafNow = now;
       const fStart = performance.now();
       frameCore(now, fStart, rafDeltaMs);
-      app.onAfterFrame?.(performance.now() - fStart, app._perfFrame);
+      const afterFrameMs = performance.now() - fStart;
+      app.perfMonitor?.onAfterFrame?.(afterFrameMs, app._perfFrame);
+      app.onAfterFrame?.(afterFrameMs, app._perfFrame);
       consecutiveFrameErrors = 0;
       heartbeatAccum += 0.0167;
       if (heartbeatAccum >= 12.0) {
@@ -1404,22 +1415,27 @@ export function installFrameLoop(app) {
       }
 
       // E / J 情境交互：0) 区域首领单膝待决；1) E 破势处决；2) E 高台天降暗杀；3) E 拐角/烟雾/背刺伏杀；4) 世界物件交互
+      const hx0 = app.hero.x;
+      const hy0 = app.hero.y;
+      let mercyTarget = null;
+      let staggeredTarget = null;
       for (let i = 0; i < app.enemies.length; i++) {
-        app.enemies[i].plungeVulnerable = false;
+        const en = app.enemies[i];
+        if (en.plungeVulnerable) en.plungeVulnerable = false;
+        if (en.hiddenMigrated) continue;
+        const dx = en.x - hx0;
+        const dy = en.y - hy0;
+        if (dx > 200 || dx < -200 || dy > 160 || dy < -160) continue;
+        if (!mercyTarget && en.animState === 'mercy_kneel' && isSameTerrainLayer(en, app.hero)) {
+          const d2 = dx * dx + (dy * 1.4) * (dy * 1.4);
+          if (d2 <= 190 * 190) mercyTarget = en;
+        } else if (!staggeredTarget && en.animState === 'staggered' && isSameTerrainLayer(en, app.hero)) {
+          const d2 = dx * dx + (dy * 1.4) * (dy * 1.4);
+          if (d2 <= 178 * 178) staggeredTarget = en;
+        }
       }
+      if (mercyTarget) staggeredTarget = null;
       const canPromptFinisher = !app.hero.rappelRide && !app.hero.plungeLeap && !app.hero.combat.activeMove && app.hero.hp > 0 && app.ui.duelResult !== 'lose';
-      const mercyTarget = app.enemies.find((en) =>
-        !en.hiddenMigrated
-        && en.animState === 'mercy_kneel'
-        && isSameTerrainLayer(en, app.hero)
-        && Math.hypot(en.x - app.hero.x, (en.y - app.hero.y) * 1.4) <= 190,
-      ) || null;
-      const staggeredTarget = !mercyTarget ? app.enemies.find((en) =>
-        !en.hiddenMigrated
-        && en.animState === 'staggered'
-        && isSameTerrainLayer(en, app.hero)
-        && Math.hypot(en.x - app.hero.x, (en.y - app.hero.y) * 1.4) <= 178,
-      ) : null;
 
       // 高台天降暗杀锁定：主角高于目标 >= 0.38 层、水平距 <= 235 px 且无全高障碍/山脊遮挡！
       let plungeTarget = null;
@@ -1429,12 +1445,15 @@ export function installFrameLoop(app) {
         for (let i = 0; i < app.enemies.length; i++) {
           const en = app.enemies[i];
           if (en.hiddenMigrated || en.animState === 'dead' || en.animState === 'mercy_kneel' || en.standDown || en.yielded) continue;
+          const dx = en.x - hx0;
+          const dy = en.y - hy0;
+          if (dx > 240 || dx < -240 || dy > 200 || dy < -200) continue;
           const dz = hz - (en.terrainZ || 0);
           if (dz < 0.38) continue;
-          const d = Math.hypot(en.x - app.hero.x, (en.y - app.hero.y) * 1.25);
+          const d = Math.sqrt(dx * dx + (dy * 1.25) * (dy * 1.25));
           if (d > 235) continue;
           if (continent && typeof continent.checkLineOfSight === 'function') {
-            const pLos = continent.checkLineOfSight(app.hero.x, app.hero.y, hz, en.x, en.y, en.terrainZ || 0, { targetCrouching: false });
+            const pLos = continent.checkLineOfSight(hx0, hy0, hz, en.x, en.y, en.terrainZ || 0, { targetCrouching: false });
             if (pLos.blocked) continue;
           }
           en.plungeVulnerable = true;
@@ -1442,11 +1461,16 @@ export function installFrameLoop(app) {
         }
       }
 
-      const stealthTarget = (!mercyTarget && !staggeredTarget && !plungeTarget) ? app.enemies.find((en) =>
-        !en.hiddenMigrated
-        && en.stealthVulnerable && en.alertState !== 'combat' && en.animState !== 'dead'
-        && isSameTerrainLayer(en, app.hero),
-      ) : null;
+      let stealthTarget = null;
+      if (!mercyTarget && !staggeredTarget && !plungeTarget) {
+        for (let i = 0; i < app.enemies.length; i++) {
+          const en = app.enemies[i];
+          if (!en.hiddenMigrated && en.stealthVulnerable && en.alertState !== 'combat' && en.animState !== 'dead' && isSameTerrainLayer(en, app.hero)) {
+            stealthTarget = en;
+            break;
+          }
+        }
+      }
 
       if (mercyTarget && !app.hero.combat.activeMove && app.pendingInteract && app.ui.duelResult !== 'lose') {
         app.pendingInteract = false;
@@ -2729,24 +2753,35 @@ export function installFrameLoop(app) {
         if (qBoss && Math.hypot(qBoss.x - hx, qBoss.y - hy) <= 640) {
           disc.add('foe_qinmo');
         }
-        for (let i = 0; i < (app.enemies || []).length; i++) {
-          const en = app.enemies[i];
+        for (let i = 0; i < nearbyEnemies.length; i++) {
+          const en = nearbyEnemies[i];
           if (!en || en.hiddenMigrated) continue;
-          if (Math.hypot(en.x - hx, en.y - hy) <= 620) {
+          const edx = en.x - hx;
+          const edy = en.y - hy;
+          if (edx * edx + edy * edy <= 620 * 620) {
             const cid = resolveCompendiumIdForEnemy(en);
             if (cid) disc.add(cid);
           }
         }
       }
 
+      // 仅对视野周边活跃敌兵执行挤开碰撞（从全图 O(N²) 30,000+ 对降至近身 O(k²) ~15 对，零远端空转！）
       const heroPhase = heroDeadNow || app.hero.animState === 'dash' || Boolean(app.hero.combat.activeMove && app.hero.combat.activeMove.isIaido);
-      for (const en of app.enemies) {
+      const sepCandidates = [];
+      for (let i = 0; i < nearbyEnemies.length; i++) {
+        const en = nearbyEnemies[i];
         if (en.hiddenMigrated || en.animState === 'dead' || (en.alertState === 'routine' && en.afterlightState)) continue;
-        if (!isSameTerrainLayer(app.hero, en)) continue;
+        sepCandidates.push(en);
         if (!heroPhase) {
-          const sx = app.hero.x - en.x, sy = (app.hero.y - en.y) * 1.35;
-          const sd = Math.hypot(sx, sy);
-          if (sd < 48 && sd > 0.01) {
+          const sx = app.hero.x - en.x;
+          if (sx > 50 || sx < -50) continue;
+          const rawSy = app.hero.y - en.y;
+          if (rawSy > 40 || rawSy < -40) continue;
+          if (!isSameTerrainLayer(app.hero, en)) continue;
+          const sy = rawSy * 1.35;
+          const sd2 = sx * sx + sy * sy;
+          if (sd2 < 48 * 48 && sd2 > 0.0001) {
+            const sd = Math.sqrt(sd2);
             const p = (48 - sd) * 0.5;
             const px = (sx / sd) * p;
             const py = (sy / sd) * p / 1.35;
@@ -2766,14 +2801,19 @@ export function installFrameLoop(app) {
           }
         }
       }
-      for (let i = 0; i < app.enemies.length; i++) {
-        for (let j = i + 1; j < app.enemies.length; j++) {
-          const a = app.enemies[i], b = app.enemies[j];
-          if (a.hiddenMigrated || b.hiddenMigrated || a.animState === 'dead' || b.animState === 'dead' || (a.alertState === 'routine' && a.afterlightState) || (b.alertState === 'routine' && b.afterlightState)) continue;
+      for (let i = 0; i < sepCandidates.length; i++) {
+        const a = sepCandidates[i];
+        for (let j = i + 1; j < sepCandidates.length; j++) {
+          const b = sepCandidates[j];
+          const sx = a.x - b.x;
+          if (sx > 52 || sx < -52) continue;
+          const rawSy = a.y - b.y;
+          if (rawSy > 42 || rawSy < -42) continue;
           if (!isSameTerrainLayer(a, b)) continue;
-          const sx = a.x - b.x, sy = (a.y - b.y) * 1.35;
-          const sd = Math.hypot(sx, sy);
-          if (sd < 50 && sd > 0.01) {
+          const sy = rawSy * 1.35;
+          const sd2 = sx * sx + sy * sy;
+          if (sd2 < 50 * 50 && sd2 > 0.0001) {
+            const sd = Math.sqrt(sd2);
             const p = (50 - sd) * 0.5;
             const px = (sx / sd) * p;
             const py = (sy / sd) * p / 1.35;
@@ -2904,7 +2944,7 @@ export function installFrameLoop(app) {
         if (continent.grasslandBiome) {
           continent.grasslandBiome.update(dt, {
             hero: app.hero,
-            enemies: app.enemies,
+            enemies: nearbyEnemies,
             props: app.stage ? app.stage.props : null,
             onWaterSplash: (wx) => app.audio.play('footstep', { surface: 'water', run: true, pan: app.audioPanAt(wx) }),
           });
@@ -2912,7 +2952,7 @@ export function installFrameLoop(app) {
         if (continent.thunderBiome) {
           continent.thunderBiome.update(dt, {
             hero: app.hero,
-            enemies: app.enemies,
+            enemies: nearbyEnemies,
             props: app.stage ? app.stage.props : null,
             onEffect: app.handleEffect,
           });
@@ -2933,7 +2973,7 @@ export function installFrameLoop(app) {
           });
         }
         if (continent.wayfinder) {
-          const inCbt = hasActiveCombat(app, 580);
+          const inCbt = hasActiveCombat(app, 580, nearbyEnemies);
           continent.wayfinder.update(dt, {
             hero: app.hero,
             inCombat: inCbt,
@@ -4160,7 +4200,9 @@ export function installFrameLoop(app) {
     const fStart = performance.now();
     const nextNow = (app.lastNow || performance.now()) + Math.max(1, Math.min(50, dtMs));
     frameCore(nextNow, fStart, dtMs);
-    app.onAfterFrame?.(performance.now() - fStart, app._perfFrame);
+    const afterStepMs = performance.now() - fStart;
+    app.perfMonitor?.onAfterFrame?.(afterStepMs, app._perfFrame);
+    app.onAfterFrame?.(afterStepMs, app._perfFrame);
   };
   app.frame = frame;
   app.startLoop = () => {
