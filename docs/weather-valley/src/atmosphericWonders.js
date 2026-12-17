@@ -312,6 +312,9 @@
       }
 
       if (sweptNow > 0) {
+        if (this.sim && this.sim.clearDirectorOverride) {
+          this.sim.clearDirectorOverride(['fog']);
+        }
         this._mistClearAccum += sweptNow;
         if (this._mistClearAccum >= 4 && this._mistChimeCooldown <= 0) {
           this._mistClearAccum = 0;
@@ -409,14 +412,19 @@
       const coolAir = smoothstep(0.62, 0.34, sim.temperature);
       const dawnDusk = sim.duskFactor;
 
-      const condenseTarget = clamp(
+      let condenseTarget = clamp(
         (dawnDusk * 0.72 + recentRain * 0.65 + coolAir * 0.42) * calmFactor,
         0,
         0.92
       );
+      const ov = sim.directorOverrides;
+      const fogLocked = !!(ov && ov.fog !== null && ov.fogTimer > 0);
+      if (fogLocked) {
+        condenseTarget = ov.fog;
+      }
       // 烈风或烈日烘烤加速雾散
-      const clearRate = windAbs > 95 || sim.temperature > 0.74 ? 0.42 : 0.14;
-      const rate = condenseTarget > this.mistDensity ? 0.12 : clearRate;
+      const clearRate = fogLocked ? 0.85 : (windAbs > 95 || sim.temperature > 0.74 ? 0.42 : 0.14);
+      const rate = condenseTarget > this.mistDensity ? (fogLocked ? 0.95 : 0.12) : clearRate;
       this.mistDensity += (condenseTarget - this.mistDensity) * Math.min(1, dt * rate);
 
       for (let i = 0; i < this.mistPuffs.length; i++) {

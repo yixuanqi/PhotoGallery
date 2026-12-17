@@ -211,7 +211,7 @@
       if (this.camera) {
         this.camera.setCinematicMode(false);
         this.camera.stopInertia();
-        const idealZoom = clamp((this.camera.viewH / this.camera.worldH) * 1.08, this.camera.minZoom, 1.35);
+        const idealZoom = this.camera.getIdealZoom ? this.camera.getIdealZoom() : clamp((this.camera.viewH / this.camera.worldH) * 1.08, this.camera.minZoom, 1.35);
         const startZoom = clamp(idealZoom * 0.90, this.camera.minZoom, 1.18);
         this.camera.targetX = 2940;
         this.camera.targetY = this.camera.worldH * 0.465;
@@ -326,10 +326,11 @@
       } else if (this.state === 'menu') {
         this.menuIdleTime += dt;
         if (!this.openedFromGameplay && this.camera) {
-          const idealZoom = clamp((this.camera.viewH / this.camera.worldH) * 1.08, this.camera.minZoom, 1.35);
+          const idealZoom = this.camera.getIdealZoom ? this.camera.getIdealZoom() : clamp((this.camera.viewH / this.camera.worldH) * 1.08, this.camera.minZoom, 1.35);
+          const anchor = this.camera.getDefaultAnchor ? this.camera.getDefaultAnchor() : { x: 1240, y: this.camera.worldH * 0.505 };
           const breathe = Math.sin(this.menuIdleTime * 0.36) * 0.018;
-          this.camera.targetX = 1240 + Math.sin(this.menuIdleTime * 0.24) * 38;
-          this.camera.targetY = this.camera.worldH * 0.505 + Math.cos(this.menuIdleTime * 0.29) * 7;
+          this.camera.targetX = anchor.x + Math.sin(this.menuIdleTime * 0.24) * 38;
+          this.camera.targetY = anchor.y + Math.cos(this.menuIdleTime * 0.29) * 7;
           this.camera.targetZoom = clamp(idealZoom * (1.01 + breathe), this.camera.minZoom, this.camera.maxZoom);
           this.camera.clampTargets();
         }
@@ -349,11 +350,12 @@
     _updateIntroCamera(dt) {
       const cam = this.camera;
       if (!cam) return;
-      const idealZoom = clamp((cam.viewH / cam.worldH) * 1.08, cam.minZoom, 1.35);
+      const idealZoom = cam.getIdealZoom ? cam.getIdealZoom() : clamp((cam.viewH / cam.worldH) * 1.08, cam.minZoom, 1.35);
+      const anchor = cam.getDefaultAnchor ? cam.getDefaultAnchor() : { x: 1240, y: cam.worldH * 0.505 };
       const startX = 2940;
-      const endX = 1240;
+      const endX = anchor.x;
       const startY = cam.worldH * 0.465;
-      const endY = cam.worldH * 0.505;
+      const endY = anchor.y;
       const startZoom = clamp(idealZoom * 0.90, cam.minZoom, 1.18);
       const endZoom = clamp(idealZoom * 1.01, cam.minZoom, 1.36);
 

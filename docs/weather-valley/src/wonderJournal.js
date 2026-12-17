@@ -75,7 +75,8 @@
 
     load() {
       try {
-        const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
+        const store = global.WeatherValley && global.WeatherValley.safeStorage;
+        const raw = store ? store.getItem(STORAGE_KEY) : (window.localStorage && window.localStorage.getItem(STORAGE_KEY));
         if (raw) {
           const arr = JSON.parse(raw);
           if (Array.isArray(arr)) {
@@ -86,18 +87,36 @@
           }
         }
       } catch (e) {
-        // file:// 或隐私模式安全静默忽略
+        // 沙箱或隐私模式安全静默忽略
       }
     }
 
     save() {
       try {
-        if (window.localStorage) {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.keys(this.unlocked)));
+        const ids = Object.keys(this.unlocked);
+        const store = global.WeatherValley && global.WeatherValley.safeStorage;
+        if (store) {
+          store.setItem(STORAGE_KEY, JSON.stringify(ids));
+        } else if (window.localStorage) {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
         }
       } catch (e) {
         // 静默忽略
       }
+    }
+
+    importUnlockedIds(ids) {
+      if (!Array.isArray(ids)) return;
+      let changed = false;
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i];
+        if (typeof id === 'string' && !this.unlocked[id]) {
+          this.unlocked[id] = true;
+          this.lastUnlockedId = id;
+          changed = true;
+        }
+      }
+      if (changed) this.save();
     }
 
     clearAllStamps() {
@@ -127,6 +146,9 @@
       this.lastUnlockedId = id;
       this.unseenCount++;
       this.save();
+      if (typeof this.onUnlock === 'function') {
+        try { this.onUnlock(id, Object.keys(this.unlocked)); } catch (e) {}
+      }
 
       this.toastQueue.push({
         id,

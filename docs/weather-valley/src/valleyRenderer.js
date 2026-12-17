@@ -14,6 +14,31 @@
       stageH: window.innerHeight || 1,
       forceLandscape: false,
       compactLandscape: false,
+      mobileCompactHud: false,
+      capsuleRight: 14,
+    },
+    isTouchMobile() {
+      const isCoarse = !!(
+        window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches
+      );
+      const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|MicroMessenger|WeChat|TapTap/i.test(
+        navigator.userAgent || ''
+      );
+      const hasTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+      return isCoarse || (isMobileUA && hasTouch);
+    },
+    getPlatformCapsuleRect() {
+      try {
+        const hosts = [window.wx, window.tt, window.tap, window.TapTap, window.qg, window.swan, window.my];
+        for (let i = 0; i < hosts.length; i++) {
+          const h = hosts[i];
+          if (h && typeof h.getMenuButtonBoundingClientRect === 'function') {
+            const rect = h.getMenuButtonBoundingClientRect();
+            if (rect && rect.width > 0 && rect.left >= 0) return rect;
+          }
+        }
+      } catch (e) {}
+      return null;
     },
     detectForceLandscape(rawW, rawH) {
       if (!(rawH > rawW)) return false;
@@ -33,7 +58,33 @@
       const forceLandscape = this.detectForceLandscape(rawW, rawH);
       const stageW = forceLandscape ? rawH : rawW;
       const stageH = forceLandscape ? rawW : rawH;
-      const compactLandscape = stageH <= 480 && stageW > stageH;
+      const isMobile = this.isTouchMobile();
+      const compactLandscape = stageH <= 520 && stageW > stageH;
+      const mobileCompactHud = isMobile && (compactLandscape || forceLandscape || stageW <= 940);
+      const narrowHud = !mobileCompactHud && stageW <= 860;
+
+      // 计算右上角原生小游戏胶囊避让距离（优先读平台 API，否则移动端兜底预留 118px）
+      let capsuleRightExpr = 'calc(14px + var(--safe-right))';
+      let capsuleRightPx = 14;
+      const menuRect = this.getPlatformCapsuleRect();
+      if (menuRect) {
+        let rightGap = 0;
+        if (forceLandscape) {
+          // 90° 顺时针旋转舞台中，物理底部靠近逻辑右侧；若胶囊固定在物理右上角则映射到逻辑顶部左侧或右侧，取安全余量
+          const mappedRight = Math.max(
+            rawH - (menuRect.top || 0) + 12,
+            rawW - (menuRect.left || 0) + 12
+          );
+          rightGap = clamp(Math.ceil(mappedRight), 108, Math.round(stageW * 0.38));
+        } else {
+          rightGap = clamp(Math.ceil(stageW - menuRect.left + 12), 16, Math.round(stageW * 0.42));
+        }
+        capsuleRightPx = rightGap;
+        capsuleRightExpr = rightGap + 'px';
+      } else if (mobileCompactHud) {
+        capsuleRightPx = 118;
+        capsuleRightExpr = 'max(118px, calc(104px + var(--safe-right)))';
+      }
 
       this.state.rawW = rawW;
       this.state.rawH = rawH;
@@ -41,6 +92,9 @@
       this.state.stageH = stageH;
       this.state.forceLandscape = forceLandscape;
       this.state.compactLandscape = compactLandscape;
+      this.state.mobileCompactHud = mobileCompactHud;
+      this.state.narrowHud = narrowHud;
+      this.state.capsuleRight = capsuleRightPx;
 
       const docEl = document.documentElement;
       if (docEl) {
@@ -48,10 +102,13 @@
         docEl.style.setProperty('--raw-h', rawH + 'px');
         docEl.style.setProperty('--stage-w', stageW + 'px');
         docEl.style.setProperty('--stage-h', stageH + 'px');
+        docEl.style.setProperty('--hud-capsule-right', capsuleRightExpr);
       }
       if (document.body) {
         document.body.classList.toggle('force-landscape', forceLandscape);
         document.body.classList.toggle('compact-landscape', compactLandscape);
+        document.body.classList.toggle('mobile-compact-hud', mobileCompactHud);
+        document.body.classList.toggle('narrow-hud', narrowHud);
       }
       return this.state;
     },
@@ -100,6 +157,8 @@
       this.introSequence = null;
       this.shutterFlash = 0;
       this.hudAlpha = 1.0; // v1.9.4 电影慢巡游时柔和淡隐画布内 HUD（繁荣花蕾与盖章提示）
+      this.edgePanGlow = { left: 0, right: 0 }; // v1.9.8 移动端拖云跨屏边缘推镜水彩柔光提示
+      this.edgePanTarget = { left: 0, right: 0 };
       this._frameDt = 1 / 60;
       this.dpr = this.getOptimalDpr();
       this.viewW = window.innerWidth;
@@ -134,10 +193,9 @@
 
     getOptimalDpr() {
       const rawDpr = window.devicePixelRatio || 1;
-      const isTouchMobile = !!(
-        window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches
-      );
-      return Math.min(rawDpr, isTouchMobile ? 1.5 : 2);
+      const isTouchMobile = StageViewport.isTouchMobile();
+      // v1.9.7 提升移动端渲染 DPR 上限至 2.25（3x 旗舰屏水彩笔触与小人轮廓彻底锐利，同时控制高分屏发热）
+      return Math.min(rawDpr, isTouchMobile ? 2.25 : 2);
     }
 
     /** 实时读取 iPhone 灵动岛/刘海/Home Bar 安全区像素偏移（PC 端恒为 0） */
@@ -187,6 +245,8 @@
       this.canvas.width = Math.round(this.viewW * this.dpr);
       this.canvas.height = Math.round(this.viewH * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.ctx.imageSmoothingEnabled = true;
+      this.ctx.imageSmoothingQuality = 'high';
 
       if (this.camera) {
         this.camera.setViewport(this.viewW, this.viewH);
@@ -354,19 +414,31 @@
       this.backdrop.renderPaperOverlay(ctx, vw, vh);
 
       if (includeHud) {
+        this.renderEdgePanGlow(ctx, vw, vh);
         if (this.shutterFlash > 0.01) {
           ctx.fillStyle = `rgba(255, 252, 244, ${(this.shutterFlash * 0.55).toFixed(3)})`;
           ctx.fillRect(0, 0, vw, vh);
           this.shutterFlash = Math.max(0, this.shutterFlash - this._frameDt * 3.4);
         }
         const hideForIntro = !!(this.introSequence && this.introSequence.shouldHideHud());
-        const hudTarget = ((cam && cam.cinematicMode) || hideForIntro) ? 0 : 1;
+        const isCinemaOrIntro = (cam && cam.cinematicMode) || hideForIntro;
+        const isHudIdle = !!(
+          document.body &&
+          document.body.classList.contains('mobile-compact-hud') &&
+          document.body.classList.contains('hud-idle')
+        );
+        const hudTarget = isCinemaOrIntro ? 0 : (isHudIdle ? 0.24 : 1);
         this.hudAlpha += (hudTarget - this.hudAlpha) * Math.min(1, this._frameDt * 4.5);
         if (this.hudAlpha > 0.01) {
           ctx.save();
           ctx.globalAlpha = this.hudAlpha;
           if (this.villageLife) this.villageLife.renderProsperityBlossoms(ctx, this.safeInsets, vh);
-          if (this.journal) this.journal.renderToastScreen(ctx, vw, this.safeInsets);
+          ctx.restore();
+        }
+        if (!isCinemaOrIntro && this.journal) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(this.hudAlpha, 0.96);
+          this.journal.renderToastScreen(ctx, vw, this.safeInsets);
           ctx.restore();
         }
         if (this.introSequence) {
@@ -374,6 +446,60 @@
         }
       }
 
+      ctx.restore();
+    }
+
+    /** v1.9.8 设置移动端拖云/日月跨屏边缘推镜的暖色水彩柔光提示强度（0~1） */
+    setEdgePanHint(leftIntensity = 0, rightIntensity = 0) {
+      this.edgePanTarget.left = clamp(leftIntensity, 0, 1);
+      this.edgePanTarget.right = clamp(rightIntensity, 0, 1);
+    }
+
+    /** v1.9.8 绘制屏幕左右边缘极淡暖色/月色水彩推镜柔光与柔弧提示（明信片快照不绘制） */
+    renderEdgePanGlow(ctx, vw, vh) {
+      const ease = Math.min(1, this._frameDt * 12);
+      this.edgePanGlow.left += (this.edgePanTarget.left - this.edgePanGlow.left) * ease;
+      this.edgePanGlow.right += (this.edgePanTarget.right - this.edgePanGlow.right) * ease;
+
+      const lVal = this.edgePanGlow.left;
+      const rVal = this.edgePanGlow.right;
+      if (lVal <= 0.01 && rVal <= 0.01) return;
+
+      const nightMix = this.sim ? clamp(this.sim.nightFactor || 0, 0, 1) : 0;
+      const rCol = Math.round(lerp(255, 194, nightMix));
+      const gCol = Math.round(lerp(240, 224, nightMix));
+      const bCol = Math.round(lerp(202, 255, nightMix));
+      const bandW = Math.min(48, vw * 0.075);
+
+      ctx.save();
+      const drawSide = (isRight, intensity) => {
+        if (intensity <= 0.01) return;
+        const x0 = isRight ? vw : 0;
+        const x1 = isRight ? vw - bandW : bandW;
+        const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+        grad.addColorStop(0, `rgba(${rCol}, ${gCol}, ${bCol}, ${(intensity * 0.34).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(${rCol}, ${gCol}, ${bCol}, ${(intensity * 0.12).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${rCol}, ${gCol}, ${bCol}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(isRight ? vw - bandW : 0, 0, bandW, vh);
+
+        // 极轻无字水彩方向小柔弧，提示画卷正随指尖延展
+        const cy = vh * 0.48;
+        const cx = isRight ? vw - 14 : 14;
+        const dir = isRight ? 1 : -1;
+        ctx.strokeStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${(intensity * 0.72).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - dir * 4, cy - 8);
+        ctx.lineTo(cx + dir * 3, cy);
+        ctx.lineTo(cx - dir * 4, cy + 8);
+        ctx.stroke();
+      };
+
+      drawSide(false, lVal);
+      drawSide(true, rVal);
       ctx.restore();
     }
 

@@ -29,6 +29,8 @@
       // 漫游松手后的丝滑画卷惯性速度（世界像素/秒）
       this.panVelX = 0;
       this.panVelY = 0;
+      // 可选：定时平滑运镜动画（供导演 camera_move.duration_ms 使用）
+      this.moveAnim = null;
 
       // v1.9.4 自动电影慢巡游状态（纯画幅无 HUD 慢摇 + 奇观优先智能聚焦）
       this.cinematicMode = false;
@@ -51,13 +53,33 @@
       this.resetView(true);
     }
 
+    isCompactMobileViewport() {
+      return this.viewH <= 520 && this.viewW > this.viewH;
+    }
+
+    /** 计算当前设备的理想默认焦距：PC 维持开阔全卷，手机矮横屏优化构图比例（地平线约 70%，腾出底部约 30% 地面/海面单指漫游区） */
+    getIdealZoom() {
+      if (this.isCompactMobileViewport()) {
+        return clamp((this.viewH / this.worldH) * 1.36, Math.max(this.minZoom, 0.54), 1.25);
+      }
+      return clamp((this.viewH / this.worldH) * 1.08, this.minZoom, 1.35);
+    }
+
+    getDefaultAnchor() {
+      if (this.isCompactMobileViewport()) {
+        return { x: 1380, y: this.worldH * 0.53 };
+      }
+      return { x: 1240, y: this.worldH * 0.52 };
+    }
+
     recomputeLimits() {
-      // 保证视口在最大拉远时高度与宽度都不超过世界尺寸；手机矮横屏（viewH < 520）放宽下限以完整呈现全景天海构图
+      // 保证视口在最大拉远时高度与宽度都不超过世界尺寸；手机矮横屏（viewH <= 520）放宽下限以支持双指拉远看全景，同时提高放大上限
       const fitW = this.viewW / this.worldW;
       const fitH = this.viewH / this.worldH;
-      const baseFloor = this.viewH < 520 ? 0.42 : 0.62;
+      const isCompact = this.isCompactMobileViewport();
+      const baseFloor = isCompact ? 0.42 : 0.62;
       this.minZoom = Math.max(baseFloor, fitW, fitH);
-      this.maxZoom = Math.max(this.minZoom + 0.5, 1.85);
+      this.maxZoom = Math.max(this.minZoom + 0.5, isCompact ? 2.25 : 1.85);
     }
 
     setViewport(viewW, viewH) {
@@ -70,13 +92,13 @@
       this.clampCurrent();
     }
 
-    /** 默认构图：聚焦海港、农舍、风车与林缘，右侧平滑延展至高寒雪峰与天池 */
+    /** 默认构图：PC 聚焦海港村落全卷，手机横屏自动采用清晰近景构图（风车/农舍/钟楼/云层同框清晰） */
     resetView(immediate = false) {
       this.recomputeLimits();
-      const idealZoom = clamp((this.viewH / this.worldH) * 1.08, this.minZoom, 1.35);
-      this.targetZoom = idealZoom;
-      this.targetX = 1240;
-      this.targetY = this.worldH * 0.52;
+      const anchor = this.getDefaultAnchor();
+      this.targetZoom = this.getIdealZoom();
+      this.targetX = anchor.x;
+      this.targetY = anchor.y;
       this.clampTargets();
       if (immediate) {
         this.x = this.targetX;
@@ -85,19 +107,64 @@
       }
     }
 
-    /** 丝滑漫游切换至指定世界焦点（用于快捷切换海湾 / 村落 / 东侧雪峰天池） */
-    focusOn(wx, wy, desiredZoom = null) {
+    /** 手机横屏一键在“默认清晰近景”与“宽幅全景俯瞰”之间平滑切换 */
+    toggleCompactOverview() {
+      this.recomputeLimits();
       this.stopInertia();
-      if (desiredZoom !== null) {
+      const idealZoom = this.getIdealZoom();
+      const overviewZoom = clamp(this.minZoom * 1.05, this.minZoom, idealZoom * 0.80);
+      const anchor = this.getDefaultAnchor();
+      const nearDefaultZoom = Math.abs(this.targetZoom - idealZoom) < 0.08;
+      const nearDefaultCenter = Math.abs(this.targetX - anchor.x) < 260;
+      if (this.isCompactMobileViewport() && nearDefaultZoom && nearDefaultCenter && overviewZoom < idealZoom - 0.06) {
+        this.targetZoom = overviewZoom;
+        this.targetX = 1520;
+        this.targetY = this.worldH * 0.50;
+      } else {
+        this.targetZoom = idealZoom;
+        this.targetX = anchor.x;
+        this.targetY = anchor.y;
+      }
+      this.clampTargets();
+    }
+
+    /** 丝滑漫游切换至指定世界焦点（支持可选 durationMs 平滑运镜时长） */
+    focusOn(wx, wy, desiredZoom = null, durationMs = null) {
+      this.stopInertia();
+      if (desiredZoom !== null && desiredZoom !== undefined) {
         this.targetZoom = clamp(desiredZoom, this.minZoom, this.maxZoom);
       }
       this.targetX = wx;
       this.targetY = wy !== undefined ? wy : this.worldH * 0.50;
       this.clampTargets();
+      if (typeof durationMs === 'number' && isFinite(durationMs) && durationMs >= 180) {
+        this.moveAnim = {
+          startX: this.x,
+          startY: this.y,
+          startZoom: this.zoom,
+          endX: this.targetX,
+          endY: this.targetY,
+          endZoom: this.targetZoom,
+          elapsed: 0,
+          duration: clamp(durationMs / 1000, 0.18, 8.0),
+        };
+      } else {
+        this.moveAnim = null;
+      }
+    }
+
+    isSettled() {
+      if (this.moveAnim) return false;
+      return (
+        Math.abs(this.x - this.targetX) < 18 &&
+        Math.abs(this.y - this.targetY) < 14 &&
+        Math.abs(this.zoom - this.targetZoom) < 0.03
+      );
     }
 
     /** 屏幕像素拖拽平移（除以当前缩放得到对应世界位移） */
     panByScreenDelta(dx, dy, dtHint = 0) {
+      this.moveAnim = null;
       const dwx = -dx / this.targetZoom;
       const dwy = -dy / this.targetZoom;
       this.targetX += dwx;
@@ -118,6 +185,7 @@
 
     /** 键盘方向键/AD 世界空间平移 */
     panByWorldDelta(wx, wy) {
+      this.moveAnim = null;
       this.targetX += wx;
       this.targetY += wy;
       this.clampTargets();
@@ -125,6 +193,7 @@
 
     /** 以屏幕某点（如鼠标光标）为中心缩放，保持光标下方世界景物丝滑锚定 */
     zoomAtScreenPoint(sx, sy, factor) {
+      this.moveAnim = null;
       const oldZoom = this.targetZoom;
       const newZoom = clamp(oldZoom * factor, this.minZoom, this.maxZoom);
       if (Math.abs(newZoom - oldZoom) < 1e-4) return;
@@ -200,7 +269,7 @@
         this.tourCooldowns[k] = Math.max(0, this.tourCooldowns[k] - dt);
       }
 
-      const baseScale = clamp((this.viewH / this.worldH) * 1.05, this.minZoom, 1.24);
+      const baseScale = clamp(this.getIdealZoom() * 0.97, this.minZoom, 1.24);
 
       // 1) 扫描当前正在发生的实时奇观（按稀缺与视觉冲击度排序）
       const pickWonder = () => {
@@ -300,6 +369,24 @@
       } else {
         this.panVelX = 0;
         this.panVelY = 0;
+      }
+
+      if (this.moveAnim && !this.cinematicMode) {
+        const anim = this.moveAnim;
+        anim.elapsed += dt;
+        const t = clamp(anim.elapsed / anim.duration, 0, 1);
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        this.x = anim.startX + (anim.endX - anim.startX) * ease;
+        this.y = anim.startY + (anim.endY - anim.startY) * ease;
+        this.zoom = anim.startZoom + (anim.endZoom - anim.startZoom) * ease;
+        this.targetX = anim.endX;
+        this.targetY = anim.endY;
+        this.targetZoom = anim.endZoom;
+        if (t >= 1) {
+          this.moveAnim = null;
+        }
+        this.clampCurrent();
+        return;
       }
 
       const posEase = this.cinematicMode ? (1 - Math.exp(-0.92 * dt)) : (1 - Math.exp(-13 * dt));

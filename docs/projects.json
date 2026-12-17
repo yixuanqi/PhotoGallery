@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 69,
+  "catalogVersion": 70,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "projects": [
     {
       "id": "galaxy",
@@ -1083,7 +1083,7 @@
       "kind": "interactive-web",
       "category": "simulation",
       "status": "published",
-      "summary": "在水彩山谷中操控晴雨风雪与雷电，邂逅星夜流星、晨露霜晶和太阳雨微虹，见证四季生态与村落成长。",
+      "summary": "拖动云朵，拨动日月，或用一句话唤来晴雨。漫游水彩山谷，在雪峰、森林与海湾之间收藏喜欢的天气和风景。",
       "tags": [
         "Canvas 2D",
         "天气互动",
@@ -1103,8 +1103,8 @@
       "galaxy": {
         "icon": "🌦️",
         "category": "online",
-        "description": "在水彩山谷中操控晴雨风雪与雷电，邂逅星夜流星、晨露霜晶和太阳雨微虹，见证四季生态与村落成长。",
-        "note": "v1.9.2：新增星夜流星雨与拨星许愿、落星星尘涟漪、草叶晨露与冬晨霜晶，以及太阳雨暖金雨丝、贴地微虹和霞光炊烟。",
+        "description": "拖动云朵，拨动日月，或用一句话唤来晴雨。漫游水彩山谷，在雪峰、森林与海湾之间收藏喜欢的天气和风景。",
+        "note": "v1.9.8 新增中文场景指令、氛围导演与本地气候书签，优化手机镜头漫游和云朵拖动。",
         "linkText": "↗ 走进天气之子",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/weather-valley/index.html",
         "palette": [
@@ -1122,7 +1122,7 @@
         ],
         "radius": 1.8
       },
-      "lastUpdated": "2026-12-04"
+      "lastUpdated": "2026-12-17"
     },
     {
       "id": "ink-lab",

@@ -14,8 +14,8 @@
       this.lastCanvas = null;
     }
 
-    /** 合成一张 1600×1060 冷压水彩明信片画布（零 CORS，离线双击 file:// 同样 100% 可下载！） */
-    composePostcard() {
+    /** 合成一张 1600×1060 冷压水彩明信片画布（支持自定义题签，零 CORS） */
+    composePostcard(customCaption = '') {
       const W = 1600;
       const H = 1060;
       const card = document.createElement('canvas');
@@ -87,10 +87,19 @@
       ctx.font = '500 15px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
       const now = new Date();
       const dateStr = `${now.getFullYear()} · ${String(now.getMonth() + 1).padStart(2, '0')} · ${String(now.getDate()).padStart(2, '0')}`;
-      ctx.fillText(`微气候山谷手绘明信片   ·   ${dateStr}   ·   v1.9.5`, frameX + 8, footY + 22);
+      ctx.fillText(`微气候山谷手绘明信片   ·   ${dateStr}   ·   v1.9.8`, frameX + 8, footY + 22);
 
-      // 手绘气象与四季象形小徽标（零啰嗦文字，纯图标记录此刻天色与季节！）
+      // 手绘气象与四季象形小徽标（纯图标记录此刻天色与季节）
       this.drawPostcardWeatherGlyphs(ctx, frameX + 412, footY - 2);
+      // 可选：TRAE Agent 或玩家自定义水彩明信片诗意题签
+      if (customCaption && typeof customCaption === 'string') {
+        const cap = customCaption.trim().slice(0, 38);
+        if (cap) {
+          ctx.fillStyle = 'rgba(90, 72, 54, 0.86)';
+          ctx.font = 'italic 500 18px "Songti SC", "STSong", "Noto Serif SC", Georgia, serif';
+          ctx.fillText(`「${cap}」`, frameX + 545, footY + 6);
+        }
+      }
       ctx.restore();
 
       // 中央手绘明信片虚线分割
@@ -391,7 +400,7 @@
       ctx.fillText('VALLEY POST', 0, -8);
       ctx.font = '600 9px monospace';
       ctx.fillText(dateStr.replace(/\s+/g, ''), 0, 6);
-      const countTxt = this.journal ? `${this.journal.getUnlockedCount()} / ${this.journal.defs.length}` : '24 · v1.9.5';
+      const countTxt = this.journal ? `${this.journal.getUnlockedCount()} / ${this.journal.defs.length}` : '24 · v1.9.8';
       ctx.fillText(countTxt, 0, 19);
 
       // 左侧 3 条经典波浪邮戳线
@@ -408,12 +417,20 @@
       ctx.restore();
     }
 
-    /** 触发浏览器直接下载高品质 PNG 水彩明信片 */
-    downloadLastPostcard() {
-      const card = this.lastCanvas || this.composePostcard();
+    /** 触发明信片下载：TRAE MCP App 环境下优先走 Host ui/download-file，否则降级浏览器直接下载 */
+    async downloadLastPostcard(customCaption = '') {
+      const card = this.lastCanvas || this.composePostcard(customCaption);
       const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
       const fname = `weather-valley-postcard-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
+
+      const bridge = global.WeatherValley && global.WeatherValley.traeBridge;
+      if (bridge && typeof bridge.downloadPostcardCanvas === 'function') {
+        try {
+          const handled = await bridge.downloadPostcardCanvas(card, fname, customCaption);
+          if (handled) return true;
+        } catch (e) {}
+      }
 
       const link = document.createElement('a');
       link.download = fname;
@@ -421,6 +438,7 @@
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      return true;
     }
   }
 

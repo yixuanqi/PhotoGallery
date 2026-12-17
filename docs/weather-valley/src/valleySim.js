@@ -65,6 +65,17 @@
       // v1.9.1 昼夜自然海陆风环流（白昼海风西→东 / 星夜陆风东→西，不覆盖玩家划风手感）
       this.breezeWind = 22;
       this.playerWindBias = 0;
+      this.directorOverrides = {
+        sunHoldY: null,
+        sunHoldTimer: 0,
+        duskHold: false,
+        wind: null,
+        windTimer: 0,
+        temperature: null,
+        tempTimer: 0,
+        fog: null,
+        fogTimer: 0,
+      };
       this.breezeRibbons = [];
       this._breezeRibbonTimer = 1.6;
 
@@ -484,6 +495,45 @@
         this.morningDew = Math.max(this.morningDew, 0.86);
       }
       if (this.audio) this.audio.playDayNightShift(toNight);
+      this.clearDirectorOverride(['sun', 'dusk']);
+    }
+
+    /** TRAE 导演温和锁定层：维持指定天色/风/温/雾，玩家一动手立即平滑交还自然物理 */
+    setDirectorOverride(patch = {}, holdSec = 45) {
+      const ov = this.directorOverrides;
+      if (!ov || !patch) return;
+      const dur = Math.max(4, Math.min(600, Number(holdSec) || 45));
+      if (patch.sunHoldY !== undefined) {
+        ov.sunHoldY = patch.sunHoldY;
+        ov.sunHoldTimer = patch.sunHoldY === null ? 0 : dur;
+      }
+      if (patch.duskHold !== undefined) {
+        ov.duskHold = !!patch.duskHold;
+        if (ov.duskHold) ov.sunHoldTimer = Math.max(ov.sunHoldTimer, dur);
+      }
+      if (patch.wind !== undefined) {
+        ov.wind = patch.wind === null ? null : clamp(patch.wind, -320, 320);
+        ov.windTimer = ov.wind === null ? 0 : dur;
+      }
+      if (patch.temperature !== undefined) {
+        ov.temperature = patch.temperature === null ? null : clamp(patch.temperature, 0.12, 0.95);
+        ov.tempTimer = ov.temperature === null ? 0 : dur;
+      }
+      if (patch.fog !== undefined) {
+        ov.fog = patch.fog === null ? null : clamp(patch.fog, 0, 1);
+        ov.fogTimer = ov.fog === null ? 0 : dur;
+      }
+    }
+
+    clearDirectorOverride(keys = null) {
+      const ov = this.directorOverrides;
+      if (!ov) return;
+      const all = !Array.isArray(keys);
+      if (all || keys.includes('sun')) { ov.sunHoldY = null; ov.sunHoldTimer = 0; }
+      if (all || keys.includes('dusk')) { ov.duskHold = false; }
+      if (all || keys.includes('wind')) { ov.wind = null; ov.windTimer = 0; }
+      if (all || keys.includes('temperature') || keys.includes('temp')) { ov.temperature = null; ov.tempTimer = 0; }
+      if (all || keys.includes('fog')) { ov.fog = null; ov.fogTimer = 0; }
     }
 
     toggleDayNight(anchorX) {
@@ -949,6 +999,7 @@
       const clampedVx = clamp(vx, -540, 540);
       const clampedVy = clamp(vy, -460, 460);
       this.playerWindBias = clamp(this.playerWindBias + clampedVx * 0.42, -320, 320);
+      this.clearDirectorOverride(['wind']);
       this.wind = clamp(this.breezeWind + this.playerWindBias, -340, 340);
 
       // v1.7.1 划切分云：从空域快速划过一朵较大云团中心 -> 利落劈成两朵小云并向两侧弹开！
@@ -1373,8 +1424,33 @@
       this.shake = Math.max(0, this.shake - dt * 28);
       this.flash = Math.max(0, this.flash - dt * 2.6);
 
+      // 0) 递减 TRAE 导演温和锁定计时（到期自动平滑交还自然演化）
+      const ov = this.directorOverrides;
+      if (ov) {
+        if (ov.sunHoldTimer > 0) {
+          ov.sunHoldTimer = Math.max(0, ov.sunHoldTimer - dt);
+          if (ov.sunHoldTimer === 0) {
+            ov.sunHoldY = null;
+            ov.duskHold = false;
+          }
+        }
+        if (ov.windTimer > 0) {
+          ov.windTimer = Math.max(0, ov.windTimer - dt);
+          if (ov.windTimer === 0) ov.wind = null;
+        }
+        if (ov.tempTimer > 0) {
+          ov.tempTimer = Math.max(0, ov.tempTimer - dt);
+          if (ov.tempTimer === 0) ov.temperature = null;
+        }
+        if (ov.fogTimer > 0) {
+          ov.fogTimer = Math.max(0, ov.fogTimer - dt);
+          if (ov.fogTimer === 0) ov.fog = null;
+        }
+      }
+
       // 1) 太阳与月亮的平滑升降与昼夜过渡
-      const targetNight = this.isNight ? 1.0 : 0.0;
+      const duskBlueActive = !!(ov && ov.duskHold && ov.sunHoldTimer > 0);
+      const targetNight = duskBlueActive ? 0.62 : (this.isNight ? 1.0 : 0.0);
       this.nightFactor += (targetNight - this.nightFactor) * Math.min(1, dt * 1.75);
 
       let targetDusk = 0;
@@ -1383,8 +1459,11 @@
       this._dawnPulse = Math.max(0, this._dawnPulse - dt * 0.24);
 
       if (!this.isNight) {
-        // 白昼：如果太阳刚从晨曦升起（y > 460 且未被抓握），自动温和升回晨光高度
-        if (!this.sun.grabbed && this.sun.y > 460) {
+        // 若处于导演傍晚/破晓锁定且玩家未抓太阳，维持目标低阳高度而不强制弹回正午
+        if (!this.sun.grabbed && ov && ov.sunHoldY !== null && ov.sunHoldTimer > 0) {
+          this.sun.y += (ov.sunHoldY - this.sun.y) * Math.min(1, dt * 2.6);
+        } else if (!this.sun.grabbed && this.sun.y > 460) {
+          // 白昼：如果太阳刚从晨曦升起（y > 460 且未被抓握），自动温和升回晨光高度
           this.sun.y += (230 - this.sun.y) * Math.min(1, dt * 1.8);
         }
         // 拖太阳至地平线下方（y > 565）无缝落山入夜！
@@ -1399,8 +1478,9 @@
           targetSunset = clamp(lowSun * (1 - dawnMix * 0.78), 0, 1);
           targetDusk = clamp(Math.max(lowSun, this._dawnPulse * 0.65), 0, 1);
         }
-        // 月亮隐入地平线下方
-        this.moon.y += (790 - this.moon.y) * Math.min(1, dt * 2.2);
+        // 月亮隐入地平线下方（暮蓝时刻允许月亮露面于高空）
+        const moonTargetY = duskBlueActive ? 210 : 790;
+        this.moon.y += (moonTargetY - this.moon.y) * Math.min(1, dt * 2.2);
       } else {
         // 星夜：月亮从地平线升起至可拖拽的静谧夜空高度
         if (!this.moon.grabbed && this.moon.y > 470) {
@@ -1413,6 +1493,10 @@
           // 拖月亮临近海面/地平线时露出柔粉破晓晨曦
           targetDawn = clamp((this.moon.y - 395) / 150, 0, 0.92);
           targetDusk = targetDawn;
+        } else if (duskBlueActive) {
+          // 暮蓝时刻：保留浪漫珊瑚晚霞余晖，同时星河与流星清晰可见
+          targetSunset = 0.66;
+          targetDusk = 0.78;
         } else {
           // 刚入夜的几秒保留一丝温柔晚霞余晖
           targetSunset = clamp((1 - this.nightFactor) * 1.6, 0, 0.85);
@@ -1454,6 +1538,9 @@
         const moonWarmth = clamp((this.moon.y - 70) / 320, 0, 1);
         targetTemp = clamp(0.42 + moonWarmth * 0.16 + seasonTempBias, 0.14, 0.68);
       }
+      if (ov && ov.temperature !== null && ov.tempTimer > 0) {
+        targetTemp = ov.temperature;
+      }
       this.temperature += (targetTemp - this.temperature) * Math.min(1, dt * 2.4);
 
       // 3b) v1.8.0 山谷大地积雪覆盖度（冬季自动覆雪，飘雪加深；离开冬季或回暖平滑融化归零）
@@ -1485,7 +1572,11 @@
       this.playerWindBias *= Math.pow(0.56, dt);
       if (Math.abs(this.playerWindBias) < 0.2) this.playerWindBias = 0;
 
-      this.targetWind = clamp(this.breezeWind + this.playerWindBias, -340, 340);
+      if (ov && ov.wind !== null && ov.windTimer > 0) {
+        this.targetWind = clamp(ov.wind + this.playerWindBias * 0.45, -340, 340);
+      } else {
+        this.targetWind = clamp(this.breezeWind + this.playerWindBias, -340, 340);
+      }
       this.wind += (this.targetWind - this.wind) * Math.min(1, dt * 1.45);
 
       // 周期性飘出极纤细柔和的自然海陆风空气微丝（让昼夜风向反转清晰可感，零杂乱！）

@@ -147,34 +147,40 @@
 
     resize() {}
 
-    /** 通用无缝分块烘焙器：永不创建超过 1464px 宽的离屏画布，并通过 32px 左右出血保证 blur/曲线 0 接缝 */
+    /** 通用无缝分块烘焙器：保留 8px 实体邻域出血（单片总宽 <= 1416px < 2048 纹理上限），渲染时按整设备像素无缝裁剪，根治缩放/高分屏 1px 接缝白线与半透明叠边 */
     bakeTiledLayer(drawFn, bleed = 32) {
       const tileW = this.cacheTileWidth;
       const h = this.h;
       const count = Math.ceil(this.w / tileW);
+      const pad = 8;
+      const effBleed = Math.max(bleed, pad + 8);
       const tiles = [];
 
       const scratch = document.createElement('canvas');
-      scratch.width = tileW + bleed * 2;
+      scratch.width = tileW + effBleed * 2;
       scratch.height = h;
       const sCtx = scratch.getContext('2d');
 
       for (let i = 0; i < count; i++) {
         const startX = i * tileW;
         const curW = Math.min(tileW, this.w - startX);
+        const padL = i > 0 ? pad : 0;
+        const padR = i < count - 1 ? pad : 0;
+        const outW = curW + padL + padR;
+
         sCtx.setTransform(1, 0, 0, 1, 0, 0);
         sCtx.clearRect(0, 0, scratch.width, h);
         sCtx.save();
-        sCtx.translate(bleed - startX, 0);
+        sCtx.translate(effBleed - startX, 0);
         drawFn(sCtx);
         sCtx.restore();
 
         const tile = document.createElement('canvas');
-        tile.width = curW;
+        tile.width = outW;
         tile.height = h;
         const tCtx = tile.getContext('2d');
-        tCtx.drawImage(scratch, bleed, 0, curW, h, 0, 0, curW, h);
-        tiles.push({ canvas: tile, x: startX, w: curW });
+        tCtx.drawImage(scratch, effBleed - padL, 0, outW, h, 0, 0, outW, h);
+        tiles.push({ canvas: tile, x: startX, w: curW, padL, padR });
       }
       scratch.width = 1;
       scratch.height = 1;
@@ -182,9 +188,39 @@
     }
 
     drawTiledLayer(ctx, tiles) {
-      if (!tiles) return;
+      if (!tiles || tiles.length === 0) return;
+      const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+      const cw = ctx.canvas ? ctx.canvas.width : 0;
+      const ch = ctx.canvas ? ctx.canvas.height : 0;
+
+      // 主路径（纯缩放+平移）：将接缝对齐至严格一致的整数设备像素列，并借 8px 实体邻域出血屏蔽双三次重采样边缘渗白
+      if (m && cw > 0 && ch > 0 && Math.abs(m.b) < 1e-6 && Math.abs(m.c) < 1e-6 && m.a > 0) {
+        const lastIdx = tiles.length - 1;
+        for (let i = 0; i <= lastIdx; i++) {
+          const t = tiles[i];
+          const devL = i === 0 ? 0 : Math.round(m.a * t.x + m.e);
+          const devR = i === lastIdx ? cw : Math.round(m.a * (t.x + t.w) + m.e);
+          const clipL = Math.max(0, devL);
+          const clipR = Math.min(cw, devR);
+          if (clipR <= clipL) continue;
+
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.beginPath();
+          ctx.rect(clipL, 0, clipR - clipL, ch);
+          ctx.clip();
+          ctx.setTransform(m);
+          ctx.drawImage(t.canvas, t.x - t.padL, 0);
+          ctx.restore();
+        }
+        return;
+      }
+
+      // 兜底路径（存在旋转变换或旧引擎无 getTransform）：借实体出血做 1px 搭接防露白
       for (let i = 0; i < tiles.length; i++) {
-        ctx.drawImage(tiles[i].canvas, tiles[i].x, 0);
+        const t = tiles[i];
+        const ext = t.padR > 0 ? 1 : 0;
+        ctx.drawImage(t.canvas, t.padL, 0, t.w + ext, t.canvas.height, t.x, 0, t.w + ext, t.canvas.height);
       }
     }
 
@@ -939,7 +975,7 @@
       Art.traceOrganicRidge(ctx, mainPts, true);
       ctx.stroke();
       ctx.restore();
-      }, 32);
+      }, 72);
 
       // ---- F) 独立烘焙次级前景起伏草丘（带柔和草叶剪影与水彩羽化脊线，在溪流与中景之后绘制，杜绝硬切缝与截断穿模！） ----
       this.bakeFrontKnoll(grassSunDab, grassMidDab, grassDeepDab);
@@ -1080,7 +1116,7 @@
         }
       }
       ctx.restore();
-      }, 24);
+      }, 32);
     }
 
     /** 渲染独立次级前景草丘（含干暖/霜雪联动色，自动温柔遮住东侧叠瀑下游入丘段） */
@@ -1361,24 +1397,30 @@
       const nf = this.sim.nightFactor;
       if (nf > 0.75) return;
       const vis = 1 - nf * 0.7;
-      // 仅在秋/冬给中景丘岭叠一层轻盈的暖琥珀/霜蓝空气透视，保持层次统一
+      // 仅在秋/冬给中景丘岭叠一层上下羽化过渡的暖琥珀/霜蓝空气透视（杜绝手机超宽屏天空横向硬边色带）
       if (sw.autumn > 0.08) {
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
-        const g = ctx.createLinearGradient(0, 380, 0, 740);
-        g.addColorStop(0, `rgba(214, 152, 92, ${(sw.autumn * 0.14 * vis).toFixed(3)})`);
+        const peak = sw.autumn * 0.13 * vis;
+        const g = ctx.createLinearGradient(0, 290, 0, 760);
+        g.addColorStop(0, 'rgba(214, 152, 92, 0)');
+        g.addColorStop(0.32, `rgba(214, 152, 92, ${peak.toFixed(3)})`);
+        g.addColorStop(0.70, `rgba(214, 152, 92, ${(peak * 0.48).toFixed(3)})`);
         g.addColorStop(1, 'rgba(214, 152, 92, 0)');
         ctx.fillStyle = g;
-        ctx.fillRect(0, 380, this.w, 360);
+        ctx.fillRect(0, 290, this.w, 470);
         ctx.restore();
       }
       if (sw.winter > 0.08) {
         ctx.save();
-        const g = ctx.createLinearGradient(0, 360, 0, 740);
-        g.addColorStop(0, `rgba(224, 238, 252, ${(sw.winter * 0.24 * vis).toFixed(3)})`);
+        const peak = sw.winter * 0.21 * vis;
+        const g = ctx.createLinearGradient(0, 270, 0, 760);
+        g.addColorStop(0, 'rgba(224, 238, 252, 0)');
+        g.addColorStop(0.32, `rgba(224, 238, 252, ${peak.toFixed(3)})`);
+        g.addColorStop(0.70, `rgba(224, 238, 252, ${(peak * 0.48).toFixed(3)})`);
         g.addColorStop(1, 'rgba(224, 238, 252, 0)');
         ctx.fillStyle = g;
-        ctx.fillRect(0, 360, this.w, 380);
+        ctx.fillRect(0, 270, this.w, 490);
         ctx.restore();
       }
     }
@@ -2334,7 +2376,7 @@
       ctx.save();
       if (this.paperPattern) {
         ctx.globalCompositeOperation = 'multiply';
-        ctx.globalAlpha = 0.26;
+        ctx.globalAlpha = viewH <= 520 ? 0.16 : 0.26;
         ctx.fillStyle = this.paperPattern;
         ctx.fillRect(0, 0, viewW, viewH);
       }

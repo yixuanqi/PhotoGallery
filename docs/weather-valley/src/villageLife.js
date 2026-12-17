@@ -2692,9 +2692,10 @@
       const oy = compactTop + 14 + insetY;
       const gap = 22;
 
-      // 极淡暖羊皮纸椭圆胶囊衬底
-      ctx.fillStyle = 'rgba(252, 248, 238, 0.68)';
-      ctx.strokeStyle = 'rgba(82, 68, 52, 0.14)';
+      // 极淡暖羊皮纸椭圆胶囊衬底（手机横屏下更轻透，融入水彩天空）
+      const isCompact = !!(viewH && viewH <= 520);
+      ctx.fillStyle = isCompact ? 'rgba(252, 249, 242, 0.56)' : 'rgba(252, 248, 238, 0.68)';
+      ctx.strokeStyle = isCompact ? 'rgba(255, 255, 255, 0.52)' : 'rgba(82, 68, 52, 0.14)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.roundRect(10 + insetX, compactTop + insetY, 74, 28, 14);

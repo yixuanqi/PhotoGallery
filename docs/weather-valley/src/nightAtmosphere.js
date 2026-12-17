@@ -216,10 +216,10 @@
         return true;
       }
 
-      // 2) 晴朗星夜轻点开阔高空 -> 亲手拨落一颗温柔流星！
+      // 2) 晴朗星夜或暮蓝时刻轻点开阔高空 -> 亲手拨落一颗温柔流星！
       if (
         this._skyTapCooldown <= 0 &&
-        sim.nightFactor > 0.52 &&
+        (sim.nightFactor > 0.38 || sim.duskFactor > 0.56) &&
         sim.rainAudioLevel < 0.35 &&
         wy >= 42 &&
         wy < Math.min(sim.getGroundY(wx) - 52, 465)
@@ -247,8 +247,8 @@
         }
       }
 
-      // 2) 星夜多流星调度 & 偶发 3~5 颗温柔迷你流星雨
-      const clearNight = sim.nightFactor > 0.60 && sim.rainAudioLevel < 0.35;
+      // 2) 星夜多流星调度 & 偶发 3~5 颗温柔迷你流星雨（支持暮蓝星光时刻）
+      const clearNight = (sim.nightFactor > 0.52 || (sim.duskFactor > 0.62 && sim.nightFactor > 0.32)) && sim.rainAudioLevel < 0.35;
       if (clearNight) {
         if (this._showerRemaining > 0) {
           this._showerGap -= dt;
@@ -973,7 +973,7 @@
       const t = sim.time;
       const nf = sim.nightFactor;
       const stormDim = 1 - clamp(sim.rainAudioLevel * 0.72, 0, 0.72);
-      const starVis = smoothstep(0.24, 0.78, nf) * stormDim;
+      const starVis = Math.max(smoothstep(0.22, 0.76, nf), smoothstep(0.45, 0.86, sim.duskFactor) * 0.78) * stormDim;
 
       // 1) 世界空间手绘流星划痕（裁剪于山脊之上，优雅掠过雪峰与村落夜空）
       if (this.shootingStars.length > 0 && starVis > 0.04) {
