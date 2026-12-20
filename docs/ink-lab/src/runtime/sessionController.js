@@ -729,6 +729,16 @@ export function installSessionController(app) {
   });
 
   // 下蹲潜行已改绑至 Z 键一键切换，彻底规避 Windows 浏览器 Ctrl+W 误关标签页冲突
+  // 全局首次指针/触屏解锁音频（点击封面空白处或任意按钮前即可唤醒风声与古琴意境；序幕期交由 startupIntro 自身接管以免首击误判跳过）
+  const unlockAudioOnFirstGesture = () => {
+    if (app.startupIntro && app.startupIntro.isActive()) return;
+    if (app.audio && (!app.audio.isUnlocked || !app.audio.isUnlocked())) {
+      app.audio.unlock();
+    }
+  };
+  window.addEventListener('pointerdown', unlockAudioOnFirstGesture, { capture: true, passive: true });
+  window.addEventListener('touchstart', unlockAudioOnFirstGesture, { capture: true, passive: true });
+
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey) {
       clearAllHeld();
@@ -807,12 +817,14 @@ export function installSessionController(app) {
         e.preventDefault();
         if (!e.repeat && n > 0) {
           app.titleState.selectedIdx = (app.titleState.selectedIdx - 1 + n) % n;
+          app.audio.play('ui_move');
           app.renderTitleScreen();
         }
       } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
         e.preventDefault();
         if (!e.repeat && n > 0) {
           app.titleState.selectedIdx = (app.titleState.selectedIdx + 1) % n;
+          app.audio.play('ui_move');
           app.renderTitleScreen();
         }
       } else if (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'Space') {
@@ -1189,6 +1201,7 @@ export function installSessionController(app) {
       blizzardIntensity: wSt ? wSt.snowIntensity : 0,
       biome,
       paused: isPausedAudio,
+      titleMode: Boolean(app.ui && app.ui.onTitleScreen),
     });
   }
 

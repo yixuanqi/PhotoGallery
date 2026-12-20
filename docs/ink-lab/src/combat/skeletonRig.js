@@ -770,7 +770,16 @@ export function updateSwordsmanRig(rig, dt, {
         if (Math.abs(nx) > 0.12) rig.faceSign = nx > 0 ? 1 : -1;
       }
       rig.animState = 'jump';
-      onEffect?.({ type: 'jump_takeoff', x: rig.x, y: rig.y - groundZ });
+      onEffect?.({
+        type: 'jump_takeoff',
+        x: rig.x,
+        y: rig.y - groundZ,
+        inWater: Boolean(terrainPhysics && terrainPhysics.inWater),
+        onIce: Boolean(terrainPhysics && terrainPhysics.onIce),
+        onBridge: Boolean(terrainPhysics && terrainPhysics.onBridge),
+        deckSurface: terrainPhysics ? (terrainPhysics.deckSurface || null) : null,
+        basinId: terrainPhysics ? (terrainPhysics.basinId || null) : null,
+      });
       pushAfterimage(rig, { life: 0.22 });
     }
 
@@ -838,7 +847,19 @@ export function updateSwordsmanRig(rig, dt, {
       }
       rig.animState = 'dash';
       rig.animTime = 0;
-      onEffect?.({ type: 'dash', x: rig.x, y: rig.y, angle: rig.dashAngle, doubleBlink: isSecondBlink, silent: silentSlide });
+      onEffect?.({
+        type: 'dash',
+        x: rig.x,
+        y: rig.y,
+        angle: rig.dashAngle,
+        doubleBlink: isSecondBlink,
+        silent: silentSlide,
+        inWater: Boolean(terrainPhysics && terrainPhysics.inWater),
+        onIce: Boolean(terrainPhysics && terrainPhysics.onIce),
+        onBridge: Boolean(terrainPhysics && terrainPhysics.onBridge),
+        deckSurface: terrainPhysics ? (terrainPhysics.deckSurface || null) : null,
+        basinId: terrainPhysics ? (terrainPhysics.basinId || null) : null,
+      });
       // 基础 Space 垫步侧闪保持扎实武侠身法（不化虚影、不拉瞬移墨带；华丽墨影瞬移专属琴魔传承「逐影瞬移」！）
       if (isSecondBlink) {
         pushAfterimage(rig, { isDeparture: false, life: 0.16 });
@@ -1216,7 +1237,17 @@ export function updateSwordsmanRig(rig, dt, {
           rig.animState = mLen > 0.01 ? (wantRun ? 'run' : 'walk') : 'idle';
         }
         if (dropH > 14) {
-          onEffect?.({ type: 'jump_land', x: rig.x, y: rig.y - groundZ, hard: dropH > 54 });
+          onEffect?.({
+            type: 'jump_land',
+            x: rig.x,
+            y: rig.y - groundZ,
+            hard: dropH > 54,
+            inWater: Boolean(terrainPhysics && terrainPhysics.inWater),
+            onIce: Boolean(terrainPhysics && terrainPhysics.onIce),
+            onBridge: Boolean(terrainPhysics && terrainPhysics.onBridge),
+            deckSurface: terrainPhysics ? (terrainPhysics.deckSurface || null) : null,
+            basinId: terrainPhysics ? (terrainPhysics.basinId || null) : null,
+          });
         }
       }
     } else {
@@ -1280,25 +1311,47 @@ export function updateSwordsmanRig(rig, dt, {
   const gaitU = (ph / (Math.PI * 2));
   const f = rig.faceSign;
 
-  // 步态接地脚步声节拍（潜行极轻/漫步轻柔/疾跑利落三档分明，严格同步水/冰/石/沙地形材质！）
-  if (!forcedPose && !c.activeMove && (rig.animState === 'walk' || rig.animState === 'run') && !rig.airborne && (rig.z || 0) <= groundZ + 2) {
-    const stepIdx = Math.floor(gaitU * 2);
-    if (stepIdx !== rig._lastStepIdx) {
-      rig._lastStepIdx = stepIdx;
+  // 步态接地脚步声节拍（对齐足底平贴落点相位 u≈0.04/0.54 + 左右脚交替 + 疾跑急停轻刹 + 完整地形材质透传！）
+  if (rig._stopSoundCd > 0) rig._stopSoundCd = Math.max(0, rig._stopSoundCd - dt);
+  const groundedNow = !rig.airborne && (rig.z || 0) <= groundZ + 2;
+  if (!forcedPose && !c.activeMove && rig.animState === 'run' && groundedNow && !rig.crouching) {
+    rig._runHoldTime = (rig._runHoldTime || 0) + dt;
+  } else {
+    if (!forcedPose && !c.activeMove && rig.animState === 'idle' && groundedNow && (rig._runHoldTime || 0) >= 0.28 && (rig._stopSoundCd || 0) <= 0) {
+      rig._stopSoundCd = 0.45;
+      onEffect?.({
+        type: 'move_stop',
+        x: rig.x,
+        y: rig.y,
+        inWater: Boolean(terrainPhysics && terrainPhysics.inWater),
+        onIce: Boolean(terrainPhysics && terrainPhysics.onIce),
+        onBridge: Boolean(terrainPhysics && terrainPhysics.onBridge),
+        deckSurface: terrainPhysics ? (terrainPhysics.deckSurface || null) : null,
+        basinId: terrainPhysics ? (terrainPhysics.basinId || null) : null,
+      });
+    }
+    rig._runHoldTime = 0;
+  }
+  const stepPhaseIdx = Math.floor((gaitU - 0.04) * 2);
+  if (!forcedPose && !c.activeMove && (rig.animState === 'walk' || rig.animState === 'run') && groundedNow) {
+    if (stepPhaseIdx !== rig._lastStepIdx) {
+      rig._lastStepIdx = stepPhaseIdx;
       onEffect?.({
         type: 'footstep',
         x: rig.x,
         y: rig.y,
         run: rig.animState === 'run' && !rig.crouching,
         stealth: Boolean(rig.crouching),
+        foot: (stepPhaseIdx & 1) === 0 ? 'left' : 'right',
         inWater: Boolean(terrainPhysics && terrainPhysics.inWater),
         onIce: Boolean(terrainPhysics && terrainPhysics.onIce),
         onBridge: Boolean(terrainPhysics && terrainPhysics.onBridge),
         deckSurface: terrainPhysics ? (terrainPhysics.deckSurface || null) : null,
+        basinId: terrainPhysics ? (terrainPhysics.basinId || null) : null,
       });
     }
   } else {
-    rig._lastStepIdx = Math.floor(gaitU * 2);
+    rig._lastStepIdx = stepPhaseIdx;
   }
 
   // --- 2. 采样当前帧骨骼姿态（战斗关键帧 or 基础身法） ---

@@ -56,7 +56,11 @@ export function createDuelAudio() {
   let lastAmbFireLevel = 0;
   let lastSharpenPlayTime = -10;
   let lastFootstepPlayTime = -10;
+  let stepFootParity = 0;
   let simTime = 0;
+  let pendingPlayQueue = []; // AudioContext 从 suspended 异步恢复期间暂存首声，彻底杜绝首击丢音
+  const MAX_PENDING_PLAYS = 4;
+  const PENDING_PLAY_TTL_MS = 1600;
 
   // 零开销音频事件遥测环（专供步骤 2 自动化声学质检：静默期异响检测、混音分层与防复读校验）
   const MAX_EVENT_LOG = 500;
@@ -108,8 +112,8 @@ export function createDuelAudio() {
     }
   }
 
-  /** 离线生成带去直流、微立体声 Haas 扩展与峰值归一化的 Stereo AudioBuffer（24kHz 单次合成 + Haas 立体声扩展，CPU 降 75%、内存降 50%！） */
-  function buildStereoBuffer(dur, renderMono, seed, peakTarget = 0.90) {
+  /** 离线生成带去直流、可选微立体声 Haas 扩展与峰值归一化的 Stereo AudioBuffer（拟音/脚步支持 cleanMono 零梳状滤波直出！） */
+  function buildStereoBuffer(dur, renderMono, seed, peakTarget = 0.90, opts = null) {
     const sr = Math.min(24000, ctx.sampleRate || 24000);
     const len = Math.max(128, Math.floor(sr * dur));
     const mono = new Float32Array(len);
@@ -121,22 +125,34 @@ export function createDuelAudio() {
     for (let i = 0; i < len; i++) mean += mono[i];
     mean /= len;
 
+    const cleanMono = Boolean(opts && opts.cleanMono);
     const outL = new Float32Array(len);
     const outR = new Float32Array(len);
-    const haasShift = Math.max(1, Math.floor(sr * 0.00038));
     let postMeanL = 0;
     let postMeanR = 0;
-    for (let i = 0; i < len; i++) {
-      const aL = mono[i] - mean;
-      const rIdx = i >= haasShift ? i - haasShift : 0;
-      const aR = mono[rIdx] - mean;
-      const side = (aL - aR) * 0.22;
-      const l = softClip(aL + side, 1.28);
-      const r = softClip(aR - side, 1.28);
-      outL[i] = l;
-      outR[i] = r;
-      postMeanL += l;
-      postMeanR += r;
+    if (cleanMono) {
+      // 脚步/衣袂等点声源拟音：彻底移除 0.38ms Haas 梳状滤波与非对称削波谐波毛刺，保留纯净自然波形！
+      for (let i = 0; i < len; i++) {
+        const v = mono[i] - mean;
+        outL[i] = v;
+        outR[i] = v;
+        postMeanL += v;
+      }
+      postMeanR = postMeanL;
+    } else {
+      const haasShift = Math.max(1, Math.floor(sr * 0.00038));
+      for (let i = 0; i < len; i++) {
+        const aL = mono[i] - mean;
+        const rIdx = i >= haasShift ? i - haasShift : 0;
+        const aR = mono[rIdx] - mean;
+        const side = (aL - aR) * 0.22;
+        const l = softClip(aL + side, 1.28);
+        const r = softClip(aR - side, 1.28);
+        outL[i] = l;
+        outR[i] = r;
+        postMeanL += l;
+        postMeanR += r;
+      }
     }
     // 二次去直流（消除非对称电子管软削波引入的微小直流偏置，确保所有缓冲 |DC| < 0.001！）
     postMeanL /= len;
@@ -862,76 +878,134 @@ export function createDuelAudio() {
 
     // --- B. 全新去 AI 化颗粒物理拟音池（脚步 / 竹梆 / 碎陶 / 布帛 / 苇丛 / 水流 / 弓弦 / 战鼓 / 铁链 / 滚雷 / 冰裂 / 编钟） ---
 
-    // 1. 四种材质轻柔布靴脚步声（彻底移除 <140Hz 重低音闷锤，还原轻功软靴自然触感，绝不抢风声！）
-    const renderStepSand = () => (buf, sr, rng) => {
-      // 软靴轻擦干沙：极轻中频沙垫 + 细密干沙砾滑移微颗粒（零重低音跺地！）
-      const pad = new Float32Array(buf.length);
-      const padLen = Math.min(buf.length, Math.floor(0.058 * sr));
-      for (let i = 0; i < padLen; i++) {
-        const u = i / padLen;
-        pad[i] = (rng() * 2 - 1) * Math.sin(Math.pow(u, 0.65) * Math.PI) * 0.42;
+    // 1. 六种材质温润布靴脚步声（温润粉噪 + 170~360Hz 柔和靴底落体感 + 零高频白噪刺啦，兼顾真实脚感与 Gate 3 <160Hz 控制！）
+    const addSoftHeelBody = (out, sr, rng, {
+      f0 = 225, f1 = 138, dur = 0.042, amp = 0.42, delay = 0.0, attackSec = 0.0038,
+    }) => {
+      const start = Math.floor(delay * sr);
+      const end = Math.min(out.length, start + Math.floor(dur * sr));
+      const fStart = f0 * (0.94 + rng() * 0.12);
+      const fEnd = f1 * (0.94 + rng() * 0.12);
+      let phase = rng() * 0.4;
+      for (let i = start; i < end; i++) {
+        const t = (i - start) / sr;
+        const u = t / dur;
+        const freq = fEnd + (fStart - fEnd) * Math.exp(-t * 48);
+        phase += (2 * Math.PI * freq) / sr;
+        const atk = Math.min(1, t / attackSec);
+        const env = Math.pow(1 - u, 2.05) * atk;
+        out[i] += (Math.sin(phase) * 0.84 + Math.sin(phase * 2.0) * 0.16) * env * amp;
       }
-      applyBiquadInPlace(pad, sr, 'bandpass', 520 + rng() * 160, 0.95);
-      for (let i = 0; i < buf.length; i++) buf[i] += pad[i];
+    };
+
+    const addPinkEnvelope = (out, sr, rng, {
+      dur = 0.068, delay = 0.0, amp = 0.55, hpHz = 260, lpHz = 1450, q = 0.68, shapePow = 0.65,
+    }) => {
+      const tmp = new Float32Array(out.length);
+      const st = Math.floor(delay * sr);
+      const n = Math.min(out.length - st, Math.max(24, Math.floor(dur * sr)));
+      if (st < 0 || n <= 16) return;
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let j = 0; j < n; j++) {
+        const u = j / n;
+        const w = rng() * 2 - 1;
+        b0 = 0.9965 * b0 + w * 0.055;
+        b1 = 0.9680 * b1 + w * 0.078;
+        b2 = 0.8650 * b2 + w * 0.095;
+        const pink = b0 + b1 + b2 + w * 0.032;
+        const env = Math.sin(Math.pow(u, shapePow) * Math.PI);
+        tmp[st + j] = pink * env * amp;
+      }
+      if (hpHz > 40) applyBiquadInPlace(tmp, sr, 'highpass', hpHz, 0.65);
+      if (lpHz > 120) applyBiquadInPlace(tmp, sr, 'lowpass', lpHz, q);
+      for (let i = 0; i < out.length; i++) out[i] += tmp[i];
+    };
+
+    const renderStepSand = () => (buf, sr, rng) => {
+      // 软靴踏实赤沙黄土：温润靴底压沙落感 + 柔和粉噪细沙滑移（质心 ~600-780Hz，彻底告别高频刺啦白噪）
+      addSoftHeelBody(buf, sr, rng, { f0: 215, f1: 132, dur: 0.044, amp: 0.42, delay: 0.0 });
+      addPinkEnvelope(buf, sr, rng, { dur: 0.072, delay: 0.002, amp: 1.50, hpHz: 240, lpHz: 2350 + rng() * 360, q: 0.55, shapePow: 0.62 });
       addTearTransients(buf, sr, rng, {
-        count: 24 + Math.floor(rng() * 8), span: 0.078, delay: 0.004,
-        amp: 0.68, fc: 1750 + rng() * 650, q: 1.0, power: 1.15, minMs: 1.3, maxMs: 3.2,
+        count: 10 + Math.floor(rng() * 4), span: 0.068, delay: 0.008,
+        amp: 0.20, fc: 2100 + rng() * 620, q: 0.62, power: 1.15, minMs: 1.4, maxMs: 3.2,
       });
-      addTearTransients(buf, sr, rng, {
-        count: 10, span: 0.052, delay: 0.020,
-        amp: 0.30, fc: 3400 + rng() * 800, q: 1.35, power: 1.1, minMs: 0.9, maxMs: 2.0,
-      });
-      applyBiquadInPlace(buf, sr, 'highpass', 180, 0.7);
+      applyBiquadInPlace(buf, sr, 'highpass', 110, 0.62);
+      applyBiquadInPlace(buf, sr, 'lowpass', 5200, 0.50);
     };
 
     const renderStepStone = () => (buf, sr, rng) => {
-      // 软皮靴底轻踏青石：极短强阻尼接触微叩 + 细尘擦石（杜绝木梆空腔与硬铁靴声）
-      addTearTransients(buf, sr, rng, {
-        count: 6, span: 0.014, delay: 0.0, amp: 0.62, fc: 820 + rng() * 260, q: 1.15, minMs: 1.0, maxMs: 2.4,
+      // 软皮靴轻踏青石板：干脆强阻尼脚跟微叩 + 温和石面余擦（质心 ~680-920Hz，无空腔木梆、无刺耳白噪）
+      addSoftHeelBody(buf, sr, rng, { f0: 245, f1: 136, dur: 0.034, amp: 0.56, delay: 0.0, attackSec: 0.0022 });
+      addModalResonators(buf, sr, rng, {
+        freqs: [480 + rng() * 80, 960 + rng() * 160],
+        amps: [0.22, 0.11],
+        decays: [0.011, 0.007],
+        delay: 0.001,
       });
-      addTearTransients(buf, sr, rng, {
-        count: 10, span: 0.044, delay: 0.016 + rng() * 0.010, amp: 0.44, fc: 2150 + rng() * 650, q: 1.25, minMs: 0.9, maxMs: 2.2,
+      addPinkEnvelope(buf, sr, rng, { dur: 0.038, delay: 0.004, amp: 0.90, hpHz: 440, lpHz: 2150 + rng() * 350, q: 0.60, shapePow: 0.55 });
+      applyBiquadInPlace(buf, sr, 'highpass', 105, 0.62);
+      applyBiquadInPlace(buf, sr, 'lowpass', 4300, 0.50);
+    };
+
+    const renderStepWood = () => (buf, sr, rng) => {
+      // 木桥/栈道踏步：温厚木板轻震（260/590/1040Hz 强阻尼腔鸣）+ 柔和鞋底擦木
+      addSoftHeelBody(buf, sr, rng, { f0: 235, f1: 142, dur: 0.040, amp: 0.46, delay: 0.0, attackSec: 0.0028 });
+      addModalResonators(buf, sr, rng, {
+        freqs: [265 + rng() * 40, 585 + rng() * 85, 1020 + rng() * 140],
+        amps: [0.30, 0.18, 0.08],
+        decays: [0.026, 0.016, 0.009],
+        delay: 0.001,
       });
-      applyBiquadInPlace(buf, sr, 'highpass', 200, 0.7);
+      addPinkEnvelope(buf, sr, rng, { dur: 0.042, delay: 0.004, amp: 0.72, hpHz: 380, lpHz: 1850 + rng() * 280, shapePow: 0.60 });
+      applyBiquadInPlace(buf, sr, 'highpass', 112, 0.65);
+      applyBiquadInPlace(buf, sr, 'lowpass', 3800, 0.52);
+    };
+
+    const renderStepGrass = () => (buf, sr, rng) => {
+      // 草原/雨林苔土踏步：柔和湿土回弹 + 温润粉噪草叶微拂（绝无干苇高频尖刺！）
+      addSoftHeelBody(buf, sr, rng, { f0: 202, f1: 128, dur: 0.046, amp: 0.42, delay: 0.0 });
+      addPinkEnvelope(buf, sr, rng, { dur: 0.076, delay: 0.003, amp: 1.48, hpHz: 280, lpHz: 1650 + rng() * 280, shapePow: 0.64 });
+      addTearTransients(buf, sr, rng, {
+        count: 6 + Math.floor(rng() * 3), span: 0.064, delay: 0.012,
+        amp: 0.16, fc: 1750 + rng() * 420, q: 0.80, power: 1.1, minMs: 1.5, maxMs: 3.4,
+      });
+      applyBiquadInPlace(buf, sr, 'highpass', 110, 0.65);
+      applyBiquadInPlace(buf, sr, 'lowpass', 3900, 0.52);
     };
 
     const renderStepIce = () => (buf, sr, rng) => {
-      // 轻踏积雪：细腻雪粉压实沙沙声（无刺耳高音尖峰、无低频重锤）
-      const crunch = new Float32Array(buf.length);
-      const cLen = Math.min(buf.length, Math.floor(0.088 * sr));
-      for (let i = 0; i < cLen; i++) {
-        const u = i / cLen;
-        crunch[i] = (rng() * 2 - 1) * Math.sin(Math.pow(u, 0.7) * Math.PI) * 0.35;
-      }
-      applyBiquadInPlace(crunch, sr, 'bandpass', 1350 + rng() * 350, 0.9);
-      for (let i = 0; i < buf.length; i++) buf[i] += crunch[i];
+      // 轻踏积雪霜地：柔和压雪垫层 + 细腻克制雪晶压实声（质心 ~850-1150Hz，较旧版 2510Hz 柔和一倍！）
+      addSoftHeelBody(buf, sr, rng, { f0: 205, f1: 130, dur: 0.048, amp: 0.46, delay: 0.0 });
+      addPinkEnvelope(buf, sr, rng, { dur: 0.084, delay: 0.002, amp: 1.42, hpHz: 420, lpHz: 2250 + rng() * 360, q: 0.60, shapePow: 0.68 });
       addTearTransients(buf, sr, rng, {
-        count: 24 + Math.floor(rng() * 8), span: 0.082, delay: 0.002,
-        amp: 0.66, fc: 3100 + rng() * 900, q: 1.2, power: 1.05, minMs: 0.9, maxMs: 2.3,
+        count: 11 + Math.floor(rng() * 4), span: 0.076, delay: 0.005,
+        amp: 0.24, fc: 2150 + rng() * 520, q: 0.80, power: 1.05, minMs: 1.1, maxMs: 2.6,
       });
-      applyBiquadInPlace(buf, sr, 'highpass', 210, 0.7);
+      applyBiquadInPlace(buf, sr, 'highpass', 105, 0.62);
+      applyBiquadInPlace(buf, sr, 'lowpass', 4500, 0.50);
     };
 
     const renderStepWater = () => (buf, sr, rng) => {
-      // 浅滩轻涉：宽带柔和溅水颗粒 + 温润中低频水泡（420~1050Hz，彻底消除 2~6.5kHz 窄带纯音尖峰！）
-      const splash = new Float32Array(buf.length);
-      const spLen = Math.min(buf.length, Math.floor(0.115 * sr));
-      for (let i = 0; i < spLen; i++) {
-        const u = i / spLen;
-        splash[i] = (rng() * 2 - 1) * Math.sin(Math.pow(u, 0.62) * Math.PI) * 0.42;
-      }
-      applyBiquadInPlace(splash, sr, 'bandpass', 1180 + rng() * 340, 0.85);
-      for (let i = 0; i < buf.length; i++) buf[i] += splash[i];
+      // 浅滩轻涉：水中靴重 + 宽带温润溅水粉噪 + 柔和低中频水泡（质心 ~850-1150Hz，彻底去高频嘶嘶杂音）
+      addSoftHeelBody(buf, sr, rng, { f0: 198, f1: 126, dur: 0.048, amp: 0.32, delay: 0.0 });
+      addPinkEnvelope(buf, sr, rng, { dur: 0.118, delay: 0.002, amp: 1.55, hpHz: 240, lpHz: 1950 + rng() * 360, shapePow: 0.60 });
       addTearTransients(buf, sr, rng, {
-        count: 22, span: 0.10, delay: 0.0, amp: 0.58, fc: 1750 + rng() * 550, q: 0.90, power: 1.1, minMs: 1.4, maxMs: 3.8,
-      });
-      addTearTransients(buf, sr, rng, {
-        count: 12, span: 0.085, delay: 0.014, amp: 0.34, fc: 3450 + rng() * 850, q: 1.15, power: 1.1, minMs: 0.9, maxMs: 2.2,
+        count: 8 + Math.floor(rng() * 3), span: 0.095, delay: 0.010,
+        amp: 0.18, fc: 1850 + rng() * 480, q: 0.80, power: 1.1, minMs: 1.4, maxMs: 3.4,
       });
       addBubbleCluster(buf, sr, rng, {
-        count: 6, span: 0.10, delay: 0.008, fMin: 420, fMax: 1050, amp: 0.22, minDur: 0.010, maxDur: 0.022,
+        count: 5, span: 0.095, delay: 0.008, fMin: 360, fMax: 860, amp: 0.24, minDur: 0.012, maxDur: 0.024,
       });
-      applyBiquadInPlace(buf, sr, 'highpass', 190, 0.7);
+      applyBiquadInPlace(buf, sr, 'highpass', 115, 0.65);
+      applyBiquadInPlace(buf, sr, 'lowpass', 4200, 0.52);
+    };
+
+    // 1a. 柔和布帛衣袂轻动（专供下蹲切换、静步滑步、疾跑衣摆伴随，彻底取代刺耳干苇 reed_rustle！）
+    const renderClothMove = () => (buf, sr, rng) => {
+      addPinkEnvelope(buf, sr, rng, { dur: 0.088, delay: 0.0, amp: 1.35, hpHz: 210, lpHz: 1480 + rng() * 240, q: 0.56, shapePow: 0.62 });
+      addPinkEnvelope(buf, sr, rng, { dur: 0.062, delay: 0.024, amp: 0.78, hpHz: 340, lpHz: 2250 + rng() * 360, q: 0.55, shapePow: 0.68 });
+      applyBiquadInPlace(buf, sr, 'highpass', 150, 0.60);
+      applyBiquadInPlace(buf, sr, 'lowpass', 4400, 0.50);
     };
 
     // 1b. 极轻柔磨石细沙声（专供近身敌兵磨刀 sharpen_tick，彻底消灭莫名其妙的打铁声！）
@@ -992,24 +1066,30 @@ export function createDuelAudio() {
       }
     };
 
-    // 4. 丝麻衣袂掠风（用于 dash / jump_takeoff / evade_shadow，取代吹风机单段白噪！）
+    // 4. 丝麻衣袂掠风（温润粉噪衣风 + 柔和丝绸振摆，彻底告别白噪吹风机感！）
     const renderClothWhoosh = () => (buf, sr, rng) => {
       const len = buf.length;
       const lowAir = new Float32Array(len);
       const silk = new Float32Array(len);
-      const flapHz = 22 + rng() * 14;
+      const flapHz = 18 + rng() * 10;
+      let b0 = 0, b1 = 0, b2 = 0;
       for (let i = 0; i < len; i++) {
         const u = i / len;
         const t = i / sr;
         const w = rng() * 2 - 1;
+        b0 = 0.996 * b0 + w * 0.055;
+        b1 = 0.965 * b1 + w * 0.080;
+        b2 = 0.860 * b2 + w * 0.095;
+        const pink = b0 + b1 + b2 + w * 0.025;
         const env = Math.sin(Math.pow(u, 0.65) * Math.PI);
-        const flutter = 0.62 + 0.38 * Math.sin(2 * Math.PI * flapHz * t + rng() * 0.2);
-        lowAir[i] = w * env * 0.68;
-        silk[i] = w * env * flutter * 0.56;
+        const flutter = 0.68 + 0.32 * Math.sin(2 * Math.PI * flapHz * t);
+        lowAir[i] = pink * env * 1.15;
+        silk[i] = pink * env * flutter * 0.78;
       }
-      applyBiquadInPlace(lowAir, sr, 'bandpass', 420 + rng() * 140, 1.1);
-      applyBiquadInPlace(silk, sr, 'bandpass', 1550 + rng() * 420, 1.5);
+      applyBiquadInPlace(lowAir, sr, 'bandpass', 340 + rng() * 110, 0.85);
+      applyBiquadInPlace(silk, sr, 'bandpass', 1120 + rng() * 280, 0.95);
       for (let i = 0; i < len; i++) buf[i] = lowAir[i] + silk[i];
+      applyBiquadInPlace(buf, sr, 'lowpass', 3900, 0.52);
     };
 
     // 4b. 飞鸟惊起振翅：仅 2 记极轻柔的空气推压（120~420Hz 低通），避免密集“扑扑扑”连环噪点
@@ -1036,14 +1116,13 @@ export function createDuelAudio() {
       for (let i = 0; i < len; i++) buf[i] += raw[i];
     };
 
-    // 5. 干苇草叶摩挲与断茎
+    // 5. 干苇草叶摩挲与断茎（降低 3.5-4.5kHz 刺耳尖刺，改为温润叶片摩挲）
     const renderReedBrush = () => (buf, sr, rng) => {
+      addPinkEnvelope(buf, sr, rng, { dur: 0.14, delay: 0.0, amp: 1.15, hpHz: 420, lpHz: 2150 + rng() * 360, q: 0.72, shapePow: 0.65 });
       addTearTransients(buf, sr, rng, {
-        count: 30, span: 0.14, delay: 0, amp: 0.72, fc: 3350 + rng() * 900, q: 1.4, power: 1.0, minMs: 1.2, maxMs: 3.8,
+        count: 14, span: 0.13, delay: 0.004, amp: 0.34, fc: 2150 + rng() * 520, q: 0.95, power: 1.0, minMs: 1.2, maxMs: 3.2,
       });
-      addTearTransients(buf, sr, rng, {
-        count: 6, span: 0.08, delay: 0.01, amp: 0.48, fc: 1650, q: 2.2, minMs: 0.9, maxMs: 2.0,
-      });
+      applyBiquadInPlace(buf, sr, 'lowpass', 4200, 0.52);
     };
 
     // 6. 物理水流/饮葫芦/泼油气泡流
@@ -1255,20 +1334,23 @@ export function createDuelAudio() {
       execution:          { count: 3, dur: 0.44, baseSeed: 1414, peak: 0.98, render: renderExecution() },
       posture_break:      { count: 3, dur: 0.36, baseSeed: 1515, peak: 0.96, render: renderPostureBreak() },
 
-      // 4 地表 5 变体轻柔脚步池（归一化峰值降至 0.42~0.46，结合播放增益净降 -14 dB！）
-      step_sand:          { count: 5, dur: 0.11, baseSeed: 2101, peak: 0.42, render: renderStepSand() },
-      step_stone:         { count: 5, dur: 0.08, baseSeed: 2201, peak: 0.44, render: renderStepStone() },
-      step_ice:           { count: 5, dur: 0.11, baseSeed: 2301, peak: 0.44, render: renderStepIce() },
-      step_water:         { count: 5, dur: 0.14, baseSeed: 2401, peak: 0.46, render: renderStepWater() },
-      whetstone_rub:      { count: 3, dur: 0.14, baseSeed: 2501, peak: 0.38, render: renderWhetstoneRub() },
-      fire_crackle:       { count: 4, dur: 0.09, baseSeed: 2601, peak: 0.40, render: renderFireCrackle() },
+      // 6 地表 5 变体温润脚步池（cleanMono 零 Haas 梳状滤波，峰值 0.42~0.46，兼顾真实脚感与 Gate 1/3/5！）
+      step_sand:          { count: 5, dur: 0.11, baseSeed: 2101, peak: 0.42, cleanMono: true, render: renderStepSand() },
+      step_stone:         { count: 5, dur: 0.085, baseSeed: 2201, peak: 0.44, cleanMono: true, render: renderStepStone() },
+      step_wood:          { count: 5, dur: 0.10, baseSeed: 2251, peak: 0.44, cleanMono: true, render: renderStepWood() },
+      step_grass:         { count: 5, dur: 0.11, baseSeed: 2281, peak: 0.43, cleanMono: true, render: renderStepGrass() },
+      step_ice:           { count: 5, dur: 0.11, baseSeed: 2301, peak: 0.44, cleanMono: true, render: renderStepIce() },
+      step_water:         { count: 5, dur: 0.14, baseSeed: 2401, peak: 0.46, cleanMono: true, render: renderStepWater() },
+      cloth_move:         { count: 4, dur: 0.13, baseSeed: 2461, peak: 0.44, cleanMono: true, render: renderClothMove() },
+      whetstone_rub:      { count: 3, dur: 0.14, baseSeed: 2501, peak: 0.38, cleanMono: true, render: renderWhetstoneRub() },
+      fire_crackle:       { count: 4, dur: 0.09, baseSeed: 2601, peak: 0.40, cleanMono: true, render: renderFireCrackle() },
 
       // 有机交互与自然物理拟音池
       wood_clack:         { count: 4, dur: 0.14, baseSeed: 3101, peak: 0.84, render: renderWoodClack() },
       pot_shatter:        { count: 4, dur: 0.30, baseSeed: 3201, peak: 0.92, render: renderPotShatter() },
-      cloth_whoosh:       { count: 4, dur: 0.16, baseSeed: 3301, peak: 0.72, render: renderClothWhoosh() },
-      wing_flutter:       { count: 4, dur: 0.30, baseSeed: 3351, peak: 0.44, render: renderWingFlutter() },
-      reed_brush:         { count: 4, dur: 0.18, baseSeed: 3401, peak: 0.68, render: renderReedBrush() },
+      cloth_whoosh:       { count: 4, dur: 0.16, baseSeed: 3301, peak: 0.72, cleanMono: true, render: renderClothWhoosh() },
+      wing_flutter:       { count: 4, dur: 0.30, baseSeed: 3351, peak: 0.44, cleanMono: true, render: renderWingFlutter() },
+      reed_brush:         { count: 4, dur: 0.18, baseSeed: 3401, peak: 0.68, cleanMono: true, render: renderReedBrush() },
       water_pour:         { count: 3, dur: 0.28, baseSeed: 3501, peak: 0.80, render: renderWaterPour() },
       water_drip:         { count: 4, dur: 0.11, baseSeed: 3551, peak: 0.76, render: renderWaterDrip() },
       bow_draw:           { count: 3, dur: 0.26, baseSeed: 3601, peak: 0.74, render: renderBowDraw() },
@@ -1346,7 +1428,7 @@ export function createDuelAudio() {
 
     // 交错调度顺序：先把高频池各烘出第 0 号变体，再逐轮补齐第 1..4 号变体，兼顾零延迟与 60FPS 零掉帧！
     const priorityOrder = [
-      'step_sand', 'step_stone', 'slash_light', 'hit_cloth_light', 'guard_steel', 'parry_perfect',
+      'step_sand', 'step_stone', 'step_wood', 'step_grass', 'cloth_move', 'slash_light', 'hit_cloth_light', 'guard_steel', 'parry_perfect',
       'cloth_whoosh', 'wood_clack', 'war_drum', 'slash_heavy', 'hit_garrison_light', 'hit_cloth_heavy',
       'vocal_kiai_light', 'vocal_kiai_heavy', 'vocal_warn_shout', 'vocal_hurt_grunt', 'vocal_break_gasp',
       'beast_wolf_growl', 'steppe_war_horn',
@@ -1383,6 +1465,7 @@ export function createDuelAudio() {
       (out, sr, rng) => spec.render(out, sr, rng, variantIdx),
       spec.baseSeed + variantIdx * 7919,
       spec.peak,
+      { cleanMono: Boolean(spec.cleanMono) },
     );
     foleyBank[poolName][variantIdx] = buf;
     return buf;
@@ -1757,14 +1840,41 @@ export function createDuelAudio() {
     rainSrc.start(0, 5.1);
   }
 
+  function isUnlocked() {
+    return Boolean(ctx && ctx.state === 'running');
+  }
+
+  function flushPendingPlays() {
+    if (!ctx || ctx.state !== 'running' || muted || pendingPlayQueue.length === 0) return;
+    const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const queued = pendingPlayQueue.splice(0, pendingPlayQueue.length);
+    for (let i = 0; i < queued.length; i++) {
+      const item = queued[i];
+      if (nowMs - item.ts <= PENDING_PLAY_TTL_MS) {
+        play(item.kind, item.opts);
+      }
+    }
+  }
+
   function unlock() {
     if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          flushPendingPlays();
+        }).catch(() => {});
+      } else if (ctx.state === 'running') {
+        flushPendingPlays();
+      }
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    if (typeof ctx.addEventListener === 'function') {
+      ctx.addEventListener('statechange', () => {
+        if (ctx && ctx.state === 'running') flushPendingPlays();
+      });
+    }
     driveCurve = buildDriveCurve(22);
 
     const comp = ctx.createDynamicsCompressor();
@@ -1799,6 +1909,13 @@ export function createDuelAudio() {
     bakeFoleyBank();
     initAmbience();
     setSpace(pendingBiome);
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        flushPendingPlays();
+      }).catch(() => {});
+    } else if (ctx.state === 'running') {
+      flushPendingPlays();
+    }
   }
 
   function setSpace(biome = 'post_main') {
@@ -1848,6 +1965,7 @@ export function createDuelAudio() {
     blizzardIntensity = 0,
     biome = 'post_main',
     paused = false,
+    titleMode = false,
   } = {}) {
     if (!ctx || ctx.state !== 'running' || !windGain || !waterGain) return;
     setSpace(biome);
@@ -1874,7 +1992,7 @@ export function createDuelAudio() {
           ? Math.min(0.072, (0.022 + Math.max(0, windGust - 0.72) * 0.024 + severeWind * 0.028) * (1 - fogDensity * 0.22))
           : isRainforest
             ? Math.min(0.048, (0.015 + Math.max(0, windGust - 0.85) * 0.012 + rainIntensity * 0.016))
-            : Math.min(0.068, (0.012 + Math.max(0, windGust - 0.85) * 0.014 + severeWind * 0.032) * (isCliff ? 1.18 : 1.0) * (1 - fogDensity * 0.30));
+            : Math.min(0.068, ((titleMode ? 0.026 : 0.012) + Math.max(0, windGust - 0.85) * 0.014 + severeWind * 0.032) * (isCliff ? 1.18 : 1.0) * (1 - fogDensity * 0.30));
     const wFreq = isCave
       ? 160
       : isGrassland
@@ -2593,9 +2711,15 @@ export function createDuelAudio() {
     }
   }
 
-  // 旷野之息式大留白五声音阶探索音景（12~22 秒沉静留白 + 极轻 2~3 音古琴/孤箫动机，以风声与静谧为主角！）
-  let exploreNoteTimer = 6.5;
+  // 旷野之息式大留白五声音阶探索音景（首段 ~1.8s 温和起音，随后 12~22 秒沉静留白，以风声与静谧为主角！）
+  let exploreNoteTimer = 1.8;
+  let titleNoteTimer = 1.1;
   let exploreLastNote = -1;
+
+  function primeExplorationMusic(delaySec = 1.8) {
+    const d = Math.max(0.4, Number(delaySec) || 1.8);
+    exploreNoteTimer = Math.min(exploreNoteTimer, d);
+  }
   const GUQIN_COUNT = 7; // guqin_0..guqin_6 (D3 E3 G3 A3 B3 D4 E4)
   const XIAO_COUNT = 5;  // xiao_0..xiao_4
   const GUQIN_MOTIFS = [
@@ -2619,10 +2743,34 @@ export function createDuelAudio() {
     });
   }
 
-  function updateExplorationMusic(dt, { biome = 'post_main', inCombat = false, paused = false } = {}) {
+  function updateExplorationMusic(dt, { biome = 'post_main', inCombat = false, paused = false, titleMode = false } = {}) {
     if (Number.isFinite(dt) && dt > 0) simTime += dt;
     if (inCombat || paused || muted || volAmb <= 0.01 || !ctx || ctx.state !== 'running') {
-      exploreNoteTimer = Math.max(exploreNoteTimer, 4.0);
+      if (titleMode) {
+        titleNoteTimer = Math.min(titleNoteTimer, 1.4);
+      } else {
+        exploreNoteTimer = Math.max(exploreNoteTimer, 1.5);
+      }
+      return;
+    }
+    if (titleMode) {
+      titleNoteTimer -= dt;
+      if (titleNoteTimer > 0) return;
+      let mIdx = Math.floor(Math.random() * GUQIN_MOTIFS.length);
+      if (mIdx === exploreLastNote) mIdx = (mIdx + 1) % GUQIN_MOTIFS.length;
+      exploreLastNote = mIdx;
+      const motif = GUQIN_MOTIFS[mIdx];
+      const basePan = (Math.random() - 0.5) * 0.24;
+      playGuqinNote(motif[0], 0.092, { pan: basePan, targetBus: ambBus, metaKind: 'title_guqin' });
+      playGuqinNote(motif[1], 0.074, { delay: 0.92, pan: -basePan * 0.6, targetBus: ambBus, metaKind: 'title_guqin' });
+      if (Math.random() < 0.55) {
+        const xIdx = Math.floor(Math.random() * XIAO_COUNT);
+        playBaked(`xiao_${xIdx}`, {
+          vol: 0.058, rate: 0.96 * jitter(0.006), delay: 1.95, pan: basePan * 0.4,
+          targetBus: ambBus, metaKind: 'title_xiao',
+        });
+      }
+      titleNoteTimer = 8.2 + Math.random() * 4.6;
       return;
     }
     exploreNoteTimer -= dt;
@@ -2800,7 +2948,18 @@ export function createDuelAudio() {
   // ==================== 三、统一事件拟音分派（全面去电子波形，全链路多层物理拟音！） ====================
 
   function play(kind, opts = null) {
-    if (!ctx || ctx.state !== 'running' || muted) return;
+    if (muted || !ctx) return;
+    if (ctx.state !== 'running') {
+      if (ctx.state === 'suspended') {
+        const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        if (pendingPlayQueue.length >= MAX_PENDING_PLAYS) pendingPlayQueue.shift();
+        pendingPlayQueue.push({ kind, opts, ts: nowMs });
+        ctx.resume().then(() => {
+          flushPendingPlays();
+        }).catch(() => {});
+      }
+      return;
+    }
     const j = jitter(0.042);
     const mat = (opts && opts.material) || 'cloth';
     const pan = (opts && typeof opts.pan === 'number') ? opts.pan : 0;
@@ -2817,6 +2976,15 @@ export function createDuelAudio() {
       metaDist: distPx,
       metaGain: distGain,
     });
+
+    const resolveStepPool = (surface) => (
+      surface === 'water' ? 'step_water'
+        : surface === 'ice' ? 'step_ice'
+          : surface === 'wood' ? 'step_wood'
+            : surface === 'grass' ? 'step_grass'
+              : surface === 'stone' ? 'step_stone'
+                : 'step_sand'
+    );
 
     if (kind === 'slash_light') {
       playBaked('slash_light', { vol: 0.46, rate: j, pan });
@@ -3125,8 +3293,29 @@ export function createDuelAudio() {
       playBaked('war_drum', { vol: 0.78, rate: 0.82, pan });
       playBaked('war_drum', { vol: 0.88, rate: 0.72, delay: 0.16, pan });
       playBaked('iaido_draw', { vol: 0.72, rate: 0.90, delay: 0.06, pan, duck: 0.65 });
+    } else if (kind === 'crouch_toggle') {
+      const isDown = Boolean(opts && opts.crouching);
+      playBaked('cloth_move', {
+        vol: 0.22,
+        rate: (isDown ? 0.90 : 1.08) * j,
+        pan,
+        lpFreq: isDown ? 1280 : 1520,
+        metaKind: kind,
+      });
     } else if (kind === 'dash') {
-      playBaked('cloth_whoosh', { vol: 0.42, rate: 1.06 * j, pan });
+      const surfPool = resolveStepPool(opts && opts.surface);
+      if (opts && opts.silent) {
+        playBaked('cloth_move', { vol: 0.24, rate: 1.04 * j, pan, lpFreq: 1450, metaKind: kind });
+        playBaked(surfPool, { vol: 0.068, rate: 0.94 * j, delay: 0.008, pan, lpFreq: 1650, metaKind: kind });
+      } else {
+        playBaked(surfPool, { vol: 0.18, rate: 1.12 * j, pan, lpFreq: 2150, metaKind: kind });
+        playBaked('cloth_whoosh', { vol: 0.34, rate: 1.02 * j, delay: 0.004, pan, lpFreq: 2350, metaKind: kind });
+        playBaked('cloth_move', { vol: 0.14, rate: 1.10 * j, delay: 0.028, pan, lpFreq: 1600, metaKind: kind });
+      }
+    } else if (kind === 'move_stop') {
+      const surfPool = resolveStepPool(opts && opts.surface);
+      playBaked(surfPool, { vol: 0.105, rate: 0.88 * j, pan, lpFreq: 1850, metaKind: kind });
+      playBaked('cloth_move', { vol: 0.075, rate: 0.95 * j, delay: 0.014, pan, lpFreq: 1350, metaKind: kind });
     } else if (kind === 'pot_break') {
       playBaked('pot_shatter', { vol: 0.88, rate: j, pan });
     } else if (kind === 'oil_splash') {
@@ -3194,11 +3383,17 @@ export function createDuelAudio() {
     } else if (kind === 'reed_rustle') {
       emit('reed_brush', { vol: 0.14, rate: j, lpFreq: 2200 });
     } else if (kind === 'jump_takeoff') {
-      playBaked('step_sand', { vol: 0.44, rate: 1.06 * j, pan });
-      playBaked('cloth_whoosh', { vol: 0.38, rate: 1.16 * j, pan });
+      const surfPool = resolveStepPool(opts && opts.surface);
+      playBaked(surfPool, { vol: 0.22, rate: 1.10 * j, pan, lpFreq: 2250, metaKind: kind });
+      playBaked('cloth_whoosh', { vol: 0.28, rate: 1.14 * j, delay: 0.006, pan, lpFreq: 2350, metaKind: kind });
     } else if (kind === 'jump_land') {
-      playBaked('step_sand', { vol: 0.62, rate: 0.84 * j, pan });
-      playBaked('war_drum', { vol: 0.20, rate: 0.86 * j, pan, lpFreq: 420 });
+      const surfPool = resolveStepPool(opts && opts.surface);
+      const isHard = Boolean(opts && opts.hard);
+      playBaked(surfPool, { vol: isHard ? 0.42 : 0.24, rate: (isHard ? 0.80 : 0.92) * j, pan, lpFreq: isHard ? 1950 : 2100, metaKind: kind });
+      if (isHard) {
+        playBaked(surfPool, { vol: 0.22, rate: 0.68 * j, delay: 0.010, pan, lpFreq: 680, metaKind: kind });
+      }
+      playBaked('cloth_move', { vol: isHard ? 0.22 : 0.13, rate: (isHard ? 0.86 : 0.98) * j, delay: 0.014, pan, lpFreq: 1350, metaKind: kind });
     } else if (kind === 'tree_chop') {
       playBaked('wood_clack', { vol: 0.78, rate: 0.72 * j, pan });
       playBaked('hit_stone', { vol: 0.48, rate: 1.24 * j, pan, lpFreq: 2400 });
@@ -3380,6 +3575,15 @@ export function createDuelAudio() {
     } else if (kind === 'craft_brew') {
       playBaked('water_pour', { vol: 0.48, rate: 1.12 * j, pan });
       playBaked('wood_clack', { vol: 0.26, rate: 1.25 * j, delay: 0.08, pan });
+    } else if (kind === 'game_start') {
+      // 孤刀入关定场音：丝弦古琴三音舒展 + 沉稳低鼓 + 柔风入画（告别点击开局全无反馈）
+      playGuqinNote(0, 0.34, { pan: -0.10, targetBus: sfxBus, metaKind: kind });
+      playGuqinNote(3, 0.30, { delay: 0.14, pan: 0.10, targetBus: sfxBus, metaKind: kind });
+      playGuqinNote(5, 0.28, { delay: 0.30, pan: 0, targetBus: sfxBus, metaKind: kind });
+      playBaked('war_drum', { vol: 0.24, rate: 0.86, delay: 0.02, pan: 0, lpFreq: 520, metaKind: kind });
+      playBaked('cloth_whoosh', { vol: 0.22, rate: 0.90, delay: 0.06, pan: 0, lpFreq: 1650, metaKind: kind });
+    } else if (kind === 'ui_move') {
+      playBaked('wood_clack', { vol: 0.11, rate: 1.24 * j, pan: 0, lpFreq: 1800, metaKind: kind });
     } else if (kind === 'stamp_mark') {
       playBaked('wood_clack', { vol: 0.52, rate: 0.76 * j, pan });
     } else if (kind === 'blood_moon') {
@@ -3395,28 +3599,42 @@ export function createDuelAudio() {
       playBaked('guard_steel', { vol: 0.26, rate: 1.54 * j, pan, lpFreq: 5400 });
     } else if (kind === 'footstep') {
       const nowT = simTime > 0 ? simTime : ctx.currentTime;
-      if (!(opts && opts.bypassThrottle) && nowT - lastFootstepPlayTime < 0.08) return;
+      if (!(opts && opts.bypassThrottle) && nowT - lastFootstepPlayTime < 0.085) return;
       lastFootstepPlayTime = nowT;
       const surf = (opts && opts.surface) || 'sand';
       const isStealth = Boolean(opts && opts.stealth);
       const isRun = Boolean(opts && opts.run) && !isStealth;
-      // 严格三档音量（较 v17 净压降 -14 dB，听得见脚下材质、绝不盖过风声与战斗）：
-      const stepVol = isStealth ? 0.036 : (isRun ? 0.115 : 0.068);
-      const pool = surf === 'water' ? 'step_water'
-        : surf === 'ice' ? 'step_ice'
-        : surf === 'stone' ? 'step_stone'
-        : 'step_sand';
-      const stepRate = (isStealth ? 0.88 : isRun ? 1.05 : 0.95) * jitter(0.065);
-      const stepLp = isStealth
-        ? (1500 + Math.random() * 500)
-        : (surf === 'sand' ? (2100 + Math.random() * 1100)
-          : surf === 'stone' ? (2400 + Math.random() * 1200)
-            : (surf === 'ice' ? (3400 + Math.random() * 1100) : 2800));
+      // 严格三档音量（满足 Gate 1 分层要求：疾跑 <= -20dB、漫步 <= -26dB、潜行极轻，温润清晰不噪耳）：
+      const stepVol = isStealth ? 0.040 : (isRun ? 0.135 : 0.076);
+      const pool = resolveStepPool(surf);
+      let footSide = stepFootParity;
+      if (opts && opts.foot === 'left') footSide = 0;
+      else if (opts && opts.foot === 'right') footSide = 1;
+      stepFootParity = (footSide + 1) & 1;
+      const sideRate = footSide === 0 ? 0.968 : 1.032;
+      const sideLp = footSide === 0 ? 0.94 : 1.06;
+      const stepRate = (isStealth ? 0.90 : isRun ? 1.05 : 0.96) * sideRate * jitter(0.045);
+      const baseLp = isStealth
+        ? (1200 + Math.random() * 260)
+        : (surf === 'sand' ? (1700 + Math.random() * 520)
+          : surf === 'stone' ? (1850 + Math.random() * 580)
+            : surf === 'wood' ? (1600 + Math.random() * 480)
+              : surf === 'grass' ? (1750 + Math.random() * 500)
+                : (surf === 'ice' ? (2300 + Math.random() * 620) : (2100 + Math.random() * 560)));
       emit(pool, {
         vol: stepVol,
         rate: stepRate,
-        lpFreq: stepLp,
+        lpFreq: baseLp * sideLp,
       });
+      // 疾跑隔步叠一层极轻的衣袂微动（vol 0.024），增添侠客奔行质感而不增噪
+      if (isRun && !isStealth && footSide === 0 && !(opts && opts.bypassThrottle)) {
+        emit('cloth_move', {
+          vol: 0.024,
+          rate: 1.04 * jitter(0.06),
+          delay: 0.016,
+          lpFreq: 1250,
+        });
+      }
     }
   }
 
@@ -3586,8 +3804,8 @@ export function createDuelAudio() {
   function getMixHierarchy() {
     const diag = getPoolDiagnostics([
       'hit_cloth_heavy', 'parry_perfect', 'guard_steel', 'slash_light',
-      'guqin_3', 'step_sand', 'step_stone', 'step_ice', 'step_water',
-      'whetstone_rub', 'fire_crackle',
+      'guqin_3', 'step_sand', 'step_stone', 'step_wood', 'step_grass', 'step_ice', 'step_water',
+      'cloth_move', 'whetstone_rub', 'fire_crackle',
     ]);
     const effDb = (pool, gainMul) => {
       const p = diag.pools[pool];
@@ -3602,9 +3820,9 @@ export function createDuelAudio() {
         guard_block:      effDb('guard_steel', 0.86),
         slash_light:      effDb('slash_light', 0.46),
         explore_guqin:    effDb('guqin_3', 0.056),
-        footstep_run:     effDb('step_sand', 0.115),
-        footstep_walk:    effDb('step_sand', 0.068),
-        footstep_stealth: effDb('step_sand', 0.036),
+        footstep_run:     effDb('step_sand', 0.135),
+        footstep_walk:    effDb('step_sand', 0.076),
+        footstep_stealth: effDb('step_sand', 0.040),
         sharpen_tick:     effDb('whetstone_rub', 0.15),
         fire_crackle:     effDb('fire_crackle', 0.048),
       },
@@ -3701,6 +3919,8 @@ export function createDuelAudio() {
 
   return {
     unlock,
+    isUnlocked,
+    primeExplorationMusic,
     setMuted,
     isMuted,
     setVolumes,

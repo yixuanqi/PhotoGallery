@@ -307,6 +307,7 @@ function boot() {
     overlayEl: document.getElementById('startup-intro-overlay'),
     canvasEl: document.getElementById('startup-intro-canvas'),
     skipBtnEl: document.getElementById('startup-intro-skip'),
+    soundBtnEl: document.getElementById('startup-intro-sound'),
     audio: app.audio,
     bank: app.bank,
     onComplete: () => {

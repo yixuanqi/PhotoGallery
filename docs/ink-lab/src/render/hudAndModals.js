@@ -249,6 +249,9 @@ export function installHudAndModals(app) {
       btn.addEventListener('mouseenter', () => {
         if (!titleState.visible || titleState.selectedIdx === idx) return;
         titleState.selectedIdx = idx;
+        if (app.audio && app.audio.isUnlocked && app.audio.isUnlocked()) {
+          app.audio.play('ui_move');
+        }
         renderTitleScreen();
       });
       btn.addEventListener('click', () => {
@@ -707,6 +710,7 @@ export function installHudAndModals(app) {
         label: '继续江湖',
         tag: '续读留记',
         action: () => {
+          triggerEntryAudio();
           closeTitleScreen();
           app.applyWorldMemoryToSession(mem.data);
         },
@@ -723,6 +727,7 @@ export function installHudAndModals(app) {
         label: '孤刀入关',
         tag: '踏入西口',
         action: () => {
+          triggerEntryAudio();
           closeTitleScreen();
           app.resetSlice(false);
           applyInitPrefsLive();
@@ -748,6 +753,7 @@ export function installHudAndModals(app) {
       label: '重观序幕',
       tag: '10秒水墨开篇',
       action: () => {
+        app.audio?.unlock?.();
         if (app.startupIntro) {
           app.startupIntro.start({ reset: true });
         }
@@ -780,6 +786,13 @@ export function installHudAndModals(app) {
     return false;
   }
 
+  const triggerEntryAudio = () => {
+    if (!app.audio) return;
+    app.audio.unlock();
+    app.audio.play('game_start');
+    app.audio.primeExplorationMusic?.(2.0);
+  };
+
   function openConfirmNewGameModal(savedData, problem = '', cancel = () => openEntryChoiceModal(savedData)) {
     openMemoryModal({
       title: '确认清空旧记并重开？',
@@ -794,6 +807,7 @@ export function installHudAndModals(app) {
           destructive: true,
           action: () => {
             if (!clearSaveForNewRun()) return;
+            triggerEntryAudio();
             closeMemoryModal();
             closeTitleScreen();
             app.resetSlice(false);

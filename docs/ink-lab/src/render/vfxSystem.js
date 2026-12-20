@@ -1,7 +1,7 @@
 // 水墨战斗特效、震屏慢放与事件分发子系统（从 main.js 拆分）
 import { INK } from './brushEngine.js';
 import { clamp, lerp } from '../core/math.js';
-import { CLIFF_H } from '../terrain/continentSpec.js';
+import { CLIFF_H, resolveBasinAtPoint } from '../terrain/continentSpec.js';
 import { buildFactsProxy } from '../world/continentWorld.js';
 import {
   applyEnvHazardToEnemy,
@@ -255,6 +255,38 @@ export function installVfxSystem(app) {
     fx.camKickY = clamp(fx.camKickY + Math.sin(a) * power * 0.75, -18, 18);
   }
 
+  function resolveFootSurface(ev) {
+    if (!ev) return 'sand';
+    if (ev.onBridge) {
+      const ds = ev.deckSurface;
+      return (ds === 'wood' || ds === 'plank' || ds === 'bamboo') ? 'wood' : 'stone';
+    }
+    if (ev.inWater) return 'water';
+    if (ev.onIce) return 'ice';
+    if (app.worldState && app.worldState.activeCave) return 'stone';
+    let basinId = ev.basinId || null;
+    if (!basinId && Number.isFinite(ev.x) && Number.isFinite(ev.y)) {
+      const b = resolveBasinAtPoint(ev.x, ev.y);
+      if (b && b.id) basinId = b.id;
+    }
+    if (!basinId && app.worldState) basinId = app.worldState.currentRegion || null;
+    if (basinId === 'north_snow' || basinId === 'ne_transition' || basinId === '0,-2' || basinId === '1,-2') {
+      return 'ice';
+    }
+    if (basinId === 'grassland' || basinId === 'rainforest' || basinId === 'marsh_pass') {
+      return 'grass';
+    }
+    if (
+      basinId === 'citadel' || basinId === 'citadel_stairs'
+      || basinId === 'thunder_plateau' || basinId === 'thunder_gorge'
+      || basinId === 'se_transition'
+      || basinId === '0,2' || basinId === '1,2' || basinId === '3,0' || basinId === '4,0'
+    ) {
+      return 'stone';
+    }
+    return 'sand';
+  }
+
   function handleEffect(ev) {
     fx.hitstop = Math.max(fx.hitstop, Math.min(0.15, (ev.hitstop || 0) * 0.72));
     fx.shake = Math.max(fx.shake, ev.shake || 0);
@@ -262,32 +294,26 @@ export function installVfxSystem(app) {
     fx.camZoomPulse = Math.max(fx.camZoomPulse, ev.zoom || 0);
 
     if (ev.type === 'crouch_toggle') {
-      app.audio.play('reed_rustle', { pan: audioPanAt(ev.x) });
+      app.audio.play('crouch_toggle', { crouching: Boolean(ev.crouching), pan: 0 });
     } else if (ev.type === 'dash') {
-      app.audio.play(ev.silent ? 'reed_rustle' : 'dash', { pan: audioPanAt(ev.x) });
+      const surf = resolveFootSurface(ev);
+      app.audio.play('dash', { surface: surf, silent: Boolean(ev.silent), pan: 0 });
       if (!ev.silent) {
         const backX = -Math.cos(ev.angle || 0);
         const backY = -Math.sin(ev.angle || 0);
         spawnInkFlicks(ev.x + backX * 8, ev.y + 2, backX >= 0 ? 1 : -1, 5, '#b8a88e', 0.72, 26, Math.atan2(backY, backX));
       }
+    } else if (ev.type === 'move_stop') {
+      const surf = resolveFootSurface(ev);
+      app.audio.play('move_stop', { surface: surf, pan: 0, dist: 0 });
     } else if (ev.type === 'footstep') {
-      let surf = 'sand';
-      if (ev.onBridge) surf = 'stone';
-      else if (ev.inWater) surf = 'water';
-      else if (ev.onIce || (!app.worldState.activeCave && ev.y < 6800)) surf = 'ice';
-      else if (
-        app.worldState.activeCave
-        || (!app.worldState.activeCave && ev.x > 25600)
-        || app.worldState.currentRegion === '0,2' || app.worldState.currentRegion === '1,2'
-        || app.worldState.currentRegion === '3,0' || app.worldState.currentRegion === '4,0'
-      ) {
-        surf = 'stone';
-      }
+      const surf = resolveFootSurface(ev);
       app.audio.play('footstep', {
         surface: surf,
         run: Boolean(ev.run),
         stealth: Boolean(ev.stealth),
-        pan: audioPanAt(ev.x),
+        foot: ev.foot || null,
+        pan: 0,
         dist: 0,
       });
     } else if (ev.type === 'slash_light' || ev.type === 'enemy_whoosh_light') {
@@ -506,13 +532,13 @@ export function installVfxSystem(app) {
       spawnInkFlicks(ev.x, ev.y - 8, ev.faceSign, isPlunge ? 28 : (ev.heavy ? 22 : 12), INK.GOLD, 1.25, 125, ev.angle);
       spawnSlamDebris(ev.x, ev.y, ev.faceSign, Boolean(ev.heavy), ev.angle);
     } else if (ev.type === 'jump_takeoff') {
-      app.audio.play('jump_takeoff');
+      app.audio.play('jump_takeoff', { surface: resolveFootSurface(ev), pan: 0 });
       fx.dustPuffs.push({
         x: ev.x, y: ev.y - vfxLiftAt(ev.x, ev.y) - 2, vx: 0, vy: -18,
         r: 11, grow: 38, dark: false, life: 0.30, maxLife: 0.30,
       });
     } else if (ev.type === 'jump_land') {
-      app.audio.play('jump_land');
+      app.audio.play('jump_land', { surface: resolveFootSurface(ev), hard: Boolean(ev.hard), pan: 0 });
       spawnSlamDebris(ev.x, ev.y, app.hero ? app.hero.faceSign : 1, Boolean(ev.hard));
     } else if (ev.type === 'zipline_tick') {
       app.audio.play('zipline_slide');

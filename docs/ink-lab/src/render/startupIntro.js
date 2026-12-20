@@ -357,10 +357,12 @@ export function createStartupIntro({
   overlayEl,
   canvasEl,
   skipBtnEl = null,
+  soundBtnEl = null,
   audio = null,
   bank = null,
   onComplete = null,
 } = {}) {
+  const resolvedSoundBtnEl = soundBtnEl || (typeof document !== 'undefined' && document.getElementById ? document.getElementById('startup-intro-sound') : null);
   const assets = createIntroAssets();
 
   // 实例化真实主角骨架（复用全套宋元水墨关节、竹编斗笠、多段物理披风与横刀拔刀斩！）
@@ -484,6 +486,34 @@ export function createStartupIntro({
     return { w, h, ctx };
   }
 
+  function isAudioReady() {
+    return Boolean(audio && typeof audio.isUnlocked === 'function' && audio.isUnlocked());
+  }
+
+  function syncSoundPrompt() {
+    if (!resolvedSoundBtnEl || !resolvedSoundBtnEl.classList) return;
+    resolvedSoundBtnEl.classList.toggle('hidden', isAudioReady());
+  }
+
+  function unlockAndCatchUpSound() {
+    audio?.unlock?.();
+    syncSoundPrompt();
+    try {
+      const t = state.elapsed;
+      if (t < 2.85) {
+        state.cuesFired.guqin = true;
+        audio?.play?.('guqin_chord');
+      } else if (t < 6.38) {
+        state.cuesFired.drum = true;
+        audio?.play?.('blood_moon');
+      } else {
+        audio?.play?.('stamp_mark');
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   function triggerCue(key, soundKind) {
     if (state.cuesFired[key]) return;
     state.cuesFired[key] = true;
@@ -519,6 +549,12 @@ export function createStartupIntro({
       resetIntroRig();
     }
     state.active = true;
+    try {
+      audio?.unlock?.();
+    } catch {
+      // ignore autoplay restriction until user gesture
+    }
+    syncSoundPrompt();
     overlayEl?.classList.add('visible');
     document.body.classList.add('intro-active');
     renderFrame();
@@ -563,6 +599,7 @@ export function createStartupIntro({
     if (state.elapsed >= 2.85) triggerCue('drum', 'blood_moon');
     if (state.elapsed >= 6.38) triggerCue('slash', 'iaido_burst');
     if (state.elapsed >= 7.12) triggerCue('stamp', 'stamp_mark');
+    syncSoundPrompt();
 
     if (state.elapsed >= 8.35) {
       state.fadeOut = smoothstep(8.35, state.duration, state.elapsed);
@@ -995,16 +1032,28 @@ export function createStartupIntro({
     };
   }
 
+  if (resolvedSoundBtnEl) {
+    resolvedSoundBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!state.active) return;
+      unlockAndCatchUpSound();
+    });
+  }
   if (skipBtnEl) {
     skipBtnEl.addEventListener('click', (e) => {
       e.stopPropagation();
       audio?.unlock?.();
+      syncSoundPrompt();
       skip();
     });
   }
   if (overlayEl) {
     overlayEl.addEventListener('click', () => {
       if (!state.active) return;
+      if (!isAudioReady()) {
+        unlockAndCatchUpSound();
+        return;
+      }
       audio?.unlock?.();
       skip();
     });

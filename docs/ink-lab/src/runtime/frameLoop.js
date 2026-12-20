@@ -586,11 +586,14 @@ export function installFrameLoop(app) {
         const n = app.titleState.options.length;
         if (gp.navUp && n > 0) {
           app.titleState.selectedIdx = (app.titleState.selectedIdx - 1 + n) % n;
+          app.audio.play('ui_move');
           app.renderTitleScreen();
         } else if (gp.navDown && n > 0) {
           app.titleState.selectedIdx = (app.titleState.selectedIdx + 1) % n;
+          app.audio.play('ui_move');
           app.renderTitleScreen();
         } else if (gp.navConfirm && app.titleState.options[app.titleState.selectedIdx]) {
+          app.audio.unlock();
           app.titleState.options[app.titleState.selectedIdx].action();
         }
       } else if (app.worldState.mapOpen) {
@@ -702,10 +705,12 @@ export function installFrameLoop(app) {
                       : (musicBoss && musicBoss.archetype === 'general' ? 'pei_xiao' : 'drum'),
       paused: Boolean(app.ui.paused || app.ui.onTitleScreen || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden),
     });
+    const introActiveNow = Boolean(app.startupIntro && app.startupIntro.isActive());
     app.audio.updateExplorationMusic(rawDt, {
       biome: exploreBiome,
       inCombat: inAnyCombat || activeBossMusic,
-      paused: Boolean(app.ui.paused || app.ui.onTitleScreen || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden),
+      paused: Boolean(app.ui.paused || introActiveNow || app.modalState || app.worldState.mapOpen || (app.compendium && app.compendium.open) || document.hidden),
+      titleMode: Boolean(app.ui.onTitleScreen && !introActiveNow),
     });
     if (app.cutsceneDir.active) {
       app.cutsceneDir.timer += rawDt;
@@ -1394,15 +1399,17 @@ export function installFrameLoop(app) {
       const continent = app.continent;
       const heightCache = continent ? continent.heightCache : null;
       const inSmokeNow = isPointInSmokeCloud(app.stage, app.hero.x, app.hero.y);
-      app.hero.inStealthCover = inSmokeNow || (continent
+      const inReedNow = continent
         ? continent.isActorInReedCover(app.hero.x, app.hero.y)
-        : isActorInReedCover(app.stage, app.hero.x, app.hero.y));
+        : isActorInReedCover(app.stage, app.hero.x, app.hero.y);
+      app.hero.inStealthCover = inSmokeNow || inReedNow;
       app.hero.inCoverShadow = continent
         ? continent.isActorInCoverShadow(app.hero.x, app.hero.y)
         : false;
-      if (app.hero.inStealthCover && !app.prevInCover && app.hero.hp > 0) {
-        app.audio.play('reed_rustle');
+      if (inReedNow && !app.prevInReedCover && app.hero.hp > 0) {
+        app.audio.play('reed_rustle', { pan: 0 });
       }
+      app.prevInReedCover = inReedNow;
       app.prevInCover = app.hero.inStealthCover;
 
       // G / 1-3 切换暗器；C 键投掷飞石 / 玄铁飞镖 / 墨烟丸
@@ -2934,11 +2941,20 @@ export function installFrameLoop(app) {
           app.hero.oasisLightStepTimer = Math.max(0, app.hero.oasisLightStepTimer - dt);
           app.hero.stamina = Math.min(app.hero.maxStamina || 100, (app.hero.stamina || 0) + 16 * dt);
         }
+        // 涉水脚步已由 skeletonRig 统一节拍发声，此处仅在疾冲/高速溅水时补一声轻柔水纹且严格节流，彻底消灭双路水噪互撞！
+        const playHeroWaterSplash = () => {
+          const tNow = app.stage ? (app.stage.time || 0) : 0;
+          if (tNow - (app._lastWaterSplashSfxT || -10) < 0.30) return;
+          app._lastWaterSplashSfxT = tNow;
+          if (app.hero && app.hero.dashTimer > 0) {
+            app.audio.play('water_ripple', { pan: 0 });
+          }
+        };
         if (continent.rainforestBiome) {
           continent.rainforestBiome.update(dt, {
             hero: app.hero,
             time: app.stage ? (app.stage.time || 0) : 0,
-            onWaterSplash: (wx) => app.audio.play('footstep', { surface: 'water', run: true, pan: app.audioPanAt(wx) }),
+            onWaterSplash: playHeroWaterSplash,
           });
         }
         if (continent.grasslandBiome) {
@@ -2946,7 +2962,7 @@ export function installFrameLoop(app) {
             hero: app.hero,
             enemies: nearbyEnemies,
             props: app.stage ? app.stage.props : null,
-            onWaterSplash: (wx) => app.audio.play('footstep', { surface: 'water', run: true, pan: app.audioPanAt(wx) }),
+            onWaterSplash: playHeroWaterSplash,
           });
         }
         if (continent.thunderBiome) {
@@ -2969,7 +2985,7 @@ export function installFrameLoop(app) {
               app.showSaveToast(s.subTitle, 3.8);
               app.persistWorldMemory?.();
             },
-            onWaterSplash: (wx) => app.audio.play('footstep', { surface: 'water', run: true, pan: app.audioPanAt(wx) }),
+            onWaterSplash: playHeroWaterSplash,
           });
         }
         if (continent.wayfinder) {
