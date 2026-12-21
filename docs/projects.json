@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 71,
+  "catalogVersion": 72,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-21",
   "projects": [
     {
       "id": "galaxy",
@@ -1104,7 +1104,7 @@
         "icon": "🌦️",
         "category": "online",
         "description": "拖动云朵，拨动日月，或用一句话唤来晴雨。漫游水彩山谷，在雪峰、森林与海湾之间收藏喜欢的天气和风景。",
-        "note": "v1.9.8 新增中文场景指令、氛围导演与本地气候书签，优化手机镜头漫游和云朵拖动。",
+        "note": "打开「平安夜邀请函」，试着让风吹动磨坊，再等雪停。也可以照常走进山谷，收藏一场喜欢的天气。",
         "linkText": "↗ 走进天气之子",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/blob/main/docs/weather-valley/index.html",
         "palette": [
@@ -1122,7 +1122,7 @@
         ],
         "radius": 1.8
       },
-      "lastUpdated": "2026-12-17"
+      "lastUpdated": "2026-12-21"
     },
     {
       "id": "ink-lab",
