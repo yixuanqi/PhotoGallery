@@ -738,7 +738,10 @@ export function installSessionController(app) {
     }
   };
   window.addEventListener('pointerdown', unlockAudioOnFirstGesture, { capture: true, passive: true });
-  window.addEventListener('touchstart', unlockAudioOnFirstGesture, { capture: true, passive: true });
+  window.addEventListener('touchend', unlockAudioOnFirstGesture, { capture: true, passive: true });
+  const recoverAudio = () => app.audio?.recover?.();
+  window.addEventListener('pageshow', recoverAudio);
+  window.addEventListener('focus', recoverAudio);
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey) {
@@ -748,7 +751,11 @@ export function installSessionController(app) {
     if (e.ctrlKey) {
       return;
     }
-    app.audio.unlock();
+    if (!e.repeat) app.audio.unlock();
+    if (e.code === 'KeyM' && app.modalState?.audioSettings) {
+      if (!e.repeat) app.toggleGameMute();
+      return;
+    }
     if (app.cutsceneDir.active) {
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyE') {
         e.preventDefault();
@@ -935,8 +942,7 @@ export function installSessionController(app) {
       app.triggerGuidingWind?.();
     }
     if (e.code === 'KeyM' && !e.repeat) {
-      app.audio.setMuted(!app.audio.isMuted());
-      app.updateMuteBtn?.();
+      app.toggleGameMute();
     }
     if (e.code === 'KeyH' && !e.repeat) {
       const bar = document.getElementById('controls-bar');
@@ -1207,6 +1213,7 @@ export function installSessionController(app) {
   }
 
   document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) recoverAudio();
     syncSpatialAudio(false);
   });
 

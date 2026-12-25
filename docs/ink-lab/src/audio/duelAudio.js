@@ -61,6 +61,10 @@ export function createDuelAudio() {
   let pendingPlayQueue = []; // AudioContext 从 suspended 异步恢复期间暂存首声，彻底杜绝首击丢音
   const MAX_PENDING_PLAYS = 4;
   const PENDING_PLAY_TTL_MS = 1600;
+  let resumeRequest = null;
+  let resumeFailed = false;
+  let statusListener = null;
+  let wasRunning = false;
 
   // 零开销音频事件遥测环（专供步骤 2 自动化声学质检：静默期异响检测、混音分层与防复读校验）
   const MAX_EVENT_LOG = 500;
@@ -1856,25 +1860,107 @@ export function createDuelAudio() {
     }
   }
 
+  function getStatus() {
+    if (muted) return 'muted';
+    if (!volMaster) return 'zero';
+    if (isUnlocked()) return 'running';
+    if (resumeFailed || ctx?.state === 'closed') return 'blocked';
+    return ctx ? 'interrupted' : 'idle';
+  }
+
+  function notifyStatus() { statusListener?.(getStatus()); }
+
+  function onStatusChange(listener) {
+    statusListener = listener;
+    notifyStatus();
+  }
+
+  function didResume() {
+    resumeRequest = null;
+    resumeFailed = false;
+    wasRunning = true;
+    flushPendingPlays();
+    notifyStatus();
+  }
+
+  // 在用户事件栈内同步调用 resume。自动恢复可能一直 pending，仍允许后续手势重试。
+  function resumeContext(fromInput) {
+    if (!ctx || muted || !volMaster || globalThis.document?.hidden) return;
+    if (ctx.state !== 'suspended' && ctx.state !== 'interrupted') return;
+    const now = performance.now();
+    if (resumeRequest && (!fromInput || (resumeRequest.fromInput && now - resumeRequest.at < 250))) return;
+    const request = { at: now, fromInput };
+    resumeRequest = request;
+    const failed = () => {
+      if (resumeRequest !== request) return;
+      resumeRequest = null;
+      resumeFailed = true;
+      notifyStatus();
+    };
+    try {
+      ctx.resume().then(() => {
+        if (resumeRequest !== request) return;
+        if (isUnlocked()) didResume();
+        else failed();
+      }, failed);
+    } catch {
+      failed();
+    }
+  }
+
+  function recover() {
+    // 回前台只恢复曾成功播放的上下文，首次启声和重建均留给玩家输入。
+    if (wasRunning && !isUnlocked()) resumeContext(false);
+  }
+
   function unlock() {
-    if (ctx) {
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(() => {
-          flushPendingPlays();
-        }).catch(() => {});
-      } else if (ctx.state === 'running') {
-        flushPendingPlays();
+    if (isUnlocked()) return;
+    if (muted || !volMaster || globalThis.document?.hidden) return;
+    // 手柄轮询等不一定获得浏览器的用户激活权限。
+    if (window.navigator?.userActivation?.hasBeenActive === false) return;
+    if (!ctx || ctx.state === 'closed') {
+      try {
+        createGraph();
+      } catch (err) {
+        const broken = ctx;
+        ctx = null;
+        broken?.close?.().catch(() => {});
+        if (!resumeFailed) console.warn('游戏音频初始化失败', err);
+        resumeFailed = true;
+        notifyStatus();
+        return;
       }
-      return;
     }
+    if (isUnlocked()) didResume();
+    else {
+      resumeContext(true);
+      notifyStatus();
+    }
+  }
+
+  function createGraph() {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    ctx = new AC();
-    if (typeof ctx.addEventListener === 'function') {
-      ctx.addEventListener('statechange', () => {
-        if (ctx && ctx.state === 'running') flushPendingPlays();
-      });
-    }
+    const current = new AC();
+    ctx = current;
+    resumeRequest = null;
+    wasRunning = false;
+    ambStarted = false;
+    curSpace = 'desert';
+    lastParryTime = lastClashTime = -10;
+    pendingPlayQueue.length = 0;
+    current.addEventListener?.('statechange', () => {
+      if (current !== ctx) return;
+      if (isUnlocked()) {
+        didResume();
+        return;
+      }
+      if (ctx.state === 'closed') {
+        resumeRequest = null;
+        pendingPlayQueue.length = 0;
+      }
+      notifyStatus();
+      recover();
+    });
     driveCurve = buildDriveCurve(22);
 
     const comp = ctx.createDynamicsCompressor();
@@ -1906,16 +1992,10 @@ export function createDuelAudio() {
     dryBus.connect(convolver);
     convolver.connect(wetGain).connect(master);
 
-    bakeFoleyBank();
+    // AudioBuffer 可跨上下文使用，设备重连时保留已生成的采样。
+    if (!foleyBank) bakeFoleyBank();
     initAmbience();
     setSpace(pendingBiome);
-    if (ctx.state === 'suspended') {
-      ctx.resume().then(() => {
-        flushPendingPlays();
-      }).catch(() => {});
-    } else if (ctx.state === 'running') {
-      flushPendingPlays();
-    }
   }
 
   function setSpace(biome = 'post_main') {
@@ -2046,6 +2126,8 @@ export function createDuelAudio() {
       if (ambBus) ambBus.gain.setTargetAtTime(volAmb, now, 0.05);
       if (ambBedBus) ambBedBus.gain.setTargetAtTime(volAmb, now, 0.05);
     }
+    if (!volMaster) pendingPlayQueue.length = 0;
+    notifyStatus();
   }
 
   function getVolumes() {
@@ -2054,7 +2136,9 @@ export function createDuelAudio() {
 
   function setMuted(val) {
     muted = Boolean(val);
+    if (muted) pendingPlayQueue.length = 0;
     if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : volMaster, ctx.currentTime, 0.03);
+    notifyStatus();
   }
 
   // Boss 战动态配乐：常规关隘走牛皮战鼓，琴魔 · 素商战走专属古筝战曲（一境《十面埋伏》疾促埋伏轮指 / 二境《广陵散》金戈大开大合！）
@@ -2948,15 +3032,12 @@ export function createDuelAudio() {
   // ==================== 三、统一事件拟音分派（全面去电子波形，全链路多层物理拟音！） ====================
 
   function play(kind, opts = null) {
-    if (muted || !ctx) return;
+    if (muted || !volMaster || !ctx) return;
     if (ctx.state !== 'running') {
-      if (ctx.state === 'suspended') {
+      if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && !globalThis.document?.hidden) {
         const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         if (pendingPlayQueue.length >= MAX_PENDING_PLAYS) pendingPlayQueue.shift();
         pendingPlayQueue.push({ kind, opts, ts: nowMs });
-        ctx.resume().then(() => {
-          flushPendingPlays();
-        }).catch(() => {});
       }
       return;
     }
@@ -2986,7 +3067,10 @@ export function createDuelAudio() {
                 : 'step_sand'
     );
 
-    if (kind === 'slash_light') {
+    if (kind === 'audio_preview') {
+      playBaked('wood_clack', { vol: 0.32, rate: 0.90, metaKind: kind });
+      playBaked('slash_light', { vol: 0.46, delay: 0.22, metaKind: kind });
+    } else if (kind === 'slash_light') {
       playBaked('slash_light', { vol: 0.46, rate: j, pan });
     } else if (kind === 'slash_heavy') {
       playBaked('slash_heavy', { vol: 0.58, rate: j, pan });
@@ -3839,6 +3923,8 @@ export function createDuelAudio() {
   }
 
   async function unlockForAudit() {
+    // 自动化进入游历时会先静音，声学检查须在创建音频图之前取消测试静音。
+    setMuted(false);
     unlock();
     if (!ctx) return { ok: false, state: 'unavailable', sampleRate: 0 };
     try {
@@ -3846,7 +3932,6 @@ export function createDuelAudio() {
     } catch (_) {
       // ignore
     }
-    setMuted(false);
     const baked = ensureAllBakedForAudit();
     clearEventLog();
     return {
@@ -3919,6 +4004,9 @@ export function createDuelAudio() {
 
   return {
     unlock,
+    recover,
+    getStatus,
+    onStatusChange,
     isUnlocked,
     primeExplorationMusic,
     setMuted,

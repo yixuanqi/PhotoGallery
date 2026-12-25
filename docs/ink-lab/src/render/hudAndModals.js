@@ -48,6 +48,50 @@ export function installHudAndModals(app) {
   const modalDescEl = document.getElementById('memory-desc');
   const modalOptsEl = document.getElementById('memory-options');
   const modalHintEl = document.getElementById('memory-hint');
+  const audioBadge = document.getElementById('audio-badge');
+  const soundHint = document.getElementById('settings-sound-hint');
+  const audioLabels = {
+    muted: '已静音', zero: '主音量为零', interrupted: '声音中断', blocked: '声音未启动',
+  };
+
+  function syncAudioStatus(status = app.audio.getStatus()) {
+    if (audioBadge) {
+      audioBadge.textContent = audioLabels[status] || '';
+      audioBadge.hidden = !audioBadge.textContent;
+    }
+    if (!app.modalState?.audioSettings) return;
+    const muteOption = app.modalState.options.find(opt => opt.id === 'sound-toggle');
+    muteOption.label = app.audio.isMuted() ? '静音：开 · 取消静音' : '静音：关';
+    const btn = modalOptsEl?.querySelector('#sound-toggle');
+    if (btn) btn.textContent = muteOption.label;
+    if (!soundHint) return;
+    const hints = {
+      muted: '已静音，取消静音后可试听',
+      zero: '请先调高主音量',
+      interrupted: '音频中断，点击试听可重试',
+      blocked: '声音未启动，请重试或检查站点声音权限',
+    };
+    soundHint.textContent = hints[status] || (!app.gameSettings.sfxVol
+      ? '请先调高战斗音效' : '试听会依次播放木扣声与挥刀声');
+  }
+
+  app.audio.onStatusChange(syncAudioStatus);
+  app.toggleGameMute = () => {
+    const next = !app.audio.isMuted();
+    app.audio.setMuted(next);
+    app.updateMuteBtn?.();
+    if (!next) app.audio.unlock();
+    if (app.modalState?.audioSettings) return;
+    const status = app.audio.getStatus();
+    showSaveToast(next ? '已静音 · 按 M 恢复' : (audioLabels[status] || '已取消静音'), 1.8);
+  };
+
+  function previewAudio() {
+    app.audio.unlock();
+    syncAudioStatus();
+    if (app.audio.isMuted() || !app.gameSettings.masterVol || !app.gameSettings.sfxVol) return;
+    app.audio.play('audio_preview');
+  }
 
   function renderMemoryModal() {
     if (!modalEl || !app.modalState) return;
@@ -90,16 +134,20 @@ export function installHudAndModals(app) {
     }
     if (modalOptsEl) {
       modalOptsEl.innerHTML = '';
+      modalOptsEl.classList.toggle('sound-settings', app.modalState.audioSettings);
       modalOptsEl.classList.toggle('grid-2col', app.modalState.options.length >= 5);
       app.modalState.options.forEach((opt, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
+        if (opt.id) btn.id = opt.id;
         btn.className = `memory-opt${idx === app.modalState.selectedIdx ? ' selected' : ''}`;
         btn.textContent = opt.label;
-        btn.addEventListener('mouseenter', () => {
+        // 重绘产生的 mouseenter 会把键盘刚选中的音量项抢回鼠标所在行。
+        btn.addEventListener('mousemove', () => {
           if (!app.modalState || opt.destructive || app.modalState.selectedIdx === idx) return;
+          modalOptsEl.querySelector('.selected')?.classList.remove('selected');
           app.modalState.selectedIdx = idx;
-          renderMemoryModal();
+          btn.classList.add('selected');
         });
         btn.addEventListener('click', () => {
           btn.blur();
@@ -109,6 +157,8 @@ export function installHudAndModals(app) {
         modalOptsEl.appendChild(btn);
       });
     }
+    if (soundHint) soundHint.hidden = !app.modalState.audioSettings;
+    if (app.modalState.audioSettings) syncAudioStatus();
     if (modalEl.classList.contains('visible')) {
       modalOptsEl?.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
     }
@@ -146,6 +196,7 @@ export function installHudAndModals(app) {
     app.pendingThrow = false;
     app.modalState = {
       title: cfg.title || '江湖留记',
+      audioSettings: Boolean(cfg.audioSettings),
       portrait: cfg.portrait || null,
       desc: cfg.desc || '',
       options: cfg.options || [],
@@ -153,7 +204,7 @@ export function installHudAndModals(app) {
       onCancel: cfg.onCancel || null,
     };
     renderMemoryModal();
-    if (modalEl) modalEl.querySelector('.memory-card').scrollTop = 0;
+    if (modalEl && !(cfg.audioSettings && cfg.selectedIdx)) modalEl.querySelector('.memory-card').scrollTop = 0;
     if (modalDescEl) modalDescEl.scrollTop = 0;
   }
 
@@ -327,8 +378,9 @@ export function installHudAndModals(app) {
     };
     const stepMasterVol = (dir = 1) => {
       const nv = clamp(Math.round((vols.master + dir * 0.1) * 10) / 10, 0, 1);
-      app.audio.setVolumes({ master: nv });
-      app.persistUserSettings?.();
+      app.gameSettings.masterVol = nv;
+      app.applyGameSettingsToEngine();
+      app.audio.unlock();
       app.audio.play('stamp_mark');
       openInitPrepModal(returnFn, 3);
     };
@@ -388,7 +440,7 @@ export function installHudAndModals(app) {
           '右上「图」轻点开舆图 / 长按清风引路 · 「歇」打开暂歇菜单与墨录',
         ]
       : [
-          '【键盘】WASD 游历 · Shift 疾跑 · Z 潜行(一键切换) · Space 轻功见影',
+          '【键盘】WASD 游历 · Shift 疾跑 · Z 潜行(一键切换) · Space 轻功见影 · M 静音或恢复',
           'J 轻斩 / 长按崩山 · K 蓄居合 · L / F 架刀弹反',
           'V/中键 锁定(X 切目标) · E 交互/暗袭 · Q 饮酒 · C/G 暗器 · N 清风引路 · Tab 舆图 · Esc 暂停',
           '【手柄】左摇杆/十字键 移动 · LT 疾跑 · L3 锁定 · R3 下蹲 · B/LB 见影',
@@ -409,6 +461,7 @@ export function installHudAndModals(app) {
     const stepVol = (key, delta, idx) => {
       app.gameSettings[key] = clamp(Math.round((app.gameSettings[key] + delta) * 10) / 10, 0, 1);
       app.applyGameSettingsToEngine();
+      app.audio.unlock();
       app.audio.play('stamp_mark');
       openSettingsModal(returnFn, idx);
     };
@@ -416,14 +469,16 @@ export function installHudAndModals(app) {
       const next = app.gameSettings[key] >= 0.99 ? 0 : Math.min(1, Math.round((app.gameSettings[key] + 0.2) * 10) / 10);
       app.gameSettings[key] = next;
       app.applyGameSettingsToEngine();
+      app.audio.unlock();
       app.audio.play('stamp_mark');
       openSettingsModal(returnFn, idx);
     };
     openMemoryModal({
       title: '系统设置',
+      audioSettings: true,
       desc: isTouch
-        ? '轻触下方选项调节音量与开关（自动保存）。'
-        : '可按 A/D 或左右方向键微调音量，Enter / E 切换开关（自动保存）。',
+        ? '轻触音量可循环调节，音量自动保存。'
+        : 'A / D 微调音量，M 静音或恢复。音量自动保存。',
       selectedIdx: keepIdx,
       options: [
         {
@@ -447,18 +502,28 @@ export function installHudAndModals(app) {
           onAdjust: (d) => stepVol('bossDrumVol', d * 0.1, 3),
         },
         {
+          id: 'sound-toggle',
+          label: '',
+          action: app.toggleGameMute,
+        },
+        {
+          id: 'sound-preview',
+          label: '试听音效',
+          action: previewAudio,
+        },
+        {
           label: `镜头震动：${app.gameSettings.screenShake ? '开' : '关'}`,
           action: () => {
             app.gameSettings.screenShake = !app.gameSettings.screenShake;
             app.applyGameSettingsToEngine();
             app.audio.play('stamp_mark');
-            openSettingsModal(returnFn, 4);
+            openSettingsModal(returnFn, 6);
           },
           onAdjust: () => {
             app.gameSettings.screenShake = !app.gameSettings.screenShake;
             app.applyGameSettingsToEngine();
             app.audio.play('stamp_mark');
-            openSettingsModal(returnFn, 4);
+            openSettingsModal(returnFn, 6);
           },
         },
         {
@@ -467,13 +532,13 @@ export function installHudAndModals(app) {
             app.gameSettings.hitFlash = !app.gameSettings.hitFlash;
             app.applyGameSettingsToEngine();
             app.audio.play('stamp_mark');
-            openSettingsModal(returnFn, 5);
+            openSettingsModal(returnFn, 7);
           },
           onAdjust: () => {
             app.gameSettings.hitFlash = !app.gameSettings.hitFlash;
             app.applyGameSettingsToEngine();
             app.audio.play('stamp_mark');
-            openSettingsModal(returnFn, 5);
+            openSettingsModal(returnFn, 7);
           },
         },
         {
@@ -484,7 +549,7 @@ export function installHudAndModals(app) {
             app.gameSettings.perfMode = order[(idx + 1) % order.length];
             app.applyGameSettingsToEngine();
             app.audio.play('stamp_mark');
-            openSettingsModal(returnFn, 6);
+            openSettingsModal(returnFn, 8);
           },
           onAdjust: (d) => {
             const order = ['auto', 'eco', 'high'];
@@ -492,16 +557,16 @@ export function installHudAndModals(app) {
             app.gameSettings.perfMode = order[(idx + (d < 0 ? order.length - 1 : 1)) % order.length];
             app.applyGameSettingsToEngine();
             app.audio.play('stamp_mark');
-            openSettingsModal(returnFn, 6);
+            openSettingsModal(returnFn, 8);
           },
         },
         {
           label: isTouch ? '触屏操控指南' : '操作键位与手柄一览',
-          action: () => openControlsRefModal(() => openSettingsModal(returnFn, 7)),
+          action: () => openControlsRefModal(() => openSettingsModal(returnFn, 9)),
         },
         {
-          label: '运行日志与崩溃诊断（一键导出）',
-          action: () => openDiagnosticsModal(() => openSettingsModal(returnFn, 8)),
+          label: '运行日志与崩溃诊断',
+          action: () => openDiagnosticsModal(() => openSettingsModal(returnFn, 10)),
         },
         {
           label: '返回',
@@ -620,6 +685,10 @@ export function installHudAndModals(app) {
     const logBadge = sum && (sum.errorCount > 0 || sum.detectedPreviousHardCrash)
       ? `（异常 ${sum.errorCount}${sum.detectedPreviousHardCrash ? '+闪退' : ''}）`
       : '';
+    const backToPause = () => {
+      closeMemoryModal();
+      openPauseMenu();
+    };
     const pauseOpts = [
       { label: '继续游历', action: () => closeMemoryModal() },
     ];
@@ -653,8 +722,8 @@ export function installHudAndModals(app) {
           }
         },
       },
-      { label: '系统设置', action: () => openSettingsModal(() => openPauseMenu()) },
-      { label: `运行日志与崩溃诊断${logBadge}`, action: () => openDiagnosticsModal(() => openPauseMenu()) },
+      { label: '系统设置', action: () => openSettingsModal(backToPause) },
+      { label: `运行日志与崩溃诊断${logBadge}`, action: () => openDiagnosticsModal(backToPause) },
       {
         label: '返回标题封面',
         action: () => {

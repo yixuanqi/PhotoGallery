@@ -549,11 +549,7 @@ export function createStartupIntro({
       resetIntroRig();
     }
     state.active = true;
-    try {
-      audio?.unlock?.();
-    } catch {
-      // ignore autoplay restriction until user gesture
-    }
+    // 首次启声由点击或按键触发。自动播放序幕时不创建 AudioContext。
     syncSoundPrompt();
     overlayEl?.classList.add('visible');
     document.body.classList.add('intro-active');

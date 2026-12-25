@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 73,
+  "catalogVersion": 74,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-26",
@@ -1150,7 +1150,7 @@
         "icon": "✦",
         "category": "online",
         "description": "在赤砂与水墨交织的荒野里游历、探路和交锋，循着传闻与遗迹发现悬墨世界的故事。",
-        "note": "v1.5.0 · 重制水墨人物立绘、头像、江湖 NPC 与八方向战斗贴图，新增兵器、剑气与建筑图集；优化地表植被、山石、悬崖、水面与昼夜天气光影，修复地图断层；统一 PC 与移动端战斗视野及动作时序。",
+        "note": "v1.5.1 · 修复开场启声和设置返回，新增静音提示、音效试听与切回游戏后的音频恢复。保留八向水墨战斗与山海光影。",
         "linkText": "↗ 进入赤沙悬墨",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/ink-lab",
         "palette": [

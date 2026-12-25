@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="game-version" content="1.5.0" />
+  <meta name="game-version" content="1.5.1" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>赤沙悬墨 · 孤刀入关</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%239c241a'/%3E%3Crect x='5' y='5' width='54' height='54' rx='6' fill='none' stroke='%23f4d8a8' stroke-width='2.5'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fdf0d5' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
@@ -77,6 +77,12 @@
     .hud-foot { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: #e2b86d; }
     #hero-status-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; min-height: 0; }
     #hero-status-pills:empty { display: none; }
+    #audio-badge {
+      position: absolute; top: calc(100% + 4px); left: 0;
+      padding: 3px 9px; border-left: 2px solid #c44531; border-radius: 2px;
+      background: rgba(33, 22, 15, .87); color: #ffe2a8;
+      font-size: 12px; letter-spacing: .12em; pointer-events: none;
+    }
     .status-pill {
       padding: 1px 6px; border-radius: 999px; font-size: 10px; letter-spacing: 0.06em;
       background: rgba(216, 162, 74, 0.16); border: 1px solid rgba(242, 204, 124, 0.45); color: #ffe7a8;
@@ -783,6 +789,21 @@
       #hero-hud { padding: 6px 8px; }
       .hud-foot { gap: 4px; }
     }
+    #settings-sound-hint {
+      margin: 0 0 12px; font-size: 14px; line-height: 1.4; color: #ebc584;
+    }
+    .memory-options.sound-settings {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sound-settings .memory-opt { letter-spacing: .05em; padding-inline: 5px; }
+    .sound-settings #sound-preview:not(.selected) {
+      color: #ffe6ae; background: rgba(168, 107, 46, .24); border-color: #b68849;
+    }
+    @media (max-height: 520px), (max-width: 560px) {
+      #settings-sound-hint { margin-bottom: 6px; font-size: 12px; }
+      .sound-settings .memory-opt { font-size: 12px; letter-spacing: 0; padding: 6px 3px; }
+      .memory-card:has(.sound-settings) .memory-desc { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -800,6 +821,7 @@
       <span id="hero-throwable">飞石 ∞ · C/G</span>
     </div>
     <div id="hero-status-pills"></div>
+    <span id="audio-badge" role="status" hidden></span>
   </header>
 
   <section id="boss-hud">
@@ -823,7 +845,7 @@
       <div class="title-head">
         <div class="title-seal">赤沙</div>
         <h1 class="title-main">赤沙悬墨</h1>
-        <span class="title-ver">v1.5.0</span>
+        <span class="title-ver">v1.5.1</span>
       </div>
       <div class="title-sub">孤刀入关 · 无名残卷</div>
       <div class="title-rule"></div>
@@ -842,6 +864,7 @@
         </div>
       </div>
       <div class="memory-desc" id="memory-desc"></div>
+      <div id="settings-sound-hint" role="status" hidden></div>
       <div class="memory-options" id="memory-options"></div>
       <div class="memory-hint" id="memory-hint">W/S 或 ↑/↓ 选择 · Enter / E 确认</div>
     </div>
@@ -892,6 +915,14 @@
     <span><kbd>E</kbd> 交互/暗袭 · <kbd>Q</kbd> 饮酒 · <kbd>N</kbd> 清风引路 · <kbd>Tab</kbd> 舆图 · <kbd>H</kbd> 隐栏</span>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="importmap">{
+  "imports": {
+    "./src/audio/duelAudio.js": "./src/audio/duelAudio.js?v=1.5.1",
+    "./src/render/startupIntro.js": "./src/render/startupIntro.js?v=1.5.1",
+    "./src/render/hudAndModals.js": "./src/render/hudAndModals.js?v=1.5.1",
+    "./src/runtime/sessionController.js": "./src/runtime/sessionController.js?v=1.5.1"
+  }
+}</script>
+  <script type="module" src="./src/main.js?v=1.5.1"></script>
 </body>
 </html>
