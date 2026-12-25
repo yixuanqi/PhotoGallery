@@ -6,6 +6,7 @@
 //    - 22 尾水墨游鱼（朱砂锦鲤 / 玄墨游鲤 / 青银细鱼）+ 零新键水体交互：涉水踏浪涟漪、静步聚鱼、投石惊鱼跃水、斩水激浪、E 捕锦鲤/采白莲/栈桥观鱼/饮清泉！
 // 2) 高山流水 · 青绿竹海秘境 (21400, 13150)：保持完整，无缝衔接「琴魔 · 素商」。
 
+import { paintWetStone } from '../render/wildInk.js';
 import { clamp, lerp } from '../core/math.js';
 import { CLIFF_H } from '../terrain/continentSpec.js';
 import { createInkWashSpriteBank, paintWetWashBlob } from '../render/inkWashSprites.js';
@@ -1214,6 +1215,7 @@ export function createInkSanctuariesSystem({ heightCache, spriteBank = null }) {
         ctx.beginPath(); ctx.ellipse(sx, sy + 2, rx + 5, ry + 3, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = 'rgba(12, 42, 46, 0.34)';
         ctx.beginPath(); ctx.ellipse(sx + 2, sy + 4, rx + 2, ry + 1, 0, 0, Math.PI * 2); ctx.fill();
+        if (!isDomain && paintWetStone(ctx, sx, sy, rx, ry, s % 2)) continue;
         // 不规则多边形扁平青石板（无闭合黑框）
         ctx.fillStyle = isDomain ? '#dad4c6' : (s % 2 === 0 ? '#7c867b' : '#8c8878');
         ctx.beginPath();

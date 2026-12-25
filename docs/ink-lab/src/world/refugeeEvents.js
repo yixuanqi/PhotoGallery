@@ -2,6 +2,7 @@
 // 打破“全图只有官兵、不见受苦百姓”的情感断层：靠近自动浮现真实求救/低语对白，按 E 救助赠水可得草药/矿材/暗器补给并永久记入世界事实。
 
 import { CLIFF_H } from '../terrain/continentSpec.js';
+import { drawWayfarers } from '../render/wayfarers.js';
 
 const REFUGEE_EVENT_SPECS = Object.freeze([
   {
@@ -186,40 +187,42 @@ export function createRefugeeEventsSystem({ heightCache }) {
           // 散落包袱/麻袋道具
           ctx.fillStyle = 'rgba(20, 15, 11, 0.26)';
           ctx.beginPath(); ctx.ellipse(4, 3, 28, 9, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = (silhouetteOnly || isDomain) ? '#110f0d' : '#8b7355';
-          ctx.strokeStyle = '#1b140f'; ctx.lineWidth = 1.3;
-          ctx.beginPath(); ctx.ellipse(-20, -2, 11, 7, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          const painted = !silhouetteOnly && !isDomain && drawWayfarers(ctx, ev.id);
+          if (!painted) {
+            ctx.fillStyle = (silhouetteOnly || isDomain) ? '#110f0d' : '#8b7355';
+            ctx.strokeStyle = '#1b140f'; ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.ellipse(-20, -2, 11, 7, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-          // 绘制 1~2 名粗布蓑衣流民（手绘水墨轮廓 + 畏缩/微颤呼吸姿态）
-          const figOffsets = ev.figures > 1 ? [[-10, 0, 1.0], [14, 3, 0.82]] : [[0, 0, 1.0]];
-          for (let fIdx = 0; fIdx < figOffsets.length; fIdx++) {
-            const [ox, oy, fsc] = figOffsets[fIdx];
-            const shiver = ev.helped ? Math.sin(time * 2.2 + fIdx) * 0.8 : Math.sin(time * 6.5 + i + fIdx) * 1.1;
-            ctx.save();
-            ctx.translate(ox, oy);
-            ctx.scale(fsc, fsc);
-            // 粗布灰褐短袄与蓑衣
-            ctx.fillStyle = (silhouetteOnly || isDomain) ? '#110f0d' : (fIdx === 0 ? '#5c5246' : '#6e6253');
-            ctx.strokeStyle = '#1b140f'; ctx.lineWidth = 1.4;
-            const bodyH = ev.pose === 'cower' ? 24 : 30;
-            ctx.beginPath();
-            ctx.moveTo(-11, 2);
-            ctx.quadraticCurveTo(-12, -bodyH * 0.65, -7, -bodyH + shiver);
-            ctx.lineTo(7, -bodyH + shiver);
-            ctx.quadraticCurveTo(12, -bodyH * 0.65, 11, 2);
-            ctx.closePath();
-            ctx.fill(); ctx.stroke();
-            // 头部与包头布巾
-            ctx.fillStyle = '#201a15';
-            ctx.beginPath(); ctx.arc(0, -bodyH - 5 + shiver, 5.5, 0, Math.PI * 2); ctx.fill();
-            if (!silhouetteOnly && !isDomain) {
-              ctx.fillStyle = '#a89678';
-              ctx.beginPath(); ctx.arc(0, -bodyH - 6.5 + shiver, 5.2, Math.PI, 0); ctx.fill();
+            // 绘制 1~2 名粗布蓑衣流民（手绘水墨轮廓 + 畏缩/微颤呼吸姿态）
+            const figOffsets = ev.figures > 1 ? [[-10, 0, 1.0], [14, 3, 0.82]] : [[0, 0, 1.0]];
+            for (let fIdx = 0; fIdx < figOffsets.length; fIdx++) {
+              const [ox, oy, fsc] = figOffsets[fIdx];
+              const shiver = ev.helped ? Math.sin(time * 2.2 + fIdx) * 0.8 : Math.sin(time * 6.5 + i + fIdx) * 1.1;
+              ctx.save();
+              ctx.translate(ox, oy);
+              ctx.scale(fsc, fsc);
+              // 粗布灰褐短袄与蓑衣
+              ctx.fillStyle = (silhouetteOnly || isDomain) ? '#110f0d' : (fIdx === 0 ? '#5c5246' : '#6e6253');
+              ctx.strokeStyle = '#1b140f'; ctx.lineWidth = 1.4;
+              const bodyH = ev.pose === 'cower' ? 24 : 30;
+              ctx.beginPath();
+              ctx.moveTo(-11, 2);
+              ctx.quadraticCurveTo(-12, -bodyH * 0.65, -7, -bodyH + shiver);
+              ctx.lineTo(7, -bodyH + shiver);
+              ctx.quadraticCurveTo(12, -bodyH * 0.65, 11, 2);
+              ctx.closePath();
+              ctx.fill(); ctx.stroke();
+              // 头部与包头布巾
+              ctx.fillStyle = '#201a15';
+              ctx.beginPath(); ctx.arc(0, -bodyH - 5 + shiver, 5.5, 0, Math.PI * 2); ctx.fill();
+              if (!silhouetteOnly && !isDomain) {
+                ctx.fillStyle = '#a89678';
+                ctx.beginPath(); ctx.arc(0, -bodyH - 6.5 + shiver, 5.2, Math.PI, 0); ctx.fill();
+              }
+              ctx.restore();
             }
-            ctx.restore();
           }
-
-          // 交互提示与实时活世界气泡台词
+          // Keep the prompt above the tallest group, including the head wrap.
           if (!silhouetteOnly) {
             ctx.shadowBlur = 0;
             ctx.textAlign = 'center';
@@ -230,16 +233,16 @@ export function createRefugeeEventsSystem({ heightCache }) {
               ctx.fillStyle = 'rgba(20, 15, 11, 0.86)';
               ctx.strokeStyle = 'rgba(232, 186, 98, 0.82)';
               ctx.lineWidth = 1.2;
-              ctx.beginPath(); ctx.roundRect(-pw * 0.5, -62, pw, 22, 5); ctx.fill(); ctx.stroke();
+              ctx.beginPath(); ctx.roundRect(-pw * 0.5, -99, pw, 22, 5); ctx.fill(); ctx.stroke();
               ctx.fillStyle = '#fae6b8';
-              ctx.fillText(pTxt, 0, -47);
+              ctx.fillText(pTxt, 0, -84);
             }
             if (ev.murmur && ev.murmur.life > 0) {
               const ma = Math.min(1, ev.murmur.life / 0.45);
               ctx.globalAlpha = ma;
               ctx.font = '11.5px "Songti SC", serif';
               const mw = ctx.measureText(ev.murmur.text).width + 18;
-              const by = heroNear ? -88 : -64;
+              const by = heroNear ? -126 : -99;
               ctx.fillStyle = 'rgba(18, 14, 10, 0.80)';
               ctx.strokeStyle = 'rgba(218, 198, 160, 0.52)';
               ctx.lineWidth = 1.0;

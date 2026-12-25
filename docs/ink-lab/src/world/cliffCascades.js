@@ -3,6 +3,8 @@
 // 2) 彻底废除硬边几何梯形色块，改用柔和羽化水墨丝带、动态下坠细流、飘散雾粒与崖底水沫云团，与手绘地形自然融合！
 
 import { clamp } from '../core/math.js';
+import { paintCascadeRock } from '../render/wildInk.js';
+import { paintFallingWater } from '../render/terrainInk.js';
 import { CLIFF_H, WATERFALL_PASSAGES } from '../terrain/continentSpec.js';
 
 const CASCADE_SPECS = Object.freeze([
@@ -144,7 +146,7 @@ export function createCliffCascadesSystem({ heightCache }) {
           const uy2 = Math.min(topY + 6, uy1 + 22);
           const ua = Math.sin(upPh * Math.PI) * 0.56;
           ctx.strokeStyle = `rgba(232, 250, 252, ${ua.toFixed(3)})`;
-          ctx.lineWidth = 2.0 + (up % 3) * 0.9;
+          ctx.lineWidth = 1.1 + (up % 3) * .46;
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(ux, uy1);
@@ -183,6 +185,8 @@ export function createCliffCascadesSystem({ heightCache }) {
           ctx.closePath();
           ctx.fill();
 
+          paintFallingWater(ctx, cx0, ty, cw, by - ty, ci, windShift);
+
           // 每股内部 7 缕高低错落、粗细渐变的飞白狂草水练
           for (let s = 0; s < 7; s++) {
             const lane = (s / 6 - 0.5) * 0.82;
@@ -197,15 +201,17 @@ export function createCliffCascadesSystem({ heightCache }) {
             const sx1 = cx0 + lane * cw * (0.85 + u1 * 0.25) + windShift * u1;
             const sx2 = cx0 + lane * cw * (0.85 + u2 * 0.35) + windShift * u2 + wob;
             const env = Math.sin(clamp((u1 + u2) * 0.5, 0, 1) * Math.PI);
-            ctx.strokeStyle = s % 2 === 0
+            ctx.fillStyle = s % 2 === 0
               ? `rgba(248, 254, 255, ${(env * 0.88).toFixed(3)})`
               : `rgba(176, 234, 238, ${(env * 0.64).toFixed(3)})`;
-            ctx.lineWidth = (s % 3 === 0 ? 3.8 : 2.1) * (0.65 + env * 0.45);
-            ctx.lineCap = 'round';
+            const bristle = (s % 3 === 0 ? 2.25 : 1.12) * (.65 + env * .45);
+            const mx = (sx1 + sx2) * .5 + wob * .4;
+            const my = (sy1 + sy2) * .5;
             ctx.beginPath();
             ctx.moveTo(sx1, sy1);
-            ctx.quadraticCurveTo((sx1 + sx2) * 0.5 + wob * 0.4, (sy1 + sy2) * 0.5, sx2, sy2);
-            ctx.stroke();
+            ctx.quadraticCurveTo(mx + bristle, my, sx2, sy2);
+            ctx.quadraticCurveTo(mx - bristle, my, sx1, sy1);
+            ctx.fill();
           }
 
           // 崖唇翻卷雪白水冠浪花
@@ -242,55 +248,57 @@ export function createCliffCascadesSystem({ heightCache }) {
           ctx.ellipse(radX * 0.08, radY * 0.46, radX * 1.16, radY * 0.54, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // 有机不规则斧劈石体（受光西北暖青灰 -> 背光东南深黛石青，底座宽实压进崖面）
-          const rg = ctx.createLinearGradient(-radX * 0.85, -radY, radX * 0.85, radY * 0.75);
-          rg.addColorStop(0, submerged ? '#56706a' : (isShoulder ? '#627468' : '#586d67'));
-          rg.addColorStop(0.50, submerged ? '#364b49' : '#3a4944');
-          rg.addColorStop(1, submerged ? '#1f3032' : '#232e2c');
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.moveTo(-radX * 1.04, radY * 0.44);
-          ctx.lineTo(-radX * 0.82, -radY * 0.42);
-          ctx.lineTo(-radX * 0.22, -radY * 0.96);
-          ctx.lineTo(radX * 0.32, -radY * 0.82);
-          ctx.lineTo(radX * 0.88, -radY * 0.24);
-          ctx.lineTo(radX * 1.02, radY * 0.46);
-          ctx.quadraticCurveTo(radX * 0.14, radY * 0.66, -radX * 1.04, radY * 0.44);
-          ctx.closePath();
-          ctx.fill();
+          if (!paintCascadeRock(ctx, radX, radY, tilt < 0)) {
+            // 有机不规则斧劈石体（受光西北暖青灰 -> 背光东南深黛石青，底座宽实压进崖面）
+            const rg = ctx.createLinearGradient(-radX * 0.85, -radY, radX * 0.85, radY * 0.75);
+            rg.addColorStop(0, submerged ? '#56706a' : (isShoulder ? '#627468' : '#586d67'));
+            rg.addColorStop(0.50, submerged ? '#364b49' : '#3a4944');
+            rg.addColorStop(1, submerged ? '#1f3032' : '#232e2c');
+            ctx.fillStyle = rg;
+            ctx.beginPath();
+            ctx.moveTo(-radX * 1.04, radY * 0.44);
+            ctx.lineTo(-radX * 0.82, -radY * 0.42);
+            ctx.lineTo(-radX * 0.22, -radY * 0.96);
+            ctx.lineTo(radX * 0.32, -radY * 0.82);
+            ctx.lineTo(radX * 0.88, -radY * 0.24);
+            ctx.lineTo(radX * 1.02, radY * 0.46);
+            ctx.quadraticCurveTo(radX * 0.14, radY * 0.66, -radX * 1.04, radY * 0.44);
+            ctx.closePath();
+            ctx.fill();
 
-          // 岩面西北受光石棱 + 断续斧劈短皴（零卡通闭口描边）
-          ctx.fillStyle = 'rgba(164, 184, 174, 0.22)';
-          ctx.beginPath();
-          ctx.moveTo(-radX * 0.76, -radY * 0.38);
-          ctx.lineTo(-radX * 0.22, -radY * 0.92);
-          ctx.lineTo(radX * 0.20, -radY * 0.44);
-          ctx.lineTo(-radX * 0.36, -radY * 0.08);
-          ctx.closePath();
-          ctx.fill();
+            // 岩面西北受光石棱 + 断续斧劈短皴（零卡通闭口描边）
+            ctx.fillStyle = 'rgba(164, 184, 174, 0.22)';
+            ctx.beginPath();
+            ctx.moveTo(-radX * 0.76, -radY * 0.38);
+            ctx.lineTo(-radX * 0.22, -radY * 0.92);
+            ctx.lineTo(radX * 0.20, -radY * 0.44);
+            ctx.lineTo(-radX * 0.36, -radY * 0.08);
+            ctx.closePath();
+            ctx.fill();
 
-          ctx.strokeStyle = 'rgba(24, 34, 30, 0.36)';
-          ctx.lineWidth = 1.0;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(-radX * 0.72, -radY * 0.38);
-          ctx.lineTo(-radX * 0.20, -radY * 0.92);
-          ctx.lineTo(radX * 0.30, -radY * 0.78);
-          ctx.moveTo(-radX * 0.08, -radY * 0.64);
-          ctx.lineTo(radX * 0.16, radY * 0.18);
-          ctx.moveTo(radX * 0.26, -radY * 0.38);
-          ctx.lineTo(radX * 0.54, radY * 0.22);
-          ctx.stroke();
+            ctx.strokeStyle = 'rgba(24, 34, 30, 0.36)';
+            ctx.lineWidth = 1.0;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-radX * 0.72, -radY * 0.38);
+            ctx.lineTo(-radX * 0.20, -radY * 0.92);
+            ctx.lineTo(radX * 0.30, -radY * 0.78);
+            ctx.moveTo(-radX * 0.08, -radY * 0.64);
+            ctx.lineTo(radX * 0.16, radY * 0.18);
+            ctx.moveTo(radX * 0.26, -radY * 0.38);
+            ctx.lineTo(radX * 0.54, radY * 0.22);
+            ctx.stroke();
 
-          // 没骨青苔湿绿点染（崖肩岩多苔，分水岩薄苔）
-          const mossG = ctx.createRadialGradient(-radX * 0.14, -radY * 0.52, 1, -radX * 0.14, -radY * 0.52, radX * 0.68);
-          mossG.addColorStop(0, isShoulder ? 'rgba(66, 138, 88, 0.80)' : 'rgba(68, 142, 96, 0.62)');
-          mossG.addColorStop(0.62, 'rgba(48, 112, 76, 0.36)');
-          mossG.addColorStop(1, 'rgba(44, 100, 70, 0)');
-          ctx.fillStyle = mossG;
-          ctx.beginPath();
-          ctx.ellipse(-radX * 0.12, -radY * 0.48, radX * 0.62, radY * 0.34, -0.14, 0, Math.PI * 2);
-          ctx.fill();
+            // 没骨青苔湿绿点染（崖肩岩多苔，分水岩薄苔）
+            const mossG = ctx.createRadialGradient(-radX * 0.14, -radY * 0.52, 1, -radX * 0.14, -radY * 0.52, radX * 0.68);
+            mossG.addColorStop(0, isShoulder ? 'rgba(66, 138, 88, 0.80)' : 'rgba(68, 142, 96, 0.62)');
+            mossG.addColorStop(0.62, 'rgba(48, 112, 76, 0.36)');
+            mossG.addColorStop(1, 'rgba(44, 100, 70, 0)');
+            ctx.fillStyle = mossG;
+            ctx.beginPath();
+            ctx.ellipse(-radX * 0.12, -radY * 0.48, radX * 0.62, radY * 0.34, -0.14, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           // 水沫只贴合真实迎水侧与半淹水线，绝不在干崖肩岩底画整圈白底！
           if (submerged) {

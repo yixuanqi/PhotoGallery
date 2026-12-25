@@ -1,3 +1,8 @@
+import { combatCell, drawTurnHead, drawTurnCoat } from '../render/directionalInk.js';
+import { timerExpired } from '../core/combatClock.js';
+import { currentOctant, updatePaintFacing, resolvePaintPose } from '../render/rigPose.js';
+import { paintEdge, paintRelic, paintSteel, steelReady } from '../render/inkArsenal.js';
+import { hasPaintedShoulder, paintArm, paintBoot, paintCoat, paintHand, paintHead, paintHem, paintLeg, paintShield } from '../render/martialPaint.js';
 import {
   drawCalligraphicRibbon,
   drawCalligraphicSlashArc,
@@ -3305,6 +3310,7 @@ export function updateGeneralRig(enemy, hero, dt, {
         onEffect?.({ type: 'flame_skull_fuse', x: enemy.x, y: enemy.y - 34 });
       }
     }
+    updatePaintFacing(enemy, dt);
     const scJ = enemy.scale || 0.86;
     enemy.joints = {
       ground: { x: enemy.x, y: enemy.y },
@@ -4180,7 +4186,7 @@ export function updateGeneralRig(enemy, hero, dt, {
         enemy.m3Stats.tempoChainCount = (enemy.m3Stats.tempoChainCount || 0) + 1;
       }
       startEnemyMove(enemy, move.chainTo, { onEffect });
-    } else if (p >= 1.0) {
+    } else if (timerExpired(c.elapsed, move.duration)) {
       const endedMove = c.activeMove;
       c.activeMove = null;
       enemy.activeArc = null;
@@ -4399,7 +4405,8 @@ export function updateGeneralRig(enemy, hero, dt, {
     }
 
     if (ai.guardTimer > 0) {
-      ai.guardTimer = Math.max(0, ai.guardTimer - dt);
+      // 0.30 s must consume 18 ticks. A floating-point tail must not buy an extra block.
+      ai.guardTimer = timerExpired(dt, ai.guardTimer) ? 0 : ai.guardTimer - dt;
       enemy.animState = 'guard';
       enemy.vx *= Math.pow(0.02, dt);
       enemy.vy *= Math.pow(0.02, dt);
@@ -5258,6 +5265,7 @@ export function updateGeneralRig(enemy, hero, dt, {
     bowPull: ps.bowPull || 0,
   };
 
+  updatePaintFacing(enemy, dt);
   enemy.joints = {
     ground: { x: gx, y: gy },
     jumpOff,
@@ -5560,6 +5568,7 @@ function drawEnemyLeg(ctx, hip, knee, foot, f, sc, { fillLeg, fillGreave, bootPi
     ctx.stroke();
     ctx.restore();
   }
+  if (!silhouetteOnly) paintLeg(ctx, hip, knee, foot, f, sc, isHeavy, inkOutlined);
   if (!silhouetteOnly && isVineHunter) {
     // 苍藤猎手小腿交叉绑藤条纹
     ctx.save();
@@ -5592,6 +5601,7 @@ function drawEnemyLeg(ctx, hip, knee, foot, f, sc, { fillLeg, fillGreave, bootPi
     ctx.lineTo(-f * 4.6 * sc, 3.0 * sc);
     ctx.closePath();
     ctx.fill();
+    if (!silhouetteOnly) paintBoot(ctx, f, sc, isHeavy);
   }
   ctx.restore();
 }
@@ -5664,13 +5674,15 @@ function drawElderWideSleeveArm(ctx, shoulder, elbow, hand, f, sc, { isNear = tr
   ctx.lineTo(hand.x, hand.y);
   ctx.stroke();
 
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#e6d8c4';
-  ctx.strokeStyle = '#1b2024';
-  ctx.lineWidth = 1.25;
-  ctx.beginPath();
-  ctx.ellipse(hand.x + f * 1.2 * sc, hand.y, 4.2 * sc, 3.3 * sc, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  if (!silhouetteOnly) {
+    paintArm(ctx, shoulder, elbow, hand, f, sc, 'shen', isNear);
+    paintHand(ctx, elbow, hand, f, sc, true, isNear);
+  } else {
+    ctx.fillStyle = INK.CHAR;
+    ctx.beginPath();
+    ctx.ellipse(hand.x, hand.y, 4.2 * sc, 3.3 * sc, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   if (!isNear && !silhouetteOnly) {
     // 远手二指并伸「剑指」
     ctx.strokeStyle = '#e6d8c4';
@@ -5799,7 +5811,30 @@ function drawEnemyArm(ctx, shoulder, elbow, hand, f, sc, {
     ctx.stroke();
   }
 
-  if (isHeavy || isXie) {
+  const usePlate = !silhouetteOnly && hasPaintedShoulder(arch);
+  if (!usePlate && isNear && (arch === 'raider' || arch === 'archer' || arch === 'spearman' || arch === 'hookman')) {
+    // Overlapping leather lames turn with the upper arm. Keep the blade hand clear.
+    ctx.save();
+    ctx.translate(shoulder.x, shoulder.y);
+    ctx.rotate(Math.atan2(-dx, dy));
+    ctx.scale(sc, sc);
+    const w = isCloth ? 8.5 : 10.5;
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : isCloth ? '#543327' : '#35393c';
+    ctx.beginPath();
+    ctx.moveTo(-w, 9); ctx.quadraticCurveTo(-w, -9, 0, -7);
+    ctx.quadraticCurveTo(w, -6, w, 9); ctx.lineTo(0, 13);
+    ctx.closePath(); ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#251d19'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = isCloth ? '#ba8357' : '#d0b07a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-w + 2, 0); ctx.quadraticCurveTo(0, -8, w - 2, 0);
+      ctx.moveTo(-w + 1, 5); ctx.lineTo(0, 8); ctx.lineTo(w - 1, 5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (!usePlate && (isHeavy || isXie)) {
     ctx.save();
     ctx.translate(shoulder.x, shoulder.y);
     ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isXie ? '#251a2e' : arch === 'yantuo' ? '#2c2926' : '#261e1a');
@@ -5823,13 +5858,15 @@ function drawEnemyArm(ctx, shoulder, elbow, hand, f, sc, {
     ctx.restore();
   }
 
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isChiwei || isXie ? '#e2d2be' : '#241e19');
-  ctx.strokeStyle = '#141210';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.ellipse(hand.x + f * 1.4, hand.y + 0.4, (isHeavy ? 4.6 : 3.9) * sc, (isHeavy ? 3.8 : 3.2) * sc, 0, 0, Math.PI * 2);
-  ctx.fill();
-  if (!silhouetteOnly) ctx.stroke();
+  if (!silhouetteOnly) {
+    paintArm(ctx, shoulder, elbow, hand, f, sc, arch, isNear);
+    paintHand(ctx, elbow, hand, f, sc * (isHeavy ? 1.12 : 1), isChiwei || isXie || isLiu, isNear);
+  } else {
+    ctx.fillStyle = INK.CHAR;
+    ctx.beginPath();
+    ctx.ellipse(hand.x, hand.y, (isHeavy ? 4.6 : 3.9) * sc, (isHeavy ? 3.8 : 3.2) * sc, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -5837,6 +5874,11 @@ function drawCurvedSaber(ctx, w, f, { bladeLen = 66, hiltLen = 15, silhouetteOnl
   ctx.save();
   ctx.translate(w.gripPos.x, w.gripPos.y);
   ctx.rotate(w.angle);
+  if (!silhouetteOnly && steelReady()) {
+    paintSteel(ctx, 'dadao', bladeLen, hiltLen, f);
+    ctx.restore();
+    return;
+  }
   const bend = f * -9.5;
 
   ctx.fillStyle = INK.CHAR;
@@ -5871,36 +5913,49 @@ function drawLongSpear(ctx, w, enemy, { silhouetteOnly, unblockable = false } = 
   ctx.translate(w.gripPos.x, w.gripPos.y);
   ctx.rotate(w.angle);
 
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#382a1e';
-  ctx.strokeStyle = INK.CHAR;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.roundRect(-hiltLen, -2.4, hiltLen + bladeLen - 24, 4.8, 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : INK.GOLD;
-  ctx.fillRect(-hiltLen - 4, -2.6, 7, 5.2);
-
-  const neckX = bladeLen - 26;
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable ? '#e03e2d' : INK.GOLD);
-  ctx.fillRect(neckX - 3, -4.2, 6, 8.4);
-
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable ? '#ffd6cc' : '#eae2d2');
-  ctx.beginPath();
-  ctx.moveTo(neckX + 2, -4.6);
-  ctx.quadraticCurveTo(neckX + 14, -5.6, bladeLen + 4, 0);
-  ctx.quadraticCurveTo(neckX + 14, 5.6, neckX + 2, 4.6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = unblockable && !silhouetteOnly ? '#b8251a' : INK.CHAR;
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-
-  if (!silhouetteOnly) {
-    ctx.strokeStyle = unblockable ? '#ff5038' : 'rgba(255, 250, 236, 0.85)';
+  if (!silhouetteOnly && steelReady()) {
+    const halberd = enemy.archetype === 'thunder_halberdier';
+    paintSteel(ctx, halberd ? 'halberd' : 'spear', bladeLen, hiltLen, enemy.faceSign || 1);
+    if (unblockable) {
+      ctx.strokeStyle = '#f3502d';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bladeLen - 30, 0);
+      ctx.lineTo(bladeLen, 0);
+      ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#382a1e';
+    ctx.strokeStyle = INK.CHAR;
     ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(neckX + 4, 0); ctx.lineTo(bladeLen, 0); ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-hiltLen, -2.4, hiltLen + bladeLen - 24, 4.8, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : INK.GOLD;
+    ctx.fillRect(-hiltLen - 4, -2.6, 7, 5.2);
+
+    const neckX = bladeLen - 26;
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable ? '#e03e2d' : INK.GOLD);
+    ctx.fillRect(neckX - 3, -4.2, 6, 8.4);
+
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable ? '#ffd6cc' : '#eae2d2');
+    ctx.beginPath();
+    ctx.moveTo(neckX + 2, -4.6);
+    ctx.quadraticCurveTo(neckX + 14, -5.6, bladeLen + 4, 0);
+    ctx.quadraticCurveTo(neckX + 14, 5.6, neckX + 2, 4.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = unblockable && !silhouetteOnly ? '#b8251a' : INK.CHAR;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = unblockable ? '#ff5038' : 'rgba(255, 250, 236, 0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(neckX + 4, 0); ctx.lineTo(bladeLen, 0); ctx.stroke();
+    }
   }
   ctx.restore();
 
@@ -5913,7 +5968,7 @@ function drawLongSpear(ctx, w, enemy, { silhouetteOnly, unblockable = false } = 
   }
 }
 
-function drawMoDao(ctx, w, f, { silhouetteOnly, unblockable = false, isPeiXiao = false, flaming = false, bladeLen = MODAO_BLADE_LEN, hiltLen = MODAO_HILT_LEN } = {}) {
+function drawMoDao(ctx, w, f, { silhouetteOnly, unblockable = false, isPeiXiao = false, darkSteel = false, flaming = false, bladeLen = MODAO_BLADE_LEN, hiltLen = MODAO_HILT_LEN } = {}) {
   ctx.save();
   ctx.translate(w.gripPos.x, w.gripPos.y);
   ctx.rotate(w.angle);
@@ -5948,56 +6003,61 @@ function drawMoDao(ctx, w, f, { silhouetteOnly, unblockable = false, isPeiXiao =
     ctx.stroke();
   }
 
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable || flaming ? '#e84828' : INK.GOLD);
-  ctx.fillRect(1.5, isPeiXiao ? -11.5 : -9.5, isPeiXiao ? 5.6 : 4.5, isPeiXiao ? 23.0 : 19.0);
-  if (isPeiXiao && !silhouetteOnly) {
-    ctx.fillStyle = '#2a1d16';
-    ctx.fillRect(2.6, -6.5, 3.4, 13.0);
-  }
-
   const curve = f * (isPeiXiao ? -3.6 : -3.0);
   const hotGlow = unblockable || flaming;
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (hotGlow ? '#ffe0c8' : (isPeiXiao ? '#e6dfd0' : '#dcd3c2'));
-  ctx.beginPath();
-  ctx.moveTo(6, isPeiXiao ? -4.8 : -3.8);
-  ctx.quadraticCurveTo(bladeLen * 0.56, (isPeiXiao ? -6.6 : -5.2) + curve, bladeLen, -1.5 + curve * 0.7);
-  ctx.lineTo(bladeLen - 14, (isPeiXiao ? 4.8 : 3.8) + curve * 0.7);
-  ctx.quadraticCurveTo(bladeLen * 0.52, (isPeiXiao ? 4.2 : 3.4) + curve, 6, isPeiXiao ? 3.8 : 3.2);
-  ctx.closePath();
-  ctx.fill();
+  if (!silhouetteOnly && steelReady()) {
+    paintSteel(ctx, darkSteel ? 'night' : 'dragon', bladeLen, hiltLen, f, isPeiXiao ? 1 : .91);
+    if (hotGlow) paintEdge(ctx, bladeLen, f, '#ffecae', '#fa4223', darkSteel ? 4.8 : 1.2);
+  } else {
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable || flaming ? '#e84828' : INK.GOLD);
+    ctx.fillRect(1.5, isPeiXiao ? -11.5 : -9.5, isPeiXiao ? 5.6 : 4.5, isPeiXiao ? 23.0 : 19.0);
+    if (isPeiXiao && !silhouetteOnly) {
+      ctx.fillStyle = '#2a1d16';
+      ctx.fillRect(2.6, -6.5, 3.4, 13.0);
+    }
 
-  ctx.strokeStyle = hotGlow && !silhouetteOnly ? '#c42c1a' : INK.CHAR;
-  ctx.lineWidth = isPeiXiao ? 2.8 : 2.4;
-  ctx.beginPath();
-  ctx.moveTo(6, isPeiXiao ? -4.8 : -3.8);
-  ctx.quadraticCurveTo(bladeLen * 0.56, (isPeiXiao ? -6.6 : -5.2) + curve, bladeLen, -1.5 + curve * 0.7);
-  ctx.stroke();
 
-  if (!silhouetteOnly) {
-    ctx.strokeStyle = hotGlow ? '#ff6234' : (isPeiXiao ? 'rgba(186, 46, 32, 0.72)' : 'rgba(200, 155, 68, 0.62)');
-    ctx.lineWidth = isPeiXiao ? 1.8 : 1.4;
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (hotGlow ? '#ffe0c8' : (isPeiXiao ? '#e6dfd0' : '#dcd3c2'));
     ctx.beginPath();
-    ctx.moveTo(12, -1.0);
-    ctx.quadraticCurveTo(bladeLen * 0.52, -1.8 + curve, bladeLen - 16, 0.3 + curve * 0.7);
+    ctx.moveTo(6, isPeiXiao ? -4.8 : -3.8);
+    ctx.quadraticCurveTo(bladeLen * 0.56, (isPeiXiao ? -6.6 : -5.2) + curve, bladeLen, -1.5 + curve * 0.7);
+    ctx.lineTo(bladeLen - 14, (isPeiXiao ? 4.8 : 3.8) + curve * 0.7);
+    ctx.quadraticCurveTo(bladeLen * 0.52, (isPeiXiao ? 4.2 : 3.4) + curve, 6, isPeiXiao ? 3.8 : 3.2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = hotGlow && !silhouetteOnly ? '#c42c1a' : INK.CHAR;
+    ctx.lineWidth = isPeiXiao ? 2.8 : 2.4;
+    ctx.beginPath();
+    ctx.moveTo(6, isPeiXiao ? -4.8 : -3.8);
+    ctx.quadraticCurveTo(bladeLen * 0.56, (isPeiXiao ? -6.6 : -5.2) + curve, bladeLen, -1.5 + curve * 0.7);
     ctx.stroke();
 
-    if (flaming) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 118, 42, 0.68)';
-      ctx.lineWidth = 6.5;
-      ctx.lineCap = 'round';
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = hotGlow ? '#ff6234' : (isPeiXiao ? 'rgba(186, 46, 32, 0.72)' : 'rgba(200, 155, 68, 0.62)');
+      ctx.lineWidth = isPeiXiao ? 1.8 : 1.4;
       ctx.beginPath();
-      ctx.moveTo(14, -2);
-      ctx.quadraticCurveTo(bladeLen * 0.55, -7 + curve + Math.sin(nowS * 2.2) * 3, bladeLen - 4, -2 + curve * 0.7);
+      ctx.moveTo(12, -1.0);
+      ctx.quadraticCurveTo(bladeLen * 0.52, -1.8 + curve, bladeLen - 16, 0.3 + curve * 0.7);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 236, 154, 0.85)';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(18, -1.5);
-      ctx.quadraticCurveTo(bladeLen * 0.55, -5.5 + curve + Math.cos(nowS * 2.6) * 2.5, bladeLen - 6, -1.5 + curve * 0.7);
-      ctx.stroke();
-      ctx.restore();
     }
+  }
+  if (!silhouetteOnly && flaming) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 118, 42, 0.68)';
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(14, -2);
+    ctx.quadraticCurveTo(bladeLen * 0.55, -7 + curve + Math.sin(nowS * 2.2) * 3, bladeLen - 4, -2 + curve * 0.7);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 236, 154, 0.85)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(18, -1.5);
+    ctx.quadraticCurveTo(bladeLen * 0.55, -5.5 + curve + Math.cos(nowS * 2.6) * 2.5, bladeLen - 6, -1.5 + curve * 0.7);
+    ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -6068,9 +6128,15 @@ function drawWarBow(ctx, w, f, sc, { silhouetteOnly, fiery = false } = {}) {
   ctx.quadraticCurveTo(9 * sc,  bowH * 0.45, botTip.x, botTip.y);
   ctx.stroke();
 
-  ctx.strokeStyle = INK.CHAR;
-  ctx.lineWidth = 1.6 * sc;
+  ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#c49454';
+  ctx.lineWidth = 1.4 * sc;
   ctx.stroke();
+  if (!silhouetteOnly) {
+    ctx.fillStyle = '#742d21';
+    ctx.fillRect(-.5 * sc, -6 * sc, 5 * sc, 12 * sc);
+    ctx.fillStyle = '#e8c681';
+    for (let i = -2; i <= 2; i++) ctx.fillRect(-.5 * sc, i * 2.6 * sc, 5 * sc, sc);
+  }
 
   // 搭在弦上的羽箭（拉弓时显露，火箭带赤金火簇！）
   if (pull > 0.14) {
@@ -6107,17 +6173,21 @@ function drawChainHookWeapon(ctx, w, f, sc, { silhouetteOnly } = {}) {
   ctx.save();
   ctx.translate(w.gripPos.x, w.gripPos.y);
   ctx.rotate(w.angle);
-  ctx.fillStyle = INK.CHAR;
-  ctx.fillRect(-14 * sc, -2.5 * sc, 24 * sc, 5 * sc);
-  ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#c6ccd2';
-  ctx.lineWidth = 3.2 * sc;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(8 * sc, 0);
-  ctx.lineTo(38 * sc, -1 * sc);
-  ctx.quadraticCurveTo(56 * sc, -3 * sc, 52 * sc, f * 15 * sc);
-  ctx.quadraticCurveTo(46 * sc, f * 22 * sc, 36 * sc, f * 12 * sc);
-  ctx.stroke();
+  if (!silhouetteOnly) ctx.scale(1, f);
+  if (silhouetteOnly || !paintRelic(ctx, 'hook', -14 * sc, 68 * sc, 24 * sc)) {
+    if (!silhouetteOnly) ctx.scale(1, f);
+    ctx.fillStyle = INK.CHAR;
+    ctx.fillRect(-14 * sc, -2.5 * sc, 24 * sc, 5 * sc);
+    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#c6ccd2';
+    ctx.lineWidth = 3.2 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(8 * sc, 0);
+    ctx.lineTo(38 * sc, -1 * sc);
+    ctx.quadraticCurveTo(56 * sc, -3 * sc, 52 * sc, f * 15 * sc);
+    ctx.quadraticCurveTo(46 * sc, f * 22 * sc, 36 * sc, f * 12 * sc);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -6139,18 +6209,22 @@ function drawTwinDaggers(ctx, j, f, sc, { silhouetteOnly, unblockable = false, p
       ctx.fillStyle = '#c83428';
       ctx.fillRect(1 * sc, -5.2 * sc, 2.8 * sc, 10.4 * sc);
     }
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable || phase2 ? '#ffe0d4' : '#e4eef0');
-    ctx.beginPath();
-    ctx.moveTo(3 * sc, -2.8 * sc);
-    ctx.quadraticCurveTo(28 * sc, -6.2 * sc, 52 * sc, -1.2 * sc);
-    ctx.lineTo(44 * sc, 3.6 * sc);
-    ctx.lineTo(38 * sc, 1.4 * sc);
-    ctx.quadraticCurveTo(20 * sc, 3.8 * sc, 3 * sc, 2.4 * sc);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = (unblockable || phase2) && !silhouetteOnly ? '#c82b20' : INK.CHAR;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    if (!silhouetteOnly && steelReady()) {
+      paintSteel(ctx, 'dagger', 52 * sc, 12 * sc, f, sc);
+    } else {
+      ctx.fillStyle = silhouetteOnly ? INK.CHAR : (unblockable || phase2 ? '#ffe0d4' : '#e4eef0');
+      ctx.beginPath();
+      ctx.moveTo(3 * sc, -2.8 * sc);
+      ctx.quadraticCurveTo(28 * sc, -6.2 * sc, 52 * sc, -1.2 * sc);
+      ctx.lineTo(44 * sc, 3.6 * sc);
+      ctx.lineTo(38 * sc, 1.4 * sc);
+      ctx.quadraticCurveTo(20 * sc, 3.8 * sc, 3 * sc, 2.4 * sc);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = (unblockable || phase2) && !silhouetteOnly ? '#c82b20' : INK.CHAR;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
     if (!silhouetteOnly && (phase2 || unblockable)) {
       ctx.strokeStyle = 'rgba(232, 54, 42, 0.72)';
       ctx.lineWidth = 1.6;
@@ -6207,24 +6281,41 @@ function drawBrokenInkSword(ctx, w, enemy, f, sc, { silhouetteOnly, unblockable 
   ctx.save();
   ctx.translate(w.gripPos.x, w.gripPos.y);
   ctx.rotate(w.angle);
-  ctx.fillStyle = INK.CHAR;
-  ctx.fillRect(-18 * sc, -2.5 * sc, 20 * sc, 5 * sc);
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#c8b48a';
-  ctx.fillRect(0, -8 * sc, 3.6 * sc, 16 * sc);
+  if (!silhouetteOnly && steelReady()) {
+    // Clip the jade jian at the original fracture. Phase two extends it separately.
+    ctx.save();
+    ctx.scale(sc, sc);
+    ctx.beginPath();
+    ctx.moveTo(-20, -12);
+    ctx.lineTo(48, -12);
+    ctx.lineTo(48, -2.4);
+    ctx.lineTo(42, .5);
+    ctx.lineTo(50, 2.8);
+    ctx.lineTo(50, 12);
+    ctx.lineTo(-20, 12);
+    ctx.closePath();
+    ctx.clip();
+    paintSteel(ctx, 'jade', 80, 18, f);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = INK.CHAR;
+    ctx.fillRect(-18 * sc, -2.5 * sc, 20 * sc, 5 * sc);
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#c8b48a';
+    ctx.fillRect(0, -8 * sc, 3.6 * sc, 16 * sc);
 
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#e6eef4';
-  ctx.beginPath();
-  ctx.moveTo(3 * sc, -3.2 * sc);
-  ctx.lineTo(48 * sc, -2.4 * sc);
-  ctx.lineTo(42 * sc, 0.5 * sc);
-  ctx.lineTo(50 * sc, 2.8 * sc);
-  ctx.lineTo(3 * sc, 3.2 * sc);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = INK.CHAR;
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#e6eef4';
+    ctx.beginPath();
+    ctx.moveTo(3 * sc, -3.2 * sc);
+    ctx.lineTo(48 * sc, -2.4 * sc);
+    ctx.lineTo(42 * sc, 0.5 * sc);
+    ctx.lineTo(50 * sc, 2.8 * sc);
+    ctx.lineTo(3 * sc, 3.2 * sc);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK.CHAR;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
   if (!silhouetteOnly) {
     const tS = typeof performance !== 'undefined' ? performance.now() * 0.008 : 0;
     ctx.strokeStyle = enemy.phase2 ? '#b6ecff' : '#d6dfe6';
@@ -6294,6 +6385,7 @@ function drawIronTowerShield(ctx, pos, enemy, f, sc, { silhouetteOnly } = {}) {
     ctx.moveTo(0, -h * 0.36); ctx.lineTo(0, h * 0.36);
     ctx.moveTo(-w * 0.45, 0); ctx.lineTo(w * 0.45, 0);
     ctx.stroke();
+    paintShield(ctx, w, h, enemy.archetype === 'yantuo');
     // 盾甲受损裂纹（反抽火雷轰裂后盾面绽放焦橙热纹，直觉反馈破盾进度！）
     if (dmgStage >= 1) {
       ctx.strokeStyle = dmgStage >= 3 ? 'rgba(255, 152, 54, 0.94)' : 'rgba(232, 108, 42, 0.72)';
@@ -6391,7 +6483,7 @@ function drawChiweiVeilRibbon(ctx, chain, isPhase2, silhouetteOnly) {
 }
 
 function drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly) {
-  const f = enemy.faceSign;
+  const f = j.paintSign || enemy.faceSign;
   const sc = enemy.scale;
   const arch = enemy.archetype;
   const backBlend = j.backBlend || 0;
@@ -6455,9 +6547,13 @@ function drawEnemyHeadgear(ctx, j, enemy, silhouetteOnly) {
     });
   }
 
+  const tilt = f * (0.07 + enemy.leanAngle * 0.35 + (enemy.headNod || 0)) * (1 - vBlend * 0.85);
+  if (!silhouetteOnly && !enemy.isFlameMinion && !(arch === 'monolith' && enemy.berserkMode) &&
+      paintHead(ctx, j, arch, f, sc, tilt)) return;
+
   ctx.save();
   ctx.translate(j.head.x, j.head.y);
-  ctx.rotate(f * (0.07 + enemy.leanAngle * 0.35 + (enemy.headNod || 0)) * (1 - vBlend * 0.85));
+  ctx.rotate(tilt);
 
   if (enemy.isFlameMinion) {
     // 焦焰火卒：焦炭黑铁面首 + 熔岩炽目 + 柔羽火晕（一眼区别于普通兵卒，零三角形！）
@@ -7969,102 +8065,117 @@ function drawFlameSkullInk(ctx, enemy, { silhouetteOnly = false, actorScale = 0.
   if (!silhouetteOnly) ctx.stroke();
   ctx.restore();
 
-  // === 6) 颈柱 + 微低歪斜的燃烧赤红头颅 + 裂纹焦铁残盔 + 燃烧赤红战缨（彻底零白骨！） ===
-  ctx.save();
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#520e0a';
-  ctx.beginPath();
-  ctx.moveTo(head.x - 4.5, head.y + 2);
-  ctx.lineTo(head.x + 4.5, head.y + 2);
-  ctx.lineTo(chest.x + 8.5, chest.y + 3);
-  ctx.lineTo(chest.x - 8.5, chest.y + 3);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(head.x, head.y);
-  ctx.rotate(isFusing ? -0.20 : (0.22 + Math.sin(ph) * 0.09));
-
-  // 焦红阴影武者侧颜（非胶囊、非白骨，被战盔压低阴影且隐隐透出火红！）
-  const faceG = ctx.createRadialGradient(2, 0, 1.5, 0, 1, 10.5);
-  if (silhouetteOnly) { faceG.addColorStop(0, INK.CHAR); faceG.addColorStop(1, INK.CHAR); }
-  else {
-    faceG.addColorStop(0, isFusing ? '#ff9428' : '#b82214');
-    faceG.addColorStop(0.65, isFusing ? '#c62812' : '#5e100b');
-    faceG.addColorStop(1, '#260705');
-  }
-  ctx.fillStyle = faceG;
-  ctx.strokeStyle = inkLine;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(0, 1.4, 8.2, 8.8, 0.08, 0, Math.PI * 2);
-  ctx.fill();
-  if (!silhouetteOnly) ctx.stroke();
-
-  // 歪斜龟裂的「边军焦铁残盔」（压低眉檐、盔身焦黑裂出赤红火缝！）
-  ctx.save();
-  ctx.rotate(-0.14);
-  const helmG = ctx.createLinearGradient(0, -16, 0, 2);
-  if (silhouetteOnly) { helmG.addColorStop(0, INK.CHAR); helmG.addColorStop(1, INK.CHAR); }
-  else {
-    helmG.addColorStop(0, isFusing ? '#8c2212' : '#4a120d');
-    helmG.addColorStop(0.55, '#2b0907');
-    helmG.addColorStop(1, '#180504');
-  }
-  ctx.fillStyle = helmG;
-  ctx.strokeStyle = inkLine;
-  ctx.lineWidth = 1.65;
-  ctx.beginPath();
-  ctx.moveTo(-12.5, -1.0);
-  ctx.quadraticCurveTo(-11.0, -14.0, 0, -16.5);
-  ctx.quadraticCurveTo(11.5, -13.5, 13.0, -0.5);
-  ctx.quadraticCurveTo(0, 2.5, -12.5, -1.0);
-  ctx.closePath();
-  ctx.fill();
-  if (!silhouetteOnly) {
-    ctx.stroke();
-    // 铁盔焦红灼亮沿边 + 盔顶裂开火缝
-    ctx.strokeStyle = emberEdge;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-11.5, -1.0); ctx.quadraticCurveTo(0, 1.8, 12.0, -0.5);
-    ctx.moveTo(-1.0, -15.5); ctx.lineTo(2.0, -8.5); ctx.lineTo(-1.5, -3.5);
-    ctx.stroke();
-    // 盔后自然低垂的短焦红护颈布（顺肩下垂，绝不朝天竖成尖角！）
-    const plSw = Math.sin(nowS * 2.2 + seed) * 2.4;
-    ctx.fillStyle = isFusing ? '#b82812' : '#580e0a';
-    ctx.strokeStyle = inkLine;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(-9.5, -1.0);
-    ctx.quadraticCurveTo(-13.5, 6.0, -12.5 + plSw, 13.5);
-    ctx.lineTo(-6.5 + plSw * 0.5, 10.5);
-    ctx.lineTo(-5.0, 0.5);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
-
-  // 盔檐下凌厉炽亮的一对金白火目
-  if (!silhouetteOnly) {
-    ctx.fillStyle = isFusing ? '#ffffff' : '#ffea94';
-    ctx.beginPath();
-    ctx.ellipse(4.4, 1.6, 2.6, 1.25, -0.18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ff6a1c';
-    ctx.beginPath();
-    ctx.arc(4.8, 1.6, 3.6, 0, Math.PI * 2);
-    ctx.globalAlpha *= 0.35;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-  ctx.restore();
-
-  // === 7) 近侧平伸焦红僵尸臂（最前景，明确抓向主角！） ===
+  const emberFrame = !silhouetteOnly && !hitGlow && combatCell('ember_revenant',
+    currentOctant(enemy));
   const nearHandT = isFusing
     ? { x: chest.x + 24, y: chest.y - 2 - armJiggle * 0.35 }
     : { x: chest.x + 28, y: chest.y + 4  + armJiggle * 0.5 };
-  drawBurningZombieArm(shNear, nearHandT, true);
+  const armBehind = emberFrame && currentOctant(enemy) >= 5;
+  if (armBehind) drawBurningZombieArm(shNear, nearHandT, true);
+  if (emberFrame) {
+    // The limb painter is in facing-local space. Cancel that reflection
+    // around the neck so the separately authored left views remain intact.
+    ctx.save();
+    ctx.translate(neck.x, neck.y);
+    ctx.scale(f, 1);
+    const pivot = { x: 0, y: 0 };
+    drawTurnCoat(ctx, emberFrame, pivot, { x: f * (pelvis.x - neck.x), y: pelvis.y - neck.y }, 1, 0);
+    drawTurnHead(ctx, emberFrame, pivot, 1, f * (isFusing ? -.2 : .22 + Math.sin(ph) * .09));
+    ctx.restore();
+  } else {
+    // === 6) 颈柱 + 微低歪斜的燃烧赤红头颅 + 裂纹焦铁残盔 + 燃烧赤红战缨（彻底零白骨！） ===
+    ctx.save();
+    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#520e0a';
+    ctx.beginPath();
+    ctx.moveTo(head.x - 4.5, head.y + 2);
+    ctx.lineTo(head.x + 4.5, head.y + 2);
+    ctx.lineTo(chest.x + 8.5, chest.y + 3);
+    ctx.lineTo(chest.x - 8.5, chest.y + 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(head.x, head.y);
+    ctx.rotate(isFusing ? -0.20 : (0.22 + Math.sin(ph) * 0.09));
+
+    // 焦红阴影武者侧颜（非胶囊、非白骨，被战盔压低阴影且隐隐透出火红！）
+    const faceG = ctx.createRadialGradient(2, 0, 1.5, 0, 1, 10.5);
+    if (silhouetteOnly) { faceG.addColorStop(0, INK.CHAR); faceG.addColorStop(1, INK.CHAR); }
+    else {
+      faceG.addColorStop(0, isFusing ? '#ff9428' : '#b82214');
+      faceG.addColorStop(0.65, isFusing ? '#c62812' : '#5e100b');
+      faceG.addColorStop(1, '#260705');
+    }
+    ctx.fillStyle = faceG;
+    ctx.strokeStyle = inkLine;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 1.4, 8.2, 8.8, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    if (!silhouetteOnly) ctx.stroke();
+
+    // 歪斜龟裂的「边军焦铁残盔」（压低眉檐、盔身焦黑裂出赤红火缝！）
+    ctx.save();
+    ctx.rotate(-0.14);
+    const helmG = ctx.createLinearGradient(0, -16, 0, 2);
+    if (silhouetteOnly) { helmG.addColorStop(0, INK.CHAR); helmG.addColorStop(1, INK.CHAR); }
+    else {
+      helmG.addColorStop(0, isFusing ? '#8c2212' : '#4a120d');
+      helmG.addColorStop(0.55, '#2b0907');
+      helmG.addColorStop(1, '#180504');
+    }
+    ctx.fillStyle = helmG;
+    ctx.strokeStyle = inkLine;
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    ctx.moveTo(-12.5, -1.0);
+    ctx.quadraticCurveTo(-11.0, -14.0, 0, -16.5);
+    ctx.quadraticCurveTo(11.5, -13.5, 13.0, -0.5);
+    ctx.quadraticCurveTo(0, 2.5, -12.5, -1.0);
+    ctx.closePath();
+    ctx.fill();
+    if (!silhouetteOnly) {
+      ctx.stroke();
+      // 铁盔焦红灼亮沿边 + 盔顶裂开火缝
+      ctx.strokeStyle = emberEdge;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-11.5, -1.0); ctx.quadraticCurveTo(0, 1.8, 12.0, -0.5);
+      ctx.moveTo(-1.0, -15.5); ctx.lineTo(2.0, -8.5); ctx.lineTo(-1.5, -3.5);
+      ctx.stroke();
+      // 盔后自然低垂的短焦红护颈布（顺肩下垂，绝不朝天竖成尖角！）
+      const plSw = Math.sin(nowS * 2.2 + seed) * 2.4;
+      ctx.fillStyle = isFusing ? '#b82812' : '#580e0a';
+      ctx.strokeStyle = inkLine;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-9.5, -1.0);
+      ctx.quadraticCurveTo(-13.5, 6.0, -12.5 + plSw, 13.5);
+      ctx.lineTo(-6.5 + plSw * 0.5, 10.5);
+      ctx.lineTo(-5.0, 0.5);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 盔檐下凌厉炽亮的一对金白火目
+    if (!silhouetteOnly) {
+      ctx.fillStyle = isFusing ? '#ffffff' : '#ffea94';
+      ctx.beginPath();
+      ctx.ellipse(4.4, 1.6, 2.6, 1.25, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff6a1c';
+      ctx.beginPath();
+      ctx.arc(4.8, 1.6, 3.6, 0, Math.PI * 2);
+      ctx.globalAlpha *= 0.35;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  if (!armBehind) drawBurningZombieArm(shNear, nearHandT, true);
 
   // 8) 铸铁火肩甲（扣在近侧肩头，让整体剪影与严拓/守军完全同源！）
   ctx.save();
@@ -8342,7 +8453,7 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
   }
   const isInkDomain = renderMode === 'ink_domain';
   const bodySil = silhouetteOnly || isInkDomain;
-  const j = enemy.joints;
+  const j = resolvePaintPose(enemy);
   if (!j || !j.head) return;
 
   const elevLift = enemy.elevVisual || 0;
@@ -8486,16 +8597,21 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     });
   }
 
-  // 4. 远侧臂（沈孤鸿用宽袍大袖 + 剑指；其余沿用兵种手臂）
-  if (arch === 'shen') {
-    drawElderWideSleeveArm(ctx, j.shFar, j.elbowFar, j.handFar, f, sc, { isNear: false, isPhase2: Boolean(enemy.phase2), silhouetteOnly });
-  } else {
-    drawEnemyArm(ctx, j.shFar, j.elbowFar, j.handFar, f, sc, {
-      fillArm: silhouetteOnly ? INK.CHAR : (isCloth ? '#4a3f34' : INK.HEAVY),
-      armorType, silhouetteOnly, arch, isNear: false,
-      phase2: Boolean(enemy.phase2), phase3: Boolean(enemy.phase3),
-    });
+  // Both arm passes move with their equipment. Never mirror a solved weapon.
+  function drawOffArm() {
+    // 4. 远侧臂（沈孤鸿用宽袍大袖 + 剑指；其余沿用兵种手臂）
+    if (arch === 'shen') {
+      drawElderWideSleeveArm(ctx, j.shFar, j.elbowFar, j.handFar, f, sc, { isNear: false, isPhase2: Boolean(enemy.phase2), silhouetteOnly });
+    } else {
+      drawEnemyArm(ctx, j.shFar, j.elbowFar, j.handFar, f, sc, {
+        fillArm: silhouetteOnly ? INK.CHAR : (isCloth ? '#4a3f34' : INK.HEAVY),
+        armorType, silhouetteOnly, arch, isNear: false,
+        phase2: Boolean(enemy.phase2), phase3: Boolean(enemy.phase3),
+      });
+    }
   }
+  if (!j.farForward) drawOffArm();
+  if (j.nearBehind) drawWeaponArm();
   if (enemy.holdingFlask && !silhouetteOnly) {
     ctx.save();
     ctx.fillStyle = '#784a2a';
@@ -9099,13 +9215,15 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     ctx.moveTo(j.shFar.x, j.shFar.y); ctx.lineTo(j.waist.x + f * 6 * sc, j.waist.y);
     ctx.moveTo(j.shNear.x, j.shNear.y); ctx.lineTo(j.waist.x - f * 6 * sc, j.waist.y);
     ctx.stroke();
-    for (const sh of [j.shFar, j.shNear]) {
-      ctx.fillStyle = '#2a201b';
-      ctx.strokeStyle = enemy.phase2 ? '#f08c3c' : '#d6a64c';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(sh.x, sh.y + 1 * sc, 9.2 * sc, 6.2 * sc, 0, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
+    if (!hasPaintedShoulder(arch)) {
+      for (const sh of [j.shFar, j.shNear]) {
+        ctx.fillStyle = '#2a201b';
+        ctx.strokeStyle = enemy.phase2 ? '#f08c3c' : '#d6a64c';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(sh.x, sh.y + 1 * sc, 9.2 * sc, 6.2 * sc, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -9159,8 +9277,14 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     });
   }
 
+  let paintedBelt = false;
+  if (!silhouetteOnly && !enemy.isFlameMinion) {
+    paintHem(ctx, j, arch, f, sc);
+    paintedBelt = paintCoat(ctx, j, arch, f, sc, enemy.hitFlash);
+  }
+
   // 8. 腰带（沈孤鸿、赤苇与雨林兵种均已拥有专属服饰束带，不再叠画沙漠棕/金腰带！）
-  if (!silhouetteOnly && !isRobedMaster && arch !== 'moss_brute' && arch !== 'vine_hunter' && arch !== 'dart_stalker') {
+  if (!paintedBelt && !silhouetteOnly && !isRobedMaster && arch !== 'moss_brute' && arch !== 'vine_hunter' && arch !== 'dart_stalker') {
     const beltColor = isHeavy ? INK.GOLD : arch === 'spearman' ? '#9c2a20' : '#73573b';
     drawCalligraphicRibbon(ctx, [
       { x: j.pelvis.x - f * 12 * sc * torsoW, y: j.pelvis.y - 2 },
@@ -9200,358 +9324,390 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
     drawBackQuiver(ctx, j, f, sc, silhouetteOnly);
   }
 
-  // 10. 专属兵器渲染（胜后和平收兵/落座时平放脚边沙地，其余照常持于手中）
-  const isUnblockNow = Boolean(mv && mv.unblockable && moveProg < mv.activeEnd);
-  if (enemy.weaponGrounded && enemy.alertState === 'routine') {
-    drawGroundedWeapon(ctx, enemy, silhouetteOnly);
-  } else if (enemy.profile.weaponType === 'saber') {
-    drawCurvedSaber(ctx, j.weapon, f, { bladeLen: enemy.bladeLen, hiltLen: enemy.hiltLen, silhouetteOnly });
-    if (enemy.isFlameMinion && !silhouetteOnly) {
+  if (j.farForward) drawOffArm();
+  if (!j.nearBehind) drawWeaponArm();
+  function drawWeaponArm() {
+    // 10. 专属兵器渲染（胜后和平收兵/落座时平放脚边沙地，其余照常持于手中）
+    const isUnblockNow = Boolean(mv && mv.unblockable && moveProg < mv.activeEnd);
+    if (enemy.weaponGrounded && enemy.alertState === 'routine') {
+      drawGroundedWeapon(ctx, enemy, silhouetteOnly);
+    } else if (enemy.profile.weaponType === 'saber') {
+      drawCurvedSaber(ctx, j.weapon, f, { bladeLen: enemy.bladeLen, hiltLen: enemy.hiltLen, silhouetteOnly });
+      if (enemy.isFlameMinion && !silhouetteOnly) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 148, 42, 0.84)';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(j.weapon.gripPos.x, j.weapon.gripPos.y);
+        ctx.lineTo(j.weapon.bladeTip.x, j.weapon.bladeTip.y);
+        ctx.stroke();
+        const mg = ctx.createRadialGradient(j.chest.x, j.chest.y + 4, 2, j.chest.x, j.chest.y + 4, 24 * sc);
+        mg.addColorStop(0, 'rgba(255, 182, 72, 0.54)');
+        mg.addColorStop(0.55, 'rgba(226, 62, 18, 0.28)');
+        mg.addColorStop(1, 'rgba(180, 24, 12, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(j.chest.x, j.chest.y + 4, 24 * sc, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    } else if (enemy.profile.weaponType === 'spear') {
+      drawLongSpear(ctx, j.weapon, enemy, { silhouetteOnly, unblockable: isUnblockNow });
+    } else if (enemy.profile.weaponType === 'bow') {
+      drawWarBow(ctx, j.weapon, f, sc, { silhouetteOnly, fiery: Boolean(mv && mv.fiery && !enemy.combat.arrowFired) });
+    } else if (enemy.profile.weaponType === 'hook') {
+      drawChainHookWeapon(ctx, j.weapon, f, sc, { silhouetteOnly });
+      if (enemy.lanternIntact && !silhouetteOnly) {
+        const lx = j.handFar.x + f * 6;
+        const ly = j.handFar.y + 10;
+        ctx.save();
+        const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
+        lg.addColorStop(0, 'rgba(255, 214, 118, 0.72)');
+        lg.addColorStop(0.5, 'rgba(232, 128, 44, 0.25)');
+        lg.addColorStop(1, 'rgba(232, 128, 44, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.arc(lx, ly, 36, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = INK.CHAR; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(j.handFar.x, j.handFar.y); ctx.lineTo(lx, ly - 8); ctx.stroke();
+        ctx.translate(lx, ly);
+        if (!paintRelic(ctx, 'lantern', -9, 18, 28)) {
+          ctx.translate(-lx, -ly);
+          ctx.fillStyle = '#e89638';
+          ctx.beginPath(); ctx.roundRect(lx - 6, ly - 8, 12, 15, 3); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff5cc';
+          ctx.beginPath(); ctx.arc(lx, ly - 1, 2.8, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    } else if (enemy.profile.weaponType === 'jade_fan') {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 148, 42, 0.84)';
+      ctx.translate(j.weapon.gripPos.x, j.weapon.gripPos.y);
+      ctx.rotate(j.weapon.angle);
+      const fanR = 32 * sc;
+      const spread = enemy.combat && enemy.combat.activeMove ? 1.15 : 0.82;
+      ctx.save();
+      ctx.rotate(Math.PI / 2);
+      const span = 2 * Math.sin(spread) * fanR;
+      const painted = !silhouetteOnly && paintRelic(ctx, 'fan', -span / 2, span, fanR * 1.12);
+      ctx.restore();
+      if (!painted) {
+        const fg = ctx.createRadialGradient(4 * sc, 0, 4 * sc, 4 * sc, 0, fanR);
+        if (silhouetteOnly) {
+          fg.addColorStop(0, INK.CHAR); fg.addColorStop(1, INK.CHAR);
+        } else {
+          fg.addColorStop(0, '#1a382e');
+          fg.addColorStop(0.55, enemy.phase2 ? '#34b882' : '#2e7d60');
+          fg.addColorStop(0.90, enemy.phase2 ? '#aefce0' : '#b8e8d2');
+          fg.addColorStop(1, '#dceee6');
+        }
+        ctx.fillStyle = fg;
+        ctx.strokeStyle = '#12221c';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, fanR, -spread, spread);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        if (!silhouetteOnly) {
+          ctx.strokeStyle = 'rgba(20, 44, 34, 0.72)';
+          ctx.lineWidth = 1.05;
+          for (let rib = -3; rib <= 3; rib++) {
+            const ra = (rib / 3) * spread * 0.92;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ra) * fanR, Math.sin(ra) * fanR); ctx.stroke();
+          }
+        }
+      }
+      if (!silhouetteOnly) {
+        if (enemy.phase2 || isUnblockNow) {
+          ctx.strokeStyle = 'rgba(130, 255, 206, 0.88)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(0, 0, fanR + 1.5, -spread, spread); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    } else if (enemy.profile.weaponType === 'blowpipe') {
+      ctx.save();
+      ctx.translate(j.weapon.gripPos.x, j.weapon.gripPos.y);
+      ctx.rotate(j.weapon.angle);
+      const bl = enemy.bladeLen || 68 * sc;
+      ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#16301e';
+      ctx.lineWidth = 6.2 * sc;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(bl, 0); ctx.stroke();
+      ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#4ea05e';
+      ctx.lineWidth = 4.0 * sc;
+      ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(bl, 0); ctx.stroke();
+      if (!silhouetteOnly) {
+        ctx.strokeStyle = '#18301e';
+        ctx.lineWidth = 1.3;
+        for (const frac of [0.15, 0.42, 0.68, 0.90]) {
+          ctx.beginPath(); ctx.moveTo(bl * frac, -2.8 * sc); ctx.lineTo(bl * frac, 2.8 * sc); ctx.stroke();
+        }
+        ctx.strokeStyle = '#d84232';
+        ctx.lineWidth = 2.4 * sc;
+        ctx.beginPath(); ctx.moveTo(bl - 4 * sc, 1 * sc); ctx.lineTo(bl + 3 * sc, 11 * sc); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (enemy.profile.weaponType === 'chile_modao') {
+      ctx.save();
+      ctx.translate(j.weapon.gripPos.x, j.weapon.gripPos.y);
+      ctx.rotate(j.weapon.angle);
+      const bl = enemy.bladeLen || 104 * sc;
+      if (!silhouetteOnly && steelReady()) {
+        paintSteel(ctx, arch === 'thunder_lord' ? 'night' : 'dragon', bl, 28 * sc, f, sc);
+      } else {
+        ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#382a1c';
+        ctx.lineWidth = 5.4 * sc;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-28 * sc, 0); ctx.lineTo(14 * sc, 0); ctx.stroke();
+        ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#b88e42';
+        ctx.beginPath(); ctx.ellipse(12 * sc, 0, 4.2 * sc, 9.5 * sc, 0, 0, Math.PI * 2); ctx.fill();
+        const bg = ctx.createLinearGradient(14 * sc, -6 * sc, bl, 8 * sc);
+        if (silhouetteOnly) { bg.addColorStop(0, INK.CHAR); bg.addColorStop(1, INK.CHAR); }
+        else { bg.addColorStop(0, '#464a4e'); bg.addColorStop(0.55, '#a8b0b4'); bg.addColorStop(1, enemy.phase2 ? '#ffe49c' : '#e6ebe8'); }
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = '#181818';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(14 * sc, -5.2 * sc);
+        ctx.quadraticCurveTo(bl * 0.62, -9.2 * sc, bl * 1.02, -3.5 * sc);
+        ctx.lineTo(bl * 0.90, 6.2 * sc);
+        ctx.quadraticCurveTo(bl * 0.55, 4.8 * sc, 14 * sc, 4.6 * sc);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+      if (!silhouetteOnly && (enemy.phase2 || isUnblockNow)) {
+        ctx.strokeStyle = isUnblockNow ? 'rgba(255, 118, 48, 0.90)' : 'rgba(246, 206, 112, 0.82)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(18 * sc, -5.5 * sc);
+        ctx.quadraticCurveTo(bl * 0.62, -10 * sc, bl * 1.02, -3.5 * sc);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (enemy.profile.weaponType === 'steppe_maul') {
+      // 夯锤重牧专属：双手粗木长柄 + 巨型铜箍凿石牧夯重锤！
+      ctx.save();
+      ctx.translate(j.weapon.gripPos.x, j.weapon.gripPos.y);
+      ctx.rotate(j.weapon.angle);
+      const bl = enemy.bladeLen || 92 * sc;
+      if (silhouetteOnly || !paintRelic(ctx, 'maul', -26 * sc, bl + 26 * sc, 48 * sc)) {
+        ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#4a3622';
+        ctx.lineWidth = 7.0 * sc;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-26 * sc, 0); ctx.lineTo(bl * 0.96, 0); ctx.stroke();
+        ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#6b655a';
+        ctx.strokeStyle = '#1b1712';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.roundRect(bl * 0.56, -24 * sc, 30 * sc, 48 * sc, 5 * sc);
+        ctx.fill(); ctx.stroke();
+        if (!silhouetteOnly) {
+          ctx.strokeStyle = '#b48a42';
+          ctx.lineWidth = 3.2 * sc;
+          ctx.beginPath();
+          ctx.moveTo(bl * 0.64, -23 * sc); ctx.lineTo(bl * 0.64, 23 * sc);
+          ctx.moveTo(bl * 0.78, -23 * sc); ctx.lineTo(bl * 0.78, 23 * sc);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(224, 214, 192, 0.36)';
+          ctx.fillRect(bl * 0.67, -20 * sc, 8 * sc, 12 * sc);
+        }
+      }
+      ctx.restore();
+    } else if (enemy.profile.weaponType === 'moss_axe') {
+      ctx.save();
+      ctx.translate(j.weapon.gripPos.x, j.weapon.gripPos.y);
+      ctx.rotate(j.weapon.angle);
+      const bl = enemy.bladeLen || 92 * sc;
+      if (silhouetteOnly || !paintRelic(ctx, 'axe', -24 * sc, bl + 24 * sc, 56 * sc)) {
+        ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#3f3022';
+        ctx.lineWidth = 6.6 * sc;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-24 * sc, 0); ctx.lineTo(bl * 0.88, 0); ctx.stroke();
+        ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#52625b';
+        ctx.strokeStyle = '#141a18';
+        ctx.lineWidth = 1.85;
+        ctx.beginPath();
+        ctx.moveTo(bl * 0.46, -7 * sc); ctx.lineTo(bl * 0.90, -28 * sc);
+        ctx.quadraticCurveTo(bl * 1.08, 0, bl * 0.88, 26 * sc);
+        ctx.lineTo(bl * 0.46, 8 * sc);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        if (!silhouetteOnly) {
+          ctx.fillStyle = 'rgba(72, 168, 98, 0.82)';
+          ctx.beginPath(); ctx.ellipse(bl * 0.60, -8 * sc, 11 * sc, 5 * sc, 0.3, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(208, 224, 214, 0.68)';
+          ctx.lineWidth = 1.9;
+          ctx.beginPath(); ctx.moveTo(bl * 0.90, -24 * sc); ctx.quadraticCurveTo(bl * 1.04, 0, bl * 0.88, 22 * sc); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    } else if (enemy.profile.weaponType === 'vine_blade' || enemy.profile.weaponType === 'twin_vine_blades') {
+      const drawCrescentSickle = (px, py, ang, len, flipCurve) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(ang);
+        ctx.save();
+        ctx.scale(1, flipCurve);
+        const painted = !silhouetteOnly && paintRelic(ctx, 'sickle', -12 * sc, len + 12 * sc, 19 * sc);
+        ctx.restore();
+        if (!painted) {
+          ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#2a3d2d';
+          ctx.lineWidth = 3.8 * sc;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(6 * sc, 0); ctx.stroke();
+          ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#d0e4d8';
+          ctx.strokeStyle = '#14221a';
+          ctx.lineWidth = 1.45;
+          ctx.beginPath();
+          ctx.moveTo(5 * sc, -2.8 * sc * flipCurve);
+          ctx.quadraticCurveTo(len * 0.65, -18 * sc * flipCurve, len * 0.92, 6 * sc * flipCurve);
+          ctx.quadraticCurveTo(len * 0.56, -7 * sc * flipCurve, 5 * sc, 3.0 * sc * flipCurve);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          if (!silhouetteOnly) {
+            ctx.strokeStyle = 'rgba(76, 220, 138, 0.82)';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.moveTo(9 * sc, -3 * sc * flipCurve); ctx.quadraticCurveTo(len * 0.62, -14 * sc * flipCurve, len * 0.86, 4 * sc * flipCurve); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      };
+      const bl = enemy.bladeLen || 56 * sc;
+      drawCrescentSickle(j.weapon.gripPos.x, j.weapon.gripPos.y, j.weapon.angle, bl, 1);
+      if (enemy.profile.weaponType === 'twin_vine_blades' && j.handFar) {
+        drawCrescentSickle(j.handFar.x, j.handFar.y, j.weapon.angle + f * 2.25, bl * 0.86, -1);
+      }
+      if (mv && mv.id === 'vh_vine_whip' && moveProg >= 0.24 && moveProg <= 0.62 && !silhouetteOnly) {
+        const ext = Math.sin(((moveProg - 0.24) / 0.38) * Math.PI);
+        const whipLen = 175 * sc * ext;
+        const eA = typeof enemy.facing === 'number' ? enemy.facing : (f === 1 ? 0 : Math.PI);
+        const ex = j.weapon.gripPos.x + Math.cos(eA) * whipLen;
+        const ey = j.weapon.gripPos.y + Math.sin(eA) * whipLen * 0.78;
+        const mx = (j.weapon.gripPos.x + ex) * 0.5 - Math.sin(eA) * 26 * sc * ext;
+        const my = (j.weapon.gripPos.y + ey) * 0.5 + Math.cos(eA) * 18 * sc * ext;
+        ctx.save();
+        ctx.strokeStyle = '#38b868';
+        ctx.lineWidth = 3.8 * sc;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(j.weapon.gripPos.x, j.weapon.gripPos.y); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke();
+        ctx.strokeStyle = '#8ef8b2';
+        ctx.lineWidth = 1.4 * sc;
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (enemy.profile.weaponType === 'twin_daggers') {
+      if (arch === 'chiwei' && !silhouetteOnly && !enemy.whistleDropped) {
+        ctx.save();
+        ctx.translate(j.pelvis.x - f * 9 * sc, j.pelvis.y + 2 * sc);
+        ctx.rotate(-f * 0.45);
+        ctx.fillStyle = '#6ca486';
+        ctx.strokeStyle = INK.CHAR;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(-2.4 * sc, -1 * sc, 4.8 * sc, 13 * sc, 1.8); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#c83024';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(0, 12 * sc); ctx.lineTo(-f * 4 * sc, 19 * sc); ctx.stroke();
+        ctx.restore();
+      }
+      drawTwinDaggers(ctx, j, f, sc, { silhouetteOnly, unblockable: isUnblockNow, phase2: Boolean(enemy.phase2) });
+    } else if (enemy.profile.weaponType === 'stele_shield') {
+      drawSteleShieldWeapon(ctx, j.weapon, enemy, f, sc, { silhouetteOnly });
+    } else if (enemy.profile.weaponType === 'broken_sword') {
+      if (!enemy.swordPlanted) {
+        drawBrokenInkSword(ctx, j.weapon, enemy, f, sc, { silhouetteOnly, unblockable: isUnblockNow });
+      }
+    } else if (enemy.profile.weaponType === 'tower_shield') {
+      drawCurvedSaber(ctx, j.weapon, f, { bladeLen: enemy.bladeLen, hiltLen: enemy.hiltLen, silhouetteOnly });
+      drawIronTowerShield(ctx, j.handFar, enemy, f, sc, { silhouetteOnly });
+    } else if (enemy.profile.weaponType === 'bomb_satchel') {
+      drawBombSatchelWeapon(ctx, j, f, sc, { silhouetteOnly });
+    } else if (enemy.profile.weaponType === 'yantuo_bastion') {
+      drawMoDao(ctx, j.weapon, f, {
+        silhouetteOnly,
+        unblockable: isUnblockNow || enemy.phase2,
+        flaming: Boolean(enemy.phase2),
+        bladeLen: enemy.bladeLen,
+        hiltLen: enemy.hiltLen,
+      });
+      drawIronTowerShield(ctx, j.handFar, enemy, f, sc * 1.18, { silhouetteOnly });
+    } else {
+      drawMoDao(ctx, j.weapon, f, {
+        silhouetteOnly,
+        unblockable: isUnblockNow,
+        isPeiXiao: arch === 'general',
+        darkSteel: arch === 'xiewujiu',
+        flaming: arch === 'general' && ((enemy.flameBladeTimer || 0) > 0 || enemy.phase2),
+        bladeLen: enemy.bladeLen,
+        hiltLen: enemy.hiltLen,
+      });
+    }
+    if (!silhouetteOnly && enemy.iaidoTraces && enemy.iaidoTraces.length > 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let ti = 0; ti < enemy.iaidoTraces.length; ti++) {
+        const tr = enemy.iaidoTraces[ti];
+        const a = clamp(tr.life / tr.maxLife, 0, 1);
+        ctx.strokeStyle = tr.fiery ? `rgba(224, 54, 28, ${(a * 0.72).toFixed(3)})` : `rgba(188, 42, 30, ${(a * 0.64).toFixed(3)})`;
+        ctx.lineWidth = 12 * a + 2;
+        ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 242, 198, ${(a * 0.94).toFixed(3)})`;
+        ctx.lineWidth = 3.2 * a + 0.6;
+        ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 10.4 沈孤鸿「听风横剑」见切架势视觉提示：横贯断剑的凛冽飞白寒芒与逆风十字星闪（零圆形！）
+    if (arch === 'shen' && mv && mv.isCounterStance && !silhouetteOnly && j.weapon) {
+      const tC = performance.now() * 0.012;
+      const pulse = 0.76 + 0.24 * Math.sin(tC * 2.2);
+      const gx = j.weapon.gripPos.x;
+      const gy = j.weapon.gripPos.y;
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(j.weapon.angle);
+      // 剑脊飞白寒光刃脉
+      ctx.strokeStyle = `rgba(220, 250, 255, ${(0.88 * pulse).toFixed(3)})`;
       ctx.lineWidth = 3.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(j.weapon.gripPos.x, j.weapon.gripPos.y);
-      ctx.lineTo(j.weapon.bladeTip.x, j.weapon.bladeTip.y);
+      ctx.moveTo(-8 * sc, 0);
+      ctx.lineTo((enemy.phase2 ? 96 : 58) * sc, 0);
       ctx.stroke();
-      const mg = ctx.createRadialGradient(j.chest.x, j.chest.y + 4, 2, j.chest.x, j.chest.y + 4, 24 * sc);
-      mg.addColorStop(0, 'rgba(255, 182, 72, 0.54)');
-      mg.addColorStop(0.55, 'rgba(226, 62, 18, 0.28)');
-      mg.addColorStop(1, 'rgba(180, 24, 12, 0)');
-      ctx.fillStyle = mg;
-      ctx.beginPath(); ctx.arc(j.chest.x, j.chest.y + 4, 24 * sc, 0, Math.PI * 2); ctx.fill();
+      // 剑柄十字见切寒星（直观警示：此时正面轻砍必被见切反斩！）
+      const sr = 18 * sc * pulse;
+      ctx.strokeStyle = isInkDomain ? '#c82b20' : '#d8f8ff';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(-sr, 0); ctx.lineTo(sr, 0);
+      ctx.moveTo(0, -sr * 0.85); ctx.lineTo(0, sr * 0.85);
+      ctx.stroke();
       ctx.restore();
     }
-  } else if (enemy.profile.weaponType === 'spear') {
-    drawLongSpear(ctx, j.weapon, enemy, { silhouetteOnly, unblockable: isUnblockNow });
-  } else if (enemy.profile.weaponType === 'bow') {
-    drawWarBow(ctx, j.weapon, f, sc, { silhouetteOnly, fiery: Boolean(mv && mv.fiery && !enemy.combat.arrowFired) });
-  } else if (enemy.profile.weaponType === 'hook') {
-    drawChainHookWeapon(ctx, j.weapon, f, sc, { silhouetteOnly });
-    if (enemy.lanternIntact && !silhouetteOnly) {
-      const lx = j.handFar.x + f * 6;
-      const ly = j.handFar.y + 10;
+
+    // 10.5 阿七磨刀微小金星
+    if (!silhouetteOnly && enemy.sharpenSparks.length > 0) {
       ctx.save();
-      const lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
-      lg.addColorStop(0, 'rgba(255, 214, 118, 0.72)');
-      lg.addColorStop(0.5, 'rgba(232, 128, 44, 0.25)');
-      lg.addColorStop(1, 'rgba(232, 128, 44, 0)');
-      ctx.fillStyle = lg;
-      ctx.beginPath(); ctx.arc(lx, ly, 36, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = INK.CHAR; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(j.handFar.x, j.handFar.y); ctx.lineTo(lx, ly - 8); ctx.stroke();
-      ctx.fillStyle = '#e89638';
-      ctx.beginPath(); ctx.roundRect(lx - 6, ly - 8, 12, 15, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff5cc';
-      ctx.beginPath(); ctx.arc(lx, ly - 1, 2.8, 0, Math.PI * 2); ctx.fill();
+      for (const sp of enemy.sharpenSparks) {
+        ctx.globalAlpha = clamp(sp.life / sp.maxLife, 0, 1);
+        ctx.fillStyle = '#fff0b8';
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
-  } else if (enemy.profile.weaponType === 'jade_fan') {
-    ctx.save();
-    ctx.translate(j.weapon.x, j.weapon.y);
-    ctx.rotate(j.weapon.angle);
-    const fanR = 32 * sc;
-    const spread = enemy.combat && enemy.combat.activeMove ? 1.15 : 0.82;
-    const fg = ctx.createRadialGradient(4 * sc, 0, 4 * sc, 4 * sc, 0, fanR);
-    if (silhouetteOnly) {
-      fg.addColorStop(0, INK.CHAR); fg.addColorStop(1, INK.CHAR);
+
+    // 11. 近侧臂（沈孤鸿用宽袍大袖执剑！）
+    if (arch === 'shen') {
+      drawElderWideSleeveArm(ctx, j.shNear, j.elbowNear, j.handNear, f, sc, { isNear: true, isPhase2: Boolean(enemy.phase2), silhouetteOnly });
     } else {
-      fg.addColorStop(0, '#1a382e');
-      fg.addColorStop(0.55, enemy.phase2 ? '#34b882' : '#2e7d60');
-      fg.addColorStop(0.90, enemy.phase2 ? '#aefce0' : '#b8e8d2');
-      fg.addColorStop(1, '#dceee6');
+      drawEnemyArm(ctx, j.shNear, j.elbowNear, j.handNear, f, sc, {
+        fillArm: silhouetteOnly ? INK.CHAR : (isCloth ? '#2e251d' : INK.DARK),
+        armorType, silhouetteOnly, arch, isNear: true,
+        phase2: Boolean(enemy.phase2), phase3: Boolean(enemy.phase3),
+      });
     }
-    ctx.fillStyle = fg;
-    ctx.strokeStyle = '#12221c';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, fanR, -spread, spread);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    if (!silhouetteOnly) {
-      ctx.strokeStyle = 'rgba(20, 44, 34, 0.72)';
-      ctx.lineWidth = 1.05;
-      for (let rib = -3; rib <= 3; rib++) {
-        const ra = (rib / 3) * spread * 0.92;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ra) * fanR, Math.sin(ra) * fanR); ctx.stroke();
-      }
-      if (enemy.phase2 || isUnblockNow) {
-        ctx.strokeStyle = 'rgba(130, 255, 206, 0.88)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.arc(0, 0, fanR + 1.5, -spread, spread); ctx.stroke();
-      }
-    }
-    ctx.restore();
-  } else if (enemy.profile.weaponType === 'blowpipe') {
-    ctx.save();
-    ctx.translate(j.weapon.x, j.weapon.y);
-    ctx.rotate(j.weapon.angle);
-    const bl = (enemy.bladeLen || 68) * sc;
-    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#16301e';
-    ctx.lineWidth = 6.2 * sc;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(bl, 0); ctx.stroke();
-    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#4ea05e';
-    ctx.lineWidth = 4.0 * sc;
-    ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(bl, 0); ctx.stroke();
-    if (!silhouetteOnly) {
-      ctx.strokeStyle = '#18301e';
-      ctx.lineWidth = 1.3;
-      for (const frac of [0.15, 0.42, 0.68, 0.90]) {
-        ctx.beginPath(); ctx.moveTo(bl * frac, -2.8 * sc); ctx.lineTo(bl * frac, 2.8 * sc); ctx.stroke();
-      }
-      ctx.strokeStyle = '#d84232';
-      ctx.lineWidth = 2.4 * sc;
-      ctx.beginPath(); ctx.moveTo(bl - 4 * sc, 1 * sc); ctx.lineTo(bl + 3 * sc, 11 * sc); ctx.stroke();
-    }
-    ctx.restore();
-  } else if (enemy.profile.weaponType === 'chile_modao') {
-    ctx.save();
-    ctx.translate(j.weapon.x, j.weapon.y);
-    ctx.rotate(j.weapon.angle);
-    const bl = (enemy.bladeLen || 104) * sc;
-    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#382a1c';
-    ctx.lineWidth = 5.4 * sc;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-28 * sc, 0); ctx.lineTo(14 * sc, 0); ctx.stroke();
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#b88e42';
-    ctx.beginPath(); ctx.ellipse(12 * sc, 0, 4.2 * sc, 9.5 * sc, 0, 0, Math.PI * 2); ctx.fill();
-    const bg = ctx.createLinearGradient(14 * sc, -6 * sc, bl, 8 * sc);
-    if (silhouetteOnly) { bg.addColorStop(0, INK.CHAR); bg.addColorStop(1, INK.CHAR); }
-    else { bg.addColorStop(0, '#464a4e'); bg.addColorStop(0.55, '#a8b0b4'); bg.addColorStop(1, enemy.phase2 ? '#ffe49c' : '#e6ebe8'); }
-    ctx.fillStyle = bg;
-    ctx.strokeStyle = '#181818';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(14 * sc, -5.2 * sc);
-    ctx.quadraticCurveTo(bl * 0.62, -9.2 * sc, bl * 1.02, -3.5 * sc);
-    ctx.lineTo(bl * 0.90, 6.2 * sc);
-    ctx.quadraticCurveTo(bl * 0.55, 4.8 * sc, 14 * sc, 4.6 * sc);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    if (!silhouetteOnly && (enemy.phase2 || isUnblockNow)) {
-      ctx.strokeStyle = isUnblockNow ? 'rgba(255, 118, 48, 0.90)' : 'rgba(246, 206, 112, 0.82)';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(18 * sc, -5.5 * sc);
-      ctx.quadraticCurveTo(bl * 0.62, -10 * sc, bl * 1.02, -3.5 * sc);
-      ctx.stroke();
-    }
-    ctx.restore();
-  } else if (enemy.profile.weaponType === 'steppe_maul') {
-    // 夯锤重牧专属：双手粗木长柄 + 巨型铜箍凿石牧夯重锤！
-    ctx.save();
-    ctx.translate(j.weapon.x, j.weapon.y);
-    ctx.rotate(j.weapon.angle);
-    const bl = (enemy.bladeLen || 92) * sc;
-    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#4a3622';
-    ctx.lineWidth = 7.0 * sc;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-26 * sc, 0); ctx.lineTo(bl * 0.96, 0); ctx.stroke();
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#6b655a';
-    ctx.strokeStyle = '#1b1712';
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.roundRect(bl * 0.56, -24 * sc, 30 * sc, 48 * sc, 5 * sc);
-    ctx.fill(); ctx.stroke();
-    if (!silhouetteOnly) {
-      ctx.strokeStyle = '#b48a42';
-      ctx.lineWidth = 3.2 * sc;
-      ctx.beginPath();
-      ctx.moveTo(bl * 0.64, -23 * sc); ctx.lineTo(bl * 0.64, 23 * sc);
-      ctx.moveTo(bl * 0.78, -23 * sc); ctx.lineTo(bl * 0.78, 23 * sc);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(224, 214, 192, 0.36)';
-      ctx.fillRect(bl * 0.67, -20 * sc, 8 * sc, 12 * sc);
-    }
-    ctx.restore();
-  } else if (enemy.profile.weaponType === 'moss_axe') {
-    ctx.save();
-    ctx.translate(j.weapon.x, j.weapon.y);
-    ctx.rotate(j.weapon.angle);
-    const bl = (enemy.bladeLen || 92) * sc;
-    ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#3f3022';
-    ctx.lineWidth = 6.6 * sc;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-24 * sc, 0); ctx.lineTo(bl * 0.88, 0); ctx.stroke();
-    ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#52625b';
-    ctx.strokeStyle = '#141a18';
-    ctx.lineWidth = 1.85;
-    ctx.beginPath();
-    ctx.moveTo(bl * 0.46, -7 * sc); ctx.lineTo(bl * 0.90, -28 * sc);
-    ctx.quadraticCurveTo(bl * 1.08, 0, bl * 0.88, 26 * sc);
-    ctx.lineTo(bl * 0.46, 8 * sc);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    if (!silhouetteOnly) {
-      ctx.fillStyle = 'rgba(72, 168, 98, 0.82)';
-      ctx.beginPath(); ctx.ellipse(bl * 0.60, -8 * sc, 11 * sc, 5 * sc, 0.3, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(208, 224, 214, 0.68)';
-      ctx.lineWidth = 1.9;
-      ctx.beginPath(); ctx.moveTo(bl * 0.90, -24 * sc); ctx.quadraticCurveTo(bl * 1.04, 0, bl * 0.88, 22 * sc); ctx.stroke();
-    }
-    ctx.restore();
-  } else if (enemy.profile.weaponType === 'vine_blade' || enemy.profile.weaponType === 'twin_vine_blades') {
-    const drawCrescentSickle = (px, py, ang, len, flipCurve) => {
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(ang);
-      ctx.strokeStyle = silhouetteOnly ? INK.CHAR : '#2a3d2d';
-      ctx.lineWidth = 3.8 * sc;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-12 * sc, 0); ctx.lineTo(6 * sc, 0); ctx.stroke();
-      ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#d0e4d8';
-      ctx.strokeStyle = '#14221a';
-      ctx.lineWidth = 1.45;
-      ctx.beginPath();
-      ctx.moveTo(5 * sc, -2.8 * sc * flipCurve);
-      ctx.quadraticCurveTo(len * 0.65, -18 * sc * flipCurve, len * 0.92, 6 * sc * flipCurve);
-      ctx.quadraticCurveTo(len * 0.56, -7 * sc * flipCurve, 5 * sc, 3.0 * sc * flipCurve);
-      ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      if (!silhouetteOnly) {
-        ctx.strokeStyle = 'rgba(76, 220, 138, 0.82)';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath(); ctx.moveTo(9 * sc, -3 * sc * flipCurve); ctx.quadraticCurveTo(len * 0.62, -14 * sc * flipCurve, len * 0.86, 4 * sc * flipCurve); ctx.stroke();
-      }
-      ctx.restore();
-    };
-    const bl = (enemy.bladeLen || 56) * sc;
-    drawCrescentSickle(j.weapon.x, j.weapon.y, j.weapon.angle, bl, 1);
-    if (enemy.profile.weaponType === 'twin_vine_blades' && j.handFar) {
-      drawCrescentSickle(j.handFar.x, j.handFar.y, j.weapon.angle + f * 2.25, bl * 0.86, -1);
-    }
-    if (mv && mv.id === 'vh_vine_whip' && moveProg >= 0.24 && moveProg <= 0.62 && !silhouetteOnly) {
-      const ext = Math.sin(((moveProg - 0.24) / 0.38) * Math.PI);
-      const whipLen = 175 * sc * ext;
-      const eA = typeof enemy.facing === 'number' ? enemy.facing : (f === 1 ? 0 : Math.PI);
-      const ex = j.weapon.x + Math.cos(eA) * whipLen;
-      const ey = j.weapon.y + Math.sin(eA) * whipLen * 0.78;
-      const mx = (j.weapon.x + ex) * 0.5 - Math.sin(eA) * 26 * sc * ext;
-      const my = (j.weapon.y + ey) * 0.5 + Math.cos(eA) * 18 * sc * ext;
-      ctx.save();
-      ctx.strokeStyle = '#38b868';
-      ctx.lineWidth = 3.8 * sc;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(j.weapon.x, j.weapon.y); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke();
-      ctx.strokeStyle = '#8ef8b2';
-      ctx.lineWidth = 1.4 * sc;
-      ctx.stroke();
-      ctx.restore();
-    }
-  } else if (enemy.profile.weaponType === 'twin_daggers') {
-    if (arch === 'chiwei' && !silhouetteOnly && !enemy.whistleDropped) {
-      ctx.save();
-      ctx.translate(j.pelvis.x - f * 9 * sc, j.pelvis.y + 2 * sc);
-      ctx.rotate(-f * 0.45);
-      ctx.fillStyle = '#6ca486';
-      ctx.strokeStyle = INK.CHAR;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.roundRect(-2.4 * sc, -1 * sc, 4.8 * sc, 13 * sc, 1.8); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#c83024';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(0, 12 * sc); ctx.lineTo(-f * 4 * sc, 19 * sc); ctx.stroke();
-      ctx.restore();
-    }
-    drawTwinDaggers(ctx, j, f, sc, { silhouetteOnly, unblockable: isUnblockNow, phase2: Boolean(enemy.phase2) });
-  } else if (enemy.profile.weaponType === 'stele_shield') {
-    drawSteleShieldWeapon(ctx, j.weapon, enemy, f, sc, { silhouetteOnly });
-  } else if (enemy.profile.weaponType === 'broken_sword') {
-    if (!enemy.swordPlanted) {
-      drawBrokenInkSword(ctx, j.weapon, enemy, f, sc, { silhouetteOnly, unblockable: isUnblockNow });
-    }
-  } else if (enemy.profile.weaponType === 'tower_shield') {
-    drawCurvedSaber(ctx, j.weapon, f, { bladeLen: enemy.bladeLen, hiltLen: enemy.hiltLen, silhouetteOnly });
-    drawIronTowerShield(ctx, j.handFar, enemy, f, sc, { silhouetteOnly });
-  } else if (enemy.profile.weaponType === 'bomb_satchel') {
-    drawBombSatchelWeapon(ctx, j, f, sc, { silhouetteOnly });
-  } else if (enemy.profile.weaponType === 'yantuo_bastion') {
-    drawMoDao(ctx, j.weapon, f, {
-      silhouetteOnly,
-      unblockable: isUnblockNow || enemy.phase2,
-      flaming: Boolean(enemy.phase2),
-      bladeLen: enemy.bladeLen,
-      hiltLen: enemy.hiltLen,
-    });
-    drawIronTowerShield(ctx, j.handFar, enemy, f, sc * 1.18, { silhouetteOnly });
-  } else {
-    drawMoDao(ctx, j.weapon, f, {
-      silhouetteOnly,
-      unblockable: isUnblockNow,
-      isPeiXiao: arch === 'general',
-      flaming: arch === 'general' && ((enemy.flameBladeTimer || 0) > 0 || enemy.phase2),
-      bladeLen: enemy.bladeLen,
-      hiltLen: enemy.hiltLen,
-    });
-  }
-  if (!silhouetteOnly && enemy.iaidoTraces && enemy.iaidoTraces.length > 0) {
-    ctx.save();
-    ctx.lineCap = 'round';
-    for (let ti = 0; ti < enemy.iaidoTraces.length; ti++) {
-      const tr = enemy.iaidoTraces[ti];
-      const a = clamp(tr.life / tr.maxLife, 0, 1);
-      ctx.strokeStyle = tr.fiery ? `rgba(224, 54, 28, ${(a * 0.72).toFixed(3)})` : `rgba(188, 42, 30, ${(a * 0.64).toFixed(3)})`;
-      ctx.lineWidth = 12 * a + 2;
-      ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
-      ctx.strokeStyle = `rgba(255, 242, 198, ${(a * 0.94).toFixed(3)})`;
-      ctx.lineWidth = 3.2 * a + 0.6;
-      ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // 10.4 沈孤鸿「听风横剑」见切架势视觉提示：横贯断剑的凛冽飞白寒芒与逆风十字星闪（零圆形！）
-  if (arch === 'shen' && mv && mv.isCounterStance && !silhouetteOnly && j.weapon) {
-    const tC = performance.now() * 0.012;
-    const pulse = 0.76 + 0.24 * Math.sin(tC * 2.2);
-    const gx = j.weapon.gripPos.x;
-    const gy = j.weapon.gripPos.y;
-    ctx.save();
-    ctx.translate(gx, gy);
-    ctx.rotate(j.weapon.angle);
-    // 剑脊飞白寒光刃脉
-    ctx.strokeStyle = `rgba(220, 250, 255, ${(0.88 * pulse).toFixed(3)})`;
-    ctx.lineWidth = 3.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-8 * sc, 0);
-    ctx.lineTo((enemy.phase2 ? 96 : 58) * sc, 0);
-    ctx.stroke();
-    // 剑柄十字见切寒星（直观警示：此时正面轻砍必被见切反斩！）
-    const sr = 18 * sc * pulse;
-    ctx.strokeStyle = isInkDomain ? '#c82b20' : '#d8f8ff';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(-sr, 0); ctx.lineTo(sr, 0);
-    ctx.moveTo(0, -sr * 0.85); ctx.lineTo(0, sr * 0.85);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 10.5 阿七磨刀微小金星
-  if (!silhouetteOnly && enemy.sharpenSparks.length > 0) {
-    ctx.save();
-    for (const sp of enemy.sharpenSparks) {
-      ctx.globalAlpha = clamp(sp.life / sp.maxLife, 0, 1);
-      ctx.fillStyle = '#fff0b8';
-      ctx.beginPath();
-      ctx.arc(sp.x, sp.y, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // 11. 近侧臂（沈孤鸿用宽袍大袖执剑！）
-  if (arch === 'shen') {
-    drawElderWideSleeveArm(ctx, j.shNear, j.elbowNear, j.handNear, f, sc, { isNear: true, isPhase2: Boolean(enemy.phase2), silhouetteOnly });
-  } else {
-    drawEnemyArm(ctx, j.shNear, j.elbowNear, j.handNear, f, sc, {
-      fillArm: silhouetteOnly ? INK.CHAR : (isCloth ? '#2e251d' : INK.DARK),
-      armorType, silhouetteOnly, arch, isNear: true,
-      phase2: Boolean(enemy.phase2), phase3: Boolean(enemy.phase3),
-    });
   }
 
   // 12. 冠帽与头巾
@@ -9889,6 +10045,8 @@ export function drawGeneralInk(ctx, bank, enemy, { showSkeleton = false, silhoue
       thickness: ar.thickness,
       alpha: a,
       accentColor: ar.accent,
+      wash: arch === 'shen' ? 'frost' : arch === 'liuqinglan' ? 'jade' :
+        arch === 'thunder_lord' ? 'violet' : null,
       heavy: ar.heavy,
       silhouetteOnly,
       seed: ar.seed,

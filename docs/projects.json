@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 72,
+  "catalogVersion": 73,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-26",
   "projects": [
     {
       "id": "galaxy",
@@ -1150,7 +1150,7 @@
         "icon": "✦",
         "category": "online",
         "description": "在赤砂与水墨交织的荒野里游历、探路和交锋，循着传闻与遗迹发现悬墨世界的故事。",
-        "note": "v1.4.1 · 序幕可点击开启声音，新增标题界面音乐和入关音效。重制六类地表脚步声，改善涉水、落地与疾冲的听感。",
+        "note": "v1.5.0 · 重制水墨人物立绘、头像、江湖 NPC 与八方向战斗贴图，新增兵器、剑气与建筑图集；优化地表植被、山石、悬崖、水面与昼夜天气光影，修复地图断层；统一 PC 与移动端战斗视野及动作时序。",
         "linkText": "↗ 进入赤沙悬墨",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/ink-lab",
         "palette": [
@@ -1168,7 +1168,7 @@
         ],
         "radius": 1.85
       },
-      "lastUpdated": "2026-12-20"
+      "lastUpdated": "2026-12-26"
     },
     {
       "id": "rc-park",

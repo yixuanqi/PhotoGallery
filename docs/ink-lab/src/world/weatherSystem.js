@@ -7,6 +7,7 @@
 // 4) 雷暴具备 1.8 秒地面静电预警环 -> 凌空水墨雷柱 -> 空间立体声落雷；
 // 5) 完整兼容 Style E「玄墨领域」（领域展开期间自动隐去彩色天气滤镜，守护黑白红终战视觉纯净度）。
 
+import { createSkyMotion, skyBrush, paintAir, inActionArea } from '../render/inkSky.js';
 import { clamp, lerp } from '../core/math.js';
 import { CLIFF_H, resolveBasinAtPoint } from '../terrain/continentSpec.js';
 
@@ -190,6 +191,8 @@ function getWeatherBloomStamp() {
 
 export function createWeatherSystem({ heightCache, campfires = [], props = [] }) {
   // 局部 Boss 天象控制器：取消全大陆自动天气演替，默认零开销晴朗；后期雨/雷主题 Boss 只需注册局部战区即可激活！
+  const motion = createSkyMotion();
+  const fighters = [];
   let currentId = 'clear';
   let targetId = 'clear';
   let transitionElapsed = 1;
@@ -274,10 +277,10 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
     const p = props[i];
     if (p && (p.type === 'brazier_stand' || p.type === 'stone_lantern' || p.type === 'tea_shed')) {
       fogLights.push({
-        x: p.x,
-        y: p.y,
+        x: p.x + (p.type === 'tea_shed' ? -50 : 0),
+        y: p.y - (p.type === 'brazier_stand' ? 35 : 49),
         z: p.terrainZ || 0,
-        r: p.type === 'tea_shed' ? 140 : (p.type === 'brazier_stand' ? 118 : 92),
+        r: p.type === 'tea_shed' ? 104 : (p.type === 'brazier_stand' ? 106 : 87),
       });
     }
   }
@@ -736,7 +739,13 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
         if (a < 0.02) continue;
         ctx.strokeStyle = `rgba(218, 232, 240, ${a.toFixed(3)})`;
         ctx.beginPath();
-        ctx.ellipse(rp.x, sy, rad, rad * 0.45, 0, 0, Math.PI * 2);
+        ctx.ellipse(rp.x, sy, rad, rad * .42, 0, .12, Math.PI * 1.74);
+        if (u < .33) {
+          ctx.moveTo(rp.x - 2, sy - 1);
+          ctx.lineTo(rp.x - 3, sy - 4 + u * 9);
+          ctx.moveTo(rp.x + 1, sy);
+          ctx.lineTo(rp.x + 4, sy - 5 + u * 10);
+        }
         ctx.stroke();
       }
     }
@@ -745,8 +754,9 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
     if (state.fogDensity > 0.08) {
       const fd = state.fogDensity;
       const cell = 640;
-      const driftX = time * state.windDirX * 22;
-      const driftY = time * state.windDirY * 14;
+      const wind = motion(time, state);
+      const driftX = wind.x * .62;
+      const driftY = wind.y * .64;
       const gx0 = Math.floor((viewRect.x1 - 240 - driftX) / cell);
       const gx1 = Math.floor((viewRect.x2 + 240 - driftX) / cell);
       const gy0 = Math.floor((viewRect.y1 - 200 - driftY) / cell);
@@ -767,9 +777,9 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
           const rx = 240 + hf * 180;
           const ry = 95 + hf * 75;
           if (!Number.isFinite(wx) || !Number.isFinite(sy) || rx < 10) continue;
-          const stamp = getWeatherFogStamp();
+          const stamp = skyBrush('mist') || getWeatherFogStamp();
           if (stamp) {
-            ctx.globalAlpha = 0.26 * fd * elevWeight;
+            ctx.globalAlpha = .37 * fd * elevWeight;
             ctx.drawImage(stamp, wx - rx, sy - ry, rx * 2, ry * 2);
           }
           drawn += 1;
@@ -863,6 +873,8 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
 
   /** 屏幕空间后处理：天象色温洗染、海拔感知山雾、暖灯雾晕、雨丝、风沙与飞雪、天空闪电 */
   function drawScreenWeatherOverlay(ctx, {
+    focus = 0,
+    enemies = [],
     hero,
     litCampfires = null,
     camX = 0,
@@ -875,7 +887,33 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
     renderMode = 'normal',
   }) {
     if (renderMode === 'ink_domain' || !Number.isFinite(viewW) || !Number.isFinite(viewH) || viewW < 16 || viewH < 16) return;
-    if (
+    const wind = motion(time, state);
+    const quiet = 1 - focus * .64;
+    const playerX = ((hero?.x ?? camX) - camX) * zoom + viewW * .5;
+    const playerY = ((hero?.y ?? camY) - (hero?.terrainZ || 0) * CLIFF_H - 34 - camY) * zoom + viewH * .5;
+    // Retain the silhouette and the telegraph of a ranged attacker off centre.
+    fighters.length = 0;
+    if (focus > .15) {
+      for (const e of enemies) {
+        if (!e || e.hiddenMigrated || e.animState === 'dead' || e.hp <= 0) continue;
+        if (e.alertState !== 'combat' && !e.combat?.activeMove) continue;
+        const x = (e.x - camX) * zoom + viewW * .5;
+        const y = (e.y - (e.terrainZ || 0) * CLIFF_H - 39 - camY) * zoom + viewH * .5;
+        if (x > -80 && x < viewW + 80 && y > -90 && y < viewH + 90) fighters.push(x, y);
+      }
+    }
+    const protectedArea = (x, y) => {
+      if (focus <= .15) return false;
+      if (inActionArea(x, y, viewW, viewH, playerX, playerY)) return true;
+      for (let i = 0; i < fighters.length; i += 2) {
+        if (Math.abs(x - fighters[i]) < 84 * zoom && Math.abs(y - fighters[i+1]) < 94 * zoom) return true;
+      }
+      return false;
+    };
+    paintAir(ctx, viewW, viewH, timeId, state, wind, focus);
+    const night = timeId === 'night';
+    const dusk = timeId === 'dusk';
+    if (!night && !dusk &&
       state.fogDensity <= 0.04
       && state.rainIntensity <= 0.04
       && state.stormIntensity <= 0.04
@@ -886,13 +924,13 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
 
     ctx.save();
 
-    // 1. 天象氛围轻度洗色（正交叠在时辰调色之前，绝不发灰脏乱）
+    // 1. 天象薄染随战斗收淡，灯火在时辰调色之后绘制。
     for (let i = 0; i < WEATHER_IDS.length; i++) {
       const id = WEATHER_IDS[i];
       const w = weights[id];
       const sp = WEATHER_SPECS[id];
       if (w > 0.03 && sp.tintRgb && sp.tintAlpha > 0) {
-        const a = sp.tintAlpha * w * (timeId === 'night' && id === 'fog' ? 0.55 : 1.0);
+        const a = sp.tintAlpha * w * quiet * .68 * (timeId === 'night' && id === 'fog' ? 0.55 : 1.0);
         ctx.fillStyle = `rgba(${sp.tintRgb}, ${a.toFixed(3)})`;
         ctx.fillRect(0, 0, viewW, viewH);
       }
@@ -902,8 +940,8 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
     if (state.fogDensity > 0.05 && hero) {
       const heroZ = Number.isFinite(hero.terrainZ) ? hero.terrainZ : 1.0;
       const valleyFactor = clamp(1.18 - heroZ * 0.42, 0.32, 1.0);
-      const topA = 0.08 * state.fogDensity * valleyFactor;
-      const botA = 0.26 * state.fogDensity * (0.55 + valleyFactor * 0.45);
+      const topA = .023 * quiet * state.fogDensity * valleyFactor;
+      const botA = .13 * quiet * state.fogDensity * (0.55 + valleyFactor * 0.45);
       const fg = ctx.createLinearGradient(0, 0, 0, viewH);
       fg.addColorStop(0, `rgba(218, 228, 232, ${topA.toFixed(3)})`);
       fg.addColorStop(0.55, `rgba(212, 224, 228, ${(topA * 1.4).toFixed(3)})`);
@@ -911,28 +949,45 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
       ctx.fillStyle = fg;
       ctx.fillRect(0, 0, viewW, viewH);
 
-      // 雾中灯火/营火暖金光晕（预烘软光晕贴图，零每帧渐变分配！）
-      const bloomStamp = getWeatherBloomStamp();
-      const drawBloom = (wx, wy, wz, rad) => {
-        if (!bloomStamp) return;
-        const sx = (wx - camX) * zoom + viewW * 0.5;
-        const sy = (wy - wz * CLIFF_H - camY) * zoom + viewH * 0.5;
+    }
+
+    // Localised lamplight follows projected world props even on clear nights.
+    const glow = (night ? .39 : dusk ? .15 : .015) + .16 * state.fogDensity;
+    if (glow > .04) {
+      const bloom = getWeatherBloomStamp();
+      const drawBloom = (wx, wy, wz, rad, fire, seed) => {
+        if (!bloom) return;
+        const sx = (wx - camX) * zoom + viewW * .5;
+        const sy = (wy - wz * CLIFF_H - camY) * zoom + viewH * .5;
         const r = rad * zoom;
-        if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(r) || r < 4) return;
-        if (sx < -r || sx > viewW + r || sy < -r || sy > viewH + r) return;
-        ctx.globalAlpha = 0.24 * state.fogDensity;
-        ctx.drawImage(bloomStamp, sx - r, sy - r, r * 2, r * 2);
+        if (!Number.isFinite(sx + sy + r) || r < 4 || sx < -r || sx > viewW + r || sy < -r || sy > viewH + r) return;
+        const flicker = .96 + .04 * Math.sin(wind.age * 6.5 + seed);
+        ctx.globalAlpha = glow * flicker * (protectedArea(sx,sy) ? .19 : 1 - focus * .55);
+        ctx.drawImage(bloom, sx - r, sy - r * .68, r * 2, r * 1.36);
+        ctx.drawImage(bloom, sx - r * .15, sy - r * .16, r * .30, r * .32);
+        if (!fire || focus > .2) return;
+        ctx.fillStyle = '#ffca6a';
+        ctx.globalAlpha = night ? .96 : .72;
+        ctx.beginPath();
+        for (let k = 0; k < 7; k++) {
+          const t = (wind.age * (.44 + k * .022) + k * .417) % 1;
+          const x = sx + (Math.sin(seed + k * 2 + t * 5) * (4 + t * 10) + state.windDirX * t * 30) * zoom;
+          const y = sy - t * zoom * (60 + k * 7);
+          const size = Math.sin(t * Math.PI) * 1.45 * zoom;
+          ctx.moveTo(x - size, y);
+          ctx.lineTo(x + size, y);
+          ctx.lineTo(x + size * state.windDirX, y - size * 3);
+        }
+        ctx.fill();
       };
-      for (let i = 0; i < campfires.length; i++) {
-        const c = campfires[i];
+      for (const c of campfires) {
         if (litCampfires && !litCampfires.has(c.id)) continue;
-        if (Math.abs(c.x - camX) > 1500 || Math.abs(c.y - camY) > 1100) continue;
-        drawBloom(c.x, c.y - 16, c.terrainZ || 0, 160);
+        if (Math.abs(c.x - camX) < 1500 && Math.abs(c.y - camY) < 1100)
+          drawBloom(c.x, c.y - 15, c.terrainZ || 0, 152, true, c.x);
       }
-      for (let i = 0; i < fogLights.length; i++) {
-        const fl = fogLights[i];
-        if (Math.abs(fl.x - camX) > 1400 || Math.abs(fl.y - camY) > 1000) continue;
-        drawBloom(fl.x, fl.y - 28, fl.z, fl.r);
+      for (const fl of fogLights) {
+        if (Math.abs(fl.x - camX) < 1400 && Math.abs(fl.y - camY) < 1000)
+          drawBloom(fl.x, fl.y, fl.z, fl.r * .82, false, fl.y);
       }
       ctx.globalAlpha = 1;
     }
@@ -943,47 +998,54 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
       const count = Math.round(MAX_RAIN_STREAKS * clamp(rInt * (0.75 + state.stormIntensity * 0.35), 0.15, 1));
       const slantX = state.windDirX * (14 + state.windSpeed * 12);
       const dropY = 34 + state.stormIntensity * 14;
-      const fallSpd = 680 + state.stormIntensity * 260;
-      const driftSpd = state.windDirX * (180 + state.windSpeed * 140);
+      const drift = wind.x * 6.65;
 
-      ctx.strokeStyle = timeId === 'night'
-        ? `rgba(186, 210, 232, ${(0.24 * rInt).toFixed(3)})`
-        : `rgba(222, 236, 244, ${(0.30 * rInt).toFixed(3)})`;
-      ctx.lineWidth = 1.05 + state.stormIntensity * 0.35;
-      ctx.beginPath();
-      for (let i = 0; i < count; i++) {
-        const px = ((i * 197.3 + time * driftSpd * (0.85 + (i % 4) * 0.1)) % (viewW + 160) + (viewW + 160)) % (viewW + 160) - 80;
-        const py = ((i * 113.7 + time * fallSpd * (0.82 + (i % 5) * 0.08)) % (viewH + 120)) - 60;
-        const scale = 0.72 + (i % 3) * 0.22;
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + slantX * scale, py + dropY * scale);
+      for (let layer = 0; layer < 2; layer++) {
+        ctx.globalAlpha = rInt * (layer ? .55 : .31) * (1 - focus * .32);
+        ctx.fillStyle = night ? '#c2e0ff' : '#effaff';
+        ctx.beginPath();
+        for (let i = layer; i < count; i += 2) {
+          const px = ((i * 197.3 + (i * i % 83) * 1.41 + drift * (.85 + (i % 5) * .1)) % (viewW + 160) + viewW + 160) % (viewW + 160) - 80;
+          const py = (i * 113.7 + (i * i % 59) + wind.fall * (.78 + (i % 7) * .07)) % (viewH + 120) - 60;
+          const scale = (layer ? .94 : .48) + (i % 3) * .14;
+          const x = px + slantX * scale, y = py + dropY * scale;
+          if (protectedArea(x, y)) continue;
+          const r = layer ? 1.12 : .69;
+          ctx.moveTo(px, py);
+          ctx.lineTo(x + r, y);
+          ctx.lineTo(x - r, y);
+        }
+        ctx.fill();
       }
-      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     // 4. 风沙漫卷（赤黄沙幕 + 劲风沙丝）
     if (state.sandIntensity > 0.06) {
       const sInt = state.sandIntensity;
       const count = Math.round(MAX_SAND_STREAKS * sInt);
-      const vx = state.windDirX * (420 + state.windSpeed * 160);
-      const vy = 42 + state.windDirY * 65;
+      const tx = wind.x * 11.8;
+      const ty = wind.age * 42 + wind.y * 1.75;
 
       // 底部滚滚低空沙雾
       const sg = ctx.createLinearGradient(0, viewH * 0.45, 0, viewH);
       sg.addColorStop(0, 'rgba(196, 148, 92, 0)');
-      sg.addColorStop(1, `rgba(186, 134, 78, ${(0.28 * sInt).toFixed(3)})`);
+      sg.addColorStop(1, `rgba(186, 134, 78, ${(0.18 * quiet * sInt).toFixed(3)})`);
       ctx.fillStyle = sg;
       ctx.fillRect(0, viewH * 0.45, viewW, viewH * 0.55);
 
-      ctx.strokeStyle = `rgba(232, 186, 126, ${(0.34 * sInt).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(232, 186, 126, ${(.52 * sInt * (1 - focus * .32)).toFixed(3)})`;
       ctx.lineWidth = 1.45;
       ctx.beginPath();
       for (let i = 0; i < count; i++) {
-        const px = ((i * 223.1 + time * vx * (0.78 + (i % 4) * 0.12)) % (viewW + 200) + (viewW + 200)) % (viewW + 200) - 100;
-        const py = ((i * 91.7 + time * vy + Math.sin(time * 2.2 + i) * 18) % (viewH + 80) + (viewH + 80)) % (viewH + 80) - 40;
-        const len = 46 + (i % 5) * 18;
+        const px = ((i * 223.1 + tx * (0.78 + (i % 4) * 0.12)) % (viewW + 200) + (viewW + 200)) % (viewW + 200) - 100;
+        const py = ((i * 91.7 + ty + Math.sin(wind.age * 2.2 + i) * 18) % (viewH + 80) + (viewH + 80)) % (viewH + 80) - 40;
+        const dx = state.windDirX * (33 + (i % 5) * 17);
+        if (protectedArea(px + dx * .5, py)) continue;
         ctx.moveTo(px, py);
-        ctx.lineTo(px + state.windDirX * len, py + 7 + state.windDirY * 10);
+        ctx.quadraticCurveTo(px + dx * .5, py + 8 * Math.sin(i + wind.age), px + dx, py + state.windDirY * 10);
+        ctx.moveTo(px - 4, py + 3);
+        ctx.lineTo(px - 6, py + 3);
       }
       ctx.stroke();
     }
@@ -992,8 +1054,8 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
     if (state.snowIntensity > 0.06) {
       const snInt = state.snowIntensity;
       const count = Math.round(MAX_SNOW_FLAKES * snInt);
-      const vx = state.windDirX * (135 + state.windSpeed * 125);
-      const vy = 88 + state.windSpeed * 32;
+      const tx = wind.x * 6.32;
+      const ty = wind.snow;
       const showStreaks = state.windSpeed > 1.35;
       const streakLen = 28 + state.windSpeed * 24;
       const spanW = viewW + 160;
@@ -1005,10 +1067,11 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
         ctx.beginPath();
         for (let i = 0; i < count; i += 3) {
           const layer = 0.7 + (i % 4) * 0.22;
-          const px = ((i * 181.3 + time * vx * layer) % spanW + spanW) % spanW - 80;
-          const py = ((i * 103.9 + time * vy * layer + Math.sin(time * 1.9 + i) * 14) % spanH + spanH) % spanH - 40;
+          const px = ((i * 181.3 + tx * layer) % spanW + spanW) % spanW - 80;
+          const py = ((i * 103.9 + ty * layer + Math.sin(wind.age * 1.9 + i) * 14) % spanH + spanH) % spanH - 40;
+          if (protectedArea(px, py)) continue;
           ctx.moveTo(px, py);
-          ctx.lineTo(px + state.windDirX * streakLen, py + 8);
+          ctx.quadraticCurveTo(px + state.windDirX * streakLen * .5, py + Math.sin(wind.age + i) * 7, px + state.windDirX * streakLen, py + 8);
         }
         ctx.stroke();
       }
@@ -1021,11 +1084,13 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
           if (showStreaks && i % 3 === 0) continue;
           if ((i & 1) !== tier) continue;
           const layer = 0.7 + (i % 4) * 0.22;
-          const px = ((i * 181.3 + time * vx * layer) % spanW + spanW) % spanW - 80;
-          const py = ((i * 103.9 + time * vy * layer + Math.sin(time * 1.9 + i) * 14) % spanH + spanH) % spanH - 40;
-          const r = (1.4 + (i % 3) * 0.8) * layer;
+          const px = ((i * 181.3 + tx * layer) % spanW + spanW) % spanW - 80;
+          const py = ((i * 103.9 + ty * layer + Math.sin(wind.age * 1.9 + i) * 14) % spanH + spanH) % spanH - 40;
+          if (protectedArea(px, py)) continue;
+          const r = (.95 + (i % 3) * .79) * layer;
+          const tilt = Math.sin(i + wind.age * 2) * .95;
           ctx.moveTo(px + r, py);
-          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.ellipse(px, py, r, r * (.44 + .42 * Math.abs(tilt)), tilt, 0, Math.PI * 2);
         }
         ctx.fill();
       }
@@ -1033,7 +1098,7 @@ export function createWeatherSystem({ heightCache, campfires = [], props = [] })
 
     // 6. 雷暴天空瞬间闪电泛白（柔和克制，不刺眼）
     if (state.lightningFlash > 0.01) {
-      ctx.fillStyle = `rgba(224, 238, 255, ${(state.lightningFlash * 0.28).toFixed(3)})`;
+      ctx.fillStyle = `rgba(224, 238, 255, ${(state.lightningFlash * .18 * quiet).toFixed(3)})`;
       ctx.fillRect(0, 0, viewW, viewH);
     }
 

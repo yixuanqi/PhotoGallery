@@ -51,9 +51,21 @@ export function installHudAndModals(app) {
 
   function renderMemoryModal() {
     if (!modalEl || !app.modalState) return;
-    if (modalTitleEl) modalTitleEl.textContent = app.modalState.title;
+    if (modalTitleEl) {
+      const { title, portrait } = app.modalState;
+      const sep = portrait ? title.indexOf(' · ') : -1;
+      if (sep > 0) {
+        const place = document.createElement('span');
+        place.className = 'memory-kicker';
+        place.textContent = title.slice(0, sep);
+        modalTitleEl.replaceChildren(place, title.slice(sep + 3));
+      } else {
+        modalTitleEl.textContent = title;
+      }
+    }
     if (modalDescEl) modalDescEl.textContent = app.modalState.desc || '';
-    if (modalPortraitEl) {
+    if (modalPortraitEl && modalPortraitEl.dataset.portrait !== (app.modalState.portrait || '')) {
+      modalPortraitEl.dataset.portrait = app.modalState.portrait || '';
       const svg = getInkPortraitSvg(app.modalState.portrait);
       modalPortraitEl.innerHTML = svg;
       modalPortraitEl.classList.toggle('has-portrait', Boolean(svg));
@@ -97,6 +109,9 @@ export function installHudAndModals(app) {
         modalOptsEl.appendChild(btn);
       });
     }
+    if (modalEl.classList.contains('visible')) {
+      modalOptsEl?.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
+    }
     modalEl.classList.add('visible');
   }
 
@@ -138,6 +153,8 @@ export function installHudAndModals(app) {
       onCancel: cfg.onCancel || null,
     };
     renderMemoryModal();
+    if (modalEl) modalEl.querySelector('.memory-card').scrollTop = 0;
+    if (modalDescEl) modalDescEl.scrollTop = 0;
   }
 
   function closeMemoryModal() {

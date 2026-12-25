@@ -4,6 +4,7 @@
 // - 浏览器端刷入 Canvas 后立刻丢弃冗余 rgba 数组（每块省 278 KB 堆内存），仅保留轻量 srcY 供崖后遮罩使用；
 // - 保留无头 Node 环境下 entry.rgba 输出，100% 兼容 tools/test_terrain_physics.mjs。
 
+import { forgetTerrainWash, paintTerrainPreview } from '../render/terrainInk.js';
 import { clamp } from '../core/math.js';
 import {
   BAKE_SCALE,
@@ -17,6 +18,7 @@ import {
   WORLD_W,
 } from './continentSpec.js';
 import {
+  TERRAIN_STYLES,
   advanceVisualChunkBake,
   bakeVisualChunkData,
   createVisualChunkBakeState,
@@ -28,6 +30,27 @@ const MAX_CX = Math.ceil(WORLD_W / CHUNK_PX);
 const MAX_CY = Math.ceil(WORLD_H / CHUNK_PX);
 const HARD_MAX_CAPACITY = 96; // 96 × (528×528×4) ≈ 106 MB 显存硬顶，彻底杜绝长时间跑图 OOM 闪退
 const MAX_POOL_SIZE = 10;
+const BLEED = CHUNK_PAD - 2;
+
+// Tiles draw from west to east, then north to south. Fade only the incoming
+// edges across the projected overlap. The previous tile stays opaque below it.
+function featherIncomingEdges(canvas, cx, cy) {
+  const ctx = canvas.getContext('2d');
+  const s = canvas.width / (CHUNK_PX + 2 * CHUNK_PAD);
+  const start = (CHUNK_PAD - BLEED + 1) * s;
+  const end = (CHUNK_PAD + BLEED - 1) * s;
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  for (let axis = 0; axis < 2; axis++) {
+    if (axis === 0 ? cx <= 0 : cy <= -1) continue;
+    const fade = axis ? ctx.createLinearGradient(0, start, 0, end) : ctx.createLinearGradient(start, 0, end, 0);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, axis ? canvas.width : Math.ceil(end), axis ? Math.ceil(end) : canvas.height);
+  }
+  ctx.restore();
+}
 
 /** 显式归零 Canvas 尺寸，强制通知浏览器 Skia/GPU 进程立即回收离屏纹理表面 */
 function releaseCanvasSurface(canvas) {
@@ -128,6 +151,7 @@ export function createVisualChunkCache({
   function recycleOrReleaseEntry(entry, forceRelease = false) {
     if (!entry) return;
     if (entry.canvas) {
+      forgetTerrainWash(entry.canvas);
       if (entry.isCoarse) {
         if (!forceRelease && coarseCanvasPool.length < MAX_POOL_SIZE) {
           coarseCanvasPool.push(entry.canvas);
@@ -180,6 +204,7 @@ export function createVisualChunkCache({
         const cCtx = canvas.getContext('2d');
         const img = new ImageData(baked.rgba, baked.bw, baked.bh);
         cCtx.putImageData(img, 0, 0);
+        if (!TERRAIN_STYLES[activeStyleId]?.domain) paintTerrainPreview(cCtx, baked);
       } else {
         if (!rasterScratch || rasterScratch.width !== baked.bw || rasterScratch.height !== baked.bh) {
           rasterScratch = document.createElement('canvas');
@@ -204,6 +229,7 @@ export function createVisualChunkCache({
         });
       }
     }
+    if (canvas) featherIncomingEdges(canvas, baked.cx, baked.cy);
     const seamlessSwap = immediate || isCoarse || wasCoarse;
     const entry = {
       cx: baked.cx,
@@ -349,9 +375,9 @@ export function createVisualChunkCache({
   /** 启动/传送/出洞全视口同步预热：按真实分辨率与缩放一次烘齐整屏所有分块，彻底消除开屏与传送时的方块加载过程！ */
   function warmUpViewport(camX, camY, viewW = 1920, viewH = 1080, zoom = 0.95, extraRing = 0) {
     const tWarm0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    const effZoom = Math.max(0.55, Number.isFinite(zoom) ? zoom : 0.95);
-    const halfW = (Math.max(640, viewW) * 0.5) / effZoom + 96;
-    const halfH = (Math.max(400, viewH) * 0.5) / effZoom + 96;
+    const effZoom = Math.max(0.30, Number.isFinite(zoom) ? zoom : 0.95);
+    const halfW = (Math.max(1, viewW) * 0.5) / effZoom + 96;
+    const halfH = (Math.max(1, viewH) * 0.5) / effZoom + 96;
     const cx0 = Math.max(0, Math.floor((camX - halfW) / CHUNK_PX) - extraRing);
     const cx1 = Math.min(MAX_CX, Math.floor((camX + halfW) / CHUNK_PX) + extraRing);
     const cy0 = Math.max(-1, Math.floor((camY - halfH) / CHUNK_PX) - extraRing);
@@ -510,9 +536,9 @@ export function createVisualChunkCache({
       const s = cw / fullSize;
       ctx.drawImage(
         entry.canvas,
-        (padPx - 2) * s, (padPx - 2) * s, (drawW + 4) * s, (drawW + 4) * s,
-        entry.cx * CHUNK_PX - 2, entry.cy * CHUNK_PX - 2,
-        CHUNK_PX + 4, CHUNK_PX + 4,
+        (padPx - BLEED) * s, (padPx - BLEED) * s, (drawW + BLEED * 2) * s, (drawW + BLEED * 2) * s,
+        entry.cx * CHUNK_PX - BLEED, entry.cy * CHUNK_PX - BLEED,
+        CHUNK_PX + BLEED * 2, CHUNK_PX + BLEED * 2,
       );
     };
 

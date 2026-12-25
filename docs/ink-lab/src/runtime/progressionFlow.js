@@ -32,7 +32,7 @@ export function installProgressionFlow(app) {
 
   /** 校验并选取严格离屏且真实可站的入画起点（两端均校验，不满足则原位步行，绝不同屏瞬移） */
   function computeVerifiedOffscreenEntry(chosen) {
-    const halfView = (app.viewW * 0.5) / app.ui.zoom;
+    const halfView = (app.viewW * 0.5) / (app._lastEffZoom || app.ui.zoom * (app.viewScale || 1));
     const targetCamX = clamp(
       app.hero.x + app.hero.faceSign * 75,
       WORLD_BOUNDS.x1 + halfView * 0.58,

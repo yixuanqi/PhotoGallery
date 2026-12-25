@@ -684,7 +684,7 @@ export function installStoryDirector(app) {
         }
         if (npc.murmur && npc.murmur.life <= 0) npc.murmur = null;
       }
-      const halfView = (app.viewW * 0.5) / app.ui.zoom;
+      const halfView = (app.viewW * 0.5) / (app._lastEffZoom || app.ui.zoom * (app.viewScale || 1));
       const teaInView = (npc.x + 76 <= app.camX + halfView) && (npc.x - 86 >= app.camX - halfView);
       const canCue = !npc.greetedOnce
         && !inCombat

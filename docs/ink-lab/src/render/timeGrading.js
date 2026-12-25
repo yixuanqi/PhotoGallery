@@ -5,8 +5,8 @@ export const TIME_GRADING_PRESETS = Object.freeze({
   dusk: Object.freeze({
     id: 'dusk',
     label: '暮沙残阳',
-    topWash: 'rgba(198, 120, 62, 0.14)',
-    botWash: 'rgba(62, 34, 22, 0.08)',
+    topWash: 'rgba(225, 123, 47, 0.19)',
+    botWash: 'rgba(70, 27, 35, 0.15)',
     multiplyTint: null,
     vignetteAlpha: 0.24,
     lanternGlowBoost: 1.0,
@@ -14,8 +14,8 @@ export const TIME_GRADING_PRESETS = Object.freeze({
   wind: Object.freeze({
     id: 'wind',
     label: '苍昼朔风',
-    topWash: 'rgba(220, 232, 242, 0.16)',
-    botWash: 'rgba(186, 198, 206, 0.08)',
+    topWash: 'rgba(220, 239, 244, 0.13)',
+    botWash: 'rgba(48, 85, 104, 0.08)',
     multiplyTint: 'rgba(232, 240, 246, 0.12)',
     vignetteAlpha: 0.16,
     lanternGlowBoost: 0.65,
@@ -23,48 +23,95 @@ export const TIME_GRADING_PRESETS = Object.freeze({
   night: Object.freeze({
     id: 'night',
     label: '血月孤夜',
-    topWash: 'rgba(18, 24, 42, 0.48)',
-    botWash: 'rgba(32, 16, 22, 0.42)',
-    multiplyTint: 'rgba(36, 46, 74, 0.44)',
-    vignetteAlpha: 0.46,
+    topWash: 'rgba(20, 48, 81, 0.51)',
+    botWash: 'rgba(8, 23, 50, 0.62)',
+    multiplyTint: 'rgba(24, 82, 157, 0.52)',
+    vignetteAlpha: 0.38,
     lanternGlowBoost: 1.75,
   }),
   dawn: Object.freeze({
     id: 'dawn',
     label: '破晓天光',
-    topWash: 'rgba(248, 206, 146, 0.22)',
-    botWash: 'rgba(164, 188, 212, 0.12)',
+    topWash: 'rgba(255, 211, 144, 0.22)',
+    botWash: 'rgba(48, 117, 138, 0.18)',
     multiplyTint: 'rgba(255, 236, 204, 0.10)',
     vignetteAlpha: 0.14,
     lanternGlowBoost: 0.55,
   }),
 });
 
-export function drawTimeGradingOverlay(ctx, viewW, viewH, timeId = 'dusk') {
-  const preset = TIME_GRADING_PRESETS[timeId] || TIME_GRADING_PRESETS.dusk;
-  if (!Number.isFinite(viewW) || !Number.isFinite(viewH) || viewW <= 2 || viewH <= 2) return;
-  ctx.save();
+// Four small fixed canvases, independent of display resolution. Light and
+// vignetting are composited once per time of day, never once per actor.
+const washes = new Map();
+function bakeLight(preset) {
+  if (washes.has(preset.id)) return washes.get(preset.id);
+  if (typeof document === 'undefined') return null;
+  const sheet = document.createElement('canvas');
+  sheet.width = 640;
+  sheet.height = 360;
+  const c = sheet.getContext('2d');
+  const night = preset.id === 'night';
+  const dusk = preset.id === 'dusk';
+  const noon = preset.id === 'wind';
+  const right = night || preset.id === 'dawn';
+  const wash = c.createLinearGradient(0, 0, 0, 360);
+  wash.addColorStop(0, preset.topWash);
+  wash.addColorStop(1, preset.botWash);
+  c.fillStyle = wash;
+  c.fillRect(0, 0, 640, 360);
+  if (right) {
+    c.translate(640, 0);
+    c.scale(-1, 1);
+  }
+  const pool = c.createRadialGradient(76, -25, 0, 90, 0, 440);
+  pool.addColorStop(0, night ? 'rgba(160,216,246,.33)' : dusk ? 'rgba(255,197,94,.32)' : 'rgba(255,247,209,.36)');
+  pool.addColorStop(1, night ? 'rgba(94,152,195,0)' : 'rgba(255,226,175,0)');
+  c.fillStyle = pool;
+  c.globalAlpha = noon ? .52 : 1;
+  c.fillRect(0, 0, 640, 360);
+  // Bands of light extend from the same side as the existing cast shadows.
+  c.globalAlpha *= night ? .43 : .65;
+  const rays = c.createLinearGradient(0, 0, 300, noon ? -300 : -222);
+  const rgb = night ? '161,213,245' : noon ? '245,254,255' : '255,231,157';
+  for (const [t, a] of [[0,0],[.035,.08],[.10,.01],[.13,.13],[.153,.04],[.24,.16],[.30,0],[.49,0],[.53,.07],[.55,0],[1,0]]) {
+    rays.addColorStop(t, 'rgba(' + rgb + ',' + a + ')');
+  }
+  c.fillStyle = rays;
+  c.fillRect(0, 0, 640, 360);
+  c.globalAlpha = 1;
+  const vignette = c.createRadialGradient(319, 172, 117, 308, 146, 398);
+  vignette.addColorStop(0, 'rgba(14,17,24,0)');
+  vignette.addColorStop(1, 'rgba(' + (night ? '4,9,24' : '36,19,21') + ',' + preset.vignetteAlpha + ')');
+  c.fillStyle = vignette;
+  c.fillRect(0, 0, 640, 360);
+  if (night) {
+    const moon = c.createRadialGradient(323, 173, 50, 323, 173, 256);
+    moon.addColorStop(0, 'rgba(0,0,0,.38)');
+    moon.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = moon;
+    c.fillRect(0, 0, 640, 360);
+  }
+  washes.set(preset.id, sheet);
+  return sheet;
+}
 
+export function drawTimeGradingOverlay(ctx, viewW, viewH, timeId = 'dusk', focus = 0) {
+  if (!Number.isFinite(viewW) || !Number.isFinite(viewH) || viewW <= 2 || viewH <= 2) return;
+  const preset = TIME_GRADING_PRESETS[timeId] || TIME_GRADING_PRESETS.dusk;
+  const light = bakeLight(preset);
+  ctx.save();
+  ctx.globalAlpha *= 1 - focus * (timeId === 'night' ? .31 : .29);
   if (preset.multiplyTint) {
     ctx.globalCompositeOperation = 'multiply';
     ctx.fillStyle = preset.multiplyTint;
     ctx.fillRect(0, 0, viewW, viewH);
     ctx.globalCompositeOperation = 'source-over';
   }
-
-  const g = ctx.createLinearGradient(0, 0, 0, viewH);
-  g.addColorStop(0, preset.topWash);
-  g.addColorStop(1, preset.botWash);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, viewW, viewH);
-
-  // 柔和宣纸暗角
-  const rad = Math.max(viewW, viewH) * 0.72;
-  const vg = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, rad * 0.45, viewW * 0.5, viewH * 0.5, rad);
-  vg.addColorStop(0, 'rgba(18, 14, 11, 0)');
-  vg.addColorStop(1, `rgba(18, 14, 11, ${preset.vignetteAlpha})`);
-  ctx.fillStyle = vg;
-  ctx.fillRect(0, 0, viewW, viewH);
-
+  if (light) ctx.drawImage(light, 0, 0, viewW, viewH);
+  else {
+    ctx.fillStyle = preset.topWash;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
   ctx.restore();
 }

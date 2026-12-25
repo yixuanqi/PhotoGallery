@@ -532,15 +532,18 @@ export const INDOOR_PORTAL_SPECS = Object.freeze([
   { id: 'portal_dry_well_east', caveId: 'cave_dry_well_crypt', x: 17600, y: 10850, label: '东关枯井暗道出口', requiresFact: 'cave_wall_well_east_broken' },
 ]);
 
-/** 极远地标天际线剪影定义（供孤台崖边俯瞰视差层） */
+/** 极远地标天际线剪影定义（供孤台崖边俯瞰视差层 + 常驻水墨远山方位罗盘） */
 export const SKYLINE_LANDMARKS = Object.freeze([
-  { id: 'sky_citadel', label: '凉州黑墨城阙', x: 28400, y: 9600, kind: 'citadel_silhouette' },
-  { id: 'sky_burnt_smoke', label: '焚粮荒营黑烟', x: 20200, y: 9500, kind: 'soot_plume' },
-  { id: 'sky_north_peaks', label: '霜骨雪峰', x: 15800, y: 2100, kind: 'snow_peaks' },
-  { id: 'sky_sword_tomb', label: '绝壁断剑碑', x: 24200, y: 5600, kind: 'sword_peak' },
-  { id: 'sky_west_mesas', label: '西风丹霞岩柱', x: 4600, y: 9600, kind: 'danxia_pillars' },
-  { id: 'sky_river_smoke', label: '古河床流民炊烟', x: 11400, y: 13600, kind: 'white_smoke' },
-  { id: 'sky_mother_tree', label: '擎天建木 · 盘根母榕', x: 40150, y: 23375, kind: 'mother_tree_skyline' },
+  { id: 'sky_citadel', label: '凉州黑墨城阙', shortLabel: '凉州城阙', x: 28400, y: 9600, kind: 'citadel_silhouette' },
+  { id: 'sky_burnt_smoke', label: '焚粮荒营黑烟', shortLabel: '焚粮黑烟', x: 20200, y: 9500, kind: 'soot_plume' },
+  { id: 'sky_north_peaks', label: '霜骨雪峰', shortLabel: '霜骨雪峰', x: 15800, y: 2100, kind: 'snow_peaks' },
+  { id: 'sky_sword_tomb', label: '绝壁断剑碑', shortLabel: '断剑碑', x: 24200, y: 5600, kind: 'sword_peak' },
+  { id: 'sky_west_mesas', label: '西风丹霞岩柱', shortLabel: '西风岩柱', x: 4600, y: 9600, kind: 'danxia_pillars' },
+  { id: 'sky_river_smoke', label: '古河床流民炊烟', shortLabel: '古河炊烟', x: 11400, y: 13600, kind: 'white_smoke' },
+  { id: 'sky_mother_tree', label: '擎天建木 · 盘根母榕', shortLabel: '擎天母榕', x: 40150, y: 23375, kind: 'mother_tree_skyline' },
+  { id: 'sky_steppe_beacon', label: '牧野望风烽', shortLabel: '牧野望烽', x: 15800, y: 24600, kind: 'steppe_beacon' },
+  { id: 'sky_thunder_altar', label: '天雷玄坛', shortLabel: '天雷玄坛', x: 47600, y: 8200, kind: 'thunder_altar' },
+  { id: 'sky_sunset_waterfall', label: '百丈落日巨瀑', shortLabel: '落日巨瀑', x: 33600, y: 18440, kind: 'waterfall_plume' },
 ]);
 
 

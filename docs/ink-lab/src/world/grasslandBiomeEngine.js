@@ -3,6 +3,7 @@
 // - 全量地物经 PlacementSolver 校验（Gate E3-d 零违规）；
 // - 弯河水体 100% 同源读取 surfaceTruth.js evalReedBendWaterSD，含 2.5D 旧木桩栈桥、4 石沙洲绕翼渡口、5 尾游鱼、4 只惊群草原黄羊与干燥枯草捆顺西风火道！
 
+import { paintWetStone } from '../render/wildInk.js';
 import { clamp } from '../core/math.js';
 import { CLIFF_H, resolveBasinAtPoint } from '../terrain/continentSpec.js';
 import { createPlacementSolver } from '../terrain/placementSolver.js';
@@ -506,6 +507,10 @@ export function createGrasslandBiomeEngine({ heightCache, spriteBank = null }) {
               ctx.beginPath(); ctx.ellipse(0, 2, rx + 5, ry + 3, 0, 0, Math.PI * 2); ctx.stroke();
               ctx.fillStyle = 'rgba(14, 38, 38, 0.36)';
               ctx.beginPath(); ctx.ellipse(2, 4, rx * 1.02, ry * 0.96, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            if (!isDomain && paintWetStone(ctx, 0, 0, rx, ry, si % 2)) {
+              ctx.restore();
+              continue;
             }
             ctx.fillStyle = isDomain ? '#dad4c6' : (si % 2 === 0 ? '#8c8a74' : '#7f836f');
             ctx.beginPath();

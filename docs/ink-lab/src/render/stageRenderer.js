@@ -1,5 +1,6 @@
 // 3/4 俯视角荒野场景渲染管线（从 worldStage.js 拆分）
 import {
+  brushWave,
   drawCalligraphicRibbon,
   drawCastInkShadow,
   drawDelayedHazardStrike,
@@ -4785,18 +4786,17 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
       ctx.fillStyle = silhouetteOnly
         ? INK.CHAR
         : isXieCrimson ? '#2d0c16' : isXieGold ? '#1c1624' : isChileGold ? '#231b12' : isLqlJade ? '#132a22' : isThunderViolet ? '#1e1630' : '#18222a';
-      ctx.beginPath();
-      ctx.moveTo(r * 0.56, 0);
-      ctx.quadraticCurveTo(r * 0.22, -r * 0.92, -r * 0.34, -r * 1.04);
-      ctx.quadraticCurveTo(r * 0.10, -r * 0.34, r * 0.22, 0);
-      ctx.quadraticCurveTo(r * 0.10, r * 0.34, -r * 0.34, r * 1.04);
-      ctx.quadraticCurveTo(r * 0.22, r * 0.92, r * 0.56, 0);
-      ctx.closePath();
-      ctx.fill();
-
-      if (!silhouetteOnly) {
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = isXieCrimson
+      if (silhouetteOnly) {
+        ctx.beginPath();
+        ctx.moveTo(r * 0.56, 0);
+        ctx.quadraticCurveTo(r * 0.22, -r * 0.92, -r * 0.34, -r * 1.04);
+        ctx.quadraticCurveTo(r * 0.10, -r * 0.34, r * 0.22, 0);
+        ctx.quadraticCurveTo(r * 0.10, r * 0.34, -r * 0.34, r * 1.04);
+        ctx.quadraticCurveTo(r * 0.22, r * 0.92, r * 0.56, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        const edge = isXieCrimson
           ? (sw.reflected ? '#ffe8a8' : '#ff5860')
           : isXieGold
             ? (sw.reflected ? '#fff5c8' : '#ebc26c')
@@ -4807,29 +4807,7 @@ export function drawStageProjectiles(ctx, stage, silhouetteOnly, sampleElevPx = 
                 : isThunderViolet
                   ? (sw.reflected ? '#f4ecff' : '#c6a4ff')
                   : isFrost ? '#d8f8ff' : (sw.heavy ? '#ffb68a' : '#eef6fc');
-        ctx.lineWidth = (sw.heavy || sw.reflected) ? 3.4 : 2.5;
-        ctx.beginPath(); ctx.arc(-r * 0.08, 0, r * 0.72, -0.96, 0.96); ctx.stroke();
-
-        ctx.strokeStyle = isXieCrimson
-          ? 'rgba(238, 72, 78, 0.70)'
-          : isXieGold
-            ? 'rgba(226, 184, 92, 0.66)'
-            : isChileGold
-              ? 'rgba(218, 162, 74, 0.62)'
-              : isLqlJade
-                ? 'rgba(84, 212, 156, 0.62)'
-                : isThunderViolet
-                  ? 'rgba(164, 128, 250, 0.68)'
-                  : isFrost ? 'rgba(128, 212, 238, 0.58)' : 'rgba(196, 178, 156, 0.48)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.arc(-r * 0.30, 0, r * 0.82, -0.82, 0.82); ctx.stroke();
-
-        ctx.fillStyle = isChileGold ? '#f6d88e' : isLqlJade ? '#9effd4' : isThunderViolet ? '#e4d4ff' : (isFrost ? '#e4fbff' : '#f2dfc2');
-        ctx.beginPath();
-        ctx.arc(-r * 0.24, -r * 0.62, 2.2, 0, Math.PI * 2);
-        ctx.arc(-r * 0.40, r * 0.48, 1.9, 0, Math.PI * 2);
-        ctx.arc(-r * 0.36, -r * 0.14, 1.6, 0, Math.PI * 2);
-        ctx.fill();
+        brushWave(ctx, r, a, ctx.fillStyle, edge, sw.reflected, sw.heavy);
       }
       ctx.restore();
     }

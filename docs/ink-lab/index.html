@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="game-version" content="1.4.1" />
+  <meta name="game-version" content="1.5.0" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
   <title>赤沙悬墨 · 孤刀入关</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%239c241a'/%3E%3Crect x='5' y='5' width='54' height='54' rx='6' fill='none' stroke='%23f4d8a8' stroke-width='2.5'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fdf0d5' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
@@ -95,6 +95,10 @@
       color: #f4e4c4; pointer-events: none;
       opacity: 0; transition: opacity 0.35s, transform 0.35s;
     }
+    /* Keep the two health panels separate on small desktop windows. */
+    @media (min-width: 961px) and (min-height: 541px) and (max-width: 1319px) {
+      #boss-hud { left: max(50%, 47vw + 65px); width: min(460px, calc(94vw - 728px)); }
+    }
     #boss-hud.visible { opacity: 1; transform: translate(-50%, 0); }
 
     #duel-banner {
@@ -125,6 +129,8 @@
     #lore-scroll.visible { opacity: 1; transform: translate(-50%, 0) scaleX(1); }
     #lore-portrait { flex: 0 0 auto; display: none; padding-top: 2px; }
     #lore-portrait.has-portrait { display: block; }
+    #lore-portrait svg, #memory-portrait svg { display: block; width: 100%; height: auto; }
+    #lore-portrait { width: clamp(64px, 12vw, 108px); }
     .lore-text-wrap { flex: 1 1 auto; min-width: 0; }
     .lore-title { font-size: 13.5px; font-weight: 700; letter-spacing: 0.18em; color: #f2cc7c; margin-bottom: 8px; }
     .lore-body { font-size: 13px; line-height: 1.82; color: #ebd9b6; letter-spacing: 0.05em; display: flex; flex-direction: column; gap: 6px; }
@@ -173,6 +179,8 @@
     #memory-modal.visible { display: flex; }
     .memory-card {
       position: relative;
+      max-height: calc(100dvh - 24px); overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: #89663b transparent;
       width: min(510px, calc(100vw - 40px));
       padding: 22px 26px 18px; border-radius: 5px;
       background: linear-gradient(180deg, rgba(28, 21, 15, 0.96), rgba(18, 13, 10, 0.95));
@@ -206,6 +214,35 @@
       white-space: pre-line;
     }
     .memory-header.with-portrait + .memory-desc { text-align: left; }
+    .memory-card:has(.with-portrait) {
+      width: min(606px, calc(100vw - 32px));
+      background: radial-gradient(ellipse at 13% 0, #473120, transparent 52%), linear-gradient(120deg,#251b13fa,#17120efa);
+    }
+    .memory-header.with-portrait {
+      gap: clamp(14px,2.1vw,26px); margin-bottom: 16px; padding-bottom: 16px;
+      border-bottom: 1px solid #d5ae694d;
+    }
+    .with-portrait #memory-portrait {
+      width: clamp(108px,16vh,156px); box-shadow: 0 4px 15px #08040166;
+    }
+    .with-portrait .memory-title {
+      margin: 0; color: #ffedc6; font-size: clamp(21px,2.4vw,28px);
+      line-height: 1.45; letter-spacing: 0.12em; text-wrap: balance;
+    }
+    .memory-kicker {
+      display: block; font-size: 14px; font-weight: 400; color: #ddb578;
+      margin-bottom: 7px; letter-spacing: .22em;
+    }
+    .memory-header.with-portrait + .memory-desc {
+      font-size: 16px; line-height: 1.65; color: #f3e5cd; margin-bottom: 18px;
+    }
+    @media (max-width: 660px), (max-height: 680px) {
+      .with-portrait #memory-portrait { width: clamp(62px,min(20vw,18vh),94px); }
+      .memory-header.with-portrait { padding-bottom: 9px; margin-bottom: 9px; }
+      .with-portrait .memory-title { font-size: 18px; }
+      .memory-kicker { font-size: 12px; margin-bottom: 3px; }
+      .memory-header.with-portrait + .memory-desc { font-size: 14px; line-height: 1.55; margin-bottom: 10px; }
+    }
     .memory-options {
       display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;
     }
@@ -220,6 +257,26 @@
       background: #9c2b22; border-color: #f2cc7c; color: #fff6da; font-weight: 700;
     }
     .memory-hint { font-size: 11px; color: #b89f78; letter-spacing: 0.06em; }
+
+    /* Keep the choices beside the conversation on a short landscape screen. */
+    @media (min-width: 680px) and (max-height: 540px) {
+      #memory-modal .memory-card:has(.with-portrait) {
+        width: min(900px, calc(100vw - 32px)); padding: 12px 18px;
+        display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(220px, 1fr);
+        grid-template-rows: auto 1fr; column-gap: 22px;
+      }
+      .memory-header.with-portrait { grid-area: 1 / 1; }
+      .memory-header.with-portrait + .memory-desc {
+        grid-area: 2 / 1; white-space: pre-line; line-height: 1.5; margin: 0;
+        max-height: calc(100dvh - 160px); overflow-y: auto; scrollbar-width: thin;
+      }
+      .memory-card:has(.with-portrait) .memory-options {
+        grid-area: 1 / 2 / span 2; align-self: center; margin-bottom: 32px;
+      }
+      .memory-card:has(.with-portrait) .memory-hint {
+        grid-area: 2 / 2; align-self: end; font-size: 12px;
+      }
+    }
 
     /* 10s 宋元水墨开篇过场动画覆层 */
     #startup-intro-overlay {
@@ -290,20 +347,17 @@
     }
     #title-overlay {
       position: fixed; inset: 0; z-index: 22;
-      display: none; align-items: center; justify-content: flex-start;
+      display: none; align-items: center; justify-content: flex-end;
       padding: 0 min(8vw, 96px);
-      background: linear-gradient(
-        90deg,
-        rgba(14, 10, 8, 0.88) 0%,
-        rgba(18, 13, 10, 0.68) 42%,
-        rgba(18, 13, 10, 0.14) 74%,
-        rgba(14, 10, 8, 0.36) 100%
-      );
+      background: linear-gradient(90deg,transparent 40%,#23110818 65%,#29150950),
+                  url('./src/render/art/duelist.webp') 38% 24% / cover no-repeat, #c69868;
       color: #f4e4c4;
     }
     #title-overlay.visible { display: flex; }
     .title-panel {
       position: relative;
+      max-height: calc(100dvh - 28px); overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: #89663b transparent;
       width: min(468px, calc(100vw - 48px));
       padding: 24px 26px 20px;
       border-radius: 6px;
@@ -710,6 +764,25 @@
         max-height: calc(100dvh - 248px); overflow-y: auto;
       }
     }
+    :root {
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+    #hero-hud { width: var(--hero-width, 308px); min-width: 0; }
+    @media (min-width: 961px) and (min-height: 541px) {
+      #hero-hud { left: max(18px, var(--safe-left)); top: max(14px, var(--safe-top)); }
+    }
+    #boss-hud {
+      left: var(--boss-x, 50%); top: var(--boss-y, 14px);
+      width: var(--boss-width, 310px); min-width: 0;
+    }
+    #touch-top-bar { right: max(12px, var(--safe-right)); }
+    @media (max-height: 420px), (max-width: 480px) {
+      #touch-action-pad { transform-origin: right bottom; transform: scale(.84); }
+      #hero-hud { padding: 6px 8px; }
+      .hud-foot { gap: 4px; }
+    }
   </style>
 </head>
 <body>
@@ -750,7 +823,7 @@
       <div class="title-head">
         <div class="title-seal">赤沙</div>
         <h1 class="title-main">赤沙悬墨</h1>
-        <span class="title-ver">v1.4.1</span>
+        <span class="title-ver">v1.5.0</span>
       </div>
       <div class="title-sub">孤刀入关 · 无名残卷</div>
       <div class="title-rule"></div>
@@ -760,7 +833,7 @@
       <div class="title-foot" id="title-foot">W/S 或 ↑/↓ 选择 · Enter / E 启程 · 支持手柄与触屏</div>
     </div>
   </section>
-  <div id="memory-modal" role="dialog" aria-modal="true">
+  <div id="memory-modal" aria-labelledby="memory-title" role="dialog" aria-modal="true">
     <div class="memory-card">
       <div class="memory-header" id="memory-header">
         <div id="memory-portrait"></div>

@@ -1,3 +1,5 @@
+import { combatView, bossCameraWeight } from '../core/combatView.js';
+import { STEP_MS, createCombatClock } from '../core/combatClock.js';
 // 主渲染与实时更新循环（从 main.js 拆分）
 import {
   drawClashSparksVfx,
@@ -20,6 +22,7 @@ import { canStepToPoint, moveActorOnHeightfield, sampleCliffOverlookState } from
 import { moveEnemySmartOnContinent } from '../physics/enemyNavigation.js';
 import { findNearestRappelAction, startRappelRide, stepRappelRide } from '../physics/rappelSystem.js';
 import { CLIFF_H, resolveBasinAtPoint } from '../terrain/continentSpec.js';
+import { drawHorizonCompassBar } from '../terrain/skylineLayer.js';
 import { buildFactsProxy } from '../world/continentWorld.js';
 import { CAMPFIRE_DEFS, lightCampfire } from '../core/saveMemory.js';
 import {
@@ -505,28 +508,27 @@ export function installFrameLoop(app) {
   let consecutiveFrameErrors = 0;
   let heartbeatAccum = 0;
 
-  let lastRafNow = 0;
+  let lastRafNow = null;
+  const clock = createCombatClock();
 
   function frame(now) {
     try {
-      // 移动端降热帧率限幅（auto=45fps / eco=30fps；桌面默认 60fps）
-      const targetFps = (app.perfProfile && app.perfProfile.targetFps) ? app.perfProfile.targetFps : 60;
-      if (targetFps < 58 && lastRafNow > 0) {
-        const minInterval = (1000 / targetFps) - 1.5;
-        if (now - lastRafNow < minInterval) {
-          requestAnimationFrame(frame);
-          return;
-        }
-      }
-      const rafDeltaMs = lastRafNow > 0 ? Math.max(0, now - lastRafNow) : 16.666;
+      const target = app.perfProfile?.targetFps || 60;
+      const elapsed = lastRafNow == null || now - lastRafNow > 250 ? STEP_MS : now - lastRafNow;
       lastRafNow = now;
+      const tick = clock(elapsed, target);
       const fStart = performance.now();
-      frameCore(now, fStart, rafDeltaMs);
-      const afterFrameMs = performance.now() - fStart;
-      app.perfMonitor?.onAfterFrame?.(afterFrameMs, app._perfFrame);
-      app.onAfterFrame?.(afterFrameMs, app._perfFrame);
-      consecutiveFrameErrors = 0;
-      heartbeatAccum += 0.0167;
+      for (let i = 0; i < tick.steps; i++) {
+        frameCore(app.lastNow + STEP_MS, fStart, tick.interval,
+          tick.present && i === tick.steps - 1, tick.alpha);
+      }
+      if (tick.present) {
+        const afterFrameMs = performance.now() - fStart;
+        app.perfMonitor?.onAfterFrame?.(afterFrameMs, app._perfFrame);
+        app.onAfterFrame?.(afterFrameMs, app._perfFrame);
+        consecutiveFrameErrors = 0;
+      }
+      heartbeatAccum += tick.steps / 60;
       if (heartbeatAccum >= 12.0) {
         heartbeatAccum = 0;
         app.crashLogger?.recordHeartbeat();
@@ -545,11 +547,15 @@ export function installFrameLoop(app) {
     requestAnimationFrame(frame);
   }
 
-  function frameCore(now, fStartOuter = null, rafDeltaMs = 16.666) {
+  function frameCore(now, fStartOuter = null, rafDeltaMs = STEP_MS, present = true, alpha = 1) {
     const tFrameStart = fStartOuter != null ? fStartOuter : performance.now();
-    const rawDt = Math.min(0.05, Math.max(0.001, (now - app.lastNow) / 1000));
+    const rawDt = 1 / 60;
     app.lastNow = now;
-    app.fpsSmooth += ((1 / rawDt) - app.fpsSmooth) * 0.1;
+    const prevX = app.camX, prevY = app.camY;
+    if (present) {
+      app._frameInterval = (app._frameInterval || STEP_MS) * .9 + rafDeltaMs * .1;
+      app.fpsSmooth = 1000 / Math.max(1, app._frameInterval);
+    }
 
     // 轮询标准手柄输入（菜单 / 标题封面 / 舆图 / 地面五键立回）
     const gp = app.gamepad.poll();
@@ -626,7 +632,7 @@ export function installFrameLoop(app) {
       app.startupIntro.update(rawDt);
     }
     document.body.classList.toggle('compendium-open', Boolean(app.compendium && app.compendium.open));
-    app.touchControls?.syncVisualState?.();
+    if (present) app.touchControls?.syncVisualState?.();
     const tc = (app.touchControls && app.touchControls.isEnabled()) ? app.touchControls.getState() : null;
 
     // 初始化主菜单动态暮沙丹霞孤台远景（右侧构图留白，实景俯瞰 56,000 × 35,000 连续水墨大陆）
@@ -1914,7 +1920,7 @@ export function installFrameLoop(app) {
           camY: app.camY,
           viewW: app.viewW,
           viewH: app.viewH,
-          zoom: app.ui.zoom || 1,
+          zoom: app._lastEffZoom || app.ui.zoom * (app.viewScale || 1),
           inCave: false,
           paused: Boolean(app.ui.paused || app.modalState || app.worldState.mapOpen),
           onThunderAudio: (kind, opts = {}) => {
@@ -2291,9 +2297,47 @@ export function installFrameLoop(app) {
           app.hero.inWater = moveRes.inWater;
           syncActorHeightMirrors(app.hero, CONTINUOUS_CLIFF_H);
           app.hero.elevVisual = app.hero.z;
-          if (moveRes.blocked && Math.hypot(app.hero.x - preHeroX, app.hero.y - preHeroY) < 0.25) {
+          const movedDist = Math.hypot(app.hero.x - preHeroX, app.hero.y - preHeroY);
+          const reqDist = Math.hypot(reqDx, reqDy);
+          if (moveRes.blocked && movedDist < 0.25) {
             app.hero.vx *= 0.2;
             app.hero.vy *= 0.2;
+          }
+          if (continent && continent.passGuidance) {
+            const blockedByCliff = Boolean(
+              moveRes.blocked
+              && !moveRes.blockedByGate
+              && !moveRes.blockedByRail
+              && !moveRes.blockedByDeepWater
+              && reqDist > 0.6
+              && movedDist < reqDist * 0.32,
+            );
+            const inCbtNow = Boolean(app.enemies && app.enemies.some((e) => e && !e.hiddenMigrated && e.animState !== 'dead' && e.alertState === 'combat' && Math.hypot(e.x - app.hero.x, e.y - app.hero.y) < 520));
+            const triggeredPass = continent.passGuidance.updateBlockedState(dt, {
+              hero: app.hero,
+              blockedByCliff,
+              reqDx,
+              reqDy,
+              factsProxy,
+              inCombat: inCbtNow,
+            });
+            if (triggeredPass && app.fx && Array.isArray(app.fx.dustPuffs)) {
+              // 轻微碎石落尘触感反馈（让玩家直观感到前面是实体山岩绝壁，而非空气墙）
+              const lift = (app.hero.terrainZ || 0) * CONTINUOUS_CLIFF_H;
+              const uDirX = reqDist > 0.01 ? reqDx / reqDist : 0;
+              const uDirY = reqDist > 0.01 ? reqDy / reqDist : 1;
+              app.fx.dustPuffs.push({
+                x: app.hero.x + uDirX * 14,
+                y: app.hero.y - lift + uDirY * 8,
+                vx: -uDirX * 18 + (Math.random() - 0.5) * 24,
+                vy: -22 - Math.random() * 14,
+                r: 8,
+                grow: 24,
+                dark: true,
+                life: 0.34,
+                maxLife: 0.34,
+              });
+            }
           }
           if (moveRes.blockedByGate) {
             const nowSec = performance.now() * 0.001;
@@ -2851,7 +2895,7 @@ export function installFrameLoop(app) {
             camY: app.camY,
             viewW: app.viewW,
             viewH: app.viewH,
-            zoom: app.ui.zoom || 1,
+            zoom: app._lastEffZoom || app.ui.zoom * (app.viewScale || 1),
             time: app.stage ? (app.stage.time || 0) : 0,
             windGust: app.stage ? (app.stage.windGust || 1.0) : 1.0,
             weatherState: continent.weather ? continent.weather.getState() : null,
@@ -3135,16 +3179,17 @@ export function installFrameLoop(app) {
       const ov = app.worldState.overlookState;
       const srB = app.scenicRest ? app.scenicRest.blend : 0;
       const srV = app.scenicRest ? app.scenicRest.vista : null;
+      const bossWeight = bossCameraWeight(app.hero, app.boss);
       const heroScreenY = app.hero.y - (app.hero.terrainZ || 0) * CLIFF_H;
       let targetCamX = app.hero.x + Math.cos(app.hero.facing) * 36 + (ov ? ov.camPushX : 0);
       let targetCamY = heroScreenY - 18 + Math.sin(app.hero.facing) * 24 + (ov ? ov.camPushY : 0);
       if (srB > 0.02 && srV) {
         targetCamX = lerp(targetCamX, app.hero.x + (srV.lookDirX || 0) * 235, srB);
         targetCamY = lerp(targetCamY, heroScreenY - 34 + (srV.lookDirY || 0) * 165, srB);
-      } else if (app.boss && app.boss.awake && app.boss.animState !== 'dead') {
+      } else if (bossWeight > 0) {
         const bossScreenY = app.boss.y - (app.boss.terrainZ || 0) * CLIFF_H;
-        targetCamX = app.hero.x * 0.54 + app.boss.x * 0.46;
-        targetCamY = (heroScreenY * 0.55 + bossScreenY * 0.45) - 24;
+        targetCamX = lerp(targetCamX, app.hero.x * 0.54 + app.boss.x * 0.46, bossWeight);
+        targetCamY = lerp(targetCamY, heroScreenY * 0.55 + bossScreenY * 0.45 - 24, bossWeight);
       } else if (app.lockedTarget && isLockCandidateValid(app.lockedTarget, 640)) {
         const lockScreenY = app.lockedTarget.y - (app.lockedTarget.terrainZ || 0) * CLIFF_H;
         targetCamX = app.hero.x * 0.72 + app.lockedTarget.x * 0.28;
@@ -3161,6 +3206,9 @@ export function installFrameLoop(app) {
       } // end overworld vs activeCave branch
     }
 
+    if (!present) return;
+    const drawDt = Math.min(0.067, rafDeltaMs / 1000);
+    app._renderCount = (app._renderCount || 0) + 1;
     // === 渲染五层水墨长卷（零飘字纯沉浸视效） ===
     const t0 = performance.now();
     const profUpdateMs = t0 - tFrameStart;
@@ -3195,7 +3243,7 @@ export function installFrameLoop(app) {
         app._lastOverlayCls = wantOverlayCls;
       }
       if (!app.ui.onTitleScreen && !app.modalState) {
-        app._controlsQuietTimer = (app._controlsQuietTimer || 0) + rawDt;
+        app._controlsQuietTimer = (app._controlsQuietTimer || 0) + drawDt;
         const bar = app._controlsBarEl || (app._controlsBarEl = document.getElementById('controls-bar'));
         if (bar && app._controlsQuietTimer > 4.5 && !bar.classList.contains('quiet')) {
           bar.classList.add('quiet');
@@ -3204,14 +3252,33 @@ export function installFrameLoop(app) {
     }
 
     let autoFit = 1.0;
-    if (!app.worldState.activeCave && app.boss && app.boss.awake && app.boss.animState !== 'dead') {
+    const bossFocus = app.worldState.activeCave ? 0 : bossCameraWeight(app.hero, app.boss);
+    if (bossFocus > 0) {
       const gap = Math.hypot(app.hero.x - app.boss.x, (app.hero.y - app.boss.y) * 1.15);
-      if (gap > 560) autoFit = clamp(560 / gap, 0.80, 1.0);
+      if (gap > 560) autoFit = lerp(1, clamp(560 / gap, 0.80, 1.0), bossFocus);
     }
     const cutsceneZoomBoost = app.cutsceneDir.active
       ? Math.sin(clamp(app.cutsceneDir.timer / app.cutsceneDir.duration, 0, 1) * Math.PI) * (app.cutsceneDir.zoomBoost || 0.14)
       : 0;
-    const effZoom = app.ui.zoom * autoFit * (1 + app.fx.camZoomPulse + cutsceneZoomBoost);
+    const baseZoom = app.ui.zoom * (app.viewScale || 1) * autoFit;
+    // Fractional camera interpolation without delaying strikes or snapped teleports.
+    const blend = alpha < 1 && Math.abs(prevX - app.camX) + Math.abs(prevY - app.camY) < 48
+      ? 1 - alpha : 0;
+    let viewX = lerp(app.camX, prevX, blend);
+    let viewY = lerp(app.camY, prevY, blend);
+    let effZoom = baseZoom * (1 + app.fx.camZoomPulse + cutsceneZoomBoost);
+    if (app.hero && !app.ui.onTitleScreen && !app.cutsceneDir.active && !(app.scenicRest?.blend > 0.02)) {
+      const target = bossFocus > 0 ? app.boss : (app.lockedTarget && isLockCandidateValid(app.lockedTarget, 640) ? app.lockedTarget : null);
+      const cam = combatView(app.viewW, app.viewH, viewX, viewY, baseZoom,
+        app.hero, target, CLIFF_H, (app._hudSlot?.y || 0) + 70,
+        app.touchControls?.isEnabled?.(), app._fitZoom, drawDt);
+      viewX = cam.x;
+      viewY = cam.y;
+      app._fitZoom = cam.zoom < baseZoom - 0.001 ? cam.zoom : 0;
+      effZoom = cam.zoom * (1 + app.fx.camZoomPulse);
+    } else {
+      app._fitZoom = 0;
+    }
     app._lastEffZoom = effZoom;
     const shakeScale = app.gameSettings.screenShake ? 1 : 0;
     const shakeOffX = ((app.fx.shake > 0.2 ? Math.sin(now * 0.068) * app.fx.shake * 0.52 * app.fx.shakeDir : 0) + app.fx.camKickX) * shakeScale;
@@ -3231,17 +3298,21 @@ export function installFrameLoop(app) {
     const wCtx = app.ctx;
     wCtx.save();
     wCtx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
-    wCtx.translate(app.viewW * 0.5 + shakeOffX, app.viewH * 0.50 + shakeOffY);
+    wCtx.translate(app.viewW * 0.5, app.viewH * 0.5);
     wCtx.scale(effZoom, effZoom);
-    wCtx.translate(-app.camX, -app.camY);
+    viewX -= shakeOffX / effZoom;
+    viewY -= shakeOffY / effZoom;
+    app._viewX = viewX;
+    app._viewY = viewY;
+    wCtx.translate(-viewX, -viewY);
 
     const halfViewW = (app.viewW * 0.5) / effZoom;
     const halfViewH = (app.viewH * 0.5) / effZoom;
     const viewRect = {
-      x1: app.camX - halfViewW,
-      x2: app.camX + halfViewW,
-      y1: app.camY - halfViewH,
-      y2: app.camY + halfViewH,
+      x1: viewX - halfViewW,
+      x2: viewX + halfViewW,
+      y1: viewY - halfViewH,
+      y2: viewY + halfViewH,
     };
 
     const renderOpts = {
@@ -3273,13 +3344,14 @@ export function installFrameLoop(app) {
       const tTerr0 = performance.now();
       if (app.continent && !silhouetteOnly) {
         const terrStats = app.continent.renderTerrainLayer(wCtx, {
-          camX: app.camX,
-          camY: app.camY,
+          camX: viewX,
+          camY: viewY,
           zoom: effZoom,
           viewW: app.viewW,
           viewH: app.viewH,
           time: now * 0.001,
           factsProxy: factsProxyDraw,
+          litCampfires: app.worldState.litCampfires,
           renderMode: activeRenderMode,
           stage: app.stage,
           hero: app.hero,
@@ -3408,6 +3480,15 @@ export function installFrameLoop(app) {
             renderMode: activeRenderMode,
           });
         }
+        if (app.continent.passGuidance) {
+          app.continent.passGuidance.collectSignpostDrawables(drawQueue, {
+            viewRect,
+            hero: app.hero,
+            time: now * 0.001,
+            silhouetteOnly,
+            renderMode: activeRenderMode,
+          });
+        }
         if (app.continent.geologicalWonders) {
           app.continent.geologicalWonders.collectBaseDrawables(drawQueue, {
             viewRect,
@@ -3462,6 +3543,7 @@ export function installFrameLoop(app) {
           heightCache: app.continent.heightCache,
           visualCache: occCache,
           factsProxy: factsProxyDraw,
+          ghostAlpha: entity === app.hero ? 0.36 : 0.18,
         });
       };
 
@@ -3498,7 +3580,7 @@ export function installFrameLoop(app) {
 
       // 2.6 绝壁降索铁桩与凌空钢索绘制在角色层之上，确保钢索完整跨越绝壁永不断裂！
       if (app.continent && !silhouetteOnly) {
-        app.continent.drawRappelCablesAndPosts(wCtx, factsProxyDraw, viewRect);
+        app.continent.drawRappelCablesAndPosts(wCtx, factsProxyDraw, viewRect, now * 0.001);
         if (app.hero.waterfallRide) {
           drawSwordsmanInk(wCtx, app.bank, app.hero, renderOpts);
         }
@@ -3565,10 +3647,17 @@ export function installFrameLoop(app) {
           renderMode: activeRenderMode,
         });
       }
+      if (app.continent && app.continent.passGuidance && !silhouetteOnly && !app.ui.onTitleScreen && !app.worldState.activeCave) {
+        app.continent.passGuidance.drawGuidanceWorld(wCtx, {
+          hero: app.hero,
+          time: now * 0.001,
+          renderMode: activeRenderMode,
+        });
+      }
       if (app.continent && app.continent.rainforestBiome && !silhouetteOnly) {
         app.continent.rainforestBiome.renderForeground(wCtx, {
-          camX: app.camX,
-          camY: app.camY,
+          camX: viewX,
+          camY: viewY,
           hero: app.hero,
           viewRect,
           time: now * 0.001,
@@ -3578,8 +3667,8 @@ export function installFrameLoop(app) {
       }
       if (app.continent && app.continent.grasslandBiome && !silhouetteOnly) {
         app.continent.grasslandBiome.renderForeground(wCtx, {
-          camX: app.camX,
-          camY: app.camY,
+          camX: viewX,
+          camY: viewY,
           hero: app.hero,
           viewRect,
           time: now * 0.001,
@@ -3589,11 +3678,11 @@ export function installFrameLoop(app) {
       }
       if (app.continent && app.continent.thunderBiome && !silhouetteOnly) {
         app.continent.thunderBiome.renderForeground(wCtx, {
-          camX: app.camX,
-          camY: app.camY,
-          viewW: app.w,
-          viewH: app.h,
-          zoom: app.ui.zoom || 1,
+          camX: viewX,
+          camY: viewY,
+          viewW: app.viewW,
+          viewH: app.viewH,
+          zoom: effZoom,
           time: now * 0.001,
           renderMode: activeRenderMode,
         });
@@ -3702,7 +3791,7 @@ export function installFrameLoop(app) {
     app.ctx.save();
     app.ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
     if (app.worldState.activeCave) {
-      drawCaveLightingOverlay(app.ctx, app.worldState.activeCave, app.hero, app.worldFacts, app.camX, app.camY, effZoom, app.viewW, app.viewH, now * 0.001, silhouetteOnly);
+      drawCaveLightingOverlay(app.ctx, app.worldState.activeCave, app.hero, app.worldFacts, viewX, viewY, effZoom, app.viewW, app.viewH, now * 0.001, silhouetteOnly);
       if (!app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen) {
         const caveRtNow = app.worldState.activeCave;
         const caveEs = caveRtNow.enemies || [];
@@ -3740,8 +3829,8 @@ export function installFrameLoop(app) {
         enemies: app.enemies,
         stage: app.stage,
         litCampfires: app.worldState.litCampfires,
-        camX: app.camX,
-        camY: app.camY,
+        camX: viewX,
+        camY: viewY,
         zoom: effZoom,
         viewW: app.viewW,
         viewH: app.viewH,
@@ -3755,7 +3844,7 @@ export function installFrameLoop(app) {
           time: now * 0.001,
           phase2: Boolean(app.boss && app.boss.archetype === 'shen' && app.boss.phase2),
           progress: domState.progress,
-          camX: app.camX,
+          camX: viewX,
         });
       }
       if (app.boss && app.boss.archetype === 'yantuo' && app.boss.awake && app.boss.phase2 && app.boss.animState !== 'dead' && !app.boss.standDown) {
@@ -3772,16 +3861,58 @@ export function installFrameLoop(app) {
           isTouch: Boolean(tc),
         });
       }
-      if (!app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen && app.continent.wayfinder) {
-        app.continent.wayfinder.drawGuideCompassHud(app.ctx, {
+      const ovNow = app.worldState.overlookState;
+      const hasOverlookPill = Boolean(!app.ui.onTitleScreen && ovNow && ovNow.overlookStrength > 0.35 && ovNow.overlookLabel);
+      const bossHudVisible = bossFocus > 0;
+      const showCompassNow = Boolean(
+        !app.ui.onTitleScreen &&
+        !app.modalState &&
+        !app.worldState.mapOpen &&
+        !app.worldState.activeCave &&
+        !(app.compendium && app.compendium.open) &&
+        !(srState && srState.blend > 0.12) &&
+        !bossHudVisible &&
+        activeRenderMode !== 'ink_domain'
+      );
+      if (showCompassNow) {
+        drawHorizonCompassBar(app.ctx, {
+          slot: app._hudSlot,
           viewW: app.viewW,
           viewH: app.viewH,
+          hero: app.hero,
+          regionLabel: app.stage ? app.stage.regionName : '',
+          campfires: app.continent.campfires || [],
+          litCampfires: app.worldState.litCampfires,
+          watchBeacons: app.continent.watchBeacons || [],
+          worldFacts: app.worldFacts,
           renderMode: activeRenderMode,
         });
       }
-      // 崖边俯瞰极简诗意题款
-      const ovNow = app.worldState.overlookState;
-      if (!app.ui.onTitleScreen && ovNow && ovNow.overlookStrength > 0.35 && ovNow.overlookLabel) {
+      if (!app.ui.onTitleScreen && !app.modalState && !app.worldState.mapOpen && !app.worldState.activeCave && !(app.compendium && app.compendium.open)) {
+        if (app.continent.wayfinder) {
+          app.continent.wayfinder.drawGuideCompassHud(app.ctx, {
+            viewW: app.viewW,
+            viewH: app.viewH,
+            hero: app.hero,
+            camX: viewX,
+            camY: viewY,
+            zoom: effZoom,
+            time: now * 0.001,
+            renderMode: activeRenderMode,
+          });
+        }
+        if (app.continent.passGuidance) {
+          app.continent.passGuidance.drawGuidanceHud(app.ctx, {
+            viewW: app.viewW,
+            viewH: app.viewH,
+            renderMode: activeRenderMode,
+            topOffset: hasOverlookPill ? 28 : 0,
+          });
+        }
+      }
+      // 崖边俯瞰极简诗意题款（自动排布于顶部水墨罗盘下方，零叠压）
+      if (hasOverlookPill) {
+        const ovTop = showCompassNow ? 46 : 22;
         app.ctx.save();
         app.ctx.globalAlpha = clamp((ovNow.overlookStrength - 0.35) * 1.6, 0, 0.92);
         app.ctx.font = '13.5px "Songti SC", "STSong", serif';
@@ -3790,9 +3921,9 @@ export function installFrameLoop(app) {
         app.ctx.fillStyle = 'rgba(20, 16, 12, 0.78)';
         app.ctx.strokeStyle = 'rgba(214, 174, 114, 0.38)';
         app.ctx.lineWidth = 1;
-        app.ctx.beginPath(); app.ctx.roundRect(app.viewW * 0.5 - tw * 0.5, 22, tw, 28, 14); app.ctx.fill(); app.ctx.stroke();
+        app.ctx.beginPath(); app.ctx.roundRect(app.viewW * 0.5 - tw * 0.5, ovTop, tw, 28, 14); app.ctx.fill(); app.ctx.stroke();
         app.ctx.fillStyle = '#f0dbb2';
-        app.ctx.fillText(ovNow.overlookLabel, app.viewW * 0.5, 40.5);
+        app.ctx.fillText(ovNow.overlookLabel, app.viewW * 0.5, ovTop + 18.5);
         app.ctx.restore();
       }
       // 极简情境 E 键交互浮标（降索/营火/门户/茶棚/悬赏/残锋）
@@ -4049,7 +4180,7 @@ export function installFrameLoop(app) {
     }
     if (app.compendium && app.compendium.open) {
       drawCompendiumOverlay(app.ctx, app.viewW, app.viewH, app.compendium, {
-        dt: rawDt,
+        dt: drawDt,
         discoveredSet: app.worldState.discoveredCompendium,
         continent: app.continent,
         spriteBank: app.continent ? app.continent.spriteBank : null,
@@ -4158,7 +4289,7 @@ export function installFrameLoop(app) {
       const caveBossNow = app.worldState.activeCave
         ? (app.worldState.activeCave.enemies || []).find((e) => e && e.isBoss && e.awake && e.animState !== 'dead' && !e.yielded && !e.standDown)
         : null;
-      const hudBoss = caveBossNow || (!app.worldState.activeCave ? app.boss : null);
+      const hudBoss = caveBossNow || (bossFocus > 0 ? app.boss : null);
       if (caveBossNow && app.boss !== caveBossNow) {
         app.boss = caveBossNow;
         app.bossHpLag = caveBossNow.hp;
@@ -4212,10 +4343,14 @@ export function installFrameLoop(app) {
     if (fpsEl) fpsEl.textContent = `${Math.round(app.fpsSmooth)} FPS (${frameMs.toFixed(1)}ms)`;
   }
 
-  app.stepSingleFrame = (dtMs = 16.666) => {
+  const manualClock = createCombatClock();
+  app.stepSingleFrame = (dtMs = STEP_MS) => {
     const fStart = performance.now();
-    const nextNow = (app.lastNow || performance.now()) + Math.max(1, Math.min(50, dtMs));
-    frameCore(nextNow, fStart, dtMs);
+    const tick = manualClock(Math.abs(dtMs - STEP_MS) < .001 ? STEP_MS : dtMs);
+    for (let i = 0; i < tick.steps; i++) {
+      frameCore(app.lastNow + STEP_MS, fStart, tick.interval, i === tick.steps - 1, tick.alpha);
+    }
+    if (!tick.steps) return;
     const afterStepMs = performance.now() - fStart;
     app.perfMonitor?.onAfterFrame?.(afterStepMs, app._perfFrame);
     app.onAfterFrame?.(afterStepMs, app._perfFrame);

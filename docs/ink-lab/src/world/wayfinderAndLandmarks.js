@@ -10,38 +10,79 @@ import { CLIFF_H } from '../terrain/continentSpec.js';
 const INK_LINE = '#1b140f';
 const DOMAIN_INK = '#110f0d';
 
-/** 25 处经全图高度场复核的空旷走廊中景水墨地标（坡度 <= 0.0016、远离所有据点/斜坡/门户） */
+/** 63 处经全图高度场复核的空旷走廊中景水墨地标（全 16 流域覆盖，坡度 <= 0.005、零同步构片） */
 const WILDERNESS_LANDMARK_SPECS = Object.freeze([
   // 南河谷 / 干涸古河床（重点填补空旷感！）
-  { id: 'wl_sr_boat_1',  kind: 'sunken_boat',    x: 8650,  y: 14350, dir: 1 },
-  { id: 'wl_sr_grove_1', kind: 'huyang_grove',   x: 9150,  y: 15250, dir: -1 },
-  { id: 'wl_sr_boat_2',  kind: 'sunken_boat',    x: 11100, y: 15450, dir: -1 },
-  { id: 'wl_sr_guard_1', kind: 'stone_guardian', x: 13650, y: 14850, dir: 1 },
-  { id: 'wl_sr_boat_3',  kind: 'sunken_boat',    x: 14550, y: 16050, dir: 1 },
-  { id: 'wl_sr_pav_1',   kind: 'way_pavilion',   x: 16900, y: 13850, dir: 1 },
-  { id: 'wl_sr_boat_4',  kind: 'sunken_boat',    x: 19950, y: 14650, dir: -1 },
-  { id: 'wl_sr_grove_2', kind: 'huyang_grove',   x: 22350, y: 14950, dir: 1 },
-  { id: 'wl_sr_boat_5',  kind: 'sunken_boat',    x: 23950, y: 15450, dir: 1 },
-  { id: 'wl_sr_pav_2',   kind: 'way_pavilion',   x: 8650,  y: 13250, dir: -1 },
-  // 西风沙口 & 西南河滩
-  { id: 'wl_wp_grove_1', kind: 'huyang_grove',   x: 3850,  y: 9850,  dir: 1 },
-  { id: 'wl_wp_guard_1', kind: 'stone_guardian', x: 4850,  y: 10450, dir: -1 },
-  { id: 'wl_wp_pav_1',   kind: 'way_pavilion',   x: 6450,  y: 10550, dir: 1 },
-  { id: 'wl_sw_grove_1', kind: 'huyang_grove',   x: 3850,  y: 11850, dir: -1 },
-  { id: 'wl_sw_boat_1',  kind: 'sunken_boat',    x: 6050,  y: 13650, dir: 1 },
+  { id: 'wl_sr_boat_1',    kind: 'sunken_boat',     x: 8650,  y: 14350, dir: 1 },
+  { id: 'wl_sr_grove_1',   kind: 'huyang_grove',    x: 9150,  y: 15250, dir: -1 },
+  { id: 'wl_sr_boat_2',    kind: 'sunken_boat',     x: 11100, y: 15450, dir: -1 },
+  { id: 'wl_sr_cairn_1',   kind: 'steppe_cairn',    x: 12400, y: 16400, dir: 1 },
+  { id: 'wl_sr_guard_1',   kind: 'stone_guardian',  x: 13650, y: 14850, dir: 1 },
+  { id: 'wl_sr_boat_3',    kind: 'sunken_boat',     x: 14550, y: 16050, dir: 1 },
+  { id: 'wl_sr_pav_1',     kind: 'way_pavilion',    x: 16900, y: 13850, dir: 1 },
+  { id: 'wl_sr_pav_3',     kind: 'way_pavilion',    x: 17400, y: 15800, dir: -1 },
+  { id: 'wl_sr_boat_4',    kind: 'sunken_boat',     x: 19950, y: 14650, dir: -1 },
+  { id: 'wl_sr_guard_2',   kind: 'stone_guardian',  x: 21400, y: 16440, dir: 1 },
+  { id: 'wl_sr_grove_2',   kind: 'huyang_grove',    x: 22350, y: 14950, dir: 1 },
+  { id: 'wl_sr_boat_5',    kind: 'sunken_boat',     x: 23950, y: 15450, dir: 1 },
+  { id: 'wl_sr_pav_2',     kind: 'way_pavilion',    x: 8650,  y: 13250, dir: -1 },
+  // 西风沙口 & 西南河滩 & 西北/东南过渡带
+  { id: 'wl_wp_grove_1',   kind: 'huyang_grove',    x: 3850,  y: 9850,  dir: 1 },
+  { id: 'wl_wp_guard_1',   kind: 'stone_guardian',  x: 4850,  y: 10450, dir: -1 },
+  { id: 'wl_wp_cairn_1',   kind: 'steppe_cairn',    x: 5400,  y: 8800,  dir: 1 },
+  { id: 'wl_wp_pav_1',     kind: 'way_pavilion',    x: 6450,  y: 10550, dir: 1 },
+  { id: 'wl_sw_grove_1',   kind: 'huyang_grove',    x: 3850,  y: 11850, dir: -1 },
+  { id: 'wl_sw_boat_1',    kind: 'sunken_boat',     x: 6050,  y: 13650, dir: 1 },
+  { id: 'wl_nw_pav_1',     kind: 'way_pavilion',    x: 3200,  y: 5200,  dir: 1 },
+  { id: 'wl_se_guard_1',   kind: 'stone_guardian',  x: 26800, y: 14400, dir: -1 },
   // 丹霞孤台开阔段
-  { id: 'wl_pl_grove_1', kind: 'huyang_grove',   x: 10650, y: 8850,  dir: 1 },
-  { id: 'wl_pl_guard_1', kind: 'stone_guardian', x: 12450, y: 9950,  dir: -1 },
+  { id: 'wl_pl_grove_1',   kind: 'huyang_grove',    x: 10650, y: 8850,  dir: 1 },
+  { id: 'wl_pl_guard_1',   kind: 'stone_guardian',  x: 12450, y: 9950,  dir: -1 },
   // 东关古道开阔段
-  { id: 'wl_er_guard_1', kind: 'stone_guardian', x: 15850, y: 9350,  dir: 1 },
-  { id: 'wl_er_grove_1', kind: 'huyang_grove',   x: 17150, y: 10250, dir: -1 },
-  { id: 'wl_er_grove_2', kind: 'huyang_grove',   x: 20450, y: 10950, dir: 1 },
+  { id: 'wl_er_guard_1',   kind: 'stone_guardian',  x: 15850, y: 9350,  dir: 1 },
+  { id: 'wl_er_grove_1',   kind: 'huyang_grove',    x: 17150, y: 10250, dir: -1 },
+  { id: 'wl_er_pav_1',     kind: 'way_pavilion',    x: 18800, y: 8800,  dir: 1 },
+  { id: 'wl_er_grove_2',   kind: 'huyang_grove',    x: 20450, y: 10950, dir: 1 },
   // 北域雪岭 & 过渡带
-  { id: 'wl_ns_cairn_1', kind: 'snow_cairn',     x: 7950,  y: 5450,  dir: 1 },
-  { id: 'wl_ns_cairn_2', kind: 'snow_cairn',     x: 11050, y: 4850,  dir: -1 },
-  { id: 'wl_ns_pav_1',   kind: 'way_pavilion',   x: 13250, y: 5650,  dir: 1 },
-  { id: 'wl_ns_cairn_3', kind: 'snow_cairn',     x: 20950, y: 3950,  dir: 1 },
-  { id: 'wl_ne_cairn_1', kind: 'snow_cairn',     x: 24250, y: 6850,  dir: -1 },
+  { id: 'wl_ns_cairn_1',   kind: 'snow_cairn',      x: 7950,  y: 5450,  dir: 1 },
+  { id: 'wl_ns_cairn_2',   kind: 'snow_cairn',      x: 11050, y: 4850,  dir: -1 },
+  { id: 'wl_ns_pav_1',     kind: 'way_pavilion',    x: 13250, y: 5650,  dir: 1 },
+  { id: 'wl_ns_cairn_4',   kind: 'snow_cairn',      x: 16400, y: 4800,  dir: -1 },
+  { id: 'wl_ns_cairn_3',   kind: 'snow_cairn',      x: 20950, y: 3950,  dir: 1 },
+  { id: 'wl_ne_cairn_1',   kind: 'snow_cairn',      x: 24250, y: 6850,  dir: -1 },
+  // 苍茫大草原（补齐 13 处荒原敖包/老榆/驿亭/古牧石人）
+  { id: 'wl_gr_cairn_1',   kind: 'steppe_cairn',    x: 6400,  y: 20800, dir: 1 },
+  { id: 'wl_gr_pav_1',     kind: 'way_pavilion',    x: 9200,  y: 22400, dir: -1 },
+  { id: 'wl_gr_grove_1',   kind: 'huyang_grove',    x: 12200, y: 21400, dir: 1 },
+  { id: 'wl_gr_guard_1',   kind: 'stone_guardian',  x: 14200, y: 23600, dir: -1 },
+  { id: 'wl_gr_cairn_2',   kind: 'steppe_cairn',    x: 17600, y: 23200, dir: 1 },
+  { id: 'wl_gr_grove_2',   kind: 'huyang_grove',    x: 20800, y: 24800, dir: -1 },
+  { id: 'wl_gr_pav_2',     kind: 'way_pavilion',    x: 23600, y: 25840, dir: 1 },
+  { id: 'wl_gr_cairn_3',   kind: 'steppe_cairn',    x: 10800, y: 26400, dir: -1 },
+  { id: 'wl_gr_guard_2',   kind: 'stone_guardian',  x: 16800, y: 27800, dir: 1 },
+  { id: 'wl_gr_grove_3',   kind: 'huyang_grove',    x: 19800, y: 27600, dir: -1 },
+  { id: 'wl_gr_cairn_4',   kind: 'steppe_cairn',    x: 7800,  y: 24600, dir: 1 },
+  { id: 'wl_gr_pav_3',     kind: 'way_pavilion',    x: 24800, y: 22800, dir: -1 },
+  { id: 'wl_mp_boat_1',    kind: 'sunken_boat',     x: 27600, y: 23600, dir: 1 },
+  // 南荒泽林古道 & 苍翠雨林（补齐 10 处古藤石龛/沼泽断舟/雨亭）
+  { id: 'wl_mp_totem_1',   kind: 'jungle_totem',    x: 29600, y: 24800, dir: 1 },
+  { id: 'wl_mp_pav_1',     kind: 'way_pavilion',    x: 31200, y: 25600, dir: -1 },
+  { id: 'wl_rf_totem_1',   kind: 'jungle_totem',    x: 35200, y: 22200, dir: 1 },
+  { id: 'wl_rf_pav_1',     kind: 'way_pavilion',    x: 37600, y: 23800, dir: -1 },
+  { id: 'wl_rf_totem_2',   kind: 'jungle_totem',    x: 40200, y: 25200, dir: 1 },
+  { id: 'wl_rf_boat_1',    kind: 'sunken_boat',     x: 43200, y: 24400, dir: -1 },
+  { id: 'wl_rf_totem_3',   kind: 'jungle_totem',    x: 46400, y: 25400, dir: 1 },
+  { id: 'wl_rf_guard_1',   kind: 'stone_guardian',  x: 36600, y: 27200, dir: -1 },
+  { id: 'wl_rf_totem_4',   kind: 'jungle_totem',    x: 48800, y: 22600, dir: 1 },
+  { id: 'wl_rf_pav_2',     kind: 'way_pavilion',    x: 45040, y: 27800, dir: -1 },
+  // 极东断雷峡谷 & 紫电雷台（补齐 7 处玄黑引雷碑柱/风幡石堆）
+  { id: 'wl_tg_obelisk_1', kind: 'thunder_obelisk', x: 32800, y: 6600,  dir: 1 },
+  { id: 'wl_tg_cairn_1',   kind: 'snow_cairn',      x: 34200, y: 9800,  dir: -1 },
+  { id: 'wl_tg_obelisk_2', kind: 'thunder_obelisk', x: 35200, y: 13200, dir: 1 },
+  { id: 'wl_th_obelisk_1', kind: 'thunder_obelisk', x: 38600, y: 7600,  dir: -1 },
+  { id: 'wl_th_guard_1',   kind: 'stone_guardian',  x: 42600, y: 8200,  dir: 1 },
+  { id: 'wl_th_obelisk_2', kind: 'thunder_obelisk', x: 45400, y: 10400, dir: -1 },
+  { id: 'wl_th_cairn_1',   kind: 'snow_cairn',      x: 41800, y: 11800, dir: 1 },
 ]);
 
 function compassDirLabel(dx, dy) {
@@ -51,19 +92,25 @@ function compassDirLabel(dx, dy) {
   return dirs[idx];
 }
 
-export function createWayfinderAndLandmarks({ heightCache, spriteBank = null }) {
+export function createWayfinderAndLandmarks({ heightCache, macroLut = null, spriteBank = null }) {
+  // 严格零冷启动同步构片：初始用 macroLut 极速近似海拔，可见时非阻塞精修 Layer 1 高度！
   const landmarks = WILDERNESS_LANDMARK_SPECS.map((sp, i) => ({
     ...sp,
-    terrainZ: heightCache.sampleZ(sp.x, sp.y),
+    terrainZ: macroLut && typeof macroLut.sampleMacroZ === 'function'
+      ? macroLut.sampleMacroZ(sp.x, sp.y)
+      : (heightCache && typeof heightCache.sampleZNonBlocking === 'function'
+        ? (heightCache.sampleZNonBlocking(sp.x, sp.y, { queueBuild: false }) ?? 0)
+        : 0),
+    _refinedZ: false,
     seed: i * 19.3 + 5,
   }));
 
-  // 「引路清风」运行时状态（固定 8 缕风丝对象池，零 GC）
+  // 「引路清风」运行时状态（固定 8 缕风丝对象池，零 GC；空旷跑图 ~6 秒自动轻拂引导！）
   const guideWind = {
     active: false,
     timer: 0,
     duration: 4.6,
-    autoCooldown: 10.0,
+    autoCooldown: 6.0,
     target: null,
     dirX: 1,
     dirY: 0,
@@ -80,6 +127,7 @@ export function createWayfinderAndLandmarks({ heightCache, spriteBank = null }) 
       gold: i % 3 === 0,
     });
   }
+
 
   function findBestGuideTarget(hero, {
     campfires = [],
@@ -143,9 +191,9 @@ export function createWayfinderAndLandmarks({ heightCache, spriteBank = null }) 
     const dy = tgt.y - hero.y;
     const d = Math.hypot(dx, dy) || 1;
     guideWind.active = true;
-    guideWind.duration = manual ? 4.8 : 3.6;
+    guideWind.duration = manual ? 4.8 : 3.8;
     guideWind.timer = guideWind.duration;
-    guideWind.autoCooldown = manual ? 22.0 : 18.0;
+    guideWind.autoCooldown = manual ? 16.0 : 11.0;
     guideWind.target = tgt;
     guideWind.dirX = dx / d;
     guideWind.dirY = dy / d;
@@ -179,14 +227,14 @@ export function createWayfinderAndLandmarks({ heightCache, spriteBank = null }) 
       if (moving) {
         guideWind.autoCooldown -= dt;
         if (guideWind.autoCooldown <= 0 && worldRefs) {
-          const nearAny = (worldRefs.strongholds || []).some((s) => Math.hypot(s.anchor.x - hero.x, s.anchor.y - hero.y) < 620)
-            || (worldRefs.campfires || []).some((c) => Math.hypot(c.x - hero.x, c.y - hero.y) < 520)
-            || (worldRefs.vistas || []).some((v) => Math.hypot(v.x - hero.x, v.y - hero.y) < 420);
+          const nearAny = (worldRefs.strongholds || []).some((s) => Math.hypot(s.anchor.x - hero.x, s.anchor.y - hero.y) < 500)
+            || (worldRefs.campfires || []).some((c) => Math.hypot(c.x - hero.x, c.y - hero.y) < 420)
+            || (worldRefs.vistas || []).some((v) => Math.hypot(v.x - hero.x, v.y - hero.y) < 340);
           if (!nearAny) {
             const info = triggerGuideWind(hero, worldRefs, { manual: false });
             if (info) onAutoBreeze?.(info);
           } else {
-            guideWind.autoCooldown = 7.0;
+            guideWind.autoCooldown = 5.5;
           }
         }
       }
@@ -200,6 +248,13 @@ export function createWayfinderAndLandmarks({ heightCache, spriteBank = null }) 
 
     for (let i = 0; i < landmarks.length; i++) {
       const lm = landmarks[i];
+      if (!lm._refinedZ && heightCache && typeof heightCache.sampleZIfReady === 'function') {
+        const zR = heightCache.sampleZIfReady(lm.x, lm.y);
+        if (zR !== null) {
+          lm.terrainZ = zR;
+          lm._refinedZ = true;
+        }
+      }
       const sy = lm.y - lm.terrainZ * CLIFF_H;
       if (lm.x < viewRect.x1 - 220 || lm.x > viewRect.x2 + 220 || sy < viewRect.y1 - 220 || sy > viewRect.y2 + 220) continue;
 
@@ -291,6 +346,68 @@ export function createWayfinderAndLandmarks({ heightCache, spriteBank = null }) 
               ctx.beginPath();
               ctx.moveTo(42, -60);
               ctx.quadraticCurveTo(44 + sway * 0.6, -44, 42 + sway * 1.1, -30);
+              ctx.stroke();
+            }
+          } else if (lm.kind === 'steppe_cairn') {
+            // 苍茫草原风蚀敖包 + 拴马桩 + 迎风青朱经幡
+            ctx.fillStyle = 'rgba(22, 18, 12, 0.24)';
+            ctx.beginPath(); ctx.ellipse(5, 4, 38, 12, 0, 0, Math.PI * 2); ctx.fill();
+            const stones = [[-15, -3, 15, 7], [11, -3, 14, 7], [0, -13, 16, 8], [-3, -24, 11, 6], [1, -33, 7, 4.5]];
+            for (const [sx2, sy2, rx, ry] of stones) {
+              ctx.fillStyle = sil ? DOMAIN_INK : '#8c8470';
+              ctx.strokeStyle = INK_LINE; ctx.lineWidth = 1.3;
+              ctx.beginPath(); ctx.ellipse(sx2, sy2, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
+            ctx.strokeStyle = INK_LINE; ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.moveTo(-1, -34); ctx.lineTo(2, -88); ctx.stroke();
+            if (!sil) {
+              ctx.fillStyle = '#3b6c88'; ctx.strokeStyle = INK_LINE; ctx.lineWidth = 0.9;
+              ctx.beginPath();
+              ctx.moveTo(2, -86);
+              ctx.quadraticCurveTo(18 + sway * 0.8, -81, 36 + sway * 1.4, -75);
+              ctx.lineTo(29 + sway * 1.2, -67);
+              ctx.lineTo(2, -73);
+              ctx.closePath(); ctx.fill(); ctx.stroke();
+              ctx.fillStyle = '#c43b2c';
+              ctx.beginPath();
+              ctx.moveTo(1, -66);
+              ctx.quadraticCurveTo(15 + sway * 0.7, -62, 28 + sway * 1.1, -56);
+              ctx.lineTo(22 + sway * 0.9, -50);
+              ctx.lineTo(1, -56);
+              ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
+          } else if (lm.kind === 'jungle_totem') {
+            // 苍翠雨林青苔古石龛 + 垂藤 + 幽翠萤光
+            ctx.fillStyle = 'rgba(12, 24, 18, 0.28)';
+            ctx.beginPath(); ctx.ellipse(5, 4, 34, 11, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = sil ? DOMAIN_INK : '#495f52';
+            ctx.strokeStyle = INK_LINE; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-16, 0); ctx.lineTo(-13, -58); ctx.quadraticCurveTo(0, -76, 13, -58); ctx.lineTo(16, 0);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            if (!sil) {
+              ctx.fillStyle = 'rgba(66, 128, 76, 0.56)';
+              ctx.beginPath(); ctx.ellipse(-4, -52, 13, 6, -0.15, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = 'rgba(136, 232, 198, 0.55)';
+              ctx.beginPath(); ctx.arc(0, -34, 4.5 + Math.sin(time * 2.8 + lm.seed) * 1.2, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = '#2d5c40'; ctx.lineWidth = 1.4;
+              ctx.beginPath(); ctx.moveTo(-10, -54); ctx.quadraticCurveTo(-16 + sway * 0.4, -30, -12 + sway * 0.7, -8); ctx.stroke();
+            }
+          } else if (lm.kind === 'thunder_obelisk') {
+            // 紫电雷台/断雷峡谷玄黑引雷石柱 + 靛青电纹
+            ctx.fillStyle = 'rgba(14, 14, 22, 0.30)';
+            ctx.beginPath(); ctx.ellipse(6, 4, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = sil ? DOMAIN_INK : '#3b4052';
+            ctx.strokeStyle = INK_LINE; ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(-13, 0); ctx.lineTo(-9, -74); ctx.lineTo(0, -90); ctx.lineTo(9, -74); ctx.lineTo(13, 0);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            if (!sil) {
+              const pulse = 0.42 + 0.32 * Math.sin(time * 3.8 + lm.seed);
+              ctx.strokeStyle = `rgba(142, 186, 255, ${pulse.toFixed(3)})`;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(0, -76); ctx.lineTo(-4, -54); ctx.lineTo(4, -36); ctx.lineTo(-2, -16);
               ctx.stroke();
             }
           } else {

@@ -402,11 +402,15 @@ export function evaluateHeightPoint(wx, wy, out, bucketOverride = null) {
     const channelW = rv.width * 0.28 * (0.76 + 0.36 * noise2(wx * 0.0018, wy * 0.0018));
     waterDepth = smoothstep(channelW * 1.25, channelW * 0.30, rv.dist) * (1 - platMask);
   }
-  // 广域南带古河床冲积平谷（带大振幅自然曲岸与丹霞冲沟，严禁横平竖直切割线）
-  if (wy > 11200 && wy < 17900 && wx > 3800 && wx < 26800) {
+  // 广域南带古河床冲积平谷（带大振幅自然曲岸与丹霞冲沟，四面全平滑过渡，严禁任何横平竖直硬切线！）
+  if (wy > 11200 && wy < 19200 && wx > 3800 && wx < 26800) {
     const bankWaveY = Math.sin(wx * 0.00038 + 0.7) * 340 + w1y * 0.68 + cragY * 0.82;
     const bankWaveX = Math.sin(wy * 0.00055) * 280 + w1x * 0.65 + cragX * 0.75;
+    // 南缘自然蜿蜒退坡（保证 Y<=17200 旧核心大陆零偏移，同时彻底消灭 wy=17900 处 1px 直线阶跃断崖！）
+    const southBankWave = Math.sin(wx * 0.00024 + 0.4) * 380 + Math.cos(wx * 0.00058) * 160 + cragY * 0.48;
+    const southBankY = 18120 + southBankWave;
     const southFloor = smoothstep(12260, 12520, wy + bankWaveY)
+      * smoothstep(southBankY + 340, southBankY - 220, wy)
       * smoothstep(4520, 4880, wx + bankWaveX)
       * smoothstep(25880, 25480, wx + bankWaveX * 0.85)
       * (1 - platMask);
@@ -473,9 +477,10 @@ export function evaluateHeightPoint(wx, wy, out, bucketOverride = null) {
   }
 
   // F2-c) 苍茫大草原（西南广袤牧野：L0.06 起伏绿原 + L1.02 环缘风蚀草原台地 + 月弦牧湖 + 蜿蜒野河！）
-  if (wy > 17150 && wx < 33200) {
+  if (wy > 16400 && wx < 33200) {
     const southDivWave = Math.sin(wx * 0.00024 + 0.4) * 580 + Math.cos(wx * 0.00058) * 260 + cragY * 0.72;
     const southRidge = smoothstep(540, 190, Math.abs(wy - (17920 + southDivWave)))
+      * smoothstep(16650, 17350, wy)
       * smoothstep(4650, 5600, wx)
       * smoothstep(29800, 28200, wx);
     if (southRidge > 0.01) {

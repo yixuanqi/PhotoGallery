@@ -1,3 +1,4 @@
+import { facingOctant } from '../render/rigPose.js';
 // Step 3 · 标杆级专属隐藏 Boss：「琴魔 · 素商」（坐镇高山流水 · 青绿竹海听琴台）
 // 视觉 / 声乐 / 动作 / 环境四维重做：
 // 1) 10 节 Verlet 物理模拟青墨水彩披帛丝带（随身法、风势与瞬移真实甩动拖曳，宽窄渐变 + 尾端墨羽飞白）；
@@ -6,6 +7,7 @@
 // 4) 全新核心杀招「竹影瞬杀」：化墨瞬隐入竹影 -> 惊动近处翠竹落叶示警 + 寒芒小刀闪现预警 -> 贴背短刃疾刺（可完美弹反重创琴罡！）；
 // 5) 竹海环境联动：音刃/切弦可斩断周围翠竹（竹竿斜倒落叶漫天）；引弦震溪可沿 72 点九曲清溪激起奔涌「沧浪琴浪」！
 
+import { paintMusician, paintMusicianGrip } from '../render/martialPaint.js';
 import { clamp, lerp } from '../core/math.js';
 import { CLIFF_H } from '../terrain/continentSpec.js';
 
@@ -1000,6 +1002,62 @@ export function createQinDemonBossSystem({ heightCache, inkSanctuaries = null })
     }
   }
 
+  function drawInstrument(ctx, f, bob, time, sil, painted, isDaggerPose) {
+    if (isDaggerPose) {
+      ctx.save();
+      ctx.translate(f * 15, -30 + bob);
+      ctx.rotate(f * -0.14);
+      ctx.fillStyle = sil ? DOMAIN_INK : '#2b5e54';
+      ctx.fillRect(-5 * f, -2, 6 * f, 4);
+      ctx.fillStyle = sil ? DOMAIN_INK : '#eef6f8';
+      ctx.beginPath();
+      ctx.moveTo(0, -2.2);
+      ctx.lineTo(f * 26, 0);
+      ctx.lineTo(0, 2.2);
+      ctx.closePath();
+      ctx.fill();
+      if (!sil) {
+        ctx.strokeStyle = 'rgba(218, 48, 38, 0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(f * 3, 0); ctx.lineTo(f * 24, 0); ctx.stroke();
+      }
+      if (painted) paintMusicianGrip(ctx, f, boss.phase2, -30, 0, true);
+      ctx.restore();
+    } else {
+      const qinY = -31 + bob + Math.sin(time * 4.0) * 1.8;
+      ctx.save();
+      ctx.translate(f * 3, qinY);
+      ctx.rotate(f * -0.18);
+      ctx.fillStyle = sil ? DOMAIN_INK : '#331d13';
+      ctx.beginPath();
+      ctx.moveTo(-29, -4.0);
+      ctx.quadraticCurveTo(-12, -5.8, 8, -4.8);
+      ctx.quadraticCurveTo(20, -4.0, 31, -2.8);
+      ctx.lineTo(31, 2.8);
+      ctx.quadraticCurveTo(20, 4.0, 8, 4.8);
+      ctx.quadraticCurveTo(-12, 5.8, -29, 4.0);
+      ctx.closePath();
+      ctx.fill();
+      if (!sil) {
+        ctx.fillStyle = '#e8d4a2';
+        ctx.fillRect(-23, -3.5, 2.2, 7.0);
+        ctx.fillRect(24, -2.6, 1.8, 5.2);
+        const vib = boss.strumPulse * Math.sin(time * 75) * 1.8;
+        ctx.strokeStyle = boss.strumPulse > 0.15 ? 'rgba(180, 252, 236, 0.96)' : 'rgba(244, 224, 172, 0.86)';
+        ctx.lineWidth = 0.72;
+        for (const syOff of [-2.0, -0.7, 0.7, 2.0]) {
+          ctx.beginPath();
+          ctx.moveTo(-22, syOff);
+          ctx.quadraticCurveTo(2, syOff + vib, 24, syOff * 0.75);
+          ctx.stroke();
+        }
+      }
+      if (painted) paintMusicianGrip(ctx, f, boss.phase2, qinY - bob, boss.strumPulse, false);
+      ctx.restore();
+    }
+  }
+
+  let instrumentSide = 0, musicianView;
   function drawVerletSilkRibbon(ctx, nodes, isPhase2, sil, time) {
     if (!nodes || nodes.length < 3) return;
     const leftPts = [];
@@ -1245,11 +1303,17 @@ export function createQinDemonBossSystem({ heightCache, inkSanctuaries = null })
           return;
         }
 
-        const f = boss.faceSign || -1;
+
         const bob = Math.sin(time * 3.2) * 2.2;
         const hover = boss.hoverOffset || 0;
         const isStag = boss.animState === 'staggered';
         const isDaggerPose = boss.animState === 'dagger_telegraph' || boss.animState === 'dagger_lunge';
+        // Keep the zither and both hands on the same side around due north/south.
+        if (!instrumentSide || isDaggerPose || Math.abs(Math.cos(boss.facing)) > .25) {
+          instrumentSide = boss.faceSign || -1;
+        }
+        const f = instrumentSide;
+        musicianView = facingOctant(boss.facing, musicianView);
         const isLocked = lockedTarget === boss;
 
         ctx.save();
@@ -1326,6 +1390,10 @@ export function createQinDemonBossSystem({ heightCache, inkSanctuaries = null })
         ctx.closePath();
         ctx.fill();
 
+        // Both hands live in instrument space. Sort the entire group, including
+        // the dagger grip, behind the robe when the musician faces away.
+        const behindRobe = musicianView >= 5 && !sil && !(boss.hitFlash > 0);
+        if (behindRobe) drawInstrument(ctx, f, bob, time, sil, true, isDaggerPose);
         const robeG = ctx.createLinearGradient(0, -52 + bob, 0, 6);
         if (boss.hitFlash > 0) {
           robeG.addColorStop(0, '#fff6dc');
@@ -1371,73 +1439,27 @@ export function createQinDemonBossSystem({ heightCache, inkSanctuaries = null })
           ctx.beginPath(); ctx.moveTo(2, -24 + bob); ctx.quadraticCurveTo(5 + sleeveSway * 0.2, -12, 3 + sleeveSway * 0.3, 0); ctx.stroke();
         }
 
-        ctx.fillStyle = sil ? DOMAIN_INK : '#f2e6d4';
-        ctx.beginPath(); ctx.ellipse(0, -56 + bob, 5.2, 6.0, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#181412';
-        ctx.beginPath(); ctx.arc(0, -58.5 + bob, 5.8, Math.PI, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(0, -64 + bob, 3.6, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#181412'; ctx.lineWidth = 3.0; ctx.lineCap = 'round';
+        ctx.strokeStyle = '#181412'; ctx.lineWidth = 2; ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(-f * 3, -57 + bob);
-        ctx.quadraticCurveTo(-f * 16, -46 + bob, -f * 22 + sleeveSway * 0.45, -22 + bob);
+        ctx.quadraticCurveTo(-f * 15, -46 + bob, -f * 22 + sleeveSway * 0.45, -27 + bob);
         ctx.moveTo(-f * 5, -55 + bob);
-        ctx.quadraticCurveTo(-f * 12, -38 + bob, -f * 14 + sleeveSway * 0.3, -16 + bob);
+        ctx.quadraticCurveTo(-f * 11, -43 + bob, -f * 14 + sleeveSway * 0.3, -30 + bob);
         ctx.stroke();
-        if (!sil) {
-          ctx.strokeStyle = '#b4ece0'; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.moveTo(-10, -63 + bob); ctx.lineTo(10, -65 + bob); ctx.stroke();
+        const painted = !sil && !(boss.hitFlash > 0) && paintMusician(ctx, f, bob, boss.phase2, musicianView);
+        if (!painted) {
+          ctx.fillStyle = sil ? DOMAIN_INK : '#f2e6d4';
+          ctx.beginPath(); ctx.ellipse(0, -56 + bob, 5.2, 6.0, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#181412';
+          ctx.beginPath(); ctx.arc(0, -58.5 + bob, 5.8, Math.PI, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(0, -64 + bob, 3.6, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+          if (!sil) {
+            ctx.strokeStyle = '#b4ece0'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(-10, -63 + bob); ctx.lineTo(10, -65 + bob); ctx.stroke();
+          }
         }
 
-        if (isDaggerPose) {
-          ctx.save();
-          ctx.translate(f * 15, -30 + bob);
-          ctx.rotate(f * -0.14);
-          ctx.fillStyle = sil ? DOMAIN_INK : '#2b5e54';
-          ctx.fillRect(-5 * f, -2, 6 * f, 4);
-          ctx.fillStyle = sil ? DOMAIN_INK : '#eef6f8';
-          ctx.beginPath();
-          ctx.moveTo(0, -2.2);
-          ctx.lineTo(f * 26, 0);
-          ctx.lineTo(0, 2.2);
-          ctx.closePath();
-          ctx.fill();
-          if (!sil) {
-            ctx.strokeStyle = 'rgba(218, 48, 38, 0.85)';
-            ctx.lineWidth = 1.4;
-            ctx.beginPath(); ctx.moveTo(f * 3, 0); ctx.lineTo(f * 24, 0); ctx.stroke();
-          }
-          ctx.restore();
-        } else {
-          const qinY = -31 + bob + Math.sin(time * 4.0) * 1.8;
-          ctx.save();
-          ctx.translate(f * 3, qinY);
-          ctx.rotate(f * -0.18);
-          ctx.fillStyle = sil ? DOMAIN_INK : '#331d13';
-          ctx.beginPath();
-          ctx.moveTo(-29, -4.0);
-          ctx.quadraticCurveTo(-12, -5.8, 8, -4.8);
-          ctx.quadraticCurveTo(20, -4.0, 31, -2.8);
-          ctx.lineTo(31, 2.8);
-          ctx.quadraticCurveTo(20, 4.0, 8, 4.8);
-          ctx.quadraticCurveTo(-12, 5.8, -29, 4.0);
-          ctx.closePath();
-          ctx.fill();
-          if (!sil) {
-            ctx.fillStyle = '#e8d4a2';
-            ctx.fillRect(-23, -3.5, 2.2, 7.0);
-            ctx.fillRect(24, -2.6, 1.8, 5.2);
-            const vib = boss.strumPulse * Math.sin(time * 75) * 1.8;
-            ctx.strokeStyle = boss.strumPulse > 0.15 ? 'rgba(180, 252, 236, 0.96)' : 'rgba(244, 224, 172, 0.86)';
-            ctx.lineWidth = 0.72;
-            for (const syOff of [-2.0, -0.7, 0.7, 2.0]) {
-              ctx.beginPath();
-              ctx.moveTo(-22, syOff);
-              ctx.quadraticCurveTo(2, syOff + vib, 24, syOff * 0.75);
-              ctx.stroke();
-            }
-          }
-          ctx.restore();
-        }
+        if (!behindRobe) drawInstrument(ctx, f, bob, time, sil, painted, isDaggerPose);
 
         if (isStag && !silhouetteOnly) {
           const p = 0.85 + Math.sin(time * 12) * 0.15;
@@ -1567,25 +1589,27 @@ export function createQinDemonBossSystem({ heightCache, inkSanctuaries = null })
   }
 
   /** 供「万物墨录」图鉴直接渲染琴魔·素商实机真容（零代码重复，安全快照恢复！） */
-  function drawPreview(ctx, cx, cy, { time = 0, phase2 = false, faceSign = -1, silhouetteOnly = false, renderMode = 'normal' } = {}) {
+  function drawPreview(ctx, cx, cy, { time = 0, phase2 = false, faceSign = -1, facing = null, dagger = false, silhouetteOnly = false, renderMode = 'normal' } = {}) {
     const snap = {
       x: boss.x, y: boss.y, terrainZ: boss.terrainZ, faceSign: boss.faceSign,
       phase2: boss.phase2, awake: boss.awake, vanished: boss.vanished,
       hoverOffset: boss.hoverOffset, animState: boss.animState, aegis: boss.aegis,
       afterimages: boss.afterimages,
     };
+    const savedSide = instrumentSide, savedView = musicianView, savedFacing = boss.facing;
     const rLSnap = ribbonL.map((n) => ({ x: n.x, y: n.y, ox: n.ox, oy: n.oy }));
     const rRSnap = ribbonR.map((n) => ({ x: n.x, y: n.y, ox: n.ox, oy: n.oy }));
     try {
       boss.x = cx;
       boss.y = cy;
       boss.terrainZ = 0;
-      boss.faceSign = faceSign;
+      instrumentSide = boss.faceSign = faceSign;
+      boss.facing = Number.isFinite(facing) ? facing : (faceSign === 1 ? 0 : Math.PI);
       boss.phase2 = Boolean(phase2);
       boss.awake = true;
       boss.vanished = false;
       boss.hoverOffset = phase2 ? (16 + Math.sin(time * 3.0) * 4) : (4 + Math.sin(time * 2.2) * 2);
-      boss.animState = 'idle';
+      boss.animState = dagger ? 'dagger_lunge' : 'idle';
       boss.aegis = boss.maxAegis;
       boss.afterimages = [];
       for (let i = 0; i < ribbonL.length; i++) {
@@ -1605,6 +1629,9 @@ export function createQinDemonBossSystem({ heightCache, inkSanctuaries = null })
       });
       for (let i = 0; i < q.length; i++) q[i].draw(ctx);
     } finally {
+      instrumentSide = savedSide;
+      musicianView = savedView;
+      boss.facing = savedFacing;
       boss.x = snap.x; boss.y = snap.y; boss.terrainZ = snap.terrainZ; boss.faceSign = snap.faceSign;
       boss.phase2 = snap.phase2; boss.awake = snap.awake; boss.vanished = snap.vanished;
       boss.hoverOffset = snap.hoverOffset; boss.animState = snap.animState; boss.aegis = snap.aegis;

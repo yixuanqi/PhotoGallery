@@ -23,6 +23,8 @@ export function createCliffOcclusionCompositor() {
   let maskImg = null;
   let actorCanvas = null;
   let actorCtx = null;
+  let ghostCanvas = null;
+  let ghostCtx = null;
 
   if (typeof document !== 'undefined') {
     maskCanvas = document.createElement('canvas');
@@ -35,6 +37,11 @@ export function createCliffOcclusionCompositor() {
     actorCanvas.width = Math.ceil(MAX_W * ACTOR_SUPERSAMPLE);
     actorCanvas.height = Math.ceil(MAX_H * ACTOR_SUPERSAMPLE);
     actorCtx = actorCanvas.getContext('2d');
+
+    ghostCanvas = document.createElement('canvas');
+    ghostCanvas.width = actorCanvas.width;
+    ghostCanvas.height = actorCanvas.height;
+    ghostCtx = ghostCanvas.getContext('2d');
   }
 
   function drawActorWithCliffOcclusion(ctx, entity, drawActorFn, {
@@ -44,6 +51,7 @@ export function createCliffOcclusionCompositor() {
     halfW = 132,
     topH = 128,
     botH = 56,
+    ghostAlpha = 0,
   }) {
     if (!maskCtx || !actorCtx || !entity || !heightCache || !visualCache) {
       drawActorFn(ctx);
@@ -89,7 +97,7 @@ export function createCliffOcclusionCompositor() {
         } else {
           zs = heightCache.sampleZIfReady ? heightCache.sampleZIfReady(px, py) : heightCache.sampleZ(px, py);
         }
-        if (zs !== null && zs > tz + 0.08) {
+        if (zs !== null && zs > tz + 0.22) {
           hasSouthCliff = true;
           break;
         }
@@ -174,8 +182,8 @@ export function createCliffOcclusionCompositor() {
               : heightCache.sampleZ(sx, srcWorldY);
           }
           if (zSrc === null) continue;
-          const isFrontCliff = srcWorldY > entity.y + 2 && zSrc > tz + 0.06;
-          const isSideOverhang = srcWorldY <= entity.y + 2 && zSrc > tz + 0.34;
+          const isFrontCliff = srcWorldY > entity.y + 4 && zSrc > tz + 0.24;
+          const isSideOverhang = srcWorldY <= entity.y + 4 && zSrc > tz + 0.42;
           if (!isFrontCliff && !isSideOverhang) continue;
           if (nearBridge && sampleBridgeAt(sx, srcWorldY, factsProxy)) continue;
           out[(rowBase + i) * 4 + 3] = 255;
@@ -192,7 +200,7 @@ export function createCliffOcclusionCompositor() {
       return 0;
     }
 
-    // 3. 在 1.5× 离屏画布绘制角色 -> Alpha 蒙版 destination-out 精准裁去被山体遮挡部位 -> 合成回主画布
+    // 3. 在 1.5× 离屏画布绘制角色 -> 可选合成「山后水墨淡影」(防硬切腿 Bug 感) -> 裁去被山体遮挡部位合成清晰主体
     const drawW = bw * MASK_STEP;
     const drawH = bh * MASK_STEP;
     const sw = Math.ceil(drawW * ACTOR_SUPERSAMPLE);
@@ -206,6 +214,26 @@ export function createCliffOcclusionCompositor() {
     actorCtx.clearRect(0, 0, sw, sh);
     actorCtx.setTransform(ACTOR_SUPERSAMPLE, 0, 0, ACTOR_SUPERSAMPLE, -x0 * ACTOR_SUPERSAMPLE, -y0 * ACTOR_SUPERSAMPLE);
     drawActorFn(actorCtx);
+
+    if (ghostAlpha > 0.01 && ghostCtx && ghostCanvas) {
+      ghostCtx.save();
+      ghostCtx.setTransform(1, 0, 0, 1, 0, 0);
+      ghostCtx.globalCompositeOperation = 'source-over';
+      ghostCtx.clearRect(0, 0, sw, sh);
+      ghostCtx.drawImage(actorCanvas, 0, 0, sw, sh, 0, 0, sw, sh);
+      ghostCtx.globalCompositeOperation = 'source-in';
+      ghostCtx.imageSmoothingEnabled = true;
+      ghostCtx.drawImage(maskCanvas, 0, 0, bw, bh, 0, 0, sw, sh);
+      ghostCtx.globalCompositeOperation = 'source-atop';
+      ghostCtx.fillStyle = 'rgba(26, 20, 16, 0.36)';
+      ghostCtx.fillRect(0, 0, sw, sh);
+      ghostCtx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = ghostAlpha;
+      ctx.drawImage(ghostCanvas, 0, 0, sw, sh, x0, y0, drawW, drawH);
+      ctx.restore();
+    }
 
     actorCtx.setTransform(1, 0, 0, 1, 0, 0);
     actorCtx.globalCompositeOperation = 'destination-out';
@@ -224,6 +252,7 @@ export function createCliffOcclusionCompositor() {
   function dispose() {
     if (maskCanvas) { maskCanvas.width = 0; maskCanvas.height = 0; maskCanvas = null; maskCtx = null; maskImg = null; }
     if (actorCanvas) { actorCanvas.width = 0; actorCanvas.height = 0; actorCanvas = null; actorCtx = null; }
+    if (ghostCanvas) { ghostCanvas.width = 0; ghostCanvas.height = 0; ghostCanvas = null; ghostCtx = null; }
   }
 
   return { drawActorWithCliffOcclusion, compositeEntityOcclusion, dispose };

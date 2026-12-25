@@ -22,6 +22,7 @@ import { TERRAIN_STYLES } from '../terrain/chunkBaker.js';
 import { createVisualChunkCache } from '../terrain/visualChunkCache.js';
 import { createCliffOcclusionCompositor } from '../terrain/cliffOcclusion.js';
 import { drawOverlookSkylineLayer, drawValleyMistLayer } from '../terrain/skylineLayer.js';
+import { combatInView } from '../render/inkSky.js';
 import { drawTimeGradingOverlay } from '../render/timeGrading.js';
 import { ATTIRE_SHRINE_SPECS } from '../combat/heroBuild.js';
 import { WATCH_BEACON_SPECS } from './mapFogSystem.js';
@@ -56,6 +57,7 @@ import { createWeatherSystem } from './weatherSystem.js';
 import { createCliffCascadesSystem } from './cliffCascades.js';
 import { createGeologicalWondersSystem } from './geologicalWonders.js';
 import { createWayfinderAndLandmarks } from './wayfinderAndLandmarks.js';
+import { createPassGuidanceSystem } from './passGuidance.js';
 import { createInkWashSpriteBank } from '../render/inkWashSprites.js';
 import { createInkSanctuariesSystem } from './inkSanctuaries.js';
 import { createQinDemonBossSystem } from './qinDemonBoss.js';
@@ -364,7 +366,8 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
   const weather = createWeatherSystem({ heightCache, campfires, props: allProps });
   const cliffCascades = createCliffCascadesSystem({ heightCache });
   const geologicalWonders = createGeologicalWondersSystem({ heightCache });
-  const wayfinder = createWayfinderAndLandmarks({ heightCache, spriteBank: inkWashSprites });
+  const wayfinder = createWayfinderAndLandmarks({ heightCache, macroLut, spriteBank: inkWashSprites });
+  const passGuidance = createPassGuidanceSystem({ heightCache, rappelPosts });
   const inkSanctuaries = createInkSanctuariesSystem({ heightCache, spriteBank: inkWashSprites });
   const qinDemonBoss = createQinDemonBossSystem({ heightCache, inkSanctuaries });
   const rainforestAtmosphere = createRainforestAtmosphereSystem();
@@ -604,8 +607,8 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
   }
 
 
-  /** 绘制 4 条绝壁降索与北崖长索铁桩 + 凌空钢索（位于崖后遮挡之后，确保钢索完整跨越绝壁永不断裂！） */
-  function drawRappelCablesAndPosts(ctx, factsProxy, viewRect) {
+  /** 绘制 4 条绝壁降索与北崖长索绞盘木架 + 迎风朱金长幡 + 凌空钢索（远距高辨识度，告别隐蔽小黑柱！） */
+  function drawRappelCablesAndPosts(ctx, factsProxy, viewRect, time = 0) {
     for (let i = 0; i < rappelPosts.length; i++) {
       const p = rappelPosts[i];
       const tx = p.top.x;
@@ -618,42 +621,87 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
       ) continue;
 
       const unlocked = !p.requiresFact || Boolean(factsProxy[p.requiresFact]);
+      const sway = Math.sin(time * 3.6 + i * 2.1) * 4.5;
       ctx.save();
-      for (const [px, py] of [[tx, ty], [bx, by]]) {
-        ctx.fillStyle = 'rgba(20, 16, 12, 0.30)';
+      for (const [px, py, isTop] of [[tx, ty, true], [bx, by, false]]) {
+        // 接地投影 + 崖缘引导石堆
+        ctx.fillStyle = 'rgba(20, 15, 10, 0.34)';
         ctx.beginPath();
-        ctx.ellipse(px, py + 2, 12, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(px + 3, py + 3, 20, 7.5, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#2c241f';
-        ctx.fillRect(px - 5, py - 32, 10, 34);
-        ctx.fillStyle = '#52473d';
-        ctx.fillRect(px - 7, py - 34, 14, 5);
+
+        ctx.fillStyle = '#7b6e5e';
+        ctx.strokeStyle = '#1b140f';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(px - 10, py + 2, 7, 4, -0.1, 0, Math.PI * 2);
+        ctx.ellipse(px + 10, py + 3, 6.5, 3.8, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 厚重铁木双柱绞盘架
+        ctx.fillStyle = '#3d2d20';
+        ctx.strokeStyle = '#18120d';
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(px - 8, py - 46, 6.5, 48);
+        ctx.strokeRect(px - 8, py - 46, 6.5, 48);
+        ctx.fillRect(px + 2, py - 40, 5.5, 42);
+        ctx.strokeRect(px + 2, py - 40, 5.5, 42);
+        // 铁箍横梁与绞索轮
+        ctx.fillStyle = '#5c4e41';
+        ctx.fillRect(px - 11, py - 48, 22, 6);
+        ctx.strokeRect(px - 11, py - 48, 22, 6);
+        ctx.fillStyle = unlocked ? '#c79a52' : '#6c6258';
+        ctx.beginPath();
+        ctx.arc(px, py - 29, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 迎风高辨识度长朱幡（未解锁为灰麻幡，解锁后为朱金醒目引路幡！）
         ctx.fillStyle = unlocked ? '#c43427' : '#7b7064';
-        ctx.fillRect(px + 4, py - 30, 18, 5);
+        ctx.strokeStyle = '#1b140f';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(px + 8, py - 47);
+        ctx.quadraticCurveTo(px + 22, py - 44 + sway * 0.45, px + 34, py - 37 + sway);
+        ctx.lineTo(px + 28, py - 29 + sway * 0.8);
+        ctx.quadraticCurveTo(px + 17, py - 36 + sway * 0.35, px + 8, py - 38);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if (unlocked && isTop) {
+          ctx.strokeStyle = 'rgba(250, 222, 148, 0.80)';
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.moveTo(px + 10, py - 45);
+          ctx.quadraticCurveTo(px + 22, py - 42 + sway * 0.45, px + 32, py - 36 + sway);
+          ctx.stroke();
+        }
       }
       if (unlocked) {
         // 凌空钢索（与 stepRappelRide 严格共享同一二次贝塞尔控制点 midY = (ty+by)*0.5 - 32，确保人物严丝合缝贴索滑降！）
         const midX = (tx + bx) * 0.5;
         const midY = (ty + by) * 0.5 - 32;
-        ctx.strokeStyle = 'rgba(20, 14, 10, 0.22)';
-        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = 'rgba(20, 14, 10, 0.24)';
+        ctx.lineWidth = 3.6;
         ctx.beginPath();
-        ctx.moveTo(tx, ty - 22);
-        ctx.quadraticCurveTo(midX, midY + 12, bx, by - 14);
+        ctx.moveTo(tx, ty - 26);
+        ctx.quadraticCurveTo(midX, midY + 12, bx, by - 18);
         ctx.stroke();
 
         ctx.strokeStyle = '#1e1712';
-        ctx.lineWidth = 2.8;
+        ctx.lineWidth = 3.0;
         ctx.beginPath();
-        ctx.moveTo(tx, ty - 28);
-        ctx.quadraticCurveTo(midX, midY, bx, by - 22);
+        ctx.moveTo(tx, ty - 30);
+        ctx.quadraticCurveTo(midX, midY, bx, by - 26);
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(220, 198, 164, 0.38)';
-        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = 'rgba(244, 214, 152, 0.55)';
+        ctx.lineWidth = 1.05;
         ctx.beginPath();
-        ctx.moveTo(tx, ty - 29);
-        ctx.quadraticCurveTo(midX, midY - 1, bx, by - 23);
+        ctx.moveTo(tx, ty - 31);
+        ctx.quadraticCurveTo(midX, midY - 1, bx, by - 27);
         ctx.stroke();
       }
       ctx.restore();
@@ -884,7 +932,45 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
     domainVisualCache.warmUpAround(worldX, screenY, radiusChunks);
   }
 
-  function renderTerrainLayer(ctx, { camX, camY, zoom, viewW, viewH, time, factsProxy, renderMode = 'normal', stage = null, hero = null, animState = null }) {
+  /** 长视距营火炊烟：让 12 处大世界营火在 1.5~2 屏外即可见袅袅烟柱，自然牵引玩家走向休整点 */
+  function drawCampfireSmokePlumes(ctx, { camX, camY, viewW, viewH, zoom, time, litCampfires = null }) {
+    const halfW = (viewW * 0.5) / zoom + 560;
+    const halfH = (viewH * 0.5) / zoom + 720;
+    for (let i = 0; i < campfires.length; i++) {
+      const c = campfires[i];
+      const sx = c.x;
+      const sy = c.y - (c.terrainZ || 0) * CLIFF_H;
+      if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
+      if (sx < camX - halfW || sx > camX + halfW || sy < camY - halfH || sy > camY + halfH) continue;
+      const isLit = Boolean(litCampfires && typeof litCampfires.has === 'function' ? litCampfires.has(c.id) : false);
+      const plumeH = isLit ? 340 : 210;
+      const puffCount = isLit ? 5 : 3;
+      ctx.save();
+      for (let k = 0; k < puffCount; k++) {
+        const phase = (time * (isLit ? 0.22 : 0.16) + k / puffCount + i * 0.17) % 1;
+        const rise = 24 + phase * plumeH;
+        const drift = Math.sin(time * 0.8 + k * 1.5 + i) * (10 + phase * 32) + phase * 24;
+        const r = (isLit ? 14 : 10) + phase * (isLit ? 36 : 24);
+        const alpha = Math.sin(phase * Math.PI) * (isLit ? 0.28 : 0.16);
+        if (alpha <= 0.015) continue;
+        const grad = ctx.createRadialGradient(sx + drift, sy - rise, 2, sx + drift, sy - rise, r);
+        if (isLit) {
+          grad.addColorStop(0, `rgba(248, 236, 212, ${alpha.toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(248, 236, 212, 0)');
+        } else {
+          grad.addColorStop(0, `rgba(232, 206, 174, ${alpha.toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(232, 206, 174, 0)');
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(sx + drift, sy - rise, r * 1.18, r * 0.84, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function renderTerrainLayer(ctx, { camX, camY, zoom, viewW, viewH, time, factsProxy, litCampfires = null, renderMode = 'normal', stage = null, hero = null, animState = null }) {
     const isInkDomain = renderMode === 'ink_domain';
     if (inkWashSprites.evictIdle) inkWashSprites.evictIdle();
     const activeCache = isInkDomain ? domainVisualCache : visualCache;
@@ -963,10 +1049,13 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
         renderMode,
       });
       drawEncounterBeacons(ctx, allBeacons, { camX, camY, viewW, viewH, zoom, time, clearedOwnerIds, sprites: inkWashSprites });
+      drawCampfireSmokePlumes(ctx, { camX, camY, viewW, viewH, zoom, time, litCampfires });
     }
     return chunkStats;
   }
 
+  let combatFocus = 0;
+  let lastLightTime = 0;
   function renderPostOverlays(ctx, {
     overlookState,
     hero,
@@ -1011,7 +1100,12 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
         visibility: wState.visibility,
       });
     }
+    const battle = combatInView(hero, enemies);
+    const dt = clamp(time - lastLightTime, 0, .1);
+    lastLightTime = time;
+    combatFocus = clamp(combatFocus + dt * (battle ? 8 : -1.7), 0, 1);
     hazards.renderAtmosphereOverlay(ctx, {
+      focus: combatFocus,
       hero,
       enemies,
       stage,
@@ -1025,7 +1119,10 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
       renderMode,
       weatherState: wState,
     });
+    drawTimeGradingOverlay(ctx, viewW, viewH, timeId, combatFocus);
     weather.drawScreenWeatherOverlay(ctx, {
+      focus: combatFocus,
+      enemies,
       hero,
       litCampfires,
       camX,
@@ -1037,7 +1134,7 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
       timeId,
       renderMode,
     });
-    drawTimeGradingOverlay(ctx, viewW, viewH, timeId);
+
   }
 
   /** 幂等按当前世界事实同步凉州总坛编制（撤盾/减弓/分洪哑火/保留已击杀） */
@@ -1135,6 +1232,7 @@ export function createContinentWorld({ styleId = 'C' } = {}) {
     cliffCascades,
     geologicalWonders,
     wayfinder,
+    passGuidance,
     inkSanctuaries,
     qinDemonBoss,
     rainforestAtmosphere,

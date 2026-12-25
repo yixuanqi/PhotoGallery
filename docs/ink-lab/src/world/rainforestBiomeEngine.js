@@ -3,6 +3,7 @@
 // 2) 擎天建木非对称盘错板根多边形（由左右根裙自然收细延伸并分叉支根，洞口圣潭留白清澈！）
 // 3) 宣纸流岚云带（横向流动淡青水墨云雾）+ 前景四角轻盈水墨叶影框景，拉满国画轻盈感与大场面震撼感！
 
+import { paintWetStone } from '../render/wildInk.js';
 import { clamp, lerp } from '../core/math.js';
 import { CLIFF_H, resolveBasinAtPoint } from '../terrain/continentSpec.js';
 import {
@@ -1335,6 +1336,10 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
               ctx.fillStyle = 'rgba(10, 36, 38, 0.36)';
               ctx.beginPath(); ctx.ellipse(2, 4.2, rx * 1.02, ry * 0.96, 0, 0, Math.PI * 2); ctx.fill();
             }
+            if (!isDomain && paintWetStone(ctx, 0, 0, rx, ry, si % 2)) {
+              ctx.restore();
+              continue;
+            }
             ctx.fillStyle = isDomain ? '#dad4c6' : (si % 2 === 0 ? '#748278' : '#808678');
             ctx.beginPath();
             ctx.moveTo(-rx, 1.4);
@@ -1511,6 +1516,10 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
               ctx.beginPath(); ctx.ellipse(0, 2, rx + 5.5, ry + 3.2, 0, 0, Math.PI * 2); ctx.stroke();
               ctx.fillStyle = 'rgba(10, 38, 40, 0.36)';
               ctx.beginPath(); ctx.ellipse(2, 4.5, rx * 1.02, ry * 0.96, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            if (!isDomain && paintWetStone(ctx, 0, 0, rx, ry, si % 2)) {
+              ctx.restore();
+              continue;
             }
             ctx.fillStyle = isDomain ? '#dad4c6' : (si % 2 === 0 ? '#788479' : '#84887a');
             ctx.beginPath();
@@ -1955,6 +1964,10 @@ export function createRainforestBiomeEngine({ heightCache, spriteBank = null }) 
               ctx.beginPath(); ctx.ellipse(0, 2, rx + 5.0, ry + 3.0, 0, 0, Math.PI * 2); ctx.stroke();
               ctx.fillStyle = 'rgba(8, 28, 34, 0.42)';
               ctx.beginPath(); ctx.ellipse(2, 4.2, rx * 1.02, ry * 0.96, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            if (!isDomain && paintWetStone(ctx, 0, 0, rx, ry, si % 2)) {
+              ctx.restore();
+              continue;
             }
             ctx.fillStyle = isDomain ? '#dad4c6' : (si % 2 === 0 ? '#5c7270' : '#687a76');
             ctx.beginPath();

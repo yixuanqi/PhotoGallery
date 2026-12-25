@@ -285,8 +285,8 @@ export function updateEncounterEcology(strongholds, {
  * 渲染远处可见的视觉信标（白炊烟 / 黑焚烟 / 巡逻灯火 / 丹霞经幡）
  */
 export function drawEncounterBeacons(ctx, beacons, { camX, camY, viewW, viewH, zoom, time, clearedOwnerIds = null, sprites = null }) {
-  const halfW = (viewW * 0.5) / zoom + 380;
-  const halfH = (viewH * 0.5) / zoom + 480;
+  const halfW = (viewW * 0.5) / zoom + 560;
+  const halfH = (viewH * 0.5) / zoom + 720;
 
   for (let i = 0; i < beacons.length; i++) {
     const bc = beacons[i];
@@ -301,18 +301,19 @@ export function drawEncounterBeacons(ctx, beacons, { camX, camY, viewW, viewH, z
     ctx.save();
     if (bc.type === 'white_smoke' || bc.type === 'black_smoke') {
       const isDark = bc.type === 'black_smoke' && !ownerCleared;
-      for (let k = 0; k < 5; k++) {
-        const phase = (time * 0.24 + k * 0.2 + i * 0.13) % 1;
-        const rise = phase * (bc.height || 260);
-        const drift = Math.sin(time * 0.9 + k * 1.4 + i) * (14 + phase * 36) + phase * 26;
-        const r = 16 + phase * 42;
-        const alpha = Math.sin(phase * Math.PI) * (isDark ? 0.30 : 0.26);
+      const plumeH = Math.max(bc.height || 340, 340);
+      for (let k = 0; k < 6; k++) {
+        const phase = (time * 0.21 + k / 6 + i * 0.13) % 1;
+        const rise = phase * plumeH;
+        const drift = Math.sin(time * 0.85 + k * 1.35 + i) * (16 + phase * 44) + phase * 34;
+        const r = 18 + phase * 48;
+        const alpha = Math.sin(phase * Math.PI) * (isDark ? 0.34 : 0.29);
         const grad = ctx.createRadialGradient(sx + drift, sy - rise, 2, sx + drift, sy - rise, r);
-        grad.addColorStop(0, isDark ? `rgba(38, 30, 26, ${alpha.toFixed(3)})` : `rgba(244, 238, 224, ${alpha.toFixed(3)})`);
-        grad.addColorStop(1, isDark ? 'rgba(38, 30, 26, 0)' : 'rgba(244, 238, 224, 0)');
+        grad.addColorStop(0, isDark ? `rgba(34, 26, 22, ${alpha.toFixed(3)})` : `rgba(246, 240, 226, ${alpha.toFixed(3)})`);
+        grad.addColorStop(1, isDark ? 'rgba(34, 26, 22, 0)' : 'rgba(246, 240, 226, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.ellipse(sx + drift, sy - rise, r * 1.25, r * 0.85, 0, 0, Math.PI * 2);
+        ctx.ellipse(sx + drift, sy - rise, r * 1.28, r * 0.88, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (bc.type === 'patrol_lantern' || bc.type === 'warm_brazier') {

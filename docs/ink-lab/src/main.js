@@ -1,3 +1,4 @@
+import { worldScale, layoutCombatHud } from './core/combatView.js';
 // 《赤沙悬墨》主装配入口（模块化瘦身版：仅负责核心上下文创建、子系统挂载与启动）
 import { createBrushBank } from './render/brushEngine.js';
 import { createGamepadBridge, loadGameSettings, resolvePerfProfile, saveGameSettings } from './core/gameSettings.js';
@@ -150,14 +151,7 @@ function boot() {
   };
 
   app.getPerfProfile = () => {
-    const isTouch = Boolean(
-      (app.touchControls && app.touchControls.enabled)
-      || (typeof window !== 'undefined' && (
-        'ontouchstart' in window
-        || (navigator && navigator.maxTouchPoints > 0)
-        || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
-      )),
-    );
+    const isTouch = app.touchControls?.isEnabled?.() ?? Boolean(window.matchMedia?.('(pointer: coarse)').matches);
     const vw = app.viewW || (typeof window !== 'undefined' ? window.innerWidth : 1280) || 1280;
     const vh = app.viewH || (typeof window !== 'undefined' ? window.innerHeight : 720) || 720;
     return resolvePerfProfile(app.gameSettings?.perfMode || 'auto', {
@@ -189,11 +183,27 @@ function boot() {
     app.viewH = Math.max(1, Math.round(cssH));
     const prof = app.getPerfProfile();
     app.perfProfile = prof;
-    app.dpr = Number(Math.min(window.devicePixelRatio || 1, prof.maxDpr || 2).toFixed(2));
-    app.canvas.width = Math.round(app.viewW * app.dpr);
-    app.canvas.height = Math.round(app.viewH * app.dpr);
-    app.charCanvas.width = app.canvas.width;
-    app.charCanvas.height = app.canvas.height;
+    const style = getComputedStyle(document.documentElement);
+    const inset = side => parseFloat(style.getPropertyValue('--safe-' + side)) || 0;
+    const slot = layoutCombatHud(app.viewW, app.viewH, app.touchControls?.isEnabled?.(), {
+      left: inset('left'), right: inset('right'), top: inset('top'),
+    });
+    app._hudSlot = slot;
+    const css = document.documentElement.style;
+    css.setProperty('--hero-width', slot.heroWidth + 'px');
+    css.setProperty('--boss-x', slot.center + 'px');
+    css.setProperty('--boss-y', slot.y + 'px');
+    css.setProperty('--boss-width', slot.barWidth + 'px');
+    app.viewScale = worldScale(app.viewW, app.viewH);
+    const budget = Math.sqrt(3200000 / (app.viewW * app.viewH));
+    app.dpr = Number(Math.min(window.devicePixelRatio || 1, prof.maxDpr || 2, Math.max(1, budget)).toFixed(2));
+    const width = Math.round(app.viewW * app.dpr), height = Math.round(app.viewH * app.dpr);
+    if (app.canvas.width !== width || app.canvas.height !== height) {
+      app.canvas.width = app.charCanvas.width = width;
+      app.canvas.height = app.charCanvas.height = height;
+      app._fitZoom = app._lastEffZoom = 0;
+      app._viewX = app._viewY = null;
+    }
   };
   app.resize();
   window.addEventListener('resize', app.resize);

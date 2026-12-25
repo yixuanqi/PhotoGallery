@@ -4,6 +4,8 @@
 // - 错缝手砌青石板 + 沙土羽化边，彻底取代正交机械网格；
 // - 配套 paintChunkInkDetails() 在 1:1 (528×528) 离屏块上叠加焦墨崖唇勾边、斧劈短皴、东西侧崖立体岩阶、地表干裂、碎石与贴崖枯草（零运行时逐帧开销）。
 
+import { paintGroundTuft } from '../render/wildInk.js';
+import { paintTerrainWash } from '../render/terrainInk.js';
 import { clamp, hash1, lerp, smoothstep } from '../core/math.js';
 import {
   BAKE_SCALE,
@@ -437,29 +439,52 @@ function computeGroundColor(wx, wy, z, road, stone, river, shadow, nx, ny, bw, r
   }
 
   // 古驿道与风蚀沙石路面（玄墨王城内保留玄石墨玉砖庭，绝不被黄沙土路覆盖！）
+  // 强化夯土路心与风沙浅肩明暗辨识度，让古道在丹霞/草原/雨林/雪原上均可一眼循迹前行！
   if ((road > 0.04 || stone > 0.06) && bw.citadel < 0.35) {
-    const edgeNoise = (fastNoise(wx * 0.055, wy * 0.055) - 0.5) * 0.28;
-    const wear = smoothstep(0.08, 0.88, Math.max(road, stone * 0.90) + edgeNoise);
-    const rut = Math.sin(wy * 0.11 + fastNoise(wx * 0.024, wy * 0.024) * 3.2) * 3.6;
-    const roadGrain = (fastNoise(wx * 0.34, wy * 0.34) - 0.5) * 9.0;
-    // 夯土古道基色（东关焦土古道自动转入烟熏炭灰车辙，不抢回亮黄沙色！）
+    const edgeNoise = (fastNoise(wx * 0.055, wy * 0.055) - 0.5) * 0.24;
+    const rawBand = Math.max(road, stone * 0.90) + edgeNoise;
+    const wear = smoothstep(0.06, 0.78, rawBand);
+    const core = smoothstep(0.36, 0.86, rawBand);
+    // 路缘浅风沙肩（0.08~0.38 处轻微泛浅，衬托中央深色夯土车辙路带）
+    const shoulder = smoothstep(0.06, 0.24, rawBand) * (1 - smoothstep(0.28, 0.54, rawBand));
+    // 双车辙自然碾压暗纹
+    const rutWave = Math.abs(Math.sin(wy * 0.085 + wx * 0.018 + fastNoise(wx * 0.022, wy * 0.022) * 3.0));
+    const rutShade = -smoothstep(0.55, 0.92, rutWave) * 10.5 * core;
+    const roadGrain = (fastNoise(wx * 0.34, wy * 0.34) - 0.5) * 8.5;
+    // 夯土古道基色（按生态群系自然入画：丹霞暖赭夯土 / 东关烟熏焦土 / 雷台玄青石道 / 雨林青苔古径）
     const bk = clamp(bw.burnt * 1.15, 0, 1);
-    let rr = lerp(192, 114, bk) + rut + roadGrain;
-    let rg = lerp(158, 99,  bk) + rut * 0.88 + roadGrain * 0.90;
-    let rb = lerp(118, 86,  bk) + rut * 0.74 + roadGrain * 0.80;
-    // 石阶/桥头区域：仅叠加半埋沙土中的自然青灰磨圆踏石斑块（零砖墙直线缝！）
+    const thk = clamp((bw.thunder || 0) * 1.15, 0, 1);
+    const rfk = clamp((bw.rainforest || 0) * 1.05, 0, 1);
+    let baseR = lerp(164, 102, bk);
+    let baseG = lerp(130, 88,  bk);
+    let baseB = lerp(94,  76,  bk);
+    if (thk > 0.01) {
+      baseR = lerp(baseR, 118, thk);
+      baseG = lerp(baseG, 122, thk);
+      baseB = lerp(baseB, 142, thk);
+    }
+    if (rfk > 0.01) {
+      baseR = lerp(baseR, 124, rfk * 0.72);
+      baseG = lerp(baseG, 128, rfk * 0.72);
+      baseB = lerp(baseB, 96,  rfk * 0.72);
+    }
+    let rr = baseR + rutShade + roadGrain + shoulder * 16;
+    let rg = baseG + rutShade * 0.88 + roadGrain * 0.90 + shoulder * 14;
+    let rb = baseB + rutShade * 0.74 + roadGrain * 0.80 + shoulder * (thk > 0.2 ? 16 : 9);
+    // 石阶/桥头区域：叠加半埋沙土中的自然青灰磨圆踏石斑块（零砖墙直线缝！）
     if (stone > 0.12) {
       const stMask = smoothstep(0.16, 0.82, stone + edgeNoise * 0.7);
       const slabN = fastNoise(wx * 0.095 + 7, wy * 0.115 + 13);
       const slab = smoothstep(0.42, 0.68, slabN) * stMask;
       const stVar = (fastNoise(wx * 0.04, wy * 0.04) - 0.5) * 14;
-      rr = lerp(rr, 174 + stVar, slab * 0.62);
-      rg = lerp(rg, 160 + stVar * 0.92, slab * 0.62);
-      rb = lerp(rb, 138 + stVar * 0.85, slab * 0.62);
+      rr = lerp(rr, 168 + stVar, slab * 0.62);
+      rg = lerp(rg, 154 + stVar * 0.92, slab * 0.62);
+      rb = lerp(rb, 132 + stVar * 0.85, slab * 0.62);
     }
-    r = lerp(r, rr, wear * 0.72);
-    g = lerp(g, rg, wear * 0.72);
-    b = lerp(b, rb, wear * 0.72);
+    const blend = wear * 0.84;
+    r = lerp(r, rr, blend);
+    g = lerp(g, rg, blend);
+    b = lerp(b, rb, blend);
   } else if (bw.danxia > 0.25 && z > 0.65) {
     // 西风沙口连绵沙丘受光金沙脊与背风赭影 + 丹霞风蚀细沙纹！
     const inWestDune = wx > 2000 && wx < 8300 && wy > 7000 && wy < 12200 && z > 0.72 && z < 1.32;
@@ -782,9 +807,13 @@ export function createVisualChunkBakeState(cx, cy, {
     }
     tileGrid.push(row);
   }
-  const tightWyStart = minTileZ < 90
+  const localStart = minTileZ < 90
     ? Math.max(wyStart, Math.floor(scrY0 + Math.floor(minTileZ * CLIFF_H) - 24))
     : wyStart;
+  // Neighbouring tiles can use different minZ. Keep both the projection
+  // samples and the two-row biome cadence locked to the same world grid.
+  const stride = effScale * 2;
+  const tightWyStart = Math.max(wyStart, Math.floor(localStart / stride) * stride);
   const tightWyEnd = Math.min(wyEnd, Math.ceil(scrY0 + fullSize + Math.ceil(maxTileZ * CLIFF_H) + 14));
 
   return {
@@ -819,6 +848,7 @@ export function createVisualChunkBakeState(cx, cy, {
     rimSpans: [],
     cliffSpans: [],
     sideCliffs: [],
+    northRidges: [],
     px: 0,
     elapsedMs: 0,
   };
@@ -839,7 +869,7 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
     tileGrid, tightWyStart, tightWyEnd,
     rgba, srcY,
     bwObj, groundRgb, prevGroundRgb, colRgb, faceRgb, rowRgb, prevRgb,
-    rimSpans, cliffSpans, sideCliffs,
+    rimSpans, cliffSpans, sideCliffs, northRidges,
   } = st;
 
   while (st.px < bw) {
@@ -856,6 +886,30 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
     let biomeStep = 0;
     let lastRimPy = -999;
     let lastSidePy = -999;
+    let inNorthClimb = false;
+    let climbStartZ = 0;
+    let climbBestPy = 1e9;
+    let climbBestZ = -99;
+    let climbBestNx = 0;
+    let climbBestNy = 0;
+    let climbBestSlope = 0;
+    let climbBestRim = 0;
+    let climbBestBCode = 0;
+    const flushNorthClimb = () => {
+      if (inNorthClimb && (climbBestZ - climbStartZ >= 0.20) && climbBestPy >= -34 && climbBestPy <= bh + 34) {
+        northRidges.push(
+          localX1,
+          climbBestPy * bakeScale,
+          climbBestZ,
+          climbBestNx,
+          climbBestNy,
+          Math.min(1, Math.max(climbBestSlope * 26, climbBestRim)),
+          climbBestBCode,
+          climbBestRim,
+        );
+      }
+      inNorthClimb = false;
+    };
 
     for (let wy = tightWyStart; wy <= tightWyEnd; wy += bakeScale) {
       const tyIdx = clamp(((wy / HEIGHT_TILE_PX) | 0) - tyMin, 0, tyMax - tyMin);
@@ -881,6 +935,57 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
       const py = Math.floor(pyF);
 
       if (((prevPy === null || prevPy < 0) && py < 0) || (prevPy !== null && prevPy >= bh && py >= bh)) {
+        // 跨水平分块边界连续追踪北向陡崖：在分块上下 ±80px 边距内持续累积 climbStartZ -> climbBestZ，彻底根除块缝断崖！
+        if (!isCoarse && (px & 1) === 0 && py >= -42 && py <= bh + 42) {
+          const fNxM = tile.fieldNx;
+          const fNyM = tile.fieldNy;
+          const nxM = (fNxM[i00] + (fNxM[i10] - fNxM[i00]) * txFrac) * (1 - tyFrac)
+            + (fNxM[i01] + (fNxM[i11] - fNxM[i01]) * txFrac) * tyFrac;
+          const nyM = (fNyM[i00] + (fNyM[i10] - fNyM[i00]) * txFrac) * (1 - tyFrac)
+            + (fNyM[i01] + (fNyM[i11] - fNyM[i01]) * txFrac) * tyFrac;
+          const slM = Math.sqrt(nxM * nxM + nyM * nyM);
+          const fRdM = tile.fieldRoad;
+          const rdM = (fRdM[i00] + (fRdM[i10] - fRdM[i00]) * txFrac) * (1 - tyFrac)
+            + (fRdM[i01] + (fRdM[i11] - fRdM[i01]) * txFrac) * tyFrac;
+          const fStM = tile.fieldStone;
+          const stM = (fStM[i00] + (fStM[i10] - fStM[i00]) * txFrac) * (1 - tyFrac)
+            + (fStM[i01] + (fStM[i11] - fStM[i01]) * txFrac) * tyFrac;
+          const stepUpM = prevPy !== null ? (z - prevZ) : 0;
+          const climbingM = ((nyM > 0.0052 && slM > 0.0058) || stepUpM > 0.14) && rdM < 0.35 && stM < 0.45;
+          if (climbingM) {
+            const fRmM = tile.fieldRim;
+            const rmM = (fRmM[i00] + (fRmM[i10] - fRmM[i00]) * txFrac) * (1 - tyFrac)
+              + (fRmM[i01] + (fRmM[i11] - fRmM[i01]) * txFrac) * tyFrac;
+            if (!inNorthClimb) {
+              macroLut.sampleMacroBiome(wx, wy, bwObj);
+              inNorthClimb = true;
+              climbStartZ = prevPy !== null ? prevZ : z;
+              climbBestPy = py;
+              climbBestZ = z;
+              climbBestNx = nxM;
+              climbBestNy = nyM;
+              climbBestSlope = slM;
+              climbBestRim = rmM;
+              climbBestBCode = bwObj.snow > 0.45 ? 1
+                : (bwObj.rainforest || 0) > 0.35 ? 2
+                  : (bwObj.thunder || 0) > 0.35 ? 3
+                    : Math.max(bwObj.citadel, bwObj.burnt) > 0.35 ? 4
+                      : (bwObj.grassland || 0) > 0.35 ? 5
+                        : 0;
+            } else if (z >= climbBestZ) {
+              climbBestZ = z;
+              climbBestPy = py;
+              climbBestNx = nxM;
+              climbBestNy = nyM;
+              if (slM > climbBestSlope) climbBestSlope = slM;
+              if (rmM > climbBestRim) climbBestRim = rmM;
+            }
+          } else if (inNorthClimb) {
+            flushNorthClimb();
+          }
+        } else if (inNorthClimb) {
+          flushNorthClimb();
+        }
         prevPy = py;
         prevPyF = pyF;
         prevZ = z;
@@ -1046,13 +1151,45 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
         }
       }
 
-      // 收集稀疏崖唇勾边与东西侧崖锚点（供 1:1 528×528 矢量水墨层精准描骨；粗 LOD 跳过！）
-      if (!isCoarse && (px & 1) === 0 && py >= 1 && py < bh - 1) {
-        if (rim > 0.62 && road < 0.35 && stone < 0.45 && py - lastRimPy >= 2) {
+      // 收集稀疏崖唇勾边、北向陡崖唯一主脊线与东西侧崖锚点（供 1:1 528×528 矢量水墨层精准描骨；粗 LOD 跳过！）
+      if (!isCoarse && (px & 1) === 0) {
+        if (py >= 1 && py < bh - 1 && rim > 0.62 && road < 0.35 && stone < 0.45 && py - lastRimPy >= 2) {
           rimSpans.push(localX1, py * bakeScale, z, nx, ny, rim);
           lastRimPy = py;
         }
-        if ((px & 3) === 0 && Math.abs(nx) > 0.028 && slope > 0.032 && Math.abs(ny) < 0.024 && stone < 0.30 && py - lastSidePy >= 5) {
+        // 北向陡崖（南侧更高山体折返遮挡北侧低地）：按精确 2.5D 折返斜率阈值 (ny > 0.0052) 捕获每一段反折崖脊！
+        const stepUpZ = hasPrev ? (z - prevZ) : 0;
+        const climbingNorthCliff = ((ny > 0.0052 && slope > 0.0058) || stepUpZ > 0.14) && road < 0.35 && stone < 0.45;
+        if (climbingNorthCliff) {
+          if (!inNorthClimb) {
+            inNorthClimb = true;
+            climbStartZ = hasPrev ? prevZ : z;
+            climbBestPy = py;
+            climbBestZ = z;
+            climbBestNx = nx;
+            climbBestNy = ny;
+            climbBestSlope = slope;
+            climbBestRim = rim;
+            climbBestBCode = bwObj.snow > 0.45 ? 1
+              : (bwObj.rainforest || 0) > 0.35 ? 2
+                : (bwObj.thunder || 0) > 0.35 ? 3
+                  : Math.max(bwObj.citadel, bwObj.burnt) > 0.35 ? 4
+                    : (bwObj.grassland || 0) > 0.35 ? 5
+                      : 0;
+          } else {
+            if (z >= climbBestZ) {
+              climbBestZ = z;
+              climbBestPy = py;
+              climbBestNx = nx;
+              climbBestNy = ny;
+              if (slope > climbBestSlope) climbBestSlope = slope;
+              if (rim > climbBestRim) climbBestRim = rim;
+            }
+          }
+        } else if (inNorthClimb) {
+          flushNorthClimb();
+        }
+        if ((px & 3) === 0 && py >= 1 && py < bh - 1 && Math.abs(nx) > 0.028 && slope > 0.032 && Math.abs(ny) < 0.024 && stone < 0.30 && py - lastSidePy >= 5) {
           sideCliffs.push(localX1, py * bakeScale, z, nx, slope, bwObj.snow);
           lastSidePy = py;
         }
@@ -1071,6 +1208,7 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
       prevRgb[2] = colRgb[2];
       hasPrev = true;
     }
+    if (inNorthClimb) flushNorthClimb();
     st.px = px + 1;
     if (hasBudget && (st.px & 3) === 0 && st.px < bw && performance.now() >= deadline) {
       st.elapsedMs += performance.now() - t0;
@@ -1091,7 +1229,7 @@ export function advanceVisualChunkBake(st, budgetMs = Infinity) {
     rgba,
     srcY,
     bakeMs: st.elapsedMs,
-    inkFeatures: isCoarse ? null : { rimSpans, cliffSpans, sideCliffs },
+    inkFeatures: isCoarse ? null : { rimSpans, cliffSpans, sideCliffs, northRidges },
   };
 }
 
@@ -1119,12 +1257,25 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // --- Pass 1: 东西向侧崖阶梯岩肩 + 崖脚落石（全合批单次 stroke，耗时骤降 85%！） ---
+  // --- Pass 1: 东西向侧崖阶梯岩肩 + 崖外落影 + 崖脚落石（全合批单次 stroke，耗时骤降 85%！） ---
   const sideCliffs = inkFeatures ? inkFeatures.sideCliffs : [];
   if (sideCliffs.length > 0) {
     const rockList = [];
-    ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.56)' : 'rgba(40, 22, 14, 0.42)';
-    ctx.lineWidth = 1.15;
+    if (!isDomain) {
+      // 东西侧崖外侧陡降软阴影带（强化垂直阶差可读性，避免侧崖看扁）
+      ctx.fillStyle = 'rgba(26, 18, 12, 0.22)';
+      ctx.beginPath();
+      for (let i = 0; i < sideCliffs.length; i += 6) {
+        const lx = sideCliffs[i];
+        const ly = sideCliffs[i + 1];
+        const nx = sideCliffs[i + 3];
+        const outDir = nx > 0 ? -1 : 1;
+        ctx.rect(outDir > 0 ? lx : (lx - 10), ly - 6, 10, 13);
+      }
+      ctx.fill();
+    }
+    ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.68)' : 'rgba(34, 18, 11, 0.58)';
+    ctx.lineWidth = 1.75;
     ctx.beginPath();
     for (let i = 0; i < sideCliffs.length; i += 6) {
       const lx = sideCliffs[i];
@@ -1232,6 +1383,322 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
     }
   }
 
+  // --- Pass 2.6: 北向陡崖（南高北低）真实 2.5D 俯视崖顶岩脊与北侧深谷落影 ---
+  // 彻底根除“倒挂路缘石/灰阶人行道”视觉错觉：
+  // 1) 绝不在崖线南侧绘制向下朝向的褐色砖墙带（避免大脑误判“上高下低”）；
+  // 2) 北侧低谷仅绘一层连续丝滑渐隐的深谷坠落阴影（零三层灰阶台阶带）；
+  // 3) 崖缘本身由高台地面自然隆起为不规则、大小错落的宋画斧劈皴岩肩群（向上探入谷影，南面柔化融入高台草地/黄沙，零底框黑线！）。
+  const northRidges = inkFeatures ? inkFeatures.northRidges : [];
+  if (northRidges.length > 0) {
+    const chains = [];
+    for (let i = 0; i < northRidges.length; i += 8) {
+      const pt = {
+        x: northRidges[i],
+        y: northRidges[i + 1],
+        z: northRidges[i + 2],
+        steep: northRidges[i + 5],
+        bCode: northRidges[i + 6] | 0,
+      };
+      let attached = false;
+      for (let c = chains.length - 1; c >= 0; c--) {
+        const ch = chains[c];
+        const last = ch[ch.length - 1];
+        const dx = pt.x - last.x;
+        if (dx > 0 && dx <= 12 && Math.abs(pt.y - last.y) <= 18) {
+          ch.push(pt);
+          attached = true;
+          break;
+        }
+      }
+      if (!attached) chains.push([pt]);
+    }
+
+    const ridgeBw = createBiomeWeightObj();
+    const sampleCliffPalette = (wxS, wyS) => {
+      macroLut.sampleMacroBiome(wxS, wyS, ridgeBw);
+      let litR = 202, litG = 154, litB = 104;
+      let midR = 148, midG = 102, midB = 68;
+      let shR = 72, shG = 48, shB = 34;
+      let turfR = 194, turfG = 160, turfB = 112;
+      if (ridgeBw.snow > 0.01) {
+        const k = clamp(ridgeBw.snow, 0, 1);
+        litR = lerp(litR, 224, k); litG = lerp(litG, 236, k); litB = lerp(litB, 246, k);
+        midR = lerp(midR, 124, k); midG = lerp(midG, 144, k); midB = lerp(midB, 160, k);
+        shR = lerp(shR, 58, k);    shG = lerp(shG, 74, k);    shB = lerp(shB, 90, k);
+        turfR = lerp(turfR, 214, k); turfG = lerp(turfG, 224, k); turfB = lerp(turfB, 232, k);
+      }
+      if ((ridgeBw.rainforest || 0) > 0.01) {
+        const k = clamp(ridgeBw.rainforest, 0, 1);
+        litR = lerp(litR, 108, k); litG = lerp(litG, 134, k); litB = lerp(litB, 104, k);
+        midR = lerp(midR, 64, k);  midG = lerp(midG, 92, k);  midB = lerp(midB, 72, k);
+        shR = lerp(shR, 30, k);    shG = lerp(shG, 48, k);    shB = lerp(shB, 38, k);
+        turfR = lerp(turfR, 82, k); turfG = lerp(turfG, 118, k); turfB = lerp(turfB, 80, k);
+      }
+      if ((ridgeBw.thunder || 0) > 0.01) {
+        const k = clamp(ridgeBw.thunder, 0, 1);
+        litR = lerp(litR, 108, k); litG = lerp(litG, 114, k); litB = lerp(litB, 138, k);
+        midR = lerp(midR, 68, k);  midG = lerp(midG, 74, k);  midB = lerp(midB, 96, k);
+        shR = lerp(shR, 34, k);    shG = lerp(shG, 38, k);    shB = lerp(shB, 54, k);
+        turfR = lerp(turfR, 76, k); turfG = lerp(turfG, 82, k); turfB = lerp(turfB, 102, k);
+      }
+      const darkW = clamp(Math.max(ridgeBw.citadel || 0, ridgeBw.burnt || 0), 0, 1);
+      if (darkW > 0.01) {
+        litR = lerp(litR, 114, darkW); litG = lerp(litG, 106, darkW); litB = lerp(litB, 96, darkW);
+        midR = lerp(midR, 76, darkW);  midG = lerp(midG, 70, darkW);  midB = lerp(midB, 64, darkW);
+        shR = lerp(shR, 38, darkW);    shG = lerp(shG, 34, darkW);    shB = lerp(shB, 30, darkW);
+        turfR = lerp(turfR, 102, darkW); turfG = lerp(turfG, 94, darkW); turfB = lerp(turfB, 84, darkW);
+      }
+      if ((ridgeBw.grassland || 0) > 0.01) {
+        const k = clamp(ridgeBw.grassland, 0, 1);
+        litR = lerp(litR, 174, k); litG = lerp(litG, 166, k); litB = lerp(litB, 118, k);
+        midR = lerp(midR, 122, k); midG = lerp(midG, 114, k); midB = lerp(midB, 84, k);
+        shR = lerp(shR, 58, k);    shG = lerp(shG, 54, k);    shB = lerp(shB, 42, k);
+        turfR = lerp(turfR, 162, k); turfG = lerp(turfG, 164, k); turfB = lerp(turfB, 102, k);
+      }
+      return {
+        lit: `rgb(${Math.round(litR)},${Math.round(litG)},${Math.round(litB)})`,
+        mid: `rgb(${Math.round(midR)},${Math.round(midG)},${Math.round(midB)})`,
+        sh: `rgb(${Math.round(shR)},${Math.round(shG)},${Math.round(shB)})`,
+        turfRgba: (a) => `rgba(${Math.round(turfR)},${Math.round(turfG)},${Math.round(turfB)},${a})`,
+      };
+    };
+
+    for (let c = 0; c < chains.length; c++) {
+      const ch = chains[c];
+      if (ch.length < 2) continue;
+      const firstPt = ch[0];
+      const lastPt = ch[ch.length - 1];
+      const leftTouchesEdge = firstPt.x <= 10;
+      const rightTouchesEdge = lastPt.x >= fullSize - 10;
+      const workPts = ch.slice();
+      if (leftTouchesEdge) workPts.unshift({ ...firstPt, x: firstPt.x - 16 });
+      if (rightTouchesEdge) workPts.push({ ...lastPt, x: lastPt.x + 16 });
+
+      // 1) 绝对跨块零接缝的丝滑深谷坠落影（7 层柔和宽笔触沿实际曲线逐点北移，完全不依赖分块 avgY！）
+      if (!isDomain) {
+        const shLayers = [
+          { off: 4,  lw: 14, a: 0.16 },
+          { off: 12, lw: 20, a: 0.12 },
+          { off: 21, lw: 24, a: 0.09 },
+          { off: 31, lw: 28, a: 0.065 },
+          { off: 42, lw: 32, a: 0.045 },
+          { off: 53, lw: 34, a: 0.028 },
+          { off: 64, lw: 34, a: 0.014 },
+        ];
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let s = 0; s < shLayers.length; s++) {
+          const ly = shLayers[s];
+          ctx.strokeStyle = `rgba(18, 14, 11, ${ly.a})`;
+          ctx.lineWidth = ly.lw;
+          ctx.beginPath();
+          for (let k = 0; k < workPts.length; k++) {
+            const tk = (leftTouchesEdge ? 1 : smoothstep(0, 5, k))
+              * (rightTouchesEdge ? 1 : smoothstep(0, 5, workPts.length - 1 - k));
+            const px = workPts[k].x;
+            const py = workPts[k].y - ly.off * tk;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2) 连续有机起伏的崖顶山脊岬角（逐点世界坐标采样 + 3 层软羽化带，跨任意斜坡分块 0.0px 色差与位移！）
+      const crestPts = [];
+      const midBandPts = [];
+      const rimBandPts = [];
+      const skirtPts = [];
+      for (let k = 0; k < workPts.length; k++) {
+        const p = workPts[k];
+        const wx = scrX0 + p.x;
+        const wy = scrY0 + p.y;
+        const tL = leftTouchesEdge ? 1 : smoothstep(0, 5, k);
+        const tR = rightTouchesEdge ? 1 : smoothstep(0, 5, workPts.length - 1 - k);
+        const taper = tL * tR;
+        const nBroad = fastNoise(wx * 0.0085 + 3.1, wy * 0.004 + 1.7);
+        const nMid   = fastNoise(wx * 0.024  + 11.3, wy * 0.011 + 5.9);
+        const nFine  = fastNoise(wx * 0.068  + 29.7, wy * 0.022 + 13.1);
+        const cH = (7.5 + nBroad * 13.0 + nMid * 6.5 + (nFine - 0.5) * 4.0 + p.steep * 5.0) * taper;
+        const sH = (9.5 + nBroad * 6.5) * taper;
+        crestPts.push(p.x, p.y - cH);
+        midBandPts.push(p.x, p.y - cH * 0.42);
+        rimBandPts.push(p.x, p.y + sH * 0.28);
+        skirtPts.push(p.x, p.y + sH);
+      }
+
+      const traceBand = (upper, lower) => {
+        ctx.beginPath();
+        ctx.moveTo(upper[0], upper[1]);
+        for (let i = 2; i < upper.length; i += 2) ctx.lineTo(upper[i], upper[i + 1]);
+        for (let i = lower.length - 2; i >= 0; i -= 2) ctx.lineTo(lower[i], lower[i + 1]);
+        ctx.closePath();
+      };
+
+      const xStartL = workPts[0].x;
+      const yStartL = workPts[0].y;
+      const xEndL = workPts[workPts.length - 1].x;
+      const yEndL = workPts[workPts.length - 1].y;
+      const palStart = sampleCliffPalette(scrX0 + xStartL, scrY0 + yStartL);
+      const palMid = sampleCliffPalette(scrX0 + (xStartL + xEndL) * 0.5, scrY0 + (yStartL + yEndL) * 0.5);
+      const palEnd = sampleCliffPalette(scrX0 + xEndL, scrY0 + yEndL);
+      const makeSpanGrad = (pick) => {
+        if (typeof ctx.createLinearGradient !== 'function') return pick(palMid);
+        const g = ctx.createLinearGradient(xStartL, yStartL, Math.max(xStartL + 1, xEndL), yEndL);
+        g.addColorStop(0, pick(palStart));
+        g.addColorStop(0.5, pick(palMid));
+        g.addColorStop(1, pick(palEnd));
+        return g;
+      };
+
+      ctx.save();
+      if (isDomain) {
+        traceBand(crestPts, skirtPts);
+        ctx.fillStyle = 'rgba(26, 23, 20, 0.44)';
+        ctx.fill();
+      } else {
+        // 底层：柔和向南融进高台的暖亮岩坡
+        ctx.globalAlpha = 0.42;
+        traceBand(midBandPts, skirtPts);
+        ctx.fillStyle = makeSpanGrad((p) => p.lit);
+        ctx.fill();
+
+        // 中层：浑厚岩肩主色
+        ctx.globalAlpha = 0.88;
+        traceBand(crestPts, rimBandPts);
+        ctx.fillStyle = makeSpanGrad((p) => p.mid);
+        ctx.fill();
+
+        // 顶层：北侧背阴峭崖折面（上暗下亮，明确“南高北低”立体方向！）
+        ctx.globalAlpha = 0.86;
+        traceBand(crestPts, midBandPts);
+        ctx.fillStyle = makeSpanGrad((p) => p.sh);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+
+        // 崖脊内部稀疏宋画斜向斧劈皴笔触
+        if (typeof ctx.clip === 'function') {
+          ctx.save();
+          traceBand(crestPts, rimBandPts);
+          ctx.clip();
+          ctx.strokeStyle = 'rgba(30, 18, 12, 0.22)';
+          ctx.lineWidth = 1.65;
+          ctx.beginPath();
+          for (let k = 0; k < workPts.length; k += 2) {
+            const wx = scrX0 + workPts[k].x;
+            const h = cellHash(Math.floor(wx / 18), 53, 311);
+            if (h < 0.62) continue;
+            const cx0 = crestPts[k * 2];
+            const cy0 = crestPts[k * 2 + 1] + 2;
+            const len = 8 + (h - 0.62) * 28;
+            ctx.moveTo(cx0, cy0);
+            ctx.lineTo(cx0 + len * 0.35, cy0 + len * 0.85);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 崖顶受光暖边（沿中脊柔和提亮）
+        ctx.strokeStyle = 'rgba(250, 236, 204, 0.28)';
+        ctx.lineWidth = 1.45;
+        ctx.beginPath();
+        ctx.moveTo(midBandPts[0], midBandPts[1]);
+        for (let i = 2; i < midBandPts.length; i += 2) ctx.lineTo(midBandPts[i], midBandPts[i + 1]);
+        ctx.stroke();
+      }
+
+      // 仅勾勒北向（顶部）自然起伏的焦墨山脊线，南侧彻底融地零底框！
+      ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.84)' : 'rgba(34, 22, 15, 0.56)';
+      ctx.lineWidth = isDomain ? 1.85 : 1.7;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(crestPts[0], crestPts[1]);
+      for (let i = 2; i < crestPts.length; i += 2) ctx.lineTo(crestPts[i], crestPts[i + 1]);
+      ctx.stroke();
+      ctx.restore();
+
+      // 3) 稀疏点缀的大尺度崖缘不规则卧石/岩岬（间距 ~135px，打破单一线条感，完全不重复！）
+      const sampleChainYAtLocalX = (lx) => {
+        if (lx <= workPts[0].x) return { y: workPts[0].y, steep: workPts[0].steep, taper: leftTouchesEdge ? 1 : 0 };
+        const last = workPts[workPts.length - 1];
+        if (lx >= last.x) return { y: last.y, steep: last.steep, taper: rightTouchesEdge ? 1 : 0 };
+        for (let k = 0; k < workPts.length - 1; k++) {
+          const a = workPts[k];
+          const b = workPts[k + 1];
+          if (lx >= a.x && lx <= b.x) {
+            const u = (b.x - a.x) > 0.01 ? (lx - a.x) / (b.x - a.x) : 0;
+            const kf = k + u;
+            const tL = leftTouchesEdge ? 1 : smoothstep(0, 5, kf);
+            const tR = rightTouchesEdge ? 1 : smoothstep(0, 5, workPts.length - 1 - kf);
+            return { y: lerp(a.y, b.y, u), steep: lerp(a.steep, b.steep, u), taper: tL * tR };
+          }
+        }
+        return null;
+      };
+
+      const OUTCROP_CELL = 136;
+      const gMin = Math.floor((scrX0 + workPts[0].x - OUTCROP_CELL) / OUTCROP_CELL);
+      const gMax = Math.ceil((scrX0 + workPts[workPts.length - 1].x + OUTCROP_CELL) / OUTCROP_CELL);
+      for (let gx = gMin; gx <= gMax; gx++) {
+        const h1 = cellHash(gx, 71, 409);
+        if (h1 < 0.36) continue;
+        const h2 = cellHash(gx, 73, 419);
+        const h3 = cellHash(gx, 79, 431);
+        const wxC = gx * OUTCROP_CELL + h2 * OUTCROP_CELL * 0.72;
+        const lxC = wxC - scrX0;
+        if (lxC < -56 || lxC > fullSize + 56) continue;
+        const hit = sampleChainYAtLocalX(lxC);
+        if (!hit || hit.taper < 0.45) continue;
+
+        const pal = sampleCliffPalette(wxC, scrY0 + hit.y);
+        const halfW = (26 + h3 * 24) * hit.taper;
+        const crestH = (18 + h1 * 14) * hit.taper;
+        const skirtH = 10 * hit.taper;
+        const by = hit.y;
+        const skew = (h2 - 0.5) * halfW * 0.5;
+        const pts = [
+          [lxC - halfW, by + skirtH * 0.4],
+          [lxC - halfW * 0.78, by - crestH * 0.55],
+          [lxC - halfW * 0.18 + skew, by - crestH],
+          [lxC + halfW * 0.46 + skew * 0.5, by - crestH * 0.68],
+          [lxC + halfW, by + skirtH * 0.4],
+          [lxC + halfW * 0.35, by + skirtH],
+          [lxC - halfW * 0.35, by + skirtH],
+        ];
+        ctx.save();
+        if (isDomain) {
+          ctx.fillStyle = 'rgba(24, 21, 18, 0.50)';
+        } else if (typeof ctx.createLinearGradient === 'function') {
+          const og = ctx.createLinearGradient(0, by - crestH, 0, by + skirtH);
+          og.addColorStop(0, pal.sh);
+          og.addColorStop(0.45, pal.mid);
+          og.addColorStop(0.78, pal.lit);
+          og.addColorStop(1, pal.turfRgba(0));
+          ctx.fillStyle = og;
+        } else {
+          ctx.fillStyle = pal.mid;
+        }
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = isDomain ? 'rgba(17, 15, 13, 0.80)' : 'rgba(34, 20, 14, 0.46)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        ctx.lineTo(pts[1][0], pts[1][1]);
+        ctx.lineTo(pts[2][0], pts[2][1]);
+        ctx.lineTo(pts[3][0], pts[3][1]);
+        ctx.lineTo(pts[4][0], pts[4][1]);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
   // --- Pass 2.8 & Pass 3: 崖唇柔墨压边（1,000+ 独立描边合批为 4 次统一 stroke！） ---
   const isNearMicroTerrace = (wx0, wy0) => {
     for (let m = 0; m < MICRO_TERRACES.length; m++) {
@@ -1256,6 +1723,8 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
       const ny = rimSpans[i + 4];
       const str = rimSpans[i + 5];
       if (str < 0.66) continue;
+      // 北向陡崖已由 Pass 2.6 绘制有机斧劈皴岩肩群，此处跳过纯北向虚线勾边以免破坏自然岩脊轮廓！
+      if (ny > 0.0052 && Math.abs(nx) < 0.016) continue;
       const nLen = Math.hypot(nx, ny) || 1;
       const tx = -ny / nLen;
       const ty = nx / nLen;
@@ -1461,6 +1930,7 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
         }
       } else if ((bwTmp.thunder || 0) < 0.42 && (z > 0.20 || (bwTmp.rainforest || 0) > 0.35 || (bwTmp.grassland || 0) > 0.35)) {
         // 3) 几笔细锐手绘草丛（雨林呈青翠蕨叶、草原呈苍劲风草、雪岭呈寒灰）
+        if (!isDomain && paintGroundTuft(ctx, sx, sy, bwTmp, hA, hB)) continue;
         const blades = ((bwTmp.rainforest || 0) > 0.35 || (bwTmp.grassland || 0) > 0.35 ? 4 : 3) + (hA > 0.72 ? 2 : 0);
         ctx.strokeStyle = isDomain
           ? 'rgba(17, 15, 13, 0.55)'
@@ -1486,4 +1956,5 @@ export function paintChunkInkDetails(ctx, baked, { heightCache, macroLut, styleI
   }
 
   ctx.restore();
+  if (!isDomain) paintTerrainWash(ctx, baked);
 }

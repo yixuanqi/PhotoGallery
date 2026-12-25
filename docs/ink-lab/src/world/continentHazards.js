@@ -4,6 +4,7 @@
 // 3) 西风沙口：7 处风蚀流沙洼地（步行与重甲敌兵大幅减速，轻功见影/居合可凌空掠过）
 // 4) 南河暗渠：3 处幽暗阴翳区（收束敌兵视野、强化潜行与影雾扣，营火/火盆/石灯/烈焰/提灯动态破暗）
 
+import { inActionArea, skyBrush } from '../render/inkSky.js';
 import { clamp, lerp } from '../core/math.js';
 import { drawInkOilTrenchChannel, drawInkWildfirePlume, drawScorchedInkCrater } from '../render/brushEngine.js';
 import { CLIFF_H, resolveBasinAtPoint } from '../terrain/continentSpec.js';
@@ -607,6 +608,7 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
 
   /** 屏幕空间后处理：北域朔风飞雪、西峡风沙、东关焦土余烬、南渠暗影阴翳与动态火光破暗！ */
   function renderAtmosphereOverlay(ctx, {
+    focus = 0,
     hero,
     enemies = [],
     stage = null,
@@ -694,6 +696,8 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
       ctx.restore();
     }
 
+    const px = (hero.x - camX) * zoom + viewW / 2;
+    const py = (hero.y - (hero.terrainZ || 0) * CLIFF_H - 34 - camY) * zoom + viewH / 2;
     // 2. 北域雪岭：仅在天气系统未主导飞雪时补充六息朔风风丝（避免双倍雪片叠画！）
     if (galeState.active && (!weatherState || weatherState.snowIntensity < 0.25)) {
       const gs = galeState.strength;
@@ -703,6 +707,7 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
         const spd = (140 + (i % 5) * 48) * (1 + gs * 3.4);
         const sx = viewW - (((time * spd + i * 193.7) % (viewW + 180)) - 90);
         const sy = ((time * (65 + (i % 4) * 28) + i * 97.3) % (viewH + 100)) - 50;
+        if (focus > .15 && inActionArea(sx, sy, viewW, viewH, px, py)) continue;
         if (gs > 0.22 && i % 2 === 0) {
           const len = 34 + gs * 76 + (i % 3) * 18;
           ctx.strokeStyle = `rgba(232, 244, 252, ${(0.18 + gs * 0.34).toFixed(3)})`;
@@ -722,17 +727,24 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
     } else if (activeBiomeId === 'west_pass' && (!weatherState || weatherState.sandIntensity < 0.25)) {
       // 3. 西风沙口：横掠赤沙风丝
       ctx.save();
-      ctx.strokeStyle = 'rgba(222, 174, 114, 0.22)';
+      const dust = skyBrush('silt');
+      if (dust) {
+        ctx.globalAlpha = .42 * (1 - focus * .8);
+        ctx.drawImage(dust, viewW * (.08 + .21 * Math.cos(time * .44)), viewH * .56, viewW, viewH * .55);
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = 'rgba(245, 203, 145, 0.29)';
+      ctx.beginPath();
       ctx.lineWidth = 1.3;
       for (let i = 0; i < 16; i++) {
         const sx = viewW - (((time * (260 + (i % 4) * 65) + i * 211) % (viewW + 160)) - 80);
         const sy = ((i * 89.3 + Math.sin(time * 1.4 + i) * 18) % viewH + viewH) % viewH;
         const len = 42 + (i % 4) * 18;
-        ctx.beginPath();
+        if (focus > .15 && inActionArea(sx - len * .5, sy, viewW, viewH, px, py)) continue;
         ctx.moveTo(sx, sy);
-        ctx.lineTo(sx - len, sy + 6);
-        ctx.stroke();
+        ctx.quadraticCurveTo(sx - len * .5, sy - Math.sin(time + i) * 7, sx - len, sy + 6);
       }
+      ctx.stroke();
       ctx.restore();
     } else if (activeBiomeId === 'east_road') {
       // 4. 东关焦土：缓升暖红余烬火星
@@ -741,11 +753,12 @@ export function createContinentHazards({ heightCache, props = [], campfires = []
         const u = (time * (0.22 + (i % 4) * 0.06) + i * 0.17) % 1;
         const sx = ((i * 173.1 - time * 38) % viewW + viewW) % viewW;
         const sy = viewH * (1 - u);
+        if (focus > .15 && inActionArea(sx, sy, viewW, viewH, px, py)) continue;
         ctx.fillStyle = i % 2 === 0
           ? `rgba(246, 128, 48, ${(Math.sin(u * Math.PI) * 0.65).toFixed(3)})`
           : `rgba(255, 206, 114, ${(Math.sin(u * Math.PI) * 0.55).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(sx, sy, 1.4 + (i % 2) * 0.8, 0, Math.PI * 2);
+        ctx.ellipse(sx, sy, 1.2, 2.5 + (i % 3), Math.sin(i + time) * .6 - .45, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();

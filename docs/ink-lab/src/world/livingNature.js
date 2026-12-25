@@ -6,6 +6,7 @@
 // 4) 交互式地面生灵（白鹭 / 山雀 / 雪兔）：疾跑经过受惊振翅或跃逃，按 Z 静步或观景静坐可悄然近观；
 // 5) 暮夜流萤与飘落草叶/松针：烘托林野与水畔呼吸感。
 
+import { createSkyMotion, skyBrush } from '../render/inkSky.js';
 import { clamp } from '../core/math.js';
 import { CLIFF_H, MAX_WALKABLE_SLOPE, resolveBasinAtPoint, WORLD_H, WORLD_W } from '../terrain/continentSpec.js';
 
@@ -230,6 +231,7 @@ export function createLivingNatureSystem({ heightCache }) {
   // 踏草惊叶冷却 & 预烘柔和流云圆盘（零逐帧 createRadialGradient 分配！）
   let grassKickCd = 0;
   let flushSoundCd = 0;
+  const cloudMotion = createSkyMotion();
   const cloudStamps = Object.create(null);
   const grassBucketsA = new Map();
   const grassBucketsB = new Map();
@@ -432,11 +434,9 @@ export function createLivingNatureSystem({ heightCache }) {
     const halfW = (viewW * 0.5) / Math.max(0.45, zoom) + 540;
     const halfH = (viewH * 0.5) / Math.max(0.45, zoom) + 420;
     const CELL = 1280;
-    const wDirX = weatherState ? weatherState.windDirX : -1;
-    const wDirY = weatherState ? weatherState.windDirY : 0.2;
-    const driftSpd = 26 + clamp(windGust, 0.5, 2.6) * 15;
-    const driftX = time * wDirX * driftSpd;
-    const driftY = time * wDirY * driftSpd * 0.55;
+    const wind = cloudMotion(time, weatherState);
+    const driftX = wind.x;
+    const driftY = wind.y;
 
     const gx0 = Math.floor((camX - halfW - driftX) / CELL);
     const gx1 = Math.floor((camX + halfW - driftX) / CELL);
@@ -460,9 +460,9 @@ export function createLivingNatureSystem({ heightCache }) {
         const ry = 120 + h2 * 130;
         if (!Number.isFinite(cx) || !Number.isFinite(cy) || rx <= 10 || ry <= 10) continue;
 
-        const stamp = getCloudStamp(rgb);
+        const stamp = skyBrush('cloud') || getCloudStamp(rgb);
         if (stamp) {
-          ctx.globalAlpha = baseAlpha;
+          ctx.globalAlpha = baseAlpha * 1.43;
           ctx.drawImage(stamp, cx - rx, cy - ry, rx * 2, ry * 2);
         }
       }
@@ -664,7 +664,9 @@ export function createLivingNatureSystem({ heightCache }) {
       ctx.rotate(lf.rot);
       ctx.fillStyle = i % 3 === 0 ? 'rgba(176, 114, 58, 0.62)' : 'rgba(96, 86, 54, 0.56)';
       ctx.beginPath();
-      ctx.ellipse(0, 0, lf.size, lf.size * 0.36, 0, 0, Math.PI * 2);
+      ctx.moveTo(-lf.size, 0);
+      ctx.quadraticCurveTo(-lf.size * .26, -lf.size * .8, lf.size, 0);
+      ctx.quadraticCurveTo(lf.size * .12, lf.size * .54, -lf.size, 0);
       ctx.fill();
       ctx.restore();
     }

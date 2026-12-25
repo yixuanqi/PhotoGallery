@@ -13,6 +13,9 @@ import {
   evalReedBendWaterSD,
   evalShrinePondWaterSD,
 } from '../terrain/surfaceTruth.js';
+import { finishInkProp } from './inkLandmarks.js';
+import { waterPigment } from './terrainInk.js';
+import { bakeWildProp } from './wildInk.js';
 
 function makeRng(seed) {
   let s = (Math.floor(seed * 1000) >>> 0) || 1337;
@@ -797,6 +800,10 @@ function bakeGrandOasisLakeSprite() {
         wb += (144 - wb) * eyeGlow;
 
         // 浅边极清透、深处饱满沉静
+        const gleam = waterPigment(x, y, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.58 + depth * 0.40));
         // Porter-Duff source-over 混合到湿沙层之上
         const outA = wa + a * (1 - wa);
@@ -1474,6 +1481,10 @@ function bakeBambooStreamSprite() {
         wg += tex * 0.9 * (1 - depth * 0.5);
         wb += tex * 0.7 * (1 - depth * 0.5);
 
+        const gleam = waterPigment(x, y, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.56 + depth * 0.38));
         const outA = wa + a * (1 - wa);
         if (outA > 1e-4) {
@@ -2114,7 +2125,7 @@ function bakeStorySpotSprite(variant = 0) {
 }
 
 
-/** 17. 丹霞孤台「老马废茶棚」离线水墨精绘主图元（柱础 + 枯笔木柱 + 竹帘 + 茶桌泥炉 + 老马斗笠 + 飞檐瓦顶；纸灯暖光与茶烟实时叠绘！） */
+/** 17. 丹霞孤台「老马废茶棚」离线水墨精绘主图元（柱础 + 枯笔木柱 + 竹帘 + 茶桌泥炉 + 飞檐瓦顶；纸灯暖光与茶烟实时叠绘！） */
 function bakeTeaShedSprite() {
   if (typeof document === 'undefined') return null;
   const W = 260;
@@ -2181,31 +2192,7 @@ function bakeTeaShedSprite() {
   ctx.fillRect(ax - 30, ay - 29, 4.5, 3);
   ctx.fillRect(ax - 4, ay - 29, 4.5, 3);
 
-  // 6. 棚内老马写意水墨身形与宽沿斗笠（取消生硬黑方块）
-  const robeG = ctx.createLinearGradient(ax + 16, ay - 44, ax + 40, ay + 2);
-  robeG.addColorStop(0, 'rgba(66, 56, 46, 0.95)');
-  robeG.addColorStop(1, 'rgba(28, 22, 18, 0.97)');
-  ctx.fillStyle = robeG;
-  ctx.beginPath();
-  ctx.moveTo(ax + 16, ay + 2);
-  ctx.quadraticCurveTo(ax + 17, ay - 22, ax + 21, ay - 38);
-  ctx.lineTo(ax + 35, ay - 38);
-  ctx.quadraticCurveTo(ax + 39, ay - 22, ax + 40, ay + 2);
-  ctx.closePath();
-  ctx.fill();
-  // 斗笠水彩渐变 + 枯笔笠沿
-  const hatG = ctx.createLinearGradient(ax + 10, ay - 58, ax + 46, ay - 44);
-  hatG.addColorStop(0, 'rgba(154, 126, 84, 0.96)');
-  hatG.addColorStop(1, 'rgba(76, 58, 38, 0.97)');
-  ctx.fillStyle = hatG;
-  ctx.beginPath();
-  ctx.moveTo(ax + 10, ay - 45);
-  ctx.quadraticCurveTo(ax + 28, ay - 60, ax + 46, ay - 45);
-  ctx.quadraticCurveTo(ax + 28, ay - 42, ax + 10, ay - 45);
-  ctx.closePath();
-  ctx.fill();
-  strokeDryBrushBranch(ctx, ax + 10, ay - 45, ax + 28, ay - 42, ax + 46, ay - 45, 1.8, 1.6, rng, { inkRgb: '42, 30, 20', warmRgb: '112, 86, 56', bristles: 2, alpha: 0.72 });
-
+  // 老马单独绘制，避免图集加载前缓存旧剪影。
   // 7. 飞檐青黛瓦顶（与牌坊、听琴水榭同源笔触）
   const yBase = ay - 76;
   const halfSpan = 94;
@@ -4870,6 +4857,10 @@ function bakeMotherTreeWaterSprite() {
         wg = Math.min(250, wg + cAmt * 84);
         wb = Math.min(246, wb + cAmt * 76);
 
+        const gleam = waterPigment(wx, wy, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.72 + depth * 0.24));
         const outA = wa + a * (1 - wa);
         if (outA > 0.001) {
@@ -5102,6 +5093,10 @@ function bakeCypressCreekWaterSprite() {
         wg = Math.min(252, wg + cAmt * 86);
         wb = Math.min(248, wb + cAmt * 78);
 
+        const gleam = waterPigment(wx, wy, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.72 + depth * 0.24));
         const outA = wa + a * (1 - wa);
         if (outA > 0.001) {
@@ -5432,6 +5427,10 @@ function bakeCorridorStreamWaterSprite() {
         wg = Math.min(248, wg + cAmt * 78);
         wb = Math.min(244, wb + cAmt * 72);
 
+        const gleam = waterPigment(wx, wy, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.74 + depth * 0.23));
         const outA = wa + a * (1 - wa);
         if (outA > 0.001) {
@@ -5753,6 +5752,10 @@ function bakeKapokStreamWaterSprite() {
         wg = Math.min(252, wg + cAmt * 84);
         wb = Math.min(248, wb + cAmt * 74);
 
+        const gleam = waterPigment(wx, wy, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.72 + depth * 0.24));
         const outA = wa + a * (1 - wa);
         if (outA > 0.001) {
@@ -5855,6 +5858,10 @@ function bakeShrinePondWaterSprite() {
         wg = Math.min(248, wg + cAmt * 78);
         wb = Math.min(244, wb + cAmt * 72);
 
+        const gleam = waterPigment(wx, wy, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.74 + depth * 0.23));
         const outA = wa + a * (1 - wa);
         if (outA > 0.001) {
@@ -6160,6 +6167,10 @@ function bakeAbyssMoatWaterSprite() {
         wg = Math.min(248, wg + bAmt * 104);
         wb = Math.min(255, wb + bAmt * 126);
 
+        const gleam = waterPigment(wx, wy, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.76 + depth * 0.22));
         const outA = wa + a * (1 - wa);
         if (outA > 0.001) {
@@ -7182,6 +7193,10 @@ function bakeReedBendWaterSprite() {
         wg = Math.min(252, wg + cAmt * 80);
         wb = Math.min(246, wb + cAmt * 70);
 
+        const gleam = waterPigment(wx, wy, depth, n1, n2);
+        wr += gleam * .86;
+        wg += gleam;
+        wb += gleam * .98;
         const wa = clamp01(waterCover * (0.74 + depth * 0.23));
         const outA = wa + a * (1 - wa);
         if (outA > 0.001) {
@@ -8066,8 +8081,9 @@ export function createInkWashSpriteBank() {
       return hit.sprite;
     }
     const t0 = now;
-    const sprite = factory();
+    const sprite = bakeWildProp(key, factory);
     if (!sprite) return null;
+    finishInkProp(key, sprite);
     const m = measureSprite(sprite);
     const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     cache.set(key, {
@@ -8163,6 +8179,12 @@ export function createInkWashSpriteBank() {
     getSnowRock: (v = 0) => getVariant('snow_rock', 'base', 2, v, bakeSnowRockSprite),
     getSnowPillar: () => getOrBake('snow_pillar', 'base', bakeSnowPillarSprite),
     getSwordTombAltar: () => getOrBake('sword_tomb_altar', 'base', bakeSwordTombAltarSprite),
+    getSwordCluster: () => getOrBake('sword_cluster', 'base', () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 96;
+      canvas.height = 88;
+      return { canvas, w: 96, h: 88, ax: 48, ay: 62 };
+    }),
     getSnowPavilion: () => getOrBake('snow_pavilion', 'base', bakeSnowPavilionSprite),
     getReedCluster: (v = 0) => getVariant('reed_cluster', 'base', 3, v, bakeReedClusterSprite),
     getRainforestMotherTree: () => getOrBake('rf_mother_tree', 'rainforest', bakeMotherTreeSprite),

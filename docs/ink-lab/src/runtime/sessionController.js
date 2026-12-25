@@ -203,12 +203,13 @@ export function installSessionController(app) {
     app.camY = app.hero.y - (app.hero.terrainZ || 0) * CLIFF_H;
     if (app.continent && app.continent.visualCache) {
       if (typeof app.continent.visualCache.warmUpViewport === 'function') {
-        app.continent.visualCache.warmUpViewport(app.camX, app.camY, app.viewW || 1920, app.viewH || 1080, app.ui?.zoom || 0.95, 0);
+        app.continent.visualCache.warmUpViewport(app.camX, app.camY, app.viewW || 1920, app.viewH || 1080, (app.ui?.zoom || 0.95) * (app.viewScale || 1), 0);
       } else {
         app.continent.visualCache.warmUpAround(app.camX, app.camY, 2);
       }
     }
   }
+
 
   function markEnemyAlreadyDeadOnStage(targetStage, en) {
     en.hp = 0;
@@ -478,7 +479,7 @@ export function installSessionController(app) {
     app.camY = app.hero.y - startZ * CLIFF_H;
     if (app.continent && app.continent.visualCache) {
       if (typeof app.continent.visualCache.warmUpViewport === 'function') {
-        app.continent.visualCache.warmUpViewport(app.camX, app.camY, app.viewW || 1920, app.viewH || 1080, app.ui?.zoom || 0.95, 0);
+        app.continent.visualCache.warmUpViewport(app.camX, app.camY, app.viewW || 1920, app.viewH || 1080, (app.ui?.zoom || 0.95) * (app.viewScale || 1), 0);
       } else {
         app.continent.visualCache.warmUpAround(app.camX, app.camY, 2);
       }

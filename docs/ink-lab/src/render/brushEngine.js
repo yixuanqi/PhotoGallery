@@ -199,6 +199,9 @@ export function createBrushBank() {
 
 /** 3/4 俯视角统一低仰角斜影光源向量（随暮沙/朔风/血月三时辰自然切换方向与长短） */
 export function getSunShadowVector(timeId = 'dusk') {
+  if (timeId === 'dawn') {
+    return { dx: -1.08, dy: .43, alpha: .23, rgb: '35, 44, 55' };
+  }
   if (timeId === 'wind') {
     return { dx: 0.64, dy: 0.36, alpha: 0.21, rgb: '30, 24, 18' };
   }
@@ -647,6 +650,111 @@ export function drawInkSilhouetteSheet(ctx, rawLeft, rawRight, {
   ctx.restore();
 }
 
+// Scratch space shared by synchronous Canvas draws. Each sample stores the
+// outer point plus the vector across the wet stroke, in projected coordinates.
+const SLASH_STEPS = 36;
+const bladePath = new Float64Array((SLASH_STEPS + 1) * 4);
+const pressure = Float64Array.from({ length: SLASH_STEPS + 1 }, (_, i) => {
+  const u = i / SLASH_STEPS;
+  return Math.pow(Math.sin(Math.pow(u, .78) * Math.PI), .72) * (.35 + .65 * Math.pow(u, .45));
+});
+
+// A tapered strand between two arbitrary tracks through the same stroke.
+// Changing ink density must never change headT, tailT or the leading radius.
+function brushStrand(ctx, start, end, track, width, dry = 0) {
+  const path = bladePath;
+  for (let i = start; i <= end; i++) {
+    const k = i * 4;
+    const x = path[k] + path[k + 2] * track, y = path[k + 1] + path[k + 3] * track;
+    if (i === start) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  const inv = 1 / (end - start);
+  for (let i = end; i >= start; i--) {
+    const k = i * 4, t = (i - start) * inv;
+    const bias = track + width * (4 * t * (1 - t)) * (1 - dry * ((i * 13) % 7) / 7);
+    ctx.lineTo(path[k] + path[k + 2] * bias, path[k + 1] + path[k + 3] * bias);
+  }
+  ctx.closePath();
+}
+
+const arcColors = {
+  cinnabar: ['#361518', '#bc3222', '#ff9866', '#fff0cd'],
+  gold: ['#38251b', '#c48328', '#ffcf65', '#fffde1'],
+  frost: ['#152d41', '#367b9b', '#9de3ed', '#f4ffff'],
+  jade: ['#122e27', '#388a74', '#82e5bc', '#e2ffed'],
+  violet: ['#211730', '#79549c', '#d5b4ff', '#fff7ff'],
+};
+
+// Sword waves travel along local +X. Keep the luminous ridge on the leading
+// face and let the dry ink stream backwards, away from the damage front.
+export function brushWave(ctx, r, life, ink, edge, reflected, heavy) {
+  ctx.save();
+  ctx.scale(r, r);
+  const flutter = Math.sin(life * 29) * .066;
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.moveTo(-.34, -1.04);
+  ctx.bezierCurveTo(.76, -.78, .97, .50, -.34, 1.04);
+  ctx.bezierCurveTo(.18, .58, .21, .26, .27, .02);
+  ctx.quadraticCurveTo(.22, -.70, -.34, -1.04);
+  ctx.fill();
+
+  // Pigment pools at the point of greatest pressure, opening into dry
+  // strands along either side. The gold hairline identifies a returned wave.
+  ctx.fillStyle = edge;
+  ctx.beginPath();
+  ctx.moveTo(-.27, -1);
+  ctx.bezierCurveTo(.71, -.72, .86, .48, -.29, 1);
+  ctx.bezierCurveTo(.62, .41, .61, -.59, -.27, -1);
+  ctx.fill();
+  ctx.strokeStyle = reflected ? '#ffde83' : '#fffaf0';
+  ctx.lineWidth = reflected || heavy ? .05 : .032;
+  ctx.beginPath();
+  ctx.moveTo(-.23, -1);
+  ctx.bezierCurveTo(.76, -.71, .9, .54, -.2, 1);
+  ctx.stroke();
+
+  ctx.globalAlpha *= .82;
+  for (let sign = -1; sign <= 1; sign += 2) {
+    ctx.save();
+    ctx.scale(1, sign);
+    const pull = sign * flutter;
+    ctx.beginPath();
+    ctx.moveTo(.41, .09);
+    ctx.quadraticCurveTo(.16, .72, -.9 + pull, .81 + pull);
+    ctx.quadraticCurveTo(.07, .61, .41, .09);
+    ctx.moveTo(.29, .67);
+    ctx.quadraticCurveTo(-.05, .99, -.66, 1 + pull);
+    ctx.quadraticCurveTo(-.28, .98, .29, .67);
+    ctx.fillStyle = edge;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(.26, .04);
+    ctx.quadraticCurveTo(.19, .59, -.86 + pull, .63 + pull);
+    ctx.quadraticCurveTo(.1, .53, .26, .04);
+    ctx.moveTo(.05, .29);
+    ctx.quadraticCurveTo(-.21, .46, -.81, .39 - pull);
+    ctx.quadraticCurveTo(-.29, .41, .05, .29);
+    ctx.moveTo(.49, .44);
+    ctx.quadraticCurveTo(.35, .81, -.31, 1.06);
+    ctx.quadraticCurveTo(.3, .80, .49, .44);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const x = .06 - .127 * i + pull;
+      const y = .11 + .119 * ((i * 5 + sign + 1) % 7) + pull;
+      const size = .009 + (i % 3) * .009;
+      ctx.moveTo(x + size, y);
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 /**
  * 参数化狂草刀光月牙（36段平滑曲线 + 笔锋提按 + 飞白破丝 + 甩尾枯笔丝）
  * - 彻底告别稀疏帧连线导致的折角“蝙蝠翼”穿帮
@@ -666,6 +774,7 @@ export function drawCalligraphicSlashArc(ctx, {
   thickness = 38,
   alpha = 1.0,
   accentColor = INK.CINNABAR,
+  wash = null,
   heavy = false,
   silhouetteOnly = false,
   seed = 1,
@@ -673,134 +782,86 @@ export function drawCalligraphicSlashArc(ctx, {
   const spanT = headT - tailT;
   if (spanT <= 0.015 || alpha <= 0.01) return;
 
-  const segs = 36;
-  const outer = [];
-  const inner = [];
-  const accentInner = [];
-  const dir = endAngle >= startAngle ? 1 : -1;
-  const cosR = rotation ? Math.cos(rotation) : 1;
-  const sinR = rotation ? Math.sin(rotation) : 0;
-
-  const projectPt = (lx, ly) => {
-    if (!rotation && tiltY === 1.0) return { x: cx + lx, y: cy + ly };
-    const wx = lx * cosR - ly * sinR;
-    const wy = (lx * sinR + ly * cosR) * tiltY;
-    return { x: cx + wx, y: cy + wy };
-  };
-
-  for (let i = 0; i <= segs; i++) {
-    const u = i / segs; // 0 = trailing tail, 1 = leading razor tip
-    const t = tailT + spanT * u;
-    const ang = startAngle + (endAngle - startAngle) * t;
-    const ca = Math.cos(ang);
-    const sa = Math.sin(ang);
-
-    // 狂草笔锋宽度包络：前端 88% 处最锋利饱满，尾端渐细甩墨，收尖极锐
-    const bodyProfile = Math.pow(Math.sin(Math.pow(u, 0.78) * Math.PI), 0.72);
-    const tipBoost = Math.pow(u, 0.45);
-    const ripple = 1 + Math.sin(u * 13.7 + seed * 2.1) * 0.06;
-    const w = thickness * bodyProfile * (0.35 + 0.65 * tipBoost) * ripple;
-
-    const rOut = radius + w * 0.22;
-    const rIn = Math.max(14, radius - w * 0.88);
-    const rAcc = Math.max(18, radius - w * (heavy ? 0.34 : 0.26));
-
-    outer.push(projectPt(ca * rOut * scaleX, sa * rOut * scaleY));
-    inner.push(projectPt(ca * rIn * scaleX,  sa * rIn * scaleY));
-    accentInner.push(projectPt(ca * rAcc * scaleX, sa * rAcc * scaleY));
+  const cosR = Math.cos(rotation), sinR = Math.sin(rotation);
+  const path = bladePath;
+  for (let i = 0; i <= SLASH_STEPS; i++) {
+    const k = i * 4;
+    const u = i / SLASH_STEPS;
+    const ang = startAngle + (endAngle - startAngle) * (tailT + spanT * u);
+    const x = Math.cos(ang) * scaleX, y = Math.sin(ang) * scaleY;
+    const dx = x * cosR - y * sinR, dy = (x * sinR + y * cosR) * tiltY;
+    const w = thickness * pressure[i] * (1 + Math.sin(u * 13.7 + seed * 2.1) * .06);
+    const out = radius + w * .22, across = Math.max(14, radius - w * .88) - out;
+    path[k] = cx + dx * out;
+    path[k + 1] = cy + dy * out;
+    path[k + 2] = dx * across;
+    path[k + 3] = dy * across;
   }
 
   ctx.save();
-  ctx.globalAlpha *= alpha;
-
-  // 1. 焦墨狂草主月牙
+  const opacity = ctx.globalAlpha * alpha;
+  ctx.globalAlpha = opacity;
   ctx.fillStyle = INK.CHAR;
   ctx.beginPath();
-  ctx.moveTo(outer[0].x, outer[0].y);
-  for (let i = 1; i <= segs; i++) ctx.lineTo(outer[i].x, outer[i].y);
-  for (let i = segs; i >= 0; i--) ctx.lineTo(inner[i].x, inner[i].y);
+  ctx.moveTo(path[0], path[1]);
+  for (let i = 4; i < path.length; i += 4) ctx.lineTo(path[i], path[i + 1]);
+  for (let i = SLASH_STEPS * 4; i >= 0; i -= 4) {
+    const ragged = silhouetteOnly ? 1 : .85 + .022 * ((i + seed) % 7);
+    ctx.lineTo(path[i] + path[i + 2] * ragged, path[i + 1] + path[i + 3] * ragged);
+  }
   ctx.closePath();
   ctx.fill();
 
   if (!silhouetteOnly) {
-    // 2. 浓淡渐变朱砂 / 熔金内锋（贴合外刃，不发灰不浑浊）
-    const leadPt = outer[segs];
-    const tailPt = outer[Math.floor(segs * 0.2)];
-    const grad = ctx.createLinearGradient(tailPt.x, tailPt.y, leadPt.x, leadPt.y);
-    if (accentColor === INK.GOLD) {
-      grad.addColorStop(0, 'rgba(184, 126, 36, 0.15)');
-      grad.addColorStop(0.55, 'rgba(218, 166, 62, 0.85)');
-      grad.addColorStop(1, '#fff3c4');
-    } else {
-      grad.addColorStop(0, 'rgba(138, 28, 22, 0.18)');
-      grad.addColorStop(0.55, 'rgba(198, 46, 34, 0.88)');
-      grad.addColorStop(1, '#ff9c78');
-    }
-    ctx.fillStyle = grad;
+    const colors = arcColors[wash] || (accentColor === INK.GOLD ? arcColors.gold : arcColors.cinnabar);
+    const pigment = ctx.createLinearGradient(path[16], path[17], path[136], path[137]);
+    pigment.addColorStop(0, colors[0]);
+    pigment.addColorStop(.42, colors[1]);
+    pigment.addColorStop(.76, colors[2]);
+    pigment.addColorStop(1, colors[3]);
+    ctx.fillStyle = pigment;
     ctx.beginPath();
-    ctx.moveTo(outer[3].x, outer[3].y);
-    for (let i = 4; i <= segs; i++) ctx.lineTo(outer[i].x, outer[i].y);
-    for (let i = segs; i >= 3; i--) ctx.lineTo(accentInner[i].x, accentInner[i].y);
-    ctx.closePath();
+    brushStrand(ctx, 1, 36, .014, heavy ? .61 : .51, .36);
+    brushStrand(ctx, 9, 34, .62, .10, .74);
+    brushStrand(ctx, 2, 20, .79, .055);
     ctx.fill();
 
-    // 3. 宣纸留白飞白破丝（2 条随弧线流动的干笔裂隙，赋予真毛笔速度感）
-    const drawStreak = (bias, startRatio, endRatio, lw, op) => {
-      const i0 = Math.floor(segs * startRatio);
-      const i1 = Math.floor(segs * endRatio);
-      if (i1 <= i0 + 1) return;
-      ctx.save();
-      ctx.globalAlpha = alpha * op;
-      ctx.strokeStyle = INK.PAPER;
-      ctx.lineWidth = lw;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      for (let i = i0; i <= i1; i++) {
-        const fx = outer[i].x * bias + inner[i].x * (1 - bias);
-        const fy = outer[i].y * bias + inner[i].y * (1 - bias);
-        if (i === i0) ctx.moveTo(fx, fy);
-        else ctx.lineTo(fx, fy);
-      }
-      ctx.stroke();
-      ctx.restore();
-    };
-    drawStreak(0.56, 0.12, 0.88, heavy ? 2.1 : 1.4, 0.52);
-    drawStreak(0.32, 0.06, 0.72, heavy ? 1.5 : 1.0, 0.36);
-
-    // 4. 炽白极锐外刃锋线（集中在挥刀前沿 40%..100%）
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.94;
-    ctx.strokeStyle = INK.STEEL_EDGE;
-    ctx.lineWidth = heavy ? 2.8 : 1.8;
-    ctx.lineCap = 'round';
-    const s0 = Math.floor(segs * 0.36);
+    // Split bristles on the inner curve and a few trailing drops. Their
+    // pattern follows this swing's seed and consumes no simulation RNG.
+    ctx.globalAlpha = opacity * .76;
+    ctx.fillStyle = colors[0];
     ctx.beginPath();
-    for (let i = s0; i <= segs; i++) {
-      if (i === s0) ctx.moveTo(outer[i].x, outer[i].y);
-      else ctx.lineTo(outer[i].x, outer[i].y);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // 5. 甩尾飞墨散锋（2 缕外缘切向细丝，增强狂草张力）
-    if (heavy) {
-      for (const offsetR of [1.07, 0.84]) {
-        const wispPts = [];
-        for (let k = 0; k <= 8; k++) {
-          const u = 0.08 + (k / 8) * 0.62;
-          const t = tailT + spanT * u;
-          const ang = startAngle + (endAngle - startAngle) * t - dir * (1 - u) * 0.05;
-          wispPts.push(projectPt(
-            Math.cos(ang) * radius * offsetR * scaleX,
-            Math.sin(ang) * radius * offsetR * scaleY,
-          ));
-        }
-        drawCalligraphicRibbon(ctx, wispPts, {
-          wStart: 0.4, wMid: 2.2, wEnd: 0.5,
-          fillStyle: INK.CHAR, alpha: alpha * 0.62, wobble: 0.2, capStart: false,
-        });
+    brushStrand(ctx, 1, 30, 1.01, .11, .72);
+    brushStrand(ctx, 4, 18, 1.23, .06);
+    brushStrand(ctx, 8, 27, -.16, .054, .45);
+    if (heavy) brushStrand(ctx, 4, 26, 1.4, .085, .78);
+    if (spanT > .14) {
+      for (let i = 0; i < (heavy ? 16 : 9); i++) {
+        const k = (5 + (i * 11 + (seed | 0)) % 22) * 4;
+        const track = (i % 4 === 0 ? -.22 : 1.08) + ((i * 17 + seed) % 9) * .084;
+        const x = path[k] + path[k + 2] * track, y = path[k + 1] + path[k + 3] * track;
+        const r = (.44 + (i * 7 % 5) * .27) * (heavy ? 1.3 : 1);
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
       }
     }
+    ctx.fill();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = colors[3];
+    ctx.beginPath();
+    brushStrand(ctx, 6, 36, -.036, .136, .19);
+    brushStrand(ctx, 11, 33, .24, .076, .68);
+    brushStrand(ctx, 2, 18, .52, .046);
+    brushStrand(ctx, 17, 29, .74, .053, .85);
+    ctx.fill();
+    // The brightest thread runs right to the solved cutting front, including
+    // the very first short arc of the move.
+    ctx.strokeStyle = colors[3];
+    ctx.lineWidth = heavy ? 1.55 : 1.02;
+    ctx.beginPath();
+    ctx.moveTo(path[76], path[77]);
+    for (let k = 80; k < path.length; k += 4) ctx.lineTo(path[k], path[k + 1]);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -1036,11 +1097,8 @@ export function drawClashSparksVfx(ctx, x, y, progress, { perfect = false, silho
   if (perfect) {
     const r = 18 + expand * 74;
     ctx.strokeStyle = silhouetteOnly ? INK.CHAR : `rgba(232, 184, 82, ${(fade * 0.85).toFixed(3)})`;
-    ctx.lineWidth = (5.5 - p * 4.2);
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
-
+    ctx.fillStyle = ctx.strokeStyle;
+    impactRing(ctx, r, 5.5 - p * 4.2, p * .5);
     if (!silhouetteOnly) {
       ctx.strokeStyle = `rgba(20, 16, 13, ${(fade * 0.65).toFixed(3)})`;
       ctx.lineWidth = 2.0;
@@ -1071,17 +1129,20 @@ export function drawClashSparksVfx(ctx, x, y, progress, { perfect = false, silho
   // 3. 放射状锐利金星细针
   const rays = perfect ? 10 : 6;
   ctx.strokeStyle = silhouetteOnly ? INK.CHAR : (perfect ? '#f0be52' : '#d8e4ec');
-  ctx.lineWidth = perfect ? 2.2 : 1.5;
-  ctx.lineCap = 'round';
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.beginPath();
   for (let i = 0; i < rays; i++) {
-    const ang = (i / rays) * Math.PI * 2 + 0.35;
-    const r0 = (10 + expand * (perfect ? 44 : 24));
-    const r1 = r0 + (perfect ? 26 : 14) * fade;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
-    ctx.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
-    ctx.stroke();
+    const ang = (i / rays) * Math.PI * 2 + .35 + .035 * ((7 * i) % 5);
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    const r0 = (10 + expand * (perfect ? 44 : 24)) * (.7 + .07 * (i % 5));
+    const r1 = r0 + (perfect ? 26 : 14) * fade * (.64 + .17 * ((i * 5) % 6));
+    const width = (perfect ? 1.95 : 1.25) * fade;
+    ctx.moveTo(dx * r0 - dy * width, dy * r0 + dx * width);
+    ctx.lineTo(dx * r1, dy * r1);
+    ctx.lineTo(dx * r0 + dy * width, dy * r0 - dx * width);
+    ctx.closePath();
   }
+  ctx.fill();
   ctx.restore();
 }
 
@@ -1186,6 +1247,40 @@ export function drawCutFlashVfx(ctx, x, y, angle, progress, {
 }
 
 /** 破防 / 弹反 / 崩势 / 二阶段 / 爆燃 扩散水墨气浪环（手绘笔触感，非死板细圈） */
+// Unit circle and ink pressure are shared across impacts. Dry breaks and
+// flecks rotate with the original shockwave timer and stay inside its radius.
+const ringSamples = Array.from({ length: 65 }, (_, i) => {
+  const a = i * Math.PI / 32;
+  return [Math.cos(a), Math.sin(a), .16 + .94 * Math.sin(a + .61) ** 2 + (i * 7 % 5) * .087];
+});
+function impactRing(ctx, r, w, angle) {
+  ctx.save();
+  ctx.rotate(angle);
+  ctx.beginPath();
+  for (let part = 0; part < 2; part++) {
+    const start = part ? 35 : 0, end = part ? 62 : 33;
+    for (let i = start; i <= end; i++) {
+      const p = ringSamples[i];
+      if (i === start) ctx.moveTo(r * p[0], r * p[1]);
+      else ctx.lineTo(r * p[0], r * p[1]);
+    }
+    for (let i = end; i >= start; i--) {
+      const p = ringSamples[i];
+      const inside = r - w * p[2] * Math.min(1, (end - i) * .17, (i - start) * .35);
+      ctx.lineTo(inside * p[0], inside * p[1]);
+    }
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.lineWidth = Math.max(.65, w * .21);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * .86, -.5, 1.58);
+  ctx.moveTo(-.89 * r, 0);
+  ctx.arc(0, 0, r * .89, Math.PI, 4.95);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawInkShockwaveRing(ctx, x, y, progress, {
   maxR = 96,
   color = INK.GOLD,
@@ -1205,26 +1300,13 @@ export function drawInkShockwaveRing(ctx, x, y, progress, {
   ctx.translate(x, y);
   ctx.scale(1, squashY);
 
-  // 1. 粗墨断笔气环（两段缺口，保有手绘写意张力）
-  ctx.strokeStyle = inkColor;
-  ctx.globalAlpha = fade * (heavy ? 0.76 : 0.56);
-  ctx.lineWidth = (heavy ? 7.5 : 4.5) * (1 - p * 0.65);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(0, 0, r, -0.35 + p * 0.4, Math.PI * 1.15 + p * 0.4);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.96, Math.PI * 1.32 + p * 0.4, Math.PI * 1.88 + p * 0.4);
-  ctx.stroke();
-
+  ctx.strokeStyle = ctx.fillStyle = inkColor;
+  ctx.globalAlpha = fade * (heavy ? .76 : .56);
+  impactRing(ctx, r, (heavy ? 7.5 : 4.5) * (1 - p * .65), -.41 + p * .4);
   if (!silhouetteOnly) {
-    // 2. 内圈金/赤高光锋线
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = fade * 0.88;
-    ctx.lineWidth = (heavy ? 3.2 : 2.0) * (1 - p * 0.5);
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.globalAlpha = fade * .9;
+    impactRing(ctx, r * .83, (heavy ? 3.6 : 2.3) * (1 - p * .5), 1.4 - p * .6);
   }
   ctx.restore();
 }

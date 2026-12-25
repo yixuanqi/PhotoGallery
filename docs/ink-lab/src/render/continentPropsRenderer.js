@@ -3,6 +3,8 @@
 
 import { clamp, lerp } from '../core/math.js';
 import { CLIFF_H } from '../terrain/continentSpec.js';
+import { paintWindGrass } from './wildInk.js';
+import { drawTeaKeeper } from './wayfarers.js';
 
 const INK_LINE = '#19130f';
 const INK_SOFT = 'rgba(28, 20, 14, 0.44)';
@@ -770,7 +772,20 @@ export function drawContinentPropInk(ctx, p, {
   } else if (p.type === 'tea_shed') {
     const teaSp = !propSil && sprites && sprites.getTeaShed ? sprites.getTeaShed() : null;
     if (teaSp && teaSp.canvas) {
-      ctx.drawImage(teaSp.canvas, -teaSp.ax, -teaSp.ay);
+      const { canvas, ax, ay, w, h } = teaSp;
+      // A single depth-sorted shed used to hide the player behind the roof.
+      // Fade the upper part only when the player's feet are behind the table.
+      if (heroY != null && heroX != null && heroY < p.y && heroY > p.y - 120 && Math.abs(heroX - p.x) < 108) {
+        const cut = ay - 40;
+        ctx.save();
+        ctx.globalAlpha *= 0.32;
+        ctx.drawImage(canvas, 0, 0, w, cut, -ax, -ay, w, cut);
+        ctx.restore();
+        ctx.drawImage(canvas, 0, cut, w, h - cut, -ax, cut - ay, w, h - cut);
+      } else {
+        ctx.drawImage(canvas, -ax, -ay);
+      }
+      drawTeaKeeper(ctx, silhouetteOnly || isInkDomain);
       if (!silhouetteOnly && !isInkDomain) {
         const sw = Math.sin(time * 2.5) * 4;
         ctx.strokeStyle = 'rgba(38, 26, 18, 0.78)'; ctx.lineWidth = 1.4;
@@ -811,13 +826,7 @@ export function drawContinentPropInk(ctx, p, {
     ctx.fillStyle = propSil ? DOMAIN_INK : '#3e2c1c';
     ctx.fillRect(-38, -16, 5, 18); ctx.fillRect(2, -16, 5, 18);
     ctx.fillRect(-60, -14, 14, 5);
-    // 老马斗笠剪影
-    ctx.fillStyle = '#1b1613';
-    ctx.fillRect(18, -36, 20, 32);
-    ctx.beginPath(); ctx.arc(28, -44, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = propSil ? DOMAIN_INK : '#5e4d36';
-    ctx.strokeStyle = INK_LINE; ctx.lineWidth = 1.3;
-    ctx.beginPath(); ctx.moveTo(11, -46); ctx.quadraticCurveTo(28, -59, 45, -46); ctx.closePath(); ctx.fill(); ctx.stroke();
+    drawTeaKeeper(ctx, propSil || silhouetteOnly || isInkDomain);
     drawInkTiledRoof(ctx, 90, -72, -108, { eaveLift: 8, sil: propSil, ribs: 9 });
     if (!silhouetteOnly && !isInkDomain) {
       const sw = Math.sin(time * 2.5) * 4;
@@ -1438,6 +1447,7 @@ export function drawContinentPropInk(ctx, p, {
       const hd = Math.hypot(p.x - heroX, (p.y - heroY) * 1.4);
       if (hd < 44 && hd > 0.1) part = Math.sign((p.x - heroX) || 1) * (1 - hd / 44) * 13;
     }
+    if (!propSil && paintWindGrass(ctx, sway + part, flipSign, variantHash)) return;
     ctx.strokeStyle = propSil ? DOMAIN_INK : '#6f603a';
     ctx.lineWidth = 1.65; ctx.lineCap = 'round';
     for (let g = -2; g <= 2; g++) {
@@ -1750,6 +1760,20 @@ export function drawContinentPropInk(ctx, p, {
     const sc = p.scale || 1.0;
     const seed = ((p.x || 0) * 0.07 + (p.y || 0) * 0.11);
     const sw = Math.sin(time * 3.4 + seed) * 6.0 * Math.max(0.75, windGust * 0.6);
+    const cluster = !propSil && sprites?.getSwordCluster?.();
+    if (cluster?.painted) {
+      ctx.save();
+      ctx.scale(sc * (variantHash % 2 ? -1 : 1), sc);
+      ctx.drawImage(cluster.canvas, -cluster.ax, -cluster.ay);
+      ctx.strokeStyle = 'rgba(163,38,28,.88)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-1, -50);
+      ctx.quadraticCurveTo(-9, -46 + sw * .2, -16 - sw, -42 + sw * .5);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.scale(sc, sc);
     // 不规则雪丘与淡墨落地影

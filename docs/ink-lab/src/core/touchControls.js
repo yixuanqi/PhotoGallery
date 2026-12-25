@@ -468,9 +468,9 @@ export function createTouchControls(app) {
       const rect = stageCanvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
-      const zoom = Math.max(0.25, app._lastEffZoom || (app.ui && app.ui.zoom) || 0.9);
-      const wx = app.camX + (sx - (app.viewW || rect.width) * 0.5) / zoom;
-      const wy = app.camY + (sy - (app.viewH || rect.height) * 0.5) / zoom;
+      const zoom = Math.max(0.25, app._lastEffZoom || (app.ui?.zoom || 0.9) * (app.viewScale || 1));
+      const wx = (app._viewX ?? app.camX) + (sx - (app.viewW || rect.width) * 0.5) / zoom;
+      const wy = (app._viewY ?? app.camY) + (sy - (app.viewH || rect.height) * 0.5) / zoom;
 
       const pool = app.worldState.activeCave
         ? (app.worldState.activeCave.enemies || [])

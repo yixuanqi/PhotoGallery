@@ -1,3 +1,7 @@
+import { timerExpired } from '../core/combatClock.js';
+import { updatePaintFacing, resolvePaintPose } from '../render/rigPose.js';
+import { heroSuitReady, paintArm, paintBoot, paintCoat, paintHand, paintHead, paintHem, paintLeg } from '../render/martialPaint.js';
+import { paintEdge, paintSteel, steelReady } from '../render/inkArsenal.js';
 import { drawCalligraphicRibbon, drawCalligraphicSlashArc, drawCastInkShadow, drawGatherQiWisps, drawInkSilhouetteSheet, INK } from '../render/brushEngine.js';
 import { clamp, COMBAT_MOVES, lerp, sampleChargeHeavyPose, sampleCombatPose, sampleHeroGuardPose } from './combatActions.js';
 import { getHeroAttireSpec } from './heroBuild.js';
@@ -1020,7 +1024,7 @@ export function updateSwordsmanRig(rig, dt, {
         c.chargeReady = false;
         c.chargeReadySignaled = false;
         rig.animState = 'charge_heavy';
-      } else if (p >= 1.0) {
+      } else if (timerExpired(c.elapsed, move.duration)) {
         c.nextComboId = move.nextCombo || 'slash_1';
         c.comboResetTimer = move.nextCombo ? 0.55 : 0;
         c.activeMove = null;
@@ -1909,6 +1913,7 @@ export function updateSwordsmanRig(rig, dt, {
     }
   }
 
+  updatePaintFacing(rig, dt);
   rig.joints = {
     ground: { x: gx, y: gy },
     pelvis: { x: pelvisX, y: pelvisY },
@@ -2199,6 +2204,7 @@ function drawMartialLeg(ctx, hip, knee, foot, f, {
     }
     ctx.restore();
   }
+  if (!silhouetteOnly) paintLeg(ctx, hip, knee, foot, f, legWScale, false, fillLeg === INK.DARK);
   // 3/4 透视方向快靴：侧面尖靴 / 背面蹬地微露鞋底 / 正面修长前探靴尖（告别圆球脚！）
   ctx.save();
   ctx.translate(foot.x, foot.y);
@@ -2234,6 +2240,16 @@ function drawMartialLeg(ctx, hip, knee, foot, f, {
       ctx.closePath();
       ctx.fill();
     }
+    if (!silhouetteOnly) {
+      ctx.strokeStyle = '#6f5949';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-3.3, -2.5);
+      ctx.quadraticCurveTo(-.6, .5, 3.3, -1.8);
+      ctx.moveTo(-2.8, .5);
+      ctx.quadraticCurveTo(0, 2.5, 2.8, .5);
+      ctx.stroke();
+    }
   } else {
     // 贴地平底武侠软靴：平直靴底稳贴地面、圆润微收靴头（落点在靴底齐平线上，彻底根除翘脚尖！）
     // 踝关节枢轴偏后，后脚蹬地抬跟时自然弯折前掌而非整脚翘尖
@@ -2253,6 +2269,7 @@ function drawMartialLeg(ctx, hip, knee, foot, f, {
     ctx.quadraticCurveTo(-f * 5.4, 2.7, -f * 4.8, -2.6);    // 扎实靴跟
     ctx.closePath();
     ctx.fill();
+    if (!silhouetteOnly) paintBoot(ctx, f, 1, false);
     // 离地摆腿时补一笔极淡鞋底灰沿，增强双足前后迈步的动态辨识度
     if (!silhouetteOnly && liftRatio > 0.18) {
       ctx.strokeStyle = `rgba(216, 202, 174, ${(0.18 + liftRatio * 0.20).toFixed(2)})`;
@@ -2266,10 +2283,9 @@ function drawMartialLeg(ctx, hip, knee, foot, f, {
   ctx.restore();
 }
 
-function drawMartialArm(ctx, shoulder, elbow, hand, f, { fillSleeve, fillBracer, silhouetteOnly, verticalBlend = 0 }) {
+function drawMartialArm(ctx, shoulder, elbow, hand, f, { fillSleeve, fillBracer, silhouetteOnly, verticalBlend = 0, isNear, painted }) {
   // 主角工笔侠客武袖 + 束腕护臂（连续一体多边形 + 垂坠袖腹 + 焦墨衣纹描线，零手肘圆球拼接！）
-  const armW = lerp(1.0, 0.76, verticalBlend);
-  const isNear = (fillSleeve === INK.DARK || fillSleeve === INK.CHAR);
+  const armW = lerp(1.0, painted ? 0.91 : 0.76, verticalBlend);
   const dx = elbow.x - shoulder.x;
   const dy = elbow.y - shoulder.y;
   const d = Math.hypot(dx, dy) || 1;
@@ -2289,8 +2305,8 @@ function drawMartialArm(ctx, shoulder, elbow, hand, f, { fillSleeve, fillBracer,
     ctx.fillStyle = INK.CHAR;
   } else {
     const sg = ctx.createLinearGradient(shoulder.x, shoulder.y - 5, bellyX, bellyY + 6);
-    sg.addColorStop(0, isNear ? '#343d48' : '#46505c');
-    sg.addColorStop(0.65, isNear ? '#232931' : '#323942');
+    sg.addColorStop(0, painted ? (isNear ? '#343d48' : '#46505c') : fillSleeve);
+    sg.addColorStop(0.65, fillSleeve);
     sg.addColorStop(1, '#161a1f');
     ctx.fillStyle = sg;
   }
@@ -2326,7 +2342,7 @@ function drawMartialArm(ctx, shoulder, elbow, hand, f, { fillSleeve, fillBracer,
   const fnx = -fy / fd, fny = fx / fd;
   const bw0 = 4.4 * armW;
   const bw1 = 3.0 * armW;
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : (isNear ? '#1a1d22' : '#262b32');
+  ctx.fillStyle = silhouetteOnly ? INK.CHAR : fillBracer;
   ctx.beginPath();
   ctx.moveTo(cuffAnchorX + fnx * bw0, cuffAnchorY + fny * bw0);
   ctx.lineTo(hand.x + fnx * bw1, hand.y + fny * bw1);
@@ -2347,13 +2363,14 @@ function drawMartialArm(ctx, shoulder, elbow, hand, f, { fillSleeve, fillBracer,
     ctx.stroke();
   }
 
-  ctx.fillStyle = silhouetteOnly ? INK.CHAR : '#dfd0ba';
-  ctx.strokeStyle = '#14171a';
-  ctx.lineWidth = 1.15;
-  ctx.beginPath();
-  ctx.ellipse(hand.x + f * 1.2 * (1 - verticalBlend), hand.y + 0.4, 3.8, 3.1, 0, 0, Math.PI * 2);
-  ctx.fill();
-  if (!silhouetteOnly) ctx.stroke();
+  if (painted) paintArm(ctx, shoulder, elbow, hand, f, armW, 'hero', isNear);
+  if (!silhouetteOnly) {
+    paintHand(ctx, elbow, hand, f, 1, false, isNear);
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(hand.x, hand.y, 3.8, 3.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -2447,7 +2464,12 @@ function drawMartialTorso(ctx, j, f, silhouetteOnly, hitFlash = 0, attirePal = n
       }
       ctx.restore();
     }
-    if (backBlend > 0.45) {
+    if (attirePal && heroSuitReady(j)) {
+      // The textured coat already contains its lapels. Keep the old paths
+      // solely for loading or drawing without the atlas.
+      if (attirePal.chestStyle !== 'none') ctx.globalAlpha *= .48;
+      paintCoat(ctx, j, 'hero', f, 1, hitFlash);
+    } else if (backBlend > 0.45) {
       // 背面视角：暗墨脊缝与后领缘（绝对不露胸前白色斜襟！）
       ctx.strokeStyle = 'rgba(232, 222, 200, 0.16)';
       ctx.lineWidth = 1.2;
@@ -2477,8 +2499,7 @@ function drawMartialTorso(ctx, j, f, silhouetteOnly, hitFlash = 0, attirePal = n
   ctx.restore();
 }
 
-function drawSplitSkirt(ctx, rig, f, isFront, silhouetteOnly) {
-  const j = rig.joints;
+function drawSplitSkirt(ctx, rig, f, isFront, silhouetteOnly, j) {
   const chain = isFront ? rig.skirtFront.nodes : rig.skirtRear.nodes;
   const frontEdge = [];
   const backEdge = [];
@@ -2536,6 +2557,12 @@ function drawScabbard(ctx, w, silhouetteOnly, trimColor = null) {
     ctx.rotate(ang);
     ctx.fillStyle = trimColor || INK.GOLD;
     ctx.fillRect(-1.5, -3.6, 5.5, 7.2);
+    const length = Math.hypot(w.scabbardTail.y - w.scabbardMouth.y, w.scabbardTail.x - w.scabbardMouth.x);
+    ctx.fillRect(9, -3, 1.5, 6);
+    ctx.fillRect(length - 7, -2.4, 1.5, 4.8);
+    ctx.fillRect(length - 4, -2.4, 4, 4.8);
+    ctx.fillStyle = '#784632';
+    ctx.fillRect(5, -1.7, length - 12, 1.2);
     ctx.restore();
   }
 }
@@ -2578,6 +2605,14 @@ function drawWeaponBlade(ctx, w, f, { silhouetteOnly, chargeReady = false, frost
     ctx.translate(w.gripPos.x, w.gripPos.y);
     ctx.rotate(w.angle);
 
+    const bLen = BLADE_LEN * (w.bladeScale || 1.0);
+    if (!silhouetteOnly && steelReady()) {
+      paintSteel(ctx, 'wanderer', bLen, HILT_LEN, f);
+      const hot = fireActive ? '#ed4919' : frostActive ? '#64ceee' : chargeReady ? '#efb43b' : null;
+      paintEdge(ctx, bLen, f, hot ? '#fff9d2' : edgeTint || bladeTint || INK.STEEL_EDGE, hot, 7.1);
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = INK.CHAR;
     ctx.beginPath();
     ctx.roundRect(-HILT_LEN, -2.5, HILT_LEN + 2, 5.0, 2);
@@ -2586,7 +2621,6 @@ function drawWeaponBlade(ctx, w, f, { silhouetteOnly, chargeReady = false, frost
     ctx.fillStyle = silhouetteOnly ? INK.CHAR : INK.GOLD;
     ctx.fillRect(1, -6.8, 3.4, 13.6);
 
-    const bLen = BLADE_LEN * (w.bladeScale || 1.0);
     const curve = f * -2.4;
     ctx.fillStyle = silhouetteOnly
       ? INK.CHAR
@@ -2627,11 +2661,14 @@ function drawWeaponBlade(ctx, w, f, { silhouetteOnly, chargeReady = false, frost
 }
 
 function drawBambooHatAndHead(ctx, j, rig, silhouetteOnly) {
-  const f = rig.faceSign;
+  const f = j.paintSign || rig.faceSign;
   const backBlend = j.backBlend || 0;
   const frontBlend = j.frontBlend || 0;
   const vBlend = j.verticalBlend || 0;
   const sway = (j.gaitCycleBias || 0) * vBlend * 0.014;
+  const tilt = f * (0.11 + rig.leanAngle * 0.42 + rig.drawBlend * 0.14 + (rig.crouchStanceBlend || 0) * 0.14) * (1 - vBlend) + sway;
+  if (!silhouetteOnly && paintHead(ctx, j, 'hero', f, 1, tilt,
+      (rig.attireSpec || getHeroAttireSpec(rig.attireId)).palette)) return;
 
   ctx.save();
   ctx.translate(j.head.x, j.head.y);
@@ -2659,7 +2696,6 @@ function drawBambooHatAndHead(ctx, j, rig, silhouetteOnly) {
     ], { wStart: 4.5, wMid: 3.0, wEnd: 0.4, fillStyle: INK.CHAR, wobble: 0.25 });
   }
 
-  const tilt = f * (0.11 + rig.leanAngle * 0.42 + rig.drawBlend * 0.14 + (rig.crouchStanceBlend || 0) * 0.14) * (1 - vBlend) + sway;
   ctx.rotate(tilt);
 
   // 3/4 俯视斗笠：朝上走时笠檐圆润展开、笠顶下移、俯视竹篾放射纹毕现！
@@ -2703,7 +2739,7 @@ function drawBambooHatAndHead(ctx, j, rig, silhouetteOnly) {
 
     if (!silhouetteOnly) {
       // 360° 放射状竹篾纹（强俯视背影锚点！）
-      ctx.strokeStyle = 'rgba(236, 215, 174, 0.28)';
+      ctx.strokeStyle = 'rgba(236, 215, 174, 0.5)';
       ctx.lineWidth = 0.95;
       for (let k = 0; k < 10; k++) {
         const a = (k / 10) * Math.PI * 2;
@@ -2871,7 +2907,7 @@ function drawHeroCollapseAndFallen(ctx, bank, rig, silhouetteOnly) {
 export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhouetteOnly = false, renderMode = 'normal', timeId = 'dusk', actorScale = 0.62 } = {}) {
   const isInkDomain = renderMode === 'ink_domain';
   const bodySil = silhouetteOnly || isInkDomain;
-  const j = rig.joints;
+  const j = resolvePaintPose(rig);
   if (!j || !j.head) return;
   const elevLift = rig.z ?? rig.elevVisual ?? 0;
   const groundLift = rig.groundZ ?? ((rig.elevation || 0) * 112);
@@ -3076,8 +3112,12 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   };
   const attireSpec = rig.attireSpec || getHeroAttireSpec(rig.attireId);
   const ap = attireSpec.palette;
+  const painted = !silhouetteOnly && heroSuitReady(j);
   const beltW = lerp(11.2, 11.4, vBlend);
   const drawBeltAndSash = () => {
+    if (painted) {
+      paintHem(ctx, j, 'hero', f, 1, rig.skirtRear.nodes.at(-1));
+    }
     drawCalligraphicRibbon(ctx, [
       { x: j.pelvis.x - f * beltW, y: j.pelvis.y - 3.2 },
       { x: j.pelvis.x,             y: j.pelvis.y - 1.5 },
@@ -3088,9 +3128,9 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
         { x: j.pelvis.x - f * (beltW - 0.8), y: j.pelvis.y - 1.4 },
         { x: j.pelvis.x,                     y: j.pelvis.y + 0.5 },
         { x: j.pelvis.x + f * (beltW - 0.8), y: j.pelvis.y - 1.8 },
-      ], { wStart: 2.8, wMid: 3.6, wEnd: 2.4, fillStyle: ap.sash, wobble: 0.1 });
+      ], { wStart: 3.6, wMid: 4.4, wEnd: 3.2, fillStyle: ap.sash, wobble: 0.1 });
       drawCalligraphicRibbon(ctx, rig.sash.nodes, {
-        wStart: 3.8, wMid: 3.2, wEnd: 0.7, fillStyle: ap.sash, wobble: 0.15, dryStreaks: 1,
+        wStart: 5.5, wMid: 4.3, wEnd: 0.7, fillStyle: ap.sash, wobble: 0.15, dryStreaks: 1,
       });
     }
   };
@@ -3101,10 +3141,11 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     const isSteppe = ap.shoulderStyle === 'steppe_pelt';
     if (!isFrost && !isDragon && !isSteppe) return;
     ctx.save();
-    for (const [sh, sign] of [[j.shFar, 1], [j.shNear, -1]]) {
+    for (const [sh, sign, elbow] of [[j.shFar, 1, j.elbowFar], [j.shNear, -1, j.elbowNear]]) {
       ctx.save();
       ctx.translate(sh.x, sh.y - 1);
-      ctx.rotate(f * sign * 0.22);
+      const bend = (sh.x - elbow.x) / Math.max(1, Math.hypot(sh.x - elbow.x, sh.y - elbow.y));
+      ctx.rotate(f * sign * .13 + bend * .46);
       if (isFrost) {
         ctx.fillStyle = '#cbe4ee';
         ctx.strokeStyle = '#1b2e38';
@@ -3179,6 +3220,34 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       hemNotch: true,
       silhouetteOnly: bodySil,
     });
+    if (isBack && painted && !bodySil) {
+      // Fold the upper edge into the collar instead of cutting a straight
+      // line across both sleeves. Use the cloth pins, including gait sway.
+      const left = rig.cloakBot.nodes, right = rig.cloakTop.nodes;
+      const l = left[0], r = right[0];
+      ctx.save();
+      ctx.fillStyle = ap.cloakFrontTop;
+      ctx.strokeStyle = '#15151b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(l.x, l.y + 1);
+      ctx.quadraticCurveTo(l.x, j.neck.y + 2, j.neck.x, j.neck.y);
+      ctx.quadraticCurveTo(r.x, j.neck.y + 2, r.x, r.y + 1);
+      ctx.quadraticCurveTo(j.chest.x, j.chest.y + 11, l.x, l.y + 1);
+      ctx.fill(); ctx.stroke();
+      for (let k = 1; k < 6; k++) {
+        const u = k / 6;
+        ctx.beginPath();
+        ctx.moveTo(lerp(l.x, r.x, u * .7 + .15), j.neck.y + 5);
+        for (let i = 1; i < left.length; i++) {
+          ctx.lineTo(lerp(left[i].x, right[i].x, u), lerp(left[i].y, right[i].y, u));
+        }
+        ctx.strokeStyle = k % 2 ? 'rgba(148,144,139,.21)' : 'rgba(12,12,17,.45)';
+        ctx.lineWidth = k % 2 ? .85 : 2.2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   };
   const drawCloakBackSheet = () => {
     drawInkSilhouetteSheet(ctx, rig.cloakTop.nodes, rig.cloakMid.nodes, {
@@ -3194,9 +3263,22 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
   };
   const drawScarfRibbon = () => {
     drawCalligraphicRibbon(ctx, rig.scarf.nodes, {
-      wStart: 6.4, wMid: 4.8, wEnd: 0.9, fillStyle: silhouetteOnly ? INK.CHAR : ap.scarf,
+      wStart: 8.2, wMid: 6.0, wEnd: 0.9, fillStyle: silhouetteOnly ? INK.CHAR : ap.scarf,
       wobble: 0.22, dryStreaks: silhouetteOnly ? 0 : 1,
     });
+    // Scarf knot stays on the collar as the free end follows the cloth chain.
+    if (!bodySil && !painted && ap.shoulderStyle === 'none') {
+      ctx.save();
+      ctx.translate(j.neck.x, j.neck.y);
+      ctx.scale(f, 1);
+      ctx.fillStyle = ap.scarf;
+      ctx.beginPath();
+      ctx.moveTo(-12, -3); ctx.lineTo(9, -1); ctx.lineTo(6, 6);
+      ctx.quadraticCurveTo(-6, 3, -13, 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#ee9659'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(4, 1); ctx.stroke();
+      ctx.restore();
+    }
   };
 
   // 基础 Space 垫步保持实体武侠身形（不半透虚化），将化墨消散彻底留给琴魔传承「逐影瞬移」！
@@ -3225,10 +3307,10 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     // === 背面层级反转（朝上走）：刀与双臂压在身后，后背、后衣摆、大氅与俯视圆斗笠层层覆于最前！ ===
     drawBladeAndTassel();
     drawMartialArm(ctx, j.shFar, j.elbowFar, j.handFar, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveFar, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerFar, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: ap.sleeveFar, fillBracer: ap.bracerFar, silhouetteOnly, verticalBlend: vBlend, isNear: false, painted,
     });
     drawMartialArm(ctx, j.shNear, j.elbowNear, j.handNear, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveNear, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerNear, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: ap.sleeveNear, fillBracer: ap.bracerNear, silhouetteOnly, verticalBlend: vBlend, isNear: true, painted,
     });
     // 双腿按脚底 Y 从远到近排层（抬起迈前的脚在后、踩地蹬后的脚在前）
     if (j.footFar.y <= j.footNear.y) {
@@ -3239,7 +3321,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       drawMartialLeg(ctx, j.hipFar, j.kneeFar, j.footFar, f, legOptsFar);
     }
     drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash, ap);
-    drawSplitSkirt(ctx, rig, f, false, silhouetteOnly);
+    drawSplitSkirt(ctx, rig, f, false, silhouetteOnly, j);
     drawScabbard(ctx, j.weapon, silhouetteOnly, bv.scabbardTrim);
     drawBeltAndSash();
     drawCloakUnifiedSheet(true);
@@ -3251,7 +3333,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
     drawCloakUnifiedSheet(false);
     drawScarfRibbon();
     drawScabbard(ctx, j.weapon, silhouetteOnly, bv.scabbardTrim);
-    drawSplitSkirt(ctx, rig, f, false, silhouetteOnly);
+    drawSplitSkirt(ctx, rig, f, false, silhouetteOnly, j);
     if (j.footFar.y <= j.footNear.y) {
       drawMartialLeg(ctx, j.hipFar, j.kneeFar, j.footFar, f, legOptsFar);
       drawMartialLeg(ctx, j.hipNear, j.kneeNear, j.footNear, f, legOptsNear);
@@ -3260,35 +3342,39 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       drawMartialLeg(ctx, j.hipFar, j.kneeFar, j.footFar, f, legOptsFar);
     }
     drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash, ap);
-    drawSplitSkirt(ctx, rig, f, true, silhouetteOnly);
+    drawSplitSkirt(ctx, rig, f, true, silhouetteOnly, j);
     drawBeltAndSash();
     drawMartialArm(ctx, j.shFar, j.elbowFar, j.handFar, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveFar, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerFar, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: ap.sleeveFar, fillBracer: ap.bracerFar, silhouetteOnly, verticalBlend: vBlend, isNear: false, painted,
     });
     drawBladeAndTassel();
     drawMartialArm(ctx, j.shNear, j.elbowNear, j.handNear, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveNear, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerNear, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: ap.sleeveNear, fillBracer: ap.bracerNear, silhouetteOnly, verticalBlend: vBlend, isNear: true, painted,
     });
     drawAttireShoulderPlates();
     drawBambooHatAndHead(ctx, j, rig, silhouetteOnly);
   } else {
     // === 经典 3/4 侧身层级 ===
     drawCloakBackSheet();
-    drawSplitSkirt(ctx, rig, f, false, silhouetteOnly);
+    drawSplitSkirt(ctx, rig, f, false, silhouetteOnly, j);
     drawMartialLeg(ctx, j.hipFar, j.kneeFar, j.footFar, f, legOptsFar);
     drawScabbard(ctx, j.weapon, silhouetteOnly, bv.scabbardTrim);
-    drawMartialArm(ctx, j.shFar, j.elbowFar, j.handFar, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveFar, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerFar, silhouetteOnly, verticalBlend: vBlend,
-    });
+    const farArm = () => {
+      drawMartialArm(ctx, j.shFar, j.elbowFar, j.handFar, f, {
+        fillSleeve: ap.sleeveFar, fillBracer: ap.bracerFar, silhouetteOnly, verticalBlend: vBlend, isNear: false, painted,
+      });
+    };
+    if (!j.farForward) farArm();
     drawMartialTorso(ctx, j, f, silhouetteOnly, rig.hitFlash, ap);
     drawMartialLeg(ctx, j.hipNear, j.kneeNear, j.footNear, f, legOptsNear);
-    drawSplitSkirt(ctx, rig, f, true, silhouetteOnly);
+    drawSplitSkirt(ctx, rig, f, true, silhouetteOnly, j);
     drawBeltAndSash();
     drawCloakFrontSheet();
     drawScarfRibbon();
+    if (j.farForward) farArm();
     drawBladeAndTassel();
     drawMartialArm(ctx, j.shNear, j.elbowNear, j.handNear, f, {
-      fillSleeve: silhouetteOnly ? INK.CHAR : ap.sleeveNear, fillBracer: silhouetteOnly ? INK.CHAR : ap.bracerNear, silhouetteOnly, verticalBlend: vBlend,
+      fillSleeve: ap.sleeveNear, fillBracer: ap.bracerNear, silhouetteOnly, verticalBlend: vBlend, isNear: true, painted,
     });
     drawAttireShoulderPlates();
     drawBambooHatAndHead(ctx, j, rig, silhouetteOnly);
@@ -3394,6 +3480,7 @@ export function drawSwordsmanInk(ctx, bank, rig, { showSkeleton = false, silhoue
       thickness: ar.thickness,
       alpha: a,
       accentColor: ar.accent,
+      wash: frostActive && !fireActive ? 'frost' : null,
       heavy: ar.heavy,
       silhouetteOnly,
       seed: ar.seed,
