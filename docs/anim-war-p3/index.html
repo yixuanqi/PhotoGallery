@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 囚徒与生死 P3.2</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 囚徒与生死 P3.2.1</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -719,7 +719,7 @@ body.ended32>:not(#ending32):not(#loading){display:none!important}
 </style></head>
 <body>
 <canvas id="field" aria-label="归途，兔兵的乡间小路"></canvas>
-<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.2</small><div id="area">风车麦田</div></div></div>
+<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.2.1</small><div id="area">风车麦田</div></div></div>
 <div id="tools" class="play hud"><button id="bagButton" title="背包 · I" aria-label="背包"></button>
 <button title="乡间地图 · M" id="guide" aria-label="乡间地图"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17" fill="#f7d890"/><path d="M3 14l6-4 6 4 6-4" stroke="#82a45a"/></svg><span>地图</span></button>
 <button id="fold" title="试衣间 · B" aria-label="试衣间"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7" fill="#b4c373"/></svg><span>换装</span></button>
@@ -2487,24 +2487,54 @@ const base=makeStorybookMat(0xffffff,true);base.vertexColors=true;
 
 const contourMat=new T.MeshBasicMaterial({color:0x50341f,side:T.BackSide});
 const plankMat=new T.MeshLambertMaterial({vertexColors:true});
+// Three r128 does not upload cameraPosition for untextured basic materials.
+// Bind the same final camera transform for the paint and its back-facing ink.
 const cutaway={value:V()},cutawayEnabled={value:true};
-// In tight spots a roof overhang or a low branch can still eclipse the avatar.
-// Only remove geometry in front of the rabbit, feathering a tunnel in world units.
+const chaseEye={value:camera.position},chaseForward={value:V()};
+function updateCutaway(){
+ // The barn removes whole intervening panels. Keep its remaining walls solid.
+ // The farm's window render uses a different camera and never needs this effect.
+ cutawayEnabled.value=!indoors()&&!inBarn32();
+ cutaway.value.copy(hero.position);cutaway.value.y+=1.6-.21*motion.low;
+ camera.getWorldDirection(chaseForward.value)
+}
 for(const material of [landscapeMat,contourMat]){
  material.onBeforeCompile=s=>{
-  s.uniforms.bunnyFocus=cutaway;s.uniforms.cutawayEnabled=cutawayEnabled;
-  s.vertexShader='varying vec3 localPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    localPoint=(modelMatrix*vec4(position,1.)).xyz;`);
-  s.fragmentShader='varying vec3 localPoint; uniform vec3 bunnyFocus; uniform bool cutawayEnabled;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-    vec3 dir=bunnyFocus-cameraPosition;
-    vec3 v=localPoint-cameraPosition;
-    float t=dot(v,dir)/dot(dir,dir);
-    if(cutawayEnabled&&t<.93&&localPoint.y>bunnyFocus.y-1.36){
-     float radius=length(v-t*dir);
-     float edge=smoothstep(.65,1.0,t);
-     float border=mix(1.64,.82,edge);
-     if(radius<border) discard;
-     if(radius<border+.38 && radius-border < .38*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
+  Object.assign(s.uniforms,{bunnyFocus:cutaway,cutawayEnabled,chaseEye,chaseForward});
+  s.vertexShader='varying vec3 cutPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    cutPoint=(modelMatrix*vec4(position,1.)).xyz;`);
+  s.fragmentShader=`varying vec3 cutPoint;
+   uniform vec3 bunnyFocus,chaseEye,chaseForward;
+   uniform bool cutawayEnabled;
+   `+s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+    if(cutawayEnabled){
+     vec3 toBody=bunnyFocus-chaseEye;
+     vec3 offset=cutPoint-chaseEye;
+     float depth=dot(offset,chaseForward);
+     float endDepth=dot(toBody,chaseForward);
+     // Test camera depth as well as proximity to the rabbit. In particular
+     // the far side of a low wall is never eligible when looking downhill.
+     if(depth>0. && depth<endDepth-.15 && dot(offset.xz-toBody.xz,toBody.xz)<=0.){
+      float t=dot(offset,toBody)/max(dot(toBody,toBody),.0001);
+      if(t>=0. && t<.96){
+       // Clear close geometry across the viewport when the eye enters a
+       // crown. Farther away expose only the silhouette of the rabbit.
+       float radius=length(offset-t*toBody);
+       float edge=mix(1.45,.86,smoothstep(.56,.95,t));
+       float margin=radius-edge-2.8*(1.-smoothstep(1.,3.6,depth));
+       // A crown has a thick, back-facing ink shell. Its far side can
+       // remain on screen after the painted front is cut. Clear that
+       // shell farther along the same view rays, then restore fine lines.
+       #ifdef FLIP_SIDED
+        margin-=3.2*(1.-smoothstep(3.2,6.2,depth));
+       #endif
+       if(depth<1.1)discard;
+       if(cutPoint.y>bunnyFocus.y-1.40 && margin<.21){
+        float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+        if(margin<.21*dither)discard;
+       }
+      }
+     }
     }`);
  }
 }
@@ -4367,7 +4397,6 @@ function makeFarmWindows(parent){
     root.visible=e.hp>0&&sq(e.x-farm.x)+sq(e.z-farm.z)<6400;
     if(!root.visible)continue;
     root.position.set(e.x,e.y,e.z);root.rotation.y=e.yaw;
-    actor.step(locked()?0:Math.min(t-last,.13),{mode:e.mode,speed:e.speed,pitch:0,fire:0,hurt:0,down:0})
    }
    renderer.shadowMap.enabled=false;
    renderer.setRenderTarget(target);
@@ -6480,7 +6509,7 @@ function rangeInfo(){
 }
 function howTo3(){
  const m=innerWidth<=850||window.matchMedia?.('(pointer: coarse)').matches;
- sheet('how3','射击手记','bag','敌后乡村　·　P3.2',
+ sheet('how3','射击手记','bag','敌后乡村　·　P3.2.1',
  '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。侧面靠近也可能被看见。脚步和枪声会让哨兵转身搜查，蹲行更安静。</p><p>瞄准时注意枪口前的矮墙和栏杆。敌人举枪时横移，受伤后在背包里用绷带。点击步枪收枪后可以搜寻农舍。</p><h3>囚徒与生死</h3><p>生命低于 30 时，发现你的敌兵会靠近。按 Y 或点「放下武器」投降。开枪或抵抗满 6 秒，敌兵将继续射击。近身停留过久会被俘。重伤失血要及时包扎。生命归零会清空本局存档。</p><p>被俘后，点谷仓里的物品，或靠近按 E。翻窗快但有声，铁片可以安静拆板。出仓后可投石引开看守。沿东门或篱笆缺口离营，摆脱追击 8 秒。装备可日后循地图找回。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
  '<h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
 }
@@ -6750,14 +6779,24 @@ function makeSentry31(index=0){
   node.quaternion.setFromUnitVectors(Y,axis.normalize())
  }
  let phase=index*2.67,time=index*1.73,aim=0,gait=0;
+ let forward=1,lateral=0,pivot=0;
  function step(dt,state){
-  const {mode,speed=0,pitch=0,hurt=0,fire=0,down=0}=state;
+  const {mode,pitch=0,hurt=0,fire=0,down=0,dx=0,dz=(state.speed||0)*dt,yaw=0,turn=0}=state;
+  // Project the actual displacement onto the wolf's axes. Include each
+  // boot's arc around the hips for a short shuffle when turning in place.
+  const arc=.19*turn,distance=Math.hypot(dx,dz),travel=Math.hypot(distance,arc);
+  if(travel>1e-6){
+   forward=(sin(yaw)*dx+cos(yaw)*dz)/travel;
+   lateral=(cos(yaw)*dx-sin(yaw)*dz)/travel;
+   pivot=arc/travel
+  }
   const alert=mode==='suspect'||mode==='search';
-  const watch=mode==='aim',run=clamp((speed-1.9)/2,0,1);
+  const speed=dt>0?distance/dt:0,watch=mode==='aim',run=sm(1.75,3.2,speed);
   const slump=sm(0,1,down),alive=1-slump,side=index%2?1:-1;
   time+=dt*alive;
-  phase+=TAU*dt*speed/(1.45+run*.66);
-  gait=mix(gait,Math.min(1,speed*1.16),1-Math.exp(-dt*15));
+  const length=1.32+run*.65;
+  phase+=TAU*travel/length;
+  if(dt>0)gait=mix(gait,Math.min(1,travel/dt*1.16),1-Math.exp(-dt*15));
   aim=mix(aim,watch?1:mode==='chase'?.46:alert?.24:0,1-Math.exp(-dt*12));
   const a=aim*alive,walk=gait*alive,stride=sin(phase)*walk;
   const bob=.043*walk*cos(phase*2)+.012*sin(2.75*time)*alive;
@@ -6779,12 +6818,14 @@ function makeSentry31(index=0){
    link(upper,shoulder,elbow,.253);link(fore,elbow,wrist,.218);
    // During stance the planted sole slides back relative to the body by
    // exactly the distance covered. Only the returning foot leaves the ground.
-   const cycle=(phase/TAU+(s>0?0:.5))%1,plant=.404-.061*run;
+   const cycle=(phase/TAU+(s>0?0:.5))%1,plant=.51-.15*run;
    const swing=clamp((cycle-plant)/(1-plant),0,1);
    const lift=sin(PI*swing)*walk;
    const dz=cycle<plant?plant/2-cycle:plant*(sm(0,1,swing)-.5);
-   const z=dz*(1.45+run*.66)*walk+s*.082*a+slump*(.31+.21*s);
-   shoe.position.set(s*(.178+.042*a+.057*slump),(.147+.074*run)*lift+.103*slump,z);
+   const stepZ=dz*length*walk;
+   const z=stepZ*(forward-s*.46*pivot)+s*.082*a+slump*(.31+.21*s);
+   const x=s*(.178+.042*a+.057*slump)+clamp(stepZ*lateral,-.11,.11);
+   shoe.position.set(x,(.147+.074*run)*lift+.103*slump,z);
    shoe.rotation.set(.406*lift*cos(PI*swing)-slump*.761,.14*s,s*.04*lift,'YXZ');
    const knee=V(0,.333,-.028).applyQuaternion(shoe.quaternion).add(shoe.position);
    const jointTop=V(s*.156,.014,0).applyQuaternion(body.quaternion).add(body.position);
@@ -7134,7 +7175,7 @@ function initField31(){
   label.className='guard31';
   const symbol=document.createElement('b'),bar=document.createElement('i');
   label.append(symbol,bar);$('#markers31').append(label);
-  return {actor,label,symbol,bar,fire:0,hurt:0,down:0,shots:0,lock:null}
+  return {actor,label,symbol,bar,before:{x:0,z:0,yaw:0},fire:0,hurt:0,down:0,shots:0,lock:null}
  });
  f.boxes=Array.from({length:f.actors.length+1},(_,i)=>supplyCase31(i===0));
  $('#pickup31').onclick=recover31;
@@ -7292,8 +7333,29 @@ function tickField31(dt){
  f.hit=Math.max(0,f.hit-dt);f.flash=Math.max(0,f.flash-dt*1.75);f.banner=Math.max(0,f.banner-dt);
  const data=life.field31;
  if(life.hp>=30){data.refused=false;data.mercy=0}
+ // Measure the resolved move, including sliding along cover and peer
+ // separation. Sampling after resets prevents a teleport becoming a stride.
+ for(const e of f.ai.units){
+  const p=f.actors[e.id].before;
+  p.x=e.x;p.z=e.z;p.yaw=e.yaw
+ }
  f.ai.tick(dt);
  if(isDead32())return;
+ // Advance each visible skeleton on the same clock as the patrol. Neither
+ // the barn HUD nor the throttled farmhouse window pass owns animation time.
+ const home=indoors(),focus=home?farmSites[life.room]:player;
+ for(const e of f.ai.units){
+  const a=f.actors[e.id],p=a.before;
+  if(e.mode==='aim'&&e.windup>.57){if(!a.lock)a.lock=playerPoint31()}
+  else a.lock=null;
+  a.hurt=Math.max(0,a.hurt-dt*3.7);a.fire=Math.max(0,a.fire-dt*6.2);
+  if(e.hp===0)a.down=Math.min(1,a.down+dt*1.35);
+  const d=Math.hypot(e.x-focus.x,e.z-focus.z);
+  if(d>=80||a.down>=1)continue;
+  const pitch=home?0:Math.atan2(player.y-.39*motion.low-e.y,Math.max(1,d));
+  a.actor.step(dt,{mode:e.mode,pitch,fire:a.fire,hurt:a.hurt,down:a.down,
+   dx:e.x-p.x,dz:e.z-p.z,yaw:e.yaw,turn:vAngle(e.yaw-p.yaw)})
+ }
  if(indoors()){
   f.close=0;
   for(const a of f.actors){a.lock=null;a.hurt=a.fire=0}
@@ -7315,13 +7377,6 @@ function tickField31(dt){
  const cornered=(mercy32()||data.captive&&!data.captive.armed)&&f.ai.units.some(e=>e.hp>0&&e.hot&&e.sees&&gapTo(e)<2.3);
  f.close=cornered?f.close+dt:0;
  if(f.close>=1.8&&!f.grace&&active){capture31(data.captive?'被看守抓回':'负伤后被近身制服');return}
- for(const e of f.ai.units){
-  const a=f.actors[e.id];
-  if(e.mode==='aim'&&e.windup>.57){if(!a.lock)a.lock=playerPoint31()}
-  else a.lock=null;
-  a.hurt=Math.max(0,a.hurt-dt*3.7);a.fire=Math.max(0,a.fire-dt*6.2);
-  if(e.hp===0)a.down=Math.min(1,a.down+dt*1.35)
- }
  if(!data.captive&&!life.field31.bridged&&player.z<river(player.x)-5.2){
   life.field31.bridged=true;remember();say('穿过了巡逻线。北岸有水井和可过夜的农舍。')
  }
@@ -7352,7 +7407,6 @@ function renderField31(dt){
   o.visible=out&&d<80&&a.down<1;a.label.hidden=true;
   if(!o.visible)continue;
   o.position.set(e.x,e.y,e.z);o.rotation.y=e.yaw;
-  a.actor.step(show?dt:0,{mode:e.mode,speed:e.speed,pitch:Math.atan2(playerEye.y-.75-e.y-1.35,Math.max(1,d)),fire:a.fire,hurt:a.hurt,down:a.down});
   if(e.hp<=0)continue;
   if(!show)continue;
   const projected=screenPoint31(V(e.x,e.y+2.9,e.z));
@@ -7970,7 +8024,7 @@ function game(t){
  if(isDead32()){paused32=true;return}
  tickEscape32(dt);traceTravel32();
  animateCharacter();poseEscape32();followView(dt,t===0);
- cutaway.value.copy(hero.position);cutaway.value.y+=1.6-.21*motion.low;
+ updateCutaway();
  const area=region();if(loc!==area){$('#area').textContent=loc=area}
  if(indoors())room.windows.draw(farmSites[life.room],hourOfDay(),clock,dt);
  else for(let fn of moving)fn(clock,dt);
