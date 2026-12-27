@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 麦田靶场 P3.0</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 麦田靶场 P3.0.1</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -271,7 +271,8 @@ body:not(.inside) #lower #exitDoor{display:none}
 body:not(.training) #rangeHead,.training :is(#guide,#hide,#lower,#mission,#tags,#use,#status,#bagButton,#dash),.armedPlay :is(#mission,#tags,#use,#center),body:not(.armedPlay) #combatHUD{display:none!important}
 #combatHUD{inset:0;z-index:1;pointer-events:none;overflow:hidden;font-variant-numeric:tabular-nums}
 #combatHUD button{pointer-events:auto;cursor:pointer;touch-action:manipulation}
-.armedPlay canvas#field{cursor:crosshair}
+.armedPlay canvas#field{cursor:default}
+.armedPlay canvas#field:active{cursor:none}
 .armedPlay #pad,.armedPlay #mobile,.armedPlay #lower{z-index:2}
 .armedPlay #lower{bottom:auto;top:calc(var(--top) + 60px)}
 #rangeHead{top:var(--top);left:var(--edge);display:flex;gap:12px;align-items:center;z-index:2}
@@ -295,19 +296,19 @@ body:not(.training) #rangeHead,.training :is(#guide,#hide,#lower,#mission,#tags,
 #scorePins .goal3{background:#ffda64;color:#422912;border:2px solid #512d18;font-size:15px;padding:4px 9px 5px;box-shadow:0 0 0 2px #fff5c0,0 3px 5px #47292555;z-index:1}
 #scorePins .goal3:after{content:'';position:absolute;bottom:-6px;left:calc(50% - 4px);width:7px;height:7px;background:inherit;transform:rotate(45deg);border-right:2px solid #512d18;border-bottom:2px solid #512d18}
 #reticle{top:50%;width:0;height:0;--gap:8px;filter:drop-shadow(0 1px 1px #21100888)}
-#reticle i,#reticle b{position:absolute;background:white;border:1px solid #352314c9;width:12px;height:4px;border-radius:3px;top:-2px}
+#reticle i,#reticle b{position:absolute;background:white;border:1px solid #352314c9;width:9px;height:3px;border-radius:3px;top:-1.5px}
 #reticle i:first-child{right:var(--gap)}#reticle i:nth-child(2){left:var(--gap)}
-#reticle i:nth-child(3),#reticle i:nth-child(4){height:12px;width:4px;left:-2px}
+#reticle i:nth-child(3),#reticle i:nth-child(4){height:9px;width:3px;left:-1.5px}
 #reticle i:nth-child(3){top:auto;bottom:var(--gap)}#reticle i:nth-child(4){top:var(--gap)}
-#reticle b{width:5px;height:5px;top:-2.5px;left:-2.5px;border-radius:50%;background:#fff7ae}
+#reticle b{width:4px;height:4px;top:-2px;left:-2px;border-radius:50%;background:#fff7ae}
 #pulseHit{top:50%;transform:translate(-50%,-50%);opacity:0;color:#ffeb8a;text-shadow:0 0 3px #311;font-weight:900;font-size:32px}
-#roundText{top:calc(50% + 37px);font-weight:850;color:#fffcec;text-shadow:0 2px 2px #412817,0 -1px 3px #412817;white-space:nowrap;font-size:18px;opacity:0}
+#roundText{top:calc(50% - 85px);font-weight:850;color:#fffcec;text-shadow:0 2px 2px #412817,0 -1px 3px #412817;white-space:nowrap;font-size:18px;opacity:0}
 #roundText.bull{color:#ffeb82;font-size:20px}
 #windBar{top:calc(50% + 29px);height:5px;border-radius:22px;background:#47321dcc;width:78px;border:1px solid #402513}
 #windBar i,#loadTimer i{display:block;height:100%;border-radius:inherit;background:#f5d76d}
 #notice3,#loadTimer,#instruction3,#chase3{font-size:14px;line-height:1.42;color:white;padding:7px 15px;background:#342517c9;box-shadow:0 1px 2px #35201026;border-radius:20px;white-space:nowrap;font-weight:650;max-width:95vw;text-align:center}
 #notice3{top:calc(var(--top) + 74px);white-space:normal;width:max-content}
-#loadTimer{top:66%;min-width:115px;font-size:15px}
+#loadTimer{top:36%;min-width:115px;font-size:15px}
 #loadTimer div{height:4px;background:#20170de6;border-radius:22px;margin-top:4px}
 #chase3{top:var(--top);font-size:16px;border:1px solid #fff5ccad;border-radius:16px;padding:7px 17px}
 #chase3 div{display:flex;gap:4px;margin:5px 0 3px}
@@ -328,7 +329,7 @@ body:not(.training) #rangeHead,.training :is(#guide,#hide,#lower,#mission,#tags,
 #rangeActs,#aux3{bottom:var(--base3);display:flex;align-items:flex-end;gap:9px}
 #aux3{left:var(--edge)}
 #aux3 button{font-size:14px;padding:0 15px;height:40px}
-body:not(.training) #aux3 :is(#reset3,#supply3){display:none}
+body:not(.training) #aux3{display:none}
 #rangeActs{right:var(--edge)}
 #rangeActs button{flex-direction:column;gap:1px;border-radius:50%;width:61px;height:61px;font-size:13px;line-height:1.15;padding:0 0 4px}
 #rangeActs #aim3{width:70px;height:70px}
@@ -383,7 +384,6 @@ body:not(.training) #aux3 :is(#reset3,#supply3){display:none}
  #rangeActs{bottom:calc(var(--base3) + 61px);right:14px}
  #aux3{bottom:auto;top:calc(var(--top) + 57px);left:var(--edge)}
  #aux3 button{padding:0 10px;height:32px}
- .armedPlay:not(.training) #aux3{top:calc(var(--top) + 125px)}
  .armedPlay #mobile{bottom:var(--base3);right:14px}
  .armedPlay #pad{left:max(16px,4vw);bottom:calc(var(--base3) + 31px);width:103px;height:103px}
  .armedPlay #mobile #dash{display:none}
@@ -425,13 +425,12 @@ body:not(.training) #aux3 :is(#reset3,#supply3){display:none}
  .armedPlay #mobile button{height:39px;width:39px}
  .armedPlay #pad{bottom:calc(var(--base3) + 86px);width:95px;height:95px;left:14px}
  #rangeActs{bottom:calc(var(--base3) + 81px)}
- #loadTimer{top:60%;font-size:13px}
+ #loadTimer{font-size:13px}
  #glassPane{background:#181a193d}
 }
 @media(max-width:570px) and (orientation:portrait){
  #aux3{top:calc(var(--top) + 110px)}
  #aux3 button{font-size:13px}
- .armedPlay:not(.training) #aux3{top:calc(var(--top) + 99px)}
  #notice3{top:calc(var(--top) + 155px)}
  #rangeActs #breath3{bottom:83px;right:61px}
  #rangeActs #reload3{bottom:78px}
@@ -469,7 +468,7 @@ body:not(.training) #aux3 :is(#reset3,#supply3){display:none}
  #notice3{top:calc(var(--top) + 48px);font-size:12px;padding:5px 11px;max-width:51vw}
  #scorePins div{font-size:11px}
  #instruction3{display:none}
- #loadTimer{top:68%;padding:3px 11px;font-size:12px}
+ #loadTimer{top:34%;padding:3px 11px;font-size:12px}
  .armedPlay #pad{bottom:6vh;width:96px;height:96px}
  #message{bottom:30%}
 }
@@ -483,7 +482,6 @@ body:not(.training) #aux3 :is(#reset3,#supply3){display:none}
  #scorecard{padding-right:7px}
  #tools{gap:4px}
  #aux3 button{padding:0 7px}
- .armedPlay:not(.training) #aux3{top:calc(var(--top) + 55px);right:68px}
 }
 @media(max-width:644px) and (orientation:landscape){#rangeHead{top:8px}#tools #fold{display:none}#weapons3{left:45%}#chase3{top:8px}}
 @media(max-width:1059px) and (min-width:851px) and (pointer:fine){#aux3 button{padding:0 9px}}
@@ -493,7 +491,27 @@ body:not(.training) #aux3 :is(#reset3,#supply3){display:none}
 #tools #toField.fieldEntry{box-shadow:var(--pill3)}
 .armedPlay:not(.training) #use{display:none!important}
 #scorePins div{pointer-events:none}
+body:not(.inside):not(.busy) #message{bottom:64%}
 #rangeHead button,#tools button{touch-action:manipulation}
+
+/* Keep the rabbit's silhouette clear in the lower centre of the frame. */
+@media(min-width:851px) and (pointer:fine) and (orientation:landscape){
+ #weapons3,#instruction3{left:var(--edge);transform:none}
+ #weapons3{gap:clamp(5px,.6vw,9px)}
+ #weapons3 button{width:clamp(103px,12vw,140px)}
+ #aux3{bottom:auto;top:calc(var(--top) + 76px)}
+ #instruction3{font-size:12px;padding:6px 11px}
+}
+@media(orientation:landscape) and (max-height:480px){
+ #reticle{transform:scale(.65)}
+ #weapons3{left:14px;transform:none;gap:4px}
+ #weapons3 button{width:clamp(70px,12vw,102px);padding:1px 4px 5px}
+ #weapons3 .gun3{width:65px}
+ #weapons3 span{font-size:10px}
+ #weapons3 b{font-size:12px}
+ #weapons3 small{font-size:9px}
+ .armedPlay #pad{bottom:calc(var(--base3) + 68px)}
+}
 
 </style></head>
 <body>
@@ -557,7 +575,6 @@ body:not(.training) #aux3 :is(#reset3,#supply3){display:none}
  </div>
  <div id="aux3">
   <button id="reset3" title="回到射击线 · F" aria-label="回到射击线">归位</button>
-  <button id="side3" title="切换肩位 · Q" aria-label="换肩">换肩</button>
   <button id="supply3" title="领取练习弹" aria-label="补给">补给</button>
  </div>
  <div id="instruction3"><span>拖动转向</span><span>右键瞄准</span><span>左键射击</span><span>R 换弹</span></div>
@@ -2654,12 +2671,10 @@ function icon(parent,label,path,fn){
 }
 function fit(){
  const w=innerWidth,h=innerHeight;
- const changed=portrait!==(w/h<.91);
  portrait=w/h<.91;
  const pix=Math.min(devicePixelRatio,1.75,Math.sqrt([1880000,955000,460000][quality]/(w*h)));
  renderer.setPixelRatio(pix);renderer.setSize(w,h,false);
  camera.aspect=w/h;camera.updateProjectionMatrix();
- if(changed&&readied&&combat.range&&!locked()&&!combat.challenge&&!combat.aim&&combat.drawU<0&&combat.reloadU<0&&!combat.wait)resetLine(false)
 }
 function homeView(){
  if(combat.range){resetLine(false);return}
@@ -2669,7 +2684,7 @@ function reset(){
  Object.assign(player,{x:0,z:16,y:land(0,16),heading:PI});
  hero.position.set(0,player.y,16);hero.rotation.y=PI;
  motion.move=motion.run=motion.p=0;params.crouch=false;params.run=false;
- rig.rot=rig.targetRot=0;rig.pitch=rig.targetPitch=.082;rig.zoom=rig.wanted=1;rig.dist=6.25;rig.rise=0;
+ rig.rot=rig.targetRot=0;rig.pitch=rig.targetPitch=.082;rig.zoom=rig.wanted=1;rig.dist=sightDistance();rig.rise=0;
  updateToggles();motion.x=motion.z=0;
 }
 function useCamera(dt,snap=false){
@@ -2679,15 +2694,17 @@ function useCamera(dt,snap=false){
  rig.pitch=mix(rig.pitch,rig.targetPitch,f);rig.zoom=mix(rig.zoom,rig.wanted,f);
  rig.dress=mix(rig.dress,+dressing,g);
  const q=rig.dress;
- const fov=(portrait?62:51)+2.8*motion.run*motion.move;
+ const fov=fieldFov()+2.8*motion.run*motion.move;
  const bottomSheet=innerWidth<=570||innerWidth<960&&innerHeight>570;
  camera.fov=mix(fov,bottomSheet?54:portrait?51:41,q);
  const a=rig.rot,b=rig.pitch,h=player.y;
- const anchor=V(player.x,h+mix(2.40-.215*motion.low,1.48,q),player.z);
- const offset=V(cos(a),0,-sin(a)).multiplyScalar((portrait?.09:.424)*(1-q));
- const radius=mix(portrait?6.18:6.02,portrait?6.35:5.61,q)*rig.zoom;
+ // Pull the pivot down for close inspection, while keeping the standard
+ // outdoor composition unchanged when drawing or holstering the weapon.
+ const level=mix(1.99,sightHeight,sm(.72,1,rig.zoom));
+ const anchor=V(player.x,h+mix(level,1.48,q),player.z);
+ const radius=mix(sightDistance(),portrait?6.35:5.61,q)*rig.zoom;
  const axis=V(sin(a)*cos(b),sin(b),cos(a)*cos(b));
- let wish=anchor.clone().add(offset).addScaledVector(axis,radius);
+ let wish=anchor.clone().addScaledVector(axis,radius);
  // Arc upward before a wall can force the camera inside the helmet.
  const space=radius*segmentObstruction(anchor,wish);
  const arc=Math.min(5.23,radius*.95);
@@ -2697,14 +2714,13 @@ function useCamera(dt,snap=false){
  if(rig.rise>.0001){
   const angle=Math.min(b+rig.rise,1.54);
   axis.set(sin(a)*cos(angle),sin(angle),cos(a)*cos(angle));
-  offset.multiplyScalar(1-sm(.04,.68,rig.rise));
   anchor.y-=sm(.04,.79,rig.rise)*(.61-.46*q);
-  wish=anchor.clone().add(offset).addScaledVector(axis,radius);
+  wish=anchor.clone().addScaledVector(axis,radius);
   available=radius*segmentObstruction(anchor,wish);
   if(available<3.46){
     // A glancing collision with a second wall or a trunk.
     const steep=Math.min(1.555,Math.acos(Math.max(.016,(available-.07)*cos(angle)/4.02)));
-    axis.set(sin(a)*cos(steep),sin(steep),cos(a)*cos(steep));offset.setScalar(0);
+    axis.set(sin(a)*cos(steep),sin(steep),cos(a)*cos(steep));
     wish=anchor.clone().addScaledVector(axis,radius);
     available=radius*segmentObstruction(anchor,wish);
   }
@@ -2713,11 +2729,10 @@ function useCamera(dt,snap=false){
  if(axis.y>.86)available=Math.min(available,mix(radius,3.8,sm(.86,.995,axis.y)));
  const d=Math.max(.38,available-.037);
  rig.dist=snap||d<rig.dist?d:mix(rig.dist,d,1-Math.exp(-dt*5.3));
- const focus=anchor.addScaledVector(offset,Math.min(1,rig.dist/radius));
- camera.position.copy(focus).addScaledVector(axis,rig.dist);
+ camera.position.copy(anchor).addScaledVector(axis,rig.dist);
  camera.position.y=Math.max(camera.position.y,floorAt(camera.position.x,camera.position.z)+.44);
- camera.lookAt(focus);camera.updateProjectionMatrix();
- camera.projectionMatrix.elements[9]=(portrait?-.079:.0)*(1-q)-(bottomSheet?Math.min(.30,176/innerHeight)*q:0);
+ camera.lookAt(anchor);camera.updateProjectionMatrix();
+ camera.projectionMatrix.elements[9]=bottomSheet?-Math.min(.30,176/innerHeight)*q:0;
  if(!bottomSheet)camera.projectionMatrix.elements[8]=-q*Math.min(.33,205/innerWidth);
  camera.updateMatrixWorld();
 }
@@ -2738,7 +2753,7 @@ function playerFrame(dt){
  if(!locked()){
   const adjust=engage?(combat.aim?.53:1.03)/opticPower():1.94;
   rig.targetRot+=(key('ArrowLeft')-key('ArrowRight'))*dt*adjust;
-  if(engage)rig.targetPitch=clamp(rig.targetPitch+(key('ArrowDown')-key('ArrowUp'))*dt*adjust*.54,-.76,.98)
+  if(engage)rig.targetPitch=sightPitch(rig.targetPitch+(key('ArrowDown')-key('ArrowUp'))*dt*adjust*.54)
  }
  let x=key('KeyD')-key('KeyA')+input.mx,z=Math.max(key('KeyW'),engage?0:key('ArrowUp'))-Math.max(key('KeyS'),engage?0:key('ArrowDown'))+input.mz;
  const distance=Math.hypot(x,z);
@@ -2751,7 +2766,7 @@ function playerFrame(dt){
  if(path&&!indoors()&&gapTo(routePlan.stop)>1.6&&moves.size===0){
   rig.targetRot+=vAngle(target-PI-rig.targetRot)*(1-Math.exp(-dt*3.7));rig.targetPitch=.19
  }
- const faceGoal=engage?rig.rot+PI-Math.atan2((combat.range?thirdOffset():1.4)*combat.side-.32,combat.focusDepth||24):target;
+ const faceGoal=engage?rig.rot+PI:target;
  const turn=clamp(vAngle(faceGoal-player.heading),-1,1);
  player.heading+=vAngle(faceGoal-player.heading)*(1-Math.exp(-dt*(engage?28:15)));
  hero.rotation.y=player.heading;
@@ -2762,7 +2777,7 @@ function playerFrame(dt){
  const old=motion.p;
  const ready=engage&&!run;
  const amt=ready?(combat.range?.93:.77):run?.74:0;
- pose(dt,{move:+walking,run:+run,armed:amt,low:+(params.crouch&&!dressing),aim:ready?Math.max(combat.zoom,combat.shoulderPose,combat.range?.89:.5):0,carry:params.carry&&!indoors()&&!locked(),kit:!indoors()&&!locked(),step,turn,
+ pose(dt,{move:+walking,run:+run,armed:amt,low:+(params.crouch&&!dressing),aim:ready?Math.max(combat.zoom,combat.raisePose,combat.range?.89:.5):0,carry:params.carry&&!indoors()&&!locked(),kit:!indoors()&&!locked(),step,turn,
  strafe:engage?x/Math.max(1,distance):0,forward:engage?z/Math.max(1,distance):1});
  if(!locked()&&motion.move>.015){
   const m=Math.min(path?gapTo(waypoint):10,motion.advance*clamp(1-.28*Math.abs(turn),.1,1)*(combat.aim?.65:1));
@@ -4693,7 +4708,7 @@ function createRangeProps(){
    for(const d of [-1,1])timber(b,d*.378,.004,0,.046,.71,.895,bark,.005)
   }
  }
- bales(3.47,4.73,1);bales(-2.72,-1.17,-1);
+ bales(5.85,4.73,1);bales(-4.02,-1.17,-1);
  // One draw for all static fittings and another for their cocoa outlines.
  const shell=group(root);batch(fixed,shell,true);fixed.clear();
  let time=0;
@@ -5049,19 +5064,19 @@ const gunBook=[
 ];
 const boxIds=['pistolBox','rifleBox','scopeBox'];
 const combat={range:false,sleepingRolls:[],primary:1,weapon:1,rounds:[],aim:false,steady:false,breath:1,winded:false,
- shoulderPose:0,shoulder:1,side:1,zoom:0,elevation:0,kick:0,recoil:0,offset:0,
- reloadU:-1,drawU:-1,boltU:-1,boltDelay:0,wait:0,opening:0,queued:null,smoothEye:false,
+ raisePose:0,zoom:0,elevation:0,kick:0,recoil:0,offset:0,
+ reloadU:-1,drawU:-1,boltU:-1,boltDelay:0,wait:0,opening:0,queued:null,smoothEye:false,eyeDistance:0,
  calm:0,cool:0,fatigue:0,marks:[],challenge:null,lastShot:null,best:0,bestSaved:true,elapsed:0,folded:false};
 const practiceKey='homebound.range.3',gunData=()=>gunBook[combat.weapon];
 const gunReady=()=>!indoors()&&!locked()&&params.carry;
 const opticPower=()=>mix(1,gunData().mag,combat.zoom);
-function thirdOffset(){
- // Keep room for a wide helmet in the landscape shot.
- const aspect=innerWidth/innerHeight;
- return portrait?Math.min(1.6,aspect*3.03):clamp(1.68*aspect,1.49,2.32)
-}
-function standHeight(){return portrait?3.96:2.27}
-function lineX(){return .95-thirdOffset()}
+// The camera orbits a point just above the ears. Moving along this same axis
+// for zoom keeps the point under the reticle fixed at every target distance.
+const sightHeight=3.57;
+const sightDistance=()=>portrait?7.95:9.05;
+const fieldFov=()=>portrait?64:48;
+// Prevent the ground or the rabbit's ears from crossing the firing line.
+const sightPitch=angle=>clamp(angle,-.32,.50);
 const freshStats=()=>({hits:0,count:0,ten:0,sum:0,targets:0});
 function storeAmmo(){
  if(!combat.range&&combat.rounds.length)life.loadout={rounds:combat.rounds,weapon:combat.weapon,primary:combat.primary};
@@ -5076,7 +5091,7 @@ function restoreAmmo(){
  });
 }
 function resetGunTimers(){
- Object.assign(combat,{kick:0,recoil:0,offset:0,wait:0,calm:0,boltDelay:0,zoom:0,shoulderPose:0,breath:1,winded:false,aim:false,steady:false,queued:null,drawU:-1,reloadU:-1,boltU:-1,opening:0,smoothEye:false,elapsed:0,fatigue:0});
+ Object.assign(combat,{kick:0,recoil:0,offset:0,wait:0,calm:0,boltDelay:0,zoom:0,raisePose:0,breath:1,winded:false,aim:false,steady:false,queued:null,drawU:-1,reloadU:-1,boltU:-1,opening:0,smoothEye:false,focusDepth:24,elapsed:0,fatigue:0});
 }
 function rangeAmmo(){combat.rounds=gunBook.map(w=>[w.cap,w.cap*4])}
 function leaveHoles(){
@@ -5088,11 +5103,10 @@ function resetLine(refill=true){
  if(refill){rangeAmmo();leaveHoles();combat.stats=freshStats()}
  const c=combat;
  params.carry=true;params.run=false;params.crouch=false;
- c.shoulder=c.side=1;
- Object.assign(player,{x:lineX(),z:16,y:floorAt(lineX(),16),heading:PI});
- hero.position.set(player.x,player.y,player.z);hero.rotation.y=PI;
  const goal=c.course.targets[2].center;
- const slope=(player.y+standHeight()-goal.y)/(player.z-goal.z);
+ Object.assign(player,{x:goal.x,z:16,y:floorAt(goal.x,16),heading:PI});
+ hero.position.set(player.x,player.y,player.z);hero.rotation.y=PI;
+ const slope=(player.y+sightHeight-goal.y)/(player.z-goal.z);
  rig.rot=rig.targetRot=0;rig.pitch=rig.targetPitch=Math.atan(slope);
  rig.zoom=rig.wanted=1;rig.rise=0;
  motion.move=motion.run=motion.p=motion.low=motion.aim=0;motion.armed=.93;
@@ -5137,7 +5151,7 @@ function selectGun(i){
  const c=combat;
  if(indoors()||locked()||i<0||i>2||c.drawU>=0)return;
  routePlan=null;
- if(!params.carry){params.carry=true;updateToggles();rig.targetPitch=clamp(rig.targetPitch,-.6,.55)}
+ if(!params.carry){params.carry=true;updateToggles();rig.targetPitch=sightPitch(rig.targetPitch)}
  else if(i===c.weapon)return;
  awake();clearSight();c.reloadU=-1;c.boltU=-1;c.boltDelay=0;
  c.drawU=0;c.dest=i;c.drawSeconds=gunBook[i].draw;
@@ -5150,7 +5164,7 @@ function loadGun(){
  if(mag>=gunData().cap){note3('弹匣已满');return}
  if(n<1){note3(c.range?'点补给领取练习弹':'备弹不足，去背包拆开弹盒');return}
  if(c.boltU>=0||c.boltDelay>0){c.reloadNext=true;return}
- c.queued=null;c.reloadNext=false;c.aim=false;c.steady=false;c.reloadU=0;c.shoulderPose=0;
+ c.queued=null;c.reloadNext=false;c.aim=false;c.steady=false;c.reloadU=0;c.raisePose=0;
 }
 function clearSight(){
  const c=combat;c.aim=false;c.steady=false;c.queued=null;c.pendingAim=false;c.taps?.clear();
@@ -5162,7 +5176,7 @@ function setAim(on){
  awake();routePlan=null;
  if(on&&!c.aim){
   const hit=trace3(camera.position,camera.getWorldDirection(V()),88);
-  c.focusDepth=clamp(hit.d-(portrait?6.6:5.53),6,60)
+  c.focusDepth=clamp(hit.d-c.eyeDistance,3,70)
  }
  c.aim=on;if(!on)c.steady=false;
 }
@@ -5178,16 +5192,18 @@ function requestShot(){
   return
  }
  // Capture the visible sight line once, before the presentation pose and recoil.
- const dir=camera.getWorldDirection(V());
- c.queued={eye:camera.position.clone(),dir,delay:c.zoom>.45||c.shoulderPose>.4?0:gunData().raise*.47};
- c.shoulderPose=1;c.calm=.48;c.pendingAim=false
+ const dir=camera.getWorldDirection(V()),eye=camera.position.clone();
+ const sight=trace3(eye,dir,115);
+ c.focusDepth=clamp(sight.d-c.eyeDistance,3,70);
+ c.queued={sight,dir,delay:c.zoom>.45||c.raisePose>.4?0:gunData().raise*.47};
+ c.raisePose=1;c.calm=.48;c.pendingAim=false
 }
 function updateGuns(dt){
  const c=combat,w=gunData();
  if(!gunReady()||routePlan){
   if(c.aim||c.steady||c.queued)clearSight();
   c.drawU=c.reloadU=c.boltU=-1;c.reloadNext=false;c.boltDelay=0;
-  c.zoom=c.kick=c.shoulderPose=c.recoil=c.offset=c.calm=0;c.wait=Math.max(0,c.wait-dt);return
+  c.zoom=c.kick=c.raisePose=c.recoil=c.offset=c.calm=0;c.wait=Math.max(0,c.wait-dt);return
  }
  c.elapsed+=dt;
  c.wait=Math.max(0,c.wait-dt);c.calm=Math.max(0,c.calm-dt);
@@ -5220,39 +5236,35 @@ function updateGuns(dt){
  c.fatigue=mix(c.fatigue,motion.run*motion.move,1-Math.exp(-dt*(motion.run>.35?3:1.26)));
  const show=c.aim&&c.boltU<0&&c.reloadU<0&&c.drawU<0;
  c.zoom=clamp(c.zoom+(show?1:-1)*dt/(show?w.raise:.16),0,1);
- c.shoulderPose= Math.max(0,Math.min(1,c.shoulderPose+(c.calm>0?dt*16:-dt*5)));
- c.side=mix(c.side,c.shoulder,1-Math.exp(-dt*13));
- c.elevation=-rig.pitch+c.recoil+.027
+ c.raisePose= Math.max(0,Math.min(1,c.raisePose+(c.calm>0?dt*16:-dt*5)));
+ // Raise the muzzle toward the sight line from the rabbit's hand height.
+ const lift=sightHeight-(1.16-.28*motion.low);
+ const depth=c.focusDepth||24;
+ c.elevation=Math.atan2(lift-depth*sin(rig.pitch),depth*cos(rig.pitch))+c.recoil
 }
 function gunCamera(dt,snap){
  const c=combat;
  const s=snap||!c.smoothEye?1:1-Math.exp(-dt*25);
  rig.rot+=vAngle(rig.targetRot-rig.rot)*s;
- rig.pitch=mix(rig.pitch,rig.targetPitch,s);
+ rig.targetPitch=sightPitch(rig.targetPitch);
+ rig.pitch=sightPitch(mix(rig.pitch,rig.targetPitch,s));
  const a=sm(0,1,c.zoom),sc=c.weapon===2?sm(.57,1,c.zoom):0;
- const fromY=c.range?standHeight():2.34;
- const viewHeight=mix(fromY,1.87,a)-.32*motion.low;
- const fromSide=c.range?thirdOffset():(portrait?.92:1.49);
- const toSide=portrait?.96:clamp(.95*camera.aspect,1.23,1.57);
- const correction=c.focusDepth||24;
- const viewYaw=rig.rot+Math.atan2((toSide-fromSide)*a*c.side,correction);
- const viewPitch=rig.pitch+Math.atan2(viewHeight-fromY+.32*motion.low,correction);
- const anchor=V(player.x,player.y+viewHeight,player.z);
+ const anchor=V(player.x,player.y+sightHeight,player.z);
  const power=mix(1,gunData().mag,a);
- const axis=V(sin(viewYaw)*cos(viewPitch),sin(viewPitch),cos(viewYaw)*cos(viewPitch));
- const lateral=mix(fromSide,toSide,a);
- c.sightFrame={side:lateral*c.side,yaw:viewYaw-rig.rot,tilt:viewPitch-rig.pitch,y:anchor.y};
- const offset=V(cos(rig.rot),0,-sin(rig.rot)).multiplyScalar(lateral*c.side);
- const baseFov=portrait?70:47;
- camera.fov=360/PI*Math.atan(Math.tan(baseFov*PI/360)/power);
- const span=mix(portrait?6.6:5.53,portrait?4.68:4.46,a)-.04*c.kick;
- const desired=anchor.clone().add(offset).addScaledVector(axis,span);
+ const axis=V(sin(rig.rot)*cos(rig.pitch),sin(rig.pitch),cos(rig.rot)*cos(rig.pitch));
+ camera.fov=360/PI*Math.atan(Math.tan(fieldFov()*PI/360)/power);
+ const span=sightDistance()-.24*a-.04*c.kick;
+ let distance=span;
  if(!c.range){
-  const free=segmentObstruction(anchor,desired);
-  if(free<1)desired.lerpVectors(anchor,desired,Math.max(0,free-.024))
+  const end=anchor.clone().addScaledVector(axis,span);
+  const free=segmentObstruction(anchor,end);
+  if(free<1)distance=Math.max(.05,span*free-.12);
+  // Pull in immediately at a wall. Smooth only the retreat, never the yaw.
+  if(c.smoothEye&&!snap&&distance>c.eyeDistance)
+   distance=mix(c.eyeDistance,distance,1-Math.exp(-dt*9));
  }
- const k=c.range||snap||!c.smoothEye?1:1-Math.exp(-dt*24);
- camera.position.lerp(desired,k);
+ c.eyeDistance=rig.dist=distance;
+ camera.position.copy(anchor).addScaledVector(axis,distance);
  camera.position.y=Math.max(camera.position.y,floorAt(camera.position.x,camera.position.z)+.46);
  c.smoothEye=true;
  const deficit=(100-life.health)*.009+Math.max(0,36-life.energy)*.016+Math.max(0,24-life.water)*.018;
@@ -5260,12 +5272,12 @@ function gunCamera(dt,snap){
  const wide=[.0023,.00155,.00235][c.weapon];
  const sway=(wide+.00065*(1-a))*breath;
  c.wobble=sway;
- const pitch=viewPitch+sin(clock*2.72)*sway+.0015*motion.move*sin(motion.p*TAU*2)-c.recoil;
- const yaw=viewYaw+sin(clock*1.68+.4)*sway*.76+c.offset;
+ const pitch=rig.pitch+sin(clock*2.72)*sway+.0015*motion.move*sin(motion.p*TAU*2)-c.recoil;
+ const yaw=rig.rot+sin(clock*1.68+.4)*sway*.76+c.offset;
  camera.rotation.set(-pitch,yaw,0,'YXZ');
  camera.updateProjectionMatrix();camera.updateMatrixWorld();
- hero.visible=sc<.42&&camera.position.distanceTo(anchor)>1.15;
- c.glass=sc>.42;
+ c.glass=sc>=.42;
+ hero.visible=!c.glass&&distance>1.15;
 }
 // Resolve the sight first, then trace the barrel to that point to catch near cover.
 const shotRay=new T.Raycaster();
@@ -5293,8 +5305,7 @@ function releaseShot(){
  const c=combat,w=gunData(),pending=c.queued;
  c.queued=null;
  if(!pending||!gunReady()||!c.rounds[c.weapon][0]||c.challenge?.done)return;
- const muzzle=muzzleWorld(),shell=ejectWorld(),eye=pending.eye,dir=pending.dir;
- const desired=trace3(eye,dir,115);
+ const muzzle=muzzleWorld(),shell=ejectWorld(),dir=pending.dir,desired=pending.sight;
  const start=hero.position.clone();start.y+=1.13-.26*motion.low;
  const a=muzzle.clone().sub(start),block=c.range?null:trace3(start,a.clone().normalize(),a.length());
  const f=desired.p.clone().sub(muzzle);
@@ -5366,16 +5377,14 @@ function endTriggerPointer(e){
    const p=V(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,.5).unproject(camera).sub(camera.position).normalize();
    const at=trace3(camera.position,p,100).p;
    const dx=at.x-player.x,dz=at.z-player.z;
-   const radius=Math.hypot(dx,dz),view=c.sightFrame;
-   if(view&&radius>Math.abs(view.side)+.2){
-    // Solve the orbit around the character, including the offset of the active shoulder.
-    const yaw=Math.atan2(-dx,-dz)+Math.asin(view.side*Math.cos(view.yaw)/radius);
-    const depth=-dx*Math.sin(yaw)-dz*Math.cos(yaw)+view.side*Math.sin(view.yaw);
-    rig.targetRot=yaw-view.yaw;
-    rig.targetPitch=clamp(Math.atan2(view.y-at.y,depth)-view.tilt,-.74,.94)
+   const depth=Math.hypot(dx,dz);
+   if(depth>.2){
+    rig.targetRot=Math.atan2(-dx,-dz);
+    rig.targetPitch=sightPitch(Math.atan2(player.y+sightHeight-at.y,depth));
+    c.focusDepth=clamp(Math.hypot(depth,player.y+sightHeight-at.y),3,70)
    }else{
     rig.targetRot=Math.atan2(-p.x,-p.z);
-    rig.targetPitch=clamp(-Math.asin(p.y),-.74,.94)
+    rig.targetPitch=sightPitch(-Math.asin(p.y))
    }
   }
  }
@@ -5385,12 +5394,12 @@ function panSight(e,dx,dy){
  const tap=c.taps.get(e.pointerId);
  if(tap)tap.distance+=Math.hypot(dx,dy);
  const sens=(e.pointerType==='mouse'?1.47:1.82)/Math.max(400,Math.min(920,innerHeight))/opticPower()*(c.aim?.72:1);
- rig.targetRot-=dx*sens;rig.targetPitch=clamp(rig.targetPitch+dy*sens,-.74,.94)
+ rig.targetRot-=dx*sens;rig.targetPitch=sightPitch(rig.targetPitch+dy*sens)
 }
 function equipOrPack(){
  if(indoors()||locked()||combat.range)return;
  routePlan=null;clearSight();params.carry=!params.carry;awake();updateToggles();remember();
- if(!params.carry)homeView()
+ if(params.carry)rig.targetPitch=sightPitch(rig.targetPitch)
 }
 function playKey(k){
  const c=combat;
@@ -5406,7 +5415,6 @@ function playKey(k){
  if(/^Digit[123]$/.test(k)){selectGun(+k[5]-1);return true}
  if(!gunReady())return false;
  if(k==='KeyR')loadGun();
- else if(k==='KeyQ')flipShoulder();
  else if(k==='KeyX')setAim(!c.aim);
  else if(k==='Space')requestShot();
  else if(k==='Escape'&&c.aim)setAim(false);
@@ -5415,9 +5423,6 @@ function playKey(k){
  else if(k==='KeyE'&&!c.range){equipOrPack();handleAction()}
  else return false;
  return true
-}
-function flipShoulder(){
- combat.shoulder*=-1;note3(combat.shoulder>0?'右肩视角':'左肩视角',1)
 }
 function cycleLight(){
  const h=hourOfDay();
@@ -5483,8 +5488,8 @@ function rangeInfo(){
 }
 function howTo3(){
  const m=innerWidth<=850||window.matchMedia?.('(pointer: coarse)').matches;
- sheet('how3','射击手记','bag','麦田靶场　·　P3.0',
- '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，Q 换肩，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
+ sheet('how3','射击手记','bag','麦田靶场　·　P3.0.1',
+ '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
  '<h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
 }
 function gunImage(i){
@@ -5513,7 +5518,7 @@ function initCombat(){
  $('#tools').prepend($('#how3'));$('#tools').prepend($('#toField'));
  $('#toField').onclick=()=>switchWorld(!c.range);$('#challenge').onclick=challenge3;$('#how3').onclick=howTo3;
  $('#scorecard').onclick=rangeInfo;
- $('#side3').onclick=flipShoulder;$('#reset3').onclick=()=>resetLine(false);
+ $('#reset3').onclick=()=>resetLine(false);
  $('#supply3').onclick=()=>{if(!gunReady()||c.reloadU>=0)return;for(let i=0;i<3;i++)c.rounds[i][1]=4*gunBook[i].cap;note3('已领取三种练习弹');gunSfx('in',c.weapon)};
  $('#equip').onclick=equipOrPack;
  $('#fire3').onclick=requestShot;
@@ -5603,7 +5608,7 @@ function renderSight(dt){
   put('#loadTimer b',reload?'换弹  '+((1-c.reloadU)*w.reload).toFixed(1)+' s':draw?'切换武器':bolt?'拉栓':!box[1]?c.range?'无备弹 · 点补给':'无备弹 · 搜寻物资':'弹匣已空 · 换弹');
   $('#loadTimer i').style.width=(reload?c.reloadU:draw?c.drawU:bolt?c.boltU:0)*100+'%'
  }
- $('#reticle').style.setProperty('--gap',Math.round(6+Math.min(13,700*c.wobble)+14*c.kick-3*c.zoom)+'px');
+ $('#reticle').style.setProperty('--gap',Math.round(5+Math.min(10,540*c.wobble)+10*c.kick-1.5*c.zoom)+'px');
  const shot=c.lastShot,e=$('#roundText'),flash=$('#pulseHit');
  if(shot&&c.shotTime>0){
   c.shotTime=Math.max(0,c.shotTime-dt);
