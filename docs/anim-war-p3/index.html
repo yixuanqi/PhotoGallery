@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 敌后乡村 P3.1.1</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 敌后乡村 P3.1.2</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -493,6 +493,7 @@ body:not(.training) #aux3{display:none}
 .glass #windBar{top:calc(50% + min(34vh,34vw));height:7px;width:120px}
 #tools #toField.fieldEntry{box-shadow:var(--pill3)}
 .armedPlay:not(.training) #use{display:none!important}
+body:not(.training) :is(#scorePins,#chase3,#roundText){display:none!important}
 #scorePins div{pointer-events:none}
 body:not(.inside):not(.busy) #message{bottom:64%}
 #rangeHead button,#tools button{touch-action:manipulation}
@@ -538,8 +539,9 @@ body:not(.inside):not(.busy) #message{bottom:64%}
 .case31{display:flex!important;align-items:center;gap:4px;white-space:nowrap;font-weight:750;font-size:12px;color:#432919;background:#ffe496;padding:2px 7px 3px 4px;border:1.5px solid #512d1d;border-radius:13px}
 .case31[hidden]{display:none!important}
 .case31 .itemArt{width:22px;height:22px}
-#impact31{position:absolute;left:50%;top:40%;transform:translate(-50%,-100%);font-size:18px;padding:4px 13px;font-weight:850;border-radius:19px;background:#462717dd;color:#ffe794;text-shadow:0 1px #48250a}
-#impact31[data-incoming=yes]{color:white;background:#af371def}
+#impact31,#wound31{position:absolute;left:50%;top:40%;transform:translate(-50%,-100%);font-size:18px;padding:4px 13px;font-weight:850;border-radius:19px;background:#462717dd;color:#ffe794;text-shadow:0 1px #48250a}
+#wound31{color:white;background:#af371def}
+#impact31:not([hidden])+#wound31{top:calc(50% + 42px)}
 #encounter31 button{pointer-events:auto;position:absolute;left:50%;bottom:var(--base3);transform:translateX(-50%);border:var(--rim);background:#ffda72;box-shadow:var(--lift);border-radius:25px;padding:10px 15px;color:#51311f;white-space:nowrap}
 #encounter31 #giveup31{left:var(--edge);top:calc(var(--top) + 132px);bottom:auto;transform:none;padding:7px 13px;font-size:13px;background:#fff5d9}
 #paper[data-id=captured31] .row{padding:14px 4px}
@@ -557,7 +559,7 @@ body:not(.inside):not(.busy) #message{bottom:64%}
  #encounter31 #giveup31{top:calc(var(--top) + 154px);left:10px}
  #alert31 b{font-size:13px}
  #alert31 small{font-size:10px}
- #impact31{font-size:14px}
+ #impact31,#wound31{font-size:14px}
 }
 @media(orientation:portrait) and (max-width:850px){
  #encounter31 button#pickup31{bottom:calc(var(--base3) + 173px)}
@@ -572,7 +574,7 @@ body:not(.inside):not(.busy) #message{bottom:64%}
  #alert31 b{font-size:12px}
  #encounter31 button#pickup31{bottom:20%;left:67%}
  #encounter31 #giveup31{top:calc(var(--top) + 91px);padding:5px 8px;font-size:11px}
- #impact31{top:35%;font-size:13px;padding:2px 8px}
+ #impact31,#wound31{top:35%;font-size:13px;padding:2px 8px}
 }
 @media(max-width:590px) and (orientation:landscape){#alert31{left:44%;top:calc(var(--top) + 42px)}}
 @media(orientation:portrait) and (max-width:570px){
@@ -606,7 +608,7 @@ body:not(.training) #instruction3 .journeyKey31{display:inline}
 </style></head>
 <body>
 <canvas id="field" aria-label="归途，兔兵的乡间小路"></canvas>
-<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.1.1</small><div id="area">风车麦田</div></div></div>
+<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.1.2</small><div id="area">风车麦田</div></div></div>
 <div id="tools" class="play hud"><button id="bagButton" title="背包 · I" aria-label="背包"></button>
 <button title="乡间地图 · M" id="guide" aria-label="乡间地图"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17" fill="#f7d890"/><path d="M3 14l6-4 6 4 6-4" stroke="#82a45a"/></svg><span>地图</span></button>
 <button id="fold" title="试衣间 · B" aria-label="试衣间"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7" fill="#b4c373"/></svg><span>换装</span></button>
@@ -648,7 +650,7 @@ body:not(.training) #instruction3 .journeyKey31{display:inline}
 </div>
 <div id="combatHUD" class="play hud">
  <div id="glassPane"><div id="lens"><i></i><b></b><em>4×</em></div></div>
- <div id="scorePins"></div>
+ <div id="scorePins" hidden></div>
  <div id="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
  <div id="pulseHit">✕</div>
  <div id="roundText"></div>
@@ -685,6 +687,7 @@ body:not(.training) #instruction3 .journeyKey31{display:inline}
   <div><b id="state31"></b><small id="tip31"></small><i id="gauge31" hidden><em id="level31"></em></i></div>
  </div>
  <div id="impact31" hidden></div>
+ <div id="wound31" hidden></div>
  <button id="pickup31" hidden>取回装备</button>
  <button id="giveup31" hidden>放下武器</button>
 </div>
@@ -2263,9 +2266,18 @@ const rr=(a,b)=>mix(a,b,rand()), one=a=>a[Math.floor(rand()*a.length)];
 const sq=x=>x*x,sm=(a,b,v)=>{const f=clamp((v-a)/(b-a),0,1);return f*f*(3-2*f)};
 const wave=(x,z,dx,dz,w,d)=>Math.exp(-sq((x-dx)/w)-sq((z-dz)/d));
 const river=x=>-46+2.6*sin((x-7)*.094);
-const bridges=[{x:7,w:3.65},{x:-29,w:2.28}];
+// Each end of a bridge rests on its own bank. The western road is on
+// a hill, several metres higher than the eastern crossing.
+const plankDepth=.49,bridgeHalf=19.5*plankDepth;
+function crossing(x,w){
+ const z=river(x),end=s=>Math.max(.53,naturalLand(x,z+s*bridgeHalf));
+ const north=end(-1),south=end(1);
+ return {x,z,w,level:(north+south)*.5,grade:(south-north)/(2*bridgeHalf)}
+}
+const bridges=[crossing(7,3.65),crossing(-29,2.28)];
+const deckAt=(b,z)=>b.level+(z-b.z)*b.grade;
 const ford=(x)=>bridges.find(b=>Math.abs(x-b.x)<b.w-.47);
-function land(x,z){
+function naturalLand(x,z){
  const bank=Math.abs(z-river(x));
  let h=.12*sin(x*.16+z*.029)+.15*cos(z*.16)+.26*sin(.18*x+z*.106);
  h+=5.25*wave(x,z,-23,-27,16,17)+2.4*wave(x,z,-60,17,16,28)+3.2*wave(x,z,51,21,26,17);
@@ -2273,17 +2285,24 @@ function land(x,z){
  h+=sm(50,85,Math.abs(x))*6+sm(39,62,z)*5+sm(-91,-119,z)*4;
  return mix(-1.77,h,sm(2.9,7.05,bank));
 }
-function floorAt(x,z){
- const h=land(x,z),b=ford(x);
- if(b){
-  const dy=Math.abs(z-river(b.x));
-  if(dy<9.57){
-   const u=clamp(.5+(x-b.x)/(2*b.w-.96),0,1);
-   const deck=mix(.53,mix(land(b.x-b.w+.48,z),land(b.x+b.w-.48,z),u),sm(6.9,9.58,dy));
-   return mix(deck,h,sm(9.21,9.58,dy))
-  }
+function land(x,z){
+ const h=naturalLand(x,z);
+ for(const b of bridges){
+  const side=Math.abs(x-b.x)-b.w,d=Math.abs(z-b.z);
+  if(side>3.8||d>bridgeHalf+3.6)continue;
+  // Leave clearance under the planks even between terrain mesh vertices.
+  // Bring the road flush at each end and taper it back into the hillside.
+  const bed=deckAt(b,z)-.4*(1-sm(6.5,8.2,d))-.035*(1-sm(8.2,bridgeHalf,d));
+  const ramp=mix(Math.min(h,bed),bed,sm(6.55,8.1,d));
+  return mix(h,ramp,(1-sm(1.05,3.8,side))*(1-sm(bridgeHalf,bridgeHalf+3.6,d)))
  }
  return h
+}
+function floorAt(x,z){
+ for(const b of bridges){
+  if(Math.abs(x-b.x)<=b.w+.0425&&Math.abs(z-b.z)<=bridgeHalf)return deckAt(b,z)
+ }
+ return land(x,z)
 }
 const world=group(scene), moving=[], blocks=[];
 const stage=new T.Group();
@@ -2321,8 +2340,8 @@ for(const material of [landscapeMat,contourMat]){
  }
 }
 
-function barrier(x,z,w,d,angle,y0,y1,r=0,cam=true){
- blocks.push({x,z,w:w/2,d:d/2,c:cos(angle),s:sin(angle),lo:y0,hi:y1,r,cam});
+function barrier(x,z,w,d,angle,y0,y1,r=0,cam=true,grade=0){
+ blocks.push({x,z,w:w/2,d:d/2,c:cos(angle),s:sin(angle),lo:y0,hi:y1,r,cam,grade});
 }
 function disc(x,z,r,h,cam=true){const y=land(x,z);barrier(x,z,0,0,0,y-1,y+h,r,cam)}
 function solid(x,z,w,d,angle,h,cam=true){const y=land(x,z);barrier(x,z,w,d,angle,y-1.7,y+h,0,cam)}
@@ -2334,7 +2353,14 @@ function displace(x,z,objs=blocks){
     const [a,c]=local(b,x,z),dx=a-clamp(a,-b.w,b.w),dz=c-clamp(c,-b.d,b.d);
     const dist=Math.sqrt(dx*dx+dz*dz),limit=b.r+.465;
     if(dist>=limit)continue;
-    if(dist<.00001){x+=b.c*limit;z-=b.s*limit;continue}
+    // A centre already in the obstacle has no closest-point normal. Push
+    // back through the nearest face instead of always ejecting to the east.
+    if(dist<.00001){
+     const side=b.w-Math.abs(a),end=b.d-Math.abs(c);
+     const u=side<=end?Math.sign(a||1)*(side+limit):0;
+     const v=side>end?Math.sign(c||1)*(end+limit):0;
+     x+=b.c*u+b.s*v;z+=b.c*v-b.s*u;continue
+    }
     const amount=(limit-dist)/dist;
     x+=amount*(b.c*dx+b.s*dz);z+=amount*(-b.s*dx+b.c*dz);
    }
@@ -2350,30 +2376,43 @@ function displace(x,z,objs=blocks){
 }
 function segmentObstruction(a,b){
  let limit=1;
+ const minX=Math.min(a.x,b.x)-.25,maxX=Math.max(a.x,b.x)+.25;
+ const minZ=Math.min(a.z,b.z)-.25,maxZ=Math.max(a.z,b.z)+.25;
+ const dx=b.x-a.x,dz=b.z-a.z;
  for(const p of blocks){
    if(!p.cam)continue;
-   if(Math.abs(p.x-a.x)>p.w+p.d+p.r+14||Math.abs(p.z-a.z)>p.w+p.d+p.r+14)continue;
-   if(p.r>0){
-    const dx=b.x-a.x,dz=b.z-a.z,dx0=a.x-p.x,dz0=a.z-p.z;
-    const A=dx*dx+dz*dz,B=dx*dx0+dz*dz0,C=dx0*dx0+dz0*dz0-sq(p.r+.245);
-    const disc=B*B-A*C;
-    if(disc>0&&A>1e-8){
-     const k=(-B-Math.sqrt(disc))/A;
-     if(k>=0&&k<limit&&mix(a.y,b.y,k)<p.hi+.27)limit=k
-    }
-    continue
-   }
-   const [x,z]=local(p,a.x,a.z),[xx,zz]=local(p,b.x,b.z);
+   // The same test serves both the close camera and long guard sightlines.
+   const pad=p.w+p.d+p.r;
+   if(p.x<minX-pad||p.x>maxX+pad||p.z<minZ-pad||p.z>maxZ+pad)continue;
    let u=0,v=limit;
-   const w=p.w+.24,d=p.d+.24;
-   for(const [val,delta,low,high] of [[x,xx-x,-w,w],[z,zz-z,-d,d],[a.y,b.y-a.y,p.lo-.2,p.hi+.2]]){
-     if(Math.abs(delta)<.0001){if(val<low||val>high){u=2;break}}
+   if(p.r>0){
+    const dx0=a.x-p.x,dz0=a.z-p.z;
+    const A=dx*dx+dz*dz,B=dx*dx0+dz*dz0,C=dx0*dx0+dz0*dz0-sq(p.r+.245);
+    if(A<1e-8){
+     if(C>0)continue
+    }else{
+     const disc=B*B-A*C;
+     if(disc<0)continue;
+     const gap=Math.sqrt(disc);
+     u=Math.max(0,(-B-gap)/A);v=Math.min(v,(-B+gap)/A)
+    }
+   }else{
+    const [x,z]=local(p,a.x,a.z),[xx,zz]=local(p,b.x,b.z);
+    for(const [val,delta,r] of [[x,xx-x,p.w+.24],[z,zz-z,p.d+.24]]){
+     if(Math.abs(delta)<1e-8){if(Math.abs(val)>r){u=2;break}}
      else{
-      let l=(low-val)/delta,h=(high-val)/delta;
-      if(l>h){const temp=l;l=h;h=temp}
-      u=Math.max(u,l);v=Math.min(v,h);
-      if(u>v)break;
+      const l=(-r-val)/delta,h=(r-val)/delta;
+      u=Math.max(u,Math.min(l,h));v=Math.min(v,Math.max(l,h))
      }
+    }
+   }
+   if(u>v)continue;
+   const y=a.y-p.grade*(a.z-p.z),dy=b.y-a.y-p.grade*dz;
+   const lo=p.lo-.2,hi=p.hi+(p.r?.27:.2);
+   if(Math.abs(dy)<1e-8){if(y<lo||y>hi)continue}
+   else{
+    const l=(lo-y)/dy,h=(hi-y)/dy;
+    u=Math.max(u,Math.min(l,h));v=Math.min(v,Math.max(l,h))
    }
    if(u<=v&&u>0)limit=Math.min(u,limit)
  }
@@ -2605,28 +2644,31 @@ function house(x,z,a,s,v){
 function construct(){
  // Two bridges cross the same flowing brook. Side rails stop the character.
  for(const b of bridges){
-  const x=b.x,z=river(x),w=b.w;
+  const {x,z,w,level,grade}=b;
+  // Shear the planks and longitudinal beams by the same slope. Posts
+  // remain vertical and reach the river bed even under the higher bridge.
+  const incline=m=>{
+   const p=m.geometry.attributes.position;
+   for(let j=0;j<p.count;j++)p.setY(j,p.getY(j)+grade*p.getZ(j));
+   m.geometry.computeVertexNormals();
+   return m
+  };
   for(let i=-19;i<=19;i++){
-   const tz=z+i*.49;
-   const plank=fieldBox(x,0,tz,2*w+.085,.29,.497,one([0xc67d43,0xcd894c,0xdb9758]),.009);
-   plank.geometry=new T.BoxGeometry(2*w+.085,.29,.497,12,1,3);
-   plank.userData.plank=true;const attr=plank.geometry.attributes.position;
-   for(let j=0;j<attr.count;j++){
-     const px=x+clamp(attr.getX(j),-w+.48,w-.48);
-     attr.setY(j,attr.getY(j)-.145+floorAt(px,tz+attr.getZ(j)))
-   }
+   const tz=z+i*plankDepth;
+   const plank=fieldBox(x,deckAt(b,tz)-.145,tz,2*w+.085,.29,plankDepth,one([0xc67d43,0xcd894c,0xdb9758]),.009);
+   incline(plank).userData.plank=true
   }
   for(const s of [-1,1]){
    const px=x+w*s;
-   fieldBox(px,-.078,z,.36,.8,16.4,0x855031);
+   incline(fieldBox(px,level-.608,z,.36,.8,16.4,0x855031));
    for(let j=-3;j<=3;j++){
-    const tz=z+j*2.56;
-    fieldBox(px,.117,tz,.36,3.18,.34,0x995d30);
-    fieldBox(px,1.72,tz,.409,.094,.395,0xe3ac67);
+    const tz=z+j*2.56,top=deckAt(b,tz)+1.177;
+    fieldBox(px,(top-1.85)*.5,tz,.36,top+1.85,.34,0x995d30);
+    fieldBox(px,top+.013,tz,.409,.094,.395,0xe3ac67);
    }
-   fieldBox(px,1.535,z,.223,.224,15.55,timber);
-   fieldBox(px,.945,z,.15,.15,15.55,timber);
-   barrier(px,z,.31,15.6,0,-2,1.77)
+   incline(fieldBox(px,level+1.005,z,.223,.224,15.55,timber));
+   incline(fieldBox(px,level+.415,z,.15,.15,15.55,timber));
+   barrier(px,z,.41,15.76,0,-3,level+1.24,0,true,grade)
   }
  }
  props.mill(-23,-29,.43,.796);disc(-23,-29,3.02,11.8);
@@ -5435,8 +5477,8 @@ const opticPower=()=>mix(1,gunData().mag,combat.zoom);
 const sightHeight=3.57;
 const sightDistance=()=>portrait?7.95:9.05;
 const fieldFov=()=>portrait?64:48;
-// Prevent the ground or the rabbit's ears from crossing the firing line.
-const sightPitch=angle=>clamp(angle,-.32,.50);
+// The range starts at 11 m. A guard can get much closer than that.
+const sightPitch=angle=>clamp(angle,-.32,combat.range?.50:1.05);
 const freshStats=()=>({hits:0,count:0,ten:0,sum:0,targets:0});
 function storeAmmo(){
  if(!combat.range&&combat.rounds.length)life.loadout={rounds:combat.rounds,weapon:combat.weapon,primary:combat.primary};
@@ -5499,6 +5541,7 @@ function switchWorld(toRange){
  }
  for(const m of c.sleepingRolls)m.visible=!c.range&&!indoors();
  c.course.root.visible=c.range;
+ syncRangeHud();
  document.body.classList.toggle('training',c.range);
  document.body.classList.remove('armedPlay','glass','trial');
  scenePinStamp='force';c.panelStamp='';c.smoothEye=false;nearSite=null;missionStamp='';
@@ -5538,7 +5581,7 @@ function setAim(on){
  if(!gunReady()||!mouseDrag?.right&&(c.drawU>=0||c.reloadU>=0))return;
  awake();routePlan=null;
  if(!c.aim){
-  const hit=trace3(camera.position,camera.getWorldDirection(V()),88);
+  const hit=sightTrace3(camera.getWorldDirection(V()),88);
   c.focusDepth=clamp(hit.d-c.eyeDistance,3,70)
  }
  c.aim=true;
@@ -5555,10 +5598,13 @@ function requestShot(){
   return
  }
  // Capture the visible sight line once, before the presentation pose and recoil.
- const dir=camera.getWorldDirection(V()),eye=camera.position.clone();
- const sight=trace3(eye,dir,115);
+ const dir=camera.getWorldDirection(V());
+ const sight=sightTrace3(dir,115);
  c.focusDepth=clamp(sight.d-c.eyeDistance,3,70);
- c.queued={sight,dir,delay:c.zoom>.45||c.raisePose>.4?0:gunData().raise*.47};
+ // Freeze both passes on the displayed frame. Raising the gun, strafing or
+ // the guard's next step must not change which shot has just been taken.
+ const field=c.range?null:fieldShot3(sight,dir);
+ c.queued={sight,field,delay:c.zoom>.45||c.raisePose>.4?0:gunData().raise*.47};
  c.raisePose=1;c.calm=.48;c.pendingAim=false
 }
 function updateGuns(dt){
@@ -5642,6 +5688,15 @@ function gunCamera(dt,snap){
  c.glass=sc>=.42;
  hero.visible=!c.glass&&distance>1.15;
 }
+// A branch cut away between the chase camera and the avatar cannot stop a
+// shot in front of the avatar. Leave real cover beyond the pivot in place.
+function sightTrace3(dir,limit){
+ const skip=combat.range?0:Math.min(combat.eyeDistance,limit);
+ const eye=camera.position.clone().addScaledVector(dir,skip);
+ const sight=trace3(eye,dir,limit-skip);
+ sight.d+=skip;
+ return sight
+}
 // Resolve the sight first, then trace the barrel to that point to catch near cover.
 const shotRay=new T.Raycaster();
 function trace3(origin,dir,limit,actors=true){
@@ -5666,19 +5721,38 @@ function trace3(origin,dir,limit,actors=true){
  if(guard){d=guard.d;kind='metal'}
  return {d,tg,norm,kind,enemy:guard?.enemy||null,head:!!guard?.head,p:origin.clone().addScaledVector(dir,d)}
 }
+function fieldShot3(sight,dir){
+ const muzzle=muzzleWorld(),start=hero.position.clone();
+ start.y+=1.13-.26*motion.low;
+ const point=sight.p;
+ // At point-blank range the barrel can protrude beyond the target. Trace
+ // directly from the shoulder in that case, still respecting close cover.
+ const beyond=point.clone().sub(muzzle).dot(dir)<=0;
+ function first(a,b){
+  const v=b.clone().sub(a),len=v.length();
+  if(len<=.001)return null;
+  const hit=trace3(a,v.normalize(),len-.001);
+  return hit.kind==='air'?null:hit
+ }
+ const block=beyond?first(start,point):first(start,muzzle)||first(muzzle,point);
+ // A different guard can intercept a shot. If both rays reach the selected
+ // guard, use the exact part visible under the reticle for damage.
+ const result=block&&(!sight.enemy||block.enemy!==sight.enemy)?block:sight;
+ const dist=muzzle.distanceTo(result.p);
+ const blocked=!result.enemy&&result.kind!=='air'&&(!!sight.enemy||dist<1.6);
+ return {result,dist,blocked}
+}
 function releaseShot(){
  const c=combat,w=gunData(),pending=c.queued;
  c.queued=null;
  if(!pending||!gunReady()||!c.rounds[c.weapon][0]||c.challenge?.done)return;
- const muzzle=muzzleWorld(),shell=ejectWorld(),dir=pending.dir,desired=pending.sight;
- const start=hero.position.clone();start.y+=1.13-.26*motion.low;
- const a=muzzle.clone().sub(start),block=c.range?null:trace3(start,a.clone().normalize(),a.length());
- const f=desired.p.clone().sub(muzzle);
- let result=block&&block.kind!=='air'?block:f.dot(dir)<0?desired:trace3(muzzle,f.clone().normalize(),f.length()+.035,!desired.enemy);
- // Keep the target sampled on trigger-down through the raise animation.
- // The barrel can still hit a wall in front of the player.
- if(desired.enemy&&result.kind==='air')result=desired;
- const dist=muzzle.distanceTo(result.p);
+ const muzzle=muzzleWorld(),shell=ejectWorld();
+ let {result,dist,blocked=false}=pending.field||{};
+ if(c.range){
+  const f=pending.sight.p.clone().sub(muzzle);
+  result=trace3(muzzle,f.clone().normalize(),f.length()+.035,false);
+  dist=muzzle.distanceTo(result.p)
+ }
  c.rounds[c.weapon][0]--;c.wait=w.gap;c.kick=1;c.recoil=w.recoil*(params.crouch?.66:1)*(c.aim?.68:1);
  c.offset=(Math.random()-.5)*c.recoil*.38;c.calm=.55;
  if(c.weapon===2)c.boltDelay=.345;
@@ -5693,7 +5767,7 @@ function releaseShot(){
  const damage=Math.round(w.power*clamp(1-.6*Math.max(0,dist/w.range-1),.35,1));
  const id=c.course.targets.indexOf(result.tg);
  const correct=!c.challenge||id===c.challenge.order[c.challenge.seq.length];
- c.lastShot={index:id,ring,dist,pt:result.p,damage,correct};c.shotTime=1.32;
+ c.lastShot={index:id,ring,dist,pt:result.p,damage,correct,blocked,head:result.head};c.shotTime=1.32;
  if(c.range)registerRound(id,ring,correct);
  else {playerShot31(result,damage);remember()}
 }
@@ -5701,6 +5775,7 @@ function prepBarrel(){
  const c=combat;
  c.physical=[];world.traverse(m=>{
    if(!m.isMesh||m.material===contourMat||m.material===outline)return;
+   m.geometry.computeBoundingBox();
    m.userData.impact='wood';c.physical.push(m)
  });
  c.landMesh=scene.children.find(o=>o.isMesh&&o.material.map?.image===linen);
@@ -5737,7 +5812,7 @@ function endTriggerPointer(e){
   else{
    // A tap re-centres the view on the world point, never scores a hit by itself.
    const p=V(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,.5).unproject(camera).sub(camera.position).normalize();
-   const at=trace3(camera.position,p,100).p;
+   const at=sightTrace3(p,100).p;
    const dx=at.x-player.x,dz=at.z-player.z;
    const depth=Math.hypot(dx,dz);
    if(depth>.2){
@@ -5841,6 +5916,17 @@ function showResult(){
  })
 }
 function rangeDistance(i){const p=combat.course.targets[i].center;return Math.round(Math.hypot(p.x,p.z-16))}
+function syncRangeHud(){
+ const c=combat,pins=$('#scorePins');
+ // Detach the practice labels when leaving, including a paused challenge.
+ pins.hidden=!c.range;
+ pins.replaceChildren(...(c.range?c.pins:[]));
+ $('#chase3').hidden=true;
+ $('#roundText').hidden=!c.range;
+ $('#roundText').textContent='';
+ $('#pulseHit').style.opacity=0;
+ c.shotTime=0
+}
 function rangeInfo(){
  const c=combat,s=c.stats;
  sheet('record3','麦田靶场','clock','十发挑战最佳 '+c.best+' 环',
@@ -5851,8 +5937,8 @@ function rangeInfo(){
 }
 function howTo3(){
  const m=innerWidth<=850||window.matchMedia?.('(pointer: coarse)').matches;
- sheet('how3','射击手记','bag','敌后乡村　·　P3.1.1',
- '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。奔跑、枪声和营火都会引来搜查。</p><p>敌人举枪时横移，受伤后在背包里用绷带。生命归零会被俘，脱身后按地图上的金色箱子找回装备。点击步枪按钮收枪，才能搜寻农舍。可随时去靶场练习。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
+ sheet('how3','射击手记','bag','敌后乡村　·　P3.1.2',
+ '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。侧面靠近也可能被看见。脚步和枪声会让哨兵转身搜查，蹲行更安静。</p><p>瞄准时注意枪口前的矮墙和栏杆。敌人举枪时横移，受伤后在背包里用绷带。生命归零会被俘，脱身后按地图上的金色箱子找回装备。点击步枪按钮收枪，才能搜寻农舍。可随时去靶场练习。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
  '<h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
 }
 function gunImage(i){
@@ -5876,8 +5962,9 @@ function initCombat(){
  }
  c.course.targets.forEach((t,i)=>{
   const b=document.createElement('div');b.textContent=rangeDistance(i)+' m';
-  $('#scorePins').append(b);c.pins.push(b)
+  c.pins.push(b)
  });
+ syncRangeHud();
  $('#tools').prepend($('#how3'));$('#tools').prepend($('#toField'));
  $('#toField').onclick=()=>switchWorld(!c.range);$('#challenge').onclick=challenge3;$('#how3').onclick=howTo3;
  $('#scorecard').onclick=rangeInfo;
@@ -5986,6 +6073,7 @@ function renderSight(dt){
 const sentryParts31=new Map();
 function makeSentry31(index=0){
  const root=group(scene);
+ const hitMeshes=[];
  root.name='灰狼巡逻兵 '+(index+1);
  const blue=0x445781,navy=0x263752,steel=0x44597a,brass=0xf6be52,
        grey=0x9099aa,cream=0xffebcf,coal=0x2f2123,russet=0xc04632,
@@ -5998,7 +6086,10 @@ function makeSentry31(index=0){
    for(const m of model.children)m.material=m.material===contourMat?outline:coat;
    sentryParts31.set(key,model)
   }
-  const node=sentryParts31.get(key).clone();parent.add(node);return node
+  const node=sentryParts31.get(key).clone();node.name=key;parent.add(node);
+  // Meshes follow the rendered skeleton. Exclude the gun and ink silhouette.
+  if(key!=='rifle')for(const m of node.children)if(m.material===coat)hitMeshes.push(m);
+  return node
  }
  function ball(p,c,x,y,z,w,h,d,ink=.009){
   const sides=w>.32?24:w>.095?13:9;
@@ -6079,7 +6170,9 @@ function makeSentry31(index=0){
   makeRifle(p,{group,mesh:env.mesh,box:brick,oval:ball});
   brick(p,navy,0,-.083,.215,.101,.183,.122,.02);
   brick(p,brass,0,.045,.567,.095,.145,.028,.008,.003);
-  // Paws ride with the gun. Both elbow chains end at these points.
+ });
+ // Paws ride with the gun but remain part of the body for hits.
+ part31('paws',rifle,p=>{
   ball(p,sole,-.013,-.058,.005,.111,.119,.12);
   ball(p,sole,.041,-.063,.377,.128,.104,.109)
  });
@@ -6157,7 +6250,7 @@ function makeSentry31(index=0){
  }
  const muzzle=()=>{rifle.updateWorldMatrix(true,false);return rifle.localToWorld(V(0,.085,.836))};
  step(0,{mode:'patrol'});
- return {root,head,step,muzzle}
+ return {root,head,hitMeshes,step,muzzle}
 }
 
 // Guards keep only the last seen position (or the source of a sound).
@@ -6289,20 +6382,22 @@ function makePatrol31(){
   e.lastX=x;e.lastZ=z;
   e.memory=clamp(4.6+Math.hypot(x-e.x,z-e.z)/2,8,17)
  }
- function investigate(e,x,z,alert){
+ function investigate(e,x,z,alert,sound=false){
   rememberPoint(e,x,z);
   e.mode='search';e.alert=Math.max(e.alert,alert);e.windup=0;
-  e.look=Math.atan2(x-e.x,z-e.z);e.pause=0;e.route=null
+  e.look=Math.atan2(x-e.x,z-e.z);e.pause=0;e.route=null;
+  e.heard=sound ? .9 : 0
  }
  function noise(x,z,radius,shooter){
   for(const e of units){
-   if(!e.hp||e===shooter||e.id===shooter||e.hot&&e.sees)continue;
-   if(Math.hypot(e.x-x,e.z-z)<=radius)investigate(e,x,z,.66)
+   // Do not let a friendly rifle redirect a guard who is already in contact.
+   if(!e.hp||e===shooter||e.id===shooter||e.hot&&(e.sees||shooter!=null))continue;
+   if(Math.hypot(e.x-x,e.z-z)<=radius)investigate(e,x,z,.66,true)
   }
  }
  function alertHit(e){
   if(!e.hp||e.mode==='down')return;
-  investigate(e,player.x,player.z,1);
+  investigate(e,player.x,player.z,1,true);
   e.hot=true;e.cooldown=Math.max(.54,e.cooldown)
  }
  function search(e,dt){
@@ -6312,6 +6407,11 @@ function makePatrol31(){
    e.mode='patrol';e.route=null;return
   }
   e.alert=Math.min(e.alert,.92,Math.max(.1,e.memory*.17));
+  // Face a fresh sound before pathfinding can steer toward a side street.
+  // Keep the window short so a wall still leads to a search around it.
+  if(e.heard>.4&&Math.abs(vAngle(e.look-e.yaw))>.18){
+   e.speed=0;turn(e,e.look,dt,6.6);return
+  }
   if(Math.hypot(e.lastX-e.x,e.lastZ-e.z)<.68||move(e,e.lastX,e.lastZ,e.hot?2.42:1.96,dt)){
    e.speed=0;e.memory=Math.min(e.memory,4.6);
    turn(e,e.look+1.87*sin(e.memory*1.6),dt,2.4)
@@ -6333,18 +6433,28 @@ function makePatrol31(){
   const low=motion.low>.55,run=motion.run>.5&&motion.move>.32;
   const hidden=inPlot(player.x,player.z)&&!light;
   const visibility=(low?.58:1)*(hidden?(low?.59:.82):1);
-  const sight=(mix(8.2,15,day)+(run?3.4:0))*visibility+(light?7:0)+(e.hot?5:0);
-  const cone=e.hot?1.9:e.mode==='search'?1.26:.97;
+  // Keep the same focus while switching from investigation to suspicion.
+  const focused=e.mode!=='patrol';
+  const sight=(mix(8.2,15,day)+(run?3.4:0))*visibility+(light?7:0)+(e.hot?5:focused?2:0);
+  // Vision falls off at the sides. A glimpse starts a turn, not a shot.
+  const side=sm(.68,PI/2,angle),edge=e.hot?2.3:focused?2.08:1.9;
+  const reach=sight*(1-.30*side)*(1-sm(PI/2,edge,angle));
+  const steps=motion.move>.32?(low?1.75:run?13:5.6):0;
+  const close=d<(low?1.65:2.4);
   const eye=V(e.x,e.y+1.89,e.z);
-  e.sees=(d<2.05||d<sight&&angle<cone)&&
-   segmentObstruction(eye,V(player.x,player.y+(low?1.05:1.65),player.z))>=1;
+  const visibleAt=h=>segmentObstruction(eye,V(player.x,player.y+h,player.z))>=1;
+  const check=d<reach||close||d<steps;
+  const body=check&&visibleAt(1.35-.39*motion.low);
+  const exposed=body||check&&visibleAt(1.94-.45*motion.low);
+  e.sees=exposed&&(d<reach||close&&angle<edge);
   if(e.sees){
    if(e.mode!=='chase')e.route=null;
-   e.pause=0;
+   e.pause=e.heard=0;
    rememberPoint(e,player.x,player.z);
    if(!e.hot){
     e.mode='suspect';e.speed=0;
-    e.alert=Math.min(1,e.alert+dt*(run?1.55:low?.7:1)/(d<2.3?.45:.85+.075*d));
+    const rate=(run?1.55:low?.7:1)*(1-.55*side)*(body?1:.64);
+    e.alert=Math.min(1,e.alert+dt*rate/(d<2.3?.45:.85+.075*d));
     if(e.alert<1){turn(e,yaw,dt,3.3);return}
     e.hot=true
    }
@@ -6365,8 +6475,10 @@ function makePatrol31(){
   }
   e.windup=0;
   if(e.mode==='aim'||e.mode==='chase')investigate(e,e.lastX,e.lastZ,.88);
-  if(motion.move>.32&&!low&&!e.heard&&d<(run?10.8:3.4)){
-   e.heard=.77;investigate(e,player.x,player.z,run?.59:.38)
+  // Footsteps are muffled by cover. A close encounter behind the guard
+  // also prompts a turn. Neither event can grant line of sight on its own.
+  if(!e.heard&&(close&&exposed||d<steps*(exposed?1:.4))){
+   investigate(e,player.x,player.z,close?.74:run?.59:.38,true)
   }
   if(e.mode==='patrol'){
    for(const s of camps)if(burnLeft(s)>0&&Math.hypot(e.x-s.fx,e.z-s.fz)<mix(20,11,day)){
@@ -6453,35 +6565,33 @@ function loadField31(){
  f.engaged=false;f.banner=0;f.flashText='';
  if(data.captive)capturedPanel31()
 }
-// Centre ray and the muzzle ray intersect the same moving head and body.
-// A nearer hit on the landscape always wins.
+// Compare the last presented pose against the same ray used for the landscape.
+// Only test on demand (aim, tap or shot), never on every frame of a patrol.
+const soldierCast31=new T.Raycaster();
 function soldierRay31(o,d,limit){
  if(!front31.ai||combat.range||indoors())return null;
+ const ray=soldierCast31;
+ ray.set(o,d);ray.near=.001;
  let best=null;
  for(const e of front31.ai.units){
-  if(e.hp<=0||gapTo(e)>=80)continue;
-  const dx=e.x-o.x,dz=e.z-o.z;
-  if(o===camera.position||o.distanceToSquared(camera.position)<.001){
-   if((e.x-player.x)*d.x+(e.z-player.z)*d.z<-.05)continue
-  }
-  const head=front31.actors[e.id].actor.head.getWorldPosition(V());
-  function ball(x,y,z,r,top){
-   const l=x*d.x+y*d.y+z*d.z;
-   if(l<=0||l>limit+r)return;
-   const disc=r*r-(x*x+y*y+z*z-l*l);
-   if(disc<0)return;
-   const t=l-sqrt(disc);
-   if(t<.001||t>=limit)return;
-   limit=t;best={d:t,enemy:e,head:top}
-  }
-  ball(head.x-o.x,head.y-o.y,head.z-o.z,.59,true);
-  for(const h of [.4,.86,1.29])ball(dx,e.y+h-o.y,dz,.45,false)
+  const actor=front31.actors[e.id].actor;
+  if(e.hp<=0||!actor.root.visible)continue;
+  // Bounding spheres on each rigid part reject most rays before triangle tests.
+  actor.root.updateWorldMatrix(true,true);
+  ray.far=limit;
+  const hit=ray.intersectObjects(actor.hitMeshes,false)[0];
+  if(!hit||hit.distance>=limit)continue;
+  limit=hit.distance;
+  best={d:limit,enemy:e,head:hit.object.parent===actor.head}
  }
  return best
 }
 function playerShot31(result,damage){
  const f=front31,e=result.enemy;
  f.grace=0;
+ // A new shot supersedes the previous hit even when it misses.
+ f.hit=0;f.flashText='';
+ combat.lastShot.damage=0;combat.lastShot.enemy=null;
  if(e&&e.hp>0){
   const actual=Math.min(e.hp,Math.round(damage*(result.head?1.55:1)));
   e.hp-=actual;
@@ -6493,7 +6603,9 @@ function playerShot31(result,damage){
   }
   f.hit=1.15;f.flashText=(e.hp<=0?'击倒':result.head?'要害命中':'命中')+'  −'+actual;
   combat.lastShot.enemy=e.id;combat.lastShot.damage=actual
- }else combat.lastShot.enemy=null;
+ }else if(combat.lastShot.blocked){
+  f.hit=.85;f.flashText='子弹被挡住了'
+ }
  f.ai.noise(player.x,player.z,[19,36,45][combat.weapon])
 }
 function playerPoint31(){
@@ -6721,7 +6833,7 @@ function renderField31(dt){
  const count=f.ai.units.filter(e=>e.hp>0).length;
  if(peak){
   const d=Math.round(gapTo(peak)),bearing=bearing31(peak);
-  const text={patrol:'巡逻兵',suspect:'正在警觉',search:'正在搜索',chase:'发现了你',aim:peak.windup>0?'敌方瞄准':'正在交火'};
+  const text={patrol:'巡逻兵',suspect:'正在警觉',search:peak.heard>0&&!peak.hot?'听到动静':'正在搜索',chase:'发现了你',aim:peak.windup>0?'敌方瞄准':'正在交火'};
   title=bearing+'  '+text[state]+(state==='search'?'':'  ·  '+d+' m');
   sub=({patrol:'蹲伏绕行，或瞄准射击',suspect:'蹲下，退到掩体后',search:'保持安静，离开原地',chase:'拉开距离，切断视线',aim:'横向移动或寻找掩体'})[state];
   amount=state==='aim'?peak.windup:peak.alert
@@ -6735,9 +6847,10 @@ function renderField31(dt){
  alert.dataset.tone=f.close||danger?'red':state==='search'||state==='suspect'?'amber':'calm';
  put('#state31',title);put('#tip31',sub);
  $('#gauge31').hidden=!amount;$('#level31').style.width=(100*clamp(amount,0,1)).toFixed(1)+'%';
- const hit=$('#impact31');
- hit.hidden=f.hit<=0&&f.flash<=0;hit.dataset.incoming=f.flash>0?'yes':'no';
- if(!hit.hidden)hit.textContent=f.flash>0?'受伤  −'+f.loss:f.flashText
+ const hit=$('#impact31'),wound=$('#wound31');
+ hit.hidden=f.hit<=0;wound.hidden=f.flash<=0;
+ if(!hit.hidden)hit.textContent=f.flashText;
+ if(!wound.hidden)wound.textContent='受伤  −'+f.loss
 }
 
 // A folded, north-up trail map. Roads and plots come straight from the landscape.
