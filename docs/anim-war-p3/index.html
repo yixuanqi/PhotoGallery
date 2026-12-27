@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 回家的路 P3.5.2</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 回家的路 P3.5.3</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -338,6 +338,13 @@ body.mouseLook>:not(#field),body.mouseLook>:not(#field) *{pointer-events:none!im
 #reticle i:nth-child(3),#reticle i:nth-child(4){height:9px;width:3px;left:-1.5px}
 #reticle i:nth-child(3){top:auto;bottom:var(--gap)}#reticle i:nth-child(4){top:var(--gap)}
 #reticle b{width:4px;height:4px;top:-2px;left:-2px;border-radius:50%;background:#fff7ae}
+#cover353,#contact353{position:absolute;pointer-events:none;z-index:2}
+#cover353{top:calc(50% - 52px);left:50%;transform:translateX(-50%);background:#342517df;color:#ffda82;border-radius:12px;padding:2px 9px;font-size:clamp(11px,1.56vmin,14px);font-weight:700;white-space:nowrap;text-shadow:0 1px #37220c}
+#cover353:after{content:"";position:absolute;left:calc(50% - 9px);bottom:-5px;background:#ffbf47;width:18px;height:3px;border-radius:3px;box-shadow:0 1px 2px #31220b}
+#cover353.compact353{top:calc(50% - 28px);background:transparent;padding:0}
+#contact353{width:0;height:0;filter:drop-shadow(0 1px 1px #1b140b)}
+#contact353:before,#contact353:after{content:"";position:absolute;left:-7px;top:-1.5px;width:14px;height:3px;background:#ffbf47;border-radius:2px;transform:rotate(45deg)}
+#contact353:after{transform:rotate(-45deg)}
 #pulseHit{top:50%;transform:translate(-50%,-50%);opacity:0;color:#ffeb8a;text-shadow:0 0 3px #311;font-weight:900;font-size:32px}
 #roundText{top:calc(50% - 85px);font-weight:850;color:#fffcec;text-shadow:0 2px 2px #412817,0 -1px 3px #412817;white-space:nowrap;font-size:18px;opacity:0}
 #roundText.bull{color:#ffeb82;font-size:20px}
@@ -1417,6 +1424,8 @@ body.studioMode351>:not(#loading):not(#studio351){display:none!important}
  </div>
  <div id="scorePins" hidden></div>
  <div id="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+ <span id="cover353" hidden></span>
+ <i id="contact353" aria-hidden="true" hidden></i>
  <div id="pulseHit">✕</div>
  <div id="roundText"></div>
  <div id="notice3" hidden></div>
@@ -2805,6 +2814,7 @@ function createFlora(env) {
     }
     g.scale(rx,ry,rz);
     const leaf=env.mesh(parent,g,color,ink);
+    leaf.userData.softSight353=true;
     leaf.position.set(x,y,z);
     return leaf;
   }
@@ -2886,9 +2896,11 @@ function createFlora(env) {
     trunk(parent,.34,3.76,.04);
     for(let i=0;i<3;i++){
       const y=2.04+i*1.91,r=2.32-i*.5,b=jitter(.10);
-      profile(parent,[[y,.64*r],[y+.12,.91*r],[y+.29,r],[y+.67,.887*r,b],
+      const skirt=profile(parent,[[y,.64*r],[y+.12,.91*r],[y+.29,r],[y+.67,.887*r,b],
         [y+1.16,.672*r,b*.65],[y+2,.468*r,b],[y+2.91,.17*r,b*.7],[y+3.16,.048,b]],
-        12,[0x336745,0x468646,0x77a23e][i],.049,1).rotation.y=i*.39;
+        12,[0x336745,0x468646,0x77a23e][i],.049,1);
+      skirt.userData.softSight353=true;
+      skirt.rotation.y=i*.39;
     }
   }
   function tree(x,z,scale=1,type='oak') {
@@ -3692,6 +3704,12 @@ function batch(root,parent,dynamic=false){
        }else temp.addScaledVector(normal,ink);temp.toArray(a.e,a.ei);a.ei+=3}
     }
     const indices=g.index?.array, count=indices?indices.length:pos.count;
+    // Keep the source primitive behind each solid triangle without adding
+    // draw calls. Tree crowns and shrubs bend in wind; trunks stay opaque.
+    if(parent===world&&!dynamic){
+     const leaves=!!o.userData.softSight353;
+     (a.parts353??=[]).push({start:a.ii,count,source:o.id,leaves})
+    }
     for(let i=0;i<count;i++){const ix=indices?indices[i]:i;a.i[a.ii++]=ix+start;if(ink>0)a.f[a.fi++]=ix+k}
    }
    o.children.forEach(visit)
@@ -3707,6 +3725,7 @@ function batch(root,parent,dynamic=false){
    if(isInk||!dynamic&&!a.plank)g.setAttribute('flex34',new T.BufferAttribute(isInk?a.rim:a.flex,1,true));
    const m=new T.Mesh(g,isInk?contourMat:a.plank?plankMat:dynamic?base:landscapeMat);m.castShadow=!isInk&&!a.plank;m.receiveShadow=!!a.plank&&!isInk; if(isInk&&!dynamic){m.userData.ink=true}
    if(a.leafy&&m.castShadow)m.customDepthMaterial=canopyDepth34;
+   if(!isInk&&a.parts353)m.userData.parts353=a.parts353;
    parent.add(m)
   }
   put(a.p,a.i,false);if(a.f.length)put(a.e,a.f,true)
@@ -4075,6 +4094,11 @@ function buildStockade32(){
   crate(x,0,z,1.42,1.1,1.4,x<6?0xb37a42:0x8e8b4c);
   crate(x,1.16,z,1.42,1.06,1.4,z<5?0x8e8b4c:0xb37a42)
  }
+ // Timber packing boards close the narrow sight tunnels between crates
+ // and support the top tier. They stay inside the original walk footprint.
+ box(yard,6,1.11,5,.10,2.22,2.99,beam,.006);
+ box(yard,6,1.11,5,2.99,2.22,.12,beam,.006);
+ box(yard,6,1.13,5,2.94,.066,2.94,oak,.005);
  block(6,5,3,3,2.25);contact(X+6,Z+5,2.1,2.1);
  // Requisitioned farm shelter and striped checkpoint.
  const canopy=roof(11,-10.5,8.74,9.78,4.18,1.28,true);
@@ -5216,7 +5240,7 @@ const canvas=$('#field'), renderer=new T.WebGLRenderer({canvas,antialias:true,al
 let quality=0,slowFrames=0,fastFrames=0;
 const down=new Set(),input={mx:0,mz:0},params={sound:true,run:false,carry:true,crouch:false};
 const vAngle=x=>Math.atan2(sin(x),cos(x));
-const start={x:0,z:16};
+const start=Object.freeze({x:0,z:27});
 const player={x:start.x,z:start.z,heading:PI,y:land(start.x,start.z)};
 const rig={rot:0,targetRot:0,pitch:.082,targetPitch:.082,zoom:1,wanted:1,t:0,dist:6.3,dress:0,zoomW:1,angleW:0,drag:false};
 let portrait=false,active=false,dressing=false,prior=null,clock=0;
@@ -5237,8 +5261,8 @@ function homeView(){
  rig.targetRot=indoors()?0:player.heading-PI;rig.targetPitch=indoors()?.49:.082;rig.wanted=1;
 }
 function reset(){
- Object.assign(player,{x:0,z:16,y:land(0,16),heading:PI});
- hero.position.set(0,player.y,16);hero.rotation.y=PI;
+ Object.assign(player,{...start,y:land(start.x,start.z),heading:PI});
+ hero.position.set(start.x,player.y,start.z);hero.rotation.y=PI;
  motion.move=motion.run=motion.p=0;params.crouch=false;params.run=false;
  rig.rot=rig.targetRot=0;rig.pitch=rig.targetPitch=.082;rig.zoom=rig.wanted=1;rig.dist=sightDistance();rig.rise=0;
  updateToggles();motion.x=motion.z=0;
@@ -8317,14 +8341,15 @@ function trace3(origin,dir,limit,actors=true){
   }
  }
  shotRay.set(origin,dir);shotRay.near=.022;shotRay.far=d;
- const hit=shotRay.intersectObjects(c.range?c.scenery:c.physical,false)[0];
+ const hit=c.range?shotRay.intersectObjects(c.scenery,false)[0]:c.cast353(origin,dir,d);
  if(hit&&hit.distance<d-.001){
   d=hit.distance;tg=null;kind=hit.object.userData.impact||'wood';
   if(hit.object===c.landMesh)kind='dirt';
  }
  const guard=actors&&!c.range&&soldierRay31(origin,dir,d);
  if(guard){d=guard.d;kind='metal'}
- return {d,tg,norm,kind,enemy:guard?.enemy||null,head:!!guard?.head,p:origin.clone().addScaledVector(dir,d)}
+ return {d,tg,norm,kind,enemy:guard?.enemy||null,head:!!guard?.head,p:origin.clone().addScaledVector(dir,d),
+  source:!guard&&kind!=='air'?hit?.source:null}
 }
 function fieldShot3(sight,dir){
  const muzzle=muzzleWorld(),start=hero.position.clone();
@@ -8339,13 +8364,21 @@ function fieldShot3(sight,dir){
   const hit=trace3(a,v.normalize(),len-.001);
   return hit.kind==='air'?null:hit
  }
- const block=beyond?first(start,point):first(start,muzzle)||first(muzzle,point);
+ const shoulder=!beyond&&first(start,muzzle);
+ const block=beyond?first(start,point):shoulder||first(muzzle,point);
  // A different guard can intercept a shot. If both rays reach the selected
  // guard, use the exact part visible under the reticle for damage.
  const result=block&&(!sight.enemy||block.enemy!==sight.enemy)?block:sight;
  const dist=muzzle.distanceTo(result.p);
- const blocked=!result.enemy&&result.kind!=='air'&&(!!sight.enemy||dist<1.6);
- return {result,dist,blocked}
+ // A deliberate near-wall hit is not obstruction. A nearer surface can
+ // intercept a shot at scenery as well as at an actor. This tiny tolerance
+ // applies to the hint only; damage always uses the actual first contact.
+ const sameSurface=block&&block.source!=null&&block.source===sight.source&&result.p.distanceToSquared(point)<=.02*.02;
+ const blocked=!!block&&!result.enemy&&!sameSurface;
+ const segment=beyond?'direct':shoulder?'shoulder':'barrel';
+ const reason=blocked?(shoulder||beyond||dist<1.6?'muzzle':'cover'):
+  result.enemy&&result.enemy!==sight.enemy?'intercept':result.kind==='air'?'miss':'direct';
+ return {result,dist,blocked,segment,reason}
 }
 function releaseShot(){
  const c=combat,w=gunData(),pending=c.queued;
@@ -8372,7 +8405,8 @@ function releaseShot(){
  const damage=Math.round(w.power*clamp(1-.6*Math.max(0,dist/w.range-1),.35,1));
  const id=c.course.targets.indexOf(result.tg);
  const correct=!c.challenge||id===c.challenge.order[c.challenge.seq.length];
- c.lastShot={index:id,ring,dist,pt:result.p,damage,correct,blocked,head:result.head};c.shotTime=1.32;
+ c.lastShot={index:id,ring,dist,pt:result.p,damage,correct,blocked,head:result.head,
+  reason:pending.field?.reason,segment:pending.field?.segment};c.shotTime=1.32;
  if(c.range)registerRound(id,ring,correct);
  else {playerShot31(result,damage);scopeHit33(pending.scoped);remember()}
 }
@@ -8385,6 +8419,7 @@ function prepBarrel(){
  });
  c.landMesh=scene.children.find(o=>o.isMesh&&o.material.map?.image===linen);
  if(c.landMesh)c.physical.push(c.landMesh);
+ c.cast353=makeCover353();
  c.scenery=c.physical.slice();
  c.course.root.traverse(m=>{
   if(!m.isMesh||m.material===contourMat||c.course.targets.some(t=>t.face===m.parent))return;
@@ -8398,6 +8433,127 @@ function prepBarrel(){
   hole.add(dot);hole.visible=false;c.marks.push(hole)
  }
  c.holeIndex=0;scene.updateMatrixWorld(true)
+}
+
+// Aiming and vision use the real solid triangles. Character displacement
+// and the trailing camera keep their generous original safety margins.
+// Static cells are already in world coordinates. Moving/transformed objects
+// (e.g. the mill and barn) continue to use the standard Three.js raycaster.
+function makeCover353(){
+ const bins=new Map(),extra=[],indexSize=6;
+ const cell=x=>Math.floor(x/indexSize),key=(i,j)=>i*1024+j;
+ const v0=V(),v1=V(),v2=V(),point=V(),ray=new T.Ray();
+ const fallback=new T.Raycaster();
+ let serial=0;
+ function add(mesh,part){
+  const g=mesh.geometry,positions=g.attributes.position,indices=g.index.array;
+  const box=new T.Box3(),end=part.start+part.count;
+  for(let i=part.start;i<end;i++)box.expandByPoint(point.fromBufferAttribute(positions,indices[i]));
+  const item={...part,end,positions,indices,mesh,box,stamp:0};
+  for(let i=cell(box.min.x);i<=cell(box.max.x);i++){
+   for(let j=cell(box.min.z);j<=cell(box.max.z);j++){
+    const id=key(i,j);
+    if(!bins.has(id))bins.set(id,[]);
+    bins.get(id).push(item)
+   }
+  }
+ }
+ for(const mesh of combat.physical){
+  if(mesh===combat.landMesh){
+   // PlaneGeometry emits six indices for each quad, row by row.
+   const {widthSegments:w,heightSegments:h}=mesh.geometry.parameters;
+   for(let row=0;row<h;row++)for(let x=0;x<w;x+=8)
+    add(mesh,{start:(row*w+x)*6,count:Math.min(w-x,8)*6,source:mesh.id});
+  }else if(mesh.userData.parts353){
+   for(const part of mesh.userData.parts353)add(mesh,part);
+   delete mesh.userData.parts353
+  }else extra.push(mesh)
+ }
+ // Walk short portions of the ray, including both cells at each crossing.
+ // Stamp primitives that span more than one cell to avoid duplicate checks.
+ function cast(origin,dir,limit,eyes=false){
+  ray.set(origin,dir);serial++;
+  let nearest=limit,hit=null;
+  const step=indexSize/Math.max(.001,Math.abs(dir.x),Math.abs(dir.z));
+  let x=cell(origin.x),z=cell(origin.z);
+  for(let u=0;u<nearest;u+=step){
+   const t=Math.min(nearest,u+step);
+   const ex=cell(origin.x+dir.x*t),ez=cell(origin.z+dir.z*t);
+   for(let i=Math.min(x,ex);i<=Math.max(x,ex);i++)for(let j=Math.min(z,ez);j<=Math.max(z,ez);j++){
+    const items=bins.get(key(i,j));if(!items)continue;
+    for(const part of items){
+     if(part.stamp===serial||eyes&&part.leaves)continue;
+     part.stamp=serial;
+     const {box,positions,indices}=part;
+     if(!ray.intersectBox(box,point)||point.distanceToSquared(origin)>nearest*nearest&&!box.containsPoint(origin))continue;
+     for(let n=part.start;n<part.end;n+=3){
+      v0.fromBufferAttribute(positions,indices[n]);
+      v1.fromBufferAttribute(positions,indices[n+1]);
+      v2.fromBufferAttribute(positions,indices[n+2]);
+      if(!ray.intersectTriangle(v0,v1,v2,true,point))continue;
+      const d=point.distanceTo(origin);
+      if(d>=.022&&d<nearest){
+       nearest=d;hit={object:part.mesh,distance:d,source:part.source,faceIndex:n/3}
+      }
+     }
+    }
+   }
+   x=ex;z=ez
+  }
+  fallback.set(origin,dir);fallback.near=.022;fallback.far=nearest;
+  const other=fallback.intersectObjects(extra,false)[0];
+  if(other&&other.distance<nearest){other.source=other.object.id;return other}
+  return hit
+ }
+ return cast
+}
+function segmentClear353(a,b,eyes=false){
+ const d=b.clone().sub(a),len=d.length();
+ if(len<=.022)return true;
+ const hit=combat.cast353(a,d.normalize(),len,eyes);
+ return !hit||hit.distance>=len-.001
+}
+function vision353(a,b){return segmentClear353(a,b,true)}
+// With the rifle down and a clear, stationary camera, avoid testing a
+// distant sentry's animated silhouette every frame. Retest immediately on
+// input. Scope, obstruction and shot queries always use the displayed pose.
+let restCover353=null;
+function drawCover353(dt=0){
+ const c=combat,warning=$('#cover353'),mark=$('#contact353');
+ if(c.range||!gunReady()||routePlan||c.reloadU>=0||c.drawU>=0||c.boltU>=0||c.boltDelay>0||c.queued){
+  restCover353=null;warning.hidden=mark.hidden=true;return null
+ }
+ const idle=dt>0&&!c.aim&&!c.zoom&&!c.calm&&!c.raisePose&&motion.move<.01&&
+  Math.abs(motion.low-Number(params.crouch))<.01;
+ const prev=restCover353;
+ if(idle&&prev&&clock-prev.time+dt<.1&&prev.rot===rig.rot&&prev.pitch===rig.pitch&&
+    prev.weapon===c.weapon&&prev.low===params.crouch&&prev.eye.distanceToSquared(camera.position)<1e-8)
+  return null;
+ const dir=camera.getWorldDirection(V());
+ const sight=sightTrace3(dir,115),field=fieldShot3(sight,dir);
+ restCover353=idle&&!field.blocked?{time:clock,rot:rig.rot,pitch:rig.pitch,weapon:c.weapon,
+  low:params.crouch,eye:camera.position.clone()}:null;
+ if(warning.hidden===field.blocked)warning.hidden=!field.blocked;
+ if(!field.blocked&&!mark.hidden)mark.hidden=true;
+ if(field.blocked){
+  // At rest, hip-fire sway can skim scenery far behind the actual threat.
+  // Retain the live contact marker without flashing a text box while walking.
+  const quiet=!c.aim&&!c.zoom&&!sight.enemy&&field.dist>6;
+  warning.classList.toggle('compact353',quiet);
+  put('#cover353',quiet?'':field.reason==='muzzle'?'枪口被挡':'弹道受阻');
+  const p=field.result.p.clone().project(camera);
+  const x=p.x*innerWidth/2,y=-p.y*innerHeight/2;
+  const distance=Math.hypot(x,y);
+  // Offscreen contact is described at the reticle, never marked at a
+  // fictitious point on the rim of the scope.
+  mark.hidden=p.z<0||p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1||distance<10||
+    c.glass&&distance>Math.min(.445*innerHeight,.46*innerWidth)-12;
+  if(!mark.hidden){
+   mark.style.left=Math.round(innerWidth/2+x)+'px';
+   mark.style.top=Math.round(innerHeight/2+y)+'px'
+  }
+ }
+ return field
 }
 
 function note3(text,duration=1.85){
@@ -8545,8 +8701,8 @@ function rangeInfo(){
 }
 function howTo3(){
  const m=!pointer351.desktop;
- sheet('how3','射击手记','bag','敌后乡村　·　P3.5.2',
- '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'点击场景接管鼠标，首次点击不会射击。直接移动鼠标转镜，左键射击，按住右键瞄准。滚轮调镜头距离，瞄准时调倍率。按住 Alt 操作界面，Esc 暂停。窗口不支持锁定时按住右键拖动转镜，方向键也可微调。R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。侧面靠近也可能被看见。脚步和枪声会让哨兵转身搜查，蹲行更安静。</p><p>瞄准时注意枪口前的矮墙和栏杆。敌人举枪时横移，受伤后在背包里用绷带。点击步枪收枪后可以搜寻农舍。</p><h3>囚徒与生死</h3><p>生命低于 30 时，发现你的敌兵会靠近。按 Y 或点「放下武器」投降。开枪或抵抗满 6 秒，敌兵将继续射击。近身停留过久会被俘。重伤失血要及时包扎。生命归零会清空本局存档。</p><p>被俘后，点谷仓里的物品，或靠近按 E。翻窗快但有声，铁片可以安静拆板。出仓后可投石引开看守。沿东门或篱笆缺口离营，摆脱追击 8 秒。装备可日后循地图找回。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
+ sheet('how3','射击手记','bag','敌后乡村　·　P3.5.3',
+ '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'点击场景接管鼠标，首次点击不会射击。直接移动鼠标转镜，左键射击，按住右键瞄准。滚轮调镜头距离，瞄准时调倍率。按住 Alt 操作界面，Esc 暂停。窗口不支持锁定时按住右键拖动转镜，方向键也可微调。R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。侧面靠近也可能被看见。脚步和枪声会让哨兵转身搜查，蹲行更安静。</p><p>瞄准时，琥珀色叉号标出挡住枪线的位置。横移到叉号消失再射击。敌人举枪时横移，受伤后在背包里用绷带。点击步枪收枪后可以搜寻农舍。</p><h3>囚徒与生死</h3><p>生命低于 30 时，发现你的敌兵会靠近。按 Y 或点「放下武器」投降。开枪或抵抗满 6 秒，敌兵将继续射击。近身停留过久会被俘。重伤失血要及时包扎。生命归零会清空本局存档。</p><p>被俘后，点谷仓里的物品，或靠近按 E。翻窗快但有声，铁片可以安静拆板。出仓后可投石引开看守。沿东门或篱笆缺口离营，摆脱追击 8 秒。装备可日后循地图找回。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
  '<h3>风雨行军</h3><p>点时间查看天色，点爱心看体温。按 B 换装，进农舍可搜衣柜、寄存衣物。湿外套先换下，到壁炉边挂起烘干。夜冷穿大衣，雨天穿风衣，跑热了摘下围巾。</p><h3>战地手记 · N</h3><p>按 Q 或点观察，转动镜头。靠近地物停稳后按 E 速写，按 R 辨北。按 M 展开地图，选择图章后在图上落笔。狙击步枪开镜跟踪 20 米外的巡逻兵可以学习狙击。</p><h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
 }
 function gunImage(i){
@@ -8836,7 +8992,7 @@ function makeSentry31(index=0){
   aim=mix(aim,watch?1:mode==='chase'?.46:alert?.24:0,1-Math.exp(-dt*12));
   const a=aim*alive,walk=gait*alive,stride=sin(phase)*walk;
   const bob=.043*walk*cos(phase*2)+.012*sin(2.75*time)*alive;
-  const tilt=clamp(pitch,-.53,.53),scan=sin(time*(alert?3.21:1.34))*(alert?.571:.162)*(1-a)*alive;
+  const tilt=clamp(pitch,-.53,.53),scan=(state.gaze??(sin(time*1.34)*.11))*(1-a)*alive;
   const hip=.694+bob-.066*run-.036*a-.09*hurt-.299*slump;
   body.position.set(-side*.3*slump,hip,-.094*hurt-.25*slump);
   body.rotation.set(.032+.115*run-.164*hurt-.085*fire-.26*slump,
@@ -8873,6 +9029,60 @@ function makeSentry31(index=0){
  return {root,head,hitMeshes,step,muzzle}
 }
 
+// Perception only reads what a guard could see or hear. Metres, radians,
+// seconds. Actual movement, evidence retention and permissions live in patrol31.
+function sight353(e,dt,day,light,dx,dz,range,angle,warden){
+ const low=motion.low>.55,run=motion.run>.5&&motion.move>.32;
+ const hidden=inPlot(player.x,player.z)&&!light;
+ const weather=watchDistance34();
+ const visibility=weather*(wearing.coat===2&&day>.35&&!hidden?1.08:1)*
+   (low?.58:1)*(hidden?(low?.59:.82):1);
+ const focused=e.mode!=='patrol',side=sm(.61,PI/2,angle);
+ // Preserve peripheral vision and the prison yard's shorter watch radius.
+ const base=warden?mix(6.5,11.5,day):mix(8.2,24,day);
+ const peripheral=warden?.70:mix(.70,.4375,day);
+ const radius=e.lure?6*visibility:(base+(run?3.4:0))*visibility+
+   (light?7:0)+(e.hot?4:focused?1:0);
+ const edge=e.hot?2.28:focused?2.06:1.91;
+ const reach=radius*mix(1,peripheral,side)*(1-sm(PI/2,edge,angle));
+ const close=range<(low?1.65:2.4);
+ const steps=motion.move>.32?(low?1.75:e.lure?3.5:run?13:5.6)*(1-.46*weather34().rain):0;
+ e.reach=reach;
+ let body=false,head=false,shoulder=false;
+ if(range<reach||close||range<steps){
+  const eye=V(e.x,e.y+1.89,e.z);
+  const clearAt=(h,k=0)=>vision353(eye,V(player.x+k*dz,player.y+h,player.z-k*dx));
+  body=clearAt(1.35-.39*motion.low);
+  head=clearAt(1.94-.52*motion.low);
+  if(!body&&range>.1){
+   const w=.22/range;
+   shoulder=clearAt(1.43-.39*motion.low,w)||clearAt(1.43-.39*motion.low,-w)
+  }
+ }
+ const exposed=body||head||shoulder;
+ e.sees=exposed&&(range<reach||close&&angle<edge);
+ e.exposure=body?(head?1:.85):head?.64:shoulder?.36:0;
+ // Look for a raised weapon pointing toward this guard. Equipping it,
+ // switching the camera or zooming behind cover cannot trigger this cue.
+ const pointed=e.sees&&params.carry&&combat.aim&&combat.zoom>.6&&motion.aim>.65&&
+  combat.drawU<0&&combat.reloadU<0&&combat.boltU<0&&(body||shoulder)&&
+  -(sin(player.heading)*dx+cos(player.heading)*dz)>.91*range;
+ e.threat=pointed?e.threat+dt:0;
+ const seconds=range<2.3?.45:.81+.067*range+.5*sm(14,18,range)+2.5*sm(18,24,range);
+ const recognition=(run?1.45:low?.7:1)*(1-.56*side)*e.exposure*
+  (e.threat>=.35?1.27:1)*(.7+.3*weather)/seconds;
+ return {recognition,close:close&&exposed,footstep:range<steps*(exposed?1:.4),run}
+}
+// The estimated point is fixed for this event. It survives a save and never
+// changes with the unseen player's position. No calls to the global RNG.
+function hearing353(e,x,z,kind){
+ const d=Math.hypot(e.x-x,e.z-z);
+ const phase=(body34().seed*.017+e.id*2.4+Math.round(x*2)*.65+Math.round(z*2)*1.73);
+ const radius=kind==='impact'?.35:d>20?3.1+2.7*Math.abs(sin(phase)):Math.min(1.8,d*.08);
+ return [x+radius*cos(phase),z+radius*sin(phase)]
+}
+const squad353=e=>e.id<4?0:e.id<6?1:2;
+
 // Guards keep only the last seen position (or the source of a sound).
 // All clocks below are in real seconds. The travel clock controls light and fires.
 const relief35=()=>life.time%1<1/3;
@@ -8897,10 +9107,17 @@ function makePatrol31(){
   const [x,z]=routes[id][start],[xx,zz]=routes[id].length>1?routes[id][(start+1)%routes[id].length]:[x,z+1];
   const yaw=Math.atan2(xx-x,zz-z);
   return {x,z,yaw,hp:80,way:(start+1)%routes[id].length,mode:'patrol',speed:0,alert:0,windup:0,lure:false,
+   // Point estimates survive a save. Live line-of-sight and routes never do.
+   seenX:x,seenZ:z,soundX:x,soundZ:z,travelYaw:yaw,source:'',subtask:'',
+   goalX:x,goalZ:z,scans:0,dwell:0,afterImage:0,radio:0,reportIn:0,reportX:x,reportZ:z,sender:-1,
    cooldown:0,hot:false,lastX:x,lastZ:z,memory:0,pause:0,look:yaw,heard:0,fireSeen:'',checked:0};
  }
  const fields=Object.keys(initial(0));
  function save(){return units.map(e=>Object.fromEntries(fields.map(k=>[k,e[k]])))}
+ function live(e,v){
+  Object.assign(e,v,{y:floorAt(v.x,v.z),sees:false,route:null,inspectAt:0,cover353:null,
+    exposure:0,gaze:0,threat:0,stuck:0,reach:0,windup:0})
+ }
  function restore(data){
   for(const e of units){
    const s=data?.[e.id],v=initial(e.id);
@@ -8909,10 +9126,15 @@ function makePatrol31(){
     v.way=clamp(Math.floor(v.way),0,routes[e.id].length-1);
     v.hp=clamp(v.hp,0,80);
     if(!['patrol','suspect','search','chase','aim','down'].includes(v.mode))v.mode='patrol';
-    [v.x,v.z]=displace(v.x,v.z)
+    [v.x,v.z]=displace(v.x,v.z);
+    v.alert=clamp(v.alert,0,1);v.memory=clamp(v.memory,0,36);
+    if(!Number.isFinite(s.goalX)||!Number.isFinite(s.goalZ)){
+     v.goalX=v.seenX=v.lastX;v.goalZ=v.seenZ=v.lastZ;
+     if(v.mode==='search'){v.source=v.heard?'gun':'visual';v.subtask='approach'}
+    }
    }
    if(!v.hp||v.mode==='down'){v.hp=0;v.mode='down';v.speed=v.alert=v.windup=0}
-   Object.assign(e,v,{y:floorAt(v.x,v.z),sees:false,route:null,inspectAt:0})
+   live(e,v)
   }
  }
  function reset(){
@@ -8923,7 +9145,7 @@ function makePatrol31(){
  function resetWardens(){
   for(const e of wardens)if(e.hp>0){
    const post=initial(e.id);
-   Object.assign(e,post,{hp:e.hp,y:floorAt(post.x,post.z),sees:false,route:null,inspectAt:0})
+   live(e,{...post,hp:e.hp})
   }
  }
  restore();
@@ -9028,17 +9250,60 @@ function makePatrol31(){
  }
  function rememberPoint(e,x,z){
   e.lastX=x;e.lastZ=z;
-  e.memory=clamp(4.6+Math.hypot(x-e.x,z-e.z)/2,8,17)
+  e.memory=clamp(6+Math.hypot(x-e.x,z-e.z)/1.96,8,20)
  }
- function investigate(e,x,z,alert,sound=false){
+ function setGoal(e,x,z,task){
+  e.goalX=x;e.goalZ=z;e.subtask=task;
+  e.route=null;e.stuck=0;e.dwell=0
+ }
+ function investigate(e,x,z,alert,source,heard=false){
   rememberPoint(e,x,z);
-  e.lure=false;
+  e.lure=source==='lure';e.source=source;e.cover353=null;
   e.mode='search';e.alert=Math.max(e.alert,alert);e.windup=0;
-  e.look=Math.atan2(x-e.x,z-e.z);e.pause=0;e.route=null;
-  e.heard=sound ? .9 : 0
+  e.look=Math.atan2(x-e.x,z-e.z);e.pause=0;e.scans=0;
+  e.heard=heard?.9:0;
+  if(heard){e.soundX=x;e.soundZ=z}
+  const d=Math.hypot(x-e.x,z-e.z);
+  if(heard&&d>30&&!e.lure){
+   // Avoid a futile 40 m dash. Look from a reachable point on our side.
+   let step=3.5;
+   while(step>.4&&!clear(e,{x:e.x+step*sin(e.look),z:e.z+step*cos(e.look)}))step-=.5;
+   step=Math.max(0,step);e.memory=6;
+   setGoal(e,e.x+step*sin(e.look),e.z+step*cos(e.look),'observe')
+  }else setGoal(e,x,z,'approach')
  }
- // The barn stays solid. A sound inside draws listeners to the nearest
- // exterior wall, never through it or onto an unreachable interior waypoint.
+ // Only report a sighting once. Delivery happens on a subsequent tick,
+ // independently of the order in which guards happened to see the rabbit.
+ function report(e){
+  if(e.radio>0||isWarden35(e)||life.field31?.captive||mercy32())return;
+  const zone=squad353(e);
+  if(units.some(o=>o.hp&&squad353(o)===zone&&o.radio>0))return;
+  let helper=null,nearest=18.001;
+  for(const o of units){
+   if(o===e||!o.hp||squad353(o)!==zone||o.id===7||o.hot||o.sees||o.mode!=='patrol'||o.reportIn>0)continue;
+   const d=Math.hypot(o.x-e.x,o.z-e.z);
+   if(d<nearest){helper=o;nearest=d}
+  }
+  if(!helper)return;
+  e.radio=6;helper.reportIn=.42+nearest*.024;
+  helper.reportX=Math.round(e.seenX/3)*3;helper.reportZ=Math.round(e.seenZ/3)*3;
+  helper.sender=e.id
+ }
+ function deliver(e){
+  e.reportIn=0;
+  const sender=units[e.sender];
+  if(!sender||!sender.hp||!e.hp||e.hot||e.sees||e.mode!=='patrol'||indoors()||friendly35()||life.field31?.captive)return;
+  const x=e.reportX,z=e.reportZ;
+  investigate(e,x,z,.36,'report');
+  const axis=Math.atan2(e.x-x,e.z-z),side=e.x>=sender.x?1:-1;
+  for(const a of [axis+side*.85,axis-side*.85,axis,axis+PI]){
+   const px=x+4.5*sin(a),pz=z+4.5*cos(a);
+   if(open(px,pz)&&Math.hypot(px-sender.x,pz-sender.z)>1.1){
+    setGoal(e,px,pz,'flank');break
+   }
+  }
+ }
+ // The barn stays solid. Never route a listener into the local indoor scene.
  function outsideBarn(x,z){
   const a=x-YARD32.x,b=z-YARD32.z;
   if(a< -14||a> -2||b<3||b>15)return [x,z];
@@ -9046,56 +9311,93 @@ function makePatrol31(){
   return [x,YARD32.z+(b<9?1.8:16.2)]
  }
  function distract(x,z){
-  for(const e of wardens)if(e.hp>0){
+  for(const e of wardens)if(e.hp>0&&!(e.hot&&e.sees)){
    const offset=x+(e.id===4?.8:-.8);
-   investigate(e,open(offset,z)?offset:x,z,.62,true);
-   // Allow time to route around cover, then linger at the source.
-   e.lure=true;e.memory+=16
+   investigate(e,open(offset,z)?offset:x,z,.62,'lure',true);
+   e.memory+=16
   }
  }
- function noise(x,z,radius,shooter){
+ function noise(x,z,radius,shooter,impact){
   for(const e of units){
-   // Do not let a friendly rifle redirect a guard who is already in contact.
-   if(!e.hp||e===shooter||e.id===shooter||e.hot&&(e.sees||shooter!=null))continue;
-   if(Math.hypot(e.x-x,e.z-z)>radius)continue;
-   if(isWarden35(e)){
-    if(!atStockade32(x,z,7)||e.lure&&radius<18)continue;
-    investigate(e,...outsideBarn(x,z),.66,true)
-   }else if(!atStockade32(x,z))investigate(e,x,z,.66,true)
+   if(!e.hp||e===shooter||e.id===shooter||e.hot&&(e.sees||shooter!=null)||e.sees)continue;
+   if(shooter!=null&&typeof shooter==='object'&&squad353(shooter)!==squad353(e))continue;
+   const shot=Math.hypot(e.x-x,e.z-z)<=radius;
+   if(!shot&&(!impact||Math.hypot(e.x-impact.x,e.z-impact.z)>9))continue;
+   const sx=shot?x:impact.x,sz=shot?z:impact.z;
+   const type=!shot?'impact':shooter!=null?'ally':radius===16?'window':'gun';
+   const warden=isWarden35(e);
+   if(warden?!atStockade32(sx,sz,7)||e.lure&&radius<18:atStockade32(sx,sz))continue;
+   if(e.heard>.35&&(e.source==='hit'||type==='ally'||type==='impact'))continue;
+   // A distant impact is local evidence, not a backpointer to the shooter.
+   let p=hearing353(e,sx,sz,type);
+   if(warden)p=outsideBarn(...p);
+   investigate(e,...p,type==='impact'?.4:.66,type,true)
   }
  }
  function alertHit(e){
   if(!e.hp||e.mode==='down')return;
-  investigate(e,player.x,player.z,1,true);
+  if(!e.sees)investigate(e,...hearing353(e,player.x,player.z,'hit'),1,'hit',true);
   e.hot=true;e.cooldown=Math.max(.54,e.cooldown)
  }
  function standDown(e){
   e.hot=e.lure=e.sees=false;e.alert=e.windup=e.pause=e.speed=e.memory=e.heard=0;
-  e.mode='patrol';e.route=null
+  e.mode='patrol';e.source='';e.subtask='';e.route=e.cover353=null;
+  e.scans=e.threat=e.exposure=e.gaze=e.reportIn=e.afterImage=0
+ }
+ function nextCorner(e){
+  // Only the most recent clue and static geometry may influence this choice.
+  // Prefer a reachable edge overlooking ground hidden from the clue.
+  if(e.scans>=2||e.memory<1.35)return false;
+  let best=null;
+  const direction=e.source==='visual'?e.travelYaw:e.look;
+  const origin=V(e.x,e.y+1.89,e.z),side=(e.id%2?1:-1)*(e.scans?-1:1);
+  for(const delta of [.7,1.46,-.75,-1.48,.12,2.38]){
+   const a=direction+delta*side,x=e.lastX+3.1*sin(a),z=e.lastZ+3.1*cos(a);
+   const d=Math.hypot(x-e.x,z-e.z);
+   if(d<1.2||d>Math.max(3,e.memory*1.95)||!open(x,z)||!clear(e,{x,z}))continue;
+   if(units.some(o=>o!==e&&o.hp&&o.mode==='search'&&Math.hypot(o.goalX-x,o.goalZ-z)<2))continue;
+   const far=V(x+2*sin(direction),floorAt(x,z)+1.45,z+2*cos(direction));
+   const edge=!vision353(origin,far)&&vision353(V(x,floorAt(x,z)+1.89,z),far);
+   const score=(edge?5:0)-Math.abs(delta)-d*.09;
+   if(!best||score>best.score)best={x,z,score}
+  }
+  if(!best)return false;
+  e.scans++;setGoal(e,best.x,best.z,'scan');return true
  }
  function search(e,dt){
   e.memory-=dt;
   if(e.memory<=0){standDown(e);return}
   e.alert=Math.min(e.alert,.92,Math.max(.1,e.memory*.17));
-  // Face a fresh sound before pathfinding can steer toward a side street.
-  // Keep the window short so a wall still leads to a search around it.
   if(e.heard>.4&&Math.abs(vAngle(e.look-e.yaw))>.18){
    e.speed=0;turn(e,e.look,dt,6.6);return
   }
-  if(Math.hypot(e.lastX-e.x,e.lastZ-e.z)<.68||move(e,e.lastX,e.lastZ,e.hot?2.42:1.96,dt)){
-   e.speed=0;e.memory=Math.min(e.memory,e.lure?12:4.6);
-   turn(e,e.look+1.87*sin(e.memory*1.6),dt,2.4)
+  const d=Math.hypot(e.goalX-e.x,e.goalZ-e.z);
+  if(!e.dwell&&d>.65){
+   const x=e.x,z=e.z,arrived=move(e,e.goalX,e.goalZ,e.hot?2.42:1.96,dt);
+   e.stuck=Math.hypot(e.x-x,e.z-z)<dt*.15?e.stuck+dt:0;
+   if(!arrived&&e.stuck<.8)return;
+   if(d>1&&!e.lure&&nextCorner(e))return
   }
+  e.speed=0;e.route=null;
+  if(!e.dwell){
+   const observe=e.subtask==='observe',linger=e.lure?12:observe?3.8:e.scans>=2?2.2:.86;
+   e.dwell=linger;
+   if(e.lure||observe||e.scans>=2)e.memory=Math.min(e.memory,linger);
+   else if(!e.scans)e.memory=Math.min(e.memory,8.2)
+  }
+  e.dwell=Math.max(0,e.dwell-dt);
+  turn(e,e.look+1.87*sin(e.memory*1.6),dt,2.4);
+  if(!e.dwell&&!e.lure&&e.subtask!=='observe'&&!nextCorner(e))standDown(e)
  }
  function advance(e,dt,day,light){
-  if(!e.hp||e.mode==='down'){e.mode='down';e.sees=false;e.speed=e.windup=e.alert=0;return}
+  if(!e.hp||e.mode==='down'){e.mode='down';e.sees=false;e.cover353=null;e.speed=e.windup=e.alert=0;return}
   e.cooldown=Math.max(0,e.cooldown-dt);e.heard=Math.max(0,e.heard-dt);
   const captive=life.field31?.captive,warden=isWarden35(e);
   // Indoor coordinates are local to the room. Guards can still be seen
   // from the windows but have no line of sight to the rabbit inside.
   if(indoors()||captive?.phase==='barn'){
    e.sees=false;e.windup=0;
-   if(e.mode!=='patrol'&&e.mode!=='search')investigate(e,e.lastX,e.lastZ,.65);
+   if(e.mode!=='patrol'&&e.mode!=='search')investigate(e,e.lastX,e.lastZ,.65,'visual');
    if(e.mode==='search')search(e,dt);else patrol(e,dt);
    return
   }
@@ -9110,49 +9412,37 @@ function makePatrol31(){
    patrol(e,dt);return
   }
   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz);
-  const yaw=Math.atan2(dx,dz),angle=Math.abs(vAngle(yaw-e.yaw));
-  const low=motion.low>.55,run=motion.run>.5&&motion.move>.32;
-  const hidden=inPlot(player.x,player.z)&&!light;
-  const visibility=watchDistance34()*(wearing.coat===2&&day>.35&&!hidden?1.08:1)*(low?.58:1)*(hidden?(low?.59:.82):1);
-  // Keep the same focus while switching from investigation to suspicion.
-  const focused=e.mode!=='patrol';
-  const baseSight=warden?mix(6.5,11.5,day):mix(8.2,15,day);
-  const sight=e.lure?6*visibility:(baseSight+(run?3.4:0))*visibility+(light?7:0)+(e.hot?5:focused?2:0);
-  // Vision falls off at the sides. A glimpse starts a turn, not a shot.
-  const side=sm(.68,PI/2,angle),edge=e.hot?2.3:focused?2.08:1.9;
-  const reach=sight*(1-.30*side)*(1-sm(PI/2,edge,angle));
-  const steps=motion.move>.32?(low?1.75:e.lure?3.5:run?13:5.6)*(1-.46*weather34().rain):0;
-  const close=d<(low?1.65:2.4);
-  const eye=V(e.x,e.y+1.89,e.z);
-  const visibleAt=h=>segmentObstruction(eye,V(player.x,player.y+h,player.z))>=1;
-  const check=d<reach||close||d<steps;
-  const body=check&&visibleAt(1.35-.39*motion.low);
-  const exposed=body||check&&visibleAt(1.94-.45*motion.low);
-  e.sees=exposed&&(d<reach||close&&angle<edge);
+  const yaw=Math.atan2(dx,dz),angle=Math.abs(vAngle(yaw-e.yaw-e.gaze));
+  const cue=sight353(e,dt,day,light,dx,dz,d,angle,warden);
   if(e.sees){
-   e.lure=false;
+   if(e.source==='visual'&&Math.hypot(player.x-e.seenX,player.z-e.seenZ)>.0001)
+    e.travelYaw=Math.atan2(player.x-e.seenX,player.z-e.seenZ);
+   else if(e.source!=='visual')e.travelYaw=yaw;
+   e.seenX=player.x;e.seenZ=player.z;
+   e.source='visual';e.subtask='';e.afterImage=.4;e.look=yaw;
+   e.lure=false;e.reportIn=0;
    if(e.mode!=='chase')e.route=null;
    e.pause=e.heard=0;
    rememberPoint(e,player.x,player.z);
    if(!e.hot){
     e.mode='suspect';e.speed=0;
-    const rate=(run?1.55:low?.7:1)*(1-.55*side)*(body?1:.64);
-    e.alert=Math.min(1,e.alert+dt*rate/(d<2.3?.45:.85+.075*d));
-    if(e.alert<1){turn(e,yaw,dt,3.3);return}
-    e.hot=true
+    e.alert=Math.min(1,e.alert+dt*cue.recognition);
+    if(e.alert<1-1e-7){turn(e,yaw,dt,3.3);return}
+    e.hot=true;report(e)
    }
    e.alert=1;
    if(captive?.phase==='yard'&&!captive.armed||mercy32()){
-    e.mode='chase';e.windup=0;
+    e.mode='chase';e.windup=0;e.cover353=null;
     if(d>1.4)move(e,player.x,player.z,2.8,dt);
     else {e.speed=0;e.route=null;turn(e,yaw,dt,5.5)}
     return
    }
    if(d>(e.mode==='aim'?13.5:11.5)||e.cooldown>0&&d>10.4){
-    e.mode='chase';e.windup=0;
+    e.mode='chase';e.windup=0;e.cover353=null;
     move(e,player.x,player.z,2.6+.04*e.id,dt);
     return
    }
+   if(!fireLane353(e,units)){blockedMove353(e,dt,open,clear,turn,units);return}
    e.mode='aim';e.speed=0;
    if(turn(e,yaw,dt,5.5)>.19||e.cooldown>0){e.windup=0;return}
    e.windup=Math.min(1,e.windup+dt/(1.25+e.id*.1));
@@ -9162,27 +9452,28 @@ function makePatrol31(){
    }
    return
   }
-  e.windup=0;
-  if(e.mode==='aim'||e.mode==='chase')investigate(e,e.lastX,e.lastZ,.88);
-  // Footsteps are muffled by cover. A close encounter behind the guard
-  // also prompts a turn. Neither event can grant line of sight on its own.
-  if(!e.heard&&(close&&exposed||d<steps*(exposed?1:.4))){
-   investigate(e,player.x,player.z,close?.74:run?.59:.38,true)
+  e.windup=0;e.cover353=null;
+  if(e.mode==='aim'||e.mode==='chase')investigate(e,e.lastX,e.lastZ,.88,'visual');
+  // Footfall pulses do not continuously copy a hidden player's location.
+  if(!e.heard&&(cue.close||footfall&&cue.footstep)&&!(e.hot&&e.afterImage>0)){
+   const pt=hearing353(e,player.x,player.z,'step');
+   investigate(e,...pt,cue.close?.74:cue.run?.59:.38,'step',true)
   }
   if(e.mode==='patrol'){
    for(const s of camps)if(burnLeft(s)>0&&Math.hypot(e.x-s.fx,e.z-s.fz)<mix(20,11,day)){
     const fire=s.id+'-'+(body34().ignited?.[s.id]??s.id);
-    if(e.fireSeen!==fire&&segmentObstruction(eye,V(s.fx,s.y+.97,s.fz))>=1){
-     e.fireSeen=fire;investigate(e,s.x,s.z,.45);break
+    if(e.fireSeen!==fire&&vision353(V(e.x,e.y+1.89,e.z),V(s.fx,s.y+.97,s.fz))){
+     e.fireSeen=fire;investigate(e,s.x,s.z,.45,'camp');break
     }
    }
   }
   if(e.mode==='suspect'){
-   if(e.alert>.43)investigate(e,e.lastX,e.lastZ,e.alert);
+   if(e.alert>.43)investigate(e,e.lastX,e.lastZ,e.alert,'visual');
    else{
+    if(e.afterImage>0)return;
     e.alert=Math.max(0,e.alert-dt*.42);
     if(e.alert>0)return;
-    e.mode='patrol'
+    standDown(e)
    }
   }
   if(e.mode==='search')search(e,dt);else patrol(e,dt)
@@ -9194,21 +9485,37 @@ function makePatrol31(){
   const s=Math.min(.18,limit-d);
   [e.x,e.z]=displace(e.x+s*(d?dx/d:1),e.z+s*(d?dz/d:0))
  }
+ let stepX=0,stepZ=0,walking=false,footfall=false;
  function tick(dt){
   if(!(dt>0))return;
   const h=hourOfDay(),day=sm(5,8,h)*(1-sm(17,20,h));
-  const light=(!indoors()&&litNorth35(player.x,player.z))||camps.some(s=>burnLeft(s)>0&&Math.hypot(player.x-s.fx,player.z-s.fz)<5.5);
+  const moving=motion.move>.32&&!indoors()&&!inBarn32();
+  footfall=moving&&(!walking||Math.hypot(player.x-stepX,player.z-stepZ)>=(motion.run>.5?1.18:.68));
+  if(footfall){stepX=player.x;stepZ=player.z}
+  walking=moving;
+  const light=!indoors()&&(litNorth35(player.x,player.z)||camps.some(s=>burnLeft(s)>0&&
+    Math.hypot(player.x-s.fx,player.z-s.fz)<5.5&&vision353(V(s.fx,s.y+.97,s.fz),playerPoint31())));
+  // Process only reports already queued at the start of the tick.
+  for(const e of units){
+   e.radio=Math.max(0,e.radio-dt);
+   e.afterImage=Math.max(0,e.afterImage-dt);
+   if(e.reportIn>0&&(e.reportIn-=dt)<=0)deliver(e)
+  }
   for(const e of units){
    if(e.id>=6&&(indoors()?life.home?.z??0:player.z)>-63&&e.mode==='patrol')continue;
    advance(e,dt,day,light);
+   const glance=e.mode==='suspect'?clamp(vAngle(e.look-e.yaw),-.35,.35):
+    e.mode==='search'?.26*sin(e.memory*3.1):0;
+   e.gaze=mix(e.gaze,glance,1-Math.exp(-dt*12));
    if(!e.hp)continue;
    if(e.id>=6&&e.mode==='patrol'&&!indoors()&&!friendly35()&&clock>=(e.inspectAt||0)){
     e.inspectAt=clock+.7;
     const casualty=units.find(o=>o.id>=6&&!o.hp&&!(e.checked&(1<<o.id))&&Math.hypot(e.x-o.x,e.z-o.z)<10&&
-     segmentObstruction(V(e.x,e.y+1.7,e.z),V(o.x,o.y+.39,o.z))>=1);
+     Math.abs(vAngle(Math.atan2(o.x-e.x,o.z-e.z)-e.yaw))<1.91&&
+     vision353(V(e.x,e.y+1.7,e.z),V(o.x,o.y+.39,o.z)));
     if(casualty){
      e.checked|=1<<casualty.id;
-     investigate(e,casualty.x,casualty.z,.66)
+     investigate(e,casualty.x,casualty.z,.66,'casualty')
     }
    }
    if(!indoors()&&life.field31?.captive?.phase!=='barn')separate(e,player,1.12);
@@ -9258,7 +9565,7 @@ function loadField31(){
  const f=front31,data=life.field31??=freshField31();
  f.ai.restore(data.guards);
  f.actors.forEach((a,i)=>{
-  a.fire=a.hurt=a.shots=0;a.lock=null;a.down=f.ai.units[i].hp>0?0:1
+  a.fire=a.hurt=a.shots=a.volley353=0;a.lock=null;a.down=f.ai.units[i].hp>0?0:1
  });
  f.grace=data.guards?2.8:0;f.flash=f.hit=f.close=0;f.outsideTime=life.time;f.near=null;
  f.engaged=false;f.banner=0;f.flashText='';
@@ -9282,7 +9589,11 @@ function soldierRay31(o,d,limit){
  for(const e of front31.ai.units){
   const actor=front31.actors[e.id].actor;
   if(e.hp<=0||!actor.root.visible)continue;
-  // Bounding spheres on each rigid part reject most rays before triangle tests.
+  // Broad phase around the last displayed root, including ears and pack.
+  // Skip all joint transforms when even the full figure misses the ray.
+  const p=actor.root.position,dx=p.x-o.x,dy=p.y+1.35-o.y,dz=p.z-o.z;
+  const t=clamp(dx*d.x+dy*d.y+dz*d.z,0,limit);
+  if(sq(dx-t*d.x)+sq(dy-t*d.y)+sq(dz-t*d.z)>sq(2.2))continue;
   actor.root.updateWorldMatrix(true,true);
   ray.far=limit;
   const hit=ray.intersectObjects(actor.hitMeshes,false)[0];
@@ -9311,36 +9622,51 @@ function playerShot31(result,damage){
   f.hit=1.15;f.flashText=(e.hp<=0?'击倒':result.head?'要害命中':'命中')+'  −'+actual;
   combat.lastShot.enemy=e.id;combat.lastShot.damage=actual
  }else if(combat.lastShot.blocked){
-  f.hit=.85;f.flashText='子弹被挡住了'
+  f.hit=.85;f.flashText=combat.lastShot.reason==='muzzle'?'枪口被挡':'子弹击中掩体'
  }
- f.ai.noise(player.x,player.z,[19,36,45][combat.weapon])
+ f.ai.noise(player.x,player.z,[19,36,45][combat.weapon],null,result.kind==='air'?null:result.p)
 }
 function playerPoint31(){
  return V(player.x,player.y+1.35-.39*motion.low,player.z)
 }
-function enemyFire31(e){
+function enemyFire31(e,committed){
  const f=front31;
- if(e.hp<=0||f.grace>0||combat.range||indoors()||inBarn32()||life.field31.captive&&!life.field31.captive.armed||mercy32()||isDead32()||!active)return;
- const a=f.actors[e.id],start=V(e.x,e.y+1.38,e.z),to=playerPoint31();
+ // A separate patrol simulation must never fire the live actor's gun.
+ if(f.ai?.units[e.id]!==e)return;
+ const a=f.actors[e.id],lockedPoint=committed||a.lock;
+ if(f.collect353){f.collect353.push([e,lockedPoint]);return}
+ const cancel=()=>{e.cooldown=e.windup=0;a.lock=null};
+ if(e.hp<=0||!e.sees||!e.hot||e.mode!=='aim'||f.grace>0||combat.range||indoors()||
+  friendly35()||inBarn32()||life.field31.captive&&!life.field31.captive.armed||mercy32()||
+  isDead32()||!active)return cancel();
+ const start=V(e.x,e.y+1.38,e.z),to=playerPoint31();
  const from=a.actor.muzzle();
  const dist=start.distanceTo(to);
- // The enemy commits just before the shot. Sidestepping afterwards works.
- const aim=(a.lock||to).clone();a.lock=null;
- const attempt=++a.shots;
- const miss=attempt===1&&dist>7||attempt%5===0;
- const spread=(miss?1.28:.065+.009*dist)*(1+.36*motion.run);
- const dx=to.x-start.x,dz=to.z-start.z;
+ const aim=(lockedPoint||to).clone(),distance=start.distanceTo(aim);
+ // Confirm against the freshly posed muzzle, including somebody walking
+ // into the lane *after* the shooter decided to fire.
+ const units=f.ai.units;
+ if(!segmentClear353(start,from)||!segmentClear353(from,aim)||
+   !segmentClear353(from,to)||allyInLane353(e,units,start,from,true)||
+   allyInLane353(e,units,from,aim,true))return cancel();
+ if(units.some(other=>other!==e&&squad353(other)===squad353(e)&&f.actors[other.id].volley353>0)){
+  // Keep the original lock and allow the other rifle's cue to finish.
+  a.lock=aim;e.windup=.96;e.cooldown=0;return
+ }
+ const attempt=a.shots+1;
+ const miss=attempt===1&&distance>7||attempt%5===0;
+ const spread=(miss?1.28:.065+.009*distance)*(1+.36*motion.run);
+ const dx=aim.x-start.x,dz=aim.z-start.z;
  const sign=attempt%2?1:-1;
- aim.x+=sign*spread*dz/Math.max(1,dist);aim.z-=sign*spread*dx/Math.max(1,dist);
+ aim.x+=sign*spread*dz/Math.max(1,distance);aim.z-=sign*spread*dx/Math.max(1,distance);
  if(!miss)aim.y+=.09*sin(attempt*5);
  const dir=aim.clone().sub(from).normalize();
- const obstruction=from.clone().sub(start),len=obstruction.length();
- const near=trace3(start,obstruction.normalize(),len,false);
  const t=Math.max(.01,to.clone().sub(from).dot(dir)),closest=from.clone().addScaledVector(dir,t);
  const hits=closest.distanceTo(to)<.55;
- const result=near.kind!=='air'?near:trace3(from,dir,hits?t:Math.min(t+19,54),false);
+ const result=trace3(from,dir,hits?t:Math.min(t+19,54),false);
+ if(allyInLane353(e,units,from,result.p,true))return cancel();
  const struck=hits&&result.kind==='air';
- a.fire=1;
+ a.shots=attempt;a.lock=null;a.fire=1;a.volley353=.35;
  playShotFx(1,from,start,result.p,struck?'air':result.kind);
  f.ai.noise(e.x,e.z,18,e);
  if(!struck)return;
@@ -9409,7 +9735,12 @@ function tickField31(dt){
   const p=f.actors[e.id].before;
   p.x=e.x;p.z=e.z;p.yaw=e.yaw
  }
+ // Decisions precede separation and animation. Resolve all pending rounds
+ // together after posing the entire squad, retaining the original lock.
+ const volley=[];
+ f.collect353=volley;
  f.ai.tick(dt);
+ f.collect353=null;
  if(isDead32())return;
  // Advance each visible skeleton on the same clock as the patrol. Neither
  // the barn HUD nor the throttled farmhouse window pass owns animation time.
@@ -9419,12 +9750,18 @@ function tickField31(dt){
   if(e.mode==='aim'&&e.windup>.57){if(!a.lock)a.lock=playerPoint31()}
   else a.lock=null;
   a.hurt=Math.max(0,a.hurt-dt*3.7);a.fire=Math.max(0,a.fire-dt*6.2);
+  a.volley353=Math.max(0,(a.volley353||0)-dt);
   if(e.hp===0)a.down=Math.min(1,a.down+dt*1.35);
   const d=Math.hypot(e.x-focus.x,e.z-focus.z);
   if(d>=80||a.down>=1)continue;
   const pitch=home?0:Math.atan2(player.y-.39*motion.low-e.y,Math.max(1,d));
-  a.actor.step(dt,{mode:e.mode,pitch,fire:a.fire,hurt:a.hurt,down:a.down,
+  a.actor.root.position.set(e.x,e.y,e.z);a.actor.root.rotation.y=e.yaw;
+  a.actor.step(dt,{mode:e.mode,pitch,gaze:e.gaze,fire:a.fire,hurt:a.hurt,down:a.down,
    dx:e.x-p.x,dz:e.z-p.z,yaw:e.yaw,turn:vAngle(e.yaw-p.yaw)})
+ }
+ for(const [shooter,lock] of volley){
+  enemyFire31(shooter,lock);
+  if(isDead32())return
  }
  if(indoors()){
   f.close=0;
@@ -9480,7 +9817,7 @@ function renderField31(dt){
   if(e.hp<=0)continue;
   if(!show)continue;
   const projected=screenPoint31(V(e.x,e.y+2.9,e.z));
-  const seen=projected&&d<42*watchDistance34()&&segmentObstruction(playerEye,V(e.x,e.y+1.94,e.z))>=1;
+  const seen=projected&&d<42*watchDistance34()&&vision353(playerEye,V(e.x,e.y+1.94,e.z));
   if(seen){
    if(Math.hypot(projected.x-innerWidth/2,projected.y-innerHeight/2)>16){
     placeTag31(a.label,projected);
@@ -9519,9 +9856,14 @@ function renderField31(dt){
  const count=f.ai.units.filter(e=>e.hp>0&&(north?e.id>=6:e.id<4||isWarden35(e)&&atStockade32(player.x,player.z,7))).length;
  if(peak){
   const d=Math.round(gapTo(peak)),bearing=bearing31(peak);
-  const text={patrol:'巡逻兵',suspect:'正在警觉',search:peak.heard>0&&!peak.hot?'听到动静':'正在搜索',chase:'发现了你',aim:peak.windup>0?'敌方瞄准':'正在交火'};
+  const search=peak.source==='report'?'同伴支援':peak.heard>0&&!peak.hot?'听见动静':
+    peak.subtask==='observe'?'远处观察':'正在搜索';
+  const chase=peak.subtask==='angle'?'敌人换位':peak.subtask==='hold'?'敌人守角':'发现了你';
+  const text={patrol:'巡逻兵',suspect:'正在辨认',search,chase,aim:peak.windup>0?'敌方瞄准':'正在交火'};
   title=bearing+'  '+text[state]+(state==='search'?'':'  ·  '+d+' m');
   sub=({patrol:'蹲伏绕行，或瞄准射击',suspect:'蹲下，退到掩体后',search:'保持安静，离开原地',chase:'拉开距离，切断视线',aim:'横向移动或寻找掩体'})[state];
+  if(state==='search'&&peak.subtask==='flank')sub='留意侧路，安静转移';
+  if(state==='chase'&&peak.cover353)sub='蹲下藏好，留意侧方';
   amount=state==='aim'?peak.windup:peak.alert
  }
  if(state==='patrol'&&!params.carry)sub=innerWidth<851?'点步枪拔枪，或蹲伏绕行':'V 拔枪，或按 C 蹲伏绕行';
@@ -9540,6 +9882,84 @@ function renderField31(dt){
  hit.hidden=f.hit<=0;wound.hidden=f.flash<=0;
  if(!hit.hidden)hit.textContent=f.flashText;
  if(!wound.hidden)wound.textContent='受伤  −'+f.loss
+}
+
+// A sentry can see over a wall that its carbine cannot clear. Planning uses
+// the levelled rifle, not the idle animation which points across the body.
+function readyMuzzle353(x,y,z,target){
+ const dx=target.x-x,dz=target.z-z,d=Math.max(.01,Math.hypot(dx,dz));
+ const h=clamp((target.y-y-1.35)/d,-.53,.53);
+ return V(x+(1.33*dx-.315*dz)/d,y+1.338+h*.836,z+(1.33*dz+.315*dx)/d)
+}
+
+// Use a little clearance for moving allies when choosing a lane. The final
+// shot also tests the posed meshes, including arms, packs and helmets.
+function allyInLane353(e,units,a,b,exact=false){
+ const dx=b.x-a.x,dz=b.z-a.z,dd=dx*dx+dz*dz;
+ for(const peer of units){
+  if(peer===e||peer.hp<=0)continue;
+  const t=clamp(((peer.x-a.x)*dx+(peer.z-a.z)*dz)/(dd||1),0,1);
+  const y=mix(a.y,b.y,t)-peer.y;
+  if(y<-.1||y>2.9)continue;
+  const dist2=sq(a.x+t*dx-peer.x)+sq(a.z+t*dz-peer.z);
+  if(dist2<sq(.69))return true;
+  if(!exact||dist2>sq(1.35))continue;
+  const peerActor=front31.actors[peer.id].actor;
+  peerActor.root.updateWorldMatrix(true,true);
+  const ray=soldierCast31;
+  ray.set(a,b.clone().sub(a).normalize());ray.near=.001;ray.far=a.distanceTo(b);
+  if(ray.intersectObjects(peerActor.hitMeshes,false).length)return true
+ }
+ return false
+}
+
+function openLane353(e,units,x,y,z,target){
+ const start=V(x,y+1.38,z),barrel=readyMuzzle353(x,y,z,target);
+ return !allyInLane353(e,units,start,barrel)&&!allyInLane353(e,units,barrel,target)&&
+   segmentClear353(start,barrel)&&segmentClear353(barrel,target)
+}
+
+function fireLane353(e,units){
+ if(!openLane353(e,units,e.x,e.y,e.z,playerPoint31()))return false;
+ if(e.cover353){
+  e.cover353=null;e.subtask='';e.route=null
+ }
+ return true
+}
+
+// Short lateral moves only. The same walking disk, bridges and terrain as
+// the patrol apply, but the torso keeps sight of the last visible target.
+function blockedMove353(e,dt,open,clear,turn,units){
+ const c=e.cover353??={wait:.5,point:null},target=playerPoint31();
+ const dx=target.x-e.x,dz=target.z-e.z,d=Math.max(.01,Math.hypot(dx,dz));
+ e.mode='chase';e.windup=e.speed=0;e.route=null;
+ turn(e,Math.atan2(dx,dz),dt,5.5);
+ if(!c.point&&(c.wait-=dt)<=0){
+  c.wait=.8;
+  const first=e.id%2?1:-1;
+  for(const step of [1.25,2.1,2.95]){
+   for(const side of [first,-first]){
+    const x=e.x+side*step*dz/d,z=e.z-side*step*dx/d;
+    if(!open(x,z)||!clear(e,{x,z})||units.some(peer=>peer!==e&&peer.hp>0&&
+      Math.hypot(peer.x-x,peer.z-z)<1.12))continue;
+    const y=floorAt(x,z);
+    if(!openLane353(e,units,x,y,z,target)||!vision353(V(x,y+1.89,z),target))continue;
+    c.point={x,z};break
+   }
+   if(c.point)break
+  }
+ }
+ e.subtask=c.point?'angle':'hold';
+ if(!c.point)return;
+ const u=c.point.x-e.x,v=c.point.z-e.z,r=Math.hypot(u,v);
+ if(r<.08){c.point=null;return}
+ const k=Math.min(1,dt*1.76/r);
+ const [x,z]=displace(e.x+u*k,e.z+v*k);
+ if(units.some(peer=>peer!==e&&peer.hp>0&&Math.hypot(peer.x-x,peer.z-z)<1.02)||
+    Math.hypot(x-e.x,z-e.z)<k*r*.4){
+  c.point=null;c.wait=.4;return
+ }
+ e.speed=Math.hypot(x-e.x,z-e.z)/dt;e.x=x;e.z=z
 }
 
 // Custody is part of the journey. Only completed interactions persist.
@@ -10261,6 +10681,7 @@ function resetWatch33(){
  Object.assign(reticle33,{watch:null,observed:false,seconds:0,distance:0,probe:0})
 }
 function tickScope33(dt){
+ drawCover353(dt);
  const c=combat,r=reticle33;
  if(r.run!==run32){
   resetWatch33();Object.assign(r,{run:run32,quiet:0,relax:0,exhale:0})
@@ -10320,10 +10741,11 @@ function tickScope33(dt){
 function paintScope33(hud,rank,tracked,still){
  const r=reticle33,c=combat;
  const low=c.winded||life.energy<14||life.water<24||life.health<35;
- const hint=c.winded?'松开屏息，等待换气':!still?'停稳脚步':
-  tracked&&!r.observed?'跟住目标　'+Math.min(1.5,r.seconds).toFixed(1)+' / 1.5 秒':
+ const hint=c.winded?'松开屏息，等待换气':c.boltDelay>0||c.boltU>=0?'正在拉栓':c.reloadU>=0?'正在换弹':
+  motion.move>=.24?'停稳脚步':!still?'调整瞄准':
+  tracked&&!r.observed?'侦察标记　'+Math.min(1.5,r.seconds).toFixed(1)+' / 1.5 秒':
   tracked&&r.observed&&r.seconds<2.65&&skills33().map?'已在地图记下位置':
-  !rank?r.watch?'距离不足 20 米':'跟住 20 米外的狼兵':
+  !rank?r.watch?'距离不足 20 米':'侦察条件 · 距离 ≥20 米':
   strain34().cold>.28?'手冷 · 靠近火源取暖':strain34().hot>.32?'过热 · 屏息缩短':life.water<24?'口渴 · 喝水有助稳定':life.energy<14?'疲惫 · 屏息缩短':
   life.health<35?'虚弱 · 热食有助恢复':c.hold?'屏息　'+(c.breath*holdSeconds34()).toFixed(1)+' 秒':
   c.fatigue>.18?'奔跑后 · 等呼吸平复':rank>=2&&motion.low>.72?'蹲伏 · 稳定':'呼吸';
@@ -13862,7 +14284,7 @@ function rehearsal352(){
 // A separate boot path. No village generation, player input, clocks or save handling.
 function bootStudio351(){
  document.body.classList.add('studioMode351');
- document.title='归途 · 角色动作检验场 P3.5.2';
+ document.title='归途 · 角色动作检验场 P3.5.3';
  const studio=$('#studio351'),host=$('#canvasHost351');
  studio.hidden=false;host.append(canvas);
  window.removeEventListener?.('resize',fit);
@@ -14144,6 +14566,142 @@ function bootStudio351(){
  paint(0);$('#loading').hidden=true
 }
 
+// Opt-in, ephemeral QA session. No listeners, overlay or scene queries in play.
+const debugFrame353=typeof location!=='undefined'&&!studioMode351&&
+ new URLSearchParams(location.search).get('debug353')==='1'?makeDiagnostics353():null;
+function makeDiagnostics353(){
+ const surface=document.createElement('canvas'),ctx=surface.getContext('2d');
+ const box=document.createElement('section'),toggle=document.createElement('button');
+ const body=document.createElement('div'),next=document.createElement('button');
+ const stats=document.createElement('div'),shot=document.createElement('div');
+ const badge=document.createElement('div'),legend=document.createElement('div');
+ surface.id='rays353';surface.setAttribute('aria-hidden','true');
+ surface.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none';
+ box.id='debug353';box.setAttribute('aria-label','感知与射界检查');
+ box.style.cssText='position:fixed;right:var(--edge);top:clamp(94px,17vh,146px);max-width:calc(100vw - 2 * var(--edge));z-index:3;background:#20322eef;color:#fff8da;box-shadow:0 2px 10px #19180955;border:1px solid #e1d3a58f;border-radius:13px;font:600 12px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none';
+ body.style.cssText='padding:0 12px 10px;white-space:pre-line;min-width:216px';
+ for(const btn of [toggle,next]){
+  btn.style.cssText='justify-content:space-between;width:100%;padding:7px 12px;pointer-events:auto';
+  btn.type='button'
+ }
+ next.style.cssText+=';padding:4px 0;border-block:1px solid #f4e7bc3b;color:#c9eab4';
+ stats.style.cssText='padding:5px 0';shot.style.color='#ffd586';
+ badge.style.color='#b5e9ff';legend.style.cssText='font-size:11px;color:#e3e6d4;padding-top:3px';
+ legend.textContent='眼线实线通、虚线挡  ·  紫圈为记忆点';
+ box.append(toggle,body);body.append(next,stats,shot,badge,legend);
+ document.body.append(surface,box);
+ const sourceNames={visual:'目击',step:'脚步',gun:'枪声',ally:'友军枪声',report:'通报',lure:'投石',
+  impact:'弹着',camp:'营火',hit:'受击',casualty:'倒地同伴',window:'窗栓落地'};
+ const modes={patrol:'巡逻',suspect:'辨认',search:'搜索',chase:'追击',aim:'瞄准',down:'倒地'};
+ const jobs={approach:'前往查探',flank:'侧翼',observe:'观察',scan:'扫视',hold:'守角',angle:'换位'};
+ const reasonNames={muzzle:'枪口被挡',cover:'途中受阻',intercept:'角色截获',direct:'直达',miss:'打空'};
+ const pos=p=>p.x.toFixed(1)+' / '+p.z.toFixed(1);
+ const pct=f=>Math.round(f*100)+'%';
+ let folded=innerWidth<680||innerHeight<530,selected=-1,elapsed=1,shown=false;
+ box.hidden=true;
+ function present(){
+  body.hidden=folded;surface.hidden=folded||box.hidden;
+  toggle.textContent=folded?'诊断  ＋  F8':'感知检查　·　临时档　−  F8';
+  toggle.setAttribute('aria-expanded',String(!folded));elapsed=1
+ }
+ function cycle(){
+  const ids=[-1,...front31.ai.units.filter(e=>e.hp>0).map(e=>e.id)];
+  selected=ids[(ids.indexOf(selected)+1)%ids.length];
+  folded=false;present()
+ }
+ toggle.onclick=()=>{folded=!folded;present()};
+ next.onclick=cycle;
+ window.addEventListener('keydown',ev=>{
+  if(!readied||ev.repeat||box.hidden||!['F8','F9'].includes(ev.code))return;
+  ev.preventDefault();ev.stopPropagation();
+  if(ev.code==='F9')cycle();else toggle.onclick()
+ },true);
+ present();
+ // Keep the coordinates in CSS pixels at all render quality levels.
+ function project(p){
+  const v=p.clone().project(camera);
+  if(!(v.z>=-1&&v.z<=1))return null;
+  return [innerWidth*(1+v.x)*.5,innerHeight*(1-v.y)*.5]
+ }
+ function ring(p,color,r=5){
+  const point=project(p);if(!point)return;
+  ctx.beginPath();ctx.arc(...point,r,0,TAU);ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke()
+ }
+ function line(a,b,color,dashed=false){
+  const start=project(a),end=project(b);if(!start||!end)return;
+  ctx.beginPath();ctx.moveTo(...start);ctx.lineTo(...end);
+  ctx.setLineDash(dashed?[6,4]:[]);
+  ctx.lineWidth=1.8;ctx.strokeStyle=color;ctx.stroke();ctx.setLineDash([])
+ }
+ function plotGuard(){
+  let e=front31.ai.units[selected];
+  if(!e?.hp){
+   selected=-1;
+   for(const other of front31.ai.units)if(other.hp>0&&(!e?.hp||gapTo(other)<gapTo(e)))e=other
+  }
+  if(!e?.hp){next.textContent='无存活守卫';stats.textContent='';return}
+  const eye=V(e.x,e.y+1.89,e.z),chest=playerPoint31();
+  const head=V(player.x,player.y+1.94-.52*motion.low,player.z);
+  const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz);
+  const angle=Math.abs(vAngle(Math.atan2(dx,dz)-e.yaw-e.gaze))*180/PI;
+  const trace=p=>{
+   const open=vision353(eye,p);
+   line(eye,p,open?'#97ffe3':'#ff9971',!open);
+   return open
+  };
+  ring(eye,'#97ffe3');
+  line(eye,eye.clone().add(V(2*sin(e.yaw+e.gaze),0,2*cos(e.yaw+e.gaze))),'#fff');
+  const torso=trace(chest);
+  const label=open=>open?'通':'挡';
+  let rays='头 '+label(trace(head))+'　胸 '+label(torso);
+  if(!torso&&d>.1){
+   const side=k=>label(trace(V(player.x+k*dz,player.y+1.43-.39*motion.low,player.z-k*dx)));
+   rays+='　肩 '+side(.22/d)+side(-.22/d)
+  }
+  const target=V(e.lastX,floorAt(e.lastX,e.lastZ)+.13,e.lastZ);
+  if(e.memory>0){line(eye,target,'#e4baff',true);ring(target,'#e4baff',7)}
+  next.textContent=(selected<0?'最近 ':'选定 ')+'#'+e.id+'　'+gapTo(e).toFixed(1)+' m　'+angle.toFixed(0)+'°　切换 F9';
+  stats.textContent=[
+   [modes[e.mode],sourceNames[e.source]||e.source||'无新线索',jobs[e.subtask],e.hot?'敌对':''].filter(Boolean).join(' · '),
+   '视距 '+(e.reach??0).toFixed(1)+' m　暴露 '+pct(e.exposure),
+   '警觉 '+pct(e.alert)+'　蓄力 '+pct(e.windup),
+   rays+'　'+(e.sees?'已目视':'未目视'),
+   '记忆 '+(e.memory>0?pos(target)+'　'+e.memory.toFixed(1)+' s':'—'),
+   '兔兵 '+pos(player)
+  ].join('\n')
+ }
+ function plotWeapon(){
+  if(!gunReady()||routePlan){shot.textContent='';badge.textContent='';return}
+  const dir=camera.getWorldDirection(V()),sight=sightTrace3(dir,115);
+  const preview=fieldShot3(sight,dir),from=muzzleWorld(),p=preview.result.p;
+  const shoulder=hero.position.clone();shoulder.y+=1.13-.26*motion.low;
+  const color=preview.blocked?'#ff9850':'#ffdb78';
+  if(preview.segment==='barrel')line(shoulder,from,color);
+  line(preview.segment==='barrel'?from:shoulder,p,color);
+  ring(sight.p,'#b5e9ff',8);ring(p,color,4);
+  const range=a=>a.kind==='air'?'—':from.distanceTo(a.p).toFixed(2)+' m';
+  shot.textContent='首碰 '+range(preview.result)+'　'+(reasonNames[preview.reason]||preview.reason);
+  badge.textContent='准星 '+range(sight)+'　'+(sight.enemy?'#'+sight.enemy.id:sight.kind==='air'?'远空':'地物');
+  if(combat.lastShot&&combat.shotTime>0){
+   ring(combat.lastShot.pt,'#fff',11);
+   badge.textContent+='\n上发 '+combat.lastShot.dist.toFixed(2)+' m　伤害 '+combat.lastShot.damage
+  }
+ }
+ return dt=>{
+  const visible=!(indoors()||inBarn32()||combat.range||pointerMenu351()||document.hidden);
+  if(visible!==shown){shown=visible;box.hidden=!visible;present()}
+  if(!visible||folded)return;
+  elapsed+=dt;
+  if(elapsed<1/30)return;
+  elapsed=0;
+  if(surface.width!==innerWidth||surface.height!==innerHeight){
+   surface.width=innerWidth;surface.height=innerHeight
+  }else ctx.clearRect(0,0,innerWidth,innerHeight);
+  ctx.shadowColor='#1a1321';ctx.shadowBlur=3;
+  plotGuard();plotWeapon()
+ }
+}
+
 let guideUp=false;
 function closeGuide(){
  $('#guidebook').hidden=$('#journal33').hidden=$('#veil').hidden=true;
@@ -14271,6 +14829,7 @@ function game(t){
   const center=o.geometry.boundingSphere.center;
   o.visible=sq(center.x-focus.x)+sq(center.z-focus.z)<sq(quality===2?39:68);
  }
+ debugFrame353?.(dt);
  renderer.render(scene,camera);requestAnimationFrame(game)
 }
 async function runP1(){
@@ -14314,7 +14873,7 @@ window.addEventListener('pagehide',()=>{if(readied)remember()});
  })))
 
 })( (()=>{
- if(['escape','weather','front','studio'].some(key=>new URLSearchParams(location.search).get(key)==='1')){
+ if(['escape','weather','front','studio','debug353'].some(key=>new URLSearchParams(location.search).get(key)==='1')){
   const memory=new Map();
   return {getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,String(v)),removeItem:k=>memory.delete(k)}
  }
