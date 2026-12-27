@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 敌后乡村 P3.1</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 敌后乡村 P3.1.1</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -272,7 +272,10 @@ body:not(.training) #rangeHead,.training :is(#guide,#hide,#lower,#mission,#tags,
 #combatHUD{inset:0;z-index:1;pointer-events:none;overflow:hidden;font-variant-numeric:tabular-nums}
 #combatHUD button{pointer-events:auto;cursor:pointer;touch-action:manipulation}
 .armedPlay canvas#field{cursor:default}
-.armedPlay canvas#field:active{cursor:none}
+/* Mask all HUD hit targets only while a mouse gesture owns the game canvas.
+   Some browsers drop :active during a right/left button chord. */
+body.mouseLook canvas#field{cursor:none}
+body.mouseLook>:not(#field),body.mouseLook>:not(#field) *{pointer-events:none!important}
 .armedPlay #pad,.armedPlay #mobile,.armedPlay #lower{z-index:2}
 .armedPlay #lower{bottom:auto;top:calc(var(--top) + 60px)}
 #rangeHead{top:var(--top);left:var(--edge);display:flex;gap:12px;align-items:center;z-index:2}
@@ -603,7 +606,7 @@ body:not(.training) #instruction3 .journeyKey31{display:inline}
 </style></head>
 <body>
 <canvas id="field" aria-label="归途，兔兵的乡间小路"></canvas>
-<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P2</small><div id="area">风车麦田</div></div></div>
+<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.1.1</small><div id="area">风车麦田</div></div></div>
 <div id="tools" class="play hud"><button id="bagButton" title="背包 · I" aria-label="背包"></button>
 <button title="乡间地图 · M" id="guide" aria-label="乡间地图"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17" fill="#f7d890"/><path d="M3 14l6-4 6 4 6-4" stroke="#82a45a"/></svg><span>地图</span></button>
 <button id="fold" title="试衣间 · B" aria-label="试衣间"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7" fill="#b4c373"/></svg><span>换装</span></button>
@@ -1096,7 +1099,8 @@ for(const side of [-1,1]){
   const fore=oval(torso,green,0,0,0,.121,.19,.119,.011);
   const cuff=turned(torso,0x85802f,[[0,-.047],[.104,-.047],[.119,-.04],[.123,.03],[.116,.044],[0,.044]],1,.008);
   const paw=oval(torso,fur,0,0,0,.113,.127,.115,.011);
-  arms.push({upper,fore,cuff,paw,side});
+  // Shared joint centres in torso space, used for both gait and prop contact.
+  arms.push({upper,fore,cuff,paw,side,shoulder:V(),elbow:V()});
   const thigh=oval(hero,olive,0,0,0,.153,.224,.159,.011);
   const calf=oval(hero,olive,0,0,0,.134,.19,.135,.01);
   const foot=group(hero);
@@ -1160,6 +1164,30 @@ function joint(m,a,b,overlap){
   m.scale.y=(line.length()*.5+overlap)/m.userData.rad;
   m.quaternion.setFromUnitVectors(Y,line.normalize());
 }
+function dressArm(arm,shoulder,elbow,hand){
+  const {upper,fore,cuff,paw}=arm;
+  arm.shoulder.copy(shoulder);arm.elbow.copy(elbow);
+  // Keep the sleeve hem a paw's breadth behind the grip even on long reaches.
+  const wrist=hand.clone().lerp(elbow,Math.min(.5,.104/Math.max(.001,hand.distanceTo(elbow))));
+  joint(upper,shoulder,elbow,.111);joint(fore,elbow,wrist,.088);
+  cuff.position.copy(wrist);cuff.quaternion.copy(fore.quaternion);
+  paw.position.copy(hand);paw.quaternion.copy(fore.quaternion);
+}
+// Free arms swing from the shoulder. Driving the paw directly made the elbow
+// flip on the backswing and stretched the sleeves on every running stride.
+function swingArm(arm,shoulder,phase,move,run,low,breath){
+  const s=arm.side;
+  const drive=move*(1-.35*low);
+  const sweep=s*cos(phase-.08),follow=s*cos(phase-.35);
+  const upper=-.155-.24*run-.16*low+drive*sweep*(.43+.34*run);
+  const fore=.31+.62*run+.42*low+drive*follow*(.39+.37*run)+.03*breath;
+  const outward=.141+.018*run+.004*breath;
+  const lower=.082+.012*move-.037*run-.03*low;
+  const a=sqrt(.255*.255-outward*outward),b=sqrt(.266*.266-lower*lower);
+  const elbow=V(s*outward,-a*cos(upper),a*sin(upper)).add(shoulder);
+  const hand=V(s*lower,-b*cos(fore),b*sin(fore)).add(elbow);
+  dressArm(arm,shoulder,elbow,hand)
+}
 const motion={t:0,p:0,run:0,move:0,aim:0,armed:0,low:0,x:0,z:0};
 function pose(dt,state){
   const m=motion;
@@ -1187,13 +1215,16 @@ function pose(dt,state){
   m.x+=(sin(hero.rotation.y)*forward-cos(hero.rotation.y)*strafe)*advance;
   m.z+=(cos(hero.rotation.y)*forward+sin(hero.rotation.y)*strafe)*advance;
   const t=m.t,phase=m.p*TAU,beat=sin(phase),swing=cos(phase),breath=sin(t*2.72);
+  // The planted interval shortens from .53 to .29 of a stride at speed.
+  // Advance the chest and arms by half that difference, plus a small lead.
+  const armPhase=phase+TAU*(.12*run+.01),counterSwing=cos(armPhase);
   const shift=.02*move*beat, dip=cos(phase*2-.95);
   const hips=.22+L*(.466-.308*low+move*((-.03-.029*dip)+run*(.052-.074*cos(phase*2-1.61))));
   const lean=.012+move*(.07+.235*run)+low*.275+aim*.086;
   torso.position.set(shift,hips+.009*breath,-.045*low-.055*kick);
   torso.rotation.order='YXZ';
   torso.rotation.set(lean-.082*kick-.26*ready*elev+.05*loading,
-    -.16*move*swing*(1-.76*armed)-(kind===2?.402:.277)*aim-.08*armed-.18*low+.19*change-.06*loading,
+    -.16*move*counterSwing*(carry?1-.76*armed:1)-(kind===2?.402:.277)*aim-(carry?.08*armed:0)-.18*low+.19*change-.06*loading,
     -.045*move*beat-.008*breath+.064*state.turn+.052*move*strafe);
   jacket.scale.y=1 + .008*breath;
   gear.tail.position.y=.028-.018*q+.014*breath+.019*dip*move;
@@ -1203,7 +1234,7 @@ function pose(dt,state){
   scarf.position.y=.829*H;
   head.rotation.order='YXZ';
   head.rotation.set(-.66*lean+.021*sin(2.72*t-.5)+aim*.088+.023*move*dip-.64*ready*elev+.204*loading-.044*kick,
-    .13*sin(t*.96)*(1-move)*(1-aim)+.093*move*swing+(kind===2?.387:.262)*aim+.063*armed+.17*state.turn,
+    .13*sin(t*.96)*(1-move)*(1-aim)+.093*move*counterSwing+(kind===2?.387:.262)*aim+(carry?.063*armed:0)+.17*state.turn,
     -.035*cos(t*1.3)*(1-move)+.027*beat*move+.13*aim-.08*loading);
   for(let i=0;i<2;i++){
     const s=i*2-1;
@@ -1220,7 +1251,7 @@ function pose(dt,state){
   for(const {side:s,thigh,calf,foot} of legs){
     const u=(m.p+(s===1?.5:0))%1, support=.53-run*.24;
     const f=clamp((u-support)/(1-support),0,1), lift=sin(PI*f);
-    const z= u<support ? stride*(support*.5-u) : stride*(-.5*support*cos(PI*f)-(.051+.036*run)*sin(TAU*f));
+    const z=move*stride*(u<support ? support*.5-u : -.5*support*cos(PI*f)-(.051+.036*run)*sin(TAU*f));
     const tilt=move*lift*(.32+.81*run+.43*cos(PI*f)) + low*(s<0?.82:0)*(1-move);
     const ankle=V(s*(.167*W+.039*low+.027*aim+.032*sideStep*move)-.49*z*strafe,.207+move*lift*L*(.124+run*(.14+.087*cos(PI*f)))+.109*low*(s<0?1:0)*(1-move),
       .069*s*aim+z*forward+low*L*(1-move)*(s>0?.308:-.265));
@@ -1312,13 +1343,24 @@ function pose(dt,state){
     mag.rotation.x+=magStow*.48
    }
   }
-  for(const {side:s,upper,fore,cuff,paw} of arms){
+  for(const arm of arms){
+    const {side:s}=arm;
     const shoulder=V(.309*s*W,.658*H-(s<0?.062*aim:0),.006);
     const trigger=s<0;
-    const grip=fwd(trigger?V(-.049,pistol?-.046:-.034,0):pistol?V(.095,-.043,.078):V(.059,-.047,kind===2?.295:.337));
-    const swingZ=s*move*swing*(.241+.178*run);
-    const hand=V(s*(.473-.03*run)*W,.14*H+move*(.084+.12*run)+Math.abs(swingZ)*.37,.064+swingZ+.17*move*run);
-    hand.lerp(grip,!carry?0:trigger?1:Math.max(armed,aim)*(1-change));
+    const contact=!carry?0:trigger?1:ramp(Math.max(armed,aim),.1,.69)*(1-change)*(pistol?1-run:1);
+    if(contact<1)swingArm(arm,shoulder,armPhase,move,run,low,breath);
+    if(panel==='captured31'){
+     const up=sm(0,.78,low);
+     const hand=arm.paw.position.clone().lerp(V(s*.723,.91,-.045),up);
+     const elbow=arm.elbow.clone().lerp(bend(shoulder,hand,V(s,-1,-.22),.279),up);
+     dressArm(arm,shoulder,elbow,hand);continue
+    }
+    if(!contact)continue;
+    // The support paw stays on the stock when moving. Let its shoulder roll
+    // forward as the gun comes up, then release only for a draw or reload.
+    if(!trigger)shoulder.addScaledVector(V(-.062,-.011,.145),contact);
+    const hand=fwd(trigger?V(-.049,pistol?-.046:-.034,0):pistol?V(.158,-.106,.081):V(.117,-.066,kind===2?.181:.212));
+    if(contact<1)hand.lerp(arm.paw.position,1-contact);
     if(!trigger&&reload>=0){
      const mag=k.mags[kind].mag;
      const gripMag=mag.position.clone().multiply(k.models[kind].scale).add(V(.082,-.055,0));
@@ -1329,13 +1371,13 @@ function pose(dt,state){
      const pull=V(-.203,.091+.1*boltLift,.114-.139*boltPull);
      hand.lerp(fwd(pull),peak(bolt,0,.136,.868,1))
     }
-    if(panel==='captured31')hand.lerp(V(s*.723,.91,-.045),sm(0,.78,low));
-    const elbow=bend(shoulder,hand,V(s*(.59+.43*armed),-.95-.63*armed,-.63+.57*armed),.285*(1-.12*q));
-    if(trigger&&!pistol)elbow.lerp(V(-.48*W,.26*H,.145),ready);
-    const wrist=hand.clone().lerp(elbow,.35);
-    joint(upper,shoulder,elbow,.111);joint(fore,elbow,wrist,.088);
-    cuff.position.copy(wrist);cuff.quaternion.copy(fore.quaternion);
-    paw.position.copy(hand);paw.quaternion.copy(fore.quaternion);
+    const elbow=bend(shoulder,hand,V(s*1.17,-1.18,.32),.295);
+    if(!trigger){
+     // Guide the support sleeve around the bulky jacket instead of through it.
+     elbow.z=Math.max(elbow.z,.36*(1-ramp(elbow.x,.14,.46)));
+     if(contact<1)elbow.lerp(arm.elbow,1-contact)
+    }
+    dressArm(arm,shoulder,elbow,hand);
   }
 }
 
@@ -1456,13 +1498,14 @@ function initArmory(){
  // Another instance of the appropriate long arm shares GPU geometry with the
  // animated version. A holstered sidearm peeks out below the pack.
  const belt=kit.belt=group(torso);
- const caseAt=kit.caseAt=V(-.397,.083,-.111);
+ // Seat the holster behind the hip to leave the sleeve a clear swing path.
+ const caseAt=kit.caseAt=V(-.301,.072,-.263);
  const holster=group(belt,...caseAt.toArray());
- holster.rotation.order='YXZ';holster.rotation.x=1.68;holster.rotation.z=PI*.5;
+ holster.rotation.set(1.68,-.79,PI*.5,'YXZ');
  box(holster,hide,0,.068,.172,.206,.265,.397,.061,.01);
  box(holster,wood,0,.068,.051,.224,.28,.068,.024,.007);
  oval(holster,brass,0,.212,.066,.029,.011,.029,.004);
- const pocket=group(belt,.305,.112,.205);
+ const pocket=group(belt,.273,.092,.224);
  pocket.rotation.y=.81;
  box(pocket,hide,0,0,0,.222,.192,.11,.036,.008);
  box(pocket,wood,0,.038,.04,.238,.101,.062,.021,.006);
@@ -2071,9 +2114,11 @@ function createBuilders(env) {
     place(add(frame,new T.SphereGeometry(.086,7,5),0xffb738,.012),.473,1.22,.325);
     box(frame,0,-.098,.32,2.27,.361,.73,0xdab38c,.027);
     box(frame,0,3.193,.163,.317,.285,.153,0xffdcad,.023);
+    return frame;
   }
   function window(p,x,y,shutter,features=false){
     const panel=group(p,x,y,.015);
+    panel.scale.x=p.userData.paneWidth;
     box(panel,0,0,.069,1.42,1.62,.16,0x785136,.039);
     box(panel,0,0,.16,1.21,1.406,.048,0x493934);
     box(panel,0,.318,.19,1.105,.605,.025,0x616158);
@@ -2107,31 +2152,47 @@ function createBuilders(env) {
       }
     }
   }
-  function house(x,z,yaw=0,scale=1,variant=0){
-    const p=at(x,z,yaw,scale),v=variant%3;
+  function house({x,z,a,s,v:variant,sy,paneScale}){
+    const p=at(x,z,a,s),v=variant%3;
+    p.scale.y=sy;
+    const roofRatio=s/sy;
+    function facade(x,z,yaw){
+      const side=wallSide(p,x,z,yaw);
+      side.userData.paneWidth=paneScale/s;
+      return side
+    }
     const [cream,shutter,...tiles]=palettes[v];
-    walls(p,10,7.4,6.1,9.2,cream);
-    roof(p,10,7.4,6.1,3.1,tiles);
+    walls(p,10,7.4,6.1,6.1+3.1*roofRatio,cream);
+    // Keep the same roof pitch, chimney proportions and tile depth on narrow lots.
+    const top=group(p,0,6.1,0);top.scale.y=roofRatio;
+    roof(top,10,7.4,0,3.1,tiles);
     const flip=v===1?-1:1;
-    const front=wallSide(p,0,3.7,0),back=wallSide(p,0,-3.7,pi);
+    const front=facade(0,3.7,0),back=facade(0,-3.7,pi);
     trim(front,10);trim(back,10);
-    door(front,-2.346*flip,0);
+    const doorX=-2.346*flip,doorWidth=1.32+.2*(s-.84);
+    door(front,doorX,0).scale.x=doorWidth/s;
+    const dx=doorX*s,dz=4.61*s;
+    const rise=env.height(x,z)-env.height(x+dx*Math.cos(a)+dz*Math.sin(a),z+dz*Math.cos(a)-dx*Math.sin(a));
+    if(rise>.23){
+      box(front,doorX,-.27,.61,2.44*doorWidth/s,.29,.83,0xcdab86,.017);
+      if(rise>.49)box(front,doorX,-.47,.84,2.54*doorWidth/s,.27,1.04,0xc49770,.015);
+    }
     window(front,1.92*flip,1.94,shutter,true);
     window(front,1.867*flip,4.676,shutter);
     if(v!==0) window(front,-2.318*flip,4.676,shutter);
     for(const s of sides){
       window(back,2.37*s,4.615,shutter);
       window(back,2.37*s,1.916,s>0?shutter:null);
-      const end=wallSide(p,5*s,0,s*pi/2);
+      const end=facade(5*s,0,s*pi/2);
       trim(end,7.4);
-      window(end,0,6.91,null);
+      window(end,0,6.1+.81*roofRatio,null);
       window(end,s*1.438,2,shutter);
       window(end,-s*1.169,4.19,null);
     }
     const cx=-2.553*flip;
-    box(p,cx,8.924,-.76,1.041,3.447,.95,0xf2cea0,.053);
-    box(p,cx,10.548,-.76,1.272,.356,1.199,0xffdfad,.053);
-    box(p,cx,10.728,-.76,.84,.065,.701,0x6e4935);
+    box(top,cx,2.824,-.76,1.041,3.447,.95,0xf2cea0,.053);
+    box(top,cx,4.448,-.76,1.272,.356,1.199,0xffdfad,.053);
+    box(top,cx,4.628,-.76,.84,.065,.701,0x6e4935);
     return p;
   }
   function chapelWindow(p,x,y,s){
@@ -2238,19 +2299,19 @@ const base=makeStorybookMat(0xffffff,true);base.vertexColors=true;
 
 const contourMat=new T.MeshBasicMaterial({color:0x50341f,side:T.BackSide});
 const plankMat=new T.MeshLambertMaterial({vertexColors:true});
-const cutaway={value:V()};
+const cutaway={value:V()},cutawayEnabled={value:true};
 // In tight spots a roof overhang or a low branch can still eclipse the avatar.
 // Only remove geometry in front of the rabbit, feathering a tunnel in world units.
 for(const material of [landscapeMat,contourMat]){
  material.onBeforeCompile=s=>{
-  s.uniforms.bunnyFocus=cutaway;s.uniforms.viewEye={value:camera.position};
+  s.uniforms.bunnyFocus=cutaway;s.uniforms.cutawayEnabled=cutawayEnabled;
   s.vertexShader='varying vec3 localPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     localPoint=(modelMatrix*vec4(position,1.)).xyz;`);
-  s.fragmentShader='varying vec3 localPoint; uniform vec3 bunnyFocus,viewEye;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-    vec3 dir=bunnyFocus-viewEye;
-    vec3 v=localPoint-viewEye;
+  s.fragmentShader='varying vec3 localPoint; uniform vec3 bunnyFocus; uniform bool cutawayEnabled;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+    vec3 dir=bunnyFocus-cameraPosition;
+    vec3 v=localPoint-cameraPosition;
     float t=dot(v,dir)/dot(dir,dir);
-    if(t<.93&&localPoint.y>bunnyFocus.y-1.36){
+    if(cutawayEnabled&&t<.93&&localPoint.y>bunnyFocus.y-1.36){
      float radius=length(v-t*dir);
      float edge=smoothstep(.65,1.0,t);
      float border=mix(1.64,.82,edge);
@@ -2532,9 +2593,13 @@ function addTree(x,z,s,kind='oak'){
  if(s>.7)flora.flowers(x+.56,z+.25,.84,rand()<.6?0:1)
 }
 function house(x,z,a,s,v){
- farmSites.push({x,z,a,s,v});buildings.house(x,z,a,s,v);
- solid(x,z,10.2*s,7.6*s,a,8.3*s);
- for(const k of [-3,3]){const px=x+k*s*cos(a)+4.13*s*sin(a),pz=z+4.13*s*cos(a)-k*s*sin(a);
+ // Lots vary in width, but a helmet and ears have to fit every doorway.
+ // Keep the street, collision footprint and saved door coordinates unchanged.
+ const sy=1.24+.24*(s-.84),paneScale=Math.min(1.12,1.21*s);
+ const farm={x,z,a,s,v,sy,paneScale};
+ farmSites.push(farm);buildings.house(farm);
+ solid(x,z,10.2*s,7.6*s,a,6.1*sy+2.2*s);
+ for(const k of [-4.38,4.38]){const px=x+k*s*cos(a)+4.13*s*sin(a),pz=z+4.13*s*cos(a)-k*s*sin(a);
   flora.bush(px,pz,.64*s);flora.flowers(px+.4,pz+.61,s,v%3)}
 }
 function construct(){
@@ -2579,7 +2644,7 @@ function construct(){
  fence(-4.03,24,-4.03,-8,3);fence(-4.03,-8,-33,-8);fence(-24,24,-4.03,24);
  fence(-36,-9,-36,8,1);fence(10,11.1,9.9,33.1,3);fence(26.5,-11,26.5,-8);
  fence(-4,-62,-17,-68);fence(-38,-57,-48,-57);
- for(const a of [[-6.6,-18.3,1.05,'poplar'],[-3.6,-20,.86,'poplar'],[10.8,8.5,1.22],[19,-12,1.05],[26,6,.72],[-39,-24,1.08],[0,-37,.81],[17,-37,.84],[-14,-54,1.1],[-6,-55,.87,'poplar'],[35,-69,1.28],[3,-88,1.04,'poplar'],[21,-83.3,.96,'poplar'],[-13,31,1.14],[-7,29,.9,'apple'],[7.7,25.8,1.06],[33,9,1.13],[-46,-42,.89],[36,-39,.86],[-33,-29,.85,'apple']])addTree(...a);
+ for(const a of [[-6.6,-18.3,1.05,'poplar'],[-3.6,-20,.86,'poplar'],[10.8,8.5,1.22],[21.55,-10.1,1.05],[26,6,.72],[-39,-24,1.08],[0,-37,.81],[17,-37,.84],[-14,-54,1.1],[-6,-55,.87,'poplar'],[35,-69,1.28],[3,-88,1.04,'poplar'],[21,-83.3,.96,'poplar'],[-13,31,1.14],[-7,29,.9,'apple'],[7.7,25.8,1.06],[33,9,1.13],[-46,-42,.89],[36,-39,.86],[-33,-29,.85,'apple']])addTree(...a);
  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
   const x=22.5+i*5.35,z=-12.59-j*5.27;
   if(pathDist(x,z)>.86)addTree(x,z,rr(.79,1.07),'apple')
@@ -2646,7 +2711,7 @@ function heavens(){
     gl_FragColor=vec4(air,1.);
   }`
  }));globe.renderOrder=-5;
- scene.add(globe);moving.push(()=>globe.position.copy(camera.position));
+ scene.add(globe);moving.push((t,dt,eye=camera)=>globe.position.copy(eye.position));
  for(let j=0;j<3;j++){
   const pts=[],ids=[],colors=[];
   const top=new T.Color([0x9ad4dd,0x86c8d2,0x70b6ba][j]),bot=new T.Color(0xe1e9ad);
@@ -2716,7 +2781,7 @@ function wheat(){
  const texture=new T.CanvasTexture(sheet);texture.generateMipmaps=true;
  const mat=new T.MeshBasicMaterial({map:texture,alphaTest:.42,vertexColors:true,side:T.DoubleSide});
  const clock={value:0},foot={value:V()};
- moving.push(t=>{clock.value=t;foot.value.copy(hero.position)});
+ moving.push(t=>{clock.value=t;if(indoors())foot.value.set(500,0,500);else foot.value.copy(hero.position)});
  mat.onBeforeCompile=s=>{
   s.uniforms.uT=clock;s.uniforms.uPos=foot;
   s.vertexShader='uniform float uT;uniform vec3 uPos;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=vec3(position);
@@ -2845,6 +2910,7 @@ function wardrobeCamera(on){
  if(dressing===on)return;
  dressing=on;
  if(on){
+  clearSight();
   routePlan=null;
   document.body.classList.remove("clean");
   prior=[rig.targetRot,rig.targetPitch,rig.wanted];
@@ -2902,14 +2968,80 @@ function playerFrame(dt){
  hero.position.set(player.x,player.y,player.z);
 }
 const moves=new Map();let prevDistance=0;
-canvas.oncontextmenu=e=>e.preventDefault();
+// Pointer events only announce the first press and final release of a mouse
+// chord. Keep one owner until its button is released. Touch has its own taps.
+let mouseDrag=null;
+function endMouseDrag(){
+ const drag=mouseDrag;
+ if(!drag)return;
+ mouseDrag=null;
+ document.body.classList.remove('mouseLook');
+ if(drag.right){combat.aim=false;combat.steady=false}
+ if(canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);
+ if(document.pointerLockElement===canvas)document.exitPointerLock()
+}
+function holdMouseAim(){
+ const drag=mouseDrag;
+ drag.right=true;
+ setAim(true);
+ // Keep ordinary capture as the fallback for browsers and embeds that deny lock.
+ // Pointer lock can finish asynchronously, even after a quick right click.
+ if(document.pointerLockElement===canvas)drag.locked=true;
+ else if(canvas.requestPointerLock){
+  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+ }
+}
+document.addEventListener('pointerlockchange',()=>{
+ if(document.pointerLockElement===canvas){
+  if(mouseDrag?.right)mouseDrag.locked=true;
+  else document.exitPointerLock()
+ }else if(mouseDrag?.locked)endMouseDrag()
+});
+window.addEventListener('mousedown',e=>{
+ if(!mouseDrag)return;
+ if(e.button===2&&!mouseDrag.right)holdMouseAim();
+ else if(e.button===0&&mouseDrag.right&&(e.buttons&2))requestShot();
+ e.preventDefault()
+},true);
+window.addEventListener('mouseup',e=>{
+ if(mouseDrag&&e.button===(mouseDrag.right?2:0))endMouseDrag()
+},true);
+// Locked client coordinates are frozen. Ignore the corresponding pointermove
+// so browsers emitting both event streams never apply a displacement twice.
+window.addEventListener('mousemove',e=>{
+ if(mouseDrag?.right&&document.pointerLockElement===canvas){
+  if(!(e.buttons&2)){endMouseDrag();return}
+  panSight(e,e.movementX,e.movementY)
+ }
+},true);
+window.addEventListener('contextmenu',e=>{
+ if(mouseDrag||e.target===canvas||readied&&gunReady())e.preventDefault()
+});
 canvas.onpointerdown=e=>{
  if(guideUp){closeGuide();return}if(task||panel||!readied)return;
- if(gunReady()&&rangePointerStart(e))return;
+ if(gunReady()&&e.pointerType==='mouse'){
+  if(mouseDrag||e.button!==0&&e.button!==2)return;
+  mouseDrag={id:e.pointerId,right:false,x:e.clientX,y:e.clientY,travel:0,locked:false};
+  document.body.classList.add('mouseLook');
+  // A rapid second press may precede completion of exitPointerLock().
+  if(document.pointerLockElement!==canvas)canvas.setPointerCapture(e.pointerId);
+  if(e.button===2)holdMouseAim();
+  awake();return
+ }
+ if(gunReady())rangePointerStart(e);
  canvas.setPointerCapture(e.pointerId);moves.set(e.pointerId,[e.clientX,e.clientY]);prevDistance=0;awake();
 };
 function zoomBy(f){if(indoors()&&!dressing){rig.wanted=clamp(rig.wanted*f,.72,1.4);return}rig.wanted=clamp(rig.wanted*f,dressing?.62:.74,dressing?1.26:1.95)}
 canvas.onpointermove=e=>{
+ const drag=mouseDrag;
+ if(drag&&e.pointerId===drag.id){
+  if(document.pointerLockElement===canvas)return;
+  if(!(e.buttons&(drag.right?2:1))){endMouseDrag();return}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  drag.travel+=Math.hypot(dx,dy);
+  drag.x=e.clientX;drag.y=e.clientY;
+  panSight(e,dx,dy);return
+ }
  const p=moves.get(e.pointerId);if(!p)return;
  const n=[e.clientX,e.clientY];moves.set(e.pointerId,n);
  if(gunReady()&&moves.size===1){panSight(e,n[0]-p[0],n[1]-p[1]);return}
@@ -2920,7 +3052,18 @@ canvas.onpointermove=e=>{
    const [a,b]=moves.values(),d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(prevDistance&&d)zoomBy(prevDistance/d);prevDistance=d;
  }
 };
-canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{endTriggerPointer(e);moves.delete(e.pointerId);prevDistance=0};
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+ const drag=mouseDrag;
+ if(drag&&e.pointerId===drag.id){
+  // Acquiring pointer lock releases ordinary pointer capture.
+  if(e.type==='lostpointercapture'&&document.pointerLockElement===canvas)return;
+  endMouseDrag();
+  if(e.type==='pointerup'&&e.button===0&&!drag.right&&drag.travel<6&&
+     Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)requestShot();
+  return
+ }
+ endTriggerPointer(e);moves.delete(e.pointerId);prevDistance=0
+};
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(gunReady())return;zoomBy(Math.exp(e.deltaY*.00088))},{passive:false});
 const stick=$('#pad');let padID=null;
 function joystick(e){
@@ -2937,6 +3080,7 @@ window.onkeydown=e=>{
  if(!readied||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
  const k=e.code;
  if(task)return;
+ if(k==='Escape'&&mouseDrag){e.preventDefault();clearSight();return}
  if(k==='Tab')e.preventDefault();
  if(!locked()&&playKey(k)){e.preventDefault();return}
  if(panel){
@@ -2964,7 +3108,9 @@ window.onkeydown=e=>{
  down.add(k)
 };
 window.onkeyup=e=>{down.delete(e.code);if(['ShiftLeft','ShiftRight'].includes(e.code))combat.steady=false};
-window.onblur=()=>{clearSight();down.clear();releasePad();moves.clear()};
+function releaseInput(){clearSight();down.clear();releasePad();moves.clear();prevDistance=0}
+window.onblur=releaseInput;
+window.addEventListener('pagehide',releaseInput);
 window.addEventListener('resize',fit);
 
 // One persistent journey. All durations are in game hours throughout.
@@ -3196,6 +3342,7 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
    steelCap.visible=wearing.hat===0;beret.visible=wearing.hat===1;
    h.active=false
  }
+ if(kind!=='bag'&&kind!=='bandage'&&kind!=='eat'&&kind!=='drink')h.bagPose=null;
  if(!kind)return;
  u=clamp(u,0,1);
  const fade=(a,b)=>{const w=clamp((u-a)/(b-a),0,1);return w*w*(3-2*w)};
@@ -3231,7 +3378,7 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
   look=drink?.04:-.099*hold;ear=.103-.211*hold+.065*sin(phase*3);
   blink=hold>.89&&u<.59;
  }else if(wrap){
-  pitch=.29+.022*swirl;lean=.096;twist=.094;look=.13;ear=.156;
+  pitch=.255+.032*put;lean=.071+.039*put;twist=.084;look=.16;ear=.125;
  }else if(bag){
   gear.pack.visible=gear.straps.visible=false;
   pitch=.324+.052*sin(time*4.1);lean=.145;look=.138*sin(time*2.24);ear=.16;twist=.05;
@@ -3279,7 +3426,7 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
   o.visible=size>.004;o.position.copy(point);o.scale.setScalar(Math.max(.001,size));o.rotation.set(ax,ay,az,'YXZ');return o
  };
  const cargo=typeof item==='string'&&h[item]&&h.props.includes(h[item])?h[item]:h.apple;
- let L=world(V(-.355,.29,.38)),R=world(V(.355,.29,.38));
+ let L=world(V(-.355,.29,.38)),R=world(V(.355,.29,.38)),brace;
  if(search||pick){
   const take=fade(pick?.35:.51,pick?.63:.76),grab=fade(pick?.285:.45,pick?.38:.53);
   const home=V(-.329,.996,.504);
@@ -3323,9 +3470,22 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
   const grip=drink&&!mug?-.142*hold:-.043;
   L=mid.clone().add(V(-r,-.05,grip));R=mid.clone().add(V(r,-.05,grip));
  }else if(wrap){
-  R=world(V(.081,.307,.545));
-  L=world(V(.105+.122*swirl,.31+.121*rock,.395-.042*swirl));
-  show(h.bandage,L.clone().add(V(.069,.016,.026)),fade(.079,.238)*(1-fade(.702,.89)),.674,.08,phase*2);
+  // Brace one sleeve and work across the exposed side of the forearm.
+  // Both the roll and the working paw follow the same local contact normal.
+  const stroke=.67-1.22*fade(.22,.42)+1.12*fade(.43,.566)-.96*fade(.576,.73)+.39*fade(.73,.81);
+  const press=fade(.682,.787),rise=.027*put-.014*press;
+  brace=V(.252,.322+rise,.235);
+  const tip=V(.307,.363+rise-.023*stroke,.532);
+  const axis=tip.clone().sub(brace).normalize();
+  const radial=V(-axis.z,0,axis.x).normalize().applyAxisAngle(axis,-stroke);
+  const centre=brace.clone().lerp(tip,.452+.066*fade(.3,.707));
+  const wrapPoint=centre.clone().addScaledVector(radial,.343-.081*press);
+  const size=.726*fade(.096,.206)*(1-press);
+  const roll=show(h.bandage,world(wrapPoint.clone().addScaledVector(radial,-.174*size)),size);
+  roll.quaternion.copy(torso.quaternion).multiply(new T.Quaternion().setFromUnitVectors(Y,axis));
+  roll.rotateY(-stroke*2.4);
+  R=world(tip);
+  L=world(wrapPoint);
  }else if(bag){
   const t=sin(time*3.55);
   show(h.bag,world(V(0,.194,.538)),w,.086,.04*breath);
@@ -3334,17 +3494,33 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
  }else if(sl){
   L=world(V(-.091,.31,.346));R=world(V(.10,.259,.354));
  }
- for(const {side:s,upper,fore,cuff,paw} of arms){
-  const shoulder=V(.336*s,.538,.006);
-  const point=paw.position.clone().lerp(local(s<0?L:R),w);
-  const elbow=bend(shoulder,point,V(s*.89,-.86,-.51),.273);
-  const wrist=point.clone().lerp(elbow,.347);
-  joint(upper,shoulder,elbow,.111);joint(fore,elbow,wrist,.088);
-  cuff.position.copy(wrist);cuff.quaternion.copy(fore.quaternion);
-  paw.position.copy(point);paw.quaternion.copy(fore.quaternion);
-  if(wrap&&s>0){
-    show(h.wrap,world(wrist.clone().lerp(elbow,.48)),fade(.258,.593)*(1-fade(.796,.93)));
-    h.wrap.quaternion.copy(torso.quaternion).multiply(fore.quaternion)
+ // An item selected from the bag starts in the previous two-handed pose.
+ // Blend the elbow itself so the bend never snaps as the action begins.
+ if(bag)h.bagPose??=arms.map(()=>({hand:V(),elbow:V()}));
+ for(const [i,arm] of arms.entries()){
+  const s=arm.side,fromBag=!bag&&u<.198&&h.bagPose?.[i];
+  const shoulder=arm.shoulder.clone(),target=local(s<0?L:R);
+  if(wrap&&s<0)shoulder.addScaledVector(V(.054,-.029,.094),w);
+  const pole=wrap?V(-1,-.36,.53):V(s*.89,-.86,-.51);
+  const elbow=wrap&&s>0?brace:bend(shoulder,target,pole,.273);
+  elbow.lerp(fromBag?fromBag.elbow:arm.elbow,1-w);
+  const point=target.clone().lerp(fromBag?fromBag.hand:arm.paw.position,1-w);
+  if(wrap&&!fromBag){
+   const arc=sin(PI*w);
+   point.x+=s*.118*arc;point.z+=.115*arc;
+   elbow.x+=s*.094*arc;elbow.z+=.044*arc
+  }
+  dressArm(arm,shoulder,elbow,point);
+  if(wrap&&s<0){
+   h.bandage.position.add(point.clone().sub(target).applyQuaternion(torso.quaternion))
+  }else if(wrap){
+   const centre=elbow.clone().lerp(point,.452+.066*fade(.3,.707));
+   const strip=show(h.wrap,world(centre),fade(.235,.319)*(1-fade(.84,.94)));
+   strip.scale.y*=.36+.64*fade(.285,.724);
+   strip.quaternion.copy(torso.quaternion).multiply(arm.fore.quaternion)
+  }
+  if(bag){
+   h.bagPose[i].hand.copy(point);h.bagPose[i].elbow.copy(elbow)
   }
  }
 }
@@ -3553,6 +3729,82 @@ function initDaylight(){
 }
 function daylight(hour,t,inside){updateVillageLight(hour,t,inside)}
 
+// A single off-axis view spans both rear sashes. Their UVs sample two separate
+// openings on the same projection plane, including the gap behind the chimney.
+function makeFarmWindows(parent){
+ const centres=[-5.69,5.22],y=3.67,z=-5.8,w=3.2,h=3.08;
+ const separation=centres[1]-centres[0],span=separation+w,mid=(centres[0]+centres[1])/2;
+ const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false});
+ target.texture.generateMipmaps=false;
+ const material=new T.MeshBasicMaterial({map:target.texture,fog:false});
+ const panes=centres.map(x=>{
+  const g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setX(i,(x-centres[0]+uv.getX(i)*w)/span);
+  const pane=new T.Mesh(g,material);pane.position.set(x,y,z);parent.add(pane);
+  return pane
+ });
+ const eye=new T.PerspectiveCamera(),clip=new T.Frustum(),view=new T.Matrix4();
+ const lastPos=V();
+ let last=-Infinity,lastHour=-1;
+ function invalidate(){last=-Infinity}
+ function project(farm){
+  const {x,a,s,sy}=farm;
+  // The exterior rear windows are 4.74*s apart. Map the indoor camera to
+  // that scale and put the near plane just beyond the outer shutters.
+  const k=4.74*s/separation,cam=camera.position;
+  const dx=(cam.x-mid)*k,near=Math.max(.15,(cam.z-z)*k);
+  const dz=near-4.095*s;
+  // The indoor follow camera floats well above a person's eye level. Dampen
+  // its vertical excursion so the road stays visible as the player approaches.
+  const dy=(cam.y-y)*k*.33;
+  eye.position.set(x+dx*cos(a)+dz*sin(a),land(x,farm.z)+1.916*sy+dy,farm.z+dz*cos(a)-dx*sin(a));
+  eye.rotation.set(0,a,0);
+  eye.near=near;eye.far=360;
+  eye.projectionMatrix.makePerspective(-span*k/2-dx,span*k/2-dx,h*k/2-dy,-h*k/2-dy,near,eye.far);
+  eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+  eye.updateMatrixWorld();
+ }
+ function draw(farm,hour,t,dt){
+  if(!farm||camera.position.z<z+.03)return;
+  const moved=lastPos.distanceToSquared(camera.position)>.00002;
+  if(t-last<(moved?1/40:1/12)&&Math.abs(hour-lastHour)<.025)return;
+  clip.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(const pane of panes)pane.updateWorldMatrix(true,false);
+  if(!panes.some(p=>clip.intersectsObject(p)))return;
+  project(farm);
+  const width=[1280,960,704][quality];
+  target.setSize(width,Math.round(width*h/span));
+  const prev=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled,visible=hero.visible;
+  try{
+   // Reuse the actual landscape, animated objects, fire and guards. This
+   // pass does not advance the simulation or render the interior recursively.
+   hero.visible=houseRoot.visible=false;
+   for(const n of outdoors)n.visible=true;
+   roomLight.intensity=emberLamp.intensity=0;
+   for(const fn of moving)fn(t,dt,eye);
+   daylight(hour,t,false);villageFrame(hour,farm);
+   for(const f of activeFires)if(!f.indoor)f.advance(t,burnLeft(f.pos)>0?1:0,false);
+   for(const e of front31.ai.units){
+    const actor=front31.actors[e.id].actor,root=actor.root;
+    root.visible=e.hp>0&&sq(e.x-farm.x)+sq(e.z-farm.z)<6400;
+    if(!root.visible)continue;
+    root.position.set(e.x,e.y,e.z);root.rotation.y=e.yaw;
+    actor.step(locked()?0:Math.min(t-last,.13),{mode:e.mode,speed:e.speed,pitch:0,fire:0,hurt:0,down:0})
+   }
+   renderer.shadowMap.enabled=false;
+   renderer.setRenderTarget(target);
+   renderer.render(scene,eye);
+   last=t;lastHour=hour;lastPos.copy(camera.position);
+  }finally{
+   renderer.setRenderTarget(prev);renderer.shadowMap.enabled=shadows;
+   for(const n of outdoors)n.visible=false;
+   for(const a of front31.actors)a.actor.root.visible=false;
+   scene.fog=null;hero.visible=visible;houseRoot.visible=true
+  }
+ }
+ return {centres,panes,draw,invalidate,eye}
+}
+
 // An open-front cottage, assembled in local coordinates and batched by finish.
 // North (-Z) is the rear wall. All clearances are expressed at rabbit scale.
 function makeFarmRoom(interior){
@@ -3569,7 +3821,7 @@ function makeFarmRoom(interior){
  const board=new T.MeshLambertMaterial({vertexColors:true,emissive:0x090503});
  const fabric=makeStorybookMat(0xffffff,true);fabric.vertexColors=true;
  const ink=new T.MeshBasicMaterial({color:0x4d2818,side:T.BackSide});
- const outside=new T.MeshBasicMaterial({vertexColors:true});
+ const windows=makeFarmWindows(interior);
  const reflection=new T.MeshBasicMaterial({color:0xffdf86,transparent:true,opacity:.15,depthWrite:false,blending:T.AdditiveBlending});
  const wick=new T.MeshBasicMaterial({color:0xffb735});
  let batches=new Map(),owner=interior;
@@ -3669,12 +3921,8 @@ function makeFarmRoom(interior){
  flat(0,5.22,2.6,1.27,0x77462c,.011);
  flat(0,5.22,2.45,1.12,0xba8250,.019);
  for(const x of [-1,-.88,.88,1]) flat(x,5.22,.04,1.06,0xfbd59e,.027);
- // Each pane contains layered hills and trees behind gingham curtains.
+ // Sashes and curtains stand in front of the shared view into the village.
  function windowAt(cx){
-  B(cx,3.67,-5.88,3.3,3.07,.12,0x85d3f6,0,null,outside);
-  O(cx-.45,2.11,-5.775,1.1,.87,.034,0x94b583,0,null,outside);
-  O(cx+.63,2.13,-5.74,.98,.71,.028,0xb2ca60,0,null,outside);
-  for(const x of [-.95,.8,1.07])O(cx+x,2.92,-5.71,.23,x>.9?.64:.83,.032,0x7fab56,0,null,outside);
   for(const y of [2.13,3.52,5.21])B(cx,y,-5.65,3.43,y===3.52?.091:.184,.154,wood,.01);
   for(const x of [-1.6,0,1.6])B(cx+x,3.68,-5.65,.132,3.07,.164,oak,.01);
   B(cx,2.05,-5.55,3.67,.17,.622,rim);
@@ -3688,7 +3936,7 @@ function makeFarmRoom(interior){
   }
   for(let j=-2;j<=2;j++)O(cx+.44*j,5.225,-5.476,.36,.265,.2,0xffffff,.008,null,fabric);
  }
- windowAt(-5.69);windowAt(5.22);
+ for(const cx of windows.centres)windowAt(cx);
  // Sunlit rectangles on the floor. Animated with daylight intensity.
  for(let i=0;i<2;i++)for(let k=0;k<2;k++)flat(-3.15+i*1.23-.26*k,-1.73+1.66*k,1.10,1.56,0xffffff,.071,reflection,.169);
  function jug(x,y,z,c,s=1){
@@ -3916,13 +4164,11 @@ function makeFarmRoom(interior){
   else{o.visible=q<.999;o.scale.setScalar(Math.max(.001,1-q))}
  }
  const tints=[0xbf4931,0x3c8191,0x799044,0xb35d3e,0x547399,0x9d4752];
- const night=new T.Color(0x506cba),day=new T.Color(0xffffff),dusk=new T.Color(0xff9760);
  let previous=-1;
  function update(hour,fire,variant,t,status){
   const daylit=Math.sin((hour-6)*PI/12);
   const daylight=Math.max(0,Math.min(1,(daylit+.155)*2.22));
   const sunset=Math.max(0,1-Math.abs(daylit)*3.2);
-  outside.color.copy(night).lerp(day,daylight).lerp(dusk,sunset*.8);
   reflection.opacity=.225*daylight*(.54+.46*Math.sin(hour*.41-1.535));
   halos.opacity=(.21+.035*Math.sin(t*4.906))*(1-daylight*.81);
   shafts.opacity=.076*daylight+.011*sunset;
@@ -3939,7 +4185,7 @@ function makeFarmRoom(interior){
   if(status)for(const key of ['pantry','rack','chest'])if(status[key]!==undefined)searched(key,status[key])
  }
  update(8,false,0,0);
- return {sites,collide,update,searched}
+ return {sites,collide,update,searched,windows}
 }
 
 const farmSites=[],orchardSites=[],outsideStops=[],insideStops=[],windowglows=[],props2=[];
@@ -3995,14 +4241,14 @@ function makeCookfire(parent,pos,indoor=false){
 }
 function prepareCountry(){
  const add=(o)=>{o.id=o.id||'field'+outsideStops.length;o.y??=land(o.fx,o.fz);outsideStops.push(o);return o};
- for(const [index,{x,z,a,s,v}] of farmSites.entries()){
+ for(const [index,{x,z,a,s,v,sy,paneScale}] of farmSites.entries()){
   const point=(dx,dz)=>({x:x+s*(dx*cos(a)+dz*sin(a)),z:z+s*(dz*cos(a)-dx*sin(a))});
   const flip=v%3===1?-1:1,p=point(-2.346*flip,4.18),q=point(-2.346*flip,5.68);
   const [xx,zz]=displace(q.x,q.z);
-  add({id:'home'+index,kind:'door',index,x:xx,z:zz,fx:p.x,fz:p.z,y:land(x,z)+2.95*s,label:houseNames[index],verb:'进入',reach:2.45});
+  add({id:'home'+index,kind:'door',index,x:xx,z:zz,fx:p.x,fz:p.z,y:land(x,z)+3.12*sy,label:houseNames[index],verb:'进入',reach:2.45});
   for(const [dx,dy,dz,angle] of [[1.92*flip,1.94,3.927,0],[1.867*flip,4.676,3.927,0],[2.37,1.916,-3.927,PI],[-5.227,2,-1.438,-PI/2],[5.227,2,-1.438,PI/2]]){
    const pos=point(dx,dz),mat=new T.MeshBasicMaterial({color:0xffcd76,transparent:true,opacity:0,depthWrite:false,fog:true});
-   const w=new T.Mesh(new T.PlaneGeometry(1.18*s,1.35*s),mat);w.position.set(pos.x,land(x,z)+dy*s,pos.z);
+   const w=new T.Mesh(new T.PlaneGeometry(1.18*paneScale,1.35*sy),mat);w.position.set(pos.x,land(x,z)+dy*sy,pos.z);
    w.rotation.y=a+angle;scene.add(w);windowglows.push(w)
   }
  }
@@ -4063,7 +4309,8 @@ function setupRooms(){
 function refreshScene(){
  const inside=indoors();
  for(const n of outdoors)n.visible=!inside;
- houseRoot.visible=inside;
+ houseRoot.visible=inside;cutawayEnabled.value=!inside;
+ room.windows.invalidate();
  scene.fog=inside?null:savedFog;
  document.body.classList.toggle('inside',inside);
  if(!inside){roomLight.intensity=0;return}
@@ -4077,6 +4324,11 @@ function refreshScene(){
   }
  }
 }
+function villageFrame(hour,observer){
+ const day=sm(5,8,hour)*(1-sm(17,20,hour));
+ for(const w of windowglows){w.visible=day<.98;w.material.opacity=(1-day)*.87}
+ for(const o of props2)o.g.visible=!combat.range&&sq(o.s.fx-observer.x)+sq(o.s.fz-observer.z)<920&&!!loadOf(contents(o.s));
+}
 function cottageFrame(hour,t){
  const inside=indoors(),day=sm(5,8,hour)*(1-sm(17,20,hour));
  if(inside){
@@ -4086,10 +4338,7 @@ function cottageFrame(hour,t){
   roomLight.intensity=.52-.25*day;
   let empty={};for(const s of insideStops)if(s.loot)empty[s.kind]=+!loadOf(contents(s));
   room.update(hour,burnLeft(roomFire)>0,life.room,t,empty);
- }else{
-  for(const w of windowglows){w.visible=day<.98;w.material.opacity=(1-day)*.87}
-  for(const o of props2){o.g.visible=!combat.range&&sq(o.s.fx-player.x)+sq(o.s.fz-player.z)<920&&!!loadOf(contents(o.s))}
- }
+ }else villageFrame(hour,player);
  let nearest=24;emberLamp.intensity=0;
  for(const f of activeFires){
   if(f.indoor!==inside)continue;
@@ -4109,8 +4358,7 @@ const locked=()=>!!(task||panel||guideUp||dressing);
 const gapTo=s=>Math.hypot(s.x-player.x,s.z-player.z);
 const walkable=(x,z)=>indoors()?room.collide(x,z):displace(x,z);
 function still(){
- if(!combat.range&&locked())clearSight();
- down.clear();releasePad();moves.clear();motion.move=motion.run=0;
+ releaseInput();motion.move=motion.run=0;
 }
 function toSite(s){
  if(combat.range)return;
@@ -4169,8 +4417,9 @@ function taskStart(kind,seconds,text,stop,item,done,more={}){
  if((kind==='wait'||kind==='sleep')&&fieldDanger31()){
   panelClose();say('附近有追兵，脱离搜索后才能休息或等待。');return
  }
+ const fromBag=panel==='bag';
  panelClose();routePlan=null;still();awake();params.crouch=false;updateToggles();
- task={kind,seconds,text,stop,item,done,t:0,u:0,...more};
+ task={kind,seconds,text,stop,item,done,t:0,u:0,fromBag,...more};
  if(stop)task.bearing=Math.atan2(stop.fx-player.x,stop.fz-player.z);
  document.body.classList.add('busy');
  $('#doing').textContent=text;$('#progress').style.width='0%';
@@ -4253,7 +4502,7 @@ function animateCharacter(){
  if(indoors()){
   if(dressing)hero.rotation.y=player.heading+roomLook()-rig.rot;
   else if(isBag||['eat','drink','bandage'].includes(k)){
-   const turn=isBag?1:sm(0,.19,a.u)*(1-sm(.81,1,a.u));
+   const turn=isBag?1:(a.fromBag?1:sm(0,.19,a.u))*(1-sm(.81,1,a.u));
    hero.rotation.y=player.heading+vAngle(roomLook()+.47-player.heading)*turn
   }
  }
@@ -5275,21 +5524,24 @@ function loadGun(){
  if(mag>=gunData().cap){note3('弹匣已满');return}
  if(n<1){note3(c.range?'点补给领取练习弹':'备弹不足，去背包拆开弹盒');return}
  if(c.boltU>=0||c.boltDelay>0){c.reloadNext=true;return}
- c.queued=null;c.reloadNext=false;c.aim=false;c.steady=false;c.reloadU=0;c.raisePose=0;
+ c.queued=null;c.reloadNext=false;c.aim=!!mouseDrag?.right;c.steady=false;c.reloadU=0;c.raisePose=0;
 }
 function clearSight(){
+ endMouseDrag();
  const c=combat;c.aim=false;c.steady=false;c.queued=null;c.pendingAim=false;c.taps?.clear();
- c.heldRight=false;c.mouseHold=false;c.reloadNext=false;
+ c.reloadNext=false;
 }
 function setAim(on){
  const c=combat;
- if(!gunReady()||c.drawU>=0||c.reloadU>=0)return;
+ if(!on){endMouseDrag();c.aim=c.steady=false;return}
+ // Zoom is independently suppressed by draw, reload and bolt animations.
+ if(!gunReady()||!mouseDrag?.right&&(c.drawU>=0||c.reloadU>=0))return;
  awake();routePlan=null;
- if(on&&!c.aim){
+ if(!c.aim){
   const hit=trace3(camera.position,camera.getWorldDirection(V()),88);
   c.focusDepth=clamp(hit.d-c.eyeDistance,3,70)
  }
- c.aim=on;if(!on)c.steady=false;
+ c.aim=true;
 }
 function requestShot(){
  const c=combat;
@@ -5312,7 +5564,7 @@ function requestShot(){
 function updateGuns(dt){
  const c=combat,w=gunData();
  if(!gunReady()||routePlan){
-  if(c.aim||c.steady||c.queued)clearSight();
+  if(c.aim||c.steady||c.queued||mouseDrag)clearSight();
   c.drawU=c.reloadU=c.boltU=-1;c.reloadNext=false;c.boltDelay=0;
   c.zoom=c.kick=c.raisePose=c.recoil=c.offset=c.calm=0;c.wait=Math.max(0,c.wait-dt);return
  }
@@ -5340,12 +5592,12 @@ function updateGuns(dt){
  }
  if(c.boltDelay>0&&(c.boltDelay-=dt)<=0){c.boltU=0;gunSfx('bolt',c.weapon)}
  if(c.boltU>=0&&(c.boltU+=dt/.76)>=1){c.boltU=-1;if(c.reloadNext)loadGun()}
- const steady=c.aim&&!c.winded&&(c.steady||down.has('ShiftLeft')||down.has('ShiftRight'))&&motion.move<.24;
+ const show=c.aim&&c.boltU<0&&c.reloadU<0&&c.drawU<0;
+ const steady=show&&!c.winded&&(c.steady||down.has('ShiftLeft')||down.has('ShiftRight'))&&motion.move<.24;
  c.breath=clamp(c.breath+dt*(steady?-1/(2.25+life.energy*.027):.28),0,1);
  if(!c.breath)c.winded=true;else if(c.breath>.53)c.winded=false;
  c.hold=!!steady;
  c.fatigue=mix(c.fatigue,motion.run*motion.move,1-Math.exp(-dt*(motion.run>.35?3:1.26)));
- const show=c.aim&&c.boltU<0&&c.reloadU<0&&c.drawU<0;
  c.zoom=clamp(c.zoom+(show?1:-1)*dt/(show?w.raise:.16),0,1);
  c.raisePose= Math.max(0,Math.min(1,c.raisePose+(c.calm>0?dt*16:-dt*5)));
  // Raise the muzzle toward the sight line from the rabbit's hand height.
@@ -5473,21 +5725,15 @@ function note3(text,duration=1.85){
 }
 function rangePointerStart(e){
  const c=combat;
- if(e.button===2){
-  c.heldRight=true;setAim(true);
- }else if(e.button===0&&e.pointerType==='mouse'&&(e.buttons&2)){requestShot();return true}
- c.taps.set(e.pointerId,{x:e.clientX,y:e.clientY,button:e.button,type:e.pointerType,distance:0});
+ c.taps.set(e.pointerId,{button:e.button,distance:0});
  if(c.taps.size>1)for(const info of c.taps.values())info.distance=100;
- return false
 }
 function endTriggerPointer(e){
  const c=combat,t=c.taps?.get(e.pointerId);
  if(!t)return;
  c.taps.delete(e.pointerId);
- if(t.button===2){c.heldRight=false;setAim(false)}
  if(e.type==='pointerup'&&t.button===0&&t.distance<6&&gunReady()){
-  if(t.type==='mouse')requestShot();
-  else if(Math.hypot(e.clientX-innerWidth/2,e.clientY-innerHeight/2)<26)requestShot();
+  if(Math.hypot(e.clientX-innerWidth/2,e.clientY-innerHeight/2)<26)requestShot();
   else{
    // A tap re-centres the view on the world point, never scores a hit by itself.
    const p=V(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,.5).unproject(camera).sub(camera.position).normalize();
@@ -5509,7 +5755,7 @@ function panSight(e,dx,dy){
  const c=combat;
  const tap=c.taps.get(e.pointerId);
  if(tap)tap.distance+=Math.hypot(dx,dy);
- const sens=(e.pointerType==='mouse'?1.47:1.82)/Math.max(400,Math.min(920,innerHeight))/opticPower()*(c.aim?.72:1);
+ const sens=(mouseDrag||e.pointerType==='mouse'?1.47:1.82)/Math.max(400,Math.min(920,innerHeight))/opticPower()*(c.aim?.72:1);
  rig.targetRot-=dx*sens;rig.targetPitch=sightPitch(rig.targetPitch+dy*sens)
 }
 function equipOrPack(){
@@ -5643,8 +5889,6 @@ function initCombat(){
  $('#reload3').onclick=loadGun;
  const steady=$('#breath3');steady.onpointerdown=e=>{e.preventDefault();steady.setPointerCapture(e.pointerId);c.steady=true};
  steady.onpointerup=steady.onpointercancel=steady.onlostpointercapture=()=>c.steady=false;
- canvas.addEventListener('mousedown',e=>{if(e.button===0&&c.heldRight){e.preventDefault();requestShot()}});
- window.addEventListener('mouseup',e=>{if(e.button===2&&c.heldRight){c.heldRight=false;setAim(false)}});
  // Per-save migration. A previously emptied container stays empty.
  if(!life.loadout){
   const places=Object.entries(life.stores);
@@ -6076,6 +6320,14 @@ function makePatrol31(){
  function advance(e,dt,day,light){
   if(!e.hp||e.mode==='down'){e.mode='down';e.sees=false;e.speed=e.windup=e.alert=0;return}
   e.cooldown=Math.max(0,e.cooldown-dt);e.heard=Math.max(0,e.heard-dt);
+  // Indoor coordinates are local to the room. Guards can still be seen
+  // from the windows but have no line of sight to the rabbit inside.
+  if(indoors()){
+   e.sees=false;e.windup=0;
+   if(e.mode!=='patrol'&&e.mode!=='search')investigate(e,e.lastX,e.lastZ,.65);
+   if(e.mode==='search')search(e,dt);else patrol(e,dt);
+   return
+  }
   const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz);
   const yaw=Math.atan2(dx,dz),angle=Math.abs(vAngle(yaw-e.yaw));
   const low=motion.low>.55,run=motion.run>.5&&motion.move>.32;
@@ -6148,7 +6400,7 @@ function makePatrol31(){
   for(const e of units){
    advance(e,dt,day,light);
    if(!e.hp)continue;
-   separate(e,player,1.12);
+   if(!indoors())separate(e,player,1.12);
    for(const peer of units)if(peer!==e&&peer.hp)separate(e,peer,1.02);
    e.y=floorAt(e.x,e.z)
   }
@@ -6368,12 +6620,17 @@ function recover31(){
 }
 function tickField31(dt){
  const f=front31;
- if(!f.ai||combat.range||indoors()||panel||guideUp||dressing||task?.kind==='door'||dt<=0)return;
+ if(!f.ai||combat.range||panel||guideUp||dressing||task?.kind==='door'||dt<=0)return;
  if(life.time-f.outsideTime>1)f.ai.reset();
  f.outsideTime=life.time;
  f.grace=Math.max(0,f.grace-dt);
  f.hit=Math.max(0,f.hit-dt);f.flash=Math.max(0,f.flash-dt*1.75);f.banner=Math.max(0,f.banner-dt);
  f.ai.tick(dt);
+ if(indoors()){
+  f.close=0;
+  for(const a of f.actors){a.lock=null;a.hurt=a.fire=0}
+  return
+ }
  if(life.field31.captive)return;
  const danger=fieldDanger31();
  if(danger&&routePlan&&gapTo(routePlan.stop)>2.5){routePlan=null;still();say('发现敌情，已停下。可以蹲伏绕行或拔枪。',2)}
@@ -6532,7 +6789,7 @@ function drawMap(){
 $('#shut').onclick=$('#veil').onclick=closeGuide;
 $('#guide').onclick=()=>{
  if(guideUp){closeGuide();return}
- routePlan=null;still();document.body.classList.add('reading');guideUp=true;down.clear();releasePad();drawMap();$('#guidebook').hidden=$('#veil').hidden=false;
+ routePlan=null;still();document.body.classList.add('reading');guideUp=true;drawMap();$('#guidebook').hidden=$('#veil').hidden=false;
 };
 $('#restart').onclick=()=>{if(fieldDanger31()){closeGuide();say('先甩开追兵才能返回营地');return}life.room=-1;refreshScene();reset();closeGuide();remember()};
 $('#hide').onclick=()=>document.body.classList.add('clean');
@@ -6616,7 +6873,8 @@ function game(t){
  animateCharacter();followView(dt,t===0);
  cutaway.value.copy(hero.position);cutaway.value.y+=1.6-.21*motion.low;
  const area=region();if(loc!==area){$('#area').textContent=loc=area}
- if(!indoors())for(let fn of moving)fn(clock,dt);
+ if(indoors())room.windows.draw(farmSites[life.room],hourOfDay(),clock,dt);
+ else for(let fn of moving)fn(clock,dt);
  if(++counter%6===0)ambience();
  daylight(hourOfDay(),clock,indoors());cottageFrame(hourOfDay(),clock);
  survivalFrame(dt);
@@ -6624,9 +6882,10 @@ function game(t){
  if((saveTicker+=dt)>4&&!task){saveTicker=0;remember()}
  renderer.shadowMap.autoUpdate=quality<2||indoors();
  if(quality===2)renderer.shadowMap.needsUpdate=counter%2===0;
+ const focus=indoors()?farmSites[life.room]:player;
  for(const o of world.children)if(o.userData.ink){
   const center=o.geometry.boundingSphere.center;
-  o.visible=sq(center.x-player.x)+sq(center.z-player.z)<sq(quality===2?39:68);
+  o.visible=sq(center.x-focus.x)+sq(center.z-focus.z)<sq(quality===2?39:68);
  }
  renderer.render(scene,camera);requestAnimationFrame(game)
 }
@@ -6655,7 +6914,7 @@ async function runP1(){
  $('#loading').hidden=true
 }
 window.addEventListener('pagehide',()=>{if(readied)remember()});
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&readied){clearSight();remember();}last=0});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&readied){releaseInput();remember();}last=0});
  function fireCrackle(){
   if(!noise)return;const a=audioCtx,n=a.createBufferSource(),v=a.createGain(),f=a.createBiquadFilter(),now=a.currentTime;
   n.buffer=noise;f.type='bandpass';f.frequency.value=1400+Math.random()*2100;
