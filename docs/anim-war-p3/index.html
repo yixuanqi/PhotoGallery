@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 囚徒与生死 P3.2.1</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 老兵的诞生 P3.3</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -715,11 +715,250 @@ body.ended32>:not(#ending32):not(#loading){display:none!important}
  #endNote32{margin-bottom:10px}
  #newRun32{padding:8px 18px}
 }
+/* A small illuminated sight strip keeps the centre clear for the target. */
+#scopeData33{position:absolute;inset:0;z-index:1;pointer-events:none;--dial33:#f8d685;color:#fff4d5}
+#scopeData33[hidden],#scopeEstimate33[hidden]{display:none}
+#scopeData33 svg{position:absolute;inset:0;width:100%;height:100%;stroke:#272418db;stroke-width:1.5;fill:none}
+#scopeData33:not([data-rank="3"]) #scopeRuler33{display:none}
+#combatHUD.sight33 #lens :is(i,b),
+#combatHUD.sight33 #windBar{display:none}
+#combatHUD.sight33 #lens em{top:7%;z-index:1;bottom:auto;left:50%;transform:translateX(-50%);background:#2d291bdd;color:#fff2ce;border-radius:9px;padding:1px 7px 2px;font:700 clamp(11px,1.7vmin,15px) Georgia,serif;letter-spacing:.05em}
+#scopeData33[data-tone=low]{--dial33:#ff9f76}
+#scopeData33[data-tone=track],#scopeData33[data-tone=calm]{--dial33:#bddc95}
+#scopeState33,#scopeEstimate33{position:absolute;display:block;background:#282719df;left:50%;transform:translateX(-50%);font-weight:650;font-size:clamp(11px,1.65vmin,14px);line-height:1.4;text-align:center;white-space:nowrap;border-radius:13px;text-shadow:0 1px 1px #2d291b;box-shadow:0 0 0 1px #ffe6ae70}
+#scopeEstimate33{top:53%;left:69%;color:#ffecb7;letter-spacing:.05em;padding:2px 8px}
+#scopeState33{bottom:10%;padding:4px 15px 7px;min-width:clamp(113px,18vmin,164px)}
+#scopeState33>div{position:relative;height:4px;margin:4px 4px 0;border-radius:2px;background:#17170eaa;box-shadow:0 0 0 1px #ffdca942}
+#scopeState33>div>span{display:block;width:var(--full33);height:100%;background:var(--dial33);border-radius:inherit}
+#scopeState33>div:before,#scopeState33>div:after{content:'';position:absolute;top:-2px;border:solid transparent;border-width:4px 3px}
+#scopeState33>div:before{right:calc(99% + var(--open33));border-left-color:var(--dial33)}
+#scopeState33>div:after{left:calc(99% + var(--open33));border-right-color:var(--dial33)}
+#scopeData33[data-rank="0"] #scopeState33>div:before,#scopeData33[data-rank="0"] #scopeState33>div:after{display:none}
+@media(max-height:505px),(orientation:portrait) and (max-width:520px){
+ #scopeState33{bottom:13%;padding:3px 13px 6px}
+ #scopeState33>div{height:3px;margin-top:3px}
+}
+@media(orientation:landscape) and (max-height:430px){
+ #scopeState33{bottom:15%;padding:1px 8px 4px;min-width:95px}
+ #scopeState33>div{margin:2px 8px 0}
+}
+body.reading #veil{z-index:10;background:#2a1c14a3;backdrop-filter:blur(3px)}
+#guidebook{
+ --leaf:min(88vh,calc(96vw - 332px),800px);--pad:clamp(12px,1.5vw,22px);
+ z-index:11;display:grid;width:auto;height:auto;padding:9px;overflow:hidden;
+ grid-template-columns:var(--leaf) 294px;grid-template-rows:auto minmax(0,1fr);
+ grid-template-areas:"map title" "map notes";max-height:98vh;
+ background:#734b30;border:2px solid #422614;border-radius:12px 19px 19px 12px;
+ box-shadow:inset 0 0 0 2px #ad8153,inset 0 0 0 5px #835539,0 5px #462a1b,0 12px 48px #20150780;
+ color:#553623;font-size:14px;font-weight:600;line-height:1.45;isolation:isolate
+}
+#guidebook .leaf33{grid-area:map;align-self:center;position:relative;width:100%;height:var(--leaf);background:#f4dda6}
+#guidebook #map{display:block;width:100%;height:100%;max-width:none;border-radius:0;outline:none;cursor:pointer;touch-action:manipulation}
+#guidebook #map.stamp33{cursor:crosshair}
+#guidebook header,#guidebook .margin33{
+ background:linear-gradient(90deg,#65411e59,#a2743830 3%,transparent 8%,transparent 96%,#a87d3233 99%,#905e3294),
+ linear-gradient(180deg,#fff4cf,#f9e6b8)
+}
+#guidebook header{grid-area:title;display:flex;align-items:center;justify-content:space-between;padding:15px var(--pad) 12px;border-radius:0 11px 0 0;border-bottom:1px dashed #b59055}
+#guidebook header strong{font:900 24px/1.2 STKaiti,KaiTi,"Noto Serif CJK SC",serif;letter-spacing:.08em}
+#guidebook small{font-size:12px;line-height:1.5;color:#815e36}
+#surveyCount33{display:block;margin-top:3px}
+#guidebook #shut{border:1.5px solid #8c653e;background:#ffedbd;box-shadow:0 2px #93684240;border-radius:50%;width:34px;height:34px}
+#guidebook #shut svg{stroke-width:2.4}
+#guidebook .margin33{
+ grid-area:notes;min-height:0;max-height:calc(var(--leaf) - 80px);overflow-y:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#ad855c transparent;
+ border-radius:0 0 11px 0;display:flex;flex-direction:column;gap:clamp(10px,1.8vh,22px);padding:14px var(--pad) 10px
+}
+#guidebook .margin33>*{flex-shrink:0}
+.legend33{display:flex;gap:4px;justify-content:space-between;align-items:center;font-size:12px;color:#6a482a}
+.legend33 span{display:flex;align-items:center;gap:5px}
+.legend33 span:before{content:"";display:block}
+#here33:before{width:11px;height:11px;border-radius:50%;background:#e5603930;border:1.6px dashed #bd4328}
+#here33.exact33:before{width:12px;height:14px;background:#d8432a;border:0;border-radius:0;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%)}
+.legend33 span:nth-child(2):before{width:17px;border-top:3px dotted #28656b}
+.legend33 span:nth-child(3):before{width:13px;height:16px;background:#a71e23;clip-path:polygon(0 0,100% 25%,16% 54%,16% 100%,0 100%)}
+#mapKey33{border-top:1px dashed #b59055;padding-top:13px}
+#pinCount33{float:right}
+#stamps33{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}
+#stamps33 button{display:flex;flex-direction:column;gap:3px;border-radius:9px;border:1px solid #b68f54;background:#fff7dece;box-shadow:0 2px #b899625c;padding:6px 1px;font-size:12px;white-space:nowrap}
+#stamps33 button svg{width:23px;height:23px;stroke:var(--ink);stroke-width:2.1}
+#guidebook #stamps33 button[aria-pressed=true]{background:#ffd88b;border-color:#8a5323;box-shadow:inset 0 0 0 1px #8a5323}
+#guidebook #detail33{background:#f2d89e88;border-left:3px solid #a87939;border-radius:2px 7px 7px 2px;padding:10px 12px}
+#place33{display:block;font-size:15px;overflow-wrap:anywhere}
+#note33{display:block;font-weight:500;font-size:13px;color:#6b4b2d;margin-top:3px;line-height:1.56}
+#detail33 div,#guidebook footer{display:flex;gap:8px}
+#detail33 button{font-size:13px;flex:1;padding:7px 1px;margin-top:8px;background:#fff6d9;border-radius:8px;border:1px solid #b38751}
+#removePin33{color:#ac4322}
+#guidebook :is(#recordRoute33,#pickPaper33){background:#638047;color:#fffdee;border-radius:11px;border:1.5px solid #503922;min-height:39px;box-shadow:0 2px #533a205e,inset 0 -3px #2b321628;font-size:15px}
+#guidebook #recordRoute33[aria-pressed=true]{background:#b35732}
+#guidebook button:disabled{cursor:default;color:#886b44;background-color:#e6d6b2;border-color:#ad9266;box-shadow:none;transform:none}
+#guidebook #routeTip33{margin-top:-.58em}
+#guidebook footer{margin-top:auto;justify-content:space-between;border-top:1px dashed #b59055;padding-top:7px}
+#guidebook footer button{padding:5px 0;gap:5px;font-size:13px;color:#77502c;min-height:33px}
+#guidebook footer svg{width:18px;height:18px}
+@media(hover:hover){#guidebook button:hover:not(:disabled){filter:brightness(1.055);text-decoration:underline;text-underline-offset:3px}}
+@media(max-width:865px),(max-height:632px){
+ #guidebook{--leaf:min(92vh,calc(96vw - 285px));--pad:13px;grid-template-columns:var(--leaf) 257px;padding:6px}
+ #guidebook header{padding-block:8px}#guidebook header strong{font-size:20px}
+ #guidebook .margin33{max-height:calc(var(--leaf) - 62px);gap:9px;padding-block:8px}
+ #mapKey33{padding-top:7px}#stamps33{margin-top:5px;gap:4px}
+ #stamps33 button{padding:4px 0;gap:1px}#stamps33 button svg{width:19px;height:19px}
+ #guidebook #detail33{padding:6px 8px}
+ #guidebook #routeTip33{margin-top:-3px}
+ #guidebook footer{padding-top:2px}
+}
+@media(orientation:landscape) and (max-height:485px){
+ #guidebook #surveyCount33,.legend33,#mapKey33>strong,#pinCount33{display:none}
+ #guidebook header{padding-block:4px}
+ #guidebook .margin33{max-height:calc(var(--leaf) - 43px);padding-block:4px;gap:6px}
+ #mapKey33{padding:0;border:0}#stamps33{margin:0}
+ #stamps33 button{flex-direction:row;font-size:11px;min-height:32px;border-radius:7px}
+ #stamps33 button svg{width:16px;height:16px}
+ #guidebook #recordRoute33{min-height:33px;font-size:13px}
+ #note33{line-height:1.3}
+}
+@media(max-width:690px) and (orientation:portrait),(max-width:550px){
+ #guidebook{--leaf:min(90vw,54vh);width:calc(var(--leaf) + 16px);grid-template-areas:"title" "map" "notes";grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);max-height:96vh;border-radius:14px}
+ #guidebook header{border-radius:8px 8px 0 0;padding-block:5px}
+ #guidebook header strong{font-size:18px}
+ #surveyCount33{display:inline-block;margin:0 0 0 10px}
+ #guidebook .margin33{max-height:calc(96vh - var(--leaf) - 64px);border-radius:0 0 8px 8px;display:grid;grid-template-columns:1fr auto;gap:8px;grid-auto-rows:max-content;padding:8px 11px}
+ #guidebook .margin33>*{grid-column:1/-1}
+ #guidebook .legend33,#mapKey33>strong,#pinCount33{display:none}
+ #mapKey33{padding:0;border:none}
+ #stamps33{grid-template-columns:repeat(4,1fr);gap:5px;margin-top:0}
+ #stamps33 button{flex-direction:row;min-height:33px;gap:2px}
+ #stamps33 button svg{width:17px;height:17px}
+ #guidebook #detail33 button{min-height:32px;margin-top:5px}
+ #guidebook #recordRoute33{min-height:34px;font-size:14px}
+ #guidebook footer{padding-top:0}
+}
+
+#guidebook #magnify33{position:absolute;right:3.8%;top:3.8%;width:36px;height:36px;background:#fff6dcca;border:1px solid #8c623c;border-radius:50%;box-shadow:0 2px 2px #53301a26}
+#guidebook #magnify33 svg{width:21px;height:21px}
+#guidebook #map.zoom33{cursor:grab;touch-action:none}
+#guidebook #map.zoom33:active{cursor:grabbing}
+#guidebook #map.zoom33.stamp33{cursor:crosshair}
+#guidebook .margin33 :is(section,button,div,footer){touch-action:pan-y}
+@media(max-width:550px) and (orientation:landscape){
+ #guidebook{--leaf:min(90vh,calc(98vw - 226px));grid-template-areas:"map title" "map notes";grid-template-columns:var(--leaf) 205px;grid-template-rows:auto minmax(0,1fr);width:auto}
+ #guidebook .margin33{max-height:calc(var(--leaf) - 43px);display:flex;padding:4px 8px}
+ #guidebook header #surveyCount33{display:none}
+ #stamps33 button{font-size:11px}
+}
+#guidebook #abandon33{min-height:34px;background:transparent;text-decoration:underline;text-underline-offset:3px;color:#924429;font-size:13px;box-shadow:none;margin-top:4px}
+/* Field notes, observation controls and pencil marks */
+#abort33{display:inline-flex;pointer-events:auto;border-radius:18px;color:#543315;background:#ffe199;margin-left:10px;padding:7px 13px;font-size:14px}
+#observe33,#lens33,#target33,#readout33,#sight33,#commands33,#navigation33,#master33,#fix33,#journal33{position:absolute}
+#observe33{top:calc(var(--top) + 61px);right:calc(var(--edge) + 60px);z-index:2;min-height:43px;gap:7px;padding:5px 11px 7px;background:var(--ivory);border:var(--rim);box-shadow:var(--lift);border-radius:23px;font-size:15px}
+#observe33 svg{width:28px;height:24px}
+#observe33 kbd{background:#e6d5ad}
+#observe33:hover,#commands33 button:not(:disabled):hover{background:#ffdc8c}
+body:is(.inside,.training,.captive32,.sniping,.glass) #observe33,
+body.survey33 :is(#observe33,#equip,#lower,#mobile,#mission,#tags,#use,#hint,#pickup31,#tools #fold,#tools #hide,#tools #toField),
+body.reading :is(#message,#notice3),body:is(.looking,.busy,.ended32) #lens33{display:none!important}
+#lens33{inset:0;z-index:4;pointer-events:none;color:#fff4d1;background:radial-gradient(ellipse at 50% 48%,transparent 48%,#423a2633 95%)}
+#lens33>*{left:50%;transform:translateX(-50%)}
+#lens33 #sight33{width:53px;height:40px;top:50%;transform:translate(-50%,-50%);background:linear-gradient(white,white) center/4px 4px no-repeat;filter:drop-shadow(1px 1px 1px #3c2b16)}
+#sight33:before,#sight33:after{content:'';position:absolute;height:100%;width:10px;border:2px solid currentColor;border-right:none;border-radius:6px 0 0 6px;transition:width .25s}
+#sight33:after{right:0;transform:rotate(180deg)}
+#sight33.steady{color:#ffda5b}
+#sight33.steady:before,#sight33.steady:after{width:15px}
+#target33,#fix33,#navigation33{pointer-events:none;background:#352615de;color:#ffeab0;font-size:14px;font-weight:750;white-space:nowrap;border-radius:17px;padding:6px 13px;box-shadow:0 2px 6px #42231242}
+#lens33 #target33{transform:translate(-50%,-127%);border:1px solid #fee599}
+#target33:after{position:absolute;content:'';left:50%;bottom:-6px;transform:translateX(-50%) rotate(45deg);width:9px;height:9px;background:#ffce69;border:1px solid #795023}
+#fix33{top:16%;font-size:16px;letter-spacing:2px}
+#navigation33{top:calc(var(--top) + 74px);left:50%;transform:translateX(-50%);z-index:2;max-width:72vw;overflow:hidden;text-overflow:ellipsis}
+#readout33,#commands33{display:flex;gap:9px;align-items:center;justify-content:center;text-align:center;max-width:94vw;width:max-content;bottom:calc(var(--base3) + 51px)}
+#readout33{padding:9px 21px 11px;border-radius:18px;background:#332311e6;border:1px solid #c49a61;max-width:min(94vw,440px)}
+#readout33 small,#master33 small{display:block;font-size:13px;line-height:1.5;margin-top:2px;font-weight:600}
+#nextSite33{pointer-events:auto;border-radius:17px;border:1px solid #cfaf74;background:#624322;color:#ffebae;min-height:34px;font-size:13px;white-space:nowrap;padding:6px 10px}
+#nextSite33:hover{background:#8a5923}
+#needle33 svg{width:46px;height:46px;color:#49280f}
+#commands33{bottom:var(--base3);pointer-events:auto}
+#commands33 button{color:#4e301a;background:var(--ivory);border:var(--rim);box-shadow:var(--lift);border-radius:22px;gap:6px;padding:6px 14px 8px;min-height:40px;white-space:nowrap;font-size:14px}
+#commands33 button:first-child{background:#ffce6c}
+#commands33 button:disabled{background:#e4d2ad;opacity:.84;cursor:default}
+#commands33 kbd{border-bottom-color:#9d7d49}
+.survey33 #message{bottom:calc(var(--base3) + 137px)}
+#master33{top:26%;left:50%;transform:translateX(-50%) rotate(-1deg);background:#fff3c9;color:#153f39;z-index:5;pointer-events:none;max-width:94vw;display:flex;gap:13px;align-items:center;padding:11px 26px 11px 18px;border-radius:5px 12px 7px 10px;box-shadow:0 3px 0 #ac7445,0 7px 20px #361e165e;animation:ink33 .4s ease-out both}
+#master33 svg{height:35px;width:35px}#master33 b{font-size:17px}#master33 small{color:#825634;white-space:nowrap}
+@keyframes ink33{from{opacity:0;transform:translate(-50%,14px) rotate(-3deg)}}
+#paper .openNotes33{background:#e9d6a8;width:100%;padding:10px;color:#604222;border-radius:12px;font-size:15px;margin-top:9px}
+#journal33{z-index:12;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;width:min(780px,95vw);max-height:94vh;padding:clamp(13px,3vh,28px);background:linear-gradient(104deg,#d6a57747,transparent 12%,transparent 85%,#be873a1a),#faeac1;border:7px solid #68422d;outline:2px solid #bf8b54;box-shadow:0 8px 0 #523424,0 12px 60px #2b1c10a1,inset 0 0 12px #ac732962;border-radius:13px 18px 15px 8px;color:#543821}
+#journal33 header,#journal33 nav,#journal33 footer,#journal33 h3,#folio33 button,#folio33 .steps33>div{display:flex;align-items:center;gap:10px}
+#journal33 h2,#journal33 h3,#journal33 p{margin:0}
+#journal33 h2{letter-spacing:3px;font:800 26px/1.5 'STKaiti',serif}
+#journal33 h3{font-size:18px;margin:6px 0 12px;color:#254e4a}
+#journal33 header div,#journal33 footer span{margin-right:auto}
+#journal33 button{border:1px solid #b38253;padding:7px 13px;border-radius:10px;background:#fff6d799;font-size:15px;white-space:nowrap}
+#journal33 #shutNotes33{padding:7px;border-radius:50%}
+#journal33 small,#journal33 footer span{font-size:13px;font-weight:600;color:#845933}
+#journal33 nav{margin:13px 0 0;gap:5px;border-bottom:2px solid #90643c}
+#journal33 nav button{border-radius:9px 9px 0 0;border-bottom:0;flex:1;letter-spacing:3px}
+#journal33 button[aria-pressed=true],#journal33 #try33{background:#34635c;color:#fff2cd}
+#journal33 button:hover{box-shadow:inset 0 0 0 2px #c68e41}
+#folio33{display:grid;grid-template-columns:1fr 1fr;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;background:repeating-linear-gradient(transparent 0 27px,#9c785328 27px 28px);padding:13px 0 19px}
+#folio33>*{min-width:0}
+#folio33 aside{padding:7px 12px 5px 22px;border-left:1px solid #c7a275}
+#folio33 p{font-size:15px;line-height:28px;margin-bottom:12px}
+#folio33 :is(.skills33,.steps33){padding-right:20px;display:grid;align-content:start;gap:9px}
+#journal33 #folio33 button{padding:12px 10px;text-align:left;justify-content:start;background:#fff9dfce}
+#folio33 strong{font-size:13px;color:#477165;margin-left:auto}
+#folio33 small{display:block;font-weight:500;font-size:12px;margin-top:3px;white-space:normal}
+#folio33 svg{width:39px;height:39px;color:#805535}
+#folio33 .steps33>div{font-size:14px;color:#8a7051}
+#folio33 .steps33 b{font-size:13px;padding:7px 10px;white-space:nowrap;border:1px dashed #ab9368;border-radius:8px}
+#folio33 .learned33 b{background:#497367;color:#ffefc1;border-color:transparent}
+#journal33 footer{border-top:1px solid #b48c57;padding-top:12px}
+@media(max-width:800px),(max-height:550px){
+ #observe33{right:calc(var(--edge) + 48px);top:calc(var(--top) + 51px);min-height:36px;padding:4px 9px;font-size:13px;gap:3px}
+ #observe33 svg{width:22px}#observe33 kbd,#commands33 kbd{display:none}
+ #commands33 button{padding:5px 12px;min-height:38px;font-size:13px}
+ #commands33{gap:5px}
+ #readout33{padding:6px 12px;bottom:calc(var(--base3) + 44px)}
+ #readout33 small{font-size:12px}
+ #readout33 b{font-size:14px}
+ #navigation33{font-size:12px;top:calc(var(--top) + 104px)}
+ #journal33{padding:12px}
+ #journal33 footer span{font-size:11px}
+ #journal33 button{font-size:13px;padding:7px 10px}
+ #journal33 h2{font-size:20px}
+ #journal33 nav{margin-top:7px}
+ #journal33 footer{padding-top:7px}
+ #folio33 aside{padding:0 10px}
+ #folio33 :is(.skills33,.steps33){padding-right:8px}
+ #folio33{padding:8px 0}
+ #folio33 svg{width:27px;height:27px}
+ #journal33 #folio33 button{gap:7px;padding:8px 6px}
+}
+@media(max-width:619px){
+ #folio33{display:block}
+ #folio33 aside{border:none;padding:5px 0 0}
+ #folio33 :is(.skills33,.steps33){padding:0}
+ #journal33 small{font-size:11px}
+ #journal33 header,#journal33 footer{gap:5px}
+ #journal33 nav button{letter-spacing:0}
+ #journal33 button{padding:6px 8px}
+ #lens33 #fix33{top:21%}
+ #master33{width:max-content}
+ .survey33 #pad{bottom:calc(var(--base3) + 124px)}
+}
+@media(max-height:500px){
+ #lens33 #fix33{top:13%}
+ #readout33{max-width:61vw}#navigation33{top:56px}
+ #master33{top:18%;padding:5px 11px}
+ #journal33{padding:7px}
+ #journal33 header small{display:none}
+ #journal33 header h2{font-size:17px}
+ #folio33 .steps33>div{font-size:12px}
+ #journal33 button,#journal33 #shutNotes33{padding:3px 9px}
+}
 
 </style></head>
 <body>
 <canvas id="field" aria-label="归途，兔兵的乡间小路"></canvas>
-<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.2.1</small><div id="area">风车麦田</div></div></div>
+<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.3</small><div id="area">风车麦田</div></div></div>
 <div id="tools" class="play hud"><button id="bagButton" title="背包 · I" aria-label="背包"></button>
 <button title="乡间地图 · M" id="guide" aria-label="乡间地图"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17" fill="#f7d890"/><path d="M3 14l6-4 6 4 6-4" stroke="#82a45a"/></svg><span>地图</span></button>
 <button id="fold" title="试衣间 · B" aria-label="试衣间"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7" fill="#b4c373"/></svg><span>换装</span></button>
@@ -751,7 +990,7 @@ body.ended32>:not(#ending32):not(#loading){display:none!important}
 <div id="shade" hidden></div>
 <section id="paper" role="dialog" aria-label="行囊" hidden></section>
 <div id="fade"></div>
-<div id="actionBar" hidden><span id="doing"></span><i><em id="progress"></em></i></div>
+<div id="actionBar" hidden><span id="doing"></span><button id="abort33" hidden>停笔</button><i><em id="progress"></em></i></div>
 <div id="rangeHead" class="play hud">
  <button id="scorecard" title="靶场记录" aria-label="靶场记录">
   <svg viewBox="0 0 56 56" class="medal"><g stroke="#533020" stroke-width="2.8"><path fill="#e15230" d="M13 33 8 53l10-3 5 4 5-20m0 0 6 20 5-5 9 3-6-19"/><circle fill="#ffba3f" cx="28" cy="23" r="21"/><circle cx="28" cy="23" r="16" fill="#fff2cb"/><circle cx="28" cy="23" r="11" fill="#de4b2d"/><circle cx="28" cy="23" r="5" fill="#fff0ba"/></g><path d="M28 23 46 6l6-1-3 6z" fill="#573420"/><path fill="#709970" stroke="#573420" stroke-width="1.5" d="M41 10 49 2l1 6 5 1-7 7-6-1z"/></svg>
@@ -760,7 +999,23 @@ body.ended32>:not(#ending32):not(#loading){display:none!important}
  <button id="challenge"><svg viewBox="0 0 24 24"><path d="M8 4H3v4q0 4 6 4m7-8h5v4q0 4-6 4M12 15v4m-5 2h10" fill="none"/><path fill="#ffd96a" d="M6 3h12q0 12-6 12T6 3Z"/></svg><span>十发挑战</span></button>
 </div>
 <div id="combatHUD" class="play hud">
- <div id="glassPane"><div id="lens"><i></i><b></b><em>4×</em></div></div>
+ <div id="glassPane">
+  <div id="lens">
+   <i></i><b></b><em>4×</em>
+   <div id="scopeData33" hidden>
+    <svg viewBox="0 0 400 400" aria-hidden="true">
+     <path d="M48 200h27l11 1H48ZM352 200h-27l-11 1h38ZM200 352v-27l1-11v38Z"/>
+     <path d="M81 345a188 188 0 0 0 238 0M81 55a188 188 0 0 1 238 0" stroke-width=".8"/>
+     <path d="M200 12v9m-49-2 2 6m96-6-2 6M106 37l4 6m184-6-4 6M200 388v-9m-49 2 2-6m96 6-2-6" stroke-width="1.3"/>
+     <g id="scopeRuler33" stroke-width="1">
+      <path d="M96 192v16m26-11v6m26-8v10m26-8v6M304 192v16m-26-11v6m-26-8v10m-26-8v6M196 226h8m-11 26h14m-11 26h8m-14 26h20"/>
+     </g>
+    </svg>
+    <span id="scopeEstimate33" hidden></span>
+    <div id="scopeState33"><span id="scopeHint33"></span><div><span></span></div></div>
+   </div>
+  </div>
+ </div>
  <div id="scorePins" hidden></div>
  <div id="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
  <div id="pulseHit">✕</div>
@@ -850,8 +1105,62 @@ body.ended32>:not(#ending32):not(#loading){display:none!important}
 </section>
 
 <div id="veil" hidden></div>
-<section id="guidebook" hidden><h2>乡间地图<button aria-label="关闭地图" id="shut"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></h2><canvas width="960" height="980" id="map"></canvas><p>红色箭头指示位置和朝向<button id="restart">回到麦田</button></p></section>
-<div id="loading"><svg viewBox="0 0 72 78" style="stroke-width:2.6"><g fill="#fff7df"><ellipse cx="23" cy="18" rx="9" ry="18" transform="rotate(-23 23 18)"/><ellipse cx="49" cy="18" rx="9" ry="18" transform="rotate(23 49 18)"/><path fill="#df4934" d="M47 60Q59 59 65 73L50 70 43 76 39 64"/><rect x="17" y="56" width="37" height="12" rx="6" fill="#ed4b32"/><ellipse cx="36" cy="44" rx="26" ry="19"/><path fill="#8e953f" d="M5 43Q10 17 36 17Q62 17 67 43Z"/><path d="M12 37H60" stroke="#c7c95d"/><path d="M23 48v3m26-3v3" stroke-width="4"/><path d="M34 53h4l-2 2z" stroke="#db7253"/><path d="M31 56q3 3 5 0 2 3 5 0" stroke-width="1.6"/></g></svg><strong>归途 · 囚徒与生死</strong><i></i><span>正在铺开麦田与炊烟…</span></div>
+<section id="guidebook" hidden role="dialog" aria-modal="true" aria-labelledby="atlasTitle33">
+ <div class="leaf33">
+  <canvas id="map" width="1536" height="1536" aria-label="双溪河谷手绘地图，北方朝上。点选图记查看详情。"></canvas>
+  <button id="magnify33" aria-label="放大地图" title="放大地图"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6.5 10h7"/><path id="plus33" d="M10 6.5v7"/></svg></button>
+ </div>
+ <header>
+  <div><strong id="atlasTitle33">行军地图</strong><small id="surveyCount33"></small></div>
+  <button id="shut" aria-label="关闭地图"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ </header>
+ <div class="margin33">
+  <div class="legend33"><span id="here33"></span><span>已走路线</span><span>目的地</span></div>
+  <section id="mapKey33">
+   <strong>手绘标记</strong><small id="pinCount33"></small>
+   <div id="stamps33" role="group" aria-label="选择一种标记"></div>
+  </section>
+  <section id="detail33" aria-live="polite">
+   <strong id="place33"></strong><span id="note33"></span>
+   <div><button id="setPin33">设为目的地</button><button id="removePin33">擦去标记</button></div>
+  </section>
+  <button id="pickPaper33" hidden>领取绘图纸</button>
+  <button id="recordRoute33"></button>
+  <small id="routeTip33"></small>
+  <button id="abandon33" hidden>放弃本段记录</button>
+  <footer><button id="toNotes33"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>战地手记</button><button id="restart">回到麦田</button></footer>
+ </div>
+</section>
+<button id="observe33" class="play hud" title="观察 · Q" aria-label="观察">
+ <svg viewBox="0 0 32 26"><path fill="#97a34f" d="M2 16 7 5h7v12m16-1L25 5h-7v12"/><path fill="#f6c374" d="M10 8h12v7H10z"/><g fill="#609794"><circle cx="8" cy="17" r="7"/><circle cx="24" cy="17" r="7"/></g><path stroke="#fff9da" d="M5 16q0-3 3-3m13 3q0-3 3-3"/></svg>
+ <span>观察</span><kbd>Q</kbd>
+</button>
+<div id="navigation33" class="hud play" hidden></div>
+<div id="lens33" hidden>
+ <i id="sight33"></i><div id="fix33" hidden></div><span id="target33" hidden></span>
+ <div id="readout33">
+  <div id="needle33" hidden><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#fff0bf"/><path fill="#d85736" d="M24 4 18 24h12Z"/><path fill="#678488" d="M24 44 18 24h12Z"/><circle fill="#fff3cb" cx="24" cy="24" r="3"/></svg></div>
+  <div><b id="viewTitle33"></b><small id="viewHint33"></small></div>
+  <button id="nextSite33" hidden title="切换观察对象 · Z" aria-label="切换观察对象">切换 ›</button>
+ </div>
+ <div id="commands33">
+  <button id="plot33"><kbd>E</kbd><span id="plotName33">速写</span></button>
+  <button id="north33"><kbd>R</kbd><span id="northName33">辨北</span></button>
+  <button id="checkNeedle33" hidden>指南针</button>
+  <button id="exitView33" title="退出观察"><kbd>Q</kbd>退出</button>
+ </div>
+</div>
+<div id="master33" class="play hud" hidden><svg viewBox="0 0 32 32"><path d="M2 4h19v24H2zM7 9h9M7 14h4m-4 9h10"/><path d="m13 21 1-6L26 2l5 5-13 13z" fill="#fbb849"/></svg><div><b id="masterName33"></b><small id="masterDesc33"></small></div></div>
+<section id="journal33" role="dialog" aria-label="战地手记" hidden>
+ <header><div><small id="date33"></small><h2>战地手记</h2></div>
+  <button id="notesMap33">展开地图</button><button id="shutNotes33" aria-label="合上手记"><svg viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+ </header>
+ <nav><button id="sum33">行旅</button><button id="nav33">辨向</button><button id="cart33">绘图</button><button id="sniper33">狙击</button></nav>
+ <div id="folio33"></div>
+ <footer><span id="papers33"></span><button id="toTime33">时间与休整</button><button id="try33">去观察</button></footer>
+</section>
+
+<div id="loading"><svg viewBox="0 0 72 78" style="stroke-width:2.6"><g fill="#fff7df"><ellipse cx="23" cy="18" rx="9" ry="18" transform="rotate(-23 23 18)"/><ellipse cx="49" cy="18" rx="9" ry="18" transform="rotate(23 49 18)"/><path fill="#df4934" d="M47 60Q59 59 65 73L50 70 43 76 39 64"/><rect x="17" y="56" width="37" height="12" rx="6" fill="#ed4b32"/><ellipse cx="36" cy="44" rx="26" ry="19"/><path fill="#8e953f" d="M5 43Q10 17 36 17Q62 17 67 43Z"/><path d="M12 37H60" stroke="#c7c95d"/><path d="M23 48v3m26-3v3" stroke-width="4"/><path d="M34 53h4l-2 2z" stroke="#db7253"/><path d="M31 56q3 3 5 0 2 3 5 0" stroke-width="1.6"/></g></svg><strong>归途 · 老兵的诞生</strong><i></i><span>正在铺开麦田与炊烟…</span></div>
 <script>window.onerror=(m)=>{let n=document.querySelector('#loading');n.hidden=false;n.querySelector('span').textContent='加载未完成 · '+m}</script>
 <script>/**
  * @license
@@ -1569,6 +1878,8 @@ function initArmory(){
   });
   return node
  }
+ // The field notebook and compass share the same two-material batching.
+ kit.rigid=rigid;
  function ring(p,c,y,z,w,r=.01){
   const m=mesh(p,new T.TorusGeometry(w,r,6,18),c,.003);
   m.rotation.y=PI/2;m.position.set(0,y,z);return m
@@ -3517,7 +3828,7 @@ function playerFrame(dt){
  if(path&&!indoors()&&gapTo(routePlan.stop)>1.6&&moves.size===0){
   rig.targetRot+=vAngle(target-PI-rig.targetRot)*(1-Math.exp(-dt*3.7));rig.targetPitch=.19
  }
- const faceGoal=engage?rig.rot+PI:target;
+ const faceGoal=engage||survey33&&!walking?rig.rot+PI:target;
  const turn=clamp(vAngle(faceGoal-player.heading),-1,1);
  player.heading+=vAngle(faceGoal-player.heading)*(1-Math.exp(-dt*(engage?28:15)));
  hero.rotation.y=player.heading;
@@ -3659,7 +3970,11 @@ stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=releasePad;
 window.onkeydown=e=>{
  if(!readied||isDead32()||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
  const k=e.code;
+ if(task?.kind==='plot33'&&/^(Arrow|Key[ASDW]|Escape)/.test(k)){
+  cancelSketch33();if(k==='Escape')return
+ }
  if(task)return;
+ if(fieldKey33(k)){e.preventDefault();return}
  if(k==='Escape'&&mouseDrag){e.preventDefault();clearSight();return}
  if(k==='Tab')e.preventDefault();
  if(!locked()&&playKey(k)){e.preventDefault();return}
@@ -3687,9 +4002,14 @@ window.onkeydown=e=>{
  if(/^(Arrow|Key[ASDW])/.test(k)){e.preventDefault();awake()}
  down.add(k)
 };
-window.onkeyup=e=>{down.delete(e.code);if(['ShiftLeft','ShiftRight'].includes(e.code))combat.steady=false};
+window.onkeyup=e=>{
+ if(e.code==='KeyQ'){
+  if(holdQ33&&clock>holdQ33&&survey33&&!survey33.quiz)endSurvey33();
+  holdQ33=0
+ }
+ down.delete(e.code);if(['ShiftLeft','ShiftRight'].includes(e.code))combat.steady=false};
 function releaseInput(){clearSight();down.clear();releasePad();moves.clear();prevDistance=0}
-window.onblur=releaseInput;
+window.onblur=()=>{endSurvey33();releaseInput()};
 window.addEventListener('pagehide',releaseInput);
 window.addEventListener('resize',fit);
 
@@ -3793,7 +4113,7 @@ function remember(newRun=false){
  if(life.hp<=0){die32(life.bleeding?'重伤失血':'伤重不治');return}
  storeAmmo();saveField31();
  try{
-  const p={x:player.x,z:player.z,heading:vAngle(player.heading),rot:vAngle(rig.targetRot),pitch:rig.targetPitch,carry:params.carry,sound:params.sound};
+  const p={x:player.x,z:player.z,heading:vAngle(player.heading),rot:vAngle(rig.targetRot),pitch:rig.targetPitch,carry:survey33?.carry??params.carry,sound:params.sound};
   writeRun32({life,p,look:{...wearing},lastJourney:lastJourney32},newRun===true);
  }catch{canSave=false}
 }
@@ -4136,6 +4456,12 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
 // P2 • A painted sky matched to the village materials. No additional render pass.
 // Keep the P1 geometry and placement stream intact, including its travelling clouds.
 let updateVillageLight;
+// X is east and -Z north. The disk and cast shadows share one solar azimuth.
+function daylightVector33(hour){
+ const t=clamp((hour-5)/14,0,1)*PI;
+ return V(cos(t),.15+.76*sin(t),.54*sin(t)).normalize()
+}
+const polaris33=V(0,.345,-1).normalize();
 function initDaylight(){
  const C=h=>new T.Color(h);
  const sunsets=[
@@ -4201,6 +4527,14 @@ function initDaylight(){
     col+=day*halo*(exp(-d*6.)+.36*exp(-d*23.));
     col=mix(col,mix(vec3(1.,.945,.639),vec3(1.,.975,.817),dDusk),
       day*(1.-smoothstep(.042+.009*dDusk,.044+.009*dDusk,d)));
+    // A four-point North Star over the northern skyline.
+    vec3 ns=normalize(vec3(0.,.345,-1.));
+    vec2 starPos=abs(q.xy-ns.xy);
+    float star=length(q-ns);
+    if(star<.043){
+     float rays=exp(-480.*min(starPos.x,starPos.y)-64.*star);
+     col+=vec3(1.,.93,.67)*dNight*(rays+1.5*exp(-star*136.));
+    }
     float r=length(q-dMoon);
     col+=dNight*vec3(.30,.42,.54)*(.62*exp(-r*7.5)+.5*exp(-r*28.));
     vec2 p=(q-dMoon).xy*27.;
@@ -4310,8 +4644,10 @@ function initDaylight(){
    }
    const night=sm(18.65,20.59,mirror);
    const gold=sm(15.9,18.1,mirror)*(1-sm(18.8,20.4,mirror));
-   const dayArc=clamp((h-5)/14,0,1),nightArc=clamp(((h<12?h+24:h)-19)/10,0,1);
-   U.dSun.value.set(.299*cos(PI*dayArc)+.06*sin(PI*dayArc),.17+.13*sin(dayArc*PI)-.34*sm(18.33,19.64,mirror),-1).normalize();
+   const nightArc=clamp(((h<12?h+24:h)-19)/10,0,1);
+   amber.copy(daylightVector33(h));
+   U.dSun.value.copy(amber);
+   U.dSun.value.y-=.45*sm(18.8,19.8,mirror);U.dSun.value.normalize();
    U.dMoon.value.set(.261+.079*cos(PI*nightArc),.168+.116*sin(nightArc*PI),-1).normalize();
    U.dTime.value=t;U.dNight.value=night;U.dDusk.value=gold;
    U.dSkyPx.value=clamp((typeof renderer==='undefined'?840:renderer.domElement.height)/840,.6,2);
@@ -4324,8 +4660,7 @@ function initDaylight(){
    if(floor)floor.emissive.copy(palette[15]);
    // Preserve the original midday legibility. Lengthen and turn the cast shadows
    // before dusk, then let moonlight take over after the sun reaches the hills.
-   const dx=cos(dayArc*PI);
-   amber.set(44*dx+9,49-26*sm(14,18.8,mirror),11+20*sq(sin(dayArc*PI))).normalize();
+   amber.y=Math.max(.38,amber.y);amber.normalize();
    moonLight.set(28,38,-22).normalize();
    lightAim.copy(amber).lerp(moonLight,night).normalize();
    U.dKey.value.copy(lightAim);
@@ -4968,6 +5303,7 @@ function still(){
  releaseInput();motion.move=motion.run=0;
 }
 function toSite(s){
+ if(survey33)endSurvey33();
  if(life.field31?.captive&&s?.kind!=='escape32')return;
  if(combat.range)return;
  if(locked())return;
@@ -5025,6 +5361,7 @@ function taskStart(kind,seconds,text,stop,item,done,more={}){
  if((kind==='wait'||kind==='sleep')&&fieldDanger31()){
   panelClose();say('附近有追兵，脱离搜索后才能休息或等待。');return
  }
+ endSurvey33();
  const fromBag=panel==='bag';
  panelClose();routePlan=null;still();awake();params.crouch=false;updateToggles();
  task={kind,seconds,text,stop,item,done,t:0,u:0,fromBag,...more};
@@ -5117,7 +5454,7 @@ function animateCharacter(){
   }
  }
  const height=indoors()&&a?.stop?.kind==='hearth'?.21:0;
- gesture(isBag?'bag':k==='sleep'?'sleep':k==='wait'||k==='door'?null:k,isBag||k==='sleep'?.5:a?.u||0,a?.item,clock,height,indoors()?1.55:1.6)
+ gesture(isBag?'bag':k==='sleep'?'sleep':k==='wait'||k==='door'||k==='plot33'?null:k,isBag||k==='sleep'?.5:a?.u||0,a?.item,clock,height,indoors()?1.55:1.6)
 }
 const viewEye=V(),lookAt=V();
 function followView(dt,instant=false){
@@ -5143,11 +5480,21 @@ function followView(dt,instant=false){
    viewEye.copy(lookAt).add(V(home?-3.85:4.6,4.25,portrait?5.5:2.7));
    camera.fov=portrait?53:40;
   }else if(close){
+   const drawing=a?.kind==='plot33';
    const self=bag||dressing||['eat','drink','bandage'].includes(a?.kind);
-   const theta=home&&self?roomLook():dressing?rig.rot:self?player.heading-.61:player.heading+(home&&x<-.1?-2.04:2.04);
-   const dist=(portrait?6.1:5.18)*(dressing?rig.zoom:1);
+   let theta=drawing?player.heading-1.18:home&&self?roomLook():dressing?rig.rot:self?player.heading-.61:player.heading+(home&&x<-.1?-2.04:2.04);
+   const dist=drawing?(portrait?5.7:4.55):(portrait?6.1:5.18)*(dressing?rig.zoom:1);
+   if(drawing){
+    // Choose the clearest view of the page, avoiding a turn through nearby walls.
+    const anchor=V(x,y+1.2,z);
+    for(const offset of [-1.18,1.18,-.72,.72,1.63,-1.63]){
+     const t=player.heading+offset;
+     if(segmentObstruction(anchor,V(x+sin(t)*dist,y+3.4,z+cos(t)*dist))>=1){theta=t;break}
+    }
+   }
    const ux=self?0:.48*sin(player.heading),uz=self?0:.48*cos(player.heading);
    lookAt.set(x+ux,y+(self?1.42:1.1),z+uz);
+   if(drawing)lookAt.set(x+.18*sin(player.heading),y+1.28,z+.18*cos(player.heading));
    viewEye.copy(lookAt).add(V(sin(theta)*dist,self?(home?1.17:.76):2.22,cos(theta)*dist));
    if(home){
     viewEye.x=clamp(viewEye.x,-7.2,7.15);viewEye.z=Math.max(-4.82,viewEye.z);
@@ -5318,6 +5665,7 @@ function panelClose(){
  $('#paper').innerHTML='';still()
 }
 function sheet(id,name,art,sub,body,setup){
+ endSurvey33();
  if(isDead32()||life.field31?.captive&&!['how3','bag','yield31'].includes(id))return;
  clearSight();
  if(task)return;
@@ -5412,7 +5760,8 @@ function clockMenu(){
  const moments=[[6.25,'晨曦'],[12,'正午'],[18.25,'晚霞'],[21.5,'星夜']].map(([h,t])=>[until(h),h,t]).sort((a,b)=>a[0]-b[0]);
  const opts=moments.map(([d,h,t],i)=>'<button data-pass="'+i+'"><b>'+t+'</b><small>'+(h<=hourOfDay()?'明日 ':'')+timeStr(h)+'</small></button>').join('');
  sheet('clock','旅途手记','clock','第 '+dayNumber()+' 天　·　'+timeStr(life.time)+'　'+dayPart(hourOfDay()),
- '<p class="advice">走访了 '+Object.keys(life.visits).length+' 间农舍，享用过 '+life.meals+' 份热食。'+(dayNumber()>=4?'你已经在这里度过三天。':'')+'</p><p>击倒 '+(front31.ai?.units.filter(e=>!e.hp).length||0)+' 名巡逻兵　·　被俘 '+(life.field31?.captures||0)+' 次　·　逃脱 '+(life.field31?.escapes||0)+' 次　·　'+(life.field31?.bridged?'已抵达北岸':'沿村道向北穿过双溪桥')+'</p><h3>原地等到</h3><div class="periods">'+opts+'</div><p class="tip">等待会消耗饱腹、水分和精力。想恢复精力，可以去农舍睡觉。</p><h3>时间流速</h3><div class="periods speeds">'+[1,4,12].map(n=>'<button data-rate="'+n+'" class="'+(rate===n?'primary':'')+'">'+n+' 倍</button>').join('')+'</div><p class="tip">V 收放武器 · G 靶场 · WASD 移动 · Shift 跑 · 拖动环视 · E 互动 · I 背包 · M 地图 · B 换装 · C 蹲伏 · H 隐藏界面</p><footer><button id="newgame">重新开始</button><span>'+(canSave?'本机自动保存':'浏览器未允许本机存档')+'</span></footer>',()=>{
+ '<button class="openNotes33" id="notesTime33">战地手记　·　辨向　绘图　狙击　›</button><p class="advice">走访了 '+Object.keys(life.visits).length+' 间农舍，享用过 '+life.meals+' 份热食。'+(dayNumber()>=4?'你已经在这里度过三天。':'')+'</p><p>击倒 '+(front31.ai?.units.filter(e=>!e.hp).length||0)+' 名巡逻兵　·　被俘 '+(life.field31?.captures||0)+' 次　·　逃脱 '+(life.field31?.escapes||0)+' 次　·　'+(life.field31?.bridged?'已抵达北岸':'沿村道向北穿过双溪桥')+'</p><h3>原地等到</h3><div class="periods">'+opts+'</div><p class="tip">等待会消耗饱腹、水分和精力。想恢复精力，可以去农舍睡觉。</p><h3>时间流速</h3><div class="periods speeds">'+[1,4,12].map(n=>'<button data-rate="'+n+'" class="'+(rate===n?'primary':'')+'">'+n+' 倍</button>').join('')+'</div><p class="tip">V 收放武器 · G 靶场 · WASD 移动 · Shift 跑 · 拖动环视 · E 互动 · I 背包 · M 地图 · B 换装 · C 蹲伏 · H 隐藏界面</p><footer><button id="newgame">重新开始</button><span>'+(canSave?'本机自动保存':'浏览器未允许本机存档')+'</span></footer>',()=>{
+  $('#notesTime33').onclick=()=>{panelClose();notebook33()};
   for(const b of document.querySelectorAll('[data-rate]'))b.onclick=()=>{rate=+b.dataset.rate;panelClose();say('时间流速 ×'+rate)};
   for(const b of document.querySelectorAll('[data-pass]'))b.onclick=()=>{
     const h=moments[+b.dataset.pass][0];
@@ -6087,7 +6436,7 @@ function resetLine(refill=true){
 function switchWorld(toRange){
  const c=combat;
  if(isDead32()||toRange===c.range||task||life.field31?.captive)return;
- if(panel)panelClose();if(guideUp)closeGuide();
+ endSurvey33();if(panel)panelClose();if(guideUp)closeGuide();
  still();clearSight();routePlan=null;
  document.body.classList.remove('clean','sniping');
  $('#message').hidden=true;$('#actionBar').hidden=true;
@@ -6173,7 +6522,7 @@ function requestShot(){
  // Freeze both passes on the displayed frame. Raising the gun, strafing or
  // the guard's next step must not change which shot has just been taken.
  const field=c.range?null:fieldShot3(sight,dir);
- c.queued={sight,field,delay:c.zoom>.45||c.raisePose>.4?0:gunData().raise*.47};
+ c.queued={sight,field,scoped:scopeShot33(field),delay:c.zoom>.45||c.raisePose>.4?0:gunData().raise*.47};
  c.raisePose=1;c.calm=.48;c.pendingAim=false
 }
 function updateGuns(dt){
@@ -6183,9 +6532,11 @@ function updateGuns(dt){
   c.drawU=c.reloadU=c.boltU=-1;c.reloadNext=false;c.boltDelay=0;
   c.zoom=c.kick=c.raisePose=c.recoil=c.offset=c.calm=0;c.wait=Math.max(0,c.wait-dt);return
  }
+ const level=scopeRank33();
+ const settle=level>=2&&c.aim&&motion.low>.72&&motion.move<.24?1.2:1;
  c.elapsed+=dt;
  c.wait=Math.max(0,c.wait-dt);c.calm=Math.max(0,c.calm-dt);
- c.kick*=Math.exp(-dt*13);c.recoil*=Math.exp(-dt*(c.weapon===2?4.8:8.4));c.offset*=Math.exp(-dt*8);
+ c.kick*=Math.exp(-dt*13);c.recoil*=Math.exp(-dt*(c.weapon===2?4.8*settle:8.4));c.offset*=Math.exp(-dt*8);
  if(c.queued)c.queued.delay-=dt;
  if(c.drawU>=0){
   const prev=c.drawU;c.drawU+=dt/c.drawSeconds;
@@ -6209,10 +6560,10 @@ function updateGuns(dt){
  if(c.boltU>=0&&(c.boltU+=dt/.76)>=1){c.boltU=-1;if(c.reloadNext)loadGun()}
  const show=c.aim&&c.boltU<0&&c.reloadU<0&&c.drawU<0;
  const steady=show&&!c.winded&&(c.steady||down.has('ShiftLeft')||down.has('ShiftRight'))&&motion.move<.24;
- c.breath=clamp(c.breath+dt*(steady?-1/(2.25+life.energy*.027):.28),0,1);
+ c.breath=clamp(c.breath+dt*(steady?-1/(2.25+life.energy*.027):.28*(level>=3?1.15:1)),0,1);
  if(!c.breath)c.winded=true;else if(c.breath>.53)c.winded=false;
  c.hold=!!steady;
- c.fatigue=mix(c.fatigue,motion.run*motion.move,1-Math.exp(-dt*(motion.run>.35?3:1.26)));
+ c.fatigue=mix(c.fatigue,motion.run*motion.move,1-Math.exp(-dt*(motion.run>.35?3:1.26*settle)));
  c.zoom=clamp(c.zoom+(show?1:-1)*dt/(show?w.raise:.16),0,1);
  c.raisePose= Math.max(0,Math.min(1,c.raisePose+(c.calm>0?dt*16:-dt*5)));
  // Raise the muzzle toward the sight line from the rabbit's hand height.
@@ -6338,7 +6689,7 @@ function releaseShot(){
  const correct=!c.challenge||id===c.challenge.order[c.challenge.seq.length];
  c.lastShot={index:id,ring,dist,pt:result.p,damage,correct,blocked,head:result.head};c.shotTime=1.32;
  if(c.range)registerRound(id,ring,correct);
- else {playerShot31(result,damage);remember()}
+ else {playerShot31(result,damage);scopeHit33(pending.scoped);remember()}
 }
 function prepBarrel(){
  const c=combat;
@@ -6509,9 +6860,9 @@ function rangeInfo(){
 }
 function howTo3(){
  const m=innerWidth<=850||window.matchMedia?.('(pointer: coarse)').matches;
- sheet('how3','射击手记','bag','敌后乡村　·　P3.2.1',
+ sheet('how3','射击手记','bag','敌后乡村　·　P3.3',
  '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。侧面靠近也可能被看见。脚步和枪声会让哨兵转身搜查，蹲行更安静。</p><p>瞄准时注意枪口前的矮墙和栏杆。敌人举枪时横移，受伤后在背包里用绷带。点击步枪收枪后可以搜寻农舍。</p><h3>囚徒与生死</h3><p>生命低于 30 时，发现你的敌兵会靠近。按 Y 或点「放下武器」投降。开枪或抵抗满 6 秒，敌兵将继续射击。近身停留过久会被俘。重伤失血要及时包扎。生命归零会清空本局存档。</p><p>被俘后，点谷仓里的物品，或靠近按 E。翻窗快但有声，铁片可以安静拆板。出仓后可投石引开看守。沿东门或篱笆缺口离营，摆脱追击 8 秒。装备可日后循地图找回。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
- '<h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
+ '<h3>战地手记 · N</h3><p>按 Q 或点观察，转动镜头。靠近地物停稳后按 E 速写，按 R 辨北。按 M 展开地图，选择图章后在图上落笔。狙击步枪开镜跟踪 20 米外的巡逻兵可以学习狙击。</p><h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
 }
 function gunImage(i){
  return '<svg class="gun3" viewBox="0 0 99 37" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round"><g stroke="#472e23" stroke-width="2.3">'+(i===0?
@@ -7309,6 +7660,9 @@ function recover31(){
  if(!s)return false;
  const data=life.field31,got=[];
  unpack32(s,got);
+ if(s!==data.cache&&!s.needleTaken&&!skills33().compass){
+  s.needleTaken=true;skills33().compass=true;got.push('黄铜指南针 · 观察时可用')
+ }
  for(const [i,n] of s.ammo.entries())if(n){
   combat.rounds[i][1]+=n;s.ammo[i]=0;got.push(gunBook[i].name+'弹 ×'+n)
  }
@@ -7322,7 +7676,7 @@ function recover31(){
   else data.drops=data.drops.filter(o=>o!==s)
  }
  if(got.length)remember();
- say(got.includes('武器与行囊')?'已取回装备，按 V 或点步枪拔枪。看守会开火！':got.length?'收回 '+got.join('、'):'背包已满，剩余物资留在原处');return true
+ say(got.includes('武器与行囊')?'已取回地图和装备，按 V 拔枪。看守会开火！':got.length?'收回 '+got.join('、'):'背包已满，剩余物资留在原处');return true
 }
 function tickField31(dt){
  const f=front31;
@@ -7519,6 +7873,7 @@ function capture31(reason,migrating=false){
   gains({energy:repeated?-7:-3});data.captures++
  }
  const box=data.cache||{items:{},ammo:[0,0,0]};
+ takeChart33(box);params.carry=false;
  Object.assign(box,yardPoint32(11,-10));
  if(!box.kit){
   box.kit=true;box.weapon=combat.weapon;box.primary=combat.primary;
@@ -7542,6 +7897,7 @@ function capture31(reason,migrating=false){
 function unpack32(box,got){
  const data=life.field31;
  if(box!==data.cache||!box.kit)return;
+ returnChart33(box,got);
  data.disarmed=false;box.kit=false;
  combat.weapon=box.weapon;combat.primary=box.primary;
  for(const [i,n] of box.loaded.entries()){
@@ -7754,6 +8110,7 @@ function die32(reason){
  showEnding32()
 }
 function showEnding32(){
+ endSurvey33();stamp33=0;$('#master33').hidden=true;
  const end=ending32;
  still();task=routePlan=nearSite=null;panel='ending32';
  if(dressing)$('#close').click();
@@ -7767,7 +8124,7 @@ function showEnding32(){
  $('#endTitle32').textContent=end.stale?'旅程已在另一页更新':drill32?'演练结束':'旅程结束';
  $('#endNote32').textContent=end.stale?'本页已停止存档，请读取最新进度。':
   drill32?'本次演练已结束，正式旅程的存档不受影响。':
-  canSave?'本次旅程的装备、物资和探索进度已清空。重新出发将从第一天开始。':'浏览器未能保存此次死亡记录。本页的旅程已结束。';
+  canSave?'本次旅程的装备、物资、技能与手绘地图已清空。重新出发将从第一天开始。':'浏览器未能保存此次死亡记录。本页的旅程已结束。';
  $('#endTitle32').focus();
  if(end.stale)return;
  life={...freshLife(),hp:0,bag:{},field31:freshField31()};
@@ -7787,6 +8144,7 @@ function newRun32(){
  if(ending32){
   const {trail,...summary}=ending32;lastJourney32=summary
  }
+ endSurvey33();stamp33=0;$('#master33').hidden=true;
  ending32=null;
  panelClose();routePlan=task=nearSite=missionNow=null;chosen='';
  rate=1;active=false;hintAge=saveTicker=toastTime=0;scenePinStamp=missionStamp=loc='';
@@ -7881,64 +8239,1425 @@ function drawTrail32(points){
  ink.restore()
 }
 
-// A folded, north-up trail map. Roads and plots come straight from the landscape.
+// Campaign skills are learned by doing. Map data lives with the paper, not the soldier.
+function blankMap33(){return {points:[],pins:[],routes:[],goal:null,recording:null}}
+function newSkills33(){
+ return {nav:0,cart:0,sniper:0,aim:{},compass:false,map:blankMap33(),fixes:[],methods:[],
+  kinds:[],lines:[],visited:false,returned:false,night:false,detour:false,log:[]}
+}
+function skills33(){
+ if(!life.skills33){
+  const s=life.skills33=newSkills33();
+  // An older P3.2 save may already be missing its pack.
+  if(life.field31?.disarmed&&life.field31.cache){
+   life.field31.cache.chart??=s.map;s.map=null
+  }
+ }
+ return life.skills33
+}
+const ranks33=['新兵','入门','熟练','精通'];
+const skillData33={
+ nav:['方向识别','认出地标与太阳','观察时看清方位','辨认目的地的方向','夜行估距与方位角'],
+ cart:['地图绘制','近处写生与标注','绘制走过的路线','远距离测绘','估算行程与巡逻范围'],
+ sniper:['狙击','开镜、蹲伏与屏息','识别呼吸节奏','静止后更快稳住枪','估距刻度与加快换气']
+};
+let stamp33=0;
+function pencil33(){
+ if(!params.sound||!audioCtx||!bus||!noise)return;
+ const a=audioCtx;
+ for(const [i,t] of [0,.14,.24].entries()){
+  const src=a.createBufferSource(),amp=a.createGain(),f=a.createBiquadFilter(),at=a.currentTime+t;
+  src.buffer=noise;f.type='bandpass';f.frequency.value=3200+i*510;f.Q.value=.85;
+  src.connect(f).connect(amp).connect(bus);
+  amp.gain.setValueAtTime(.0001,at);amp.gain.linearRampToValueAtTime(.055,at+.018);
+  amp.gain.exponentialRampToValueAtTime(.0001,at+.11);src.start(at,.11*i,.12)
+ }
+}
+function learn33(key,level){
+ if(combat.range||isDead32()||!skillData33[key])return false;
+ const s=skills33();
+ if(level<=s[key]||level>3)return false;
+ s[key]=level;
+ s.log.unshift({key,level,time:life.time,area:region()});
+ $('#master33').hidden=false;
+ $('#masterName33').textContent=skillData33[key][0]+' · '+ranks33[level];
+ $('#masterDesc33').textContent=skillData33[key][level+1];
+ stamp33=4;pencil33();remember();return true
+}
+function checkSkills33(){
+ const s=skills33();
+ if(!s.nav&&s.fixes.length>=2)learn33('nav',1);
+ if(s.nav===1&&s.methods.length>=2&&s.visited)learn33('nav',2);
+ if(s.nav===2&&s.night&&s.returned)learn33('nav',3);
+ if(!s.cart&&s.kinds.length>=3)learn33('cart',1);
+ if(s.cart===1&&s.lines.length>=2&&s.returned)learn33('cart',2);
+ if(s.cart===2&&s.detour)learn33('cart',3)
+}
+function takeChart33(box){
+ endSurvey33();
+ const s=skills33();
+ if(s.map){
+  breakRoute33();
+  box.chart=mergeCharts33(box.chart,s.map);s.map=null
+ }
+ if(s.compass)box.needle=true;
+ s.compass=false
+}
+function mergeCharts33(a,b){
+ if(!a||!b)return a||b;
+ // Returned originals and field replacements are combined. Keep the latest sighting.
+ for(const p of b.points){
+  const i=a.points.findIndex(q=>p.id===q.id);
+  if(i<0)a.points.push(p);
+  else{
+   const old=a.points[i],latest=old.time<=p.time?p:old;
+   a.points[i]={...latest,reached:old.reached||p.reached}
+  }
+ }
+ a.pins=a.pins.concat(b.pins).slice(-32);
+ a.routes=a.routes.concat(b.routes).slice(-16);
+ a.recording=b.recording;a.goal=b.goal;
+ return a
+}
+function returnChart33(box,got){
+ const s=skills33();
+ if(box.chart){s.map=mergeCharts33(box.chart,s.map);delete box.chart;got.push('手绘地图')}
+ if(box.needle){s.compass=true;delete box.needle;got.push('指南针')}
+}
+function arrival33(p){
+ // Large landmarks are recorded at the centre, well behind the doorstep.
+ return ({house:7.8,barn:9,church:11})[p.kind]||5.5
+}
+function setGoal33(p){
+ const m=skills33().map;if(!m)return;
+ if(!p){m.goal=null;return}
+ const from=indoors()?life.home:player;
+ const d=Math.hypot(p.x-from.x,p.z-from.z);
+ m.goal={x:p.x,z:p.z,label:p.label,kind:p.kind,known:m.points.some(q=>q.id===p.id&&q.kind!=='post'),
+  start:life.trek,far:d>=14,back:m.points.some(q=>q.id===p.id&&q.reached)}
+}
+function trailLength33(line){
+ let n=0;
+ for(let i=1;i<line.length;i++)n+=Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]);
+ return n
+}
+function toggleRoute33(){
+ const s=skills33(),m=s.map;
+ if(!s.cart||!m||indoors()||life.field31.captive)return;
+ let r=m.recording;
+ if(!r){
+  m.recording={label:region(),points:[[player.x,player.z]],time:life.time};
+  closeGuide();awake();say('铅笔已就位，走出一段路后按 M 收笔。');remember();return
+ }
+ const a=r.points[0],b=[player.x,player.z];
+ if(trailLength33([...r.points,b])<11||Math.hypot(a[0]-b[0],a[1]-b[1])<9){
+  closeGuide();say('走满 11 米，起点和终点至少相隔 9 米。');return
+ }
+ closeGuide();awake();
+ startSketch33('整理行军路线',()=>{
+  r.points.push(b);r.label+=' → '+region();r.time=life.time;
+  m.routes.push(r);if(m.routes.length>16)m.routes.shift();m.recording=null;
+  const near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<8;
+  if(s.lines.length<2&&!s.lines.some(([c,d])=>near(a,c)&&near(b,d)||near(a,d)&&near(b,c)))s.lines.push([a,b]);
+  say('已绘下 '+Math.round(trailLength33(r.points))+' 米小径 · M 查看');checkSkills33()
+ })
+}
+function recordPoint33(p){
+ const s=skills33(),m=s.map;if(!m||combat.range||isDead32())return;
+ const old=m.points.find(q=>q.id===p.id);
+ const point={id:p.id,label:p.label,kind:p.kind,x:p.x,z:p.z,time:life.time,
+  reached:!!old?.reached||gapTo(p)<=arrival33(p)};
+ if(old){delete old.skirt;Object.assign(old,point)}else m.points.push(point);
+ const g=m.goal;
+ if(g&&p.kind!=='post'&&g.x===p.x&&g.z===p.z&&g.label===p.label)g.known=true;
+ if(!s.kinds.includes(p.kind)&&p.kind!=='post')s.kinds.push(p.kind);
+ checkSkills33()
+}
+function post33(e){return {id:'post'+e.id,label:'狼兵出没',kind:'post',x:e.x,z:e.z}}
+function scout33(e){
+ if(combat.range||isDead32()||!e||!skills33().map)return;
+ recordPoint33(post33(e));remember()
+}
+function breakRoute33(){
+ const m=skills33().map;
+ if(!m)return;
+ m.recording=m.goal=null;
+ for(const p of m.points)delete p.skirt
+}
+function walkChart33(){
+ const s=skills33(),m=s.map;
+ if(!m||indoors()||life.field31.captive||locked()||combat.range)return;
+ const r=m.recording;
+ if(r){
+  const a=r.points,last=a[a.length-1],d=Math.hypot(player.x-last[0],player.z-last[1]);
+  if(d>5){m.recording=null;say('行程中断，未画出跨越的路段。')}
+  else if(d>=1.25){
+   a.push([Math.round(player.x*10)/10,Math.round(player.z*10)/10]);
+   if(a.length>480)r.points=a.filter((_,i)=>!(i%2))
+  }
+ }
+ const g=m.goal;
+ if(g){
+  const d=gapTo(g);
+  if(d>=14)g.far=true;
+  if(g.far&&d<=arrival33(g)&&life.trek-g.start>=9){
+   if(g.known){s.visited=true;if(g.back)s.returned=true}
+   m.goal=null;checkSkills33();say('抵达 · '+g.label);remember()
+  }
+ }
+ for(const p of m.points){
+  const d=gapTo(p);
+  if(p.kind!=='post'){if(d<=arrival33(p))p.reached=true;continue}
+  if(s.detour)continue;
+  const guard=front31.ai.units[+p.id.slice(4)];
+  if(!guard||guard.hp<=0||fieldDanger31()||guard.hot||life.time-p.time>5){
+   delete p.skirt;continue
+  }
+  // Prove a bypass from actual ground covered, with an approach and an exit.
+  if(d>32){delete p.skirt;continue}
+  if(d<=24&&!p.skirt)p.skirt={dx:player.x-p.x,dz:player.z-p.z,start:life.trek};
+  const q=p.skirt;
+  if(!q)continue;
+  if(d<=18)q.near=true;
+  if(q.near&&d>18&&life.trek-q.start>=24&&q.dx*(player.x-p.x)+q.dz*(player.z-p.z)<0){
+   s.detour=true;delete p.skirt;checkSkills33();say('绕开了手记中的巡逻点。');remember()
+  }
+ }
+}
+
+// Scoped observations are per sighting. Only learned techniques, patrol
+// districts and a pending withdrawal belong to the current journey.
+const reticle33={
+ run:null,watch:null,observed:false,seconds:0,probe:0,quiet:0,
+ relax:0,exhale:0,distance:0
+};
+const scopePosts33=[['村道',0,-4],['农舍',14,-2],['风车岭',-23,-24],['双溪桥',7,-45],['西谷看守营',YARD32.x,YARD32.z]];
+function scopeDistrict33(e){
+ const d=([,x,z])=>Math.hypot(e.x-x,e.z-z);
+ return scopePosts33.reduce((best,p,i)=>d(p)<d(scopePosts33[best])?i:best,0)
+}
+function scopeRank33(){
+ return combat.weapon===2&&!combat.range&&!drill32&&!isDead32()?skills33().sniper:0
+}
+function scopeTip33(){
+ const {sniper,aim}=skills33(),places=(aim.posts||[]).map(i=>scopePosts33[i][0]).join('、');
+ if(!sniper)return '换上狙击步枪，停稳后开镜跟住 20 米外的狼兵 1.5 秒。无需开枪。';
+ if(sniper===1)return aim.pending?'远射已命中。脱离追击和搜索，在野外保持安全 3 秒。':
+   '开镜命中 20 米外的狼兵，再脱离危险 3 秒。蹲伏和屏息能稳住准星。';
+ if(sniper===2){
+  const next=aim.posts?.length>=2?'两处远射已完成。':'在另一巡区完成 20 米外的开镜射击。';
+  return '已命中 '+places+'。'+next+(aim.relocated?'':'射后离开原地 6 米，脱险 3 秒。')
+ }
+ return '已掌握镜内估距和快速换气。下方读数是观察时的估计距离，随目标移动会改变。'
+}
+// Capture this alongside the two frozen shot rays, not after recoil or
+// movement. Two guards drawn to one location count as a single district.
+function scopeShot33(field){
+ const c=combat,e=field?.result.enemy;
+ if(!e||field.blocked||c.weapon!==2||!c.aim||!c.glass||c.zoom<.95||
+    drill32||c.range||life.field31.captive||gapTo(e)<20)return null;
+ return {id:e.id,district:scopeDistrict33(e),x:player.x,z:player.z,trek:life.trek,captures:life.field31.captures}
+}
+function scopeHit33(shot){
+ const hit=combat.lastShot;
+ if(!shot||hit.enemy!==shot.id||!hit.damage||isDead32()||combat.range||drill32)return;
+ const s=skills33();
+ if(s.sniper===3)return;
+ const a=s.aim;
+ a.posts??=[];a.targets??=[];
+ if(!a.targets.includes(shot.id)&&!a.posts.includes(shot.district)){
+  a.posts.push(shot.district);a.targets.push(shot.id)
+ }
+ if(!a.relocated||!a.disengaged){
+  a.pending=shot;reticle33.quiet=0;
+  note3('远射命中 · 离开原地 6 米，脱险 3 秒',2.6)
+ }
+}
+// Observation allows a little framing room for a walking target. Verify a
+// real line of sight through the same solid meshes as a shot. No aim assist.
+function scopeTarget33(){
+ const dir=camera.getWorldDirection(V()),eye=camera.position.clone().addScaledVector(dir,combat.eyeDistance);
+ let best=null,end=null,nearest=Infinity;
+ for(const e of front31.ai.units){
+  if(e.hp<=0||!front31.actors[e.id].actor.root.visible)continue;
+  const delta=V(e.x,e.y+1.55,e.z).sub(eye),depth=dir.dot(delta);
+  if(depth<=0||depth>=nearest)continue;
+  const miss=delta.clone().addScaledVector(dir,-depth);
+  if(Math.hypot(miss.x,miss.z)>.83||Math.abs(miss.y)>1.38)continue;
+  delta.y-=clamp(miss.y,-.52,.44);
+  nearest=depth;best=e;end=delta
+ }
+ if(!best)return null;
+ const d=end.length();
+ return trace3(eye,end.normalize(),d+.5).enemy===best?best:null
+}
+function scopeBreath33(){
+ if(!audioCtx||!noise||!bus||!params.sound||audioCtx.state!=='running')return;
+ const n=audioCtx.createBufferSource(),f=audioCtx.createBiquadFilter(),v=audioCtx.createGain(),t=audioCtx.currentTime;
+ n.buffer=noise;f.type='bandpass';f.Q.value=.82;
+ f.frequency.setValueAtTime(1250,t);f.frequency.exponentialRampToValueAtTime(510,t+.61);
+ v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.16,t+.095);
+ v.gain.exponentialRampToValueAtTime(.0001,t+.66);
+ n.connect(f).connect(v).connect(bus);n.start(t,Math.random());n.stop(t+.68)
+}
+function resetWatch33(){
+ Object.assign(reticle33,{watch:null,observed:false,seconds:0,distance:0,probe:0})
+}
+function tickScope33(dt){
+ const c=combat,r=reticle33;
+ if(r.run!==run32){
+  resetWatch33();Object.assign(r,{run:run32,quiet:0,relax:0,exhale:0})
+ }
+ const open=!c.range&&!drill32&&!isDead32()&&!life.field31?.captive;
+ const shown=open&&c.weapon===2&&c.glass&&gunReady()&&!routePlan;
+ const hud=$('#scopeData33');
+ if(hud.hidden===shown){
+  hud.hidden=!shown;
+  $('#combatHUD').classList.toggle('sight33',shown)
+ }
+ if(!shown&&r.watch)resetWatch33();
+ if(!open){r.quiet=0;return}
+ const s=skills33(),a=s.aim;
+ if(a.pending&&life.field31.captures!==a.pending.captures){delete a.pending;r.quiet=0}
+ const awakeNow=dt>0&&!document.hidden&&!locked()&&active;
+ if(awakeNow&&a.pending&&!indoors()){
+  const p=a.pending;
+  r.quiet=fieldDanger31()||front31.ai.units.some(e=>e.hp>0&&e.sees&&e.mode==='suspect')?0:r.quiet+dt;
+  if(r.quiet>=3){
+   const shifted=life.trek-p.trek>=6&&gapTo(p)>=6;
+   if(!a.disengaged||shifted){
+    a.disengaged=true;
+    if(shifted){a.relocated=true;delete a.pending}
+    remember()
+   }
+  }
+ }
+ if(shown&&awakeNow){
+  const still=c.aim&&c.zoom>=.95&&motion.move<.24&&!c.winded&&!c.boltDelay&&c.boltU<0&&c.reloadU<0;
+  // Throttle expensive world rays, but verify the final sample live.
+  if((r.probe-=dt)<=0||!r.observed&&r.seconds+dt>=1.5-1e-6){
+   const target=scopeTarget33();
+   if(r.watch!==target){resetWatch33();r.watch=target}
+   r.probe=.11;r.distance=target?gapTo(target):0
+  }
+  const tracked=r.watch?.hp>0&&r.distance>=20;
+  if(still&&tracked&&!r.observed){
+   r.seconds+=dt;
+   if(r.seconds>=1.5-1e-6){
+    r.observed=true;
+    scout33(r.watch);
+    if(!s.sniper)learn33('sniper',1)
+   }
+  }else if(r.observed)r.seconds+=dt;
+  else r.seconds=0;
+  if(!c.hold&&(life.energy<14||c.winded)&&clock>r.exhale){
+   scopeBreath33();r.exhale=clock+1.65
+  }
+  r.relax=mix(r.relax,c.hold?1:0,1-Math.exp(-dt*8));
+  paintScope33(hud,s.sniper,tracked,still)
+ }else r.relax=0;
+ if(!awakeNow)return;
+ if(s.sniper===1&&a.disengaged)learn33('sniper',2);
+ else if(s.sniper===2&&a.posts?.length>=2&&a.relocated)learn33('sniper',3)
+}
+function paintScope33(hud,rank,tracked,still){
+ const r=reticle33,c=combat;
+ const low=c.winded||life.energy<14||life.water<24||life.health<35;
+ const hint=c.winded?'松开屏息，等待换气':!still?'停稳脚步':
+  tracked&&!r.observed?'跟住目标　'+Math.min(1.5,r.seconds).toFixed(1)+' / 1.5 秒':
+  tracked&&r.observed&&r.seconds<2.65&&skills33().map?'已在地图记下位置':
+  !rank?r.watch?'距离不足 20 米':'跟住 20 米外的狼兵':
+  life.water<24?'口渴 · 喝水有助稳定':life.energy<14?'疲惫 · 屏息缩短':
+  life.health<35?'虚弱 · 热食有助恢复':c.hold?'屏息　'+(c.breath*(2.25+life.energy*.027)).toFixed(1)+' 秒':
+  c.fatigue>.18?'奔跑后 · 等呼吸平复':rank>=2&&motion.low>.72?'蹲伏 · 稳定':'呼吸';
+ hud.dataset.tone=low?'low':tracked&&!r.observed?'track':c.hold?'calm':'normal';
+ hud.dataset.rank=rank;
+ const fraction=tracked&&!r.observed?r.seconds/1.5:c.breath;
+ hud.style.setProperty('--full33',Math.round(100*fraction)+'%');
+ const spread=(1-r.relax)*(4.6+2.2*cos(clock*2.72));
+ hud.style.setProperty('--open33',spread.toFixed(1)+'px');
+ put('#scopeHint33',hint);
+ const estimate=$('#scopeEstimate33');
+ estimate.hidden=rank<3||!r.watch||r.watch.hp<=0;
+ if(!estimate.hidden)put('#scopeEstimate33','约 '+Math.max(1,Math.round(r.distance/2)*2)+' 米')
+}
+
+// The notebook, pencil and compass use torso coordinates, just like the paws.
+// Keep only a pose envelope here. Reading or drawing never mutates game data.
+const fieldPose33={kind:null,rise:0,age:0,progress:0};
+function fieldProps33(p){
+ const {rigid}=fieldKit,root=p.root=group(torso);
+ root.name='随身测绘工具';
+ const book=p.book=group(root),paper=0xffefbb;
+ const mark=(o,c,x,y,z,w,d,angle=0)=>{
+  const m=mesh(o,new T.BoxGeometry(w,.004,d),c,0);
+  m.position.set(x,y,z);m.rotation.y=angle
+ };
+ const disc=(o,c,x,y,z,r,h,ink=0)=>{
+  const m=mesh(o,new T.CylinderGeometry(r,r,h,24),c,ink);
+  m.position.set(x,y,z);return m
+ };
+ // Leather cover, twin leaves, gilt corners and a red ribbon bookmark.
+ box(book,0x82432a,0,-.029,0,.676,.038,.464,.018,.008);
+ for(const s of [-1,1]){
+  box(book,0xe8ba7d,s*.162,-.006,0,.317,.035,.429,.012,.003);
+  box(book,paper,s*.162,.015,0,.317,.022,.429,.009,.002);
+  for(const k of [-1,1])mark(book,0xc88a35,s*.277,.027,k*.18,.042,.01,-k*s*.72)
+ }
+ box(book,0x9c5b2e,0,.007,0,.022,.036,.439,.008,.002);
+ box(book,0xcf4433,.042,.013,-.231,.04,.008,.124,.003,.002).rotation.x=-.21;
+ cord(book,0x65b5bb,[[-.31,.027,-.07],[-.202,.027,.017],[-.116,.027,-.013],[.017,.027,.052],[.164,.027,.023],[.308,.027,.107]],.017);
+ cord(book,0xc79655,[[.017,.027,.168],[.131,.027,.063],[.172,.027,-.05],[.303,.027,-.12]],.008);
+ for(const [x,z] of [[.242,.145],[.196,.108],[.14,.143],[-.24,.109],[-.191,.146]]){
+  disc(book,0x9bab54,x,.029,z,.034,.004)
+ }
+ for(const a of [-.78,.78])mark(book,0xcf4d34,.155,.034,-.027,.096,.018,a);
+ for(let i=0;i<3;i++)mark(book,0xaa704d,.121-i*.009,.033,-.105-i*.025,.14-i*.018,.009);
+ rigid(book);
+ // Tip and ink follow the same arc-length parameter, so even a slow frame
+ // reveals the complete stroke without adding new geometry to the scene.
+ p.curve=new T.CatmullRomCurve3([[-.082,-.131],[-.174,-.102],[-.15,-.046],
+  [-.229,-.026],[-.169,.033],[-.09,.076],[-.118,.123],[-.053,.161]].map(([x,z])=>V(x,.039,z)));
+ p.stroke=mesh(book,new T.TubeGeometry(p.curve,48,.009,5),0x694934,0);
+ const pen=p.pen=group(root);
+ const piece=(c,y,h,base,tip=base,ink=.002)=>{
+  const m=mesh(pen,new T.CylinderGeometry(tip,base,h,8),c,ink);m.position.y=y+h/2
+ };
+ piece(0x3e342f,0,.032,.002,.012,0);
+ piece(0xffda8f,.032,.054,.012,.032);
+ piece(0xf5ac22,.086,.329,.032);
+ piece(0x7e968b,.415,.038,.034);
+ piece(0xf26d56,.453,.053,.033);
+ rigid(pen);
+ const dial=p.dial=group(root),brass=0xe4a537;
+ disc(dial,0x724326,0,0,0,.195,.075,.007);
+ disc(dial,brass,0,.038,0,.2,.04,.004);
+ disc(dial,0x22565a,0,.057,0,.178,.013);
+ disc(dial,paper,0,.061,0,.15,.01);
+ for(let i=0;i<16;i++){
+  const a=TAU*i/16;
+  mark(dial,0x365359,.13*sin(a),.067,.13*cos(a),i%4?.01:.018,i%4?.015:.041,a)
+ }
+ disc(dial,brass,0,.093,0,.023,.018,.002);
+ const loop=mesh(dial,new T.TorusGeometry(.046,.012,7,17),brass,.003);
+ loop.rotation.x=PI/2;loop.position.z=-.225;
+ box(dial,brass,0,.026,.186,.143,.053,.045,.016,.004);
+ rigid(dial);
+ const cap=p.cap=group(dial,0,.052,.181);
+ disc(cap,brass,0,0,-.181,.188,.036,.005);
+ disc(cap,0xb97327,0,.018,-.181,.152,.006);
+ disc(cap,0x28676b,0,-.018,-.181,.161,.008);
+ for(const a of [-PI/4,PI/4])mark(cap,brass,0,-.024,-.181,.152,.037,a);
+ rigid(cap);
+ const needle=p.needle=group(dial,0,.079,0);
+ for(const s of [-1,1]){
+  const pointer=mesh(needle,new T.ConeGeometry(.042,.141,4),s>0?0xe23a26:0x305e83,.001);
+  pointer.scale.z=.24;pointer.rotation.x=s*PI/2;pointer.position.z=.07*s
+ }
+ rigid(needle)
+}
+
+// Lower one knee while keeping the soles fitted to the local terrain. The
+// initial knee comes from the planted ankle and calf, even when crouched.
+function kneel33(w){
+ const c=cos(hero.rotation.y),s=sin(hero.rotation.y);
+ for(const {side,foot,thigh,calf} of legs){
+  const back=side<0,x=back?-.226:.263,z=back?-.244:.193;
+  const floor=clamp(floorAt(player.x+c*x+s*z,player.z+c*z-s*x)-player.y,-.09,.13);
+  const hip=V(side*.17,0,0).applyQuaternion(torso.quaternion).add(torso.position);
+  const jointAt=back?V(-.204,.162,.026):V(.248,.402+floor,.215);
+  const knee=calf.position.clone().multiplyScalar(2).sub(foot.position).lerp(jointAt,w);
+  foot.position.lerp(V(x,(back?.326:.217)+floor,z),w);
+  if(back)foot.position.y+=.036*sin(PI*w);
+  foot.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(back?.938:0,side*.186,0,'YXZ')),w);
+  joint(thigh,hip,knee,.112);joint(calf,knee,foot.position,.081)
+ }
+}
+
+function frameFieldPose33(dt,kind,u=0){
+ const p=fieldPose33;
+ if(p.root)p.root.visible=false;
+ if(p.owner!==life){p.owner=life;p.kind=null;p.rise=0}
+ if(!kind&&!p.kind)return;
+ // Gear is already stowed by the action controller. Never steal the hands
+ // from a gun, a survival interaction, dressing, or an escape animation.
+ if(gun.visible||isDead32()||work32||combat.range||combat.aim||dressing||handScenes.active||
+    life.field31?.captive||panel||(task&&task.kind!=='plot33')||(indoors()&&kind!=='map')){
+  p.kind=null;p.rise=0;return
+ }
+ if(p.kind!==kind){
+  p.rise=Math.max(0,p.rise-dt/.31);
+  if(!p.rise){p.kind=kind;p.age=p.progress=0}
+ }
+ if(!p.kind)return;
+ if(p.kind===kind){p.rise=Math.min(1,p.rise+dt/.31);p.progress=clamp(u,0,1)}
+ p.age+=dt;
+ const shade=p.kind==='observe',reading=p.kind==='map',draw=p.kind==='plot';
+ const t=p.age,f=p.progress;
+ const w=sm(0,1,p.rise)*(draw?sm(0,.177,f)*(1-sm(.817,1,f)):1);
+ if(!w)return;
+ if(!p.root&&!shade)fieldProps33(p);
+ if(p.root){p.root.visible=!shade;p.dial.visible=p.book.visible=p.pen.visible=false}
+ const breath=sin(2.65*t),sweep=sin(2.1*t),write=sm(.218,.765,f);
+ const glance=draw?sm(.44,.535,f)*(1-sm(.535,.62,f)):0;
+ const low=motion.low;
+ const lean=draw?.144+.021*breath-.072*glance:shade?.049+.18*low:.069+.13*low;
+ const twist=draw?-.16+.05*sweep:shade?-.346+.045*sweep:reading?.011*sweep:-.54+.043*sweep;
+ const yaw=shade?.095*sweep+.224:draw?-.111+.03*sweep:reading?.101*sweep:-.207+.045*sweep;
+ const tilt=shade?clamp(rig.pitch*.54-.093,-.182,.116):draw?.302-.31*glance:.287+.029*breath;
+ if(draw)torso.position.lerp(V(-.026,.371+.005*breath,.017),w);
+ torso.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(lean,twist,draw?.052:.014*sweep,'YXZ')),w);
+ if(draw)kneel33(w);
+ head.rotation.x=mix(head.rotation.x,tilt,w);head.rotation.y=mix(head.rotation.y,yaw,w);
+ head.rotation.z=mix(head.rotation.z,shade?.027:draw?-.055:.022*breath,w);
+ for(let i=0;i<2;i++){
+  ears[i].rotation.x+=w*((shade?-.1:.121)+.052*sin(t*4.6+i)-glance*.16);
+  ribbons[i].rotation.x+=w*(lean*.22+.058*sin(4*t+i))
+ }
+ // Rigid props open about their hinges and travel out from the hip.
+ const ready=sm(.22,.93,w),raise=.11*(1-ready);
+ let right,left;
+ if(shade){
+  // Pin the edge of the raised paw to the brim even as the head scans.
+  right=V(-.617,steelCap.visible?.001:-.022,.285).multiply(head.scale)
+   .applyQuaternion(head.quaternion).add(head.position);
+  left=V(.307,.34+.015*breath,.324)
+ }else if(draw||reading){
+  const b=p.book;
+  b.visible=ready>.001;b.scale.setScalar(ready);
+  b.position.set(draw?.048:.013,.317+.007*breath-raise,draw?.606:.578);
+  b.rotation.set((draw?-.31:-.495)+.03*sweep,.073+.054*sweep,.024*breath,'YXZ');
+  b.updateMatrix();
+  left=V(.244,-.126,-.045).applyMatrix4(b.matrix);
+  right=V(-.244,-.126,-.045).applyMatrix4(b.matrix);
+  p.stroke.geometry.setDrawRange(0,Math.round((draw?write:1)*48)*30);
+  if(draw){
+   const lift=.073*(1-sm(.173,.216,f)+sm(.765,.811,f));
+   const tip=p.curve.getPointAt(write).add(V(0,lift,0)).applyMatrix4(b.matrix);
+   const axis=V(-.59+.098*sin(f*35),.95,.031+.105*cos(f*39)).normalize().applyQuaternion(b.quaternion);
+   right=tip.clone().addScaledVector(axis,.183);
+   const size=sm(.73,.99,w);
+   p.pen.visible=size>.001;p.pen.scale.setScalar(size);
+   p.pen.position.copy(right).lerp(tip,size);p.pen.quaternion.setFromUnitVectors(Y,axis)
+  }
+ }else{
+  const d=p.dial;
+  d.visible=ready>.001;d.scale.setScalar(Math.max(.001,ready));
+  d.position.set(-.213,.347+.012*breath-raise,.542);
+  d.rotation.set(-.19+.052*breath,.06*sweep,.041*breath,'YXZ');
+  p.cap.rotation.x=2.24*sm(.55,1,w);
+  // Project geographic north into the inclined dial plane, including the
+  // hero and torso rotations. A brief overshoot settles after opening.
+  const q=d.getWorldQuaternion(new T.Quaternion());
+  const ax=V(1,0,0).applyQuaternion(q),az=V(0,0,1).applyQuaternion(q);
+  p.needle.rotation.y=Math.atan2(az.x,-ax.x)+.26*sin(15*t)*Math.exp(-8*t);
+  d.updateMatrix();
+  right=V(-.149,-.126,-.033).applyMatrix4(d.matrix);
+  left=V(.228,.063,-.071).applyMatrix4(d.matrix)
+ }
+ for(const a of arms){
+  const s=a.side,salute=shade&&s<0;
+  const shoulder=V(s*(salute?.433:.34),salute?.672:.539,salute?.129:shade?.027:draw||reading?.091:.132);
+  const goal=s<0?right:left;
+  const guide=salute?V(-1.4,-.71,.225):V(s*.99,-.95,-.34);
+  const jointAt=bend(shoulder,goal,guide,salute?.353:.299);
+  const point=a.paw.position.clone().lerp(goal,w),elbow=a.elbow.clone().lerp(jointAt,w);
+  const arc=sin(PI*w);
+  point.x+=s*(salute?.144:.083)*arc;point.z+=.043*arc;
+  elbow.x+=s*.064*arc;
+  dressArm(a,a.shoulder.clone().lerp(shoulder,w),elbow,point);
+  if(salute)a.paw.rotation.z+=1.16*w
+ }
+}
+
+// A north-up field sheet. Drawing uses a private seed so opening the map
+// never changes a loot roll or a patrol. Only the unmarked paper is cached.
+const atlas33=(()=>{
+ const N=1024,X=x=>601+x*5.68,Y=z=>683+z*5.68,ink='#664527',cream='#fff2c9',red='#b02e24',blue='#1c6464';
+ const symbols={
+  water:['水源','#21789d','M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2ZM8 15q0 3 3 3'],
+  food:['食物','#97501c','M3 13Q4 5 15 4C23 3 23 12 18 17Q12 22 5 20Q1 19 3 13ZM8 8l3 4m2-7 3 4'],
+  house:['住处','#924627','M2 11l10-8 10 8m-17-2v12h14V9m-9 12v-7h4v7'],
+  camp:['营火','#c44f18','M9 17Q2 14 8 6l2 4q3-4 1-8 5 2 5 8l2-2q4 8-4 9 2-2-2-5-3 3-1 5ZM5 19l14 3M5 22l14-3'],
+  danger:['危险','#ab281f','M12 3 2 21h20ZM12 10v4m0 3v.1'],
+  patrol:['巡逻','#773331','M3 7Q5 0 10 4l-1 8-5-1ZM4 14l5 1v2q-3 3-5-1ZM14 11Q15 4 20 8l-1 8-5-1ZM14 18l5 1v2q-4 3-5-1Z'],
+  look:['瞭望','#476736','M1.5 12Q12-3 22.5 12 12 27 1.5 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
+  flag:['自定','#643d5b','M12 2v6m-1 8v6M2 12h6m8 0h6M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM12 12h.1']
+ };
+ let g,seed,baseMap,memoryMap,tool='',selected=null,selection='',sheet,notice='',bound=false;
+ const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const wig=n=>(rand()*2-1)*n;
+ function paint(fill,stroke,width){
+  if(fill){g.fillStyle=fill;g.fill()}
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
+ }
+ function oval(x,y,r,s,c,b,w=1,a=0){
+  g.beginPath();g.ellipse(x,y,r,s,a,0,TAU);paint(c,b,w)
+ }
+ function poly(p,c,b,w=1){
+  g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+  if(c)g.closePath();
+  paint(c,b,w)
+ }
+ const line=(p,c=ink,w=2)=>poly(p,null,c,w);
+ function local(x,y,k,angle,fn){
+  g.save();g.translate(x,y);g.scale(k,k);g.rotate(angle);fn();g.restore()
+ }
+ function text(str,x,y,size,c=ink,rim=cream,width=5){
+  g.font='bold '+size+'px STKaiti,KaiTi,"Noto Serif CJK SC",serif';
+  g.textAlign='center';g.textBaseline='middle';
+  if(rim){g.strokeStyle=rim;g.lineWidth=width;g.strokeText(str,x,y)}
+  g.fillStyle=c;g.fillText(str,x,y)
+ }
+ function setup(ctx){
+  g=ctx;g.setTransform(1.5,0,0,1.5,0,0);g.lineCap='round';g.lineJoin='round'
+ }
+ function wash(x,y,rx,ry,c,n=16){
+  const phase=wig(3),p=[];
+  for(let i=0;i<n;i++){
+   const a=i*TAU/n,r=1+wig(.087)+.047*sin(5*a+phase);
+   p.push(x+rx*cos(a)*r,y+ry*sin(a)*r)
+  }
+  poly(p,c)
+ }
+ function paper(){
+  g.fillStyle='#f5e3b7';g.fillRect(0,0,N,N);
+  for(let j=0;j<155;j++)wash(rand()*N,rand()*N,15+rand()*144,18+rand()*84,j%3?'#fffbe21a':'#c2903b0a');
+  for(let i=0;i<4;i++)local(512,512,1,i*PI/2,()=>{
+   for(let j=0;j<3;j++){
+    const p=[-512,-512,512,-512];
+    for(let k=512;k>=-512;k-=4)p.push(k,-500+wig(10)+j*5);
+    poly(p,'#ad6f3116')
+   }
+  });
+  for(let i=0;i<6;i++)local(i===0||i===3?845:132+i*119,i<3?974:27,1,0,()=>{
+   for(let k=0;k<17;k++)wash(wig(44),wig(28),2+rand()*6,rand()*8,'#a0673422')
+  })
+ }
+ function texture(){
+  // Cross-folds, a faint printed border, paper fibres and pinpricks.
+  for(let i=0;i<2;i++)local(512,512,1,i*PI/2,()=>{
+   for(const x of i?[0]:[-170,170]){
+    const crease=g.createLinearGradient(x-15,0,x+20,0);
+    if(!crease)continue;
+    for(const [t,c] of [[0,'#75482000'],[.39,'#75482017'],[.43,'#7548202d'],[.447,'#fffeea60'],[.51,'#fffde233'],[1,'#fffee700']])crease.addColorStop(t,c);
+    g.fillStyle=crease;g.fillRect(x-15,-512,35,N)
+   }
+  });
+  for(let k=0;k<5100;k++){
+   const x=rand()*N,y=rand()*N;
+   line([x,y,x+wig(3),y+wig(2)],k%3?'#5b401818':'#fffcdb70',.5+rand()*1.1)
+  }
+  for(const gap of [15,21]){
+   g.strokeStyle='#754925a6';g.lineWidth=gap===15?2:.9;g.strokeRect(gap,gap,N-2*gap,N-2*gap)
+  }
+  for(let k=0;k<4;k++)local(512,512,1,k*PI/2,()=>{
+   poly([-490,-495,-485,-490,-490,-485,-495,-490],ink);
+   for(let i=0;i<15;i++)line([-449+64*i,-497,-449+64*i,-487],ink,1)
+  })
+ }
+ function tree(x,y,k,evergreen){
+  local(x,y,k,wig(.08),()=>{
+   oval(3,0,13,4,'#7857192d');
+   line([0,0,0,-16],'#70512e',2.6);
+   if(evergreen){
+    poly([0,-39,-8,-25,-5,-26,-11,-15,-7,-16,-15,-6,-4,-9,0,-6,13,-8,8,-14,12,-13,6,-25,8,-23],'#789666','#616137',1.45);
+    poly([-1,-33,7,-21,4,-22,10,-14,6,-15,10,-9,1,-10],'#446d53a8');
+    line([-8,-12,-3,-16,-7,-15,-3,-23],'#c8ce8a',1.9)
+   }else{
+    const p=[];
+    for(let i=0;i<24;i++){
+     const a=i*TAU/24,r=i%3===0?.85:1+wig(.045);
+     p.push(15*r*cos(a),-23+18*r*sin(a))
+    }
+    poly(p,rand()<.5?'#a7b450':'#bed072','#6a6d34',1.3);
+    wash(5,-18,9,11,'#637c4280',10);wash(-6,-30,5,6,'#fbeb8b9a',9);
+    line([0,-4,1,-18,6,-24],'#564b2d',1.55);line([1,-14,-5,-19],'#584421',1.3)
+   }
+  })
+ }
+ function land(){
+  for(const [x,z,w,d] of [[-28,-73,44,40],[20,-78,49,39],[-38,-33,54,17],[28,-24,41,26],[-16,15,49,37],[31,19,40,32]]){
+   for(let j=0;j<4;j++)wash(X(x)+wig(13),Y(z)+wig(11),w*5.5,d*5.6,'#bcca6b1e',49)
+  }
+  // Ochre hatching represents wheat, not passability or loot.
+  for(const [a,b,c,d] of plots){
+   const x=X(a),y=Y(b),w=X(c)-x,h=Y(d)-y;
+   poly([x,y,x+w-1,y+wig(4),x+w-2,y+h-3,x+2,y+h],'#e6b13d8f','#bd833faa',1.8);
+   for(let i=5;i<w-4;i+=8)line([x+i,y+5+wig(2),x+i-4,y+h-5+wig(3)],i%5?'#ba792c6e':'#fff0a7',2.5);
+   for(let j=0;j<w*h/350;j++)local(x+4+rand()*(w-7),y+9+rand()*(h-10),.77,wig(.27),()=>{
+    line([-4,-8,0,-3,3,-7],'#9b652f9c',1.5);line([0,-11,0,0],'#956c33',1.5)
+   })
+  }
+  for(const [x,z,r,n] of [[-47,-86,16,52],[-53,-62,8,13],[48,-64,11,25],[41,-35,10,12],[52,24,11,18],[-50,-26,11,19],[-49,26,13,22],[-13,34,7,11],[-13,-52,7,8],[33,-18,8,11]]){
+   const group=[];
+   for(let i=0;i<4;i++)wash(X(x)+wig(12),Y(z)+wig(4),r*6,r*5,'#789e531f');
+   for(let i=0;i<n;i++){
+    const a=rand()*TAU,d=r*Math.sqrt(rand());
+    group.push([X(x+d*cos(a)),Y(z+d*sin(a))])
+   }
+   for(const [px,py] of group.sort((a,b)=>a[1]-b[1]))tree(px,py,.6+rand()*.53,z< -50||rand()<.3)
+  }
+  // A few pencilled contour rings around actual rises.
+  for(const [x,z,r] of [[-23,-27,16],[52,21,18],[14,-89,20],[-50,-82,21],[-60,17,17],[-14,49,14]]){
+   for(let k=0;k<4;k++){
+    const p=[];
+    for(let i=0;i<=64;i++){
+     const a=i*TAU/64,d=r*5.4*(.51+k*.17+.058*sin(3*a)+.035*cos(5*a)+wig(.015));
+     p.push(X(x)+d*cos(a),Y(z)+d*sin(a)*.69)
+    }
+    line(p,'#98733947',1.6)
+   }
+  }
+  for(let i=0;i<145;i++){
+   const px=250+rand()*670,py=67+rand()*858;
+   line([px-5,py-4,px,py,px+1,py-6,px+2,py,px+6,py-4],'#7b80265e',1.55)
+  }
+  const road=[X(-13),N+24];
+  for(const p of paths[0].pts)road.push(X(p.x)+wig(.65),Y(p.z));
+  road.push(X(36),-24);
+  for(const [c,w] of [['#a17238',23],['#e8be74',20],['#fff0be',16]])line(road,c,w);
+  g.setLineDash([2,4,4,7]);line(road,'#9573419a',1.5);g.setLineDash([])
+ }
+ function stream(memory){
+  const course=[];
+  for(let i=-112;i<86;i+=.7)course.push(X(i),Y(river(i))+wig(.85));
+  for(const [c,w] of [['#b18b4d40',64],['#f7edc6',56],['#5a8371',47],['#afd6bd',43],['#62b0bc',36],['#57a0ad',20]]){
+   line(course,memory?'#77796c2a':c,w)
+  }
+  if(memory)return;
+  for(let i=0;i<105;i++){
+   const x=-111+rand()*196,y=Y(river(x))+wig(15);
+   line([X(x)-8,y+1,X(x),y,X(x)+rand()*20,y+wig(2)],i%2?'#fffcd0ae':'#207585a6',1+rand()*1.3)
+  }
+  for(let i=0;i<40;i++){
+   const x=-107+rand()*190,z=river(x)+(i%2?1:-1)*(4+rand());
+   oval(X(x),Y(z),3+rand()*3,2.3,'#deca96','#917443',1)
+  }
+  local(148,Y(river(-80)),1,-.045,()=>text('双 溪 河',0,1,22,'#275762','#e9f1c8',4))
+ }
+ function compass(){
+  local(136,138,1,0,()=>{
+   oval(0,0,71,71,'#fff1c385',ink,2);oval(0,0,61,61,null,ink,1.2);
+   for(let j=0;j<48;j++)local(0,0,1,TAU*j/48,()=>line([0,-71,0,j%3?-66:-61],ink,j%3?1.1:1.7));
+   for(let j=1;j<=8;j++)local(0,0,1,PI*j/4,()=>{
+    const d=j%2?53:84;
+    poly([-12,0,0,-d,12,0],j===8?'#e8834b':'#fff7cf',ink,1.8);
+    poly([0,0,0,-d,12,0],j===8?red:ink)
+   });
+   oval(0,0,10,10,'#ffcb62',ink,2);oval(0,0,4,4,ink);
+   text('北',0,-98,25,red);text('S',0,99,20);text('W',-96,1,20);text('E',96,1,20)
+  })
+ }
+ function title(memory){
+  local(150,884,1,-.057,()=>{
+   line([-96,-33,-30,-32,-24,-27,22,-27,29,-32,96,-33],ink,2);
+   for(const i of [-1,0,1])poly([i*12,-33,i*12+4,-37,i*12,-41,i*12-4,-37],ink);
+   text(memory?'记 忆 草 图':'双 溪 河 谷',0,3,32);
+   line([-97,30,0,33,97,30],ink,2);line([-71,36,0,38,71,36],ink,1);
+   text('CARNET  DE  ROUTE',0,58,16,'#82572d',null)
+  });
+  if(memory)return;
+  const x=847,y=973;
+  for(let i=0;i<4;i++)poly([x+i*28,y,x+(i+1)*28,y,x+(i+1)*28,y+7,x+i*28,y+7],i%2?cream:ink,ink,1.6);
+  text('0',x,y-13,19);text('20 m',x+112,y-13,18)
+ }
+ function underlay(memory){
+  const c=document.createElement('canvas');c.width=c.height=1536;setup(c.getContext('2d'));
+  seed=3751;paper();if(!memory)land();stream(memory);compass();title(memory);texture();return c
+ }
+ function block(x,y,w,h,c,b=ink,l=2){
+  poly([x,y,x+w,y-1,x+w-1,y+h,x+1,y+h],c,b,l)
+ }
+ function mill(){
+  oval(5,0,38,7,'#67452b45');
+  poly([-25,0,-15,-48,14,-50,26,-1],cream,ink,3);
+  poly([10,-43,14,-48,25,-3,9,-2],'#d7a058');
+  poly([-23,-44,-20,-52,-6,-62,6,-62,18,-52,23,-45],'#c35b33',ink,3);
+  oval(1,-8,7,10,'#965123',ink,2);block(-6,-10,14,9,'#975323');
+  line([13,-11,22,-12],'#996136');line([-22,-8,-14,-7],'#996136');
+  local(0,-45,1,.595,()=>{
+   for(let i=0;i<4;i++)local(0,0,1,i*PI/2,()=>{
+    line([0,-1,0,-50],ink,3.7);
+    poly([0,-8,0,-50,14,-48,10,-8],'#fff4cc',ink,2.5);
+    for(let y=-15;y> -49;y-=9)line([1,y,10,y+1],'#bd8948',1.6)
+   });
+   oval(0,0,7,7,'#cd632b',ink,2.8);oval(0,0,2,2,ink)
+  })
+ }
+ function church(){
+  oval(7,0,50,9,'#544a313f');
+  block(-18,-40,56,42,'#ffdf9e',ink,2.6);
+  poly([-20,-39,-5,-61,25,-61,43,-37],'#bc593e',ink,2.6);
+  for(let i=0;i<3;i++)line([-1+12*i,-56,8+12*i,-43],'#943c29',2);
+  for(let x=14;x<40;x+=13)block(x,-29,6,16,'#586f71');
+  block(-32,-68,36,71,'#fff5d2',ink,3);block(-2,-66,9,69,'#dcb377');
+  poly([-38,-65,-14,-105,11,-66],'#496e7b',ink,3);
+  poly([-34,-67,-14,-102,-13,-67],'#88a6a3');
+  line([-14,-98,-14,-119],'#694720',3);line([-21,-113,-7,-113],ink,3);
+  oval(-14,-45,12,12,'#ffde8a',ink,2);line([-14,-53,-14,-44,-9,-42],ink,2);
+  oval(-15,-14,9,11,'#9b5931',ink,2);block(-24,-15,19,16,'#a75f38');line([-15,0,-15,-20])
+ }
+ function bridge(){
+  block(-19,-39,39,77,'#d9994e',ink,3);
+  for(let i=-32;i<37;i+=8)line([-17,i,18,i-1],'#865031',1.9);
+  for(let x of [-20,20]){
+   line([x,-40,x,39],ink,6);line([x-1,-40,x-1,37],'#f0bd72',2);
+   for(let i=-36;i<=37;i+=24)oval(x,i,4,4,'#fbdf9a',ink,2.6)
+  }
+ }
+ function house(barn){
+  oval(0,0,34,6,'#69461d40');
+  block(-26,-26,52,29,barn?'#bd643c':cream,ink,3);
+  block(0,-27,26,30,barn?'#9e4d3b':'#deab6b',ink,2);
+  block(12,-48,7,20,'#a35c3e');
+  poly([-33,-23,-13,-46,13,-46,32,-24,4,-24,-13,-43,-27,-24],'#c25636',ink,2.8);
+  poly([-25,-21,-13,-40,0,-22],barn?'#bc6c3a':cream);
+  block(-19,-16,13,18,'#79432c');
+  if(barn){line([-17,-15,-9,-1],cream);line([-9,-15,-16,0],cream)}
+  else block(8,-17,10,11,'#537e7e')
+ }
+ function well(){
+  oval(0,-2,23,7,'#d7b682',ink,2);block(-22,-16,45,14,'#e4d6ac');
+  oval(0,-16,22,8,'#f5dea6',ink,2);oval(0,-16,14,5,'#53a6bd',ink,2);
+  for(const x of [-14,14])line([x,-14,x,-42],ink,4);
+  line([-14,-29,14,-29]);line([-2,-29,-2,-16]);
+  poly([-27,-35,-10,-50,9,-50,26,-35],'#b65430',ink,3)
+ }
+ function chest(){
+  block(-23,-29,46,32,'#dfa637',ink,3);
+  block(-23,-29,46,11,'#f4c053',ink,3);
+  for(const a of [-15,15])line([a,-27,a,0],ink,4);
+  block(-4,-21,9,10,cream)
+ }
+ function pointIcon(p){
+  if(p.kind==='house'||p.kind==='barn')house(p.kind==='barn');
+  else if(p.kind==='well')well();
+  else if(p.kind==='bridge')bridge();
+  else if(p.kind==='mill')mill();
+  else if(p.kind==='church')church();
+  else if(p.kind==='cache'||p.kind==='box')chest();
+  else if(p.kind==='wood'){tree(-7,4,.98,true);tree(8,4,1.25,true)}
+  else if(p.kind==='fruit'){
+   tree(0,4,1.36,false);
+   for(const [x,y] of [[-12,-22],[6,-34],[12,-17]])oval(x,y,5,5,'#dd4d31',ink,1.5)
+  }else if(p.kind==='camp'){
+   poly([-14,-2,-21,-16,-14,-35,-6,-21,-1,-46,14,-26,21,-14,14,-2],'#f07526',ink,2.7);
+   poly([-7,-2,-9,-14,-4,-8,2,-25,10,-5],'#ffef84');
+   line([-20,3,19,-4],ink,5);line([18,3,-19,-4],ink,5)
+  }else symbol('danger',0,-8,.94);
+ }
+ function symbol(key,x,y,k){
+  const [label,c,path]=symbols[key]||symbols.flag;
+  local(x,y,k,0,()=>{
+   oval(1,2,22,22,'#75472c61');oval(0,0,21.5,21.5,'#fff6d3',c,3.6);
+   if(typeof Path2D==='undefined'){text(label[0],0,1,20,c,null);return}
+   g.scale(1.37,1.37);g.translate(-12,-12);g.lineWidth=2.2;g.strokeStyle=c;g.stroke(new Path2D(path))
+  })
+ }
+ function flag(x,y){
+  local(x,y,1,0,()=>{
+   line([0,1,0,-53],cream,9);line([0,0,0,-53],ink,4);
+   poly([0,-52,43,-39,0,-23],red,cream,4);
+   poly([0,-52,43,-39,0,-23],null,ink,2);oval(0,-53,4,4,'#e4a334',ink,2)
+  })
+ }
+ function ring(x,y,r,c,fill){
+  g.setLineDash([9,6]);oval(x,y,r,r,fill,c,3);g.setLineDash([])
+ }
+ function route(r,live){
+  if(!r.points.length)return;
+  const [u,v]=r.points[0],a=r.points[r.points.length-1];
+  const points=r.points.flatMap(([x,z])=>[X(x),Y(z)]);
+  const c=live?'#a45127':blue;
+  if(r===selected)line(points,'#f1a12299',20);
+  line(points,'#fff9e3ce',10);
+  g.setLineDash(live?[4,9]:[10,9]);line(points,c,5);g.setLineDash([]);
+  oval(X(u),Y(v),7,7,cream,c,4);
+  oval(X(a[0]),Y(a[1]),7,7,c,cream,2)
+ }
+ const me=()=>indoors()?life.home:player;
+ const exact=s=>s.nav>=1||s.compass||s.cart>=2;
+ // A well, a wood pile and a berry bush can be less than 3 m apart.
+ // Keep their true anchor dots; offset crowded illustrations with leader lines.
+ const callouts=[];
+ function records(m){
+  callouts.length=0;
+  const boxes=[[X(-22),Y(7),61,15],...m.pins.map(p=>[X(p.x),Y(p.z),21,21])];
+  const blocked=(a,b,w,h)=>a<w+25||b<h+25||a>N-w-25||b>N-h-25||
+   boxes.some(([x,y,u,v])=>Math.abs(a-x)<u+w&&Math.abs(b-y)<v+h);
+  const signs=landmarks().filter(p=>!m.points.some(q=>q.kind===p.kind&&Math.abs(q.x-p.x)<10));
+  const all=signs.concat(m.points),fixed=p=>['church','mill','bridge'].includes(p.kind);
+  all.sort((p,q)=>Number(fixed(q))-Number(fixed(p)));
+  for(const p of all){
+   const x=X(p.x),y=Y(p.z),large=fixed(p),bridge=p.kind==='bridge';
+   const height=bridge?0:large?46:16;
+   let a=x,b=y-height;
+   if(!large&&blocked(a,b,23,23)){
+    outer:for(const radius of [38,53,72,94])for(const angle of [0,4,2,6,1,7,3,5]){
+     const u=x+radius*cos(angle*PI/4),v=y-height+radius*sin(angle*PI/4);
+     if(blocked(u,v,23,23))continue;
+     a=u;b=v;break outer
+    }
+    line([x,y,a,b],cream,4);line([x,y,a,b],ink,2);oval(x,y,4,4,ink,cream,1)
+   }
+   boxes.push([a,b,bridge?24:large?45:23,large?45:23]);
+   callouts.push({p,a,b,h:height,bridge,large,rough:signs.includes(p)})
+  }
+  text('风 车 麦 田',X(-22),Y(7),23,'#7e5624','#ffe491');
+  for(const e of callouts){
+   const {p,a,b,h,bridge,large,rough}=e;
+   if(p===selected)ring(a,b,large?45:31,'#9a4d1e','#ffd358ba');
+   g.globalAlpha=rough?.84:1;
+   local(a,b+h,large?1:.81,0,()=>pointIcon(p));g.globalAlpha=1;
+   if(!large&&m.points.length>4&&p!==selected)continue;
+   const size=large?25:22,w=p.label.length*size/2+4;
+   const side=p.x<0?-1:1;
+   for(const [tx,ty] of [[a+(bridge?side*(w+25):0),b+(bridge?0:h+22)],[a+side*(w+26),b],[a-side*(w+26),b],[a,b-(large?69:40)]]){
+    if(blocked(tx,ty,w,14))continue;
+    boxes.push([tx,ty,w,14]);text(p.label,tx,ty,size);e.caption=[tx,ty,w];break
+   }
+  }
+ }
+ function chart(s){
+  const m=s.map,here=me(),x=X(here.x),y=Y(here.z);
+  const cache=life.field31?.cache;
+  const bg=m?(baseMap??=underlay(false)):(memoryMap??=underlay(true));
+  seed=1861;setup($('#map').getContext('2d'));
+  g.scale(zoom,zoom);g.translate(-left,-top);g.drawImage(bg,0,0,N,N);
+  const canLocate=exact(s);
+  if(!canLocate){
+   const u=X(Math.round(here.x/10)*10),v=Y(Math.round(here.z/10)*10);
+   ring(u,v,52,'#b43423','#e4543035')
+  }
+  if(m){
+   for(const p of m.points)if(p.kind==='post'&&s.cart>=3)ring(X(p.x),Y(p.z),18*5.68,'#b73926b0','#b7392623');
+   for(const r of m.routes)route(r,false);
+   if(m.recording)route(m.recording,true);
+   records(m);
+   for(const p of m.pins){
+    if(p===selected)ring(X(p.x),Y(p.z),30,'#b14b29','#ffd264b3');
+    symbol(p.kind,X(p.x),Y(p.z),1)
+   }
+  }
+  if(cache){
+   const a=X(cache.x),b=Y(cache.z);
+   ring(a,b,47,'#b37415','#ffd66664');local(a,b,1,0,chest);text('遗失装备',a,b+23,24)
+  }
+  if(canLocate){
+   local(x,y,1,-here.heading,()=>{
+    oval(0,0,25,25,'#fcf4cd99');
+    const arrow=[0,24,-17,-19,0,-11,17,-19];
+    poly(arrow,'#c54429',cream,8);poly(arrow,'#d94728','#861f17',2.2);
+    poly([0,18,-11,-13,0,-7],'#fe8d56')
+   })
+  }
+  if(m?.goal)flag(X(m.goal.x),Y(m.goal.z))
+ }
+ let zoom=1,left=0,top=0,pan=null,suppress=false;
+ function panTo(x,y){
+  left=clamp(x,0,N-N/zoom);top=clamp(y,0,N-N/zoom)
+ }
+ function bindZoom(){
+  const map=$('#map'),btn=$('#magnify33');
+  btn.onclick=()=>{
+   zoom=zoom===1?2:1;
+   const target=selected?.x!=null?selected:me();
+   panTo(X(target.x)-N/(2*zoom),Y(target.z)-N/(2*zoom));
+   draw()
+  };
+  map.onpointerdown=e=>{
+   suppress=false;
+   if(zoom===1||e.button!==0||pan)return;
+   pan={id:e.pointerId,x:e.clientX,y:e.clientY,left,top};
+   map.setPointerCapture(e.pointerId)
+  };
+  map.onpointermove=e=>{
+   if(pan?.id!==e.pointerId)return;
+   const dx=e.clientX-pan.x,dy=e.clientY-pan.y,k=N/map.getBoundingClientRect().width/zoom;
+   if(!suppress&&Math.hypot(dx,dy)<5)return;
+   suppress=true;panTo(pan.left-k*dx,pan.top-k*dy);chart(skills33())
+  };
+  map.onlostpointercapture=map.onpointerup=map.onpointercancel=e=>{if(pan?.id===e.pointerId)pan=null}
+ }
+ function reset(){
+  zoom=1;left=top=0;pan=null;suppress=false;
+  selected=sheet=null;callouts.length=0;tool=selection=notice=''
+ }
+ const same=(p,q)=>p&&q&&p.x===q.x&&p.z===q.z&&p.label===q.label;
+ const markerTime=p=>'第 '+(Math.floor(p.time/24)+1)+' 天 '+timeStr(p.time);
+ const stamps=[];
+ function bind(){
+  if(bound)return;
+  bound=true;bindZoom();
+  for(const [key,[label,tint,d]] of Object.entries(symbols)){
+   const b=document.createElement('button');
+   b.setAttribute('aria-label','标记'+label);b.dataset.ink=key;
+   b.style.setProperty('--ink',tint);
+   b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'+label;
+   b.onclick=()=>{
+    selected=null;notice=selection='';tool=tool===key?'':key;draw()
+   };
+   stamps.push(b);$('#stamps33').append(b)
+  }
+  $('#map').onclick=onMap;
+  $('#removePin33').onclick=()=>{
+   const m=skills33().map,i=m?.pins.indexOf(selected);
+   if(!m||i<0)return;
+   if(same(selected,m.goal))setGoal33(null);
+   m.pins.splice(i,1);selected=null;selection='';notice='已擦去手绘标记。';remember();draw()
+  };
+  $('#setPin33').onclick=()=>{
+   const m=skills33().map;if(!m)return;
+   const clear=!selected||same(selected,m.goal);
+   setGoal33(clear?null:selected);
+   selected=null;selection=tool='';notice=clear?'已收起目的地旗帜。':'';
+   pencil33();remember();draw()
+  }
+ }
+ const landmarks=()=>[
+  {x:-23,z:-29,kind:'mill',label:'风车岭'},
+  {x:10,z:-88,kind:'church',label:'白石教堂'},
+  {x:7,z:river(7),kind:'bridge',label:'双溪大桥'}
+ ];
+ function onMap(e){
+  if(suppress){suppress=false;return}
+  const m=skills33().map;
+  if(!m)return;
+  const b=$('#map').getBoundingClientRect();
+  const a=left+(e.clientX-b.x)*N/b.width/zoom,v=top+(e.clientY-b.y)*N/b.height/zoom;
+  if(!Number.isFinite(a+v))return;
+  const x=Math.round((a-601)/5.68*10)/10,z=Math.round((v-683)/5.68*10)/10;
+  const inside=x>=-93&&x<=62&&z>=-103&&z<=43&&(x>=-62||z>=-39&&z<=16);
+  notice=selection='';selected=null;
+  if(tool){
+   if(!inside){notice='这处在行军范围外，请换个位置。';draw();return}
+   if(m.pins.length>=32){tool='';notice='地图已满，点选旧标记可擦去。';draw();return}
+   const p={x,z,time:life.time,kind:tool,label:symbols[tool][0]};
+   m.pins.push(p);selection='mark';selected=p;tool='';
+   pencil33();remember();draw();return
+  }
+  // Prioritise nearby pins over a trail beneath them. Tapping on the
+  // drawn building as well as on its ground position selects the record.
+  let best=Math.max(25,16*N/b.width/zoom);
+  function hit(p,type,delta){
+   if(delta>=best)return;
+   best=delta;selected=p;selection=type
+  }
+  const d=(p,h=0)=>Math.hypot(a-X(p.x),v-Y(p.z)+h);
+  for(const p of m.pins)hit(p,'mark',d(p)*.74);
+  for(const {p,a:u,b:t,caption,rough,h} of callouts){
+   const type=rough?'landmark':'point';
+   hit(p,type,Math.min(d(p),Math.hypot(a-u,v-t),Math.hypot(a-u,v-t+h*.7)));
+   if(caption&&Math.abs(a-caption[0])<caption[2])hit(p,type,Math.abs(v-caption[1])+6)
+  }
+  if(!selected)for(const r of m.routes){
+   for(const [x,z] of r.points)hit(r,'route',Math.hypot(a-X(x),v-Y(z)))
+  }
+  draw()
+ }
+ function distanceNote(metres){
+  const q=body.amount,pace=1.36*1.27*(1-.222*q)*(1+.072*q);
+  const hours=metres/pace*rate/36;
+  return '步行约 '+Math.ceil(hours*60)+' 分钟，水分 −'+Math.ceil(hours*3.95*1.16)+'，精力 −'+Math.ceil(hours*5)+'。'
+ }
+ function notes(s){
+  const m=s.map,p=selected,goal=m?.goal;
+  let title='',note='',prompt=$('#setPin33');
+  prompt.hidden=true;
+  $('#removePin33').hidden=selection!=='mark';
+  if(!m){
+   title='行囊里的地图被收走了';
+   note=(life.field31?.cache?'金圈是遗失装备的大致位置。':'')+'可回营取回原图，或到农舍领纸重绘。'
+  }else if(tool){
+   title='落笔 · '+symbols[tool][0];
+   note='点地图放置标记。再点一次工具即可收笔。'
+  }else if(selection==='route'){
+   title=p.label;note=markerTime(p)+' 绘制';
+   const metres=trailLength33(p.points);
+   if(s.cart>=2)note+=' · '+Math.round(metres)+' 米';
+   if(s.cart>=3)note+='。'+distanceNote(metres)
+  }else if(p){
+   title=(selection==='mark'?'手绘 · ':'')+p.label;
+   note=selection==='landmark'?'出发前得到的草图。到附近观察后可以实地测绘。':markerTime(p)+' 记录';
+   if(p.kind==='post')note+=s.cart>=3?'。红圈估计巡逻范围，敌人可能已离开。':'。敌人可能已离开。';
+   else if(s.cart>=2)note+=' · 直线约 '+Math.round(Math.hypot(p.x-me().x,p.z-me().z))+' 米';
+   prompt.hidden=false;prompt.textContent=same(p,goal)?'取消目的地':'设为目的地'
+  }else if(goal){
+   title='目的地 · '+goal.label;
+   note='红旗处是你选定的地点。点别处的图记可更换目的地。';
+   prompt.hidden=false;prompt.textContent='取消目的地'
+  }else{
+   title=exact(s)?'红箭头标出所在位置和朝向':'你在红色虚线圈附近';
+   note=zoom>1?'拖动查看各处，点图记可指定目的地。':'在野外按 Q 观察、E 速写。选标记后点图落笔，点图记可指定目的地。'
+  }
+  $('#place33').textContent=title;
+  $('#note33').textContent=notice||note
+ }
+ function draw(){
+  bind();
+  const s=skills33(),m=s.map,locked=!!life.field31?.captive;
+  if(sheet!==m){reset();sheet=m;$('#guidebook .margin33').scrollTop=0}
+  $('#atlasTitle33').textContent=m?'行军地图':'记忆草图';
+  $('#surveyCount33').textContent=m?ranks33[s.cart]+' · 实绘 '+m.points.length+' 处 · 路线 '+m.routes.length+' 段':'西谷仓 · 遗失装备';
+  $('#here33').textContent=exact(s)?'位置':'约略位置';
+  $('#here33').classList.toggle('exact33',exact(s));
+  $('#mapKey33').hidden=!m;
+  $('#pinCount33').textContent=(m?.pins.length||0)+' / 32';
+  for(const b of stamps)b.setAttribute('aria-pressed',String(tool===b.dataset.ink));
+  $('#map').classList.toggle('stamp33',!!tool);
+  $('#map').classList.toggle('zoom33',zoom>1);
+  const zoomText=zoom===1?'放大地图':'缩回全图';
+  $('#magnify33').setAttribute('aria-label',zoomText);$('#magnify33').title=zoomText;
+  $('#plus33').style.display=zoom===1?'':'none';
+  const r=m?.recording,rec=$('#recordRoute33'),paper=$('#pickPaper33');
+  $('#abandon33').hidden=!r;
+  rec.hidden=!m;paper.hidden=!!m;
+  rec.disabled=!m||s.cart<1||indoors()||locked;
+  rec.textContent=r?'收笔 · 整理路线':'开始记录路线';
+  rec.setAttribute('aria-pressed',String(!!r));
+  paper.textContent=indoors()?'领取绘图纸':'进入农舍领取绘图纸';paper.disabled=!indoors()||locked;
+  const tip=$('#routeTip33');
+  tip.hidden=!m;
+  tip.textContent=!s.cart?'记录 3 类地标后可绘制路线，已记录 '+s.kinds.length+' 类。':indoors()||locked?'回到野外才能记录路线。':
+   r?'已走 '+Math.floor(trailLength33(indoors()?r.points:[...r.points,[player.x,player.z]]))+' 米，走满 11 米并离起点 9 米可收笔。':'按下后记录脚步，再打开地图收笔。';
+  $('#restart').disabled=locked;
+  notes(s);chart(s)
+ }
+ return {draw,reset}
+})();
+function drawMap(){atlas33.draw()}
+function resetAtlas33(){atlas33.reset()}
+
+// Observation never opens a pause menu. The previous carry state is restored
+// on every exit, including capture, loss of focus, writing and room changes.
+let survey33=null,book33=false,holdQ33=0;
+function endSurvey33(){
+ const v=survey33;if(!v)return;
+ survey33=null;holdQ33=0;
+ if(v.life===life){
+  params.carry=v.carry&&canArm32();
+  rig.wanted=v.zoom;rig.targetPitch=clamp(rig.targetPitch,-.18,1.02);
+  updateToggles()
+ }
+ document.body.classList.remove('survey33');$('#lens33').hidden=true;
+ $('#observe33').setAttribute('aria-pressed','false')
+}
+const compassWord33=angle=>['北','东北','东','东南','南','西南','西','西北'][(Math.round(angle*4/PI)%8+8)%8];
+const azimuth33=p=>Math.atan2(p.x-player.x,player.z-p.z);
+const atNight33=()=>hourOfDay()>=20||hourOfDay()<4.5;
+function toggleSurvey33(){
+ if(survey33){endSurvey33();return}
+ if(!readied||combat.range||isDead32()||locked()||indoors()||life.field31?.captive)return;
+ awake();still();routePlan=null;
+ survey33={life,carry:params.carry,zoom:rig.wanted,id:'',elapsed:0,quiz:null,needle:false,target:null,hold:0};
+ params.carry=false;rig.wanted=.83;rig.targetPitch=clamp(rig.targetPitch,-.15,.26);
+ document.body.classList.remove('clean');document.body.classList.add('survey33');updateToggles();
+ $('#observe33').setAttribute('aria-pressed','true');
+ $('#lens33').hidden=false;$('#message').hidden=true;
+ view33(0)
+}
+function sightSites33(){
+ const kinds={door:'house',well:'well',camp:'camp',apple:'fruit',berry:'fruit',crate:'box',wood:'wood'};
+ const list=[];
+ for(const o of outsideStops){
+  const kind=kinds[o.kind];if(!kind)continue;
+  const {x,z}=kind==='house'?farmSites[o.index]:{x:o.fx,z:o.fz};
+  const size=kind==='house'?7:kind==='fruit'&&o.kind==='apple'?1:.8;
+  const prop=props2.find(p=>p.s===o);
+  list.push({id:o.id,label:o.label,kind,x,z,size,y:o.y+(kind==='camp'?.93:0),model:prop?.g})
+ }
+ for(const [id,kind,label,x,z,size,h] of [
+  ['mill','mill','风车岭',-23,-29,3.45,8.3],['church','church','白石教堂',10,-88,9,14],
+  ['main','bridge','双溪大桥',7,river(7),1,1.5],['west','bridge','西侧小桥',-29,river(-29),1,1.5],
+  ['barn','barn','西谷仓',-78,-3,7,5]
+ ])list.push({id,kind,label,x,z,size,y:floorAt(x,z)+h});
+ return list
+}
+let sites33;
+function inSight33(p){
+ const d=gapTo(p),eye=V(player.x,player.y+1.95-.42*motion.low,player.z);
+ const goal=V(p.x,p.y,p.z);
+ if(d>1){
+  const t=Math.max(.02,1-(p.size||0)/d);
+  goal.lerpVectors(eye,goal,t);
+  if(segmentObstruction(eye,goal)<.999)return false;
+  for(let i=2;i<d*t-1;i+=1.65){
+   const x=mix(eye.x,p.x,i/d),z=mix(eye.z,p.z,i/d);
+   if(floorAt(x,z)>mix(eye.y,p.y,i/d)+.2)return false
+  }
+ }
+ return true
+}
+function targets33(){
+ const s=skills33(),list=[],night=atNight33();
+ sites33??=sightSites33();
+ const all=sites33.concat(front31.ai.units.filter(e=>e.hp>0).map(e=>({...post33(e),y:e.y+1.8,size:.23})));
+ for(const p of all){
+  if(p.model&&!p.model.visible)continue;
+  const d=gapTo(p),offset=Math.abs(vAngle(azimuth33(p)+rig.rot)),post=p.kind==='post';
+  const landmark=['mill','church','barn'].includes(p.kind),place=landmark||p.kind==='house';
+  const dist=night?(landmark?32:post?22:18):landmark?90:post?48:place?45:35;
+  if(d>dist||offset>(d<3.8?PI:d<8?.78:.33))continue;
+  const pos=V(p.x,p.y,p.z).project(camera);
+  if(d>=4&&(pos.z>1||pos.z< -1||Math.abs(pos.y)>.96||Math.abs(pos.x)>.98))continue;
+  const seen=s.map?.points.some(q=>q.id===p.id);
+  const can=post||d<=(s.cart>=2?dist:place?16:12);
+  const score=offset*1.8+d*.019+(can?0:.42)+(post?.15:0)+(seen?.37:0)+(d<4?-.68:0);
+  list.push({...p,d,pos,post,can,seen,landmark,score})
+ }
+ return list.sort((a,b)=>a.score-b.score).filter(inSight33)
+}
+function nextSite33(){
+ const v=survey33;
+ if(!v||v.quiz||v.needle||v.list.length<2)return;
+ const i=v.list.findIndex(p=>p.id===v.id);
+ v.choice=v.list[(i+1)%v.list.length].id;view33(0)
+}
+function calibration33(v){
+ if(atNight33()){
+  const face=v.skyVisible&&Math.abs(vAngle(rig.rot))<.32;
+  return {method:'星光',clue:'北极星在北方，是天边有四道光芒的亮星。',ready:face}
+ }
+ const p=v.list?.find(p=>p.landmark&&Math.abs(vAngle(azimuth33(p)+rig.rot))<.25);
+ if(p)return {method:'地标',clue:p.label+'在你'+compassWord33(azimuth33(p))+'方，记住它的位置。'};
+ const sun=daylightVector33(hourOfDay());
+ const angle=Math.atan2(sun.x,-sun.z);
+ if(Math.abs(vAngle(angle+rig.rot))<.4)return {method:'太阳',clue:'此刻太阳在'+compassWord33(angle)+'方，转身找北。'};
+ return {method:'影子',clue:'此刻影子指向'+compassWord33(angle+PI)+'方，以它为参照找北。'}
+}
+function faceNorth33(){
+ const v=survey33;if(!v||v.needle)return;
+ if(!v.quiz){
+  const q=calibration33(v);
+  if(q.ready===false)return say('转动镜头，先找到北方那颗带十字光芒的星。',2);
+  v.quiz={...q,start:clock,from:rig.rot};v.hold=0;view33(0);return
+ }
+ const q=v.quiz,s=skills33();
+ if(v.hold<.65)return say('先停稳，等方位线合拢。',1);
+ const err=vAngle(rig.rot);
+ if(Math.abs(err)>PI/7){
+  v.hold=0;
+  return say(Math.abs(err)>PI*.7?'方向相反，试试转过身。':err>0?'偏西了，向右转一些。':'偏东了，向左转一些。',1.6)
+ }
+ const unique=s.fixes.every(f=>gapTo(f)>=15);
+ if(unique&&s.fixes.length<2)s.fixes.push({x:player.x,z:player.z});
+ if(!s.methods.includes(q.method))s.methods.push(q.method);
+ if(q.method==='星光')s.night=true;
+ v.quiz=null;v.hold=0;
+ checkSkills33();remember();
+ say('找准北方 · '+q.method+'辨向'+(s.nav?'':unique?'  1 / 2，换个位置再试':'  离上次地点至少 15 米再试'),2.7)
+}
+function startSketch33(title,done){
+ if(locked()||isDead32()||life.field31.captive||combat.range)return;
+ endSurvey33();
+ const strain=(life.health<45?.9:0)+(life.energy<14?.7:0);
+ taskStart('plot33',3+strain,title,null,null,done,{hp:life.hp});
+ pencil33()
+}
+function cancelSketch33(text='收起画本'){
+ if(task?.kind!=='plot33')return;
+ $('#abort33').hidden=true;task=null;document.body.classList.remove('busy');$('#actionBar').hidden=true;say(text,1.45)
+}
+function drawSite33(){
+ const v=survey33;if(!v||v.needle)return;
+ if(v.quiz){v.quiz=null;view33(0);return}
+ const p=v.target;
+ if(!skills33().map)return say('地图被收走了，进农舍按 M 领取绘图纸。');
+ if(!p||!p.can)return say('靠近目标再记录，熟练后可以远距离测绘。');
+ if(v.elapsed<studyTime33())return say('稳住视线，再看一会儿。',1);
+ // Freeze the observation, never a live reference to a moving sentry.
+ const shot={id:p.id,x:p.x,z:p.z,label:p.label,kind:p.kind};
+ startSketch33('绘制 · '+p.label,()=>{
+  recordPoint33(shot);
+  const n=skills33().kinds.length;
+  say('已记下'+p.label+' · '+(n<3&&shot.kind!=='post'?'地点种类 '+n+' / 3 · ':'')+'按 M 查看地图');pencil33()
+ })
+}
+function studyTime33(){return .55+(life.health<45?.45:0)+(life.energy<14?.25:0)+motion.run*.35}
+function view33(dt){
+ const v=survey33;if(!v)return;
+ if(v.life!==life||indoors()||combat.range||locked()||life.field31?.captive||isDead32()){
+  endSurvey33();return
+ }
+ const s=skills33(),q=v.quiz;
+ const old=v.id;
+ v.list=targets33();
+ const chosen=v.choice&&v.list.find(p=>p.id===v.choice);
+ if(!chosen)v.choice=null;
+ const p=v.target=chosen||v.list[0];v.id=p?.id;
+ $('#nextSite33').hidden=!!q||v.needle||v.list.length<2;
+ v.elapsed=old===v.id&&motion.move<.25?v.elapsed+dt:0;
+ const ready=v.elapsed>=studyTime33();
+ const sky=atNight33()?polaris33:daylightVector33(hourOfDay());
+ const skyPos=camera.position.clone().addScaledVector(sky,100).project(camera);
+ const onSky=v.skyVisible=skyPos.z>0&&skyPos.z<1&&Math.abs(skyPos.x)<.95&&Math.abs(skyPos.y)<.93;
+ const h=$('#target33'),dir=$('#fix33');
+ h.hidden=true;
+ function mark(pos,label){
+  if(Math.abs(pos.y)>.95||Math.abs(pos.x)>.96||pos.z<0||pos.z>=1)return;
+  h.hidden=false;h.style.left=clamp(50+pos.x*50,12,88)+'%';h.style.top=clamp(50-pos.y*50,19,75)+'%';h.textContent=label
+ }
+ const bearing=(Math.round(-rig.rot*180/PI)%360+360)%360;
+ dir.hidden=!!q||!(s.nav||v.needle);
+ if(!dir.hidden)dir.textContent='◆  '+compassWord33(-rig.rot)+(v.needle||s.nav>=3?'   '+bearing+'°':'')+'  ◆';
+ $('#needle33').hidden=!v.needle;
+ $('#needle33 svg').style.transform='rotate('+(rig.rot*180/PI)+'deg)';
+ const needle=$('#checkNeedle33');needle.hidden=!s.compass||!!q;
+ needle.textContent=v.needle?'收起指南针':'指南针';
+ let title,hint;
+ if(v.needle){
+  title='黄铜指南针 · '+compassWord33(-rig.rot)+' '+bearing+'°';
+  hint='红针指北。收起指南针再凭地标练习辨向。'
+ }else if(q){
+  v.hold=motion.move>.12||Math.abs(vAngle(rig.rot-rig.targetRot))>.04?0:v.hold+dt;
+  title='转向北方 · '+q.method+'辨向';hint=q.clue;
+ }else{
+  const clue=calibration33(v);
+  if(p&&(chosen||!onSky||Math.abs(skyPos.x)>.21))mark(p.pos,p.label);
+  else if(onSky)mark(skyPos,atNight33()?'北极星':'太阳');
+  title=p?p.label+(p.seen?' · 已记录':'')+(s.nav>=3?'  '+Math.round(p.d)+' 米':''):'环顾四周';
+  hint=!s.map?'进农舍按 M 补领绘图纸。':p&&!p.can?'再靠近些，熟练后可在远处测绘。':
+    p?.post?'只记下目击位置，狼兵还会移动。':clue.method==='星光'?'寻找有十字光芒的北极星。':'拖动观察，借'+clue.method+'辨认北方。'
+ }
+ put('#viewTitle33',title);put('#viewHint33',hint);
+ $('#north33').hidden=$('#plot33').hidden=v.needle;
+ $('#north33').disabled=!!q&&v.hold<.65;
+ $('#plot33').disabled=!q&&(!p?.can||!s.map||!ready);
+ put('#plotName33',q?'返回':!p?.can||!s.map?'速写':!ready?'观察中':p.seen?'更新':'速写');
+ put('#northName33',q?v.hold>=.65?'确认北方':'停稳…':'辨北');
+ $('#sight33').classList.toggle('steady',q?v.hold>=.65:!!p?.can&&ready)
+}
+
+// The field notebook and the map share the same pause, veil and Escape key.
+const notes33={
+ nav:['换了个地方，抬头再望，还是认得出北方。','沿着认准的方向走，纸上的小点真的出现在眼前。','天黑以后，星星也能领我走回来。'],
+ cart:['画了三种地物。现在可以把它们之间的小路也描下来。','沿着铅笔线走回了老地方。远处的屋顶也能当作绘图的参照。','我绕过了巡逻路。涂红的地方，得留出一圈余地。'],
+ sniper:['呼气时，远处的狼兵在镜中停稳了片刻。','放完那一枪，我在掩体后等到脚步声远去。','收镜，换个位置。多花一口气，从容得多。']
+};
+function tips33(k){
+ const s=skills33();
+ if(k==='sniper')return scopeTip33();
+ if(k==='nav')return [
+  '在野外按 Q 环顾，按 R 借影子或地标辨向，转向北方再按 R。换到 15 米外再试。已确认 '+s.fixes.length+' / 2 处。',
+  '用两种线索找北，再到达地图上选定的实测地点。已用'+s.methods.join('、')+'。'+(s.visited?'已抵达目标。':'从 14 米外出发。'),
+  (s.night?'已认出北极星。':'夜里找到十字亮星并用它辨北。')+(s.returned?'已重访旧地。':'在地图上选一处到过的地物，离开 14 米后再走回来。'),
+  '观察时可以读出角度和距离。北极星始终指向地图上方。'
+ ][s.nav];
+ return [
+  '靠近水井、木柴、营地等，按 Q 观察并用 E 速写。记录三种地物，已画 '+s.kinds.length+' / 3 种。',
+  '在地图上开始记录，走至少 11 米后收笔。'+s.lines.length+' / 2 段不同路线。'+(s.returned?'已重访旧地。':'选到过的地物作目的地，从 14 米外走回去。'),
+  s.detour?'已绕开巡逻。':'观察狼兵并速写，或用瞄准镜跟踪。接近到 18 米内，沿侧面绕到另一边，离开警戒区。全程别被追上。',
+  '地图会圈出情报点周围的危险地带，并估算路线消耗。那是上次看到狼兵的地方，随时可能变化。'
+ ][s.cart]
+}
+function notebook33(tab='sum'){
+ if(isDead32()||task||panel||combat.range||dressing)return;
+ endSurvey33();still();routePlan=null;guideUp=book33=true;document.body.classList.add('reading');
+ $('#guidebook').hidden=true;$('#veil').hidden=$('#journal33').hidden=false;
+ const s=skills33(),m=s.map,kinds=['nav','cart','sniper'];
+ $('#date33').textContent='第 '+dayNumber()+' 天　'+timeStr(life.time)+'　·　'+region();
+ $('#papers33').textContent=(m?'手绘地图 · '+m.points.length+' 处地物 · '+m.routes.length+' 段路线':'图纸被扣 · 农舍可补领')+(s.compass?'　指南针在身':'');
+ for(const k of ['sum',...kinds]){
+  const btn=$('#'+k+'33');btn.setAttribute('aria-pressed',String(k===tab));
+  btn.onclick=()=>notebook33(k)
+ }
+ const page=$('#folio33');
+ const art={
+  nav:'<circle cx="24" cy="26" r="18"/><path d="M19 8C13-1 35-1 29 8M24 10v4m0 24v4M8 26h4m24 0h4"/><path fill="#d36844" d="m15 37 6-15 12-7-6 15z"/><path fill="#ffedc3" d="m15 37 6-15 6 8z"/>',
+  cart:'<path fill="#fce3af" d="M3 10l14-5 14 5 14-5v33l-14 5-14-5-14 5z"/><path d="M17 5v33m14-28v33"/><path stroke="#b74a29" d="M7 33q9-22 14-11t15-7m-2-3 6 5m0-6-6 7"/>',
+  sniper:'<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="12"/><circle cx="24" cy="24" r="3" fill="#cb5731"/><path d="M24 1v16m0 14v16M1 24h16m14 0h16"/>'
+ };
+ const icon=k=>'<svg viewBox="0 0 48 48">'+art[k]+'</svg>';
+ if(tab==='sum'){
+  const past=s.log.slice(0,3).map(e=>'<p><b>第 '+(1+Math.floor(e.time/24))+' 天 · '+e.area+'</b>　'+notes33[e.key][e.level-1]+'</p>').join('');
+  page.innerHTML='<div class="skills33">'+kinds.map(k=>'<button id="leaf'+k+'33">'+icon(k)+'<div><b>'+skillData33[k][0]+'</b><small>'+skillData33[k][s[k]+1]+'</small></div><strong>'+ranks33[s[k]]+'　›</strong></button>').join('')+'</div>'+
+   '<aside><h3>沿途见闻</h3>'+(past||'<p>队伍往北走了。只要记住风车和河流，我一定能跟上。</p><p>先找个安全的地方，画下第一处营地。</p>')+'</aside>';
+  for(const k of kinds)$('#leaf'+k+'33').onclick=()=>notebook33(k)
+ }else{
+  const rank=s[tab],data=skillData33[tab];
+  const detail=tab==='nav'?'失去地图也能辨北。收取狼兵补给时可以找到一枚指南针。':
+    tab==='cart'?'野外作画需要 3 秒，虚弱或疲惫时更慢。移动会停笔。地图被收走后可以在农舍补领。':
+    '冲刺后停下来，蹲下再屏息。水分、精力和健康会影响稳定性。靶场不计入旅程。';
+  page.innerHTML='<div class="steps33"><h3>'+icon(tab)+data[0]+'</h3>'+ranks33.map((r,i)=>'<div class="'+(rank>=i?'learned33':'')+'"><b>'+r+'</b>'+data[i+1]+'</div>').join('')+'</div><aside><h3>'+(rank===3?'心得':'下一次尝试')+'</h3><p>'+tips33(tab)+'</p><p>'+detail+'</p></aside>'
+ }
+ page.scrollTop=0;
+ $('#toTime33').hidden=!!life.field31?.captive;
+ $('#try33').hidden=indoors()||!!life.field31?.captive||tab==='sniper'
+}
+function openChart33(){
+ if(isDead32()||combat.range||task||dressing||panel)return;
+ endSurvey33();routePlan=null;still();
+ document.body.classList.add('reading');guideUp=true;book33=false;
+ $('#journal33').hidden=true;$('#guidebook').hidden=$('#veil').hidden=false;drawMap()
+}
+function initCraft33(){
+ $('#abort33').onclick=()=>cancelSketch33();
+ $('#abandon33').onclick=()=>{
+  const m=skills33().map;
+  if(m?.recording){m.recording=null;remember();drawMap()}
+ };
+ $('#observe33').onclick=toggleSurvey33;
+ $('#exitView33').onclick=endSurvey33;
+ $('#nextSite33').onclick=nextSite33;
+ $('#plot33').onclick=drawSite33;
+ $('#north33').onclick=faceNorth33;
+ $('#checkNeedle33').onclick=()=>{if(survey33&&skills33().compass){survey33.needle=!survey33.needle;view33(0)}};
+ $('#toNotes33').onclick=()=>notebook33();
+ $('#toTime33').onclick=()=>{closeGuide();clockMenu()};
+ $('#try33').onclick=()=>{closeGuide();toggleSurvey33()};
+ $('#shutNotes33').onclick=closeGuide;
+ $('#notesMap33').onclick=openChart33;
+ $('#recordRoute33').onclick=toggleRoute33;
+ $('#pickPaper33').onclick=()=>{
+  const s=skills33();
+  if(!s.map&&indoors()&&!life.field31?.captive){
+   s.map=blankMap33();remember();pencil33();drawMap()
+  }
+ }
+}
+function fieldKey33(k){
+ if(combat.range||panel||dressing||isDead32())return false;
+ if(k==='KeyN'){
+  if(book33)closeGuide();else notebook33();return true
+ }
+ if(guideUp)return false;
+ if(k==='KeyQ'){
+  toggleSurvey33();if(survey33)holdQ33=clock+.48;return true
+ }
+ if(!survey33)return false;
+ if(k==='KeyZ'){nextSite33();return true}
+ if(k==='KeyE'){drawSite33();return true}
+ if(k==='KeyR'){faceNorth33();return true}
+ if(k==='Escape'){endSurvey33();return true}
+ if(['KeyX','KeyV','Digit1','Digit2','Digit3','Space','KeyG','KeyB','KeyI','KeyT','Tab','KeyH'].includes(k))endSurvey33();
+ return false
+}
+function journalFrame33(dt){
+ $('#abort33').hidden=task?.kind!=='plot33';
+ if(stamp33>0&&(stamp33-=dt)<=0)$('#master33').hidden=true;
+ const bar=$('#navigation33');bar.hidden=true;
+ if(combat.range||isDead32())return;
+ walkChart33();view33(dt);
+ if(indoors()||locked()||life.field31.captive||combat.aim||combat.glass||survey33?.quiz||fieldDanger31())return;
+ const s=skills33(),m=s.map,g=m?.goal;
+ let msg='';
+ if(m?.recording)msg='●  描图中　'+Math.round(trailLength33(m.recording.points))+' 米　·　M 收笔';
+ if(g){
+  const dir=s.nav>=2||s.compass?bearing31(g)+' '+compassWord33(azimuth33(g))+'　':'';
+  msg+=(msg?'　':'')+dir+g.label+(s.nav>=3||s.compass?'　'+Math.round(gapTo(g))+' 米':'')
+ }
+ if(msg){bar.hidden=false;put('#navigation33',msg)}
+}
+
 let guideUp=false;
 function closeGuide(){
- $('#guidebook').hidden=$('#veil').hidden=true;guideUp=false;document.body.classList.remove('reading')
-}
-function drawMap(){
- const m=$('#map').getContext('2d');
- m.setTransform(5.5,0,0,5.5,546,670);
- m.fillStyle='#ecdfad';m.fillRect(-100,-122,175,179);
- m.fillStyle='#bcc780';m.fillRect(-62,-103,124,146);
- for(const [x,z,x1,z1] of plots){m.fillStyle='#eac464';m.fillRect(x,z,x1-x,z1-z)}
- for(let i=0;i<80;i++){
-  let x=sin(i*12)*57,z=cos(i*3.382)*71-30;
-  if(pathDist(x,z)<5||inPlot(x,z))continue;
-  m.fillStyle=i%2?'#7b9b56':'#88a44e';m.beginPath();m.arc(x,z,2.1,0,TAU);m.fill()
- }
- m.strokeStyle='#52abbe';m.lineWidth=7;m.beginPath();for(let i=-100;i<=80;i++)m.lineTo(i,river(i));m.stroke();
- for(const {pts,width} of paths){
-  m.beginPath();for(let p of pts)m.lineTo(p.x,p.z);m.strokeStyle='#fff4c5';m.lineWidth=width*.56;m.stroke()
- }
- for(const {x,w} of bridges){
-  m.fillStyle='#ad6337';m.fillRect(x-w,river(x)-5,w*2,10)
- }
- for(const b of blocks)if(b.hi-b.lo>7&&b.w>2){
-  m.save();m.translate(b.x,b.z);m.rotate(-Math.acos(b.c)*Math.sign(b.s));m.fillStyle='#c16a3d';m.fillRect(-b.w,-b.d,2*b.w,2*b.d);m.restore()
- }
- m.fillStyle='#ccb879';m.fillRect(YARD32.x-17.5,YARD32.z-22.5,35,45);
- m.strokeStyle='#845031';m.lineWidth=.8;m.strokeRect(YARD32.x-17.5,YARD32.z-22.5,35,45);
- m.fillStyle='#ad5132';m.fillRect(YARD32.x-14,YARD32.z+3,12,12);
- m.fillStyle='#fff6d8';for(const z of [-18,9.5])m.fillRect(YARD32.x+16.5,YARD32.z+z-2,2,4);
- m.setTransform(1,0,0,1,0,0);
- const mx=x=>546+5.5*x,mz=z=>670+5.5*z;
- m.lineJoin='round';m.textAlign='center';m.font='bold 28px system-ui';m.lineWidth=9;
- function title(t,x,z){m.strokeStyle='#fff3cb';m.strokeText(t,mx(x),mz(z));m.fillStyle='#53391f';m.fillText(t,mx(x),mz(z))}
- for(let a of [['北 ↑',68,-96],['白石教堂',9,-96],['村口老井',13,-59],['苹果园',35,-20],['红瓦农舍',17,4],['风车岭',-23,-34],['麦田小径',-18,16],['双溪桥',-10,-46],['松林',-48,-80]])title(...a);
- m.beginPath();m.arc(mx(-23),mz(-29),15,0,TAU);m.fillStyle='#905834';m.fill();
- for(const s of outsideStops)if(s.kind==='camp'){
-   m.fillStyle='#704326';m.fillRect(mx(s.x)-15,mz(s.z)-16,31,25);
-   m.fillStyle='#ffac50';m.beginPath();m.moveTo(mx(s.x)-10,mz(s.z)+6);m.lineTo(mx(s.x),mz(s.z)-15);m.lineTo(mx(s.x)+10,mz(s.z)+6);m.fill()
- }
- title('西谷仓',-69,-39);
- const stash=life.field31?.cache;
- if(stash){
-  const x=mx(stash.x),z=mz(stash.z);
-  m.fillStyle='#ffcb52';m.strokeStyle='#704326';m.lineWidth=4;
-  m.fillRect(x-15,z-11,30,22);m.strokeRect(x-15,z-11,30,22);
-  title('遗失装备',stash.x,stash.z-4)
- }
- const me=indoors()?life.home:player;
- m.save();m.translate(mx(me.x),mz(me.z));m.rotate(-me.heading);
- m.beginPath();m.moveTo(0,24);m.lineTo(-16,-17);m.lineTo(0,-10);m.lineTo(16,-17);m.closePath();m.strokeStyle='white';m.stroke();m.fillStyle='#d83724';m.fill();m.restore()
+ $('#guidebook').hidden=$('#journal33').hidden=$('#veil').hidden=true;
+ guideUp=book33=false;resetAtlas33();document.body.classList.remove('reading')
 }
 $('#shut').onclick=$('#veil').onclick=closeGuide;
-$('#guide').onclick=()=>{
- if(guideUp){closeGuide();return}
- routePlan=null;still();document.body.classList.add('reading');guideUp=true;drawMap();$('#guidebook').hidden=$('#veil').hidden=false;
-};
-$('#restart').onclick=()=>{if(life.field31?.captive||isDead32())return;if(fieldDanger31()){closeGuide();say('先甩开追兵才能返回营地');return}life.room=-1;refreshScene();reset();closeGuide();remember()};
+$('#guide').onclick=()=>guideUp&&!book33?closeGuide():openChart33();
+$('#restart').onclick=()=>{if(life.field31?.captive||isDead32())return;if(fieldDanger31()){closeGuide();say('先甩开追兵才能返回营地');return}breakRoute33();life.room=-1;refreshScene();reset();closeGuide();remember()};
 $('#hide').onclick=()=>document.body.classList.add('clean');
 $('#show').onclick=()=>document.body.classList.remove('clean');
 $('#center').onclick=homeView;
@@ -8013,17 +9732,24 @@ function game(t){
  }
  let dt=last?clamp(gap/1000,0,.126):0;last=t;clock+=dt;
  if(document.hidden)dt=0;
- if(!locked()&&!combat.range&&active&&dt>0)tickLife(dt*rate/36,motion.run>.4?'run':motion.move>.3?'walk':'idle');
+ if((!locked()||task?.kind==='plot33')&&!combat.range&&active&&dt>0)tickLife(dt*rate/36,motion.run>.4?'run':motion.move>.3?'walk':'idle');
  if(isDead32()){paused32=true;return}
- stepTask(dt);
+ if(task?.kind==='plot33'&&(life.hp<task.hp||Math.hypot(input.mx,input.mz)>.15))cancelSketch33();
+ if(task?.kind!=='plot33')stepTask(dt);
  if(isDead32()){paused32=true;return}
  updateGuns(dt);
  const samples=Math.max(1,Math.ceil(dt*36));
  for(let i=0;i<samples;i++)playerFrame(dt/samples);
  tickField31(dt);
  if(isDead32()){paused32=true;return}
+ if(task?.kind==='plot33'){
+  if(life.hp<task.hp)cancelSketch33('挨了一枪，速写中断。');
+  else stepTask(dt)
+ }
  tickEscape32(dt);traceTravel32();
- animateCharacter();poseEscape32();followView(dt,t===0);
+ animateCharacter();poseEscape32();
+ const poseKind=task?.kind==='plot33'?'plot':guideUp&&skills33().map?'map':survey33?(survey33.needle?'compass':'observe'):null;
+ frameFieldPose33(dt,poseKind,task?.u||0);followView(dt,t===0);
  updateCutaway();
  const area=region();if(loc!==area){$('#area').textContent=loc=area}
  if(indoors())room.windows.draw(farmSites[life.room],hourOfDay(),clock,dt);
@@ -8031,7 +9757,7 @@ function game(t){
  if(++counter%6===0)ambience();
  daylight(hourOfDay(),clock,indoors());cottageFrame(hourOfDay(),clock);
  survivalFrame(dt);
- renderSight(dt);renderField31(dt);renderEscape32();
+ renderSight(dt);renderField31(dt);tickScope33(dt);renderEscape32();journalFrame33(dt);
  if((saveTicker+=dt)>4&&!task){saveTicker=0;remember()}
  renderer.shadowMap.autoUpdate=quality<2||indoors();
  if(quality===2)renderer.shadowMap.needsUpdate=counter%2===0;
@@ -8062,7 +9788,7 @@ async function runP1(){
  await stageFrame('正在描绘山坡与树影…');
  batch(stage,world);stage.clear();wheat();initDaylight();
  await stageFrame('正在布置农舍和营火…');
- prepareCountry();if(!restore()){params.carry=true;updateToggles()}setupRooms();bootUI();initShotFx();initCombat();initField31();initEnding32();initEscape32();readied=true;
+ prepareCountry();if(!restore()){params.carry=true;updateToggles()}setupRooms();bootUI();initShotFx();initCombat();initField31();initEnding32();initEscape32();initCraft33();readied=true;
  if(drill32&&!isDead32())startDrill32()
  game(0);
  $('#loading').hidden=true
