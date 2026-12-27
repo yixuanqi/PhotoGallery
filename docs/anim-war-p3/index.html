@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 老兵的诞生 P3.3</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 风雨行军 P3.4</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -81,47 +81,81 @@ svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke
 }
 @media(min-width:851px) and (max-height:580px){#hint{left:var(--edge);transform:none;font-size:12px}#hint span:nth-child(n+3){display:none}}
 @media(max-width:440px){#tools{gap:6px}#tools button,#tools #guide,#tools #fold{width:34px;height:34px}#badge{top:4vh}}
-#wardrobe{position:absolute;left:var(--edge);color:#5c3b21;border:1.5px solid #ceb78f;box-shadow:0 3px 0 #85684024,0 7px 22px #77501e0b;background:#fff9eaf5}
-#offold{top:calc(4vh + 90px);font-size:15px;gap:8px;padding:9px 17px;border-radius:26px}
-#wardrobe{top:44%;transform:translateY(-50%);width:clamp(236px,19vw,286px);border-radius:21px;padding:15px 14px 6px}
-body:not(.dressing) #wardrobe,.dressing #offold{display:none}
-.closetTitle{display:flex;align-items:center;font-size:18px;font-weight:800;gap:8px;margin:0 0 14px 6px}
-.closetTitle>svg{color:#a24c28;width:24px;height:24px}
-#close,#reset{border-radius:10px;padding:4px}#close svg{height:19px;width:19px}
-#reset{font-size:13px;color:#876542;margin-left:auto}
-#sizes{display:flex;border-radius:12px;gap:2px;background:#eee3ca;padding:4px}
-#sizes button{border-radius:9px;font-size:14px;height:35px;flex:1;padding:0}
-#sizes button[aria-pressed=true]{background:#5a6837;color:#fffbee;box-shadow:0 2px 2px #44331e27}
-#slots{margin-top:6px}
-.piece{display:flex;align-items:center;gap:2px;height:clamp(60px,7.6vh,80px)}
-.piece+.piece{border-top:1px dashed #ddcea4}
-.pieceName{display:flex;align-items:center;gap:9px;justify-content:flex-start;flex:1;cursor:pointer}
-.pieceName span{display:flex}
-.pieceName svg{width:37px;height:37px}
-.pieceName strong,.pieceName small{display:block;line-height:1.5}
-.pieceName small{font-size:12px;color:#92724e;letter-spacing:1px}
-.pieceName strong{font-size:15px}
-.piece button{width:30px;height:40px;color:#967547;border-radius:13px}
-.piece button svg{width:17px}
-@media(pointer:coarse) and (min-width:960px){.dressing #joy{bottom:4vh}}
-@media(max-width:959px){
- #offold{top:100px;padding:7px 13px;font-size:14px}
- .dressing #panel,.dressing #joy{display:none}
- #wardrobe{width:min(96vw,490px);left:50%;transform:translateX(-50%);top:auto;bottom:max(12px,env(safe-area-inset-bottom));padding:10px 9px 3px;border-radius:17px}
- #slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 4px}
- .piece{height:56px}.piece:nth-child(2){border:none}
- .piece button{width:26px;height:44px;padding:2px}.pieceName{gap:4px}.pieceName svg{width:29px;height:29px}
- .pieceName strong{font-size:13px;white-space:nowrap}.pieceName small{font-size:12px}
- #sizes button{height:30px}.closetTitle{font-size:16px;margin:0 0 6px 4px}
+/* Open field case. At narrow widths the character remains above the sheet. */
+body #wardrobe{position:absolute;left:var(--edge);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;
+ width:clamp(326px,27vw,363px);max-height:94vh;overflow:hidden;padding:14px 16px 17px;
+ border:2px solid #533924;border-radius:18px;background:linear-gradient(108deg,#fffbeb,#fff1cc);
+ color:#513724;box-shadow:inset 0 0 0 3px #ffd798,inset 0 0 0 4px #a7825180,0 6px 24px #4924043b}
+body:not(.dressing) #wardrobe,body.training #tools #fold{display:none}
+body:not(.training):not(.captive32):not(.survey33) #tools #fold{display:flex}
+#wardrobe header,#wardrobe footer,#kitStats34,#kitLine34,#kitTabs34{display:flex;align-items:center;gap:7px}
+#wardrobe header{min-height:34px}
+#wardrobe header strong{font:800 20px/1.2 STKaiti,KaiTi,"Noto Serif CJK SC",serif;letter-spacing:.06em}
+#wardrobe header>svg{color:#9c562b;width:25px;height:25px}
+#wardrobe button{font-size:14px;white-space:nowrap;border-radius:10px;padding:4px 9px}
+#wardrobe button:disabled{opacity:.65;cursor:default}
+#wardrobe #close{border-radius:50%;border:1.2px solid #a78b60;padding:6px;color:#704b2d}
+#wardrobe #close svg{width:18px;height:18px}
+#wardrobe #reset{margin-left:auto;font-size:13px;padding:8px;color:#8a592c}
+#kitBody34{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#bd9d71 transparent}
+#kitLine34{justify-content:space-between;border-top:1px dashed #b29a727d;margin-top:8px;padding:7px 2px 10px;font-size:13px;color:#775739}
+#kitSpace34{color:#2f6762;font-size:14px}
+#wardrobe .tight34{color:#a33720}
+#kitTabs34{gap:2px;padding:3px;border-radius:12px;background:#ead9b3}
+#kitTabs34 button{flex:1;min-height:32px;color:#79512b}
+#kitTabs34 [aria-pressed=true]{background:#34655b;color:#fff6d6;box-shadow:0 2px 1px #6d452c44}
+#slots{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:11px 0}
+#slots button{justify-content:flex-start;min-width:0;gap:7px;min-height:59px;padding:5px 6px;border:1.5px solid #bd9f74;
+ background:#fffbed;text-align:left;box-shadow:0 2px #95663533}
+#slots button[data-muted=true]{background:#f2e5c9;color:#85694b;border-style:dashed}
+#slots button[data-muted=true] svg{opacity:.7}
+#slots button[aria-pressed=true]{border-color:#ad642b;background:#ffe5a8;color:#593516;box-shadow:inset 0 0 0 1px #b77634,0 2px #95663533}
+#slots svg{height:33px;width:33px;stroke-width:1.55}
+#slots strong,#slots small{display:block;font-size:14px;line-height:1.5}
+#slots small{font-weight:600;color:#7c5a3c;font-size:11px;white-space:normal}
+#slots em{font-style:normal;white-space:nowrap;color:#1a6287}
+#kitStats34{padding:9px 5px;border-block:1px dashed #b29a727d}
+#kitStats34 strong{font-size:12px;font-weight:700;letter-spacing:.08em;padding-right:6px;color:#845b38}
+#kitGauges34{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:12px}
+#kitGauges34 b{padding-left:4px;font-size:14px;color:#35605c;line-height:1}
+#kitGauges34 i{position:relative;display:block;border-radius:3px;overflow:hidden;height:7px;margin-top:5px;background:#e5d4b3;
+ --tone:#b85f2e;background-image:linear-gradient(to right,var(--tone) 0 var(--value),transparent var(--value))}
+#kitGauges34 i:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(20% - 2px),#fff1cf calc(20% - 2px) 20%)}
+#kitGauges34 div:nth-child(2) i{--tone:#47889d}
+#kitGauges34 div:nth-child(3) i{--tone:#698347}
+#kitTip34{font-size:13px;margin:8px 2px;line-height:1.55;min-height:2.9em}
+#wardrobe #kitSearch34{background:#f2d69f;color:#71451e;border:1px dashed #a37236;min-height:37px;width:100%;margin:0 0 7px}
+#wardrobe footer{margin-top:4px}
+#wardrobe footer button{border:1.5px solid #86623c;flex:1;min-height:39px;background:#fff9e6;box-shadow:inset 0 -3px #71431e1c,0 2px #583b2422}
+#wardrobe #kitConfirm34{background:#56723b;color:#fff6de;border-color:#4a572a}
+#wardrobe #kitConfirm34:disabled{background:#877048;border-color:#76542c}
+@media(hover:hover){#wardrobe button:not(:disabled):hover{filter:brightness(1.06);outline:1px solid #be8132}}
+@media(max-width:959px) and (min-height:571px),(max-width:570px) and (orientation:portrait){
+ body #wardrobe{left:50%;transform:translateX(-50%);top:auto;bottom:max(8px,env(safe-area-inset-bottom));width:min(96vw,480px);max-height:min(52vh,435px);padding:9px 12px 12px}
+ #wardrobe header strong{font-size:18px}
+ #kitLine34{margin-top:0;padding:4px 0;border:none;font-size:12px}
+ #kitTabs34 button{min-height:27px}
+ #slots{margin:6px 0;gap:4px}
+ #slots button{min-height:49px;padding:3px 6px}
+ #slots strong{font-size:13px}
+ #kitStats34{padding:6px 3px}
+ #kitTip34{margin:5px 0;min-height:1.55em}
+ #wardrobe footer button,#wardrobe #kitSearch34{min-height:35px}
 }
-@media(max-width:780px){#offold{top:78px}}
-@media(max-width:365px){.pieceName svg{display:none}}
-@media(max-height:570px) and (min-width:571px){
- #wardrobe{width:202px;left:8px;top:71px;transform:none;bottom:auto;max-height:calc(100vh - 80px);overflow:auto}
- #slots{grid-template-columns:1fr}
- .piece{height:44px}.piece:nth-child(2){border-top:1px dashed #ddcea4}
- .pieceName small{display:none}
- #sizes button{height:26px}
+@media(max-height:570px) and (orientation:landscape){
+ body #wardrobe{width:286px;left:10px;top:50%;padding:7px 11px 11px;max-height:97vh}
+ #wardrobe header strong{font-size:17px}
+ #wardrobe button{font-size:12px}
+ #kitLine34{margin-top:0;padding:3px 0;border:none;font-size:12px}
+ #kitTabs34 button{min-height:25px}
+ #slots{margin:4px 0;gap:4px}
+ #slots button{min-height:42px;padding:2px 5px;gap:4px}
+ #slots svg{width:26px;height:26px}
+ #slots strong{font-size:12px}
+ #slots small{font-size:10px}
+ #kitStats34{padding:3px 5px}
+ #kitTip34{margin:4px 0;min-height:1.4em;font-size:12px}
+ #wardrobe footer button,#wardrobe #kitSearch34{min-height:31px}
 }
 
 #wardrobe{top:50%}
@@ -608,7 +642,7 @@ body.captive32 #timeButton{pointer-events:none}
 #orders32{left:50%;bottom:calc(25px + env(safe-area-inset-bottom));transform:translateX(-50%);border-radius:18px;padding:10px 17px;min-width:240px;max-width:95vw}
 #orderTitle32{font-size:16px;letter-spacing:.04em;color:#ffe4a0}
 #orderHint32{margin-top:3px;font-size:13px;line-height:1.45}
-#path32{display:flex;justify-content:center;align-items:center;gap:6px}
+#path32{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
 #escape32 button{pointer-events:auto;display:flex;gap:4px;align-items:center;justify-content:center;white-space:nowrap;min-height:36px;padding:5px 10px;border:1px solid #8b5733;border-radius:12px;background:#ffefc9;font-size:13px;color:#52321d;box-shadow:0 2px #4b270fa1}
 #escape32 button:hover{background:#ffc769}
 #escape32 button:active{transform:translateY(1px)}
@@ -955,10 +989,38 @@ body.reading :is(#message,#notice3),body:is(.looking,.busy,.ended32) #lens33{dis
  #journal33 button,#journal33 #shutNotes33{padding:3px 9px}
 }
 
+#timeButton .sky34{filter:drop-shadow(0 1px 0 #b8794f50)}
+#feeling34,#trialSky34{font-size:12px;line-height:1.5;background:#264851e8;color:#fff7dc;border:1px solid #ffdc8ba8;box-shadow:0 2px 3px #3a2c2166;padding:3px 11px;border-radius:14px;margin:5px auto 0;width:max-content;max-width:100%;font-weight:700;text-align:center}
+#feeling34[data-tone=hot]{background:#9b4428ed}
+#trialSky34{background:#fff1c9;color:#4f3821;pointer-events:auto;border:1px solid #553621}
+.core34{margin:12px 0 6px;background:#ecdfbf9e;border-radius:12px;padding:10px 14px 8px;box-shadow:inset 0 0 0 1px #d6bb8e}
+.core34>div:first-child{display:flex;justify-content:space-between;align-items:center;font-size:14px;gap:4px;color:#526836}
+.core34[data-tone=hot] b{color:#b14222}.core34[data-tone=cold] b{color:#29647e}
+#paper .core34 p{font-size:13px;margin:3px 0}
+.tempBar34{height:7px;background:linear-gradient(90deg,#467c91,#a2d2d1 36%,#8ab36c 42%,#8ab36c 52%,#f5b65b 62%,#c85130 80%);border-radius:8px;position:relative;margin:9px 0}
+.tempBar34 i{position:absolute;transform:translate(-50%,-22%);background:#fff6da;border:2px solid #573722;width:9px;height:13px;border-radius:4px}
+.forecast34{display:grid;grid-template-columns:repeat(4,1fr);padding:8px 0;background:linear-gradient(175deg,#d8eadc,#f5e5b9);border:1px solid #c5b17d;border-radius:14px}
+.forecast34>div{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:2px}
+.forecast34>div+div{border-left:1px dashed #b48a56}
+.forecast34 span,.forecast34 small{grid-column:1/-1;text-align:center;font-size:12px}
+#paper .forecast34 .sky34{width:30px;height:30px}
+.forecast34 b{font-size:15px}
+.fireside34,.trialGrid34{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 0 6px}
+#paper .fireside34 button,#paper .trialGrid34 button{font-size:13px;padding:8px 10px;background:#ffe0a1;border:1px solid #996934}
+#paper .trialGrid34 [aria-pressed=true]{background:#336961;color:#fff9d9}
+@media(max-width:700px) and (orientation:portrait){
+ #feeling34,#trialSky34{font-size:11px;padding:1px 7px}
+ #status:has(#feeling34:not([hidden]))~#mission{top:calc(var(--top) + 118px)}
+ body.armedPlay:has(#feeling34:not([hidden])) #alert31{top:calc(var(--top) + 119px)}
+ body:not(.armedPlay):has(#feeling34:not([hidden])) #alert31{top:calc(var(--top) + 181px)}
+ body.weatherTrial34 #mission{display:none}
+ #paper .forecast34 .sky34{width:23px;height:23px}
+}
+
 </style></head>
 <body>
 <canvas id="field" aria-label="归途，兔兵的乡间小路"></canvas>
-<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.3</small><div id="area">风车麦田</div></div></div>
+<div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.4</small><div id="area">风车麦田</div></div></div>
 <div id="tools" class="play hud"><button id="bagButton" title="背包 · I" aria-label="背包"></button>
 <button title="乡间地图 · M" id="guide" aria-label="乡间地图"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17" fill="#f7d890"/><path d="M3 14l6-4 6 4 6-4" stroke="#82a45a"/></svg><span>地图</span></button>
 <button id="fold" title="试衣间 · B" aria-label="试衣间"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7" fill="#b4c373"/></svg><span>换装</span></button>
@@ -974,14 +1036,28 @@ body.reading :is(#message,#notice3),body:is(.looking,.busy,.ended32) #lens33{dis
 </div>
 <div id="hint" class="play hud" hidden><span><kbd>WASD</kbd>移动</span><span><kbd>Shift</kbd>奔跑</span><span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>拖动旋转 · 滚轮缩放</span><span><kbd>E</kbd>互动</span></div>
 <button id="show" aria-label="显示界面"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12 12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></svg></button>
-<section id="wardrobe" class="hud" aria-label="试衣间">
-<div class="closetTitle"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7"/></svg>试衣间<button id="reset">重置</button><button id="close" aria-label="收起试衣间"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
-
-<div id="slots" aria-live="polite"></div>
+<section id="wardrobe" class="hud" role="dialog" aria-label="试衣间">
+ <header>
+  <svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7"/></svg>
+  <strong>行军衣装</strong>
+  <button id="reset">还原</button>
+  <button id="close" aria-label="收起试衣间"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+ </header>
+ <div id="kitBody34">
+  <div id="kitLine34"><span id="kitWeather34"></span><b id="kitSpace34"></b></div>
+  <nav id="kitTabs34" aria-label="衣物分类"></nav>
+  <div id="slots"></div>
+  <div id="kitStats34"><strong id="kitMode34"></strong><section id="kitGauges34"></section></div>
+  <p id="kitTip34" aria-live="polite"></p>
+  <button id="kitSearch34" hidden></button>
+ </div>
+ <footer><button id="kitStore34" hidden></button><button id="kitConfirm34"></button></footer>
 </section>
 <section id="status" class="play hud">
  <button id="timeButton" title="时间与旅程 · T" aria-label="时间与旅程"><div id="dayPic"></div><div><b id="date"></b><span id="place"></span></div></button>
  <button id="vitals" aria-label="查看身体状态"><span id="hpPic"></span><i><em id="hpbar"></em><strong id="hpvalue"></strong></i><span id="healthPic"></span><i><em id="healthbar"></em><strong id="healthvalue"></strong></i></button>
+ <button id="feeling34" hidden aria-label="查看体温"></button>
+ <button id="trialSky34" hidden>体验 · 切换天气</button>
 </section>
 <div id="tags" class="play hud"></div>
 <button id="mission" class="play hud"></button>
@@ -1063,7 +1139,7 @@ body.reading :is(#message,#notice3),body:is(.looking,.busy,.ended32) #lens33{dis
  <div id="orders32">
   <div id="orderTitle32"></div>
   <div id="orderHint32"></div>
-  <div id="path32"></div>
+  <div id="path32"><button id="wrap34" hidden>披旧毯</button></div>
   <button id="act32" hidden></button>
   <div id="meter32" hidden><i></i></div>
  </div>
@@ -1160,7 +1236,7 @@ body.reading :is(#message,#notice3),body:is(.looking,.busy,.ended32) #lens33{dis
  <footer><span id="papers33"></span><button id="toTime33">时间与休整</button><button id="try33">去观察</button></footer>
 </section>
 
-<div id="loading"><svg viewBox="0 0 72 78" style="stroke-width:2.6"><g fill="#fff7df"><ellipse cx="23" cy="18" rx="9" ry="18" transform="rotate(-23 23 18)"/><ellipse cx="49" cy="18" rx="9" ry="18" transform="rotate(23 49 18)"/><path fill="#df4934" d="M47 60Q59 59 65 73L50 70 43 76 39 64"/><rect x="17" y="56" width="37" height="12" rx="6" fill="#ed4b32"/><ellipse cx="36" cy="44" rx="26" ry="19"/><path fill="#8e953f" d="M5 43Q10 17 36 17Q62 17 67 43Z"/><path d="M12 37H60" stroke="#c7c95d"/><path d="M23 48v3m26-3v3" stroke-width="4"/><path d="M34 53h4l-2 2z" stroke="#db7253"/><path d="M31 56q3 3 5 0 2 3 5 0" stroke-width="1.6"/></g></svg><strong>归途 · 老兵的诞生</strong><i></i><span>正在铺开麦田与炊烟…</span></div>
+<div id="loading"><svg viewBox="0 0 72 78" style="stroke-width:2.6"><g fill="#fff7df"><ellipse cx="23" cy="18" rx="9" ry="18" transform="rotate(-23 23 18)"/><ellipse cx="49" cy="18" rx="9" ry="18" transform="rotate(23 49 18)"/><path fill="#df4934" d="M47 60Q59 59 65 73L50 70 43 76 39 64"/><rect x="17" y="56" width="37" height="12" rx="6" fill="#ed4b32"/><ellipse cx="36" cy="44" rx="26" ry="19"/><path fill="#8e953f" d="M5 43Q10 17 36 17Q62 17 67 43Z"/><path d="M12 37H60" stroke="#c7c95d"/><path d="M23 48v3m26-3v3" stroke-width="4"/><path d="M34 53h4l-2 2z" stroke="#db7253"/><path d="M31 56q3 3 5 0 2 3 5 0" stroke-width="1.6"/></g></svg><strong>归途 · 风雨行军</strong><i></i><span>正在铺开麦田与炊烟…</span></div>
 <script>window.onerror=(m)=>{let n=document.querySelector('#loading');n.hidden=false;n.querySelector('span').textContent='加载未完成 · '+m}</script>
 <script>/**
  * @license
@@ -2005,7 +2081,7 @@ const wardrobe={
 
   hat:{title:'头饰',labels:['橄榄钢盔','栗红贝雷帽','不戴帽子']},
   scarf:{title:'围巾',labels:['莓果红','湖水蓝','蜂蜜黄','不戴围巾']},
-  coat:{title:'外套',labels:['野战夹克','海蓝呢大衣','金黄风衣']},
+  coat:{title:'外套',labels:['野战夹克','海蓝呢大衣','金黄风衣','卷袖衬衫']},
   bag:{title:'背包',labels:['行军背包','胡萝卜小包','不背包']}
 };
 const defaults={shape:1,hat:0,scarf:0,coat:0,bag:0};
@@ -2020,8 +2096,26 @@ function setLook32(look){
  }
  applyLook();syncLook32?.()
 }
-function applyLook(){
- const {shape,hat,scarf:neck,coat,bag}=wearing;
+// Rolled sleeves follow the animated upper arm, leaving the forearm free.
+const linen34=group(trunk),ivory34=0xffe7ae,hem34=0xe4b97b;
+turned(linen34,ivory34,[[0,-.058],[.314,-.054],[.353,-.043],[.363,.012],[.334,.295],[.319,.51],[.297,.683],[.249,.766],[0,.79]],.81);
+turned(linen34,olive,[[.29,-.069],[.351,-.056],[.356,.008],[.34,.019]],.816,.007);
+cord(linen34,hem34,[[0,.023,.294],[0,.26,.275],[0,.48,.262],[0,.71,.228]],.009);
+for(const side of [-1,1]){
+ const lapel=box(linen34,0xfff1cb,.102*side,.665,.207,.121,.218,.041,.016,.006);
+ lapel.rotation.order='YXZ';lapel.rotation.y=.29*side;lapel.rotation.x=-.39;lapel.rotation.z=-.56*side
+}
+for(let i=0;i<3;i++)oval(linen34,0xa66e34,0,.145+i*.156,.298-i*.014,.023,.021,.011,.004);
+for(const arm of arms){
+ arm.rolled34=turned(arm.upper,hem34,[[0,-.147],[.113,-.144],[.124,-.137],[.136,-.087],[.135,-.075],[.12,-.067]],.99,.007)
+}
+for(const c of [ivory34,hem34])paints.get(c).onBeforeCompile=jacket.material.onBeforeCompile;
+function visibleCoat34(){
+ return honey.visible?2:winter.visible?1:linen34.visible?3:0
+}
+function applyLook(look=wearing){
+ capacity=capacity34();
+ const {shape,hat,scarf:neck,coat,bag}=look;
  const q=body.amount=1, H=1-.183*q,W=1+.086*q;
  head.scale.set(1+.262*q,1+.196*q,1+.184*q);
  trunk.scale.set(W,H,1+.088*q);
@@ -2045,10 +2139,11 @@ function applyLook(){
  const tones=[[red,0xd82920,0xff4534,0xe92b2c],[0x37879d,0x245874,0x37879d,0x245874],[0xffbc3e,0xc77823,0xffbc3e,0xc77823]][neck]||[];
  if(scarf.visible)[scarf.children[0],scarf.children[1],...ribbons.map(r=>r.children[0])].forEach((m,i)=>m.material=paints.get(tones[i]));
  tunic.visible=jacket.visible=seam.visible=coat===0;
- winter.visible=coat===1;honey.visible=coat===2;
- const [sleeves,cuffs,pants]=[[green,0x85802f,olive],[0x477e8e,0xead5a6,0x345e74],[0xe6a036,0xb87824,0x704f30]][coat];
+ winter.visible=coat===1;honey.visible=coat===2;linen34.visible=coat===3;
+ const [sleeves,cuffs,pants]=[[green,0x85802f,olive],[0x477e8e,0xead5a6,0x345e74],[0xe6a036,0xb87824,0x704f30],[ivory34,hem34,olive]][coat];
  for(const arm of arms){
-  arm.upper.material=arm.fore.material=paints.get(sleeves);
+  arm.upper.material=paints.get(sleeves);arm.fore.material=paints.get(coat===3?fur:sleeves);
+  arm.rolled34.visible=coat===3;arm.cuff.visible=coat!==3;
   arm.cuff.material=paints.get(cuffs);
  }
  for(const leg of legs)leg.thigh.material=leg.calf.material=paints.get(pants);
@@ -2060,45 +2155,117 @@ function applyLook(){
 function initWardrobe(){
  try{
   const saved=JSON.parse(localStorage.getItem(storageKey)||localStorage.getItem('homebound.p2.wardrobe')||localStorage.getItem('homebound.p1.wardrobe')||localStorage.getItem('homebound.p01.wardrobe'));
-  setLook32(saved);
+  setLook32(saved)
  }catch{}
- const container=$('#wardrobe'), rows={};
- const fold=$('#fold');
- for(const [k,item] of Object.entries(wardrobe)){
-  const row=rows[k]=document.createElement('div');row.className='piece';
-  const label=document.createElement('div');label.className='pieceName';label.innerHTML='<span></span><div><small>'+item.title+'</small><strong></strong></div>';
-  const prev=icon(row,'上一款'+item.title,'M15 5l-7 7 7 7',()=>cycle(k,-1));row.append(label);
-  const next=icon(row,'下一款'+item.title,'M9 5l7 7-7 7',()=>cycle(k,1));
-  label.onclick=()=>cycle(k,1);$('#slots').append(row);
- }
- function lockedLook(){return isDead32()||!!life.field31?.captive}
- function cycle(k,d){let n=wardrobe[k].labels.length;choose(k,(wearing[k]+d+n)%n)}
- function choose(k,i){
-  if(lockedLook())return;
-  if(k)wearing[k]=i;
-  applyLook();sync();
-  if(readied)remember();
- }
+ const fold=$('#fold'),slots=$('#slots'),tabs=$('#kitTabs34'),keys=['coat','hat','scarf','bag'];
+ let which='coat',pick=0,notice='';
+ const advice={
+  coat:['轻便透气，适合白天行军。','挡寒保暖，淋湿后不容易干。','挡雨防风，赶路时留意闷热。','卷起袖子散热，外套收进背包。'],
+  hat:['挡雨，兼顾头部防护。','轻便保暖，适合凉爽的清晨。','散热更快，头部失去防护。'],
+  scarf:['围巾保暖，三色可自由变换。','围巾保暖，三色可自由变换。','围巾保暖，三色可自由变换。','敞开领口，跑起来更凉快。'],
+  bag:['长途行军用，能装下 26 格物资。','轻装行军，能装下 16 格物资。','只靠随身口袋，能装下 8 格物资。']
+ };
+ const tabButtons=keys.map(k=>{
+  const b=document.createElement('button');
+  b.textContent=wardrobe[k].title;
+  b.onclick=()=>{which=k;pick=wearing[k];notice='';sync()};
+  tabs.append(b);return b
+ });
+ const choices=Array.from({length:4},(_,i)=>{
+  const b=document.createElement('button');
+  b.onclick=()=>{pick=i;notice='';sync()};
+  slots.append(b);return b
+ });
+ function lockedLook(){return isDead32()||!!life.field31?.captive||combat.range}
  function sync(){
-  for(const [k,row] of Object.entries(rows)){
-    const n=wearing[k];
-    row.querySelector('strong').textContent=wardrobe[k].labels[n];
-    row.querySelector('span').innerHTML=patchIcon(k,n);
+  if(!dressing)return;
+  const k=which,state=kit34(),id=item34(k,pick),loc=state.stock[id];
+  const version={...wearing,[k]:pick};
+  applyLook(version);
+  const w=weather34(),b=body34(),now=rating34(),next=rating34(version);
+  const wear=planKit34(k,pick);
+  $('#kitWeather34').textContent='室外 '+Math.round(w.temp)+'°　体温 '+b.temp.toFixed(1)+'°';
+  $('#kitMode34').textContent=wearing[k]===pick?'当前':'试穿';
+  const used=wear.load??loadOf(),cap=wear.capacity??capacity34();
+  $('#kitSpace34').textContent=used+' / '+cap+' 格';
+  $('#kitSpace34').classList.toggle('tight34',used>cap);
+  tabButtons.forEach((button,i)=>button.setAttribute('aria-pressed',String(keys[i]===k)));
+  choices.forEach((button,i)=>{
+   const label=wardrobe[k].labels[i];
+   if(!label){button.hidden=true;return}
+   const item=item34(k,i);
+   const wet=k==='coat'&&(!item||state.stock[item]!==undefined)?Math.round(state.wet[i]):null;
+   const where=i===wearing[k]?'穿着中':locationKit34(item);
+   button.hidden=false;
+   button.setAttribute('aria-label',label+'，'+where+(wet!==null?'，湿度 '+wet+'%':''));
+   button.setAttribute('aria-pressed',String(i===pick));
+   button.dataset.muted=String(!!item&&state.stock[item]===undefined);
+   button.innerHTML=patchIcon(k,i)+'<span><strong>'+label+'</strong><small>'+where+(wet===null?'':wet?' <em>湿 '+wet+'%</em>':' · 干燥')+'</small></span>'
+  });
+  $('#kitGauges34').innerHTML=[['warm','保暖'],['rain','防雨'],['air','透气']].map(([name,label])=>{
+   const level=clamp(next[name],0,5),diff=Math.round((level-now[name])*10)/10;
+   return '<div>'+label+'<b>'+(diff>0?'↑':diff<0?'↓':'')+'</b><i style="--value:'+level*20+'%"></i></div>'
+  }).join('');
+  const search=$('#kitSearch34');
+  search.hidden=!indoors();
+  if(indoors()){
+   const examined=state.searched[life.room];
+   search.disabled=!!examined;
+   search.textContent=examined?houseNames[life.room]+' · 衣柜已翻找':'翻找衣柜 · '+houseNames[life.room]
   }
-
+  const here=indoors()&&loc===life.room;
+  const transfer=$('#kitStore34');
+  transfer.hidden=!indoors()||!id||!(here||loc==='pack');
+  const plan=transfer.hidden?null:planKit34(k,pick,here?'take':'store');
+  if(plan){
+   transfer.disabled=!!plan.error;
+   transfer.textContent=here?'放入背包':plan.changed?'脱下寄存':'寄存'
+  }
+  const confirm=$('#kitConfirm34');
+  confirm.textContent=wearing[k]===pick?'穿着中':here?'直接穿上':pick===bare34[k]?'确认脱下':'确认换装';
+  confirm.disabled=!!wear.error;
+  const problem=wearing[k]!==pick?wear.error:plan?.error;
+  $('#kitTip34').textContent=notice||problem||(wear.store?wear.store+'装不下，将留在本屋。':advice[k][pick]);
+  $('#kitTip34').classList.toggle('tight34',!!(problem&&!notice));
+  $('#reset').disabled=wearing[k]===pick
  }
  function open(v){
-  if(v&&lockedLook())return;
+  if(v&&(lockedLook()||task||panel||guideUp))return;
+  if(v){
+   endSurvey33();kit34();which='coat';pick=wearing.coat;notice=''
+  }
   document.body.classList.toggle('dressing',v);
-  fold.setAttribute('aria-expanded',v);
+  fold.setAttribute('aria-expanded',String(v));
   $('#fold span').textContent=v?'收起':'换装';
   wardrobeCamera(v);
+  if(v)sync();else applyLook()
  }
- fold.onclick=()=>open(!document.body.classList.contains('dressing'));
+ function submit(action){
+  if(!dressing||lockedLook())return;
+  const p=planKit34(which,pick,action);
+  if(p.error){notice=p.error;sync();return}
+  if(p.changed){open(false);commitKit34(p)}
+  else{
+   commitKit34(p);notice=action==='take'?'已放进背包，选中后可直接换装。':'已留在'+houseNames[life.room]+'，随时可取。';
+   sync()
+  }
+ }
+ $('#kitConfirm34').onclick=()=>submit('wear');
+ $('#kitStore34').onclick=()=>submit(kit34().stock[item34(which,pick)]==='pack'?'store':'take');
+ $('#kitSearch34').onclick=()=>{
+  if(!dressing||!indoors()||lockedLook()||kit34().searched[life.room])return;
+  const id=searchLocker34();
+  if(id){
+   which=id.slice(0,-1);pick=+id.slice(-1);
+   notice='找到'+titleKit34(id)+'，可直接穿上或放入背包。'
+  }else notice='衣柜里没有你缺少的衣物。';
+  sync()
+ };
+ fold.onclick=()=>open(!dressing);
  $('#close').onclick=()=>open(false);
- $('#reset').onclick=()=>{if(!lockedLook()){Object.assign(wearing,defaults);choose()}};
+ $('#reset').onclick=()=>{notice='';pick=wearing[which];sync()};
  window.addEventListener('keydown',e=>{if(e.code==='KeyB'&&readied&&!lockedLook()&&!task&&!panel&&!guideUp&&!e.repeat&&!e.ctrlKey&&!e.metaKey)fold.click()});
- syncLook32=sync;applyLook();sync();open(false);
+ syncLook32=sync;open(false)
 }
 function patchIcon(k,i){
  let fill='',drawing='';
@@ -2106,7 +2273,7 @@ function patchIcon(k,i){
  if(k==='hat'){
  drawing=['<path fill="#9a9a42" d="M4 26q3-1 3-5 3-20 23-10 3 2 4 11l3 4q-1 6-33 2Z"/><path d="M5 26q17 2 30 0"/><path stroke="#ead774" d="M12 17l3-3"/>','<path fill="#784737" d="M6 20h28l-2 9H7Z"/><path fill="#bd3f30" d="M3 21Q6 8 24 8q14 1 12 18l-31-2Z"/><path fill="#ffca52" d="M13 13l2 3 4 1-3 2v4l-3-2-3 2v-4l-3-2 4-1Z"/>',empty][i]
  }else if(k==='coat'){
- fill=['#999b42','#4f8b9a','#efa633'][i];
+ fill=['#999b42','#4f8b9a','#efa633','#ffe7ae'][i];
  drawing='<path d="M14 6c2 7 10 7 12 0l6 4 6 16-6 3-4-7 1 12H11l1-12-4 7-6-3 6-16Z"/><path d="M20 13v19" stroke-width="1.1"/>';
  for(let y=16;y<31;y+=6)drawing+=i===2?'<path d="M16 '+y+'h8"/>':'<circle cx="18" cy="'+y+'" r="1.5" fill="#ffca5b" stroke-width=".8"/>';
  }else if(k==='scarf'){
@@ -2240,6 +2407,8 @@ function createFlora(env) {
     if(type==='poplar')poplar(p);
     else if(type==='pine')pine(p);
     else orchardTree(p,type==='apple');
+    const tree34={y:p.position.y,h:scale*({poplar:11,pine:8,oak:9,apple:5.7}[type]||9),k:type==='apple'?.6:1};
+    p.traverse(m=>{if(m.isMesh)m.userData.tree34=tree34});
     return p;
   }
   function bush(x,z,scale=1){
@@ -2248,6 +2417,8 @@ function createFlora(env) {
     for(const s of [-1,1]){
       crown(p,s*.773,.256,s*.14,.586,.59+jitter(.123),.592,pair(0x708d26,0x639531),.031,8,4);
     }
+    const tree34={y:p.position.y,h:scale*1.34,k:.22};
+    p.traverse(m=>{if(m.isMesh)m.userData.tree34=tree34});
     return p;
   }
   const flowerClumps=new Map();
@@ -2404,7 +2575,7 @@ function createMillProps(env) {
     for(const [c,Z,r,d] of [[bark,.125,.77,.465],[amber,.408,.547,.172],[0x784125,.534,.202,.093]]){
       drum(blades,c,0,0,Z,r,r,d,.045,12).rotation.x=pi/2;
     }
-    env.animate(t=>{blades.rotation.z=pi/4-.19*t-.038*Math.sin(.79*t)});
+    env.animate(t=>{blades.rotation.z=pi/4-.129*t-.412*skyFX34.drift34.value-.038*Math.sin(.79*t)});
     return p;
   }
   function cart(x,z,yaw=0,scale=1){
@@ -2809,11 +2980,26 @@ function updateCutaway(){
  cutaway.value.copy(hero.position);cutaway.value.y+=1.6-.21*motion.low;
  camera.getWorldDirection(chaseForward.value)
 }
+// One normalised byte per foliage vertex, shared by the lit surface, the
+// silhouette and the shadow. The rest of a merged cell stays rigid.
+function breezeShader34(s){
+ Object.assign(s.uniforms,skyFX34);
+ s.vertexShader=scalarFX34+'attribute float flex34;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   if(flex34>0.){
+    float wave34=phase34*1.74+.71*drift34-.39*position.x-.21*position.z;
+    float sweep34=.48+.42*sin(wave34)+.22*sin(2.31*wave34+position.y*.39);
+    transformed.xz+=vec2(1.,.23)*sweep34*flex34*(.04+.39*breeze34);
+   }`)
+}
+const canopyDepth34=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+canopyDepth34.onBeforeCompile=breezeShader34;
 for(const material of [landscapeMat,contourMat]){
  material.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{bunnyFocus:cutaway,cutawayEnabled,chaseEye,chaseForward});
   s.vertexShader='varying vec3 cutPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    cutPoint=(modelMatrix*vec4(position,1.)).xyz;`);
+    cutPoint=(modelMatrix*vec4(transformed,1.)).xyz;`);
+  breezeShader34(s);
   s.fragmentShader=`varying vec3 cutPoint;
    uniform vec3 bunnyFocus,chaseEye,chaseForward;
    uniform bool cutawayEnabled;
@@ -2964,6 +3150,7 @@ function batch(root,parent,dynamic=false){
     a.p=alloc(a.pN);a.n=alloc(a.pN);a.c=alloc(a.pN);a.e=alloc(a.eN);
     a.i=a.pN>65535?new Uint32Array(a.iN):new Uint16Array(a.iN);
     a.f=a.eN>65535?new Uint32Array(a.fN):new Uint16Array(a.fN);
+    a.flex=new Uint8Array(a.pN);a.rim=new Uint8Array(a.eN);
     a.pi=a.ii=a.ei=a.fi=0;
  }
  function visit(o){
@@ -2979,9 +3166,15 @@ function batch(root,parent,dynamic=false){
     const a=chunks.get(cell(o));
     const g=o.geometry, ink=o.userData.w||0, c=new T.Color(o.userData.c),pos=g.attributes.position;
     if(!g.attributes.normal)g.computeVertexNormals();
-    nmat.getNormalMatrix(mat);const start=a.pi/3,k=a.ei/3;
+    nmat.getNormalMatrix(mat);const start=a.pi/3,k=a.ei/3,tree=o.userData.tree34;
+    if(tree)a.leafy=true;
     for(let j=0;j<pos.count;j++){
       temp.fromBufferAttribute(pos,j).applyMatrix4(mat);
+      if(tree){
+       const q=clamp((temp.y-tree.y)/tree.h,0,1);
+       a.flex[start+j]=Math.round(255*q*q*tree.k);
+       if(ink>0)a.rim[k+j]=a.flex[start+j]
+      }
       normal.fromBufferAttribute(g.attributes.normal,j).applyMatrix3(nmat).normalize();
       temp.toArray(a.p,a.pi);normal.toArray(a.n,a.pi);const l=normal.dot(skyAxis),v=normal.y*.064;
       const tone=dynamic?1:a.plank?.975:(l<-.5?.68:l<0?.827:l<.46?.95:1.01)+v;
@@ -3005,7 +3198,10 @@ function batch(root,parent,dynamic=false){
     g.setAttribute('normal',new T.BufferAttribute(a.n,3));g.setAttribute('color',new T.BufferAttribute(a.c,3));
    }
    g.computeBoundingSphere();
-   const m=new T.Mesh(g,isInk?contourMat:a.plank?plankMat:dynamic?base:landscapeMat);m.castShadow=!isInk&&!a.plank;m.receiveShadow=!!a.plank&&!isInk; if(isInk&&!dynamic){m.userData.ink=true}parent.add(m)
+   if(isInk||!dynamic&&!a.plank)g.setAttribute('flex34',new T.BufferAttribute(isInk?a.rim:a.flex,1,true));
+   const m=new T.Mesh(g,isInk?contourMat:a.plank?plankMat:dynamic?base:landscapeMat);m.castShadow=!isInk&&!a.plank;m.receiveShadow=!!a.plank&&!isInk; if(isInk&&!dynamic){m.userData.ink=true}
+   if(a.leafy&&m.castShadow)m.customDepthMaterial=canopyDepth34;
+   parent.add(m)
   }
   put(a.p,a.i,false);if(a.f.length)put(a.e,a.f,true)
  }
@@ -3626,7 +3822,13 @@ function heavens(){
    m.scale.set(rr(4,6),j===0?6.5:rr(2.01,4.39),4.9);m.position.set(4.2*j,m.scale.y*.67,rr(-1.2,1.2))
   }
   if(cloud.position.z<-65&&cloud.position.x>14&&cloud.position.x<61)cloud.position.x+=34;
-  const ref=cloud.position.x;moving.push(t=>cloud.position.x=ref+sin(t*.018)*8)
+  const ref=cloud.position.x,alt=cloud.position.y;
+  moving.push(t=>{
+   const b=skyFX34.dCover.value;
+   cloud.position.x=ref+sin(t*.018+skyFX34.drift34.value*.047)*(8+13*b);
+   cloud.position.y=alt-b*6;
+   cloud.scale.set(1+1.43*b,1+.53*b,1+.81*b)
+  })
  }
  // A tiny flock circles the steeple.
  for(let i=0;i<9;i++){
@@ -3646,7 +3848,8 @@ function heavens(){
  for(let i=0;i<10;i++){
   const m=new T.Mesh(new T.SphereGeometry(1,10,7),new T.MeshBasicMaterial({color:0xc5c8bf,transparent:true,opacity:.4,depthWrite:false}));scene.add(m);
   moving.push(t=>{const q=(i*.1+t*.063)%1;
-    m.position.set(19.2+q*q*11+sin(8*q),9.2+16*q,-66);m.scale.setScalar(.59+q*2.6);m.material.opacity=.68*(1-q)
+    const draft=skyFX34.breeze34.value;
+    m.position.set(19.2+q*q*(9+12*draft)+sin(8*q),9.2+(16-5*draft)*q,-66+q*3*draft);m.scale.setScalar(.59+q*2.6);m.material.opacity=.68*(1-q)
   })
  }
 }
@@ -3675,8 +3878,12 @@ function wheat(){
  moving.push(t=>{clock.value=t;if(indoors())foot.value.set(500,0,500);else foot.value.copy(hero.position)});
  mat.onBeforeCompile=s=>{
   s.uniforms.uT=clock;s.uniforms.uPos=foot;
-  s.vertexShader='uniform float uT;uniform vec3 uPos;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=vec3(position);
-   transformed.x+=uv.y*uv.y*(.115*sin(position.x*.8+position.z*.31+uT*1.94)+.086*sin(position.x*2.1+uT*3.1));
+  Object.assign(s.uniforms,skyFX34);
+  s.vertexShader=scalarFX34+'uniform float uT;uniform vec3 uPos;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=vec3(position);
+   float gust34=position.x*.8+position.z*.31-uT*1.94-drift34*1.63;
+   float roll34=(.09+.095*breeze34)*sin(gust34)+.086*sin(position.x*2.1-uT*3.1);
+   float bend34=uv.y*uv.y*(roll34+.36*breeze34);
+   transformed.xz+=vec2(1.,.23)*bend34;transformed.y-=.29*bend34*bend34;
    transformed.y-=uv.y*(1.-smoothstep(.3,1.75,distance(position.xz,uPos.xz)))*.68;`)
  };
  for(const [l,t,r,bottom] of plots){
@@ -4014,7 +4221,8 @@ window.addEventListener('pagehide',releaseInput);
 window.addEventListener('resize',fit);
 
 // One persistent journey. All durations are in game hours throughout.
-const SAVE='homebound.p3.1', capacity=26,departure32=15.25;
+const SAVE='homebound.p3.1',departure32=15.25;
+let capacity=26;
 const supplies={
  pistolBox:['手枪弹盒','拆开后装入腰间弹袋，补充 8 发。'],
  rifleBox:['步枪弹盒','拆开后装入腰间弹袋，补充 10 发。'],
@@ -4044,16 +4252,16 @@ const two=n=>String(n).padStart(2,'0'), timeStr=t=>two(Math.floor((t*60+1e-5)/60
 const dayPart=h=>h<5?'深夜':h<7?'破晓':h<11?'清晨':h<15?'正午':h<17?'午后':h<19.5?'黄昏':h<22?'夜晚':'深夜';
 const until=h=>(h-hourOfDay()+24)%24||24;
 function units(id){return id==='wood'?2:1}
-function loadOf(obj=life.bag){return Object.entries(obj).reduce((a,[k,n])=>a+units(k)*n,0)}
+function loadOf(obj=life.bag){return (obj===life.bag?spareLoad34():0)+Object.entries(obj).reduce((a,[k,n])=>a+units(k)*n,0)}
 function getQty(id){return life.bag[id]||0}
-function changeQty(id,n){const q=getQty(id)+n;if(q>0)life.bag[id]=q;else delete life.bag[id]}
+function changeQty(id,n){mealChange34(id,n);const q=getQty(id)+n;if(q>0)life.bag[id]=q;else delete life.bag[id]}
 function gains(delta){
  for(const k of ['food','water','energy','health','hp'])life[k]=clamp(life[k]+(delta[k]||0),0,k==='hp'?hpMax():100);
 }
 function eatOne(id){
  const v=supplies[id]?.[2];
  if(!v||!getQty(id))return false;
- changeQty(id,-1);gains(v);
+ swallow34(id);changeQty(id,-1);gains(v);
  if(id==='bandage')life.bleeding=false;
  if(id in cookbook){life.flags.meal=true;life.meals++}
  return true
@@ -4063,17 +4271,27 @@ function tickLife(hours,mode='idle'){
  if(life.hp<=0){die32(life.bleeding?'重伤失血':'伤重不治');return false}
  const sleep=mode==='sleep',run=mode==='run',walking=mode==='walk';
  while(hours>1e-7){
-  const dh=Math.min(hours,.2),extra=run?1.55:walking?1.16:1;
+  const dh=Math.min(hours,.05),climate=thermalStep34(dh,mode),extra=run?1.55:walking?1.16:1;
   const hungry=life.food<17,thirst=life.water<17,tired=life.energy<14&&!sleep;
-  const harm=(hungry?1.5:0)+(thirst?2:0)+(tired?1.35:0);
+  const harm=climate.health+(hungry?1.5:0)+(thirst?2:0)+(tired?1.35:0);
   const exhausted=life.energy<1&&!sleep;
-  const severe=(life.food<1?2.4:0)+(life.water<1?3.2:0)+(life.health<10?3:0)+(exhausted?1.8:0)+(life.bleeding?5.5:0);
-  const cause=life.bleeding?'重伤失血':life.water<1?'脱水':life.food<1?'饥饿':exhausted?'体力耗尽':'身体衰竭';
+  const severe=climate.hp+(life.food<1?2.4:0)+(life.water<1?3.2:0)+(life.health<10?3:0)+(exhausted?1.8:0)+(life.bleeding?5.5:0);
+  const cause=climate.hp?climate.cause:life.bleeding?'重伤失血':life.water<1?'脱水':life.food<1?'饥饿':exhausted?'体力耗尽':'身体衰竭';
   const safe=life.food>25&&life.water>25;
-  gains({food:-dh*(sleep?1.35:3.45*extra),water:-dh*(sleep?1.55:3.95*extra),energy:dh*(sleep?12:run?-8:walking?-5:-3.55),
+  gains({food:-dh*(sleep?1.35:3.45*extra),water:-dh*((sleep?1.55:3.95*extra)+climate.water),energy:dh*((sleep?12:run?-8:walking?-5:-3.55)-climate.energy),
     health:dh*(harm?-harm:sleep&&safe?1.33:0),hp:dh*(severe?-severe:sleep&&safe?3.5:0)});
   life.time+=dh;hours-=dh;
   if(life.hp<=0){die32(cause);return false}
+  if(rate>1&&!task&&(body34().temp<35||body34().temp>=38.5)){
+   rate=1;say(comfort34(body34().temp)+' · 已恢复正常时间。'+advice34(),4)
+  }
+  if(task?.kind==='wait'||task?.kind==='sleep'){
+   const b=body34(),cold=b.temp<34.65,hot=b.temp>39;
+   if(cold||hot||sleep&&task.stop?.kind==='camp'&&!burnLeft(task.stop)){
+    task.interrupt=cold?'太冷了，先找火源取暖。':hot?'太热了，先换件薄衣服。':'营火熄灭，兔兵醒来了。';
+    return false
+   }
+  }
  }
  return true
 }
@@ -4081,7 +4299,7 @@ function burnLeft(s){const h=s?(life.burn[s.id]||0)-life.time:0;return h>1e-7?h:
 function stoke(s){
  const left=burnLeft(s),n=left?1:2;
  if(getQty('wood')<n||left>=12)return false;
- changeQty('wood',-n);life.burn[s.id]=life.time+Math.min(12,left+(left?3:6));life.flags.fire=true;return true
+ changeQty('wood',-n);body34().fuel[s.id]=0;(body34().ignited??={})[s.id]=life.time;life.burn[s.id]=life.time+Math.min(12,left+(left?3:6));life.flags.fire=true;return true
 }
 function possible(s,id){
  const [cost,h]=cookbook[id];return burnLeft(s)>=h&&Object.entries(cost).every(([k,n])=>getQty(k)>=n)
@@ -4089,7 +4307,12 @@ function possible(s,id){
 function prepareMeal(s,id){
  if(!possible(s,id))return false;
  const [cost,h]=cookbook[id];for(const [k,n] of Object.entries(cost))changeQty(k,-n);
- changeQty(id,1);life.flags.cooked=true;return tickLife(h)
+ if(!tickLife(h))return false;
+ if(!burnLeft(s)&&s.kind==='camp'&&!(s.id in life.burn)){
+  for(const [k,n] of Object.entries(cost))changeQty(k,n);
+  say('火被雨浇灭了，食材已收回。');return false
+ }
+ changeQty(id,1);heatMeal34(id);life.flags.cooked=true;return true
 }
 function contents(s){
  const old=life.stores[s.id],daily=s.daily?dayNumber():0;
@@ -4114,7 +4337,7 @@ function remember(newRun=false){
  storeAmmo();saveField31();
  try{
   const p={x:player.x,z:player.z,heading:vAngle(player.heading),rot:vAngle(rig.targetRot),pitch:rig.targetPitch,carry:survey33?.carry??params.carry,sound:params.sound};
-  writeRun32({life,p,look:{...wearing},lastJourney:lastJourney32},newRun===true);
+  writeRun32({life,p,look:confirmedLook34(),lastJourney:lastJourney32},newRun===true);
  }catch{canSave=false}
 }
 function restore(){
@@ -4488,7 +4711,8 @@ function initDaylight(){
  ].map(row=>row.map((v,i)=>i===0||i===11||i===12?v:C(v)));
  const palette=sunsets[0].map(v=>typeof v==='number'?v:v.clone());
  const haze=new T.FogExp2(0xfff5d8,.0079);
- const U={};
+ const U={...skyFX34};
+ rainCurtain34();
  for(const [key,i] of Object.entries({dLow:1,dMiddle:2,dTop:3,dCloudA:4,dCloudB:5,dTint:13,dSilver:14})){
    U[key]={value:palette[i]};
  }
@@ -4514,8 +4738,8 @@ function initDaylight(){
   globe.renderOrder=4;
   const m=globe.material;
   Object.assign(m.uniforms,U);
-  m.fragmentShader=skyUniforms+`
-   varying vec3 v;uniform vec3 dLow,dMiddle,dTop;
+  m.fragmentShader=scalarFX34+noiseFX34+skyUniforms+`
+   varying vec3 v;uniform vec3 dLow,dMiddle,dTop,dCloudA,dCloudB;
    void main(){
     vec3 q=normalize(v);
     float y=q.y;
@@ -4542,25 +4766,42 @@ function initDaylight(){
               .045*(1.-smoothstep(.11,.155,length(p-vec2(.27,-.46))))+
               .035*(1.-smoothstep(.08,.14,length(p-vec2(-.57,-.18))));
     col=mix(col,vec3(1.,.99,.866)-sea*dNight,dNight*(1.-smoothstep(.036,.038,r)));
+    // Broad, staggered banks of cloud break apart above the travelling puffs.
+    if(dCover>.065||dMist>.01){
+     vec2 u=q.xz/(max(0.,q.y)+.26)*2.1-vec2(1.,.23)*(.011*dTime+.044*drift34);
+     float n=.63*field34(u)+.28*field34(2.36*u)+.09*field34(5.5*u);
+     float soft=smoothstep(.3,.73,n);
+     float bank=smoothstep(.55,.86,n+dCover*.51);
+     vec3 folds=mix(dCloudA,dCloudB,.14+.71*soft);
+     float opacity=max(.91*smoothstep(.49,.84,dCover),bank*smoothstep(.0,.48,dCover));
+     col=mix(col,folds,opacity);
+     col=mix(col,dHorizon,(1.-smoothstep(.02,.54,y))*min(.87,.52*dCover+.77*dMist));
+    }
     gl_FragColor=vec4(col,1.);
    }`;
  }
  if(clouds){
   Object.assign(clouds.uniforms,U);
-  clouds.fragmentShader=`varying vec3 N;uniform vec3 dCloudA,dCloudB;uniform float dDusk;
+  clouds.fragmentShader=scalarFX34+`varying vec3 N;uniform vec3 dCloudA,dCloudB;uniform float dDusk;
    void main(){vec3 n=normalize(N);
     vec3 col=mix(dCloudA,dCloudB,smoothstep(-.85,.31,n.y));
     col+=dDusk*vec3(.14,.061,.006)*smoothstep(.5,.92,n.y);
+    col=mix(col,dHorizon,min(.95,.24*dCover+.69*dMist));
     gl_FragColor=vec4(col,1.);}`;
  }
  if(creek){
   Object.assign(creek.uniforms,U);
-  creek.fragmentShader='uniform vec3 dMiddle;uniform float dDusk,dNight;\n'+creek.fragmentShader.replace(
+  creek.fragmentShader=scalarFX34+rippleFX34+'uniform vec3 dMiddle;uniform float dDusk,dNight;\n'+creek.fragmentShader.replace(
    'gl_FragColor=vec4(base,1.);',`
    float glint=smoothstep(.84,1.14,ripple);
    vec3 reflection=mix(vec3(.69,.45,.51),dMiddle,.32);
    base=mix(base,mix(reflection,vec3(1.,.829,.56),glint),dDusk*.69);
    base=mix(base,vec3(.071,.191,.368)+.29*dMiddle+vec3(.39,.52,.64)*glint+.037*ripple,dNight);
+   base=mix(base,dMiddle,.21*dCover);
+   if(dRain>.01)base+=vec3(.67,.83,.92)*ring34(v.xz*1.58)*(.57-.31*dNight);
+   float distance34=gl_FragCoord.z/gl_FragCoord.w;
+   float density34=.014*dRain+.037*dMist;
+   base=mix(base,dHorizon,1.-exp(-density34*density34*distance34*distance34));
    gl_FragColor=vec4(base,1.);`);
  }
  // Both the wheat's wind deformation and the house cutaway are needed in every season.
@@ -4569,17 +4810,26 @@ function initDaylight(){
    m.customProgramCacheKey=()=>oldKey+'-sky-'+isLand;
    m.onBeforeCompile=(s,r)=>{
      previous.call(m,s,r);Object.assign(s.uniforms,U);
-     if(isLand){
-       s.vertexShader='uniform vec3 dKey;uniform float dDusk; varying float dLight;\n'+s.vertexShader.replace('#include <project_vertex>',`
-         dLight=1.+dDusk*(.365*max(0.,dot(normal,dKey))-.091);
-         #include <project_vertex>`);
-     }
-     s.fragmentShader='uniform vec3 dTint,dSilver;\n'+(isLand?'varying float dLight;\n':'')+
+     s.vertexShader=s.vertexShader.replace(scalarFX34,scalarFX34+shadowFX34+'uniform vec3 dKey;uniform float dDusk; varying float dLight;\n').replace('#include <project_vertex>',`
+       dLight=passing34(position.xz);
+       ${isLand?'dLight*=1.+dDusk*(.365*max(0.,dot(normal,dKey))-.091);':''}
+       #include <project_vertex>`);
+     s.fragmentShader='uniform vec3 dTint,dSilver;varying float dLight;\n'+
       s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
        float glow=dot(diffuseColor.rgb,vec3(.32,.55,.13));
-       diffuseColor.rgb=diffuseColor.rgb*dTint${isLand?'*dLight':''}+glow*dSilver;`);
+       diffuseColor.rgb=diffuseColor.rgb*dTint*dLight+glow*dSilver;`);
    };
  }
+ // Fade the distant painted hills into the rain instead of leaving a dark
+ // silhouette behind trees that have already disappeared in valley fog.
+ for(const m of crests)m.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,U);
+  s.fragmentShader=scalarFX34+s.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   diffuseColor.rgb=mix(diffuseColor.rgb,dHorizon,clamp(.32*dCover+.47*dRain+.77*dMist,0.,.98));`)
+ };
+ wetSurface34(floor,U);
+ wetSurface34(plankMat,U,true);
  tintMaterial(landscapeMat,true);
  for(const m of grain)tintMaterial(m,false);
  // Two point batches. They have a private generator independent of the map seed.
@@ -4602,7 +4852,7 @@ function initDaylight(){
    g.setAttribute('phase',new T.Float32BufferAttribute(phases,2));
    const mat=new T.ShaderMaterial({
     uniforms:U,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    vertexShader:`attribute vec2 phase;uniform float dSkyPx,dTime,dNight;
+    vertexShader:scalarFX34+`attribute vec2 phase;uniform float dSkyPx,dTime,dNight;
      uniform vec3 dMoon;varying float shine;
      void main(){
       vec3 p=position;
@@ -4618,6 +4868,7 @@ function initDaylight(){
        gl_PointSize=clamp(146.*dSkyPx/max(z,1.),3.,29.);
        shine=dNight*pulse*pulse*smoothstep(1.3,3.,z)*(1.-smoothstep(15.,33.,z));
       `}
+      shine*=1.-smoothstep(.28,.76,max(dCover,dMist));
      }`,
     fragmentShader:`varying float shine;
      void main(){
@@ -4632,8 +4883,16 @@ function initDaylight(){
  }
  const stars=sparks(true),flies=sparks(false);
  const moonLight=V(),amber=V(),lightAim=V();
+ const cloudGrade={
+   1:0xe6f0e5,2:0xa8c8dc,3:0x7098bb,4:0x8caaca,5:0xe8f2ee,6:0xd5e1de,
+   7:0xbacddd,8:0xd3ecff,9:0xe6f3ff,10:0xfbd8b9,13:0xe2eaf9,14:0x03101b,16:0x414049
+ };
+ for(const i in cloudGrade)cloudGrade[i]=C(cloudGrade[i]);
+ const dawn34=C(0xfff1d8),cool34=C(0x9fb7ce),night34=C(0x37507a);
  updateVillageLight=(hour,t,inside)=>{
    if(inside){stars.visible=flies.visible=false;return}
+   const w=outdoor34();
+   updateAir34(w,t);
    scene.fog=haze;
    const h=((hour%24)+24)%24,mirror=h<12?24-h:h;
    let k=1;while(k<sunsets.length-1&&mirror>sunsets[k][0])k++;
@@ -4643,7 +4902,15 @@ function initDaylight(){
      else palette[j].copy(a[j]).lerp(b[j],f)
    }
    const night=sm(18.65,20.59,mirror);
-   const gold=sm(15.9,18.1,mirror)*(1-sm(18.8,20.4,mirror));
+   const gold=sm(15.9,18.1,mirror)*(1-sm(18.8,20.4,mirror))*(1-.8*w.cloud);
+   const shade=clamp(.91*w.cloud+.09*w.rain,0,1);
+   // Retain the honey-coloured horizon and warm bounce from the wheat.
+   for(const i in cloudGrade)palette[i].lerp(cloudGrade[i],shade*(1-night));
+   palette[6].lerp(cool34,(1-night)*w.rain*.69).lerp(night34,night*shade*.67);
+   palette[6].lerp(dawn34,w.mist*(1-night)*.73);
+   U.dHorizon.value.copy(palette[6]);
+   palette[11]*=1-(.69-.43*night)*shade;
+   palette[12]+=(.224-.144*night)*shade+.041*w.mist;
    const nightArc=clamp(((h<12?h+24:h)-19)/10,0,1);
    amber.copy(daylightVector33(h));
    U.dSun.value.copy(amber);
@@ -4652,9 +4919,12 @@ function initDaylight(){
    U.dTime.value=t;U.dNight.value=night;U.dDusk.value=gold;
    U.dSkyPx.value=clamp((typeof renderer==='undefined'?840:renderer.domElement.height)/840,.6,2);
    stars.visible=flies.visible=night>.015;
-   haze.color.copy(palette[6]);haze.density=.0079+.0016*night+.0014*gold;
+   const here=indoors()&&life.home?life.home:player;
+   const valley=1-sm(3,28,Math.abs(here.z-river(here.x)));
+   haze.color.copy(palette[6]);haze.density=.0079+.0016*night+.0014*gold+
+     .003*w.cloud+.014*w.rain+w.mist*(.031+.009*valley);
    for(const m of crests)m.color.copy(palette[7]);
-   for(const o of birds){o.visible=night<.6;o.material.color.setHex(0x43586c).lerp(palette[16],gold+night*(1-gold))}
+   for(const o of birds){o.visible=night<.6&&w.rain<.14;o.material.color.setHex(0x43586c).lerp(palette[16],gold+night*(1-gold))}
    for(const m of puffs)m.color.setHex(0xc5c8bf).multiply(palette[7]);
    contourMat.color.copy(palette[16]);
    if(floor)floor.emissive.copy(palette[15]);
@@ -4680,6 +4950,26 @@ function makeFarmWindows(parent){
  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false});
  target.texture.generateMipmaps=false;
  const material=new T.MeshBasicMaterial({map:target.texture,fog:false});
+ // Rain clings to the glass independently of the view through it. Keep the
+ // projection intact, bending only tiny patches of the exterior texture.
+ material.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,skyFX34);
+  s.fragmentShader=scalarFX34+noiseFX34+s.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   if(dRain>.01){
+    vec2 glass34=vUv*vec2(33.,7.);
+    float column34=seed34(vec2(floor(glass34.x),13.));
+    glass34.y+=column34*4.+phase34*.46*smoothstep(.47,.99,column34);
+    float n34=seed34(floor(glass34));
+    vec2 r34=fract(glass34)-vec2(.29+.42*n34,.5);
+    r34.y*=.73;
+    float bead34=1.-smoothstep(.046,.097,length(r34));
+    float glint34=1.-smoothstep(.013,.041,length(r34-vec2(-.025,.035)));
+    vec3 refract34=texture2D(map,vUv+r34*vec2(.048,.191)).rgb;
+    vec3 drop34=refract34*.77+vec3(.084,.147,.16)+glint34*.54;
+    diffuseColor.rgb=mix(diffuseColor.rgb,drop34,bead34*smoothstep(.0,.19,dRain*.91-n34*.7));
+   }`)
+ };
  const panes=centres.map(x=>{
   const g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setX(i,(x-centres[0]+uv.getX(i)*w)/span);
@@ -5379,8 +5669,11 @@ function changeRoom(s){
    life.room=s.index;life.visits[life.room]=1;life.flags.inside=true;
    Object.assign(player,{x:0,z:3.06,heading:PI,y:0});
    rig.rot=rig.targetRot=0;rig.pitch=rig.targetPitch=.49;
+   noteHome34();
   }else{
+   noteHome34();
    const h=life.home;
+   body34().rack=null;
    life.room=-1;Object.assign(player,{x:h.x,z:h.z,heading:h.heading,y:floorAt(h.x,h.z)});
    rig.rot=rig.targetRot=h.heading-PI;rig.pitch=rig.targetPitch=.135;rig.rise=0;
   }
@@ -5398,7 +5691,14 @@ function stepTask(dt){
  if(a.hours){
   a.startHour??=life.time;
   const q=sm(.14,.87,a.u),prev=a.moved||0;
-  if(!tickLife(a.hours*(q-prev),a.kind==='sleep'?'sleep':'idle'))return;
+  if(!tickLife(a.hours*(q-prev),a.kind==='sleep'?'sleep':'idle')){
+   if(a.interrupt&&!isDead32()){
+    task=null;rate=1;document.body.classList.remove('busy');
+    $('#fade').style.opacity=0;$('#actionBar').hidden=true;
+    say(a.interrupt,4);remember()
+   }
+   return
+  }
   if(q===1)life.time=Math.round((a.startHour+a.hours)*1e9)/1e9;
   a.moved=q;$('#doing').textContent=a.text+'  ·  '+timeStr(life.time)
  }
@@ -5454,7 +5754,7 @@ function animateCharacter(){
   }
  }
  const height=indoors()&&a?.stop?.kind==='hearth'?.21:0;
- gesture(isBag?'bag':k==='sleep'?'sleep':k==='wait'||k==='door'||k==='plot33'?null:k,isBag||k==='sleep'?.5:a?.u||0,a?.item,clock,height,indoors()?1.55:1.6)
+ gesture(isBag?'bag':k==='sleep'?'sleep':k==='wait'||k==='door'||k==='plot33'||k?.endsWith('34')?null:k,isBag||k==='sleep'?.5:a?.u||0,a?.item,clock,height,indoors()?1.55:1.6)
 }
 const viewEye=V(),lookAt=V();
 function followView(dt,instant=false){
@@ -5481,7 +5781,7 @@ function followView(dt,instant=false){
    camera.fov=portrait?53:40;
   }else if(close){
    const drawing=a?.kind==='plot33';
-   const self=bag||dressing||['eat','drink','bandage'].includes(a?.kind);
+   const self=bag||dressing||['eat','drink','bandage','change34','wrap34'].includes(a?.kind);
    let theta=drawing?player.heading-1.18:home&&self?roomLook():dressing?rig.rot:self?player.heading-.61:player.heading+(home&&x<-.1?-2.04:2.04);
    const dist=drawing?(portrait?5.7:4.55):(portrait?6.1:5.18)*(dressing?rig.zoom:1);
    if(drawing){
@@ -5685,8 +5985,8 @@ function bagMenu(pick){
  const id=chosen,v=supplies[id],ammoKind=boxIds.indexOf(id);
  const stats=['hp','health','food','water','energy'].map(k=>'<div><small>'+statNames[k]+'</small><strong>'+roundStat(k)+(k==='hp'?'<small> / '+hpMax()+'</small>':'')+'</strong><i><b style="width:'+(k==='hp'?100*life.hp/hpMax():life[k])+'%;background:'+({hp:'#d95840',health:'#73a351',water:'#4ba0c0',energy:'#d49336',food:'#c67b42'})[k]+'"></b></i></div>').join('');
  const list=keys.map(k=>'<button class="itemTile '+(k===id?'picked':'')+'" data-key="'+k+'" aria-label="'+labelOf(k)+'">'+itemIcon(k)+'<b>'+getQty(k)+'</b><span>'+labelOf(k)+'</span></button>').join('');
- const slot=v?'<div id="desc">'+itemIcon(id)+'<div><h3>'+labelOf(id)+'</h3><p>'+v[1]+'</p><b>'+(yields(id)||'每件占 '+units(id)+' 格')+'</b></div></div><footer><button id="drop">丢弃一件</button>'+(ammoKind>=0?'<button class="primary" id="unbox">装入弹袋</button>':v[2]?'<button class="primary" id="consume">'+({eat:'吃掉',drink:'喝下',bandage:'包扎'})[v[3]]+'</button>':'')+'</footer>':'<p class="empty">行囊空空，去农舍找点吃的吧。</p>';
- sheet('bag','行军背包','bag','已用 '+loadOf()+' / '+capacity+' 格　·　时间暂停','<div id="stats">'+stats+'</div><p class="advice">健康决定生命上限。吃饱、喝足再睡，恢复得更好。</p><div id="pockets">'+list+'</div>'+slot,()=>{
+ const slot=v?'<div id="desc">'+itemIcon(id)+'<div><h3>'+labelOf(id)+(cookbook[id]?hotFood34(id)?' · 热食':' · 已凉':'')+'</h3><p>'+v[1]+'</p><b>'+(yields(id)||'每件占 '+units(id)+' 格')+'</b></div></div><footer><button id="drop">丢弃一件</button>'+(ammoKind>=0?'<button class="primary" id="unbox">装入弹袋</button>':v[2]?'<button class="primary" id="consume">'+({eat:'吃掉',drink:'喝下',bandage:'包扎'})[v[3]]+'</button>':'')+'</footer>':'<p class="empty">行囊空空，去农舍找点吃的吧。</p>';
+ sheet('bag','行军背包','bag','已用 '+loadOf()+' / '+capacity+' 格　·　时间暂停','<div id="stats">'+stats+'</div>'+comfortPanel34()+'<div id="pockets">'+list+'</div>'+slot,()=>{
   document.querySelectorAll('.itemTile').forEach(b=>b.onclick=()=>bagMenu(b.dataset.key));
   if(!v)return;
   $('#drop').onclick=()=>{const b=$('#drop');b.textContent='确认丢弃';b.onclick=()=>{changeQty(id,-1);remember();bagMenu()}};
@@ -5694,7 +5994,7 @@ function bagMenu(pick){
    changeQty(id,-1);combat.rounds[ammoKind][1]+=gunBook[ammoKind].cap;remember();bagMenu();say(gunBook[ammoKind].name+'备弹 +'+gunBook[ammoKind].cap)
   };
   if(v[2])$('#consume').onclick=()=>{
-   if(!Object.keys(v[2]).some(k=>life[k]<(k==='hp'?hpMax():100)-.05)){say('现在不需要用这件物品');return}
+   if(!(hotFood34(id)&&body34().temp<36.9||id==='water'&&body34().temp>37.5)&&!Object.keys(v[2]).some(k=>life[k]<(k==='hp'?hpMax():100)-.05)){say('现在不需要用这件物品');return}
    taskStart(v[3],v[3]==='bandage'?2.25:2.65,({eat:'吃',drink:'喝',bandage:'使用'})[v[3]]+v[0],null,id,()=>{
     eatOne(id);say(v[0]+'  ·  '+yields(id))
    })
@@ -5724,7 +6024,8 @@ function cookMenu(s){
   return '<button class="row recipe" data-meal="'+id+'" '+(!possible(s,id)?'disabled':'')+'>'+itemIcon(id)+'<div><strong>'+labelOf(id)+' <small>'+Math.round(h*60)+' 分钟</small></strong><small>'+ingredient+'</small></div><b>'+(!left?'未点火':left<h?'火候不足':possible(s,id)?'烹饪':'缺料')+'</b></button>'
  }).join('');
  const info=wood<need?'在屋内的柴堆或路边收集干柴。':left>=12?'火已烧得很旺了。':left?'每捆增加 3 小时，最多能烧 12 小时。':'两捆柴可燃烧 6 小时。';
- sheet('fire',s.label,'fire',status,'<div id="fuel">'+itemIcon('wood')+'<div><strong>干柴 ×'+wood+'</strong><small>'+info+'</small></div><button class="primary" id="kindle" '+(wood<need||left>=12?'disabled':'')+'>'+(left?'添柴':'生火')+'</button></div><h3>锅边食谱</h3>'+recipes+(s.kind==='camp'?'<footer><button id="campSleep">铺开睡袋</button></footer>':''),()=>{
+ sheet('fire',s.label,'fire',status,'<div id="fuel">'+itemIcon('wood')+'<div><strong>干柴 ×'+wood+'</strong><small>'+info+'</small></div><button class="primary" id="kindle" '+(wood<need||left>=12?'disabled':'')+'>'+(left?'添柴':'生火')+'</button></div>'+warmOptions34(s)+'<h3>锅边食谱</h3>'+recipes+(s.kind==='camp'?'<footer><button id="campSleep">铺开睡袋</button></footer>':''),()=>{
+  bindWarm34(s);
   $('#kindle').onclick=()=>taskStart('light',2.65,left?'添入干柴':'点燃干柴',s,'wood',()=>{stoke(s);cookMenu(s)});
   for(const b of document.querySelectorAll('[data-meal]'))b.onclick=()=>{
    const id=b.dataset.meal;if(!possible(s,id))return;
@@ -5745,7 +6046,7 @@ function bedMenu(s){
  if(dawn<=16&&dawn>.25)choices.push([dawn,'睡到清晨']);
  const opts=choices.map(([h,label],i)=>'<button class="row" data-rest="'+i+'" '+(camp&&h>burnLeft(s)+.0001?'disabled':'')+'>'+itemIcon('bed')+'<div><strong>'+label+'</strong><small>'+h.toFixed(1)+' 小时 · 预计恢复 '+Math.round(Math.min(100-life.energy,h*12))+' 精力</small></div><b>'+(now+h>=24?'次日 ':'')+timeStr(life.time+h)+'</b></button>').join('');
  const tip=camp?'露宿时，营火须能烧到醒来。还剩 '+burnLeft(s).toFixed(1)+' 小时。':'睡眠会消耗饱腹和水分，充足时还能恢复生命与健康。';
- sheet('sleep',camp?'营地睡袋':'木床','bed','现在是 '+timeStr(life.time)+'　·　精力 '+roundStat('energy'),'<p class="advice">'+tip+'</p>'+opts+(camp?'<footer><button id="toFire">回到营火</button></footer>':''),()=>{
+ sheet('sleep',camp?'营地睡袋':'木床','bed','现在是 '+timeStr(life.time)+'　·　精力 '+roundStat('energy'),restInfo34(s)+'<p class="advice">'+tip+'</p>'+opts+(camp?'<footer><button id="toFire">回到营火</button></footer>':''),()=>{
   if(camp)$('#toFire').onclick=()=>cookMenu(s);
   for(const b of document.querySelectorAll('[data-rest]'))b.onclick=()=>{
    const h=choices[+b.dataset.rest][0];
@@ -5760,14 +6061,15 @@ function clockMenu(){
  const moments=[[6.25,'晨曦'],[12,'正午'],[18.25,'晚霞'],[21.5,'星夜']].map(([h,t])=>[until(h),h,t]).sort((a,b)=>a[0]-b[0]);
  const opts=moments.map(([d,h,t],i)=>'<button data-pass="'+i+'"><b>'+t+'</b><small>'+(h<=hourOfDay()?'明日 ':'')+timeStr(h)+'</small></button>').join('');
  sheet('clock','旅途手记','clock','第 '+dayNumber()+' 天　·　'+timeStr(life.time)+'　'+dayPart(hourOfDay()),
- '<button class="openNotes33" id="notesTime33">战地手记　·　辨向　绘图　狙击　›</button><p class="advice">走访了 '+Object.keys(life.visits).length+' 间农舍，享用过 '+life.meals+' 份热食。'+(dayNumber()>=4?'你已经在这里度过三天。':'')+'</p><p>击倒 '+(front31.ai?.units.filter(e=>!e.hp).length||0)+' 名巡逻兵　·　被俘 '+(life.field31?.captures||0)+' 次　·　逃脱 '+(life.field31?.escapes||0)+' 次　·　'+(life.field31?.bridged?'已抵达北岸':'沿村道向北穿过双溪桥')+'</p><h3>原地等到</h3><div class="periods">'+opts+'</div><p class="tip">等待会消耗饱腹、水分和精力。想恢复精力，可以去农舍睡觉。</p><h3>时间流速</h3><div class="periods speeds">'+[1,4,12].map(n=>'<button data-rate="'+n+'" class="'+(rate===n?'primary':'')+'">'+n+' 倍</button>').join('')+'</div><p class="tip">V 收放武器 · G 靶场 · WASD 移动 · Shift 跑 · 拖动环视 · E 互动 · I 背包 · M 地图 · B 换装 · C 蹲伏 · H 隐藏界面</p><footer><button id="newgame">重新开始</button><span>'+(canSave?'本机自动保存':'浏览器未允许本机存档')+'</span></footer>',()=>{
+ forecast34()+'<button class="openNotes33" id="notesTime33">战地手记　·　辨向　绘图　狙击　›</button><p class="advice">走访了 '+Object.keys(life.visits).length+' 间农舍，享用过 '+life.meals+' 份熟食。'+(dayNumber()>=4?'你已经在这里度过三天。':'')+'</p><p>'+(trial34?'天气体验 · 暂停巡逻':'击倒 '+(front31.ai?.units.filter(e=>!e.hp).length||0)+' 名巡逻兵　·　被俘 '+(life.field31?.captures||0)+' 次　·　逃脱 '+(life.field31?.escapes||0)+' 次')+'　·　'+(life.field31?.bridged?'已抵达北岸':'沿村道向北穿过双溪桥')+'</p><h3>原地等到</h3><div class="periods">'+opts+'</div><p class="tip">等待会消耗饱腹、水分和精力。想恢复精力，可以去农舍睡觉。</p><h3>时间流速</h3><div class="periods speeds">'+[1,4,12].map(n=>'<button data-rate="'+n+'" class="'+(rate===n?'primary':'')+'">'+n+' 倍</button>').join('')+'</div><p class="tip">V 收放武器 · G 靶场 · WASD 移动 · Shift 跑 · 拖动环视 · E 互动 · I 背包 · M 地图 · B 换装 · C 蹲伏 · H 隐藏界面</p><footer><button id="newgame">重新开始</button><span>'+(trial34||drill32?'体验进度不保存':canSave?'本机自动保存':'浏览器未允许本机存档')+'</span></footer>',()=>{
   $('#notesTime33').onclick=()=>{panelClose();notebook33()};
+  bindForecast34();
   for(const b of document.querySelectorAll('[data-rate]'))b.onclick=()=>{rate=+b.dataset.rate;panelClose();say('时间流速 ×'+rate)};
   for(const b of document.querySelectorAll('[data-pass]'))b.onclick=()=>{
     const h=moments[+b.dataset.pass][0];
     taskStart('wait',3.95,'等候',null,null,()=>{rate=1;say('第 '+dayNumber()+' 天　·　'+dayPart(hourOfDay()))},{hours:h})
   };
-  $('#newgame').onclick=()=>sheet('reset','重新出发','bag','本机的旅程进度将重置','<p>当前物资、时间和探索记录会清空，装扮也会重置。</p><footer><button id="cancelReset">取消</button><button id="yesReset" class="primary">确认重开</button></footer>',()=>{
+  $('#newgame').onclick=()=>sheet('reset','重新出发','bag',trial34||drill32?'只重置此次体验':'本机的旅程进度将重置','<p>当前物资、时间和探索记录会清空，装扮也会重置。</p><footer><button id="cancelReset">取消</button><button id="yesReset" class="primary">确认重开</button></footer>',()=>{
     $('#cancelReset').onclick=clockMenu;
     $('#yesReset').onclick=()=>newRun32()
   })
@@ -5808,7 +6110,7 @@ function bootUI(){
  $('#exitDoor').onclick=()=>toSite(insideStops.find(s=>s.kind==='exit'));
  $('#bagButton').innerHTML=itemIcon('bag')+'<span>背包</span>';$('#bagButton').onclick=()=>bagMenu();
  $('#hpPic').innerHTML=itemIcon('heart');$('#healthPic').innerHTML=itemIcon('health');$('#dayPic').innerHTML=itemIcon('clock');
- $('#timeButton').onclick=clockMenu;$('#vitals').onclick=()=>bagMenu();$('#use').onclick=handleAction;
+ $('#feeling34').onclick=()=>bagMenu();$('#timeButton').onclick=clockMenu;$('#vitals').onclick=()=>bagMenu();$('#use').onclick=handleAction;
  $('#mission').onclick=()=>{
    if(routePlan){routePlan=null;still();return}
    const o=objective();if(o.open)o.open();else if(o.s)toSite(o.s)
@@ -5862,7 +6164,7 @@ function survivalFrame(dt){
  $('#actionBar').hidden=!task;
  if(locked()||combat.range)return;
  put('#date','第 '+dayNumber()+' 天　'+timeStr(life.time)+(rate!==1?' ×'+rate:''));
- put('#place',region()+' · '+dayPart(hourOfDay()));
+ weatherHUD34();
  put('#hpvalue','生命 '+roundStat('hp')+' / '+hpMax());put('#healthvalue','健康 '+roundStat('health'));
  $('#hpbar').style.width=Math.min(100,life.hp/hpMax()*100).toFixed(1)+'%';$('#healthbar').style.width=roundStat('health')+'%';
  if(life.field31?.captive){nearSite=null;return}
@@ -6560,7 +6862,7 @@ function updateGuns(dt){
  if(c.boltU>=0&&(c.boltU+=dt/.76)>=1){c.boltU=-1;if(c.reloadNext)loadGun()}
  const show=c.aim&&c.boltU<0&&c.reloadU<0&&c.drawU<0;
  const steady=show&&!c.winded&&(c.steady||down.has('ShiftLeft')||down.has('ShiftRight'))&&motion.move<.24;
- c.breath=clamp(c.breath+dt*(steady?-1/(2.25+life.energy*.027):.28*(level>=3?1.15:1)),0,1);
+ c.breath=clamp(c.breath+dt*(steady?-1/holdSeconds34():.28*(level>=3?1.15:1)),0,1);
  if(!c.breath)c.winded=true;else if(c.breath>.53)c.winded=false;
  c.hold=!!steady;
  c.fatigue=mix(c.fatigue,motion.run*motion.move,1-Math.exp(-dt*(motion.run>.35?3:1.26*settle)));
@@ -6597,7 +6899,7 @@ function gunCamera(dt,snap){
  camera.position.y=Math.max(camera.position.y,floorAt(camera.position.x,camera.position.z)+.46);
  c.smoothEye=true;
  const deficit=(100-life.health)*.009+Math.max(0,36-life.energy)*.016+Math.max(0,24-life.water)*.018;
- const breath=(1+.58*deficit+c.fatigue*3.3+motion.move*2.9)*(1-.54*motion.low)*(c.hold?.125:1);
+ const breath=(1+strain34().cold*1.45+.58*deficit+c.fatigue*3.3+motion.move*2.9)*(1-.54*motion.low)*(c.hold?.125:1);
  const wide=[.0023,.00155,.00235][c.weapon];
  const sway=(wide+.00065*(1-a))*breath;
  c.wobble=sway;
@@ -6860,9 +7162,9 @@ function rangeInfo(){
 }
 function howTo3(){
  const m=innerWidth<=850||window.matchMedia?.('(pointer: coarse)').matches;
- sheet('how3','射击手记','bag','敌后乡村　·　P3.3',
+ sheet('how3','射击手记','bag','敌后乡村　·　P3.4',
  '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。侧面靠近也可能被看见。脚步和枪声会让哨兵转身搜查，蹲行更安静。</p><p>瞄准时注意枪口前的矮墙和栏杆。敌人举枪时横移，受伤后在背包里用绷带。点击步枪收枪后可以搜寻农舍。</p><h3>囚徒与生死</h3><p>生命低于 30 时，发现你的敌兵会靠近。按 Y 或点「放下武器」投降。开枪或抵抗满 6 秒，敌兵将继续射击。近身停留过久会被俘。重伤失血要及时包扎。生命归零会清空本局存档。</p><p>被俘后，点谷仓里的物品，或靠近按 E。翻窗快但有声，铁片可以安静拆板。出仓后可投石引开看守。沿东门或篱笆缺口离营，摆脱追击 8 秒。装备可日后循地图找回。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
- '<h3>战地手记 · N</h3><p>按 Q 或点观察，转动镜头。靠近地物停稳后按 E 速写，按 R 辨北。按 M 展开地图，选择图章后在图上落笔。狙击步枪开镜跟踪 20 米外的巡逻兵可以学习狙击。</p><h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
+ '<h3>风雨行军</h3><p>点时间查看天色，点爱心看体温。按 B 换装，进农舍可搜衣柜、寄存衣物。湿外套先换下，到壁炉边挂起烘干。夜冷穿大衣，雨天穿风衣，跑热了摘下围巾。</p><h3>战地手记 · N</h3><p>按 Q 或点观察，转动镜头。靠近地物停稳后按 E 速写，按 R 辨北。按 M 展开地图，选择图章后在图上落笔。狙击步枪开镜跟踪 20 米外的巡逻兵可以学习狙击。</p><h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
 }
 function gunImage(i){
  return '<svg class="gun3" viewBox="0 0 99 37" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round"><g stroke="#472e23" stroke-width="2.3">'+(i===0?
@@ -7409,7 +7711,7 @@ function makePatrol31(){
   const yaw=Math.atan2(dx,dz),angle=Math.abs(vAngle(yaw-e.yaw));
   const low=motion.low>.55,run=motion.run>.5&&motion.move>.32;
   const hidden=inPlot(player.x,player.z)&&!light;
-  const visibility=(low?.58:1)*(hidden?(low?.59:.82):1);
+  const visibility=watchDistance34()*(wearing.coat===2&&day>.35&&!hidden?1.08:1)*(low?.58:1)*(hidden?(low?.59:.82):1);
   // Keep the same focus while switching from investigation to suspicion.
   const focused=e.mode!=='patrol';
   const baseSight=warden?mix(6.5,11.5,day):mix(8.2,15,day);
@@ -7417,7 +7719,7 @@ function makePatrol31(){
   // Vision falls off at the sides. A glimpse starts a turn, not a shot.
   const side=sm(.68,PI/2,angle),edge=e.hot?2.3:focused?2.08:1.9;
   const reach=sight*(1-.30*side)*(1-sm(PI/2,edge,angle));
-  const steps=motion.move>.32?(low?1.75:e.lure?3.5:run?13:5.6):0;
+  const steps=motion.move>.32?(low?1.75:e.lure?3.5:run?13:5.6)*(1-.46*weather34().rain):0;
   const close=d<(low?1.65:2.4);
   const eye=V(e.x,e.y+1.89,e.z);
   const visibleAt=h=>segmentObstruction(eye,V(player.x,player.y+h,player.z))>=1;
@@ -7467,7 +7769,7 @@ function makePatrol31(){
   }
   if(e.mode==='patrol'){
    for(const s of camps)if(burnLeft(s)>0&&Math.hypot(e.x-s.fx,e.z-s.fz)<mix(20,11,day)){
-    const fire=s.id+'-'+life.burn[s.id];
+    const fire=s.id+'-'+(body34().ignited?.[s.id]??s.id);
     if(e.fireSeen!==fire&&segmentObstruction(eye,V(s.fx,s.y+.97,s.fz))>=1){
      e.fireSeen=fire;investigate(e,s.x,s.z,.45);break
     }
@@ -7630,7 +7932,8 @@ function enemyFire31(e){
  playShotFx(1,from,start,result.p,struck?'air':result.kind);
  f.ai.noise(e.x,e.z,18,e);
  if(!struck)return;
- const loss=dist<8?21:dist<16?17:14;
+ const helmet=wearing.hat===0&&closest.y>player.y+1.4-.39*motion.low&&canArm32();
+ const loss=Math.round((dist<8?21:dist<16?17:14)*(helmet?.8:1));
  const taken=Math.min(Math.ceil(life.hp),loss);
  gains({hp:-loss,health:-2,energy:-3});
  f.flash=1;f.loss=taken;rate=1;
@@ -7667,11 +7970,11 @@ function recover31(){
   combat.rounds[i][1]+=n;s.ammo[i]=0;got.push(gunBook[i].name+'弹 ×'+n)
  }
  for(const [k,n] of Object.entries(s.items)){
-  const take=Math.min(n,Math.floor((capacity-loadOf())/units(k)));
+  const take=Math.min(n,Math.max(0,Math.floor((capacity-loadOf())/units(k))));
   if(take){changeQty(k,take);s.items[k]-=take;got.push(labelOf(k)+' ×'+take)}
   if(!s.items[k])delete s.items[k]
  }
- if(!loadOf(s.items)){
+ if(!loadOf(s.items)&&!s.clothes?.length){
   if(s===data.cache)data.cache=null;
   else data.drops=data.drops.filter(o=>o!==s)
  }
@@ -7764,7 +8067,7 @@ function renderField31(dt){
   if(e.hp<=0)continue;
   if(!show)continue;
   const projected=screenPoint31(V(e.x,e.y+2.9,e.z));
-  const seen=projected&&d<42&&segmentObstruction(playerEye,V(e.x,e.y+1.94,e.z))>=1;
+  const seen=projected&&d<42*watchDistance34()&&segmentObstruction(playerEye,V(e.x,e.y+1.94,e.z))>=1;
   if(seen){
    if(Math.hypot(projected.x-innerWidth/2,projected.y-innerHeight/2)>16){
     placeTag31(a.label,projected);
@@ -7814,7 +8117,7 @@ function renderField31(dt){
  if(!danger&&f.banner>0){title='已脱离交火';sub='可以整理背包和包扎伤口'}
  if(!count){title='巡逻线已清除';sub='沿村道向北穿过双溪桥'}
  if(!life.field31.captive&&!danger&&(state==='quiet'||state==='patrol')&&life.field31.cache){title=bearing31(life.field31.cache)+'  遗失装备  ·  '+Math.ceil(gapTo(life.field31.cache))+' m';sub='沿金色箱子标记找回物资'}
- const alert=$('#alert31');alert.hidden=!title||life.field31.captive&&!danger&&state!=='search'&&state!=='suspect'||(!count&&life.field31.bridged&&!life.field31.cache);
+ const alert=$('#alert31');alert.hidden=trial34||!title||life.field31.captive&&!danger&&state!=='search'&&state!=='suspect'||(!count&&life.field31.bridged&&!life.field31.cache);
  alert.dataset.tone=f.close||danger?'red':state==='search'||state==='suspect'?'amber':'calm';
  put('#state31',title);put('#tip31',sub);
  $('#gauge31').hidden=!amount;$('#level31').style.width=(100*clamp(amount,0,1)).toFixed(1)+'%';
@@ -7869,11 +8172,13 @@ function capture31(reason,migrating=false){
  // The escort staunches blood loss but does not replenish life, energy or hunger.
  life.bleeding=false;
  if(!migrating){
-  if(!tickLife(repeated?1.5:.5))return;
+  if(!tickLife(repeated?1.5:.5,'escort'))return;
   gains({energy:repeated?-7:-3});data.captures++
  }
  const box=data.cache||{items:{},ammo:[0,0,0]};
  takeChart33(box);params.carry=false;
+ body34().rack=null;body34().cooking={};
+ captureKit34(box);
  Object.assign(box,yardPoint32(11,-10));
  if(!box.kit){
   box.kit=true;box.weapon=combat.weapon;box.primary=combat.primary;
@@ -7896,7 +8201,10 @@ function capture31(reason,migrating=false){
 }
 function unpack32(box,got){
  const data=life.field31;
- if(box!==data.cache||!box.kit)return;
+ if(box!==data.cache)return;
+ recoverKit34(box,got);
+ if(!box.kit)return;
+ body34().blanket=false;
  returnChart33(box,got);
  data.disarmed=false;box.kit=false;
  combat.weapon=box.weapon;combat.primary=box.primary;
@@ -7978,7 +8286,7 @@ function tickEscape32(dt){
 function poseEscape32(){
  pebble32.visible=false;
  if(work32&&!locked())animateWork32();
- if(!canArm32())gear.pack.visible=gear.straps.visible=steelCap.visible=beret.visible=false
+ if(!canArm32()&&life.field31?.captive)gear.pack.visible=gear.straps.visible=steelCap.visible=beret.visible=false
 }
 function animateWork32(){
  const {s,t}=work32,u=t/s.seconds;
@@ -8020,6 +8328,12 @@ function initEscape32(){
   }
  }
  $('#act32').onclick=()=>act32();
+ $('#wrap34').onclick=()=>{
+  if(!inBarn32()||work32||locked())return;
+  taskStart('wrap34',1.8,'裹紧旧毯',null,null,()=>{
+   body34().blanket=true;say('披上了旧毯，取回行军背包时会放下。')
+  })
+ };
  $('#injury32').onclick=()=>bagMenu('bandage')
 }
 function renderEscape32(){
@@ -8030,6 +8344,7 @@ function renderEscape32(){
  const hud=$('#escape32');hud.hidden=hide||!c;
  if(hud.hidden)return;
  const barn=inBarn32(),near=near32(),wait=work32||routePlan;
+ $('#wrap34').hidden=!barn||!!wait||body34().blanket;
  const safe=c.free>0;
  const exit=gapTo(spots32[5])<gapTo(spots32[6])?spots32[5]:spots32[6];
  const line=s=>bearing31(s)+' '+s.label+' '+Math.ceil(gapTo(s))+' m';
@@ -8158,7 +8473,7 @@ function newRun32(){
  Object.assign(motion,{t:0,low:0,aim:0,armed:0});rig.dress=0;
  refreshScene();reset();loadField31();traceTravel32();
  remember(true);last=0;
- if(drill32)startDrill32();
+ if(drill32)startDrill32();else if(trial34)startWeather34();
  if(paused32){paused32=false;requestAnimationFrame(game)}
 }
 function initEnding32(){
@@ -8170,7 +8485,7 @@ function initEnding32(){
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.code!=='Tab'&&
     !(e.target===$('#newRun32')&&!e.repeat&&['Enter','Space'].includes(e.code)))e.preventDefault()
  },true);
- if(!drill32){
+ if(!drill32&&!trial34){
   window.addEventListener('storage',e=>{
    if((e.key===SAVE||e.key===null)&&!ending32?.stale)ownsRun32()
   })
@@ -8313,6 +8628,9 @@ function mergeCharts33(a,b){
    const old=a.points[i],latest=old.time<=p.time?p:old;
    a.points[i]={...latest,reached:old.reached||p.reached}
   }
+ }
+ for(const [i,t] of Object.entries(b.shelters||{})){
+  a.shelters??={};a.shelters[i]=Math.max(a.shelters[i]||0,t)
  }
  a.pins=a.pins.concat(b.pins).slice(-32);
  a.routes=a.routes.concat(b.routes).slice(-16);
@@ -8567,8 +8885,8 @@ function paintScope33(hud,rank,tracked,still){
   tracked&&!r.observed?'跟住目标　'+Math.min(1.5,r.seconds).toFixed(1)+' / 1.5 秒':
   tracked&&r.observed&&r.seconds<2.65&&skills33().map?'已在地图记下位置':
   !rank?r.watch?'距离不足 20 米':'跟住 20 米外的狼兵':
-  life.water<24?'口渴 · 喝水有助稳定':life.energy<14?'疲惫 · 屏息缩短':
-  life.health<35?'虚弱 · 热食有助恢复':c.hold?'屏息　'+(c.breath*(2.25+life.energy*.027)).toFixed(1)+' 秒':
+  strain34().cold>.28?'手冷 · 靠近火源取暖':strain34().hot>.32?'过热 · 屏息缩短':life.water<24?'口渴 · 喝水有助稳定':life.energy<14?'疲惫 · 屏息缩短':
+  life.health<35?'虚弱 · 热食有助恢复':c.hold?'屏息　'+(c.breath*holdSeconds34()).toFixed(1)+' 秒':
   c.fatigue>.18?'奔跑后 · 等呼吸平复':rank>=2&&motion.low>.72?'蹲伏 · 稳定':'呼吸';
  hud.dataset.tone=low?'low':tracked&&!r.observed?'track':c.hold?'calm':'normal';
  hud.dataset.rank=rank;
@@ -9087,7 +9405,15 @@ const atlas33=(()=>{
   const blocked=(a,b,w,h)=>a<w+25||b<h+25||a>N-w-25||b>N-h-25||
    boxes.some(([x,y,u,v])=>Math.abs(a-x)<u+w&&Math.abs(b-y)<v+h);
   const signs=landmarks().filter(p=>!m.points.some(q=>q.kind===p.kind&&Math.abs(q.x-p.x)<10));
-  const all=signs.concat(m.points),fixed=p=>['church','mill','bridge'].includes(p.kind);
+  // A shelter visited on foot goes on the current sheet. It does not
+  // count as a measured drawing or grant any cartography progress.
+  const homes=[];
+  for(const [i,time] of Object.entries(m.shelters||{})){
+   if(!farmSites[i]||m.points.some(p=>p.id==='home'+i))continue;
+   const {x,z}=farmSites[i];
+   homes.push({id:'home'+i,kind:'house',x,z,time,label:houseNames[i],shelter:true})
+  }
+  const all=signs.concat(m.points,homes),fixed=p=>['church','mill','bridge'].includes(p.kind);
   all.sort((p,q)=>Number(fixed(q))-Number(fixed(p)));
   for(const p of all){
    const x=X(p.x),y=Y(p.z),large=fixed(p),bridge=p.kind==='bridge';
@@ -9110,7 +9436,7 @@ const atlas33=(()=>{
    if(p===selected)ring(a,b,large?45:31,'#9a4d1e','#ffd358ba');
    g.globalAlpha=rough?.84:1;
    local(a,b+h,large?1:.81,0,()=>pointIcon(p));g.globalAlpha=1;
-   if(!large&&m.points.length>4&&p!==selected)continue;
+   if(!large&&m.points.length+homes.length>4&&p!==selected)continue;
    const size=large?25:22,w=p.label.length*size/2+4;
    const side=p.x<0?-1:1;
    for(const [tx,ty] of [[a+(bridge?side*(w+25):0),b+(bridge?0:h+22)],[a+side*(w+26),b],[a-side*(w+26),b],[a,b-(large?69:40)]]){
@@ -9279,9 +9605,10 @@ const atlas33=(()=>{
    if(s.cart>=3)note+='。'+distanceNote(metres)
   }else if(p){
    title=(selection==='mark'?'手绘 · ':'')+p.label;
-   note=selection==='landmark'?'出发前得到的草图。到附近观察后可以实地测绘。':markerTime(p)+' 记录';
+   note=selection==='landmark'?'出发前得到的草图。到附近观察后可以实地测绘。':markerTime(p)+(p.shelter?' 到访':' 记录');
    if(p.kind==='post')note+=s.cart>=3?'。红圈估计巡逻范围，敌人可能已离开。':'。敌人可能已离开。';
    else if(s.cart>=2)note+=' · 直线约 '+Math.round(Math.hypot(p.x-me().x,p.z-me().z))+' 米';
+   note+=homeNote34(p);
    prompt.hidden=false;prompt.textContent=same(p,goal)?'取消目的地':'设为目的地'
   }else if(goal){
    title='目的地 · '+goal.label;
@@ -9397,7 +9724,7 @@ function targets33(){
   if(p.model&&!p.model.visible)continue;
   const d=gapTo(p),offset=Math.abs(vAngle(azimuth33(p)+rig.rot)),post=p.kind==='post';
   const landmark=['mill','church','barn'].includes(p.kind),place=landmark||p.kind==='house';
-  const dist=night?(landmark?32:post?22:18):landmark?90:post?48:place?45:35;
+  const dist=(night?(landmark?32:post?22:18):landmark?90:post?48:place?45:35)*watchDistance34();
   if(d>dist||offset>(d<3.8?PI:d<8?.78:.33))continue;
   const pos=V(p.x,p.y,p.z).project(camera);
   if(d>=4&&(pos.z>1||pos.z< -1||Math.abs(pos.y)>.96||Math.abs(pos.x)>.98))continue;
@@ -9414,7 +9741,13 @@ function nextSite33(){
  const i=v.list.findIndex(p=>p.id===v.id);
  v.choice=v.list[(i+1)%v.list.length].id;view33(0)
 }
+function blockedSky34(){const w=weather34();return w.cloud>.67||w.mist>.38}
 function calibration33(v){
+ if(blockedSky34()){
+  const p=v.list?.find(p=>p.landmark||p.kind==='bridge'||p.kind==='house'&&life.visits[+p.id.slice(4)]);
+  return p?{method:'地标',clue:p.label+'在你'+compassWord33(azimuth33(p))+'方，记住它的位置。'}:
+    {method:'地标',ready:false,clue:'天光被遮住了，寻找桥、风车、教堂或去过的农舍。'}
+ }
  if(atNight33()){
   const face=v.skyVisible&&Math.abs(vAngle(rig.rot))<.32;
   return {method:'星光',clue:'北极星在北方，是天边有四道光芒的亮星。',ready:face}
@@ -9430,7 +9763,7 @@ function faceNorth33(){
  const v=survey33;if(!v||v.needle)return;
  if(!v.quiz){
   const q=calibration33(v);
-  if(q.ready===false)return say('转动镜头，先找到北方那颗带十字光芒的星。',2);
+  if(q.ready===false)return say(q.clue,2.7);
   v.quiz={...q,start:clock,from:rig.rot};v.hold=0;view33(0);return
  }
  const q=v.quiz,s=skills33();
@@ -9491,7 +9824,7 @@ function view33(dt){
  const ready=v.elapsed>=studyTime33();
  const sky=atNight33()?polaris33:daylightVector33(hourOfDay());
  const skyPos=camera.position.clone().addScaledVector(sky,100).project(camera);
- const onSky=v.skyVisible=skyPos.z>0&&skyPos.z<1&&Math.abs(skyPos.x)<.95&&Math.abs(skyPos.y)<.93;
+ const onSky=v.skyVisible=!blockedSky34()&&skyPos.z>0&&skyPos.z<1&&Math.abs(skyPos.x)<.95&&Math.abs(skyPos.y)<.93;
  const h=$('#target33'),dir=$('#fix33');
  h.hidden=true;
  function mark(pos,label){
@@ -9518,7 +9851,7 @@ function view33(dt){
   else if(onSky)mark(skyPos,atNight33()?'北极星':'太阳');
   title=p?p.label+(p.seen?' · 已记录':'')+(s.nav>=3?'  '+Math.round(p.d)+' 米':''):'环顾四周';
   hint=!s.map?'进农舍按 M 补领绘图纸。':p&&!p.can?'再靠近些，熟练后可在远处测绘。':
-    p?.post?'只记下目击位置，狼兵还会移动。':clue.method==='星光'?'寻找有十字光芒的北极星。':'拖动观察，借'+clue.method+'辨认北方。'
+    p?.post?'只记下目击位置，狼兵还会移动。':clue.ready===false?clue.clue:clue.method==='星光'?'寻找有十字光芒的北极星。':'拖动观察，借'+clue.method+'辨认北方。'
  }
  put('#viewTitle33',title);put('#viewHint33',hint);
  $('#north33').hidden=$('#plot33').hidden=v.needle;
@@ -9650,6 +9983,1091 @@ function journalFrame33(dt){
  if(msg){bar.hidden=false;put('#navigation33',msg)}
 }
 
+// Every garment lives in one place. The three scarf tints share one item.
+// A packed garment occupies space only when it is not being worn.
+const sizes34={coat0:3,coat1:5,coat2:3,hat0:2,hat1:2,scarf0:1,bag0:0,bag1:0};
+const bare34={coat:3,scarf:3,hat:2,bag:2};
+function item34(k,i){
+ return i===bare34[k]?null:k+(k==='scarf'?0:i)
+}
+function titleKit34(id){
+ return id==='scarf0'?'围巾':wardrobe[id.slice(0,-1)].labels[+id.slice(-1)]
+}
+function confirmedLook34(){return {...wearing}}
+function capacity34(look=wearing){return [26,16,8][look.bag]}
+function kit34(){
+ if(life.kit34)return life.kit34;
+ const state=life.kit34={wet:[0,0,0,0],stock:{},searched:{}};
+ for(const k in bare34){
+  const id=item34(k,wearing[k]);
+  if(id)state.stock[id]='pack'
+ }
+ // Older journeys hid hats and backpacks while disarmed. Move the hidden
+ // equipment to its real destination before allowing a replacement outfit.
+ const f=life.field31;
+ if(f?.disarmed&&f.cache?.kit)captureKit34(f.cache);
+ return state
+}
+function supplyTrial34(){
+ const stock=kit34().stock;
+ for(const id in sizes34)stock[id]??='pack'
+}
+function locker34(room){
+ const stock=kit34().stock;
+ return Object.keys(stock).filter(id=>stock[id]===room).map(titleKit34)
+}
+function carriedCoats34(){
+ const stock=kit34().stock;
+ return [0,1,2,3].filter(i=>i===3||stock['coat'+i]==='pack')
+}
+function spareLoad34(look=wearing,stock=kit34().stock){
+ let n=0;
+ for(const id in stock){
+  const k=id.slice(0,-1);
+  if(stock[id]==='pack'&&id!==item34(k,look[k]))n+=sizes34[id]
+ }
+ return n
+}
+function captureKit34(box){
+ const {stock}=kit34();
+ box.clothes??=[];
+ box.worn34??={};
+ for(const k of ['hat','bag']){
+  if(item34(k,wearing[k]))box.worn34[k]??=wearing[k];
+  wearing[k]=bare34[k]
+ }
+ for(const id in stock){
+  if(stock[id]!=='pack'||id===item34('coat',wearing.coat)||id===item34('scarf',wearing.scarf))continue;
+  stock[id]='cache';if(!box.clothes.includes(id))box.clothes.push(id)
+ }
+ applyLook()
+}
+function recoverKit34(box,got=[]){
+ const {stock}=kit34();
+ if(!box.clothes?.length)return;
+ // Bring back the larger bag first. Never push current supplies or replacement
+ // clothes out of an overfull pack when the original items are reclaimed.
+ for(const k of ['bag','hat']){
+  const i=box.worn34?.[k];
+  if(i==null||stock[item34(k,i)]!=='cache')continue;
+  if(k==='hat'?wearing.hat===bare34.hat:capacity34({bag:i})>capacity34())wearing[k]=i
+ }
+ applyLook();
+ box.clothes=box.clothes.filter(id=>{
+  if(stock[id]!=='cache')return false;
+  const k=id.slice(0,-1),worn=item34(k,wearing[k])===id;
+  if(!worn&&sizes34[id]>0&&loadOf()+sizes34[id]>capacity34())return true;
+  stock[id]='pack';got.push(titleKit34(id));return false
+ });
+ delete box.worn34;
+ if(!box.clothes.length)delete box.clothes
+}
+function searchLocker34(){
+ const state=kit34();
+ if(!indoors()||life.field31?.captive||state.searched[life.room])return null;
+ const id=['coat2','coat1','bag1','hat1','coat0','hat0','scarf0','bag0'].find(id=>state.stock[id]===undefined);
+ state.searched[life.room]=true;
+ if(id)state.stock[id]=life.room;
+ remember();return id||null
+}
+function dryingKit34(id){return !!id?.startsWith('coat')&&drying34(+id.slice(-1))}
+function locationKit34(id){
+ if(!id)return '随时可用';
+ const loc=kit34().stock[id];
+ const k=id.slice(0,-1);
+ if(loc==='cache')return '营地装备箱';
+ if(loc==='pack'){
+  if(dryingKit34(id))return '烘干中';
+  if(id===item34(k,wearing[k]))return '穿着中';
+  return sizes34[id]?'包内 · '+sizes34[id]+' 格':'已折叠'
+ }
+ if(loc===undefined)return '待寻找';
+ return loc===life.room?'本屋衣柜':houseNames[loc]
+}
+// Build a proposed transfer without changing the stored outfit. This also
+// handles a full bag when exchanging a coat directly at a cottage wardrobe.
+function planKit34(k,i,action='wear'){
+ const state=kit34(),stock={...state.stock},look=confirmedLook34();
+ const id=item34(k,i),old=item34(k,look[k]),loc=stock[id];
+ const plan={stock,look,k,i,action};
+ const fail=msg=>({...plan,error:msg});
+ if(combat.range||isDead32()||life.field31?.captive)return fail('现在无法换装');
+ if(dryingKit34(id)||dryingKit34(old))return fail('这件外套还在烘干，请先去火边收回。');
+ if(action==='wear'){
+  if(look[k]===i)return fail('已穿戴');
+  if(id&&loc!=='pack'&&!(indoors()&&loc===life.room)){
+   return fail(loc===undefined?'进入农舍，打开试衣间翻找衣柜。':loc==='cache'?'衣物被扣在看守营的装备箱里。':'留在'+houseNames[loc]+'，回去后可以取回。')
+  }
+  if(id)stock[id]='pack';
+  look[k]=i
+ }else if(action==='store'){
+  if(!indoors()||!id||loc!=='pack')return fail('请在农舍寄存随身衣物。');
+  stock[id]=life.room;
+  if(id===old)look[k]=bare34[k]
+ }else if(action==='take'){
+  if(!indoors()||!id||loc!==life.room)return fail('这件衣物不在这里。');
+  stock[id]='pack'
+ }else return fail('不能这样整理衣物。');
+ const occupied=loadOf()-spareLoad34();
+ plan.load=occupied+spareLoad34(look,stock);
+ plan.capacity=capacity34(look);
+ // When the old coat won't fit, show the player where it will be kept.
+ if(plan.load>plan.capacity&&action==='wear'&&old&&old!==id&&indoors()&&sizes34[old]){
+  stock[old]=life.room;
+  plan.store=titleKit34(old);
+  plan.load=occupied+spareLoad34(look,stock)
+ }
+ if(plan.load>plan.capacity&&!(plan.load<=loadOf()&&plan.capacity>=capacity34())){
+  return fail('还需腾出 '+(plan.load-plan.capacity)+' 格，先整理背包。')
+ }
+ plan.changed=look[k]!==wearing[k];
+ return plan
+}
+function commitKit34(plan){
+ if(plan.error)return;
+ const {k,i,action}=plan,owner=life;
+ function finish(){
+  if(life!==owner||isDead32()||life.field31?.captive)return;
+  const p=planKit34(k,i,action);
+  if(p.error){say(p.error);return}
+  kit34().stock=p.stock;
+  Object.assign(wearing,p.look);applyLook();
+  say(action==='store'?'已寄存到'+houseNames[life.room]:action==='take'?'已放入背包':p.store?p.store+'已留在本屋衣柜':'已换好 · '+wardrobe[k].labels[i]);
+  remember()
+ }
+ if(plan.changed)taskStart('change34',1.6,'整理衣物',null,null,finish,{newLook:plan.look,part:k});
+ else finish()
+}
+
+// One forecast shared by sky, campfires, wet cloth, sight lines and travel.
+// Weather is evaluated in game hours. Pausing or loading cannot re-roll it.
+const trial34=typeof location!=='undefined'&&!drill32&&new URLSearchParams(location.search).get('weather')==='1';
+const skyNames34={sun:'晴朗',cloud:'多云',overcast:'阴天',rain:'小雨',storm:'大雨',mist:'晨雾'};
+const skyValues34={
+ sun:[0,.15,.05,0,0],cloud:[0,.36,.43,0,-2],overcast:[0,.66,.84,.05,-4.2],
+ rain:[.41,.64,.90,.11,-6.4],storm:[1,1,1,.25,-9.6],mist:[0,.08,.48,1,-2.4]
+};
+const opening34=[[0,'sun'],[4.7,'mist'],[7.8,'cloud'],[10,'sun'],[15.72,'cloud'],[16.22,'overcast'],
+ [16.7,'rain'],[17.28,'storm'],[17.94,'rain'],[18.42,'cloud'],[18.91,'sun']];
+const days34=[
+ [[9,'sun'],[13,'cloud'],[14,'overcast'],[14.8,'rain'],[16.5,'cloud'],[17.8,'sun']],
+ [[9,'cloud'],[11,'sun'],[15,'cloud'],[18,'overcast'],[18.7,'rain'],[19.7,'storm'],[20.7,'rain'],[21.6,'cloud'],[22.6,'sun']],
+ [[8.5,'sun'],[11.5,'cloud'],[13,'sun'],[17.4,'cloud'],[19,'sun']],
+ [[9,'overcast'],[10,'rain'],[11,'storm'],[12,'rain'],[13.2,'cloud'],[15,'sun'],[18,'cloud'],[19,'sun']]
+];
+function body34(){
+ return life.climate34??={temp:36.8,wet:0,heat:0,shelter:false,blanket:false,seed:Math.floor(Math.random()*65536),
+  cooking:{},rack:null,warmUntil:0,visits:{},fuel:{},sleepDebt:0}
+}
+let calendar34,season34;
+function weatherAt34(time,forced){
+ const b=body34(),day=Math.floor(time/24),h=time-day*24;
+ const token=day*65536+b.seed;
+ if(token!==season34){
+  season34=token;
+  const i=(Math.imul(day,41)+b.seed)>>>0;
+  calendar34=day===0?opening34:[[0,'sun'],[4.65,i%3===0?'cloud':'mist'],[7.4,'cloud'],...days34[i%days34.length]]
+ }
+ let i=0;while(i+1<calendar34.length&&calendar34[i+1][0]<=h)i++;
+ const [start,k]=calendar34[i],a=skyValues34[calendar34[Math.max(0,i-1)][1]],v=skyValues34[k];
+ const alt=skyValues34[forced],f=sm(0,.38,h-start);
+ const [rain,wind,cloud,mist,offset]=alt||v.map((x,j)=>mix(a[j],x,f));
+ const kind=alt?forced:f<.42&&i>0?calendar34[i-1][1]:k;
+ // Ground remains dark after a shower. Derive wetness from the forecast
+ // so waiting and reloading give identical puddles.
+ let ground=rain;
+ if(!alt)for(let j=0;j<=i;j++){
+  const [t,key]=calendar34[j],r=skyValues34[key][0];
+  if(r>0)ground=Math.max(ground,r*sm(0,.42,h-t)*(1-sm(.1,2.22,h-(calendar34[j+1]?.[0]??24))))
+ }
+ const temp=clamp(16.1+9.2*cos((h-14.35)*PI/12)+offset+(day?(b.seed%7-3)*.56:0),3,29);
+ return {kind,rain,wind,cloud,mist,ground,temp}
+}
+let instant34;
+function weather34(){
+ const force=combat.range?'sun':trial34?body34().force:null;
+ if(instant34?.life===life&&instant34.time===life.time&&instant34.force===force)return instant34.w;
+ const w=weatherAt34(life.time,force);
+ instant34={life,time:life.time,force,w};return w
+}
+function rating34(look=wearing){
+ const i=look.coat,hat=look.hat,neck=look.scarf!==3;
+ return {warm:Math.min(5,[1.6,4.25,1.55,.45][i]+(neck?.62:0)+(hat===1?.46:hat===0?.14:0)),
+  rain:Math.min(5,[.84,1.62,4.78,.19][i]+(hat===0?.22:0)),air:Math.max(.5,[5,1.35,2.4,5][i]-(neck?.27:0)-(hat===0?.26:0))}
+}
+function comfort34(t){
+ return t>=40?'严重过热':t>=38.5?'过热':t>=37.5?'偏热':t<33?'严重失温':t<35?'寒冷':t<36?'偏冷':'舒适'
+}
+function strain34(){
+ const t=combat.range?36.8:body34().temp;
+ return {cold:sm(36,33,t),hot:sm(37.5,40,t)}
+}
+function protected34(){
+ if(indoors()||inBarn32()||Math.abs(player.x+59)<4.45&&Math.abs(player.z+22.5)<4.99)return true;
+ // Only the strip under the awning counts. No rainfall protection through walls.
+ for(const f of farmSites){
+  const x=player.x-f.x,z=player.z-f.z;
+  if(Math.abs(x)>11||Math.abs(z)>11)continue;
+  if(Math.abs(x*cos(f.a)-z*sin(f.a))<5.78*f.s&&Math.abs(x*sin(f.a)+z*cos(f.a))<4.98*f.s)return true
+ }
+ return false
+}
+function nearbyHeat34(){
+ if(combat.range||inBarn32())return 0;
+ let heat=0;
+ for(const s of activeFires){
+  if(s.indoor!==indoors()||burnLeft(s.pos)<=0)continue;
+  const d=Math.hypot(player.x-s.pos.fx,player.z-s.pos.fz);
+  heat=Math.max(heat,indoors()?mix(1,.5,sm(1.8,8,d)):1-sm(2.4,5,d))
+ }
+ return heat
+}
+function drying34(i){
+ const rack=body34().rack;
+ return !!rack&&rack.coat===i
+}
+function damp34(){
+ return Math.max(body34().wet,kit34().wet[wearing.coat])
+}
+function campRain34(w,dh){
+ const b=body34();
+ for(const f of activeFires){
+  if(f.indoor)continue;
+  const s=f.pos;
+  if(!burnLeft(s)){delete b.fuel[s.id];continue}
+  if(w.rain>.01)life.burn[s.id]-=dh*w.rain*.83;
+  b.fuel[s.id]=Math.max(0,(b.fuel[s.id]||0)+dh*(w.rain>.73?1:-2));
+  if(b.fuel[s.id]>.47){
+   delete life.burn[s.id];delete b.fuel[s.id];
+   if(!indoors()&&gapTo(s)<6)say('大雨浇灭了营火，先去农舍避雨。')
+  }
+ }
+}
+function thermalStep34(dh,mode){
+ const b=body34(),k=kit34(),w=weather34(),r=rating34();
+ const sleep=mode==='sleep',run=mode==='run',walking=mode==='walk',escort=mode==='escort',barn=inBarn32()||escort;
+ const shelter=b.shelter=protected34()||escort;
+ campRain34(w,dh);
+ const fire=b.heat=escort?0:nearbyHeat34();
+ const seated=task?.kind==='warm34'&&fire>.2;
+ const air=indoors()?Math.max(15,w.temp*.55+8)+fire*5:barn?Math.max(w.temp,13):w.temp;
+ const rain=shelter?0:w.rain,wind=shelter?0:w.wind;
+ const wet=k.wet,coat=wearing.coat;
+ const rainLoad=rain*107*(1-.174*r.rain);
+ const dry=(shelter?15:9+wind*8)+Math.max(0,air-15)*1.25+fire*(seated?138:55);
+ // Each coat carries its own water. A closed pack slows natural drying.
+ for(let i=0;i<4;i++){
+  if(drying34(i)){
+   const rack=b.rack;
+   if(life.burn[rack.id]>life.time)wet[i]=Math.max(0,wet[i]-dh*138);
+   if(wet[i]<=0||!(life.burn[rack.id]>life.time+dh)){
+    b.rack=null;
+    if(indoors()&&rack.room===life.room)say(wet[i]<=0?'外套已烘干，收回行囊。':'壁炉熄灭了，外套还没全干。')
+   }
+  }else if(coat===i){
+   wet[i]=clamp(wet[i]+dh*(rainLoad-(1-sm(.03,.32,rain))*dry*[1,.48,1.36,1.2][i]+(run&&b.temp>=38.5?7:0)),0,100)
+  }else wet[i]=Math.max(0,wet[i]-dh*2)
+ }
+ const soak=wet[coat]/100;
+ b.wet=clamp(b.wet+dh*(rainLoad*(.26+soak*.62)+soak*10-(1-sm(.1,.45,rain))*dry*.9+(run&&b.temp>=38.5?9:0)),0,100);
+ const warm=r.warm*(1-.52*soak)+(b.blanket?1.35:0);
+ const motionHeat=run?7+2*(5-r.air):walking?3:0;
+ const chill=wind*3+soak*6+b.wet*.052;
+ const env=air+warm*3.35+motionHeat-chill+(sleep?4:0)+(b.warmUntil>life.time?3:0)+fire*(seated?18:11);
+ // Neutral zone supports ordinary play without outfit micromanagement.
+ const cold=Math.max(0,19-env),hot=Math.max(0,env-35);
+ let goal=36.8-cold*.29+hot*.23;
+ if(fire>.08||indoors()||sleep)goal=clamp(goal,31.3,37.25);
+ if(barn)goal=clamp(goal,35.55,37.25);
+ const rate=seated?4.1:fire>.4?1.7:indoors()?1.28:run?1.03:.81;
+ b.temp=clamp(mix(b.temp,clamp(goal,31.45,41.5),1-Math.exp(-rate*dh)),31.4,41.6);
+ if(barn||life.field31?.captive&&life.field31.disarmed)b.temp=clamp(b.temp,34.3,38.8);
+ const stress=strain34();
+ const danger=b.temp<33||b.temp>=40;
+ return {health:stress.cold*3.5+stress.hot*3.1,hp:danger?11:0,water:stress.hot*8,energy:stress.cold*4.8+(run?[0,-.8,-1.65][wearing.bag]:0),
+  cause:b.temp<33?'严重失温':'严重过热'}
+}
+function holdSeconds34(){
+ return (2.25+life.energy*.027)*(1-.37*strain34().hot)
+}
+function watchDistance34(){
+ const w=weather34();
+ return clamp(1-.26*w.rain-.47*w.mist,.4,1)
+}
+function mealChange34(id,n){
+ const b=body34();if(!cookbook[id])return;
+ const batch=b.cooking[id]??=[];
+ if(n<0)batch.splice(0,-n);
+ else for(let i=0;i<n;i++)batch.push(0)
+}
+function hotFood34(id){
+ return (body34().cooking[id]?.[0]||0)>life.time
+}
+function heatMeal34(id){
+ const a=body34().cooking[id]=body34().cooking[id]||[];
+ while(a.length<getQty(id))a.push(0);
+ a[a.length-1]=life.time+1.75;a.sort((a,b)=>b-a)
+}
+function swallow34(id){
+ const b=body34();
+ if(hotFood34(id)){
+  const n={roast:.32,tea:.85,soup:1.02,stew:.58}[id]||0;
+  if(b.temp<37)b.temp=Math.min(37,b.temp+n);
+  b.warmUntil=life.time+(id==='soup'?1.45:id==='stew'?1:.48)
+ }else if(b.temp>37&&['water','apple','berry'].includes(id))b.temp=Math.max(37,b.temp-(id==='water'?.68:.25))
+}
+
+// Shared lighting uniforms for the travelling camera and both farm windows.
+// No second simulation or random draws from the village layout / loot stream.
+const clearSky34={kind:'sun',rain:0,wind:0,cloud:0,mist:0,ground:0};
+const outdoor34=()=>typeof weather34==='function'?weather34():clearSky34;
+const skyFX34={
+ dCover:{value:0},dRain:{value:0},dWet:{value:0},dMist:{value:0},
+ drift34:{value:0},breeze34:{value:0},phase34:{value:0},
+ dHorizon:{value:new T.Color(0xfff5d8)}
+};
+const scalarFX34='uniform float dCover,dRain,dMist,dWet,drift34,breeze34,phase34;uniform vec3 dHorizon;\n';
+const noiseFX34=`
+ float seed34(vec2 q){
+  vec3 s=fract(vec3(q.xyx)*vec3(.1031,.103,.0973));
+  s+=dot(s,s.yzx+33.33);
+  return fract((s.x+s.y)*s.z);
+ }
+ float field34(vec2 p){
+  vec2 i=floor(p),a=fract(p);
+  a=a*a*(3.-2.*a);
+  return mix(mix(seed34(i),seed34(i+vec2(1.,0.)),a.x),
+             mix(seed34(i+vec2(0.,1.)),seed34(i+1.),a.x),a.y);
+ }`;
+// The same travelling patch of shade crosses roofs, ears of wheat, and
+// road. Cancel it under solid cloud, when only diffuse light remains.
+const shadowFX34=`
+ float passing34(vec2 pos){
+  if(dCover<.1||dCover>.94)return 1.;
+  float t=phase34*.16+drift34*.52;
+  float cover=smoothstep(.1,.5,dCover)*(1.-smoothstep(.53,.94,dCover));
+  float n=sin(dot(pos,vec2(.212,.076))-t)+.57*sin(dot(pos,vec2(.112,-.137))-t*.66);
+  return 1.-.16*cover*smoothstep(-.24,.8,n);
+ }`;
+// Split rings in the road paint and on the actual river mesh.
+const rippleFX34=noiseFX34+`
+ float ring34(vec2 pos){
+  vec2 i=floor(pos);
+  float n=seed34(i);
+  vec2 r=fract(pos)-.5+vec2(n-.5,fract(9.3*n)-.5)*.29;
+  float t=fract(phase34*(1.42+.53*n)+n*31.);
+  float d=abs(length(r)-(.032+t*.31));
+  return (1.-smoothstep(.006,.029,d))*(1.-t*t)*smoothstep(.03,.12,t)
+         *smoothstep(.0,.32,dRain-.75*n);
+ }`;
+// Work in metres so a puddle stays put as the player turns. A cool reflection
+// of the painted sky glances off the ruts beside the darker wet earth.
+function wetSurface34(mat,U,bridge=false){
+ if(!mat)return;
+ const first=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+ mat.customProgramCacheKey=()=>key+'-sheen34-'+bridge;
+ mat.onBeforeCompile=(s,r)=>{
+  first.call(mat,s,r);Object.assign(s.uniforms,U);
+  s.vertexShader=scalarFX34+shadowFX34+'varying vec3 lane34;varying float shadow34;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   lane34=(modelMatrix*vec4(position,1.)).xyz;shadow34=passing34(lane34.xz);`);
+  s.fragmentShader=scalarFX34+rippleFX34+`
+   uniform vec3 dMiddle,dKey,dLow;
+   uniform float dNight;
+   varying vec3 lane34;varying float shadow34;
+   `+s.fragmentShader.replace('#include <envmap_fragment>',`
+    #include <envmap_fragment>
+    outgoingLight*=shadow34;
+    if(dWet>.002){
+      vec3 eye34=normalize(cameraPosition-lane34);
+      float edge34=clamp(1.-abs(eye34.y),0.,1.);
+      vec2 a34=lane34.xz;
+      float path34=${bridge?'1.':'smoothstep(.04,.19,diffuseColor.r-diffuseColor.g)'};
+      float p34=field34(a34*vec2(.9,1.47))*.76+field34(a34*3.8)*.24;
+      float puddle34=smoothstep(.74-dWet*.19,.79-dWet*.19,p34)*path34;
+      float sheen34=(.1+.29*edge34*edge34)*path34+puddle34*.49;
+      float r34=ring34(a34*1.45)*path34;
+      vec3 mirror34=mix(dMiddle,dLow,edge34*.54);
+      outgoingLight=mix(outgoingLight*vec3(.79,.84,.91),
+        mirror34*(.77+.19*p34),sheen34*dWet)*dWet+outgoingLight*(1.-dWet);
+      float spec34=max(0.,dot(reflect(-dKey,vec3(0.,1.,0.)),eye34));
+      outgoingLight+=vec3(1.,.92,.74)*(1.-dCover)*dWet*pow(spec34,48.)*(.29+.6*puddle34);
+      outgoingLight+=vec3(.56,.75,.94)*r34*dWet*(.31-.13*dNight);
+    }`)
+ };
+}
+// A top-down mask built once. This also keeps rain out of the west barn
+// when the near wall and most of the roof are cut away by the camera.
+function roofMap34(){
+ const side=512,buf=new Uint8Array(side*side*4);
+ function cover(x,z,a,w,d){
+  const c=cos(a),s=sin(a),r=w+d;
+  for(let j=Math.floor((z+128-r)*2);j<=(z+128+r)*2;j++){
+   for(let i=Math.floor((x+128-r)*2);i<=(x+128+r)*2;i++){
+    const u=i*.5-127.75-x,v=j*.5-127.75-z;
+    if(Math.abs(u*c-v*s)<w&&Math.abs(u*s+v*c)<d)buf[4*(j*side+i)]=255
+   }
+  }
+ }
+ for(const {x,z,s,a} of farmSites)cover(x,z,a,5.78*s,4.98*s);
+ cover(-78,-3,0,7.06,7.03);cover(-59,-22.5,0,4.45,4.99);
+ cover(10,-88,.04,5.06,8.31);
+ const roof=new T.DataTexture(buf,side,side,T.RGBAFormat);
+ roof.magFilter=roof.minFilter=T.NearestFilter;roof.needsUpdate=true;
+ return roof
+}
+let drops34,windAt34=0;
+function rainCurtain34(){
+ const count=5100,g=new T.BufferGeometry();
+ let seed=81242;
+ const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ const pos=new Float32Array(count*6),stroke=new Float32Array(count*6);
+ for(let i=0;i<count;i++){
+  const x=random(),y=random(),z=random(),length=random(),speed=random();
+  for(let k=0;k<2;k++){
+   const j=i*6+k*3;
+   pos[j]=x;pos[j+1]=y;pos[j+2]=z;
+   stroke[j]=k;stroke[j+1]=length;stroke[j+2]=speed
+  }
+ }
+ g.setAttribute('position',new T.BufferAttribute(pos,3));
+ g.setAttribute('stroke34',new T.BufferAttribute(stroke,3));
+ const m=new T.ShaderMaterial({
+  uniforms:{...skyFX34,roofs34:{value:roofMap34()},dryView34:{value:0}},
+  transparent:true,depthWrite:false,
+  vertexShader:scalarFX34+`
+   attribute vec3 stroke34;uniform float dryView34;
+   varying vec2 mask34;
+   varying float alpha34;
+   void main(){
+    float len=.117+(.105+.125*dRain)*stroke34.y;
+    float tail=stroke34.x;
+    vec3 span=vec3(37.,15.,37.);
+    float pace=.85+.31*stroke34.z;
+    vec3 fall=vec3(drift34*3.6,-phase34*10.7,drift34*.84)*pace;
+    // Wrap in world coordinates. Camera movement reveals neighbouring drops,
+    // never drags the existing curtain along with the player.
+    vec3 p=mod(position*span+fall-cameraPosition+span*.5,span)-span*.5;
+    p+=cameraPosition+vec3(-.33*breeze34,1.,-.08*breeze34)*tail*len;
+    mask34=p.xz/256.+.5;
+    vec4 eye=viewMatrix*vec4(p,1.);
+    float depth=-eye.z;
+    float fade=smoothstep(1.9,5.,depth)*(1.-smoothstep(12.,19.,depth));
+    alpha34=smoothstep(dryView34,dryView34+.5,depth)*fade*(.24+stroke34.y*.44)*(1.-tail*.77)*smoothstep(0.,.16,dRain);
+    gl_Position=projectionMatrix*eye;
+   }`,
+  fragmentShader:`
+   varying vec2 mask34;
+   varying float alpha34;
+   uniform sampler2D roofs34;
+   void main(){
+    if(texture2D(roofs34,mask34).r>.5)discard;
+    gl_FragColor=vec4(.84,.946,1.,alpha34);
+   }`
+ });
+ drops34=new T.LineSegments(g,m);
+ drops34.name='雨丝';drops34.frustumCulled=false;drops34.visible=false;
+ drops34.renderOrder=5;scene.add(drops34)
+}
+function updateAir34(w,t){
+ // Integrate wind speed rather than multiplying world time by a changing
+ // value. A front passing at sunset cannot make the blades spin backwards.
+ const u=skyFX34,dt=clamp(t-windAt34,0,.25);
+ windAt34=t;
+ u.dCover.value=w.cloud;u.dMist.value=w.mist;
+ u.dWet.value=w.ground;u.dRain.value=w.rain;
+ u.breeze34.value=w.wind;
+ u.phase34.value=t;u.drift34.value+=dt*w.wind;
+ if(drops34){
+  drops34.visible=w.rain>.002;
+  // Ignore the exposed air between an orbiting camera and a cutaway wall.
+  drops34.material.uniforms.dryView34.value=inBarn32()?camera.position.distanceTo(hero.position):0;
+  drops34.geometry.setDrawRange(0,Math.floor([5100,4150,3500][quality]*w.rain)*2)
+ }
+}
+function weatherFX34(w,dt){
+ if(indoors()){
+  if(drops34)drops34.visible=false;
+  // Keep the fire and candlelight warm against a cooler view outdoors.
+  const shade=.28*w.cloud+.12*w.rain;
+  sun.intensity*=1-shade;
+  sky.color.lerp(skyFX34.dHorizon.value,.26*shade);
+  roomLight.intensity+=shade*.27
+ }else if(clock!==windAt34)updateAir34(w,clock)
+}
+
+// Weather gestures layer over the current gait. The arms never write to a
+// firearm, field instrument or survival prop. Reuse meshes between actions.
+const bodyFx34={folds:[],dyes:new Map()};
+const bodyActions34=['change34','dry34','warm34','wrap34'];
+function cloak34(){
+ // Open-front wool cape. Shorten the side hems for the swinging arms and
+ // scallop the centre back for the tail. Build both faces of the cloth.
+ const root=group(torso,0,.64,0);
+ root.name='西谷仓 · 旧毛毯';
+ const pt=(u,v)=>{
+  const angle=mix(.31,.61,v)+(PI-mix(.31,.61,v))*u;
+  const ripple=.022*cos(11*angle+.35*v)*v,side=Math.abs(sin(angle));
+  const width=.433+.044*v-.036*side*v+ripple;
+  const height=.529-.238*Math.pow(side,3)-.053*Math.pow(Math.abs(cos(angle)),7);
+  return [sin(angle)*width,-v*height+.015*sin(3*angle)*v,cos(angle)*(.398+.049*v+ripple)]
+ };
+ // Parameterise left and right by a single continuous band.
+ const strip=(v0,v1,color)=>{
+  const points=[],indices=[];
+  for(let i=0;i<=48;i++){
+   const u=i/24;
+   for(const v of [v0,v1])points.push(...pt(u,v));
+   const j=i*2;
+   if(i)indices.push(j-2,j-1,j,j-1,j+1,j,j,j-1,j-2,j,j+1,j-1)
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  g.setIndex(indices.slice().filter((_,i)=>i%12<6));g.computeVertexNormals();
+  g.setIndex(indices);mesh(root,g,color,0)
+ };
+ const edge=0x5e3a2b;
+ for(const [a,b,c] of [[0,.66,0x955044],[.66,.716,0xf9cc81],[.716,.76,0x9d5844],
+  [.76,.87,0xf9cc81],[.87,.96,0xa35e40],[.96,1,edge]])strip(a,b,c);
+ for(const v of [0,1])cord(root,edge,Array.from({length:37},(_,i)=>pt(i/18,v)),.012);
+ for(const u of [0,2])cord(root,0xcf965b,[0,.3,.7,1].map(v=>pt(u,v)),.021);
+ const collar=oval(root,0xb26944,0,-.018,0,.454,.082,.402,.01);
+ collar.scale.y=.9;
+ box(root,0x623522,0,-.111,.403,.377,.067,.027,.014,.005);
+ oval(root,0xfab954,0,-.111,.434,.054,.055,.025,.005);
+ fieldKit.rigid(root);return root
+}
+function folded34(coatIndex){
+ const root=group(torso),c=[0x939439,0x477e8e,0xe6a036,0xffe9bc][coatIndex];
+ for(let i=0;i<2;i++)box(root,c,0,.037*i,0,.48,.081,.232,.038,.006);
+ for(const s of [-1,1])box(root,c,s*.134,.086,0,.177,.054,.201,.024,.004).rotation.y=.36*s;
+ box(root,0xffe6a3,.098,.117,0,.06,.014,.166,.006,.001).rotation.y=.36;
+ fieldKit.rigid(root);return root
+}
+// One soft, layered puff. Resolve the mouth just at exhalation, then let it
+// drift in world space instead of parenting a cloud to a turning face.
+function exhale34(p,w,b,dt,block){
+ const strength=Math.max(sm(36,34.35,b.temp),sm(8,3,w.temp));
+ if(block||!strength||indoors()||b.heat>.3){
+  if(p.puff)p.puff.visible=false;
+  p.breath=0;return
+ }
+ if(!p.puff){
+  const c=document.createElement('canvas');c.width=c.height=96;
+  const ctx=c.getContext('2d');
+  for(const [x,y,r] of [[34,48,29],[56,40,35],[58,59,26],[24,54,19]]){
+   const a=ctx.createRadialGradient(x,y,1,x,y,r);
+   a.addColorStop(0,'rgba(255,255,255,.9)');a.addColorStop(.5,'rgba(240,253,255,.53)');
+   a.addColorStop(1,'rgba(210,245,255,0)');ctx.fillStyle=a;ctx.fillRect(0,0,96,96)
+  }
+  p.puff=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthWrite:false,transparent:true}));
+  p.puff.name='呼气';scene.add(p.puff)
+ }
+ const q=p.puff;
+ if(p.breath<=0){
+  head.updateWorldMatrix(true,false);
+  q.position.copy(head.localToWorld(V(0,-.222,.463)));
+  p.dir=V(0,0,1).applyQuaternion(head.getWorldQuaternion(new T.Quaternion()));
+  p.breath=motion.run>.3?1.4:2.31;p.elapsed=0
+ }
+ p.breath-=dt;p.elapsed+=dt;
+ const t=p.elapsed;
+ q.visible=t<1.21;
+ if(!q.visible)return;
+ q.position.addScaledVector(p.dir,dt*.99*Math.exp(-t*1.7));
+ q.position.y+=(.19+.13*t)*dt;
+ q.position.x+=w.wind*.65*dt;q.position.z+=w.wind*.15*dt;
+ const size=.135+sqrt(t)*.575;
+ q.scale.set(size*1.12,size,.01);
+ q.material.opacity=strength*.69*sm(0,.12,t)*(1-sm(.14,1.21,t))
+}
+function kneelBody34(k){
+ if(!indoors())return kneel33(k);
+ for(const {side:s,foot,thigh,calf} of legs){
+  const back=s<0;
+  const hip=V(.17*s,0,0).applyQuaternion(torso.quaternion).add(torso.position);
+  const knee=calf.position.clone().multiplyScalar(2).sub(foot.position)
+    .lerp(back?V(-.206,.162,.027):V(.243,.383,.228),k);
+  foot.position.lerp(back?V(-.217,.33,-.245):V(.26,.219,.185),k);
+  foot.position.y+=back?.036*sin(PI*k):0;
+  foot.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(back?.93:0,s*.18,0,'YXZ')),k);
+  joint(thigh,hip,knee,.112);joint(calf,knee,foot.position,.081)
+ }
+}
+function poseHand34(a,target,w,high=false,twist=0){
+ if(!w)return;
+ const s=a.side,arc=sin(PI*w);
+ const shoulder=V(s*(high?.426:.352),high?.678:.534,high?.142:.095);
+ const point=a.paw.position.clone().lerp(target,w);
+ point.x+=s*(high?.153:.086)*arc;
+ point.z+=.056*arc;
+ // The bulky rounded jackets require an outward elbow guide and a sweep
+ // around the silhouette as each paw comes up from its backward swing.
+ const guide=high?V(s*1.19,-.91,.42):V(s*.86,-1,.04);
+ const aim=bend(shoulder,target,guide,high?.344:.321);
+ const jointAt=a.elbow.clone().lerp(aim,w);
+ jointAt.x+=s*.052*arc;
+ // Use the blended elbow only to guide the bend. Solving again along
+ // the wrist arc prevents a sleeve from compressing as the paw rises.
+ const origin=a.shoulder.clone().lerp(shoulder,w);
+ const elbow=bend(origin,point,jointAt.sub(origin),mix(.262,high?.344:.321,w));
+ dressArm(a,origin,elbow,point);
+ a.paw.rotation.z+=w*twist
+}
+function taskPose34(p,action,t){
+ const u=action.u,warm=action.kind==='warm34',dry=action.kind==='dry34',wrap=action.kind==='wrap34';
+ const lift=sm(.24,.69,u),tug=sm(.3,.43,u)*(1-sm(.61,.78,u)),sway=sin(4*PI*u);
+ const k=warm?sm(0,.156,u)*(1-sm(.83,1,u)):sm(0,.246,u)*(1-sm(.774,1,u));
+ if(!k)return;
+ const reach=warm?.079*sin(7*PI*u):.03*sway;
+ const pitch=warm?.251+reach:dry?.382-.404*lift:wrap?.22-.34*tug:.226+.087*sway;
+ const lean=warm?.258+.03*sin(6*PI*u):dry?.293-.258*lift:.057+.054*tug;
+ const turn=warm?.096*sin(3*PI*u):dry?-.245+.343*lift:.134*sway;
+ torso.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(lean,turn,.042*sway,'YXZ')),k);
+ if(warm){
+  torso.position.lerp(V(0,.373+.008*sin(t*3.3),.012),k);
+  kneelBody34(k)
+ }
+ head.rotation.x=mix(head.rotation.x,pitch,k);head.rotation.y=mix(head.rotation.y,-turn+.092*sway,k);
+ head.rotation.z+=.051*sway*k;
+ for(const [i,ear] of ears.entries())ear.rotation.x-=k*(.144+.053*sin(t*4.8+i));
+ for(const a of arms){
+  const s=a.side;
+  if(warm){
+   // Reach into the glow, turn both palms over, then rub them together.
+   const rub=sm(.33,.43,u)*(1-sm(.59,.69,u));
+   const z=.672+reach*.55-.17*rub;
+   const target=V(s*(.227-.103*rub),.431+reach+.051*sin(51*u)*s*rub,z+.018*sin(t*8+s));
+   poseHand34(a,target,k,false,1.13*s*cos(6*PI*u))
+  }else if(dry){
+   poseHand34(a,V(s*.294,.152+.47*lift,.472+.152*lift),k)
+  }else if(wrap){
+   const pull=sm(.23,.5,u);
+   poseHand34(a,V(s*(.411-.25*pull),.285+.286*pull+.035*sway,.295+.144*pull),k)
+  }else if(action.part==='hat'){
+   const grip=V(s*.62,-.028-.029*tug,.237).multiply(head.scale)
+    .applyQuaternion(head.quaternion).add(head.position);
+   poseHand34(a,grip,k,true,-s*1.08)
+  }else if(action.part==='bag'){
+   const pull=sm(.29,.47,u)*(1-sm(.58,.73,u));
+   poseHand34(a,V(s*(.293-.052*pull),.523-.145*pull+.047*s*sway,.329+.043*pull),k)
+  }else if(action.part==='scarf'){
+   const tie=sm(.23,.54,u);
+   poseHand34(a,V(s*(.303-.112*tie),.536+.034*s*sway,.379+.081*tie),k,false,-s*.5)
+  }else{
+   const active=sm(.13,.31,u)*(1-sm(.49,.77,u));
+   const slide=sm(.24,.53,u);
+   poseHand34(a,s<0?V(-.226+.172*active,.358+.214*slide+.022*sway,.415+.058*active):
+      V(.217,.539-.212*active-.076*sway,.414+.016*tug),k)
+  }
+ }
+ if(dry){
+  const id=clamp(action.coat||0,0,3),prop=p.folds[id]??=folded34(id);
+  prop.visible=u>.148&&u<.752;
+  prop.scale.setScalar(sm(.148,.247,u)*(1-sm(.687,.752,u)));
+  prop.position.copy(arms[0].paw.position).lerp(arms[1].paw.position,.5);
+  prop.position.y+=.024;prop.rotation.x=-.179+.274*lift
+ }
+}
+// The palette is shared by soldiers and scenery. Tint a private copy on
+// the rabbit's garment and restore the exact shared material once dry.
+function tintGarment34(p){
+ const id=visibleCoat34(),wet=combat.range?0:(life.kit34?.wet?.[id]||0)/100;
+ function tint(m){
+  const original=m.material.wool34||m.material;
+  if(wet<.01){m.material=original;return}
+  if(!p.dyes.has(original)){
+   const copy=original.clone();copy.onBeforeCompile=original.onBeforeCompile;
+   copy.wool34=original;p.dyes.set(original,copy)
+  }
+  m.material=p.dyes.get(original);
+  m.material.color.copy(original.color).multiplyScalar(1-.285*wet)
+ }
+ tint([jacket,peacoat,honeyShell,linen34.children[0]][id]);
+ for(const a of arms){tint(a.upper);if(id!==3)tint(a.fore)}
+}
+function breeze34(w,t,rain,cold){
+ const heading=hero.rotation.y,wind=(indoors()||inBarn32())?0:w.wind;
+ const gust=wind*(.71+.18*sin(2.84*t)+.11*sin(5.24*t));
+ const cross=gust*(cos(heading)-.23*sin(heading));
+ for(let i=0;i<2;i++){
+  const ear=ears[i],ribbon=ribbons[i],flutter=sin(7.55*t-i*.98)+.43*sin(11.9*t+i);
+  ear.rotation.z-=.145*cross+.041*flutter*gust;
+  ear.rotation.x-=(.085*gust+.158*rain+.06*cold)*(1-motion.run*.46);
+  ribbon.rotation.x+=gust*(.43+.16*flutter);
+  ribbon.rotation.y-=.29*cross+.14*gust*sin(5.81*t+i);
+  ribbon.rotation.z+=.245*gust*flutter
+ }
+}
+// Two sprays leave the rim and shoulders as the rabbit shakes itself.
+// All twelve droplets share one draw call and follow short ballistic arcs.
+function spray34(p){
+ if(!p.drops){
+  const mat=new T.MeshBasicMaterial({color:0xace8ff,transparent:true,opacity:.84});
+  p.drops=new T.InstancedMesh(new T.SphereGeometry(1,8,6),mat,12);
+  p.drops.frustumCulled=false;p.dropPose=new T.Object3D();hero.add(p.drops)
+ }
+ let n=0;
+ for(let i=0;i<12;i++){
+  const s=i%2?1:-1,t=(1-p.shake)*1.31-.217-(i>=6?.37:0)-(i%6)*.036;
+  if(t<=0||t>=.563)continue;
+  const q=p.dropPose,v=.71+.36*sin(8*i),d=1.12+.27*sin(i*4);
+  const r=.029*sm(0,.06,t)*(1-sm(.27,.563,t));
+  q.position.set(s*(.575+d*t),1.52+.273*cos(i*3)+t*v-4.9*t*t,.164+.37*sin(i*7)+.29*t);
+  q.scale.set(r,r*1.61,r);q.rotation.z=-s*Math.atan2(d,v-9.8*t);
+  q.updateMatrix();p.drops.setMatrixAt(n++,q.matrix)
+ }
+ p.drops.count=n;p.drops.visible=!!n;p.drops.instanceMatrix.needsUpdate=true
+}
+function quietBody34(p,w,b,t,dt,wet,cold,hot){
+ const shake=sm(0,.16,p.shake)*(1-sm(.72,1,p.shake));
+ if(p.shake>0)spray34(p);
+ const shiver=cold*(.34+.66*sm(-.1,.91,sin(t*3.3)))*sin(33*t);
+ const pant=hot*sin(t*6.75);
+ const flick=sin(p.shake*18.6)*shake;
+ // The ear tips lag a shake of the shoulders and spring back after the turn.
+ torso.rotation.y+=.178*flick+.016*shiver;
+ torso.rotation.x+=.067*cold+.042*pant+.07*shake;
+ head.rotation.x+=.091*cold+.123*wet-.055*pant+.103*shake;
+ head.rotation.y+=.229*flick;
+ head.rotation.z+=.018*shiver+.067*flick;
+ for(let i=0;i<2;i++){
+  eyes[i].scale.y*=1-.88*shake-.063*cold;
+  ears[i].rotation.z+=.325*shake*sin(p.shake*18.6-.63+i*.13)+.039*shiver+.026*pant;
+  ribbons[i].rotation.y+=.46*flick
+ }
+ // Idle gestures have short cross-fades. Movement leaves the opposite arm
+ // free to counterbalance the stride when the rabbit is holding its helmet.
+ const still=motion.move<.31;
+ const catchRain=p.catch>0&&still&&wet>.08;
+ const choice=shake>.01?'shake':catchRain?'drops':wet>.57&&motion.run>.5&&steelCap.visible?'brim':
+   !still?'':b.heat>.44&&b.temp<37.35?'fire':cold>.15?'cold':
+   hot>.15&&p.wipe<1.91?'wipe':'';
+ if(p.pose!==choice){
+  p.rise=Math.max(0,p.rise-dt/.36);
+  if(!p.rise){p.pose=choice;p.age=0}
+ }
+ if(!p.pose)return;
+ if(p.pose===choice)p.rise=Math.min(1,p.rise+dt/.39);
+ p.age+=dt;
+ const k=sm(0,1,p.rise),u=p.age;
+ if(!k)return;
+ switch(p.pose){
+  case 'brim':case 'wipe':{
+   const wipe=p.pose==='wipe',sweep=wipe?sm(.26,.62,u)*(1-sm(1.18,1.68,u))*(.5+.5*sin(7.3*u)):0;
+   head.rotation.y=mix(head.rotation.y,-.044+.056*sweep,k);
+   head.rotation.z+=k*(wipe?-.118:.034);
+   head.rotation.x=mix(head.rotation.x, wipe?.102:-.075,k);
+   // Resolve the contact after the head has moved, including the round
+   // body scale. Wipe beneath the rim, keeping the sleeve outside the eye.
+   const grip=wipe?V(-.563+.14*sweep,-.079,.326+.157*sweep):V(-.608,-.007,.283);
+   grip.multiply(head.scale).applyQuaternion(head.quaternion).add(head.position);
+   poseHand34(arms[0],grip,k,true,1.07);break
+  }
+  case 'drops':{
+   const gaze=1-sm(.62,1.41,u);
+   head.rotation.x+=k*(-.546*gaze+.15*(1-gaze));
+   head.rotation.y-=k*(.116+.235*(1-gaze));
+   poseHand34(arms[0],V(-.394,.423+.1*gaze+.03*sin(5*u),.668),k,false,-1.54);
+   poseHand34(arms[1],V(.243,.361,.441),k);break
+  }
+  case 'fire':
+   for(const a of arms)poseHand34(a,V(a.side*.206,.364+.057*sin(4*u),.668),k,false,a.side*sin(u*5));
+   break;
+  case 'cold':{
+   const rub=sm(.17,.64,sin(u*2.1));
+   for(const a of arms){
+    const s=a.side,dy=mix(.141,.061*sin(u*14),rub);
+    const x=Math.max(.032+.094*rub,sqrt(Math.max(0,.015625-dy*dy)));
+    poseHand34(a,V(s*x,.413+s*dy+.016*shiver,.445+.073*rub),k,false,s*.48)
+   }
+   break
+  }
+  case 'shake':
+   for(const a of arms)poseHand34(a,V(a.side*.754,.281+.067*flick,.131-.091*a.side*flick),k);
+   break
+ }
+}
+function frameBody34(w,b,dt){
+ const p=bodyFx34,inside=indoors(),t=motion.t;
+ if(p.owner!==life){
+  Object.assign(p,{owner:life,inside,catch:0,wet:false,shake:0,wipe:0,breath:0,pose:'',rise:0});
+  if(p.puff)p.puff.visible=false
+ }
+ tintGarment34(p);
+ if(p.drops)p.drops.visible=false;
+ for(const m of p.folds)if(m)m.visible=false;
+ const action=task&&bodyActions34.includes(task.kind)?task:null;
+ const wrap=action?.kind==='wrap34';
+ const cloak=!!b.blanket||wrap;
+ if(cloak&&!p.cloak)p.cloak=cloak34();
+ if(p.cloak){
+  p.cloak.visible=cloak&&!combat.range&&task?.kind!=='sleep';
+  if(p.cloak.visible){
+   const k=wrap?sm(.24,.61,task.u):1;
+   p.cloak.scale.set(1,k,1+.045*motion.run);
+   p.cloak.visible=k>.01;
+   p.cloak.rotation.x=.086*motion.run+.034*sin(t*4)*w.wind
+  }
+ }
+ const rain=inside||b.shelter||inBarn32()?0:w.rain;
+ const cold=sm(36.2,34.45,b.temp),hot=sm(37.54,39.4,b.temp);
+ const busy=!!(combat.aim||combat.glass||combat.range||survey33||fieldPose33.kind||handScenes.active||
+  work32||isDead32()||dressing||panel||guideUp||task&&!action);
+ if(p.inside!==inside){
+  if(inside&&(b.wet>7||p.wet))p.shake=1;
+  p.inside=inside
+ }
+ if(!p.wet&&rain>.11){p.wet=true;p.catch=2.18}
+ if(rain<.035){p.wet=false;p.catch=0}
+ if(!guideUp&&!panel&&!dressing)p.catch=Math.max(0,p.catch-dt);
+ exhale34(p,w,b,dt,busy);
+ if(busy||action||gun.visible){p.pose='';p.rise=0}
+ if(busy)return;
+ breeze34(w,t,rain,cold);
+ if(action){taskPose34(p,action,t);return}
+ if(gun.visible)return;
+ p.wipe=hot>.15?(p.wipe+dt)%6.7:0;
+ p.shake=Math.max(0,p.shake-dt/1.31);
+ quietBody34(p,w,b,t,dt,rain,cold,hot)
+}
+
+// Watercoloured icons for the small travel watch and the forecast.
+function iconSky34(k,h){
+ const night=h<5||h>=19.6,storm=k==='storm',sun=k==='sun',fog=k==='mist';
+ const cx=sun?24:17,cy=sun?24:17;
+ const orb=night?'<path fill="#ffe492" d="M30 6a17 17 0 1 0 11 23A17 17 0 0 1 30 6Z"/><path fill="#fff1bb" d="m36 8 2 5 5 2-5 1-2 6-2-6-4-1 4-2z"/>':
+  '<g transform="translate('+cx+' '+cy+')"><g stroke="#db9135" stroke-width="2.8">'+Array.from({length:8},(_,i)=>'<path transform="rotate('+i*45+')" d="M0-17V-21"/>').join('')+'</g><circle fill="#ffce4f" r="13.7"/><path stroke="#fff7c6" stroke-width="3" d="M-8-3Q-6-8 0-9"/></g>';
+ const cloud='<path fill="'+(storm?'#8da5b9':'#e9f5f8')+'" d="M11 32a8 8 0 1 1 1-16c4-13 23-12 25 1a7.5 7.5 0 0 1 0 15Z"/><path stroke="'+(storm?'#d7ecf1':'white')+'" stroke-width="3" d="M17 16q4-7 12-4"/>';
+ return '<svg class="itemArt sky34" viewBox="0 0 48 48" fill="none" stroke="#694537" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+
+  (sun||k==='cloud'?orb:'')+(sun?'':'<g transform="translate(0 '+(k==='cloud'?6:1)+')">'+cloud+'</g>')+
+  (k==='rain'||storm?'<path stroke="#3694bd" stroke-width="3" d="M14 37l-3 5m13-5-4 7m14-7-3 5'+(storm?'M8 36l-2 4m34-4-3 6':'')+'"/>':fog?'<path stroke="#6e9592" stroke-width="3" d="M5 27h25m-15 7h29M4 41h26"/>':'')+'</svg>'
+}
+const nameSky34=(k,h)=>k==='sun'&&(h<5||h>=19.6)?'晴夜':k==='mist'&&h>10?'雾气':skyNames34[k];
+function advice34(){
+ const w=weather34(),b=body34();
+ if(b.temp>=37.9)return '慢下来，喝水或换薄衬衫。';
+ if(b.temp<35.8)return '换干衣、靠近炉火，或喝热汤。';
+ if(b.blanket)return '旧毯挡风保暖，取回装备时放下。';
+ if(damp34()>=25)return '湿衣会带走热量。在壁炉边烘干备用外套。';
+ if(indoors())return '按 B 翻找衣柜，可换装或寄存衣物。';
+ if(w.rain>.07)return '雨声能掩盖脚步。换风衣或进屋避雨。';
+ if(w.mist>.38)return '雾中能见度低，留意桥梁与屋顶。';
+ return '靠近农舍，进屋后按 B 翻找衣柜。'
+}
+function weatherHUD34(){
+ const w=weather34(),b=body34(),h=hourOfDay();
+ const icon=$('#dayPic'),key=w.kind+(h<5||h>=19.6?'moon':'day');
+ if(icon.dataset.sky!==key){icon.dataset.sky=key;icon.innerHTML=iconSky34(w.kind,h)}
+ const short=innerWidth<800||innerHeight<550;
+ put('#place',(short?'':region()+' · ')+nameSky34(w.kind,h)+' '+Math.round(w.temp)+'°');
+ const cold=b.temp<36,hot=b.temp>=37.5,wet=damp34()>18,tag=$('#feeling34');
+ tag.hidden=!(wet||cold||hot||b.blanket);
+ if(!tag.hidden){
+  tag.dataset.tone=hot?'hot':cold?'cold':'damp';
+  put('#feeling34',(cold||hot?comfort34(b.temp):b.blanket?'披着旧毯':'衣物潮湿')+
+   (wet?'　'+Math.round(damp34())+'%':'　'+b.temp.toFixed(1)+'°'))
+ }
+ $('#trialSky34').hidden=!trial34||!!life.field31?.captive;
+ if(indoors())noteHome34()
+}
+function noteHome34(){
+ const b=body34(),i=life.room;
+ // Visits note only the player's own deposits, never the contents of unopened chests.
+ const sig=Object.keys(kit34().stock).filter(k=>kit34().stock[k]===i).join('|');
+ const v=b.visits[i];
+ if(!v||v.sig!==sig||life.time-v.time>.05)b.visits[i]={time:life.time,sig,items:locker34(i)};
+ const m=skills33().map;
+ if(m)(m.shelters??={})[i]=b.visits[i].time
+}
+function homeNote34(p){
+ if(p.kind!=='house'||!p.id)return '';
+ const i=+p.id.slice(4),v=body34().visits[i];
+ if(!v&&!life.visits[i])return '';
+ return '。可避雨 · 有壁炉和木床'+(v?.items.length?'。寄存了'+v.items.join('、'):'')
+}
+function comfortPanel34(){
+ const b=body34(),w=weather34(),t=b.temp;
+ const wet=Math.round(kit34().wet[wearing.coat]);
+ return '<div class="core34" data-tone="'+(t>=37.5?'hot':t<36?'cold':'fine')+'">'+
+  '<div><b>体温 '+t.toFixed(1)+'° · '+comfort34(t)+'</b><span>'+ (b.heat>.15?'靠近火源':b.shelter?'避雨中':skyNames34[w.kind]+' '+Math.round(w.temp)+'°')+'</span></div>'+
+  '<div class="tempBar34"><i style="left:'+clamp((t-32)/10*100,2,98)+'%"></i></div>'+
+  '<small>'+wardrobe.coat.labels[wearing.coat]+' 湿 '+wet+'%　身体 '+Math.round(b.wet)+'%'+(b.warmUntil>life.time?'　热食暖身':'')+'</small><p>'+advice34()+'</p></div>'
+}
+function forecast34(){
+ const w=weather34(),t=life.time;
+ const times=[0,.5,1,2];
+ let content='<div class="forecast34">'+times.map((d,i)=>{
+  const v=weatherAt34(t+d,trial34?body34().force:null);
+  return '<div><small>'+(i?timeStr(t+d):'此刻')+'</small>'+iconSky34(v.kind,(t+d)%24)+'<b>'+Math.round(v.temp)+'°</b><span>'+nameSky34(v.kind,(t+d)%24)+'</span></div>'
+ }).join('')+'</div>';
+ if(trial34){
+  content+='<h3>天气体验 · 不影响正式旅程</h3><div class="trialGrid34">'+
+   Object.entries(skyNames34).map(([k,n])=>'<button data-weather="'+k+'" aria-pressed="'+(body34().force===k)+'">'+n+'</button>').join('')+'</div>'
+ }
+ return content
+}
+function bindForecast34(){
+ if(!trial34)return;
+ for(const button of document.querySelectorAll('[data-weather]'))button.onclick=()=>{
+  const b=body34();b.force=button.dataset.weather;
+  panelClose();awake();say('体验 · '+skyNames34[b.force]+'　按 T 切换天气',2)
+ }
+}
+function startWeather34(){
+ document.body.classList.add('weatherTrial34');
+ const b=body34();b.force='rain';params.carry=false;
+ for(const e of front31.ai.units){e.hp=0;e.mode='down';front31.actors[e.id].down=1}
+ supplyTrial34();updateToggles();
+ $('#trialSky34').onclick=clockMenu;
+ say(innerWidth<850?'天气体验 · 点左上角切换天气 · 不存档':'天气体验 · T 切换天气　B 换衣　此处不存档',3.5)
+}
+function restInfo34(s){
+ const w=weather34(),b=body34(),camp=s.kind==='camp',fire=camp?s:roomFire;
+ const heat=burnLeft(fire),danger=camp&&[0,.5,1,1.5,2].some(d=>weatherAt34(life.time+d,trial34?b.force:null).rain>.7);
+ return '<div class="core34"><div><b>'+nameSky34(w.kind,hourOfDay())+' '+Math.round(w.temp)+'°</b><span>体温 '+b.temp.toFixed(1)+'°</span></div>'+
+ '<small>'+(camp?'营火':'壁炉')+(heat?'剩 '+heat.toFixed(1)+' 小时':'已熄灭')+'　衣物湿度 '+Math.round(damp34())+'%</small>'+
+ '<p>'+(danger?'大雨可能浇灭营火，建议进屋。':damp34()>30?'建议先换干衣或烤火。':'体温异常或露宿时火灭会提前醒来。')+'</p></div>'
+}
+function warmOptions34(s){
+ const b=body34(),room=s.kind==='hearth',lit=burnLeft(s)>0;
+ let options='<div class="fireside34"><button id="warm34" '+(!lit?'disabled':'')+'>坐下烤火 · 20 分钟</button>';
+ if(room){
+  const clothes=carriedCoats34().filter(i=>i<3&&i!==wearing.coat&&kit34().wet[i]>1);
+  if(b.rack)options+='<button id="collect34">收回'+wardrobe.coat.labels[b.rack.coat]+' · 湿 '+Math.ceil(kit34().wet[b.rack.coat])+'%</button>';
+  else if(!clothes.length)options+='<small>换下湿外套后，可在壁炉旁挂起烘干。</small>';
+  else for(const i of clothes)options+='<button data-dry="'+i+'" '+(!lit?'disabled':'')+'>挂起'+wardrobe.coat.labels[i]+' · '+Math.round(kit34().wet[i])+'%</button>'
+ }else if(weather34().rain>.12)options+='<small>雨中柴火消耗更快，大雨会浇灭营火。</small>';
+ for(const id of Object.keys(cookbook)){
+  if(getQty(id)&&!hotFood34(id))options+='<button data-reheat="'+id+'" '+(burnLeft(s)<.12?'disabled':'')+'>加热'+labelOf(id)+'</button>'
+ }
+ return options+'</div>'
+}
+function bindWarm34(s){
+ if(s.kind==='hearth'&&body34().rack)$('#collect34').onclick=()=>{
+  const rack=body34().rack;
+  if(!rack)return;
+  taskStart('dry34',1.4,'收回'+wardrobe.coat.labels[rack.coat],s,null,()=>{
+   body34().rack=null;say('已收回 · '+wardrobe.coat.labels[rack.coat])
+  },{coat:rack.coat})
+ };
+ $('#warm34').onclick=()=>{
+  if(!burnLeft(s))return;
+  if(fieldDanger31())return say('先甩开附近的追兵。');
+  taskStart('warm34',4.5,'伸手取暖',s,null,()=>say((burnLeft(s)?'暖和了一些':'火已熄灭')+' · 体温 '+body34().temp.toFixed(1)+'°'),{hours:1/3})
+ };
+ for(const el of document.querySelectorAll('[data-dry]'))el.onclick=()=>{
+  const coat=+el.dataset.dry;
+  if(!indoors()||!burnLeft(s)||body34().rack||wearing.coat===coat||!carriedCoats34().includes(coat))return;
+  taskStart('dry34',2.1,'挂起'+wardrobe.coat.labels[coat],s,null,()=>{
+   body34().rack={room:life.room,id:s.id,coat};say('烘干后自动收回。可以坐下烤火，或在屋内休息。')
+  },{coat})
+ };
+ for(const el of document.querySelectorAll('[data-reheat]'))el.onclick=()=>{
+  const id=el.dataset.reheat;
+  if(!getQty(id)||burnLeft(s)<.12)return;
+  taskStart('cook',2.8,'热一热'+labelOf(id),s,id,()=>{
+   if(tickLife(.1)){
+    if(burnLeft(s))heatMeal34(id);
+    say(burnLeft(s)?'热好了 · '+labelOf(id):'火熄灭了，食物还是凉的。')
+   }
+  })
+ }
+}
+let dryingProp34;
+function dryingFrame34(){
+ if(dryingProp34)dryingProp34.visible=false;
+ if(!indoors())return;
+ const a=body34().rack||((task?.kind==='dry34'&&task.u>=.72)?task:null);
+ if(!a||a.room!=null&&a.room!==life.room)return;
+ if(!dryingProp34){
+  const rack=dryingProp34=group(houseRoot,-1.05,0,-4.16);
+  const post=0x865635;
+  for(const side of [-1,1]){
+   box(rack,post,side*.5,.79,0,.074,1.57,.08);
+   box(rack,post,side*.5,.063,0,.12,.12,.5)
+  }
+  box(rack,post,0,1.56,0,1.18,.082,.074);
+  rack.userData.fabric=[0x828039,0x456882,0xe5a337].map(col=>{
+   const g=group(rack);
+   box(g,col,0,1.017,0,.634,1.088,.225,.044,.012);
+   for(const side of [-1,1]){
+    const arm=box(g,col,side*.36,1.18,.08,.197,.64,.18,.035,.009);arm.rotation.z=side*.19;
+    box(g,0xc58e54,side*.215,1.54,.132,.075,.142,.057)
+   }
+   box(g,0x825339,0,1,.12,.024,1.015,.02);
+   for(let j=0;j<4;j++)oval(g,0xf3c880,0,.61+j*.216,.14,.037,.037,.02,.004);
+   return g
+  })
+ }
+ dryingProp34.visible=true;
+ dryingProp34.userData.fabric.forEach((g,i)=>g.visible=i===a.coat)
+}
+
+// Weather Foley follows audio time rather than the accelerated travel clock.
+// Keep a single stereo rain bed for the entire trip. Each channel reads a
+// different section of the shared noise buffer at a slightly different rate.
+let airSound34;
+function pan34(a,node,pan){
+ if(!a.createStereoPanner)return node;
+ const p=a.createStereoPanner();p.pan.value=pan;node.connect(p);return p
+}
+function openSound34(a){
+ const layers=[];
+ for(const [rate,pan,freq] of [[.917,-.78,2600],[1.063,.78,2880],[.634,.05,340]]){
+  const n=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+  n.buffer=noise;n.loop=true;n.playbackRate.value=rate;
+  f.type='bandpass';f.Q.value=.81;f.frequency.value=freq;g.gain.value=0;
+  n.connect(f).connect(g);pan34(a,g,pan).connect(bus);n.start(0,Math.random()*2);
+  layers.push({g,f})
+ }
+ return {a,layers,next:0,drop:0,ember:0}
+}
+// Short filtered transients for close drops, the brim, eaves and puddles.
+function tap34(at,hz,q,level,len,pan,end=hz){
+ const a=audioCtx,n=a.createBufferSource(),g=a.createGain(),f=a.createBiquadFilter();
+ n.buffer=noise;f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(hz,at);
+ f.frequency.exponentialRampToValueAtTime(end,at+len*.7);
+ const v=g.gain;v.setValueAtTime(0,at);v.linearRampToValueAtTime(level,at+.002);
+ v.exponentialRampToValueAtTime(.0001,at+len);
+ n.connect(f).connect(g);pan34(a,g,pan).connect(bus);
+ n.start(at,Math.random()*2);n.stop(at+len+.01)
+}
+function splash34(){
+ const w=weather34();
+ if(!noise||audioCtx.state!=='running'||w.ground<.08||protected34())return;
+ const t=audioCtx.currentTime,side=Math.random()-.5,g=w.ground*(.09+.075*motion.run);
+ tap34(t+.012,1260,.76,g,.18,side,4400);
+ tap34(t+.053,3470,2.3,g*.62,.12,-side,1150)
+}
+function weatherSound34(w,b){
+ if(!params.sound||!noise||!bus||audioCtx?.state!=='running'||document.hidden)return;
+ const a=audioCtx,t=a.currentTime;
+ if(airSound34?.a!==a)airSound34=openSound34(a);
+ const air=airSound34;if(t<air.next)return;
+ air.next=t+.08;
+ const room=indoors()||inBarn32(),cover=room||b.shelter,rain=w.rain;
+ const gust=.83+.105*Math.sin(.69*t)+.065*Math.sin(1.72*t+.2);
+ const patter=Math.pow(rain,.74)*(.058+.017*gust)*(room?.43:cover?.72:1);
+ for(let i=0;i<3;i++){
+  const {g,f}=air.layers[i];
+  const hz=i===2?175+gust*w.wind*260:(room?880:cover?1600:2820)+i*225+rain*310;
+  const vol=i===2?(.084*w.wind+.091*rain)*gust*(room?.35:1):patter*(1+.055*Math.sin(i*3+t*.85));
+  g.gain.setTargetAtTime(vol,t,.19);f.frequency.setTargetAtTime(hz,t,.17)
+ }
+ if(b.heat>.18&&t>=air.ember){
+  air.ember=t+.11+Math.random()*.58;fireCrackle()
+ }
+ // A few drips persist after the last shower. No catch-up bursts on resume.
+ const drops=rain*6+w.ground*.65;
+ if(drops>.06&&t>=air.drop){
+  air.drop=t+(.26+Math.random()*1.29)/drops;
+  const brim=!cover&&wearing.hat===0&&rain>.1&&Math.random()<.18;
+  const hz=brim?1980:cover?600+870*Math.random():1280+Math.random()*3010;
+  const level=(.056+.063*Math.random())*(room?.68:1);
+  tap34(t,hz,brim?12:cover?5:2.2,level,brim?.126:cover?.145:.062,(2*Math.random()-1)*(brim?.18:.94),hz*(brim?1.01:1.42))
+ }
+}
+
 let guideUp=false;
 function closeGuide(){
  $('#guidebook').hidden=$('#journal33').hidden=$('#veil').hidden=true;
@@ -9657,7 +11075,7 @@ function closeGuide(){
 }
 $('#shut').onclick=$('#veil').onclick=closeGuide;
 $('#guide').onclick=()=>guideUp&&!book33?closeGuide():openChart33();
-$('#restart').onclick=()=>{if(life.field31?.captive||isDead32())return;if(fieldDanger31()){closeGuide();say('先甩开追兵才能返回营地');return}breakRoute33();life.room=-1;refreshScene();reset();closeGuide();remember()};
+$('#restart').onclick=()=>{if(life.field31?.captive||isDead32())return;if(fieldDanger31()){closeGuide();say('先甩开追兵才能返回营地');return}breakRoute33();body34().rack=null;life.room=-1;refreshScene();reset();closeGuide();remember()};
 $('#hide').onclick=()=>document.body.classList.add('clean');
 $('#show').onclick=()=>document.body.classList.remove('clean');
 $('#center').onclick=homeView;
@@ -9688,18 +11106,18 @@ function audioOn(){
 }
 function footfall(x,z){
  if(!params.sound||!noise)return;
+ splash34();
  const a=audioCtx,n=a.createBufferSource(),v=a.createGain(),f=a.createBiquadFilter(),now=a.currentTime;
  n.buffer=noise;f.type='lowpass';f.frequency.value=inPlot(x,z)?1830:760;
  n.connect(f).connect(v).connect(bus);v.gain.setValueAtTime(.0001,now);
  v.gain.exponentialRampToValueAtTime(.37,now+.009);v.gain.exponentialRampToValueAtTime(.001,now+.155);n.start(now,Math.random());n.stop(now+.17)
 }
-function ambience(){
- if(!audioCtx||!params.sound||!wind||!stream)return;
+function ambience(w){
+ if(!audioCtx||audioCtx.state!=='running'||!params.sound||!wind||!stream)return;
  const a=audioCtx,t=a.currentTime;
- wind.gain.setTargetAtTime(indoors()?.007:.045+.024*sin(clock*.55),t,.18);
+ wind.gain.setTargetAtTime(indoors()||inBarn32()?.007:(.038+.019*sin(clock*.55))*(1-.68*w.mist),t,.18);
  stream.gain.setTargetAtTime(indoors()?0:.084*(1-sm(3,18,Math.abs(player.z-river(player.x)))),t,.17);
- if(emberLamp?.intensity>0&&Math.random()<.25)fireCrackle();
- if(!indoors()&&hourOfDay()>5&&hourOfDay()<20&&clock>nextBird){
+ if(!indoors()&&!inBarn32()&&w.rain<.15&&hourOfDay()>5&&hourOfDay()<20&&clock>nextBird){
   nextBird=clock+3+6*Math.random();
   for(let i=0;i<2;i++){
    const v=a.createGain(),n=a.createOscillator(),st=t+.165*i;
@@ -9732,7 +11150,7 @@ function game(t){
  }
  let dt=last?clamp(gap/1000,0,.126):0;last=t;clock+=dt;
  if(document.hidden)dt=0;
- if((!locked()||task?.kind==='plot33')&&!combat.range&&active&&dt>0)tickLife(dt*rate/36,motion.run>.4?'run':motion.move>.3?'walk':'idle');
+ if((!locked()||task?.kind==='plot33'||task?.kind==='change34'||task?.kind==='dry34'||task?.kind==='wrap34')&&!combat.range&&active&&dt>0)tickLife(dt*rate/36,motion.run>.4?'run':motion.move>.3?'walk':'idle');
  if(isDead32()){paused32=true;return}
  if(task?.kind==='plot33'&&(life.hp<task.hp||Math.hypot(input.mx,input.mz)>.15))cancelSketch33();
  if(task?.kind!=='plot33')stepTask(dt);
@@ -9749,13 +11167,19 @@ function game(t){
  tickEscape32(dt);traceTravel32();
  animateCharacter();poseEscape32();
  const poseKind=task?.kind==='plot33'?'plot':guideUp&&skills33().map?'map':survey33?(survey33.needle?'compass':'observe'):null;
- frameFieldPose33(dt,poseKind,task?.u||0);followView(dt,t===0);
+ frameFieldPose33(dt,poseKind,task?.u||0);
+ const climate=weather34(),core=body34();
+ core.shelter=protected34();core.heat=nearbyHeat34();
+ frameBody34(climate,core,dt);
+ followView(dt,t===0);
  updateCutaway();
  const area=region();if(loc!==area){$('#area').textContent=loc=area}
  if(indoors())room.windows.draw(farmSites[life.room],hourOfDay(),clock,dt);
  else for(let fn of moving)fn(clock,dt);
- if(++counter%6===0)ambience();
+ weatherSound34(climate,core);
+ if(++counter%6===0)ambience(climate);
  daylight(hourOfDay(),clock,indoors());cottageFrame(hourOfDay(),clock);
+ weatherFX34(climate,dt);dryingFrame34();
  survivalFrame(dt);
  renderSight(dt);renderField31(dt);tickScope33(dt);renderEscape32();journalFrame33(dt);
  if((saveTicker+=dt)>4&&!task){saveTicker=0;remember()}
@@ -9789,6 +11213,7 @@ async function runP1(){
  batch(stage,world);stage.clear();wheat();initDaylight();
  await stageFrame('正在布置农舍和营火…');
  prepareCountry();if(!restore()){params.carry=true;updateToggles()}setupRooms();bootUI();initShotFx();initCombat();initField31();initEnding32();initEscape32();initCraft33();readied=true;
+ if(!isDead32()){kit34();if(trial34)startWeather34()}
  if(drill32&&!isDead32())startDrill32()
  game(0);
  $('#loading').hidden=true
@@ -9806,7 +11231,7 @@ window.addEventListener('pagehide',()=>{if(readied)remember()});
  })))
 
 })( (()=>{
- if(new URLSearchParams(location.search).get('escape')==='1'){
+ if(['escape','weather'].some(key=>new URLSearchParams(location.search).get(key)==='1')){
   const memory=new Map();
   return {getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,String(v)),removeItem:k=>memory.delete(k)}
  }
