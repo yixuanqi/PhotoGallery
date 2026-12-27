@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 麦田靶场 P3.0.1</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 敌后乡村 P3.1</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -512,6 +512,93 @@ body:not(.inside):not(.busy) #message{bottom:64%}
  #weapons3 small{font-size:9px}
  .armedPlay #pad{bottom:calc(var(--base3) + 68px)}
 }
+/* The leather binocular badge tracks the closest active threat. */
+#encounter31,#markers31,#hurt31{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#encounter31{z-index:2}
+#hurt31{z-index:3;background:radial-gradient(ellipse at center,transparent 47%,#b2251159 80%,#b12511a8)}
+#alert31{--tone:#98b4ae;position:absolute;left:40%;top:var(--top);transform:translateX(-50%);padding:6px 16px 9px 9px;background:#fffae7f5;border:var(--rim);border-radius:22px;box-shadow:var(--lift);display:flex;align-items:center;gap:9px;color:#492c1c}
+#alert31 svg{width:36px;height:36px;background:var(--tone);border:1px solid #57352091;padding:2px;border-radius:50%;stroke:#43291e;stroke-width:2}
+#alert31 b,#alert31 small{display:block;white-space:nowrap}
+#alert31 b{font-size:16px;line-height:1.35}
+#alert31 small{font-size:12px;font-weight:650;color:#876046;margin-top:1px}
+#alert31[data-tone=red]{--tone:#e35530;background:#fff0d6}
+#alert31[data-tone=red] b{color:#b22f15}
+#alert31[data-tone=amber]{--tone:#ecaa34}
+#gauge31,#level31{display:block;height:5px;border-radius:4px}
+#gauge31{background:#e3c7a4;margin-top:4px}
+#level31{background:var(--tone);transition:width .1s linear}
+#markers31>div{position:absolute;transform:translate(-50%,-100%);display:grid;justify-items:center}
+.guard31 b{display:block;min-width:19px;height:21px;line-height:17px;text-align:center;font-weight:900;font-size:15px;border-radius:8px;background:#ffd26d;color:#542a1b;box-shadow:0 1px 1px #3823198c;border:1.5px solid #6e351c}
+.guard31[data-state=patrol] b{min-width:0;width:10px;height:10px;background:#536889;border:2px solid #fff7d9;border-radius:2px;transform:rotate(45deg);margin-bottom:4px}
+.guard31:is([data-state=aim],[data-state=chase]) b{background:#ca4028;color:#fff9db;border-color:#fff5d9}
+.guard31 i{width:36px;height:6px;border:1.5px solid #582816;border-radius:4px;margin-top:3px;background:linear-gradient(90deg,#ff8a55 var(--hp),#43281add var(--hp))}
+.case31{display:flex!important;align-items:center;gap:4px;white-space:nowrap;font-weight:750;font-size:12px;color:#432919;background:#ffe496;padding:2px 7px 3px 4px;border:1.5px solid #512d1d;border-radius:13px}
+.case31[hidden]{display:none!important}
+.case31 .itemArt{width:22px;height:22px}
+#impact31{position:absolute;left:50%;top:40%;transform:translate(-50%,-100%);font-size:18px;padding:4px 13px;font-weight:850;border-radius:19px;background:#462717dd;color:#ffe794;text-shadow:0 1px #48250a}
+#impact31[data-incoming=yes]{color:white;background:#af371def}
+#encounter31 button{pointer-events:auto;position:absolute;left:50%;bottom:var(--base3);transform:translateX(-50%);border:var(--rim);background:#ffda72;box-shadow:var(--lift);border-radius:25px;padding:10px 15px;color:#51311f;white-space:nowrap}
+#encounter31 #giveup31{left:var(--edge);top:calc(var(--top) + 132px);bottom:auto;transform:none;padding:7px 13px;font-size:13px;background:#fff5d9}
+#paper[data-id=captured31] .row{padding:14px 4px}
+#paper[data-id=captured31] .row>b{border-radius:13px;background:#6c823f;color:#fffceb;padding:8px 12px;white-space:nowrap}
+@media(max-width:1320px){#alert31{left:34%}}
+@media(max-width:1160px),(max-height:570px){
+ #alert31{left:var(--edge);top:calc(var(--top) + 128px);transform:none;padding:5px 10px 7px 6px;border-radius:16px;gap:6px}
+ #alert31 svg{width:28px;height:28px}
+ #alert31 b{font-size:14px}#alert31 small{font-size:11px}
+ #encounter31 #giveup31{top:calc(var(--top) + 191px)}
+ #encounter31 button{font-size:13px}
+}
+@media(max-width:700px),(max-height:550px){
+ #alert31{top:calc(var(--top) + 96px);left:max(10px,env(safe-area-inset-left))}
+ #encounter31 #giveup31{top:calc(var(--top) + 154px);left:10px}
+ #alert31 b{font-size:13px}
+ #alert31 small{font-size:10px}
+ #impact31{font-size:14px}
+}
+@media(orientation:portrait) and (max-width:850px){
+ #encounter31 button#pickup31{bottom:calc(var(--base3) + 173px)}
+ body:not(.armedPlay) #encounter31 button#pickup31{bottom:calc(var(--base3) + 65px)}
+ body:not(.armedPlay) #alert31{top:calc(var(--top) + 158px)}
+ body:not(.armedPlay) #encounter31 #giveup31{top:calc(var(--top) + 218px)}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #alert31{left:36%;top:var(--top);transform:translateX(-50%);border-radius:14px;padding:3px 9px 5px}
+ #alert31 svg{display:none}
+ #alert31 small{display:none}
+ #alert31 b{font-size:12px}
+ #encounter31 button#pickup31{bottom:20%;left:67%}
+ #encounter31 #giveup31{top:calc(var(--top) + 91px);padding:5px 8px;font-size:11px}
+ #impact31{top:35%;font-size:13px;padding:2px 8px}
+}
+@media(max-width:590px) and (orientation:landscape){#alert31{left:44%;top:calc(var(--top) + 42px)}}
+@media(orientation:portrait) and (max-width:570px){
+ body:not(.training) #tools #how3{display:none}
+ #alert31{max-width:165px}
+}
+
+@media(min-width:851px) and (max-width:1240px){
+ body:not(.training) #tools :is(#guide,#fold,#bagButton){width:42px;height:42px;padding:0}
+ body:not(.training) #tools :is(#guide,#fold,#bagButton) span{display:none}
+}
+@media(min-width:851px) and (max-width:1160px) and (min-height:551px){
+ #alert31{transform:translateX(-50%);top:var(--top);left:36%}
+ #encounter31 #giveup31{top:calc(var(--top) + 130px)}
+}
+@media(max-width:850px) and (min-height:551px){
+ body:not(.training) #tools #bagButton{padding:0}
+}
+@media(max-width:670px) and (orientation:portrait){
+ #alert31{left:10px}
+ body:not(.armedPlay) #alert31{top:calc(var(--top) + 158px)}
+ #encounter31 #giveup31{left:auto;right:10px;top:calc(var(--top) + 113px)}
+}
+#paper[data-id=captured31] #backPaper{display:none}
+@media(min-width:940px){
+ #paper[data-id=captured31]{left:var(--edge);transform:translateY(-50%);width:min(37vw,455px)}
+}
+#instruction3 .journeyKey31{display:none}
+body:not(.training) #instruction3 .journeyKey31{display:inline}
 
 </style></head>
 <body>
@@ -577,15 +664,32 @@ body:not(.inside):not(.busy) #message{bottom:64%}
   <button id="reset3" title="回到射击线 · F" aria-label="回到射击线">归位</button>
   <button id="supply3" title="领取练习弹" aria-label="补给">补给</button>
  </div>
- <div id="instruction3"><span>拖动转向</span><span>右键瞄准</span><span>左键射击</span><span>R 换弹</span></div>
+ <div id="instruction3"><span>拖动转向</span><span>右键瞄准</span><span>左键射击</span><span>R 换弹</span><span class="journeyKey31">V 收枪</span></div>
 </div>
 <button id="toField" class="play hud" title="切换靶场和旅程 · G"><svg viewBox="0 0 24 24"><path fill="#f0b950" d="M3 5h12l5 4-5 4H3Zm6 9h4v7H9Z"/><path d="M9 5V2h4v3"/></svg><span>返回旅程</span></button>
 <button id="how3" class="play hud" aria-label="操作说明" title="操作说明">?</button>
 <div id="report" hidden></div>
+<div class="play hud" id="encounter31" hidden>
+ <div id="markers31"></div>
+ <div id="alert31" hidden>
+  <svg viewBox="0 0 40 40" aria-hidden="true">
+   <path d="M7 19 12 7l6 1 1 15m14-4L28 7l-6 1-1 15" fill="#a68056"/>
+   <path d="M4 24 9 12l8 1 3 13 3-13 8-1 5 12" fill="#645340"/>
+   <path d="M15 20h10v4H15z" fill="#f5be53"/>
+   <g fill="#95cbd0"><circle cx="11" cy="26" r="8"/><circle cx="29" cy="26" r="8"/></g>
+   <path d="M7 26q0-4 4-4m14 4q0-4 4-4" stroke="white" fill="none"/>
+  </svg>
+  <div><b id="state31"></b><small id="tip31"></small><i id="gauge31" hidden><em id="level31"></em></i></div>
+ </div>
+ <div id="impact31" hidden></div>
+ <button id="pickup31" hidden>取回装备</button>
+ <button id="giveup31" hidden>放下武器</button>
+</div>
+<div id="hurt31" hidden></div>
 
 <div id="veil" hidden></div>
 <section id="guidebook" hidden><h2>乡间地图<button aria-label="关闭地图" id="shut"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></h2><canvas width="960" height="980" id="map"></canvas><p>红色箭头指示位置和朝向<button id="restart">回到麦田</button></p></section>
-<div id="loading"><svg viewBox="0 0 72 78" style="stroke-width:2.6"><g fill="#fff7df"><ellipse cx="23" cy="18" rx="9" ry="18" transform="rotate(-23 23 18)"/><ellipse cx="49" cy="18" rx="9" ry="18" transform="rotate(23 49 18)"/><path fill="#df4934" d="M47 60Q59 59 65 73L50 70 43 76 39 64"/><rect x="17" y="56" width="37" height="12" rx="6" fill="#ed4b32"/><ellipse cx="36" cy="44" rx="26" ry="19"/><path fill="#8e953f" d="M5 43Q10 17 36 17Q62 17 67 43Z"/><path d="M12 37H60" stroke="#c7c95d"/><path d="M23 48v3m26-3v3" stroke-width="4"/><path d="M34 53h4l-2 2z" stroke="#db7253"/><path d="M31 56q3 3 5 0 2 3 5 0" stroke-width="1.6"/></g></svg><strong>归途 · 麦田靶场</strong><i></i><span>正在铺开麦田与炊烟…</span></div>
+<div id="loading"><svg viewBox="0 0 72 78" style="stroke-width:2.6"><g fill="#fff7df"><ellipse cx="23" cy="18" rx="9" ry="18" transform="rotate(-23 23 18)"/><ellipse cx="49" cy="18" rx="9" ry="18" transform="rotate(23 49 18)"/><path fill="#df4934" d="M47 60Q59 59 65 73L50 70 43 76 39 64"/><rect x="17" y="56" width="37" height="12" rx="6" fill="#ed4b32"/><ellipse cx="36" cy="44" rx="26" ry="19"/><path fill="#8e953f" d="M5 43Q10 17 36 17Q62 17 67 43Z"/><path d="M12 37H60" stroke="#c7c95d"/><path d="M23 48v3m26-3v3" stroke-width="4"/><path d="M34 53h4l-2 2z" stroke="#db7253"/><path d="M31 56q3 3 5 0 2 3 5 0" stroke-width="1.6"/></g></svg><strong>归途 · 敌后乡村</strong><i></i><span>正在铺开麦田与炊烟…</span></div>
 <script>window.onerror=(m)=>{let n=document.querySelector('#loading');n.hidden=false;n.querySelector('span').textContent='加载未完成 · '+m}</script>
 <script>/**
  * @license
@@ -1225,6 +1329,7 @@ function pose(dt,state){
      const pull=V(-.203,.091+.1*boltLift,.114-.139*boltPull);
      hand.lerp(fwd(pull),peak(bolt,0,.136,.868,1))
     }
+    if(panel==='captured31')hand.lerp(V(s*.723,.91,-.045),sm(0,.78,low));
     const elbow=bend(shoulder,hand,V(s*(.59+.43*armed),-.95-.63*armed,-.63+.57*armed),.285*(1-.12*q));
     if(trigger&&!pistol)elbow.lerp(V(-.48*W,.26*H,.145),ready);
     const wrist=hand.clone().lerp(elbow,.35);
@@ -2777,7 +2882,7 @@ function playerFrame(dt){
  const old=motion.p;
  const ready=engage&&!run;
  const amt=ready?(combat.range?.93:.77):run?.74:0;
- pose(dt,{move:+walking,run:+run,armed:amt,low:+(params.crouch&&!dressing),aim:ready?Math.max(combat.zoom,combat.raisePose,combat.range?.89:.5):0,carry:params.carry&&!indoors()&&!locked(),kit:!indoors()&&!locked(),step,turn,
+ pose(dt,{move:+walking,run:+run,armed:amt,low:panel==='captured31'?.82:+(params.crouch&&!dressing),aim:ready?Math.max(combat.zoom,combat.raisePose,combat.range?.89:.5):0,carry:params.carry&&!indoors()&&!locked(),kit:!indoors()&&!locked(),step,turn,
  strafe:engage?x/Math.max(1,distance):0,forward:engage?z/Math.max(1,distance):1});
  if(!locked()&&motion.move>.015){
   const m=Math.min(path?gapTo(waypoint):10,motion.advance*clamp(1-.28*Math.abs(turn),.1,1)*(combat.aim?.65:1));
@@ -2863,7 +2968,7 @@ window.onblur=()=>{clearSight();down.clear();releasePad();moves.clear()};
 window.addEventListener('resize',fit);
 
 // One persistent journey. All durations are in game hours throughout.
-const SAVE='homebound.p3.0', capacity=26;
+const SAVE='homebound.p3.1', capacity=26;
 const supplies={
  pistolBox:['手枪弹盒','拆开后装入腰间弹袋，补充 8 发。'],
  rifleBox:['步枪弹盒','拆开后装入腰间弹袋，补充 10 发。'],
@@ -2918,7 +3023,7 @@ function tickLife(hours,mode='idle'){
     health:dh*(harm?-harm:sleep&&safe?1.33:0),hp:dh*(severe?-severe:sleep&&safe?3.5:0)});
   life.time+=dh;hours-=dh;
   if(life.hp<=0){
-   // No permadeath in the survival-only build.
+   // Exposure and starvation cause fainting. Enemy fire uses capture31 instead.
    life.time+=3;life.hp=22;life.food=Math.max(20,life.food);life.water=Math.max(22,life.water);life.energy=Math.max(26,life.energy);
    life.health=Math.max(life.health,22);life.fainted=true;return false
   }
@@ -2958,7 +3063,7 @@ function collect(s,only){
 }
 function remember(){
  if(combat.range)return;
- storeAmmo();
+ storeAmmo();saveField31();
  try{
   const p={x:player.x,z:player.z,heading:vAngle(player.heading),rot:vAngle(rig.targetRot),pitch:rig.targetPitch,carry:params.carry,sound:params.sound};
   localStorage.setItem(SAVE,JSON.stringify({version:2,life,p}));canSave=true;
@@ -2966,7 +3071,7 @@ function remember(){
 }
 function restore(){
  try{
-  const r=JSON.parse(localStorage.getItem(SAVE)||localStorage.getItem('homebound.p2.1'));
+  const r=JSON.parse(localStorage.getItem(SAVE)||localStorage.getItem('homebound.p3.0')||localStorage.getItem('homebound.p2.1'));
   if(r?.version!==2||!r.life?.bag||!Number.isFinite(r.life.time)||!Number.isFinite(r.p.x)||!Number.isFinite(r.p.z))return false;
   life={...freshLife(),...r.life};
   const p=r.p;Object.assign(player,{x:p.x,z:p.z,y:indoors()?0:floorAt(p.x,p.z),heading:p.heading});
@@ -4061,6 +4166,9 @@ function finishRoute(){
  const s=routePlan.stop;routePlan=null;still();interact(s)
 }
 function taskStart(kind,seconds,text,stop,item,done,more={}){
+ if((kind==='wait'||kind==='sleep')&&fieldDanger31()){
+  panelClose();say('附近有追兵，脱离搜索后才能休息或等待。');return
+ }
  panelClose();routePlan=null;still();awake();params.crouch=false;updateToggles();
  task={kind,seconds,text,stop,item,done,t:0,u:0,...more};
  if(stop)task.bearing=Math.atan2(stop.fx-player.x,stop.fz-player.z);
@@ -4126,7 +4234,7 @@ function interact(s){
  }else taskStart('search',2.15,'搜寻'+s.label,s,Object.keys(contents(s))[0],()=>lootMenu(s))
 }
 function handleAction(){
- if(combat.range)return;
+ if(combat.range||recover31())return;
  if(locked())return;
  if(routePlan){routePlan=null;still();return}
  if(nearSite)toSite(nearSite);
@@ -4346,10 +4454,12 @@ function say(str,dur=3.3){
  $('#message').textContent=str;$('#message').hidden=false;toastTime=dur
 }
 function panelClose(){
+ if(panel==='captured31'&&life.field31?.captive)return;
  panel=null;document.body.classList.remove('looking');$('#shade').hidden=$('#paper').hidden=true;
  $('#paper').innerHTML='';still()
 }
 function sheet(id,name,art,sub,body,setup){
+ if(life.field31?.captive&&id!=='captured31')return;
  clearSight();
  if(task)return;
  document.body.classList.remove('clean');
@@ -4442,7 +4552,7 @@ function clockMenu(){
  const moments=[[6.25,'晨曦'],[12,'正午'],[18.25,'晚霞'],[21.5,'星夜']].map(([h,t])=>[until(h),h,t]).sort((a,b)=>a[0]-b[0]);
  const opts=moments.map(([d,h,t],i)=>'<button data-pass="'+i+'"><b>'+t+'</b><small>'+(h<=hourOfDay()?'明日 ':'')+timeStr(h)+'</small></button>').join('');
  sheet('clock','旅途手记','clock','第 '+dayNumber()+' 天　·　'+timeStr(life.time)+'　'+dayPart(hourOfDay()),
- '<p class="advice">走访了 '+Object.keys(life.visits).length+' 间农舍，享用过 '+life.meals+' 份热食。'+(dayNumber()>=4?'你已经在这里度过三天。':'')+'</p><h3>原地等到</h3><div class="periods">'+opts+'</div><p class="tip">等待会消耗饱腹、水分和精力。想恢复精力，可以去农舍睡觉。</p><h3>时间流速</h3><div class="periods speeds">'+[1,4,12].map(n=>'<button data-rate="'+n+'" class="'+(rate===n?'primary':'')+'">'+n+' 倍</button>').join('')+'</div><p class="tip">V 收放武器 · G 靶场 · WASD 移动 · Shift 跑 · 拖动环视 · E 互动 · I 背包 · M 地图 · B 换装 · C 蹲伏 · H 隐藏界面</p><footer><button id="newgame">重新开始</button><span>'+(canSave?'本机自动保存':'浏览器未允许本机存档')+'</span></footer>',()=>{
+ '<p class="advice">走访了 '+Object.keys(life.visits).length+' 间农舍，享用过 '+life.meals+' 份热食。'+(dayNumber()>=4?'你已经在这里度过三天。':'')+'</p><p>击倒 '+(front31.ai?.units.filter(e=>!e.hp).length||0)+' 名巡逻兵　·　被俘 '+(life.field31?.captures||0)+' 次　·　'+(life.field31?.bridged?'已抵达北岸':'沿村道向北穿过双溪桥')+'</p><h3>原地等到</h3><div class="periods">'+opts+'</div><p class="tip">等待会消耗饱腹、水分和精力。想恢复精力，可以去农舍睡觉。</p><h3>时间流速</h3><div class="periods speeds">'+[1,4,12].map(n=>'<button data-rate="'+n+'" class="'+(rate===n?'primary':'')+'">'+n+' 倍</button>').join('')+'</div><p class="tip">V 收放武器 · G 靶场 · WASD 移动 · Shift 跑 · 拖动环视 · E 互动 · I 背包 · M 地图 · B 换装 · C 蹲伏 · H 隐藏界面</p><footer><button id="newgame">重新开始</button><span>'+(canSave?'本机自动保存':'浏览器未允许本机存档')+'</span></footer>',()=>{
   for(const b of document.querySelectorAll('[data-rate]'))b.onclick=()=>{rate=+b.dataset.rate;panelClose();say('时间流速 ×'+rate)};
   for(const b of document.querySelectorAll('[data-pass]'))b.onclick=()=>{
     const h=moments[+b.dataset.pass][0];
@@ -4450,7 +4560,7 @@ function clockMenu(){
   };
   $('#newgame').onclick=()=>sheet('reset','重新出发','bag','本机的旅程进度将重置','<p>当前物资、时间和探索记录会清空，已选的装扮保留。</p><footer><button id="cancelReset">取消</button><button id="yesReset" class="primary">确认重开</button></footer>',()=>{
     $('#cancelReset').onclick=clockMenu;
-    $('#yesReset').onclick=()=>{panelClose();life=freshLife();restoreAmmo();params.carry=false;refreshScene();rate=1;reset();remember();scenePinStamp='';say('回到了第一天下午')}
+    $('#yesReset').onclick=()=>{panelClose();life=freshLife();clearSight();resetGunTimers();restoreAmmo();params.carry=true;refreshScene();rate=1;reset();loadField31();remember();scenePinStamp='';say('回到了第一天下午')}
   })
  })
 }
@@ -4462,6 +4572,7 @@ function objective(){
  const enter=near('door'),exit=near('exit'),bed=near('bed'),fire=indoors()?roomFire:near('camp');
  if(life.water<20&&getQty('water'))return plan('喝点水',null,'water',()=>bagMenu('water'));
  if(life.food<20&&Object.keys(life.bag).some(k=>supplies[k][2]?.food))return plan('吃点东西',null,'bread',()=>bagMenu(Object.keys(life.bag).find(k=>supplies[k][2]?.food)));
+ if(!indoors()&&life.field31?.cache)return plan('找回遗失装备',null,'chest',()=>$('#guide').click());
  if(!flags.inside&&enter)return plan('走进'+enter.label,enter);
  const meal=Object.keys(cookbook).find(getQty);
  if(!flags.meal&&meal)return plan('享用'+labelOf(meal),null,meal,()=>bagMenu(meal));
@@ -4508,7 +4619,7 @@ function paintPins(goal){
    const p=V(s.fx,y,s.fz).project(camera);
    const x=(p.x+1)*W/2;
    let v=(1-p.y)*H/2;
-   if(!indoors()&&Math.abs(x-(W/2-(portrait?.012:.071)*H))<.147*H&&v>H*.39&&v<.98*H){
+   if(!indoors()&&Math.abs(x-W/2)<.147*H&&v>H*.39&&v<.98*H){
      if(v>H*.62&&s!==goal&&s!==nearSite)continue;
      v=H*.39
    }
@@ -5115,7 +5226,7 @@ function resetLine(refill=true){
 }
 function switchWorld(toRange){
  const c=combat;
- if(toRange===c.range||task)return;
+ if(toRange===c.range||task||life.field31?.captive)return;
  if(panel)panelClose();if(guideUp)closeGuide();
  still();clearSight();routePlan=null;
  document.body.classList.remove('clean','sniping');
@@ -5281,7 +5392,7 @@ function gunCamera(dt,snap){
 }
 // Resolve the sight first, then trace the barrel to that point to catch near cover.
 const shotRay=new T.Raycaster();
-function trace3(origin,dir,limit){
+function trace3(origin,dir,limit,actors=true){
  const c=combat;
  let d=limit,tg=null,norm=0,kind='air';
  if(c.range&&dir.z<-.001){
@@ -5299,7 +5410,9 @@ function trace3(origin,dir,limit){
   d=hit.distance;tg=null;kind=hit.object.userData.impact||'wood';
   if(hit.object===c.landMesh)kind='dirt';
  }
- return {d,tg,norm,kind,p:origin.clone().addScaledVector(dir,d)}
+ const guard=actors&&!c.range&&soldierRay31(origin,dir,d);
+ if(guard){d=guard.d;kind='metal'}
+ return {d,tg,norm,kind,enemy:guard?.enemy||null,head:!!guard?.head,p:origin.clone().addScaledVector(dir,d)}
 }
 function releaseShot(){
  const c=combat,w=gunData(),pending=c.queued;
@@ -5309,7 +5422,10 @@ function releaseShot(){
  const start=hero.position.clone();start.y+=1.13-.26*motion.low;
  const a=muzzle.clone().sub(start),block=c.range?null:trace3(start,a.clone().normalize(),a.length());
  const f=desired.p.clone().sub(muzzle);
- const result=block&&block.kind!=='air'?block:f.dot(dir)<0?desired:trace3(muzzle,f.clone().normalize(),f.length()+.035);
+ let result=block&&block.kind!=='air'?block:f.dot(dir)<0?desired:trace3(muzzle,f.clone().normalize(),f.length()+.035,!desired.enemy);
+ // Keep the target sampled on trigger-down through the raise animation.
+ // The barrel can still hit a wall in front of the player.
+ if(desired.enemy&&result.kind==='air')result=desired;
  const dist=muzzle.distanceTo(result.p);
  c.rounds[c.weapon][0]--;c.wait=w.gap;c.kick=1;c.recoil=w.recoil*(params.crouch?.66:1)*(c.aim?.68:1);
  c.offset=(Math.random()-.5)*c.recoil*.38;c.calm=.55;
@@ -5327,7 +5443,7 @@ function releaseShot(){
  const correct=!c.challenge||id===c.challenge.order[c.challenge.seq.length];
  c.lastShot={index:id,ring,dist,pt:result.p,damage,correct};c.shotTime=1.32;
  if(c.range)registerRound(id,ring,correct);
- else remember()
+ else {playerShot31(result,damage);remember()}
 }
 function prepBarrel(){
  const c=combat;
@@ -5403,6 +5519,7 @@ function equipOrPack(){
 }
 function playKey(k){
  const c=combat;
+ if(k==='KeyE'&&!combat.range&&recover31())return true;
  if(k==='KeyG'){switchWorld(!c.range);return true}
  if(k==='Slash'){howTo3();return true}
  if(c.range&&['KeyI','Tab','KeyE','KeyT','KeyM','KeyV'].includes(k)){
@@ -5488,8 +5605,8 @@ function rangeInfo(){
 }
 function howTo3(){
  const m=innerWidth<=850||window.matchMedia?.('(pointer: coarse)').matches;
- sheet('how3','射击手记','bag','麦田靶场　·　P3.0.1',
- '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
+ sheet('how3','射击手记','bag','敌后乡村　·　P3.1.1',
+ '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'拖动画面调整准星，按住鼠标右键或按 X 瞄准。左键或空格射击，R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。奔跑、枪声和营火都会引来搜查。</p><p>敌人举枪时横移，受伤后在背包里用绷带。生命归零会被俘，脱身后按地图上的金色箱子找回装备。点击步枪按钮收枪，才能搜寻农舍。可随时去靶场练习。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
  '<h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
 }
 function gunImage(i){
@@ -5537,7 +5654,9 @@ function initCombat(){
    else if(outsideStops.some(s=>s.id===id&&s.kind==='crate'))Object.assign(b.items,{pistolBox:1,rifleBox:1,scopeBox:1})
   }
  }
- restoreAmmo();prepBarrel();switchWorld(true)
+ restoreAmmo();prepBarrel();
+ $('#toField').classList.add('fieldEntry');$('#toField').setAttribute('aria-label','进入靶场');
+ $('#toField span').textContent='去靶场';
 }
 function renderSight(dt){
  const c=combat,playing=gunReady()&&!routePlan;
@@ -5614,8 +5733,754 @@ function renderSight(dt){
   c.shotTime=Math.max(0,c.shotTime-dt);
   const text=!shot.ring?'脱靶':!shot.correct?'非指定靶　+0':shot.ring+' 环　·　'+rangeDistance(shot.index)+' m';
   if(c.range){put('#roundText',text);e.classList.toggle('bull',shot.ring===10&&shot.correct);e.style.opacity=Math.min(1,c.shotTime*4);e.style.transform='translate(-50%,'+(-9+9*c.shotTime)+'px)'}
-  flash.style.opacity=shot.ring?clamp((c.shotTime-.97)*4,0,1):0
+  flash.style.opacity=shot.ring||shot.enemy!=null?clamp((c.shotTime-.97)*4,0,1):0
  }else{e.style.opacity=flash.style.opacity=0}
+}
+
+// Grey wolf patrol. Each rigid part shares its vertex colours, geometry and
+// cocoa outline with every guard. Only the joint transforms are per actor.
+const sentryParts31=new Map();
+function makeSentry31(index=0){
+ const root=group(scene);
+ root.name='灰狼巡逻兵 '+(index+1);
+ const blue=0x445781,navy=0x263752,steel=0x44597a,brass=0xf6be52,
+       grey=0x9099aa,cream=0xffebcf,coal=0x2f2123,russet=0xc04632,
+       leather=0x814838,sole=0x482d2b;
+ function part31(key,parent,draw){
+  if(!sentryParts31.has(key)){
+   const src=new T.Group(),model=new T.Group();
+   draw(src);
+   batch(src,model,true);
+   for(const m of model.children)m.material=m.material===contourMat?outline:coat;
+   sentryParts31.set(key,model)
+  }
+  const node=sentryParts31.get(key).clone();parent.add(node);return node
+ }
+ function ball(p,c,x,y,z,w,h,d,ink=.009){
+  const sides=w>.32?24:w>.095?13:9;
+  const o=env.mesh(p,new T.SphereGeometry(1,sides,Math.max(6,sides*.63|0)).scale(w,h,d),c,ink);
+  o.position.set(x,y,z);return o
+ }
+ function brick(p,c,x,y,z,w,h,d,r=.01,ink=.008){
+  // Reuse the toy carbine's bevelled edges before flattening the part.
+  const o=box(p,c,x,y,z,w,h,d,r,0);
+  o.userData.c=c;o.userData.w=ink;return o
+ }
+ function turn(p,c,profile,depth,ink=.012){
+  const g=new T.LatheGeometry(profile.map(a=>new T.Vector2(...a)),24);
+  return env.mesh(p,g.scale(1,1,depth),c,ink)
+ }
+ const body=part31('tunic',root,p=>{
+  turn(p,blue,[[0,-.11],[.36,-.11],[.398,-.07],[.397,.04],[.355,.24],[.362,.51],[.323,.637],[.219,.72],[0,.72]],.853);
+  turn(p,sole,[[.356,.087],[.412,.088],[.405,.215],[.347,.222]],.84,.007);
+  brick(p,brass,0,.156,.347,.152,.092,.026,.012);
+  for(const s of [-1,1]){
+   const strap=brick(p,leather,.215*s,.42,.246,.081,.52,.055,.024,.005);
+   strap.rotation.z=-s*.12;
+   brick(p,leather,s*.324,.161,.198,.137,.169,.134,.035).rotation.y=s*.56;
+   ball(p,brass,s*.343,.18,.266,.018,.018,.014,0);
+  }
+  for(let i=0;i<3;i++)ball(p,brass,0,.31+i*.119,.307,.028,.028,.011,.003);
+  // Field pack with a rolled blanket and two brass toggles.
+  brick(p,leather,0,.344,-.383,.678,.582,.332,.086,.012);
+  brick(p,0xaa6840,0,.435,-.536,.677,.211,.089,.039);
+  ball(p,0x778194,0,.712,-.40,.453,.119,.141);
+  for(const s of [-1,1]){
+   brick(p,sole,s*.19,.364,-.585,.082,.491,.042,.018);
+   brick(p,brass,s*.19,.285,-.61,.086,.074,.023,.01,0);
+   ball(p,sole,s*.193,.712,-.40,.060,.119,.139,.004)
+  }
+  ball(p,navy,0,.706,0,.391,.132,.34);
+  ball(p,russet,0,.677,0,.387,.069,.344,.006)
+ });
+ const head=part31('wolf',body,p=>{
+  ball(p,grey,0,-.015,0,.588,.519,.509,.014);
+  // A short wedge-shaped muzzle, pale cheek tufts and upright triangular ears.
+  for(const s of [-1,1]){
+   const ear=group(p,.459*s,.49,-.068);
+   ear.rotation.z=-s*.36;
+   env.mesh(ear,new T.CylinderGeometry(.02,.222,.647,9).scale(1,1,.58),0x67728c,.014);
+   const inner=env.mesh(ear,new T.CylinderGeometry(.009,.119,.402,9).scale(1,1,.38),0xe49279);
+   inner.position.set(0,.014,.069);inner.rotation.x=-.14;
+   ball(p,cream,s*.313,-.203,.195,.27,.175,.187,.004).rotation.z=.213*s;
+   const tuft=env.mesh(p,new T.CylinderGeometry(.01,.149,.247,9),grey,.007);
+   tuft.position.set(.518*s,-.071,.139);tuft.rotation.z=-s*1.25;
+   const eye=group(p,.225*s,.002,.462);eye.rotation.y=s*.342;
+   ball(eye,coal,0,0,0,.055,.077,.031,0);
+   ball(eye,0xfff9ed,-.012,.029,.025,.015,.018,.008,0);
+   ball(eye,0x423033,0,.088,.004,.103,.026,.028,0).rotation.z=s*.29
+  }
+  ball(p,cream,0,-.195,.443,.31,.176,.218,.008);
+  ball(p,coal,0,-.114,.627,.116,.078,.079,.006);
+  ball(p,0x9a8380,-.027,-.082,.69,.03,.011,.009,0);
+  ball(p,0x6c3f31,0,-.227,.658,.009,.048,.006,0);
+  // Slate helmet, wide rolled rim, twin brass chevrons.
+  turn(p,steel,[[0,.134],[.65,.134],[.691,.156],[.681,.19],[.613,.237],[.577,.365],[.513,.458],[.421,.52],[.266,.574],[0,.597]],.925,.015);
+  turn(p,navy,[[.661,.135],[.694,.149],[.694,.176],[.679,.184]],.926,.004);
+  turn(p,0x2d3f5f,[[.615,.233],[.623,.241],[.605,.301],[.588,.304]],.927,0);
+  for(const s of [-1,1]){
+   const stripe=brick(p,brass,s*.049,.303,.563,.121,.046,.038,.015,.004);
+   stripe.rotation.z=-s*.47;
+   ball(p,brass,s*.564,.326,.172,.03,.032,.027,0)
+  }
+  ball(p,0x8fa4bf,-.258,.494,.351,.087,.016,.027,0).rotation.z=.312
+ });
+ head.position.set(0,1.267,.036);
+ const tail=part31('tail',body,p=>{
+  ball(p,grey,0,.026,-.329,.153,.17,.367,.011).rotation.x=.27;
+  ball(p,cream,0,.151,-.604,.119,.137,.181,.008).rotation.x=.626
+ });
+ tail.position.set(0,-.004,-.21);
+ const rifle=part31('rifle',root,p=>{
+  makeRifle(p,{group,mesh:env.mesh,box:brick,oval:ball});
+  brick(p,navy,0,-.083,.215,.101,.183,.122,.02);
+  brick(p,brass,0,.045,.567,.095,.145,.028,.008,.003);
+  // Paws ride with the gun. Both elbow chains end at these points.
+  ball(p,sole,-.013,-.058,.005,.111,.119,.12);
+  ball(p,sole,.041,-.063,.377,.128,.104,.109)
+ });
+ const limbs=[-1,1].map(s=>{
+  const upper=part31('sleeve',root,p=>{
+   ball(p,blue,0,0,0,.142,.253,.136);
+   const band=env.mesh(p,new T.CylinderGeometry(.143,.145,.126,14),russet,.005);
+   band.position.y=-.021;
+   const edge=env.mesh(p,new T.CylinderGeometry(.145,.145,.02,14),brass);
+   edge.position.y=-.058
+  });
+  const fore=part31('cuff',root,p=>{
+   ball(p,blue,0,0,0,.117,.218,.113);
+   ball(p,navy,0,.12,0,.112,.074,.109,.005)
+  });
+  const thigh=part31('thigh',root,p=>ball(p,navy,0,0,0,.167,.247,.166,.006));
+  const shoe=part31('boot',root,p=>{
+   brick(p,sole,0,.05,.059,.302,.068,.467,.032,.008);
+   brick(p,leather,0,.133,.064,.29,.166,.452,.082);
+   ball(p,leather,0,.254,-.019,.146,.173,.137);
+   ball(p,sole,0,.327,-.018,.156,.057,.143,.005);
+   brick(p,0xb07750,0,.235,.101,.201,.033,.042,.015,.002)
+  });
+  return {s,upper,fore,thigh,shoe}
+ });
+ // Solve positions in the root frame so a scan can turn the head without
+ // twisting either wrist out of the stock. The gait is driven by travel.
+ function link(node,a,b,r){
+  const axis=b.clone().sub(a);
+  node.position.lerpVectors(a,b,.5);
+  node.scale.y=(axis.length()*.5+.085)/r;
+  node.quaternion.setFromUnitVectors(Y,axis.normalize())
+ }
+ let phase=index*2.67,time=index*1.73,aim=0,gait=0;
+ function step(dt,state){
+  const {mode,speed=0,pitch=0,hurt=0,fire=0,down=0}=state;
+  const alert=mode==='suspect'||mode==='search';
+  const watch=mode==='aim',run=clamp((speed-1.9)/2,0,1);
+  const slump=sm(0,1,down),alive=1-slump,side=index%2?1:-1;
+  time+=dt*alive;
+  phase+=TAU*dt*speed/(1.45+run*.66);
+  gait=mix(gait,Math.min(1,speed*1.16),1-Math.exp(-dt*15));
+  aim=mix(aim,watch?1:mode==='chase'?.46:alert?.24:0,1-Math.exp(-dt*12));
+  const a=aim*alive,walk=gait*alive,stride=sin(phase)*walk;
+  const bob=.043*walk*cos(phase*2)+.012*sin(2.75*time)*alive;
+  const tilt=clamp(pitch,-.53,.53),scan=sin(time*(alert?3.21:1.34))*(alert?.571:.162)*(1-a)*alive;
+  const hip=.694+bob-.066*run-.036*a-.09*hurt-.299*slump;
+  body.position.set(-side*.3*slump,hip,-.094*hurt-.25*slump);
+  body.rotation.set(.032+.115*run-.164*hurt-.085*fire-.26*slump,
+   -.261*a-.139*stride,side*(.166*hurt+1.376*slump)+.036*stride,'YXZ');
+  head.rotation.set(-.026-.086*run-.62*tilt*a-.134*hurt-.116*fire+.18*slump,
+   .252*a+.121*stride+scan,.051*a+.082*scan+.163*slump,'YXZ');
+  tail.rotation.y=.46*stride+.16*sin(time*2.62);
+  tail.rotation.x=-.176+.11*walk*cos(phase*2);
+  rifle.position.set(-.25-.065*a,.997+bob+.256*a-.148*hurt-.681*slump,.443+.053*a-.104*fire);
+  rifle.rotation.set(.26*(1-a)-tilt*a-.197*fire+.077*stride,.981*(1-a)+.63*slump,-.092*(1-a)-.1*hurt,'YXZ');
+  for(const {s,upper,fore,thigh,shoe} of limbs){
+   const shoulder=V(s*.346,.565,0).applyQuaternion(body.quaternion).add(body.position);
+   const wrist=(s<0?V(-.026,-.058,0):V(.045,-.065,.363)).applyQuaternion(rifle.quaternion).add(rifle.position);
+   const elbow=bend(shoulder,wrist,V(s*.66,-1,-.36),.325);
+   link(upper,shoulder,elbow,.253);link(fore,elbow,wrist,.218);
+   // During stance the planted sole slides back relative to the body by
+   // exactly the distance covered. Only the returning foot leaves the ground.
+   const cycle=(phase/TAU+(s>0?0:.5))%1,plant=.404-.061*run;
+   const swing=clamp((cycle-plant)/(1-plant),0,1);
+   const lift=sin(PI*swing)*walk;
+   const dz=cycle<plant?plant/2-cycle:plant*(sm(0,1,swing)-.5);
+   const z=dz*(1.45+run*.66)*walk+s*.082*a+slump*(.31+.21*s);
+   shoe.position.set(s*(.178+.042*a+.057*slump),(.147+.074*run)*lift+.103*slump,z);
+   shoe.rotation.set(.406*lift*cos(PI*swing)-slump*.761,.14*s,s*.04*lift,'YXZ');
+   const knee=V(0,.333,-.028).applyQuaternion(shoe.quaternion).add(shoe.position);
+   const jointTop=V(s*.156,.014,0).applyQuaternion(body.quaternion).add(body.position);
+   link(thigh,jointTop,knee,.247)
+  }
+ }
+ const muzzle=()=>{rifle.updateWorldMatrix(true,false);return rifle.localToWorld(V(0,.085,.836))};
+ step(0,{mode:'patrol'});
+ return {root,head,step,muzzle}
+}
+
+// Guards keep only the last seen position (or the source of a sound).
+// All clocks below are in real seconds. The travel clock controls light and fires.
+function makePatrol31(){
+ const routes=[
+  [[0,-9],[0,0]],
+  [[24,3],[12,4],[8,.5],[8,-10],[14,-14],[22,-10],[23,-1]],
+  [[-23,-17],[-27,-22],[-28,-33],[-20,-36],[-17,-28],[-19,-21]],
+  [[7,-36],[7,-45],[7,-56],[6,-63],[7,-56],[7,-45]]
+ ];
+ const camps=outsideStops.filter(s=>s.kind==='camp');
+ const units=routes.map((_,id)=>({id,hp:80}));
+ function initial(id){
+  const [[x,z],[xx,zz]]=routes[id];
+  const yaw=Math.atan2(xx-x,zz-z);
+  return {x,z,yaw,hp:80,way:1,mode:'patrol',speed:0,alert:0,windup:0,
+   cooldown:0,hot:false,lastX:x,lastZ:z,memory:0,pause:0,look:yaw,heard:0,fireSeen:''};
+ }
+ const fields=Object.keys(initial(0));
+ function save(){return units.map(e=>Object.fromEntries(fields.map(k=>[k,e[k]])))}
+ function restore(data){
+  for(const e of units){
+   const s=data?.[e.id],v=initial(e.id);
+   if(s&&Number.isFinite(s.x)&&Number.isFinite(s.z)){
+    for(const k of fields)if(typeof s[k]===typeof v[k]&&(typeof v[k]!=='number'||Number.isFinite(s[k])))v[k]=s[k];
+    v.way=clamp(Math.floor(v.way),0,routes[e.id].length-1);
+    v.hp=clamp(v.hp,0,80);
+    if(!['patrol','suspect','search','chase','aim','down'].includes(v.mode))v.mode='patrol';
+    [v.x,v.z]=displace(v.x,v.z)
+   }
+   if(!v.hp||v.mode==='down'){v.hp=0;v.mode='down';v.speed=v.alert=v.windup=0}
+   Object.assign(e,v,{y:floorAt(v.x,v.z),sees:false,route:null})
+  }
+ }
+ function reset(){
+  const old=save();
+  restore(old.map((s,id)=>s.hp>0?{...initial(id),hp:s.hp}:s))
+ }
+ restore();
+
+ // Match the player's collision radius, including railings and both bridge decks.
+ // Cache local obstacle lists so path checks do not scan every tree in the valley.
+ const bins=new Map();
+ function nearby(x,z){
+  const i=Math.floor(x/6),j=Math.floor(z/6),key=512*i+j;
+  if(!bins.has(key))bins.set(key,blocks.filter(b=>Math.abs(b.x-6*i-3)<b.w+b.d+b.r+3.55&&Math.abs(b.z-6*j-3)<b.w+b.d+b.r+3.55));
+  return bins.get(key)
+ }
+ function open(x,z){
+  const [u,v]=displace(x,z,nearby(x,z));
+  return Math.abs(x-u)+Math.abs(z-v)<.0001
+ }
+ function clear(a,b){
+  const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.24);
+  for(let i=1;i<=n;i++)if(!open(mix(a.x,b.x,i/n),mix(a.z,b.z,i/n)))return false;
+  return true
+ }
+ // A* is needed only when the straight path is blocked. Cache the smoothed
+ // route until its destination moves or an obstacle interrupts a step.
+ function plan(start,goal){
+  if(clear(start,goal))return [goal];
+  const first={x:start.x,z:start.z,i:0,j:0,g:0,f:0};
+  const queue=[first],best=new Map([[0,0]]);
+  let end=first,nearest=Infinity;
+  for(let n=0;queue.length&&n<4500;n++){
+   let m=0;
+   for(let k=1;k<queue.length;k++)if(queue[k].f<queue[m].f)m=k;
+   const p=queue[m];queue[m]=queue[queue.length-1];queue.pop();
+   if(p.g>best.get(512*p.i+p.j))continue;
+   const distance=Math.hypot(p.x-goal.x,p.z-goal.z);
+   if(distance<nearest){nearest=distance;end=p}
+   if(distance<.5)break;
+   if(distance<1.6&&clear(p,goal)){end={...goal,prev:p};break}
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+    if(!a&&!b)continue;
+    const i=p.i+a,j=p.j+b,key=512*i+j,g=p.g+(a*b?1.4142:1);
+    if(best.has(key)&&best.get(key)<=g)continue;
+    const x=start.x+i*.85,z=start.z+j*.85;
+    if(!open(x,z)||!open((x+p.x)/2,(z+p.z)/2))continue;
+    best.set(key,g);
+    queue.push({i,j,x,z,g,prev:p,f:g+1.22*Math.hypot(x-goal.x,z-goal.z)/.85})
+   }
+  }
+  const raw=[];
+  for(let p=end;p.prev;p=p.prev)raw.push(p);
+  const path=[];
+  for(let i=raw.length-1,from=start;i>=0;i--){
+   while(i>0&&clear(from,raw[i-1]))i--;
+   path.push(from={x:raw[i].x,z:raw[i].z})
+  }
+  return path
+ }
+ function turn(e,yaw,dt,rate){
+  const diff=vAngle(yaw-e.yaw);
+  e.yaw=vAngle(e.yaw+clamp(diff,-rate*dt,rate*dt));
+  return Math.abs(diff)
+ }
+ function move(e,x,z,speed,dt){
+  let r=e.route;
+  if(!r||Math.hypot(r.x-x,r.z-z)>1.2&&r.age>.48){
+   r=e.route={x,z,path:plan(e,{x,z}),age:0}
+  }
+  r.age+=dt;
+  const p=r.path[0];
+  if(!p){e.speed=0;return true}
+  const dx=p.x-e.x,dz=p.z-e.z,d=Math.hypot(dx,dz);
+  if(d<.13){r.path.shift();if(!r.path.length){e.speed=0;return true}return false}
+  const angle=turn(e,Math.atan2(dx,dz),dt,e.mode==='patrol'?3:5.4);
+  const step=Math.min(d,dt*speed*sm(1.8,.32,angle));
+  const [u,v]=displace(e.x+step*dx/d,e.z+step*dz/d);
+  const moved=Math.hypot(e.x-u,e.z-v);
+  if(step>.01&&moved<step*.3&&r.age>.45)e.route=null;
+  e.x=u;e.z=v;e.speed=moved/dt;
+  return false
+ }
+ function patrol(e,dt){
+  const track=routes[e.id],p=track[e.way];
+  if(e.pause>0){
+   e.pause-=dt;e.speed=0;
+   turn(e,e.look+.71*sin(3.4*e.pause),dt,2.2);return
+  }
+  if(move(e,p[0],p[1],1.1+.064*e.id,dt)){
+   e.route=null;e.way=(e.way+1)%track.length;
+   e.look=e.yaw;e.pause=1.5+.25*e.id;
+  }
+ }
+ function rememberPoint(e,x,z){
+  e.lastX=x;e.lastZ=z;
+  e.memory=clamp(4.6+Math.hypot(x-e.x,z-e.z)/2,8,17)
+ }
+ function investigate(e,x,z,alert){
+  rememberPoint(e,x,z);
+  e.mode='search';e.alert=Math.max(e.alert,alert);e.windup=0;
+  e.look=Math.atan2(x-e.x,z-e.z);e.pause=0;e.route=null
+ }
+ function noise(x,z,radius,shooter){
+  for(const e of units){
+   if(!e.hp||e===shooter||e.id===shooter||e.hot&&e.sees)continue;
+   if(Math.hypot(e.x-x,e.z-z)<=radius)investigate(e,x,z,.66)
+  }
+ }
+ function alertHit(e){
+  if(!e.hp||e.mode==='down')return;
+  investigate(e,player.x,player.z,1);
+  e.hot=true;e.cooldown=Math.max(.54,e.cooldown)
+ }
+ function search(e,dt){
+  e.memory-=dt;
+  if(e.memory<=0){
+   e.hot=false;e.alert=e.windup=e.pause=e.speed=e.memory=0;
+   e.mode='patrol';e.route=null;return
+  }
+  e.alert=Math.min(e.alert,.92,Math.max(.1,e.memory*.17));
+  if(Math.hypot(e.lastX-e.x,e.lastZ-e.z)<.68||move(e,e.lastX,e.lastZ,e.hot?2.42:1.96,dt)){
+   e.speed=0;e.memory=Math.min(e.memory,4.6);
+   turn(e,e.look+1.87*sin(e.memory*1.6),dt,2.4)
+  }
+ }
+ function advance(e,dt,day,light){
+  if(!e.hp||e.mode==='down'){e.mode='down';e.sees=false;e.speed=e.windup=e.alert=0;return}
+  e.cooldown=Math.max(0,e.cooldown-dt);e.heard=Math.max(0,e.heard-dt);
+  const dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz);
+  const yaw=Math.atan2(dx,dz),angle=Math.abs(vAngle(yaw-e.yaw));
+  const low=motion.low>.55,run=motion.run>.5&&motion.move>.32;
+  const hidden=inPlot(player.x,player.z)&&!light;
+  const visibility=(low?.58:1)*(hidden?(low?.59:.82):1);
+  const sight=(mix(8.2,15,day)+(run?3.4:0))*visibility+(light?7:0)+(e.hot?5:0);
+  const cone=e.hot?1.9:e.mode==='search'?1.26:.97;
+  const eye=V(e.x,e.y+1.89,e.z);
+  e.sees=(d<2.05||d<sight&&angle<cone)&&
+   segmentObstruction(eye,V(player.x,player.y+(low?1.05:1.65),player.z))>=1;
+  if(e.sees){
+   if(e.mode!=='chase')e.route=null;
+   e.pause=0;
+   rememberPoint(e,player.x,player.z);
+   if(!e.hot){
+    e.mode='suspect';e.speed=0;
+    e.alert=Math.min(1,e.alert+dt*(run?1.55:low?.7:1)/(d<2.3?.45:.85+.075*d));
+    if(e.alert<1){turn(e,yaw,dt,3.3);return}
+    e.hot=true
+   }
+   e.alert=1;
+   if(d>(e.mode==='aim'?13.5:11.5)||e.cooldown>0&&d>10.4){
+    e.mode='chase';e.windup=0;
+    move(e,player.x,player.z,2.6+.04*e.id,dt);
+    return
+   }
+   e.mode='aim';e.speed=0;
+   if(turn(e,yaw,dt,5.5)>.19||e.cooldown>0){e.windup=0;return}
+   e.windup=Math.min(1,e.windup+dt/(1.25+e.id*.1));
+   if(e.windup>=1){
+    e.windup=0;e.cooldown=1.74+.065*e.id;
+    enemyFire31(e)
+   }
+   return
+  }
+  e.windup=0;
+  if(e.mode==='aim'||e.mode==='chase')investigate(e,e.lastX,e.lastZ,.88);
+  if(motion.move>.32&&!low&&!e.heard&&d<(run?10.8:3.4)){
+   e.heard=.77;investigate(e,player.x,player.z,run?.59:.38)
+  }
+  if(e.mode==='patrol'){
+   for(const s of camps)if(burnLeft(s)>0&&Math.hypot(e.x-s.fx,e.z-s.fz)<mix(20,11,day)){
+    const fire=s.id+'-'+life.burn[s.id];
+    if(e.fireSeen!==fire&&segmentObstruction(eye,V(s.fx,s.y+.97,s.fz))>=1){
+     e.fireSeen=fire;investigate(e,s.x,s.z,.45);break
+    }
+   }
+  }
+  if(e.mode==='suspect'){
+   if(e.alert>.43)investigate(e,e.lastX,e.lastZ,e.alert);
+   else{
+    e.alert=Math.max(0,e.alert-dt*.42);
+    if(e.alert>0)return;
+    e.mode='patrol'
+   }
+  }
+  if(e.mode==='search')search(e,dt);else patrol(e,dt)
+ }
+ // Resolve body separation against the same geometry, never by teleporting.
+ function separate(e,other,limit){
+  const dx=e.x-other.x,dz=e.z-other.z,d=Math.hypot(dx,dz);
+  if(d>=limit)return;
+  const s=Math.min(.18,limit-d);
+  [e.x,e.z]=displace(e.x+s*(d?dx/d:1),e.z+s*(d?dz/d:0))
+ }
+ function tick(dt){
+  if(!(dt>0))return;
+  const h=hourOfDay(),day=sm(5,8,h)*(1-sm(17,20,h));
+  const light=camps.some(s=>burnLeft(s)>0&&Math.hypot(player.x-s.fx,player.z-s.fz)<5.5);
+  for(const e of units){
+   advance(e,dt,day,light);
+   if(!e.hp)continue;
+   separate(e,player,1.12);
+   for(const peer of units)if(peer!==e&&peer.hp)separate(e,peer,1.02);
+   e.y=floorAt(e.x,e.z)
+  }
+ }
+ return {units,tick,noise,alertHit,save,restore,reset}
+}
+
+// Patrols live in the journey only. Scene objects never enter the saved game.
+const front31={ai:null,actors:[],grace:0,flash:0,hit:0,close:0,banner:0,outsideTime:0,near:null};
+function freshField31(){
+ return {captures:0,captive:null,cache:null,drops:[],guards:null,evaded:0,bridged:false}
+}
+function saveField31(){
+ if(!front31.ai||combat.range||!life.field31)return;
+ life.field31.guards=front31.ai.save()
+}
+function fieldDanger31(){
+ return !!front31.ai&&!indoors()&&!combat.range&&front31.ai.units.some(e=>e.hp>0&&
+  (e.mode==='aim'||e.mode==='chase'||e.mode==='search'&&gapTo(e)<24))
+}
+function initField31(){
+ const f=front31;
+ f.ai=makePatrol31();
+ f.actors=f.ai.units.map((e,i)=>{
+  const actor=makeSentry31(i),label=document.createElement('div');
+  label.className='guard31';
+  const symbol=document.createElement('b'),bar=document.createElement('i');
+  label.append(symbol,bar);$('#markers31').append(label);
+  return {actor,label,symbol,bar,fire:0,hurt:0,down:0,shots:0,lock:null}
+ });
+ f.boxes=Array.from({length:f.actors.length+1},(_,i)=>supplyCase31(i===0));
+ $('#pickup31').onclick=recover31;
+ $('#giveup31').onclick=()=>{
+  if(!fieldDanger31()||locked())return;
+  sheet('yield31','放下武器？','bag','可以脱身，但得回到这里找回装备',
+   '<p>巡逻队会收走大部分弹药和部分补给。你可以先撤到掩体后包扎，也可以放下武器接受扣押。</p><footer><button id="yield31">放下武器</button><button id="stay31" class="primary">继续抵抗</button></footer>',()=>{
+    $('#stay31').onclick=panelClose;
+    $('#yield31').onclick=()=>{panelClose();capture31('主动放下武器')}
+   })
+ };
+ loadField31()
+}
+function loadField31(){
+ const f=front31,data=life.field31??=freshField31();
+ f.ai.restore(data.guards);
+ f.actors.forEach((a,i)=>{
+  a.fire=a.hurt=a.shots=0;a.lock=null;a.down=f.ai.units[i].hp>0?0:1
+ });
+ f.grace=data.guards?2.8:0;f.flash=f.hit=f.close=0;f.outsideTime=life.time;f.near=null;
+ f.engaged=false;f.banner=0;f.flashText='';
+ if(data.captive)capturedPanel31()
+}
+// Centre ray and the muzzle ray intersect the same moving head and body.
+// A nearer hit on the landscape always wins.
+function soldierRay31(o,d,limit){
+ if(!front31.ai||combat.range||indoors())return null;
+ let best=null;
+ for(const e of front31.ai.units){
+  if(e.hp<=0||gapTo(e)>=80)continue;
+  const dx=e.x-o.x,dz=e.z-o.z;
+  if(o===camera.position||o.distanceToSquared(camera.position)<.001){
+   if((e.x-player.x)*d.x+(e.z-player.z)*d.z<-.05)continue
+  }
+  const head=front31.actors[e.id].actor.head.getWorldPosition(V());
+  function ball(x,y,z,r,top){
+   const l=x*d.x+y*d.y+z*d.z;
+   if(l<=0||l>limit+r)return;
+   const disc=r*r-(x*x+y*y+z*z-l*l);
+   if(disc<0)return;
+   const t=l-sqrt(disc);
+   if(t<.001||t>=limit)return;
+   limit=t;best={d:t,enemy:e,head:top}
+  }
+  ball(head.x-o.x,head.y-o.y,head.z-o.z,.59,true);
+  for(const h of [.4,.86,1.29])ball(dx,e.y+h-o.y,dz,.45,false)
+ }
+ return best
+}
+function playerShot31(result,damage){
+ const f=front31,e=result.enemy;
+ f.grace=0;
+ if(e&&e.hp>0){
+  const actual=Math.min(e.hp,Math.round(damage*(result.head?1.55:1)));
+  e.hp-=actual;
+  const a=f.actors[e.id];a.hurt=1;a.lock=null;
+  if(e.hp>0)f.ai.alertHit(e);
+  else{
+   e.mode='down';e.sees=false;e.alert=e.windup=e.speed=0;
+   life.field31.drops.push({id:e.id,x:e.x,z:e.z,items:{rifleBox:1,[['bandage','water','tin','scopeBox'][e.id%4]]:1},ammo:[0,0,0]})
+  }
+  f.hit=1.15;f.flashText=(e.hp<=0?'击倒':result.head?'要害命中':'命中')+'  −'+actual;
+  combat.lastShot.enemy=e.id;combat.lastShot.damage=actual
+ }else combat.lastShot.enemy=null;
+ f.ai.noise(player.x,player.z,[19,36,45][combat.weapon])
+}
+function playerPoint31(){
+ return V(player.x,player.y+1.35-.39*motion.low,player.z)
+}
+function enemyFire31(e){
+ const f=front31;
+ if(e.hp<=0||f.grace>0||combat.range||indoors()||life.field31.captive||!active)return;
+ const a=f.actors[e.id],start=V(e.x,e.y+1.38,e.z),to=playerPoint31();
+ const from=a.actor.muzzle();
+ const dist=start.distanceTo(to);
+ // The enemy commits just before the shot. Sidestepping afterwards works.
+ const aim=(a.lock||to).clone();a.lock=null;
+ const attempt=++a.shots;
+ const miss=attempt===1&&dist>7||attempt%5===0;
+ const spread=(miss?1.28:.065+.009*dist)*(1+.36*motion.run);
+ const dx=to.x-start.x,dz=to.z-start.z;
+ const sign=attempt%2?1:-1;
+ aim.x+=sign*spread*dz/Math.max(1,dist);aim.z-=sign*spread*dx/Math.max(1,dist);
+ if(!miss)aim.y+=.09*sin(attempt*5);
+ const dir=aim.clone().sub(from).normalize();
+ const obstruction=from.clone().sub(start),len=obstruction.length();
+ const near=trace3(start,obstruction.normalize(),len,false);
+ const t=Math.max(.01,to.clone().sub(from).dot(dir)),closest=from.clone().addScaledVector(dir,t);
+ const hits=closest.distanceTo(to)<.55;
+ const result=near.kind!=='air'?near:trace3(from,dir,hits?t:Math.min(t+19,54),false);
+ const struck=hits&&result.kind==='air';
+ a.fire=1;
+ playShotFx(1,from,start,result.p,struck?'air':result.kind);
+ f.ai.noise(e.x,e.z,18,e);
+ if(!struck)return;
+ const loss=dist<8?21:dist<16?17:14;
+ const taken=Math.min(Math.ceil(life.hp),loss);
+ gains({hp:-loss,health:-2,energy:-3});
+ f.flash=1;f.loss=taken;rate=1;
+ if(life.hp<=0)capture31('交火中负伤倒地');
+ else remember()
+}
+function capture31(reason){
+ if(combat.range||indoors()||life.field31?.captive)return;
+ const data=life.field31;
+ if(task){task=null;document.body.classList.remove('busy');$('#fade').style.opacity=0}
+ clearSight();resetGunTimers();still();routePlan=null;rate=1;params.carry=params.crouch=params.run=false;updateToggles();
+ // Retain earlier unrecovered supplies if captured twice. No free ammo on escape.
+ const box=data.cache||{items:{},ammo:[0,0,0]};
+ box.x=player.x;box.z=player.z;
+ for(const [i,rounds] of combat.rounds.entries()){
+  const sum=rounds[0]+rounds[1],keep=i===0?Math.min(4,sum):0;
+  box.ammo[i]+=sum-keep;
+  rounds[0]=keep;rounds[1]=0
+ }
+ for(const k of [...boxIds,'tin','bread']){
+  const n=Math.min(getQty(k),boxIds.includes(k)?Infinity:1);
+  if(n){box.items[k]=(box.items[k]||0)+n;changeQty(k,-n)}
+ }
+ data.cache=loadOf(box.items)||box.ammo.some(Boolean)?box:null;
+ combat.weapon=0;data.captures++;data.captive={reason,where:region()};
+ front31.flash=0;front31.close=0;front31.hit=0;
+ capturedPanel31();remember()
+}
+function capturedPanel31(){
+ const data=life.field31,cap=data.captive,box=data.cache;
+ const inventory=box?'在'+cap.where+'留下了 '+box.ammo.reduce((a,b)=>a+b,0)+' 发弹药和 '+loadOf(box.items)+' 格物资。地图上的金色箱子标出回收地点。':'这次没有留下可回收的物资。';
+ sheet('captured31','被俘了','bag',cap.reason+' · 第 '+dayNumber()+' 天 '+timeStr(life.time),
+  '<p class="advice">押送队在谷仓换岗。窗栓松了，门外只剩一名哨兵。</p><p>'+inventory+'</p>'+
+  '<button class="row" id="escape31">'+itemIcon('exit')+'<div><strong>趁换岗翻窗</strong><small>1 小时后 · '+timeStr(life.time+1)+'　消耗精力，至少恢复到 24 生命</small></div><b>快走</b></button>'+
+  '<button class="row" id="wait31">'+itemIcon('bed')+'<div><strong>等押送队离开</strong><small>6 小时后 · '+timeStr(life.time+6)+'　多消耗食水，在谷仓休息，至少恢复到 36 生命</small></div><b>等待</b></button>',()=>{
+   $('#backPaper').hidden=true;$('#escape31').onclick=()=>escape31(false);$('#wait31').onclick=()=>escape31(true)
+  })
+}
+function escape31(rest){
+ const data=life.field31;
+ if(!data.captive)return;
+ data.captive=null;panelClose();
+ life.hp=Math.max(24,life.hp);
+ tickLife(rest?6:1,rest?'sleep':'idle');
+ if(!rest)gains({energy:-12});
+ life.hp=Math.min(hpMax(),Math.max(life.hp,rest?36:24));
+ reset();params.carry=false;combat.weapon=0;updateToggles();
+ if(data.cache&&gapTo(data.cache)<6){
+  const [x,z]=displace(0,26);Object.assign(player,{x,z,y:floorAt(x,z)});
+  hero.position.set(x,player.y,z)
+ }
+ front31.ai.reset();front31.grace=6;front31.engaged=false;
+ front31.actors.forEach(a=>{a.shots=0;a.lock=null;a.fire=a.hurt=0});
+ resetGunTimers();refreshScene();remember();
+ say(data.cache?'已脱身。沿金色箱子标记回收弹药和物资。':'已脱身。去农舍找补给。',4)
+}
+function supplyCase31(lost){
+ const root=group(scene);
+ function block(x,y,z,w,h,d,tint){
+  const m=mesh(root,new T.BoxGeometry(w,h,d),tint,.012);m.position.set(x,y,z);m.castShadow=true
+ }
+ block(0,.26,0,.92,.48,.54,lost?0xbd7026:0x596850);
+ block(0,.507,0,.99,.14,.6,lost?0xffc048:0x879767);
+ for(const s of [-1,1])block(.31*s,.31,0,.068,.562,.62,0x563929);
+ block(0,.404,.308,.19,.15,.056,0xffdd8a);
+ const pin=document.createElement('div');pin.className='case31';pin.innerHTML=itemIcon('chest')+'<span></span>';
+ $('#markers31').append(pin);return {root,pin}
+}
+function boxes31(){return [life.field31.cache,...life.field31.drops]}
+function withinReach31(s){
+ return gapTo(s)<=2.4&&segmentObstruction(V(player.x,player.y+1.26,player.z),V(s.x,floorAt(s.x,s.z)+.83,s.z))>=1
+}
+function recover31(){
+ if(locked()||indoors()||combat.range)return false;
+ const s=boxes31().filter(Boolean).sort((a,b)=>gapTo(a)-gapTo(b)).find(o=>withinReach31(o));
+ if(!s)return false;
+ const data=life.field31,got=[];
+ for(const [i,n] of s.ammo.entries())if(n){
+  combat.rounds[i][1]+=n;s.ammo[i]=0;got.push(gunBook[i].name+'弹 ×'+n)
+ }
+ for(const [k,n] of Object.entries(s.items)){
+  const take=Math.min(n,Math.floor((capacity-loadOf())/units(k)));
+  if(take){changeQty(k,take);s.items[k]-=take;got.push(labelOf(k)+' ×'+take)}
+  if(!s.items[k])delete s.items[k]
+ }
+ if(!loadOf(s.items)){
+  if(s===data.cache)data.cache=null;
+  else data.drops=data.drops.filter(o=>o!==s)
+ }
+ if(got.length)remember();
+ say(got.length?'收回 '+got.join('、'):'背包已满，剩余物资留在原处');return true
+}
+function tickField31(dt){
+ const f=front31;
+ if(!f.ai||combat.range||indoors()||panel||guideUp||dressing||task?.kind==='door'||dt<=0)return;
+ if(life.time-f.outsideTime>1)f.ai.reset();
+ f.outsideTime=life.time;
+ f.grace=Math.max(0,f.grace-dt);
+ f.hit=Math.max(0,f.hit-dt);f.flash=Math.max(0,f.flash-dt*1.75);f.banner=Math.max(0,f.banner-dt);
+ f.ai.tick(dt);
+ if(life.field31.captive)return;
+ const danger=fieldDanger31();
+ if(danger&&routePlan&&gapTo(routePlan.stop)>2.5){routePlan=null;still();say('发现敌情，已停下。可以蹲伏绕行或拔枪。',2)}
+ if(danger)rate=1;
+ const seen=f.ai.units.some(e=>e.hp>0&&(e.mode==='aim'||e.mode==='chase'));
+ if(seen)f.engaged=true;
+ if(!danger&&f.engaged){
+  f.engaged=false;f.banner=3;life.field31.evaded++;remember()
+ }
+ const cornered=life.hp<=28&&f.ai.units.some(e=>e.hp>0&&e.hot&&e.sees&&gapTo(e)<2.7);
+ f.close=cornered?f.close+dt:0;
+ if(f.close>=1.8&&!f.grace&&active){capture31('负伤后被近身制服');return}
+ for(const e of f.ai.units){
+  const a=f.actors[e.id];
+  if(e.mode==='aim'&&e.windup>.57){if(!a.lock)a.lock=playerPoint31()}
+  else a.lock=null;
+  a.hurt=Math.max(0,a.hurt-dt*3.7);a.fire=Math.max(0,a.fire-dt*6.2);
+  if(e.hp===0)a.down=Math.min(1,a.down+dt*1.35)
+ }
+ if(!life.field31.bridged&&player.z<river(player.x)-5.2){
+  life.field31.bridged=true;remember();say('穿过了巡逻线。北岸有水井和可过夜的农舍。')
+ }
+}
+function screenPoint31(p,pad=22){
+ p.project(camera);
+ const x=(p.x+1)*innerWidth/2,y=(1-p.y)*innerHeight/2;
+ return p.z>=0&&p.z<=1&&x>pad&&x<innerWidth-pad&&y>pad&&y<innerHeight-pad?{x,y}:null
+}
+function placeTag31(el,p){
+ el.style.left=Math.round(p.x)+'px';el.style.top=Math.round(p.y)+'px';el.hidden=false
+}
+function bearing31(e){
+ const az=vAngle(Math.atan2(player.x-e.x,player.z-e.z)-rig.rot);
+ return ['↑','↖','←','↙','↓','↘','→','↗'][(Math.round(az*4/PI)+8)%8]
+}
+function renderField31(dt){
+ const f=front31;
+ if(!f.ai)return;
+ const out=!indoors()&&!combat.range,show=out&&!locked();
+ $('#encounter31').hidden=!show;
+ $('#hurt31').hidden=!show||!f.flash;
+ if(f.flash)$('#hurt31').style.opacity=String(f.flash);
+ const playerEye=V(player.x,player.y+2.1-.36*motion.low,player.z);
+ let peak=null,weight=-1;
+ for(const e of f.ai.units){
+  const a=f.actors[e.id],o=a.actor.root,d=gapTo(e);
+  o.visible=out&&d<80&&a.down<1;a.label.hidden=true;
+  if(!o.visible)continue;
+  o.position.set(e.x,e.y,e.z);o.rotation.y=e.yaw;
+  a.actor.step(show?dt:0,{mode:e.mode,speed:e.speed,pitch:Math.atan2(playerEye.y-.75-e.y-1.35,Math.max(1,d)),fire:a.fire,hurt:a.hurt,down:a.down});
+  if(e.hp<=0)continue;
+  if(!show)continue;
+  const projected=screenPoint31(V(e.x,e.y+2.9,e.z));
+  const seen=projected&&d<42&&segmentObstruction(playerEye,V(e.x,e.y+1.94,e.z))>=1;
+  if(seen){
+   if(Math.hypot(projected.x-innerWidth/2,projected.y-innerHeight/2)>16){
+    placeTag31(a.label,projected);
+    a.symbol.textContent=({aim:'!',suspect:'?',search:'?',chase:'!'})[e.mode]||'';
+    a.label.dataset.state=e.mode;
+    a.bar.hidden=e.hp>=80;a.bar.style.setProperty('--hp',e.hp/80*100+'%')
+   }
+  }
+  const level={aim:5,chase:4,suspect:3,search:2,patrol:1}[e.mode]||0;
+  if(!seen&&level<2||!seen&&e.mode==='search'&&d>21)continue;
+  const w=level*100+e.windup*12-d;
+  if(w>weight){weight=w;peak=e}
+ }
+ const list=out?boxes31():[];f.near=null;
+ f.boxes.forEach(({root,pin},i)=>{
+  const s=list[i];root.visible=false;pin.hidden=true;if(!s)return;
+  const d=gapTo(s),y=floorAt(s.x,s.z);
+  root.position.set(s.x,y,s.z);root.visible=d<56;
+  if(!show)return;
+  if(withinReach31(s)&&(!f.near||d<gapTo(f.near)))f.near=s;
+  if(d<2.4||i&&d>14||combat.aim)return;
+  const p=screenPoint31(V(s.x,y+1.11,s.z));
+  if(!p||i&&segmentObstruction(playerEye,V(s.x,y+.7,s.z))<1)return;
+  if(Math.hypot(p.x-innerWidth/2,p.y-innerHeight/2)<35)return;
+  placeTag31(pin,p);pin.querySelector('span').textContent=i?'补给':'装备 '+Math.ceil(d)+' m'
+ });
+ if(!show)return;
+ const pickup=$('#pickup31'),yieldButton=$('#giveup31');
+ pickup.hidden=!f.near;
+ if(f.near)pickup.textContent=(innerWidth>850?'E　':'')+(f.near===life.field31.cache?'取回装备':'拾取补给');
+ yieldButton.hidden=!!f.near||life.hp>28||!fieldDanger31();
+ const state=peak?.mode||'quiet',danger=state==='aim'||state==='chase';
+ let title='',sub='',amount=0;
+ const count=f.ai.units.filter(e=>e.hp>0).length;
+ if(peak){
+  const d=Math.round(gapTo(peak)),bearing=bearing31(peak);
+  const text={patrol:'巡逻兵',suspect:'正在警觉',search:'正在搜索',chase:'发现了你',aim:peak.windup>0?'敌方瞄准':'正在交火'};
+  title=bearing+'  '+text[state]+(state==='search'?'':'  ·  '+d+' m');
+  sub=({patrol:'蹲伏绕行，或瞄准射击',suspect:'蹲下，退到掩体后',search:'保持安静，离开原地',chase:'拉开距离，切断视线',aim:'横向移动或寻找掩体'})[state];
+  amount=state==='aim'?peak.windup:peak.alert
+ }
+ if(state==='patrol'&&!params.carry)sub=innerWidth<851?'点步枪拔枪，或蹲伏绕行':'V 拔枪，或按 C 蹲伏绕行';
+ if(f.close>0){title='即将被俘';sub='快拉开距离';amount=f.close/1.8}
+ if(!danger&&f.banner>0){title='已脱离交火';sub='可以整理背包和包扎伤口'}
+ if(!count){title='巡逻线已清除';sub='沿村道向北穿过双溪桥'}
+ if(!danger&&(state==='quiet'||state==='patrol')&&life.field31.cache){title=bearing31(life.field31.cache)+'  遗失装备  ·  '+Math.ceil(gapTo(life.field31.cache))+' m';sub='沿金色箱子标记找回物资'}
+ const alert=$('#alert31');alert.hidden=!title||(!count&&life.field31.bridged&&!life.field31.cache);
+ alert.dataset.tone=f.close||danger?'red':state==='search'||state==='suspect'?'amber':'calm';
+ put('#state31',title);put('#tip31',sub);
+ $('#gauge31').hidden=!amount;$('#level31').style.width=(100*clamp(amount,0,1)).toFixed(1)+'%';
+ const hit=$('#impact31');
+ hit.hidden=f.hit<=0&&f.flash<=0;hit.dataset.incoming=f.flash>0?'yes':'no';
+ if(!hit.hidden)hit.textContent=f.flash>0?'受伤  −'+f.loss:f.flashText
 }
 
 // A folded, north-up trail map. Roads and plots come straight from the landscape.
@@ -5653,6 +6518,13 @@ function drawMap(){
    m.fillStyle='#704326';m.fillRect(6*s.x+465,6*s.z+654,31,25);
    m.fillStyle='#ffac50';m.beginPath();m.moveTo(6*s.x+470,6*s.z+676);m.lineTo(6*s.x+480,6*s.z+655);m.lineTo(6*s.x+490,6*s.z+676);m.fill()
  }
+ const stash=life.field31?.cache;
+ if(stash){
+  const x=480+6*stash.x,z=670+6*stash.z;
+  m.fillStyle='#ffcb52';m.strokeStyle='#704326';m.lineWidth=4;
+  m.fillRect(x-15,z-11,30,22);m.strokeRect(x-15,z-11,30,22);
+  title('遗失装备',stash.x,stash.z-4)
+ }
  const me=indoors()?life.home:player;
  m.save();m.translate(480+6*me.x,670+6*me.z);m.rotate(-me.heading);
  m.beginPath();m.moveTo(0,24);m.lineTo(-16,-17);m.lineTo(0,-10);m.lineTo(16,-17);m.closePath();m.strokeStyle='white';m.stroke();m.fillStyle='#d83724';m.fill();m.restore()
@@ -5662,7 +6534,7 @@ $('#guide').onclick=()=>{
  if(guideUp){closeGuide();return}
  routePlan=null;still();document.body.classList.add('reading');guideUp=true;down.clear();releasePad();drawMap();$('#guidebook').hidden=$('#veil').hidden=false;
 };
-$('#restart').onclick=()=>{life.room=-1;refreshScene();reset();closeGuide();remember()};
+$('#restart').onclick=()=>{if(fieldDanger31()){closeGuide();say('先甩开追兵才能返回营地');return}life.room=-1;refreshScene();reset();closeGuide();remember()};
 $('#hide').onclick=()=>document.body.classList.add('clean');
 $('#show').onclick=()=>document.body.classList.remove('clean');
 $('#center').onclick=homeView;
@@ -5740,6 +6612,7 @@ function game(t){
  updateGuns(dt);
  const samples=Math.max(1,Math.ceil(dt*36));
  for(let i=0;i<samples;i++)playerFrame(dt/samples);
+ tickField31(dt);
  animateCharacter();followView(dt,t===0);
  cutaway.value.copy(hero.position);cutaway.value.y+=1.6-.21*motion.low;
  const area=region();if(loc!==area){$('#area').textContent=loc=area}
@@ -5747,7 +6620,7 @@ function game(t){
  if(++counter%6===0)ambience();
  daylight(hourOfDay(),clock,indoors());cottageFrame(hourOfDay(),clock);
  survivalFrame(dt);
- renderSight(dt);
+ renderSight(dt);renderField31(dt);
  if((saveTicker+=dt)>4&&!task){saveTicker=0;remember()}
  renderer.shadowMap.autoUpdate=quality<2||indoors();
  if(quality===2)renderer.shadowMap.needsUpdate=counter%2===0;
@@ -5777,7 +6650,7 @@ async function runP1(){
  await stageFrame('正在描绘山坡与树影…');
  batch(stage,world);stage.clear();wheat();initDaylight();
  await stageFrame('正在布置农舍和营火…');
- prepareCountry();if(!restore()){params.carry=false;updateToggles()}setupRooms();bootUI();initShotFx();initCombat();readied=true;
+ prepareCountry();if(!restore()){params.carry=true;updateToggles()}setupRooms();bootUI();initShotFx();initCombat();initField31();readied=true;
  game(0);
  $('#loading').hidden=true
 }
