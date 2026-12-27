@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 回家的路 P3.5.1</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 回家的路 P3.5.2</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -1238,6 +1238,26 @@ body.studioMode351>:not(#loading):not(#studio351){display:none!important}
  #studio351 #audit351:not(.expanded351){right:227px;top:91px}
  #studio351 footer{grid-row:3}#studio351 #views351{bottom:4px}
 }
+#categories351 button:last-child{grid-column:1/-1}
+#studio351 #tools352{position:absolute;right:17px;top:62px;display:flex;gap:4px;z-index:3}
+#studio351 #tools352 button{padding:6px 11px;background:#fffdf1eb;box-shadow:0 1px 4px #24574820;color:#304e40;border:1px solid #fff9e8ba;border-radius:20px;font-size:12px}
+#studio351 #tools352 button[aria-pressed=true]{background:#214f43;color:#fffdf3}
+#heads352{position:absolute;inset:0;z-index:2;display:flex;pointer-events:none}
+#heads352 span{flex:1;text-align:center;font-size:12px;font-weight:bold;color:#315146;letter-spacing:.12em;display:flex;align-items:flex-end;justify-content:center;padding-bottom:min(12%,84px);background:linear-gradient(transparent 85%,#fff3cf57)}
+#heads352 span+span{border-left:1px solid #fff8d59c}
+#studio351 [hidden]{display:none!important}
+@media(max-width:900px),(max-height:510px){
+ #studio351 #tools352{right:auto;top:49px;left:9px}
+ #studio351 #tools352 button{padding:5px 9px;font-size:11px}
+ #categories351{display:flex}
+ #categories351 button{flex:1;white-space:nowrap}
+ #categories351 button:last-child{flex:1.9}
+ #heads352 span{padding-bottom:59px}
+}
+@media(max-height:510px){
+ #studio351 #tools352{top:43px}
+ #heads352 span{padding-bottom:43px}
+}
 
 </style></head>
 <body>
@@ -1311,8 +1331,8 @@ body.studioMode351>:not(#loading):not(#studio351){display:none!important}
 <main id="studio351" hidden aria-label="角色动作检验场">
  <header>
   <div class="emblem351"><svg viewBox="0 0 52 50"><path d="M26 47Q4 39 4 11L26 3 48 11Q48 39 26 47Z" fill="#245748" stroke-width="2"/><path d="M21 25C8 5 22 3 25 21Q27 21 28 21C31 2 44 7 32 25C45 42 8 42 21 25Z" stroke="none" fill="#fff2cf"/><path d="M18 30H35" stroke-width="6" stroke-dasharray="2,13" stroke-linecap="round"/></svg></div>
-  <h1>归途 <i></i><span>动作检验场</span></h1><span class="build351">P3.5.1</span>
-  <a href="?v=3.5.1" id="back351"><svg viewBox="0 0 24 24"><path d="M10 5 3 12 10 19M3 12H21"/></svg>返回游戏</a>
+  <h1>归途 <i></i><span>动作检验场</span></h1><span class="build351">P3.5.2</span>
+  <a href="?v=3.5.2" id="back351"><svg viewBox="0 0 24 24"><path d="M10 5 3 12 10 19M3 12H21"/></svg>返回游戏</a>
  </header>
  <aside id="nav351">
   <h2>动作库 <small id="total351"></small></h2>
@@ -1342,6 +1362,12 @@ body.studioMode351>:not(#loading):not(#studio351){display:none!important}
   </svg>
   <div id="lens351"><span id="clipName351"></span><span id="clipNo351"></span></div>
   <button id="bones351" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="4" r="2.5"/><path d="M12 7V14M3 7 12 10 21 7M6 22 12 14 18 22"/></svg>骨骼</button>
+  <div id="tools352">
+   <button id="multi352" aria-pressed="false" title="同一帧的正面、侧面和背面">三视图</button>
+   <button id="set352" aria-pressed="true" title="显示采集、抽屉、营火、汤锅、木板与飞石">场景</button>
+   <button id="auto352" aria-pressed="false" title="按动作编号顺序连续播放">连播</button>
+  </div>
+  <div id="heads352" hidden><span>正面</span><span>侧面</span><span>背面</span></div>
   <div id="canvasHost351"></div>
   <div id="views351" aria-label="观察方向"></div>
  </section>
@@ -2017,7 +2043,32 @@ function joint(m,a,b,overlap){
   m.scale.y=(line.length()*.5+overlap)/m.userData.rad;
   m.quaternion.setFromUnitVectors(Y,line.normalize());
 }
+// Torso-space two-bone IK. A slight clavicle roll is allowed, but never
+// lengthen the upper arm/forearm to close an impossible grip.
+function solveArm352(a,base,goal,pole,roll=.145){
+ const home=V(.309*a.side*(1+.086*body.amount),.658*(1-.183*body.amount),.006);
+ const origin=base.clone().sub(home).clampLength(0,roll).add(home);
+ const upper=.255,lower=.266;
+ const dir=goal.clone().sub(origin);
+ if(dir.lengthSq()<1e-10)dir.set(0,-1,0);
+ dir.normalize();
+ const distance=origin.distanceTo(goal);
+ const minLen=.19,maxLen=.519;
+ origin.addScaledVector(dir,distance-clamp(distance,minLen,maxLen)).sub(home).clampLength(0,roll).add(home);
+ dir.subVectors(goal,origin);
+ let length=dir.length();
+ if(length<1e-6)dir.set(0,-1,0);else dir.divideScalar(length);
+ length=clamp(length,minLen,maxLen);
+ const axis=(upper*upper-lower*lower+length*length)/(2*length);
+ const guide=pole.clone().addScaledVector(dir,-pole.dot(dir));
+ if(guide.lengthSq()<1e-9)guide.crossVectors(dir,Math.abs(dir.y)<.95?Y:V(0,0,1));
+ const elbow=origin.clone().addScaledVector(dir,axis).addScaledVector(guide.normalize(),sqrt(Math.max(0,upper*upper-axis*axis)));
+ dressArm(a,origin,elbow,origin.clone().addScaledVector(dir,length))
+}
 function dressArm(arm,shoulder,elbow,hand){
+  if(Math.abs(shoulder.distanceTo(elbow)-.255)>1e-5||Math.abs(elbow.distanceTo(hand)-.266)>1e-5){
+   return solveArm352(arm,shoulder,hand,elbow.clone().sub(shoulder))
+  }
   const {upper,fore,cuff,paw}=arm;
   arm.shoulder.copy(shoulder);arm.elbow.copy(elbow);
   // Keep the sleeve hem a paw's breadth behind the grip even on long reaches.
@@ -2072,9 +2123,33 @@ function swingArm(arm,shoulder,phase,move,run,low,breath){
   const hand=V(s*lower,-b*cos(fore),b*sin(fore)).add(elbow);
   dressArm(arm,shoulder,elbow,hand)
 }
+// The sole stays fixed on the floor. On a slope the hidden hip socket
+// takes up any residual reach instead of lengthening either bone. The
+// sagittal bend pole rotates with the shin through kneeling and toe-off.
+function solveLeg352(leg,hip){
+ const ankle=leg.foot.position,len=.255*(1-.222*body.amount);
+ const dir=ankle.clone().sub(hip),span=dir.length();
+ const reach=2*sqrt(len*len-.0005);
+ if(span>reach)hip.addScaledVector(dir,(span-reach)/span);
+ const pole=V(0,dir.z,-dir.y);
+ if(pole.lengthSq()<1e-7)pole.set(0,0,1);
+ pole.normalize();pole.x=.135*leg.side;
+ const knee=bend(hip,ankle,pole,len);
+ joint(leg.thigh,hip,knee,.112);joint(leg.calf,knee,ankle,.081)
+}
+function soleHeight352(tilt){
+ return .168*cos(tilt)+.054*sin(tilt)+.1735*Math.abs(sin(tilt))+.049
+}
+// The left boot bears the weight. Lift the right heel before drawing the
+// foot back and set the toe down only when horizontal travel has finished.
+function trailStep352(w){
+ const travel=sm(.18,.79,w),tilt=.84*sm(.1,.87,w);
+ return {travel,tilt,rise:soleHeight352(tilt)+.065*sin(PI*w)}
+}
 const motion={t:0,p:0,run:0,move:0,aim:0,armed:0,low:0,x:0,z:0};
 function pose(dt,state){
   const m=motion;
+  if(!m.t&&state.carry&&state.armed>=.69){m.armed=state.armed;m.aim=state.aim}
   for(const k of ['move','run','aim','armed','low']){
     m[k]=mix(m[k],state[k],1-Math.exp(-dt*(k==='move'?13:10)));
   }
@@ -2094,16 +2169,24 @@ function pose(dt,state){
   const sideStep=Math.min(1,Math.abs(strafe));
   const q=body.amount, L=1-.222*q, H=1-.183*q, W=1+.086*q;
   const stride=mix(1.36,2.84,run)*(1-.32*low)*L,hz=mix(1.27,1.92,run)*(1-.18*low)*(1+.072*q);
+  // Start the first step under the centre of mass rather than sliding
+  // a resting boot straight out to the long-stride landing position.
+  if(dt&&state.move&&move&&!m.stepping&&move<.84)m.p=.25;
+  m.stepping=!!state.move;
   m.p=(m.p+dt*hz*move)%1;m.t+=dt;
   const advance=stride*dt*hz*move; m.advance=advance;
   m.x+=(sin(hero.rotation.y)*forward-cos(hero.rotation.y)*strafe)*advance;
   m.z+=(cos(hero.rotation.y)*forward+sin(hero.rotation.y)*strafe)*advance;
-  const t=m.t,phase=m.p*TAU,beat=sin(phase),swing=cos(phase),breath=sin(t*2.72);
-  // The planted interval shortens from .53 to .29 of a stride at speed.
-  // Advance the chest and arms by half that difference, plus a small lead.
-  const armPhase=phase+TAU*(.12*run+.01),counterSwing=cos(armPhase);
-  const shift=.02*move*beat, dip=cos(phase*2-.95);
-  const hips=.22+L*(.466-.308*low+move*((-.03-.029*dip)+run*(.052-.074*cos(phase*2-1.61))));
+  const t=m.t,phase=m.p*TAU,beat=sin(phase),swing=cos(phase);
+  // During cyclic studio shots close each secondary oscillator as well.
+  // Gameplay keeps its natural frequencies and never resets at step zero.
+  const wave=(rate,cycles=1)=>state.loopPhase==null?t*rate:state.loopPhase*cycles;
+  const breath=sin(wave(2.72)),plantSpan=stepSupport352(run);
+  const armPhase=phase+TAU*(.26-.5*plantSpan),counterSwing=cos(armPhase);
+  const shift=.02*move*beat,dip=cos(phase*2-.95);
+  const standing=.466-.308*low;
+  const walking=.378-.044*cos(phase*2),running=.364-.054*cos(phase*2-1.38);
+  const hips=.217+L*mix(standing,mix(mix(walking,running,run),.224-.01*dip,low),move);
   const lean=.012+move*(.07+.235*run)+low*.275+aim*.086;
   torso.position.set(shift,hips+.009*breath,-.045*low-.055*kick);
   torso.rotation.order='YXZ';
@@ -2117,41 +2200,79 @@ function pose(dt,state){
   head.position.set(-.009*ready,.829*H+.393*(1+.196*q)-.002*aim+.009*breath,.024*aim);
   scarf.position.y=.829*H;
   head.rotation.order='YXZ';
-  head.rotation.set(-.66*lean+.021*sin(2.72*t-.5)+aim*.088+.023*move*dip-.64*ready*elev+.204*loading-.044*kick,
-    .13*sin(t*.96)*(1-move)*(1-aim)+.093*move*counterSwing+(kind===2?.387:.262)*aim+(carry?.063*armed:0)+.17*state.turn,
-    -.035*cos(t*1.3)*(1-move)+.027*beat*move+.13*aim-.08*loading);
+  head.rotation.set(-.66*lean+.021*sin(wave(2.72)-.5)+aim*.088+.023*move*dip-.64*ready*elev+.204*loading-.044*kick,
+    .13*sin(wave(.96))*(1-move)*(1-aim)+.093*move*counterSwing+(kind===2?.387:.262)*aim+(carry?.063*armed:0)+.17*state.turn,
+    -.035*cos(wave(1.3))*(1-move)+.027*beat*move+.13*aim-.08*loading);
   for(let i=0;i<2;i++){
     const s=i*2-1;
-    const flick=Math.pow(Math.max(0,cos(t*1.73+1.4*i)),40)*sin(t*22);
+    const flick=Math.pow(Math.max(0,cos(wave(1.73)+1.4*i+.77)),40)*sin(wave(22,9));
     ears[i].rotation.order='ZXY';
     ears[i].rotation.set(-.055-.039*breath-move*(.18+.47*run+.12*sin(phase*2-.8+i*.55))-.25*low+.11*flick-.19*kick-.059*cycling-.085*state.turn*s, .12*s,
-       -s*(.346+.079*kick+.037*sin(t*2.8+i)+.06*flick+.035*move*beat));
-    eyes[i].scale.y=(1+.102*q)*(1-.47*kick)*(1-.985*Math.pow(Math.max(0,cos(1.6*t+1.25+.32*sin(t))),95));
+       -s*(.346+.079*kick+.037*sin(wave(2.8)+i)+.06*flick+.035*move*beat));
+    eyes[i].scale.y=(1+.102*q)*(1-.47*kick)*(1-.985*Math.pow(Math.max(0,cos(wave(1.6)+1.25+.32*sin(wave(1)))),95));
     const r=ribbons[i];
     r.rotation.order='YXZ';
-    r.rotation.set(-.83+i*.34+.09*sin(t*3+i)+move*(.29+run*.35+.15*sin(phase*2+i*.6)),.97-i*.39+.12*sin(t*2+i)+.09*move*beat,.55-i*.41+.21*sin(t*3.1+i));
+    r.rotation.set(-.83+i*.34+.09*sin(wave(3)+i)+move*(.29+run*.35+.15*sin(phase*2+i*.6)),.97-i*.39+.12*sin(wave(2)+i)+.09*move*beat,.55-i*.41+.21*sin(wave(3.1)+i));
   }
-  // Support interval moves at precisely the same speed as the floor.
-  for(const {side:s,thigh,calf,foot} of legs){
-    const u=(m.p+(s===1?.5:0))%1, support=.53-run*.24;
-    const f=clamp((u-support)/(1-support),0,1), lift=sin(PI*f);
-    const z=move*stride*(u<support ? support*.5-u : -.5*support*cos(PI*f)-(.051+.036*run)*sin(TAU*f));
-    const tilt=move*lift*(.32+.81*run+.43*cos(PI*f)) + low*(s<0?.82:0)*(1-move);
-    const ankle=V(s*(.167*W+.039*low+.027*aim+.032*sideStep*move)-.49*z*strafe,.207+move*lift*L*(.124+run*(.14+.087*cos(PI*f)))+.109*low*(s<0?1:0)*(1-move),
-      .069*s*aim+z*forward+low*L*(1-move)*(s>0?.308:-.265));
-    const soleLimit=.168*cos(tilt)+.054*sin(tilt)+.1735*Math.abs(sin(tilt))+.049;
-    ankle.y=Math.max(ankle.y,soleLimit);
+  // The boot travels backwards at floor speed while planted. Lift only
+  // during swing. A stationary aim changes the torso, not either foot.
+  for(const leg of legs){
+    const {side:s,foot}=leg;
+    const u=(m.p+(s===1?.5:0))%1;
+    const f=clamp((u-plantSpan)/(1-plantSpan),0,1),lift=sin(PI*f);
+    const z=move*(u<plantSpan?stride*(plantSpan*.5-u):
+      -.5*stride*plantSpan*cos(PI*f)-.041*L*sin(TAU*f));
+    const down=trailStep352(s<0?low*(1-sqrt(move)):0);
+    const rollBack=move*lift*(.24+.54*run+.27*cos(PI*f));
+    let tilt=rollBack*forward+down.tilt;
+    const ankle=V(s*(.167*W+.032*sideStep*move)-.49*z*strafe,
+      Math.max(down.rise+move*lift*L*(.09+.081*run),soleHeight352(tilt)),
+      z*forward-.232*down.travel);
+    // A changing stride must not re-scale an existing footprint. Integrate
+    // displacement until toe-off, then relax the residual through swing.
+    // Sampling a single clip frame with dt=0 has no temporal state.
+    const prev=dt&&m.t>dt?leg.contact352:null;
+    const sameStep=prev&&u>=prev.u;
+    let offset=0,released=false;
+    if(sameStep&&move>.001){
+      const planted=prev.planted&&u<plantSpan;
+      const grounded=prev.z-advance*forward;
+      released=prev.released||!state.move||Math.abs(grounded)>.29;
+      if(planted&&!released){
+        offset=grounded-ankle.z;
+        ankle.z=grounded
+      }else{
+        offset=prev.offset;
+        ankle.z+=offset*(1-sm(0,.64,f))*move;
+        if(released&&Math.abs(ankle.z-grounded)>.005)ankle.y+=.046*sm(0,.15,move)*(1-sm(0,.3,f))
+      }
+    }
+    // During a braking crouch, carry the heel *below* the hips while
+    // the ankle crosses under them. Otherwise the knee can flip backwards.
+    const cross=1-sm(.018,.185,Math.abs(ankle.z+.044*low));
+    const ceiling=hips-.1*cross;
+    if(ankle.y>ceiling){
+      ankle.y=ceiling;
+      tilt=clamp(tilt,-1.2,Math.max(0,(ceiling-.217)/.225))
+    }
+    leg.contact352={u,planted:u<plantSpan&&!released,z:ankle.z,offset,released};
     const step=state.step(ankle.x,ankle.z);
     ankle.y+=step.lift;
-    const hip=V(shift+s*.156*W,hips,-.044*low);
-    const knee=bend(hip,ankle,V(.12*s,0,1),.255*L);
-    if(s<0)knee.lerp(V(-.221,.155,.058),low*(1-move));
-    foot.position.copy(ankle);foot.rotation.set(tilt*forward-step.slope,s*.092-.215*strafe*move,step.roll+.29*tilt*strafe,'YXZ');
-    joint(thigh,hip,knee,.112);joint(calf,knee,ankle,.081);
+    foot.position.copy(ankle);
+    foot.rotation.set(tilt-step.slope,s*.092-.215*strafe*move,step.roll+.29*rollBack*strafe,'YXZ');
+    solveLeg352(leg,V(shift+s*.156*W,hips,-.044*low))
   }
   const k=fieldKit;
   const fwd=p=>p.applyQuaternion(gun.quaternion).add(gun.position);
   const quat=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'));
+  if(carry&&ready>0&&!pistol){
+   // Pivot from the waist when pitching. Otherwise the rifle is levelled
+   // through the jacket on descents and outside arm reach on ascents.
+   const shoulder=quat(-elev,0,0).multiply(quat(.105,kind===2?-.417:-.311,.01));
+   const fit=ready*(kind===2?.96:.75);
+   torso.quaternion.slerp(shoulder,fit);
+   head.quaternion.slerp(quat(.024,kind===2?.402:.285,.128),fit)
+  }
   const magLift=peak(reload,.225,.39,.615,.75);
   const magStow=peak(reload,.335,.49,.552,.68);
   const boltPull=peak(bolt,.28,.46,.56,.75);
@@ -2175,21 +2296,28 @@ function pose(dt,state){
    }
   }
   gun.visible=carry;gun.scale.setScalar(1);
-  const readyPos=pistol?V(-.171,.441,.451):V(-.229+.038*low,H*(.377+.11*low+.034*run),.472+.051*low);
+  const readyPos=pistol?V(-.065,.492,.517):V(-.229+.038*low,H*(.377+.11*low+.034*run),.472+.051*low);
   readyPos.y+=.012*move*dip;
   gun.position.set(-.575-.029*W,.178+.039*breath+move*(.053+.046*run),.101-.156*move*swing).lerp(readyPos,armed);
   gun.quaternion.copy(quat(pistol?.61:-.572-.12*swing*move,.16,-.16))
-    .slerp(quat(pistol?.12:-.262-.054*move*swing-lean*.38+.083*low+.21*run,pistol?.578:1.283-.13*move-.84*low+.091*low*move,-.097),armed);
+    .slerp(quat(pistol?.12:(kind===2?-.058:-.262)-.054*move*swing-lean*.38+.083*low+.21*run,pistol?.578:1.283-.13*move-.84*low+.091*low*move,-.097),armed);
   // Seat the scoped stock below the cheek. Tilting the barrel steeply
   // swings its butt outboard to stay clear of the oversized round head.
-  const aiming=pistol?V(-.125,.503,.637):kind===2?V(-.434,.426,.408):V(-.309,.555,.366);
+  const sight=torso.quaternion.clone().invert().multiply(quat(-elev,0,0));
+  const aiming=pistol?V(-.097,.47,.54):V(-.244,.514,.336);
   aiming.x-=(pistol?.084:.213)*Math.max(0,elev)+.082*Math.max(0,-elev);
   aiming.y+=.072*sin(elev);
   aiming.z-=.168*(1-cos(elev));
+  if(kind===2&&k){
+   // Fit the eye box to the actual moving head. Maintain eye relief through
+   // the sight picture, allowing for the non-uniform scale of the rifle.
+   const eye=eyes[0].position.clone().multiply(head.scale).applyQuaternion(head.quaternion).add(head.position);
+   const localEye=k.ocular.clone().add(V(0,.054,-.079)).multiply(k.models[2].scale);
+   aiming.copy(eye).sub(localEye.applyQuaternion(sight))
+  }
   gun.position.lerp(aiming,aim);
   // Remove the chest's movement from the sight. Aiming down local +Z now
   // stays aligned at any yaw, stance or stride, without rolling the barrel.
-  const sight=torso.quaternion.clone().invert().multiply(quat(-elev,0,0));
   gun.quaternion.slerp(sight,aim);
   if(c?.range&&carry){
     const relax=1-ramp(aim,.9,1);
@@ -2197,23 +2325,22 @@ function pose(dt,state){
     gun.rotation.y-=(pistol?.065:.178)*relax
   }
   if(cycling){
-   gun.position.lerp(V(-.263,.488,.412),cycling);
+   gun.position.lerp(V(-.191,.365,.407),cycling);
    gun.quaternion.slerp(quat(-.156,.515,-.19),cycling)
   }
   if(loading){
-   gun.position.lerp(V(pistol?-.114:-.182,.526+.036*lockPull,.537),loading);
-   gun.quaternion.slerp(quat(-.34-.109*lockPull,pistol?.425:.655,.453),loading)
+   gun.position.lerp(V(pistol?-.103:-.172,.463-.035*lockPull,.469),loading);
+   gun.quaternion.slerp(quat(-.112-.065*lockPull,pistol?.425:.655,.181),loading)
   }
   if(change){
-   const at=pistol?k.tucked.position:V(-.553,.29,-.227);
-   gun.position.lerp(at,change);
-   if(!pistol){
-    gun.position.x-=.186*sin(change*PI);
-    gun.quaternion.slerp(quat(-1.26,.395,-.107),change);
-   }else gun.quaternion.slerp(k.tucked.quaternion,change)
+   // All weapons pass through one hand-off point outside the belt. The
+   // receiver stays low through the frame when the equipped model changes.
+   gun.position.lerp(V(-.493,.263,.126),change);
+   gun.position.x-=.049*sin(PI*change);
+   gun.quaternion.slerp(quat(.547,.226,-.18),change)
   }
-  gun.position.z-=kick*(pistol?.072:.095);
-  gun.rotation.x-=kick*(pistol?.235:kind===2?.133:.092);
+  gun.position.z-=kick*(pistol?.072:kind===2?.028:.095);
+  gun.rotation.x-=kick*(pistol?.235:kind===2?.063:.092);
   if(k){
    const {mag,slot}=k.mags[kind];
    mag.position.copy(slot);mag.rotation.set(pistol?.254:0,0,0);
@@ -2227,35 +2354,54 @@ function pose(dt,state){
     mag.rotation.x+=magStow*.48
    }
   }
-  for(const arm of arms){
-    const {side:s}=arm;
-    const shoulder=V(.309*s*W,.658*H-(s<0?.062*aim:0),.006);
-    const trigger=s<0;
-    const contact=!carry?0:trigger?1:ramp(Math.max(armed,aim),.1,.69)*(1-change)*(pistol?1-run:1);
-    if(contact<1)swingArm(arm,shoulder,armPhase,move,run,low,breath);
-    if(!contact)continue;
-    // The support paw stays on the stock when moving. Let its shoulder roll
-    // forward as the gun comes up, then release only for a draw or reload.
-    if(!trigger)shoulder.addScaledVector(V(-.062,-.011,.145),contact);
-    const hand=fwd(trigger?V(-.049,pistol?-.046:-.034,0):pistol?V(.158,-.106,.081):V(.117,-.066,kind===2?.181:.212));
-    if(contact<1)hand.lerp(arm.paw.position,1-contact);
-    if(!trigger&&reload>=0){
-     const mag=k.mags[kind].mag;
-     const gripMag=mag.position.clone().multiply(k.models[kind].scale).add(V(.082,-.055,0));
-     hand.lerp(fwd(gripMag),peak(reload,.094,.219,.764,.831));
-     hand.lerp(fwd(V(.061,.198,.109-lockPull*.099)),peak(reload,.752,.816,.887,.98));
-    }
-    if(trigger&&cycling){
-     const pull=V(-.203,.091+.1*boltLift,.114-.139*boltPull);
-     hand.lerp(fwd(pull),peak(bolt,0,.136,.868,1))
-    }
-    const elbow=bend(shoulder,hand,V(s*1.17,-1.18,.32),.295);
-    if(!trigger){
-     // Guide the support sleeve around the bulky jacket instead of through it.
-     elbow.z=Math.max(elbow.z,.36*(1-ramp(elbow.x,.14,.46)));
-     if(contact<1)elbow.lerp(arm.elbow,1-contact)
-    }
-    dressArm(arm,shoulder,elbow,hand);
+  // Solve the rigid weapon and both grips together. Project the weapon
+  // into reach first, keeping the fore-end in the supporting paw even on a
+  // running stride. Resolve the elbows only after both grips have settled.
+  const grips=[V(-.049,pistol?-.046:-.034,0),pistol?V(.158,-.106,.081):V(.117,-.066,kind===2?.181:.212)];
+  const origins=arms.map(a=>V(.309*a.side*W,.658*H,.006));
+  if(reload>=0){
+   const mag=k.mags[kind].mag;
+   const gripMag=mag.position.clone().multiply(k.models[kind].scale).add(pistol?V(.129,-.092,0):V(.082,-.055,0));
+   grips[1].lerp(gripMag,peak(reload,.094,.219,.703,.8));
+   if(pistol)grips[1].lerp(V(.153,.16,.046+k.slide.position.z),peak(reload,.755,.82,.89,.98))
+  }
+  if(!pistol&&(bolt>=0||reload>=0)){
+   // The bolt throw is on the right. The left paw returns under the
+   // fore-end before the trigger paw leaves the stock to work the knob.
+   const lever=k.bolts[kind];
+   const grip=V(-.117,0,0).applyQuaternion(lever.quaternion).add(lever.position)
+                .multiply(k.models[kind].scale).add(V(-.052,.018,.035));
+   grips[0].lerp(grip,Math.max(peak(bolt,0,.17,.829,1),peak(reload,.742,.82,.89,.992)))
+  }
+  const folded=1-change;
+  const support=ramp(Math.max(armed,aim),.1,.69)*folded*(pistol?1-run:1);
+  if(carry){
+   for(let j=0;j<2;j++){
+    if(j&&!support)continue;
+    const dir=fwd(grips[j].clone()).sub(origins[j]),d=dir.length();
+    if(d>.648)gun.position.addScaledVector(dir,(.648-d)*(j?support:1)/d)
+   }
+  }
+  for(const [j,arm] of arms.entries()){
+   const s=arm.side,contact=!carry?0:j?support:1;
+   if(contact<1)swingArm(arm,origins[j],armPhase,move,run,low,breath);
+   if(!contact&&(!change||!j))continue;
+   const hand=fwd(grips[j]);
+   const pole=V(s*1.17,-1.18,.32);
+   if(contact<1){
+    hand.lerp(arm.paw.position,1-contact);
+    pole.lerp(arm.elbow.clone().sub(origins[j]).normalize(),1-contact)
+   }
+   if(change){
+    // Free the support hand before lowering the rifle. Follow a curved path
+    // across the front of the jacket rather than the chord through it.
+    if(j){
+     const parked=V(.417,.263,.335);
+     hand.lerp(parked,change);
+     hand.z+=.176*sin(PI*change)
+    }else pole.lerp(V(-1,.24,.28),change)
+   }
+   solveArm352(arm,origins[j],hand,pole)
   }
 }
 
@@ -2312,20 +2458,25 @@ function initArmory(){
  pipe(carbine,blue,.085,.773,1.079,.032,.028);
  pipe(carbine,dark,.085,1.024,1.10,.044,.044);
  pipe(carbine,0x151621,.085,1.099,1.104,.026,.026,0);
+ // A scout-style sight clears the round muzzle of the rabbit's face.
+ // Keep the ocular centre in model space even after rigid mesh batching.
+ const sight=group(carbine,0,.106,.52);
+ sight.scale.z=.80;
+ kit.ocular=V(0,.234,-.211).multiply(sight.scale).add(sight.position);
  for(const z of [.014,.268]){
-  box(carbine,blue,0,.158,z,.081,.14,.052,.012,.005);
-  pipe(carbine,dark,.234,z-.024,z+.024,.071)
+  box(sight,blue,0,.087,z,.081,.282,.052,.012,.005);
+  pipe(sight,dark,.234,z-.024,z+.024,.071)
  }
- pipe(carbine,blue,.234,-.14,.38,.059);
- pipe(carbine,dark,.234,-.205,-.095,.078);
- pipe(carbine,0x3a3337,.234,.342,.433,.062,.098);
- pipe(carbine,dark,.234,.426,.521,.100);
- pipe(carbine,brass,.234,.478,.49,.102,.102,.001);
- pipe(carbine,0x4facc7,.234,.522,.526,.082,.082,0);
- pipe(carbine,0x72c6cf,.234,-.211,-.205,.059,.059,0);
- for(const z of [.528,-.213])oval(carbine,0xe7ffff,.023,.255,z,.018,.021,.004,0);
- box(carbine,iron,0,.298,.119,.067,.087,.07,.016,.006);
- box(carbine,dark,0,.343,.119,.092,.033,.089,.012,.004);
+ pipe(sight,blue,.234,-.14,.38,.059);
+ pipe(sight,dark,.234,-.205,-.095,.078);
+ pipe(sight,0x3a3337,.234,.342,.433,.062,.098);
+ pipe(sight,dark,.234,.426,.521,.100);
+ pipe(sight,brass,.234,.478,.49,.102,.102,.001);
+ pipe(sight,0x4facc7,.234,.522,.526,.082,.082,0);
+ pipe(sight,0x72c6cf,.234,-.211,-.205,.059,.059,0);
+ for(const z of [.528,-.213])oval(sight,0xe7ffff,.023,.255,z,.018,.021,.004,0);
+ box(sight,iron,0,.298,.119,.067,.087,.07,.016,.006);
+ box(sight,dark,0,.343,.119,.092,.033,.089,.012,.004);
  for(let i=0;i<4;i++)box(carbine,i%2?0x95753f:0xcb9952,0,.041,.396+i*.032,.11,.166,.029,.012,.002);
  for(const obj of [rifle,carbine]){
   box(obj,brass,0,.049,.564,.098,.146,.022,.008,.003);
@@ -4755,9 +4906,9 @@ function shareSoup35(cup,paws,t,u){
  cup.position.set(0,.375+.279*u+.01*breath,.558+.053*u);
  cup.rotation.x=.48*u;
  for(const a of paws){
-  const s=a.side,shoulder=V(.343*s,.538,.11);
+  const s=a.side,shoulder=V(.336*s,.538,.006);
   const grip=V(.237*s,-.069,-.017).applyQuaternion(cup.quaternion).add(cup.position);
-  dressArm(a,shoulder,bend(shoulder,grip,V(s,-1,.03),.317),grip)
+  solveArm352(a,shoulder,grip,V(s,-1,.03))
  }
  for(let j=1;j<=4;j++){
   const cloud=cup.children[j],p=(t*.83+j*.25)%1;
@@ -4793,15 +4944,15 @@ function companions35(c,t,arrival){
   const nod=ready?sm(4.26,4.63,arrival.t)*sm(5.29,4.63,arrival.t):0;
   n.skull.rotation.y*=1-optics;n.skull.rotation.x=.173*nod;
   n.skull.rotation.z*=1-optics;
-  n.glasses.position.set(0,.361+.664*optics,.46+.217*optics);
+  n.glasses.position.set(0,.361+.637*optics,.46+.133*optics);
   n.glasses.rotation.x=1.056*(1-optics);
   for(const a of n.paws){
    const s=a.side;
-   let hand=V(.445*s,.102,.106).lerp(V(.387*s,1.016,.635),optics);
-   if(s===1)hand.lerp(V(.772+.115*sin(8*t),1.031+.069*cos(8*t),.28),wave);
-   if(s===-1)hand.lerp(V(-.617,1.105,.377),salute);
-   const shoulder=V(s*(.351+.092*salute),.539+.122*Math.max(salute,optics,wave),.106+.07*optics);
-   dressArm(a,shoulder,bend(shoulder,hand,V(s,-.86,.07),.352),hand)
+   let hand=V(.445*s,.102,.106).lerp(V(.417*s,.969,.484),optics);
+   if(s===1)hand.lerp(V(.71+.088*sin(8*t),.958+.063*cos(8*t),.232),wave);
+   if(s===-1)hand.lerp(V(-.599,1.013,.353),salute);
+   const shoulder=V(.336*s,.538,.006);
+   solveArm352(a,shoulder,hand,V(s,-.86,.07))
   }
  }
 }
@@ -4867,9 +5018,9 @@ function greeting35(c,t){
   eyes[j].scale.y=1.1-1.03*sm(2.66,2.99,seconds)*sm(4.9,4.07,seconds)
  }
  for(const l of legs){
-  const s=l.side,knee=V(.201*s,.446,.259);
-  l.foot.position.set(s*.219,.213,.439);l.foot.rotation.set(-.05,.15*s,0);
-  joint(l.thigh,V(.177*s,.582,0),knee,.117);joint(l.calf,knee,l.foot.position,.085)
+  const s=l.side;
+  l.foot.position.set(s*.219,.222,.32);l.foot.rotation.set(-.05,.15*s,0);
+  solveLeg352(l,V(.177*s,.526,.076))
  }
  const cap=wearing.hat===0?c.cap:c.beret;
  cap.position.set(.895,h,-200.09);cap.rotation.y=-.5;
@@ -5500,7 +5651,7 @@ function initGestures(){
  cord(tea,0xffefa7,[[.111,.081,0],[.19,.085,0],[.202,.021,0],[.13,-.064,0],[.096,-.06,0]],.019);
  const spoon=prop('spoon');
  pin(spoon,0xb8622e,V(0,-.056,0),V(0,1,0),.025,.006);
- oval(spoon,0xc37432,0,-.07,0,.081,.128,.041,.009);
+ oval(spoon,0xc37432,0,-.007,0,.073,.091,.039,.009);
  oval(spoon,0xeaa764,0,1,0,.041,.069,.043,.006);
  const spark=prop('spark');
  pin(spark,0xffcb74,V(0,0,0),V(0,.384,0),.018,.004);
@@ -5567,14 +5718,14 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
  let lx=0,blink=false;
  if(bendDown){
   const bob=search?sin(phase*4)*.048*reach:cook?swirl*.033:0;
-  hip=pick?.392:.354;
-  lean=pick?.255+.66*reach:search?.33+.14*reach+bob:light?.44+.26*reach:.332+.074*rock;
+  hip=cook?.576:pick?.392:.354;
+  lean=pick?.255+.66*reach:search?.33+.14*reach+bob:light?.44+.26*reach:.036+.021*rock;
   offset=pick?-.062+.083*reach:cook?.066:.025;
-  roll=pick?.095*reach:.046+bob;
-  twist=search?.175*swirl:pick?.16*reach:cook?.125*swirl:.097;
+  roll=pick?.095*reach:cook?-.094+.018*swirl:.046+bob;
+  twist=search?.175*swirl:pick?.16*reach:cook?.026*swirl:.097;
   pitch=.28-.68*lean+(light?.24:pick?.178:0);
   look=search?-.2*swirl:cook?-.14*swirl:-.119;
-  lx=pick?-.08*reach:-.048;ear=.02+.25*reach+.08*rock;
+  lx=pick?-.08*reach:cook?0:-.048;ear=.02+.25*reach+.08*rock;
  }else if(kind==='pry32'){
   lean=.18+.073*sin(time*5);twist=.067*cos(phase*6);
   hip=.52;offset=.085;pitch=.023;ear=.08*swirl;
@@ -5584,13 +5735,13 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
   lean=.066+.355*reach;offset=.09*reach;pitch=.167-.54*lean;twist=.14*reach;look=-.125;ear=.13*reach;
  }else if(eat||drink){
   lean=.044-.115*hold;
-  pitch=drink?.196-.547*hold:.153-.12*bite+.051*cos(3*phase)*put;
+  pitch=drink?.246-.158*hold:.226-.073*bite+.051*cos(3*phase)*put;
   look=drink?.04:-.099*hold;ear=.103-.211*hold+.065*sin(phase*3);
   blink=hold>.89&&u<.59;
  }else if(wrap){
   pitch=.255+.032*put;lean=.071+.039*put;twist=.084;look=.16;ear=.125;
  }else if(bag){
-  gear.pack.visible=gear.straps.visible=false;
+  gear.pack.visible=gear.straps.visible=w<.37&&wearing.bag!==2;
   pitch=.324+.052*sin(time*4.1);lean=.145;look=.138*sin(time*2.24);ear=.16;twist=.05;
  }else if(sl){
   // Turn over the rabbit's back. The +Z axis now points to the pillow.
@@ -5615,19 +5766,17 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
    }else ribbons[i].rotation.x+=w*(.23*lean+.049*sin(time*4+i));
    if(blink){eyes[i].visible=false;h.lids[i].visible=true}
  }
- // Kneeling: toes on the floor and the near knee planted, not simply scaled legs.
- if(bendDown||sl){
-  for(const {side:s,thigh,calf,foot} of legs){
-   const ankle=sl?V(-s*.181,.194,.18):s<0?V(-.207,.331,-.257):V(.245,.217,.217);
-   const knee=sl?V(-s*.195,.285,.36):s<0?V(-.204,.157,.023):V(.235,.399,.231);
-   const pelvis=V(.17*s,0,0).applyQuaternion(torso.quaternion).add(torso.position);
-   const k=thigh.position.clone().multiplyScalar(2).sub(V(s*.169,.585,0)).lerp(knee,w);
-   foot.position.lerp(ankle,w);
-   // Keep the outside corner of the heel above the ground throughout the roll.
-   if(sl)foot.position.y+=.107*sin(PI*w);
-   else if(s<0)foot.position.y+=.029*sin(PI*w);
-   foot.quaternion.slerp(new T.Quaternion().setFromEuler(sl?new T.Euler(-1.41,PI-.16*s,.01,'YXZ'):new T.Euler(s<0?.94:0,s*.199,0,'YXZ')),w);
-   joint(thigh,pelvis,k,.112);joint(calf,k,foot.position,.081);
+ if(cook){
+  for(const l of legs)solveLeg352(l,V(l.side*.17,0,0).applyQuaternion(torso.quaternion).add(torso.position))
+ }else if(bendDown)kneel33(w);
+ else if(sl){
+  for(const l of legs){
+   const {side:s,foot}=l;
+   const hip=V(.17*s,0,0).applyQuaternion(torso.quaternion).add(torso.position);
+   foot.position.lerp(V(-s*.181,.23,.21),w);
+   foot.position.y+=.107*sin(PI*w);
+   foot.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(-1.41,PI-.16*s,.01,'YXZ')),w);
+   solveLeg352(l,hip)
   }
  }
  const world=p=>p.applyQuaternion(torso.quaternion).add(torso.position);
@@ -5637,6 +5786,10 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
  };
  const cargo=typeof item==='string'&&h[item]&&h.props.includes(h[item])?h[item]:h.apple;
  let L=world(V(-.355,.29,.38)),R=world(V(.355,.29,.38)),brace,stirBowl;
+ // Close the hands on the item at belt level, then lift it. Only the
+ // bitten food changes size. The prop never floats on the approach arc.
+ const grip=sm(.67,1,w),takeItem=w>.67;
+ const engage=eat||drink||water?Math.min(1,w/.69):w;
  if(search||pick){
   const take=fade(pick?.35:.51,pick?.63:.76),grab=fade(pick?.285:.45,pick?.38:.53);
   // The prop travels from the ground or drawer to the jacket pocket.
@@ -5649,19 +5802,28 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
   show(cargo,L,.86*grab*(1-fade(.776,.88)),.036,.065,item==='wood'?1.17:.23);
  }else if(kind==='pry32'){
   const stroke=sin(time*5);
-  L=world(V(-.246,.6+.057*stroke,.486+.022*stroke));
+  // Orbit the grip around the slot so the blade has a fixed fulcrum.
+  // The free hand and the head follow the movement of the shoulder.
+  const arc=V(.026*cos(time*4),-.039+.084*stroke,-.47).setLength(.4745);
+  L=item==='boards'?V(-.24,1.04,1.187).add(arc):world(V(-.246,.6+.057*stroke,.486+.022*stroke));
   R=world(V(.249,.585-.05*stroke,.507));
-  if(item==='boards')show(h.iron32,L.clone().add(V(0,.01,.15)),w,-.12*stroke,.02,.16)
+  if(item==='boards'){
+   const iron=show(h.iron32,L,1,.66*(1-w),.02,.16);
+   iron.quaternion.slerp(new T.Quaternion().setFromUnitVectors(V(0,0,1),arc.negate().normalize()),sm(.5,.96,w))
+  }
  }else if(kind==='toss32'){
   // A sidearm arc outside the round head, then follow through to the hip.
   const f=fade(.18,.49),out=fade(.5,.815);
   L=world(V(-.577-.116*sin(PI*f)+.122*f,.445+.123*f-.302*out,-.254+.732*f-.138*out));
   R=world(V(.498,.315,.241-.25*f));
-  if(f<1)show(h.stone32,L,w)
+  if(f<1&&w>.13)show(h.stone32,L,1)
  }else if(cook){
-  L=world(V(-.305+.075*swirl,.377+.032*rock+.20*fireHeight,.497+.034*rock));
+  // Work from a standing stance. Lift the wooden spoon over the rim
+  // before dipping it, then lift it clear before bringing it back.
+  const dip=fade(.239,.31)*(1-fade(.72,.786));
+  L=V(-.59+.04*swirl,1.357+.016*rock+.73*fireHeight,.556+.034*rock);
   R=world(V(.384,.237,.326));
-  stirBowl=V(.12*swirl,.89+.022*rock+fireHeight,fireDistance-.021+.124*rock)
+  stirBowl=V(.071*swirl,.928+.004*rock+fireHeight+.19*(1-dip),fireDistance+.039+.052*rock)
  }else if(light){
   const strike=sin(phase*5)*.06*(1-fade(.46,.51));
   L=V(-.201+strike,.476-.119*reach+fireHeight,.635+.142*reach+.47*(fireDistance-1.42));
@@ -5670,23 +5832,23 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
   match.quaternion.setFromUnitVectors(Y,V(.23,-.065,.89).normalize());
   h.ember.visible=u>.393;h.ember.scale.setScalar(1+.21*swirl);
  }else if(water){
-  const mid=V(-.103,.938-.227*reach,.51+.347*reach);
+  const mid=world(V(-.098,.245,.40)).lerp(V(-.103,.938-.227*reach,.51+.347*reach),grip);
   L=mid.clone().add(V(-.142,.026,-.034));R=mid.clone().add(V(.138,.11,-.036));
-  show(h.water,mid,fade(.063,.214)*(1-fade(.74,.915)),1.69*reach,0,.12);
+  show(h.water,mid,+takeItem,1.69*reach,0,.12);
  }else if(eat||drink){
   // The flask pivots about its rim rather than rotating about its centre.
   const mouth=V(0,-.222,.427).multiply(head.scale).applyQuaternion(head.quaternion).add(head.position);
   const mug=item==='tea',bowl=item==='soup'||item==='stew'||item==='tin';
   const food=drink&&!mug?h.water:cargo;
   const angle=mug?-.91*hold:drink?-1.26*hold:bowl?-.56*hold:.097-.241*bite;
-  const rim=mug?V(0,.13,-.112):drink?V(0,.239,0):bowl?V(0,.049,-.168):V(0,.065,-.121);
-  const mid=V(0,.353,.492).lerp(mouth.sub(rim.applyAxisAngle(V(1,0,0),angle)),drink?hold:bite);
-  const size=fade(.057,.21)*(1-fade(.724,.925))*(eat&&!bowl?1-.24*fade(.437,.593):1);
-  const piece=show(food,world(mid),size);
+  const rim=mug?V(0,.13,-.112):drink?V(0,.239,0):bowl?V(0,.049,-.168):item==='herb'?V(0,.059,-.046):item==='berry'?V(0,.062,-.065):item==='carrot'?V(0,.055,-.061):V(0,.065,-.121);
+  const mid=V(0,.244+.109*grip,.374+.118*grip).lerp(mouth.sub(rim.applyAxisAngle(V(1,0,0),angle)),drink?hold:bite);
+  const size=(takeItem?1:0)*(eat&&!bowl?1-.18*fade(.437,.593):1);
+  const piece=show(food,world(mid.clone()),size);
   piece.quaternion.copy(torso.quaternion).multiply(new T.Quaternion().setFromEuler(new T.Euler(angle,0,item==='carrot'?1.33:0)));
-  const r=drink?.164:bowl?.211:.182;
-  const grip=drink&&!mug?-.142*hold:-.043;
-  L=mid.clone().add(V(-r,-.05,grip));R=mid.clone().add(V(r,-.05,grip));
+  const r=mug?.159:drink?.187:item==='tin'?.188:bowl?.217:item==='herb'?.156:.213;
+  const palm=drink&&!mug?-.059*hold:-.059;
+  L=world(mid.clone().add(V(-r,-.043,palm)));R=world(mid.clone().add(V(r,-.043,palm)));
  }else if(wrap){
   // Brace one sleeve and work across the exposed side of the forearm.
   // Both the roll and the working paw follow the same local contact normal.
@@ -5705,10 +5867,14 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
   R=world(tip);
   L=world(wrapPoint);
  }else if(bag){
-  const t=sin(time*3.55);
-  show(h.bag,world(V(0,.194,.538)),w,.086,.04*breath);
-  h.flap.rotation.x=.49+.044*breath;h.map.position.y=.171+.039*t;
-  L=world(V(-.293,.195,.504));R=world(V(.144+.079*breath,.439+.059*t,.461));
+  // Retrieve the satchel around the hip by its top handle. The second
+  // paw waits while it swings around, then raises the flap and checks it.
+  const t=sin(time*3.55),turn=sm(.36,1,w);
+  const centre=V(-.673*(1-turn),.248+.056*sin(PI*turn),-.165+.682*turn);
+  show(h.bag,world(centre.clone()),+(w>=.37),.086,.04*breath);
+  h.flap.rotation.x=PI-(PI-.49-.044*breath)*grip;h.map.position.y=-.043+(.214+.039*t)*grip;
+  L=world(centre.clone().add(V(-.27*turn,.136*(1-turn),-.034*turn)));
+  R=world(V(.144+.079*breath,.439+.059*t,.461));
  }else if(sl){
   L=world(V(-.091,.31,.346));R=world(V(.10,.259,.354));
  }
@@ -5718,7 +5884,7 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
  for(const [i,arm] of arms.entries()){
   const s=arm.side,fromBag=!bag&&u<.198&&h.bagPose?.[i];
   const shoulder=arm.shoulder.clone(),target=local(s<0?L:R);
-  if(search||pick||cook||kind==='toss32'){
+  if(search||pick||cook||kind==='toss32'||kind==='pry32'||light){
    reachArm351(arm,target,w);
    if(s<0){
     const grip=world(arm.paw.position.clone());
@@ -5731,21 +5897,22 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
      const axis=grip.clone().sub(stirBowl);
      spoon.position.lerp(grip,1-size);
      spoon.scale.y*=axis.length()+.125;spoon.quaternion.setFromUnitVectors(Y,axis.normalize())
-    }else h.stone32.position.copy(grip)
+    }else if(kind==='pry32')h.iron32.position.copy(grip).add(V(0,0,.15).applyQuaternion(h.iron32.quaternion));
+    else if(light)h.spark.position.copy(grip);
+    else h.stone32.position.copy(grip).add(V(-.073,.096,.066).applyQuaternion(torso.quaternion))
    }
    continue
   }
-  if(wrap&&s<0)shoulder.addScaledVector(V(.054,-.029,.094),w);
-  const pole=wrap?V(-1,-.36,.53):V(s*.89,-.86,-.51);
-  const elbow=wrap&&s>0?brace:bend(shoulder,target,pole,.273);
-  elbow.lerp(fromBag?fromBag.elbow:arm.elbow,1-w);
-  const point=target.clone().lerp(fromBag?fromBag.hand:arm.paw.position,1-w);
-  if(wrap&&!fromBag){
-   const arc=sin(PI*w);
-   point.x+=s*.118*arc;point.z+=.115*arc;
-   elbow.x+=s*.094*arc;elbow.z+=.044*arc
-  }
-  dressArm(arm,shoulder,elbow,point);
+  const blend=bag?(s<0?Math.min(1,w/.39):sm(.42,1,w)):engage;
+  const point=target.clone().lerp(fromBag?fromBag.hand:arm.paw.position,1-blend);
+  const arc=sin(PI*blend);
+  point.x+=s*(wrap?.118:.05)*arc;point.z+=(wrap?.115:.038)*arc;
+  const pole=(fromBag?fromBag.elbow:arm.elbow).clone().sub(shoulder).normalize();
+  const guide=wrap?(s>0?brace.clone().sub(shoulder):V(-1,-.36,.53)):V(s*.89,-.86,-.51);
+  pole.lerp(guide,sm(0,.68,blend));
+  solveArm352(arm,shoulder,point,pole);
+  point.copy(arm.paw.position);
+  const elbow=arm.elbow;
   if(wrap&&s<0){
    h.bandage.position.add(point.clone().sub(target).applyQuaternion(torso.quaternion))
   }else if(wrap){
@@ -6642,10 +6809,11 @@ function makeCookfire(parent,pos,indoor=false){
  }
  const bar=mesh(base,new T.CylinderGeometry(.035,.035,1.31,8),iron,.007);bar.rotation.z=PI/2;bar.position.y=1.42;
  const pot=group(base,0,.824,0);
- oval(pot,metal,0,-.042,0,.443,.272,.43,.022);
+ // Leave an open mouth under the rim for the spoon and the soup.
+ turned(pot,metal,[[0,-.314],[.25,-.30],[.394,-.19],[.436,-.038],[.411,.111],[.373,.111],[.386,-.053],[.341,-.16],[0,-.243]],1,.012);
  const lip=mesh(pot,new T.TorusGeometry(.406,.04,7,24),0x696771,.011);lip.position.y=.11;lip.rotation.x=-PI/2;
  const handle=mesh(pot,new T.TorusGeometry(.425,.022,5,18,PI),iron,.006);handle.position.y=.135;
- oval(pot,0x291e1b,0,.114,0,.394,.014,.394,0);
+ oval(pot,0x291e1b,0,.032,0,.379,.014,.379,0);
  const soup=oval(steam,0xffb136,0,.95,0,.387,.022,.387,0);
  for(let i=0;i<7;i++)oval(steam,i%2?0xf3712c:0x9abe46,.24*sin(4*i),.974,.23*cos(4*i),.071,.03,.063,0);
  const flames=[],dust=[],puffs=[];
@@ -6714,7 +6882,11 @@ function prepareCountry(){
  for(const [x,z] of [[-19,-26],[19,6],[1,-60],[12,-78],[-31,22]])bundle(x,z,'crate',{bandage:1,tin:1,bread:1},'旧木箱');
  bundle(-47,-125,'crate',{bread:1,water:1,bandage:1,wood:2},'猎人的行囊');
  for(const [fx,fz,label] of [[-1.99,5.24,'麦田营地'],[-22.2,-34.1,'风车营地'],[24,-31,'果园营地'],[1,-54,'河畔营地'],[-43,-125,'林间营地']]){
-  const s=add({x:fx+.35,z:fz+1.58,fx,fz,kind:'camp',label,verb:'营火',reach:2.05});
+  // The south bank can be nearly a metre below the stove. Approach
+  // from the level side instead of stretching the arm across the slope.
+  const x=fx+.35,y=land(fx,fz);
+  const z=fz+(y-floorAt(x,fz+1.58)>.25? -1.58:1.58);
+  const s=add({x,z,fx,fz,kind:'camp',label,verb:'营火',reach:2.05});
   makeCookfire(scene,s);disc(fx,fz,.57,.53,false);
   const h=land(fx-1.56,fz);
   const matRoll=box(scene,0x738157,fx-1.56,h+.076,fz,.83,.14,2.84,.04,.014);
@@ -6943,6 +7115,7 @@ function handleAction(){
 }
 // Present the rabbit in the open part of the room even beside a wall.
 const roomLook=()=>clamp(-player.x*.115,-.62,.62);
+let bagOpened352;
 function animateCharacter(){
  const a=task,k=a?.kind;
  if(k==='sleep'){
@@ -6950,6 +7123,8 @@ function animateCharacter(){
   hero.position.set(p.x,p.y,p.z);hero.rotation.y=p.yaw;
  }
  const isBag=panel==='bag';
+ if(!isBag)bagOpened352=null;
+ else bagOpened352??=clock;
  if(indoors()){
   if(dressing)hero.rotation.y=player.heading+roomLook()-rig.rot;
   else if(isBag||['eat','drink','bandage'].includes(k)){
@@ -6957,8 +7132,11 @@ function animateCharacter(){
    hero.rotation.y=player.heading+vAngle(roomLook()+.47-player.heading)*turn
   }
  }
- const height=indoors()&&a?.stop?.kind==='hearth'?.21:0;
- gesture(isBag?'bag':k==='sleep'?'sleep':k==='wait'||k==='door'||k==='plot33'||k==='read35'||k?.endsWith('34')?null:k,isBag||k==='sleep'?.5:a?.u||0,a?.item,clock,height,indoors()?1.55:1.6)
+ // Account for the slope under the outdoor stove and the raised hearth.
+ const cooking=k==='cook'&&a.stop;
+ const height=cooking?a.stop.y-player.y:indoors()&&a?.stop?.kind==='hearth'?.21:0;
+ const distance=cooking?Math.hypot(a.stop.fx-player.x,a.stop.fz-player.z):indoors()?1.55:1.6;
+ gesture(isBag?'bag':k==='sleep'?'sleep':k==='wait'||k==='door'||k==='plot33'||k==='read35'||k?.endsWith('34')?null:k,isBag?Math.min(.5,(clock-bagOpened352)/2.87):k==='sleep'?.5:a?.u||0,a?.item,clock,height,distance)
 }
 const viewEye=V(),lookAt=V();
 function followView(dt,instant=false){
@@ -8367,7 +8545,7 @@ function rangeInfo(){
 }
 function howTo3(){
  const m=!pointer351.desktop;
- sheet('how3','射击手记','bag','敌后乡村　·　P3.5.1',
+ sheet('how3','射击手记','bag','敌后乡村　·　P3.5.2',
  '<p class="advice">'+(m?'拖动画面转动镜头，轻点远处调整视线。把准星移到靶心，点右下角红色按钮射击。':'点击场景接管鼠标，首次点击不会射击。直接移动鼠标转镜，左键射击，按住右键瞄准。滚轮调镜头距离，瞄准时调倍率。按住 Alt 操作界面，Esc 暂停。窗口不支持锁定时按住右键拖动转镜，方向键也可微调。R 换弹，1 / 2 / 3 换枪。')+'</p><p>'+(m?'瞄准时按住「屏息」稳定准星，松开恢复。左手摇杆移动，点「蹲」降低身位。':'WASD 移动，方向键微调准星。C 蹲伏，瞄准时按住 Shift 屏息，F 归位。')+'</p><h3>穿过巡逻线</h3><p>从麦田向北走，穿过风车岭或村道，去双溪桥北岸。灰狼头上的问号代表警觉，红色叹号代表发现了你。蹲进麦田、利用夜色和墙角避开视线。侧面靠近也可能被看见。脚步和枪声会让哨兵转身搜查，蹲行更安静。</p><p>瞄准时注意枪口前的矮墙和栏杆。敌人举枪时横移，受伤后在背包里用绷带。点击步枪收枪后可以搜寻农舍。</p><h3>囚徒与生死</h3><p>生命低于 30 时，发现你的敌兵会靠近。按 Y 或点「放下武器」投降。开枪或抵抗满 6 秒，敌兵将继续射击。近身停留过久会被俘。重伤失血要及时包扎。生命归零会清空本局存档。</p><p>被俘后，点谷仓里的物品，或靠近按 E。翻窗快但有声，铁片可以安静拆板。出仓后可投石引开看守。沿东门或篱笆缺口离营，摆脱追击 8 秒。装备可日后循地图找回。</p><h3>三种武器</h3>'+gunBook.map((w,i)=>'<div class="gunrow">'+gunImage(i)+'<div><b>'+w.name+'</b>　'+w.tag+'<small>'+w.mag+'×　·　容量 '+w.cap+' 发　·　换弹 '+w.reload+' 秒</small></div></div>').join('')+
  '<h3>风雨行军</h3><p>点时间查看天色，点爱心看体温。按 B 换装，进农舍可搜衣柜、寄存衣物。湿外套先换下，到壁炉边挂起烘干。夜冷穿大衣，雨天穿风衣，跑热了摘下围巾。</p><h3>战地手记 · N</h3><p>按 Q 或点观察，转动镜头。靠近地物停稳后按 E 速写，按 R 辨北。按 M 展开地图，选择图章后在图上落笔。狙击步枪开镜跟踪 20 米外的巡逻兵可以学习狙击。</p><h3>十发挑战</h3><p>依次击中带金色标记的目标，越接近靶心分数越高。每发最高 10 环，打错靶计 0 环。点左上靶标切换时间。</p><h3>旅程</h3><p>靶场与旅程物资独立。旅程中点步枪图标或按 V 收放武器，收枪后可搜寻物品。弹药在农舍储物箱和野外木箱，需在背包里拆盒。</p><footer><button class="primary" id="howClose">知道了</button></footer>',()=>$('#howClose').onclick=panelClose)
 }
@@ -9531,7 +9709,7 @@ function animateWork32(){
  const {s,t}=work32,u=t/s.seconds;
  if(s.id==='lure'){
   gesture('toss32',u,null,clock);
-  if(u<.49)work32.release=arms[0].paw.getWorldPosition(work32.release||V());
+  if(u<.49)work32.release=handScenes.stone32.getWorldPosition(work32.release||V());
   else{
    const v=(u-.49)/.51;
    const start=work32.release??=arms[0].paw.getWorldPosition(V());
@@ -10251,21 +10429,18 @@ function fieldProps33(p){
  rigid(needle)
 }
 
-// Lower one knee while keeping the soles fitted to the local terrain. The
-// initial knee comes from the planted ankle and calf, even when crouched.
+// Share the crouch step with drawing, warming, searching and cooking.
 function kneel33(w){
- const c=cos(hero.rotation.y),s=sin(hero.rotation.y);
- for(const {side,foot,thigh,calf} of legs){
-  const back=side<0,x=back?-.226:.263,z=back?-.244:.193;
-  const floor=clamp(floorAt(player.x+c*x+s*z,player.z+c*z-s*x)-player.y,-.09,.13);
-  const hip=V(side*.17,0,0).applyQuaternion(torso.quaternion).add(torso.position);
-  const jointAt=back?V(-.204,.162,.026):V(.248,.402+floor,.215);
-  const knee=calf.position.clone().multiplyScalar(2).sub(foot.position).lerp(jointAt,w);
-  foot.position.lerp(V(x,(back?.326:.217)+floor,z),w);
-  if(back)foot.position.y+=.036*sin(PI*w);
-  foot.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(back?.938:0,side*.186,0,'YXZ')),w);
-  joint(thigh,hip,knee,.112);joint(calf,knee,foot.position,.081)
- }
+ const leg=legs[0],boot=leg.foot;
+ const step=trailStep352(w);
+ const z=mix(boot.position.z,-.232,step.travel);
+ const floor=indoors()?0:clamp(floorAt(player.x+cos(hero.rotation.y)*boot.position.x+sin(hero.rotation.y)*z,
+  player.z+cos(hero.rotation.y)*z-sin(hero.rotation.y)*boot.position.x)-player.y,-.09,.13);
+ const turn=boot.rotation.x;
+ boot.rotation.x=mix(turn,.84,sm(.1,.87,w));
+ boot.position.z=z;
+ boot.position.y=step.rise+soleHeight352(boot.rotation.x)-soleHeight352(step.tilt)+floor;
+ for(const l of legs)solveLeg352(l,V(l.side*.17,0,0).applyQuaternion(torso.quaternion).add(torso.position))
 }
 
 function frameFieldPose33(dt,kind,u=0){
@@ -10296,42 +10471,46 @@ function frameFieldPose33(dt,kind,u=0){
  const breath=sin(2.65*t),sweep=sin(2.1*t),write=sm(.218,.765,f);
  const glance=draw?sm(.44,.535,f)*(1-sm(.535,.62,f)):0;
  const low=motion.low;
- const lean=draw?.144+.021*breath-.072*glance:shade?.049+.18*low:.069+.13*low;
- const twist=draw?-.16+.05*sweep:shade?-.154+.022*sweep:letter?-.085+.039*sweep:reading?.011*sweep:-.208+.043*sweep;
- const yaw=shade?.064*sweep+.128:draw?-.111+.03*sweep:letter?.089*sweep:reading?.101*sweep:-.118+.045*sweep;
- const tilt=shade?clamp(rig.pitch*.32+.109,.057,.193):draw?.302-.31*glance:.287+.029*breath;
+ const lean=draw?.144+.021*breath-.072*glance:shade?.084+.095*low:.069+.13*low;
+ const twist=draw?-.16+.05*sweep:shade?-.428+.046*sweep:letter?-.085+.039*sweep:reading?.011*sweep:-.208+.043*sweep;
+ const yaw=shade?.089*sweep+.118:draw?-.111+.03*sweep:letter?.089*sweep:reading?.101*sweep:-.118+.045*sweep;
+ const tilt=shade?clamp(rig.pitch*.26-.051,-.104,.058)-.065*low:draw?.302-.31*glance:.287+.029*breath;
  if(draw)torso.position.lerp(V(-.026,.371+.005*breath,.017),w);
  torso.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(lean,twist,draw?.052:.014*sweep,'YXZ')),w);
  if(draw)kneel33(w);
  head.rotation.x=mix(head.rotation.x,tilt,w);head.rotation.y=mix(head.rotation.y,yaw,w);
- head.rotation.z=mix(head.rotation.z,shade?.139:draw?-.055:.022*breath,w);
+ head.rotation.z=mix(head.rotation.z,shade?.231:draw?-.055:.022*breath,w);
  // Incline the head toward the hand instead of shifting the shoulder up
  // against the cheek. The elbow stays below the palm even on a low scan.
- if(shade)head.position.y-=.052*w;
+ if(shade){head.position.y-=.059*w;head.position.z-=.11*w}
  for(let i=0;i<2;i++){
   ears[i].rotation.x+=w*((shade?-.1:.121)+.052*sin(t*4.6+i)-glance*.16);
   ribbons[i].rotation.x+=w*(lean*.22+.058*sin(4*t+i))
  }
  // Rigid props open about their hinges and travel out from the hip.
- const ready=sm(.22,.93,w),raise=.11*(1-ready);
+ // Approach a closed item at belt height first. Unfold along the free
+ // dimension only once both paws are in place. The width remains rigid.
+ const grip=shade?w:Math.min(1,w/.71),ready=sm(.65,1,w),raise=.097*(1-ready);
+ const fold=.26+.74*ready;
+ const lifted=w>.675;
  let right,left;
  if(shade){
   // Pin the edge of the raised paw to the brim even as the head scans.
-  right=V(-.586,steelCap.visible?-.077:-.096,.211).multiply(head.scale)
+  right=V(-.478,steelCap.visible?-.076:-.069,.411).multiply(head.scale)
    .applyQuaternion(head.quaternion).add(head.position);
   left=V(.427,.262+.015*breath,.279)
  }else if(letter){
   const page=p.letter;
-  page.visible=ready>.001;page.scale.setScalar(ready);
-  page.position.set(.008*sweep,.416+.012*breath-raise,.548);
+  page.visible=lifted;page.scale.set(1,1,fold);
+  page.position.set(.008*sweep,.416+.012*breath-raise,.548-.186*(1-ready));
   page.rotation.set(-.805+.046*breath,.06*sweep,.021*sweep,'YXZ');
   page.updateMatrix();
   left=V(.311,-.081,-.085).applyMatrix4(page.matrix);
   right=V(-.311,-.081,-.085).applyMatrix4(page.matrix)
  }else if(draw||reading){
   const b=p.book;
-  b.visible=ready>.001;b.scale.setScalar(ready);
-  b.position.set(draw?.002:.008,.363+.007*breath-raise,draw?.556:.547);
+  b.visible=lifted;b.scale.set(1,1,fold);
+  b.position.set(draw?.002:.008,.363+.007*breath-raise,(draw?.556:.547)-.158*(1-ready));
   b.rotation.set((draw?-.286:-.494)+.025*sweep,.015+.036*sweep,.024*breath,'YXZ');
   b.updateMatrix();
   left=V(.261,-.14,-.123).applyMatrix4(b.matrix);
@@ -10342,14 +10521,14 @@ function frameFieldPose33(dt,kind,u=0){
    const tip=p.curve.getPointAt(write).add(V(0,lift,0)).applyMatrix4(b.matrix);
    const axis=V(-.744+.089*sin(f*35),.89,-.036+.053*cos(f*39)).normalize().applyQuaternion(b.quaternion);
    right=tip.clone().addScaledVector(axis,.183);
-   const size=sm(.73,.99,w);
+   const size=sm(.88,1,w);
    p.pen.visible=size>.001;p.pen.scale.setScalar(size);
    p.pen.position.copy(right).lerp(tip,size);p.pen.quaternion.setFromUnitVectors(Y,axis)
   }
  }else{
   const d=p.dial;
-  d.visible=ready>.001;d.scale.setScalar(Math.max(.001,ready));
-  d.position.set(-.095,.377+.012*breath-raise,.516);
+  d.visible=lifted;d.scale.setScalar(1);
+  d.position.set(-.095,.377+.012*breath-raise,.516-.116*(1-ready));
   d.rotation.set(-.19+.052*breath,.06*sweep,.041*breath,'YXZ');
   p.cap.rotation.x=2.24*sm(.55,1,w);
   // Project geographic north into the inclined dial plane, including the
@@ -10361,7 +10540,7 @@ function frameFieldPose33(dt,kind,u=0){
   right=V(-.169,-.133,-.064).applyMatrix4(d.matrix);
   left=V(.309,.013,-.059).applyMatrix4(d.matrix)
  }
- for(const a of arms)reachArm351(a,a.side<0?right:left,w,shade&&a.side<0)
+ for(const a of arms)reachArm351(a,a.side<0?right:left,grip,shade&&a.side<0)
 }
 
 // A north-up field sheet. Drawing uses a private seed so opening the map
@@ -12111,37 +12290,19 @@ function exhale34(p,w,b,dt,block){
  q.scale.set(size*1.12,size,.01);
  q.material.opacity=strength*.69*sm(0,.12,t)*(1-sm(.14,1.21,t))
 }
-function kneelBody34(k){
- if(!indoors())return kneel33(k);
- for(const {side:s,foot,thigh,calf} of legs){
-  const back=s<0;
-  const hip=V(.17*s,0,0).applyQuaternion(torso.quaternion).add(torso.position);
-  const knee=calf.position.clone().multiplyScalar(2).sub(foot.position)
-    .lerp(back?V(-.206,.162,.027):V(.243,.383,.228),k);
-  foot.position.lerp(back?V(-.217,.33,-.245):V(.26,.219,.185),k);
-  foot.position.y+=back?.036*sin(PI*k):0;
-  foot.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(back?.93:0,s*.18,0,'YXZ')),k);
-  joint(thigh,hip,knee,.112);joint(calf,knee,foot.position,.081)
- }
-}
 function poseHand34(a,target,w,high=false,twist=0){
  if(!w)return;
  const s=a.side,arc=sin(PI*w);
- const shoulder=V(s*(high?.426:.352),high?.678:.534,high?.142:.095);
+ const shoulder=V(s*.309*(1+.086*body.amount),.658*(1-.183*body.amount),.006);
  const point=a.paw.position.clone().lerp(target,w);
  point.x+=s*(high?.153:.086)*arc;
  point.z+=.056*arc;
  // The bulky rounded jackets require an outward elbow guide and a sweep
  // around the silhouette as each paw comes up from its backward swing.
  const guide=high?V(s*1.19,-.91,.42):V(s*.86,-1,.04);
- const aim=bend(shoulder,target,guide,high?.344:.321);
- const jointAt=a.elbow.clone().lerp(aim,w);
- jointAt.x+=s*.052*arc;
- // Use the blended elbow only to guide the bend. Solving again along
- // the wrist arc prevents a sleeve from compressing as the paw rises.
  const origin=a.shoulder.clone().lerp(shoulder,w);
- const elbow=bend(origin,point,jointAt.sub(origin),mix(.262,high?.344:.321,w));
- dressArm(a,origin,elbow,point);
+ const pole=a.elbow.clone().sub(a.shoulder).normalize().lerp(guide,sm(0,.68,w));
+ solveArm352(a,origin,point,pole);
  a.paw.rotation.z+=w*twist
 }
 function taskPose34(p,action,t){
@@ -12156,7 +12317,7 @@ function taskPose34(p,action,t){
  torso.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(lean,turn,.042*sway,'YXZ')),k);
  if(warm){
   torso.position.lerp(V(0,.373+.008*sin(t*3.3),.012),k);
-  kneelBody34(k)
+  kneel33(k)
  }
  head.rotation.x=mix(head.rotation.x,pitch,k);head.rotation.y=mix(head.rotation.y,-turn+.092*sway,k);
  head.rotation.z+=.051*sway*k;
@@ -12286,7 +12447,9 @@ function quietBody34(p,w,b,t,dt,wet,cold,hot){
   case 'brim':case 'wipe':{
    const wipe=p.pose==='wipe',sweep=wipe?sm(.26,.62,u)*(1-sm(1.18,1.68,u))*(.5+.5*sin(7.3*u)):0;
    head.rotation.y=mix(head.rotation.y,-.044+.056*sweep,k);
-   head.rotation.z+=k*(wipe?-.118:.034);
+   head.rotation.z+=k*(wipe?.127:.203);
+   head.position.y-=.057*k;
+   head.position.z-=.074*k;
    head.rotation.x=mix(head.rotation.x, wipe?.102:-.075,k);
    // Resolve the contact after the head has moved, including the round
    // body scale. Wipe beneath the rim, keeping the sleeve outside the eye.
@@ -13093,29 +13256,402 @@ function bootPointer351(){
  pointerFrame351(0)
 }
 
+// Grip checks use the solid surface in prop coordinates. Distances are in
+// torso units, independent of camera zoom, avatar scale or preview angle.
+function checkProps352(c,index,state,report){
+ const {id,item}=c,u=index/(c.frames-1),p=fieldPose33,h=handScenes;
+ const visible=o=>!!(o?.visible&&o.parent?.visible);
+ const local=(o,j)=>o.worldToLocal(arms[j].paw.getWorldPosition(V()));
+ const distance=(o,j,nearest)=>{
+  const at=local(o,j);
+  const a=torso.worldToLocal(o.localToWorld(at.clone()));
+  const b=torso.worldToLocal(o.localToWorld(nearest(at)));
+  return a.distanceTo(b)
+ };
+ const boxGap=(o,j,x,y,z)=>distance(o,j,v=>v.clamp(V(-x,-y,-z),V(x,y,z)));
+ const axisGap=(o,j,lo,hi)=>distance(o,j,v=>V(0,clamp(v.y,lo,hi),0));
+ const required=(o,start,end,name)=>{
+  if(!visible(o)&&u>=start&&u<=end)report(3,name+'缺失');
+  return visible(o)
+ };
+ // Paws have a skin radius of .113–.127 plus a narrow outline.
+ const contact=(d,j,name)=>{
+  if(!Number.isFinite(d)||d>.148)report(3,name+'脱手',arms[j].side)
+ };
+ if(id==='observe'&&u>.14&&u<.86){
+  const palm=local(head,0);
+  if(palm.z<eyes[0].position.z-.056||palm.y<eyes[0].position.y-.006||palm.x>-.22)
+   report(3,'遮光手停在眼后或低于视线',-1)
+ }
+ if(['letter','map','plot','compass'].includes(id)){
+  const dial=id==='compass',letter=id==='letter',plot=id==='plot';
+  const o=dial?p.dial:letter?p.letter:p.book;
+  const name=dial?'指北针':letter?'信笺':'地图';
+  if(required(o,.29,.70,name)){
+   for(const j of plot?[1]:[0,1]){
+    if(dial)contact(distance(o,j,v=>{
+     const k=Math.min(1,.2/Math.max(1e-6,Math.hypot(v.x,v.z)));
+     return V(v.x*k,clamp(v.y,-.037,.058),v.z*k)
+    }),j,name);
+    else contact(letter?boxGap(o,j,.2485,.01,.2175):boxGap(o,j,.338,.048,.232),j,name)
+   }
+  }
+  if(plot&&required(p.pen,.22,.76,'铅笔')){
+   contact(axisGap(p.pen,0,.06,.455),0,'铅笔');
+   if(u>.22&&u<.76){
+    const tip=p.book.worldToLocal(p.pen.getWorldPosition(V()));
+    if(tip.distanceTo(p.curve.getPointAt(sm(.218,.765,u)))>.012)report(3,'笔尖离开笔迹',-1)
+   }
+  }
+ }
+ if(id==='drink'||id==='eat'){
+  const o=h[item]||h[id==='drink'?'water':'bread'];
+  if(required(o,.25,.68,id==='drink'?'水壶':'食物')){
+   // Food ranges from thin herb sprigs to bowls and a mug with a handle.
+   // Check the actual mesh in torso space, including the visibility and
+   // changing size of individual bites, rather than a generic box.
+   const mouth=torso.worldToLocal(head.localToWorld(V(0,-.222,.427)));
+   const points=[arms[0].paw.position,arms[1].paw.position,mouth];
+   const gaps=[Infinity,Infinity,Infinity],at=V();
+   const inverse=torso.matrixWorld.clone().invert();
+   o.traverseVisible(node=>{
+    if(!node.isMesh||node.material===outline)return;
+    const matrix=new T.Matrix4().multiplyMatrices(inverse,node.matrixWorld);
+    const vertices=node.geometry.attributes.position;
+    for(let i=0;i<vertices.count;i++){
+     at.fromBufferAttribute(vertices,i).applyMatrix4(matrix);
+     for(let j=0;j<3;j++)gaps[j]=Math.min(gaps[j],at.distanceToSquared(points[j]))
+    }
+   });
+   for(let j=0;j<2;j++)contact(sqrt(gaps[j]),j,id==='drink'?'水壶':'食物');
+   if(Math.abs(u-.5)<.015&&sqrt(gaps[2])>.085)report(3,'食物或杯口未触嘴')
+  }
+ }
+ if(id==='pry32'&&item==='boards'&&required(h.iron32,.23,.77,'铁片'))
+  contact(boxGap(h.iron32,0,.045,.027,.27),0,'铁片');
+ if(id==='toss32'&&required(h.stone32,.22,.46,'石子')){
+  const d=local(h.root,0).distanceTo(h.stone32.position);
+  if(d<.105)report(3,'石子完全藏在手掌内',-1);
+  if(d>.133+.102*h.stone32.scale.x)report(3,'石子提前脱手',-1)
+ }
+ if(id==='bag'&&required(h.bag,.32,.68,'行囊'))
+  contact(boxGap(h.bag,0,.29,.17,.16),0,'行囊');
+ if(id==='bandage'){
+  if(required(h.bandage,.25,.65,'绷带卷'))contact(boxGap(h.bandage,0,.116,.077,.116),0,'绷带卷');
+  if(required(h.wrap,.35,.8,'敷料')){
+   const pt=torso.worldToLocal(h.wrap.getWorldPosition(V()));
+   if(new T.Line3(arms[1].elbow,arms[1].paw.position).closestPointToPoint(pt,true,V()).distanceTo(pt)>.025)
+    report(3,'敷料脱离手臂',1)
+  }
+ }
+ if(id==='light'&&required(h.spark,.25,.68,'火柴'))contact(axisGap(h.spark,0,0,.2),0,'火柴');
+ if(id==='cook'&&required(h.spoon,.30,.72,'木勺'))contact(axisGap(h.spoon,0,.70,1),0,'木勺')
+}
+
+// Hero-local rehearsal fixtures. Keep these reference volumes independent
+// of the animated spoon, match and pry tool so a bad reach is measurable.
+const stageMarks352={pot:[0,.93,1.58],stove:[-.10,.33,1.23],board:[-.24,1.04,1.15],
+ drawer:[-.06,.29,.579],fruit:[-.30,.28,.68],
+ drawerBase:[0,-.214,.041,1.29,.072,.601],slot:[0,0,.037]};
+function checkSet352(c,index,state,report){
+ const u=index/(c.frames-1),id=c.id,h=handScenes;
+ const local=(o,p=V())=>hero.worldToLocal(o.localToWorld(p));
+ if(id==='cook'&&h.root?.visible&&h.spoon?.visible){
+  const centre=V(...stageMarks352.pot),tip=local(h.spoon).sub(centre);
+  if(u>.295&&u<.726&&(Math.hypot(tip.x,tip.z)>.235||tip.y>.02||tip.y<-.16))report(3,'勺尖离开锅内',-1);
+  const handle=local(h.spoon,V(0,1,0)).sub(centre);
+  if(crossesPot352(tip,handle))report(3,'勺柄穿过锅沿',-1)
+ }
+ if(id==='light'&&u>.45&&u<.635){
+  if(!h.ember.visible||local(h.ember).distanceTo(V(...stageMarks352.stove))>.153)report(3,'火柴未碰到引火物',-1)
+ }
+ if(id==='pry32'&&u>.20&&u<.81){
+  const slot=V(...stageMarks352.board).add(V(...stageMarks352.slot));
+  if(local(h.iron32,V(0,0,.3245)).distanceTo(slot)>.009)report(3,'撬尖离开木板槽',-1)
+ }
+ if(id==='search'){
+  // Measure visible surface vertices, including the boot sole when
+  // kneeling. A hand-centre-only volume misses the drawer bottom.
+  const [x,y,z,w,b,d]=stageMarks352.drawerBase;
+  const centre=V(...stageMarks352.drawer).add(V(x,y,z));
+  const inverse=hero.matrixWorld.clone().invert(),pt=V();
+  function penetrates(o){
+   let hit=false;
+   o.traverseVisible(m=>{
+    if(hit||!m.isMesh||m.material===outline)return;
+    const vertices=m.geometry.attributes.position;
+    const matrix=new T.Matrix4().multiplyMatrices(inverse,m.matrixWorld);
+    for(let i=0;i<vertices.count;i++){
+     pt.fromBufferAttribute(vertices,i).applyMatrix4(matrix).sub(centre);
+     if(Math.abs(pt.x)<w/2-.002&&Math.abs(pt.y)<b/2-.002&&Math.abs(pt.z)<d/2-.002){hit=true;break}
+    }
+   });
+   return hit
+  }
+  for(const leg of legs)if(penetrates(leg.foot))report(1,'靴子穿入抽屉底板',leg.side);
+  for(const a of arms)if(penetrates(a.paw))report(1,'手掌穿入抽屉底板',a.side);
+  if(h.root.visible&&h.wood.visible&&penetrates(h.wood))report(1,'木柴穿入抽屉底板',-1)
+ }
+ if(id==='search'&&u>.25&&u<.53){
+  for(const a of arms){
+   const pt=local(a.paw).sub(V(...stageMarks352.drawer));
+   if(Math.abs(pt.x)>.574||Math.abs(pt.z)>.26||pt.y<-.09||pt.y>.21)report(3,'手未伸入抽屉',a.side)
+  }
+ }
+ if(id==='pick'&&u>.34&&u<.43){
+  if(!h.apple.visible||local(h.apple).distanceTo(V(...stageMarks352.fruit))>.075)report(3,'采集点偏离苹果',-1)
+ }
+}
+
+// Include the whole approach and recovery. The bowl can be inside the pot
+// even when the shaft reaches it through the wall. Allow for shaft radius.
+function crossesPot352(tip,end,inner=.293,outer=.333,lip=.039){
+ const axis=end.clone().sub(tip);
+ const steps=Math.max(1,Math.ceil(axis.length()/.02));
+ for(let k=0;k<=steps;k++){
+  const f=k/steps,y=tip.y+axis.y*f;
+  if(y>lip+.026||y<-.39)continue;
+  const radius=Math.hypot(tip.x+axis.x*f,tip.z+axis.z*f);
+  if(radius>inner-.026&&radius<outer+.026)return true
+ }
+ return false
+}
+
+// Run the same geometric tests on the studio, game and previous release.
+// The receiver is a merged mesh. Cache its actual upper vertices, excluding
+// the ink outline, and test against the radial profile of the rabbit's chin.
+const sightVertices352=new WeakMap();
+function clipsChin352(model){
+ const mesh=model.children[0],geo=mesh.geometry;
+ let probes=sightVertices352.get(geo);
+ if(!probes){
+  const pos=geo.attributes.position;
+  probes=[];
+  for(let i=0;i<pos.count;i++)
+   if(pos.getY(i)>.11)probes.push(V().fromBufferAttribute(pos,i));
+  sightVertices352.set(geo,probes)
+ }
+ const toFace=face.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+ const p=V(),rings=face.geometry.parameters.points;
+ for(const v of probes){
+  p.copy(v).applyMatrix4(toFace);
+  if(p.y<=rings[0].y||p.y>=rings[rings.length-1].y)continue;
+  let k=1;while(k<rings.length-1&&rings[k].y<p.y)k++;
+  const a=rings[k-1],b=rings[k],r=mix(a.x,b.x,(p.y-a.y)/(b.y-a.y));
+  // Allow contact and the slight difference between lathed and faceted skin.
+  if(Math.hypot(p.x,p.z/.9)+.012<r)return true
+ }
+ return false
+}
+function checkWeapon352(c,index,state,report){
+ if(!gun.visible||!fieldKit){if(c.group===2)report(3,'手持武器缺失');return}
+ const k=fieldKit,i=combat.weapon,model=k.models[i],load=combat.reloadU,bolt=combat.boltU;
+ const at=(node,p)=>torso.worldToLocal(node.localToWorld(p));
+ const [right,left]=state.hands;
+ if(c.group===2){
+  const anchor=(paw,pt)=>gun.worldToLocal(torso.localToWorld(paw.clone())).distanceTo(pt);
+  if((bolt<=0||bolt>=1)&&(!i||load<=.742||load>=.992)&&anchor(right,V(-.049,!i?-.046:-.034,0))>.018)
+   report(3,'右手脱离枪托',-1);
+  if(combat.drawU<0&&(!motion.run||i)&&Math.max(motion.armed,motion.aim)>=.69&&(load<.094||load>=(i?.80:.98))&&anchor(left,!i?V(.158,-.106,.081):V(.117,-.066,i===2?.181:.212))>.018)
+   report(3,'左手脱离枪托',1)
+ }
+ if(i===2){
+  if(clipsChin352(model))report(1,'瞄准镜穿入脸部');
+  if(motion.aim>.97&&load<0&&bolt<0&&combat.drawU<0){
+   const eye=model.worldToLocal(eyes[0].getWorldPosition(V()));
+   const ocular=k.ocular||V(0,.234,-.211);
+   if(Math.hypot(eye.x-ocular.x,eye.y-ocular.y)>.11||eye.z>ocular.z+.015||eye.z<ocular.z-.26)
+    report(3,'眼睛未对准目镜',-1)
+  }
+ }
+ if(load>.22&&load<.75){
+  const mag=k.mags[i].mag,local=mag.worldToLocal(arms[1].paw.getWorldPosition(V()));
+  const g=mag.children[0].geometry;
+  if(!g.boundingBox)g.computeBoundingBox();
+  if(!mag.visible||g.boundingBox.distanceToPoint(local)>.13)report(3,'左手脱离弹匣',1)
+ }
+ // Contact is required through both strokes. Test the moving knob rather
+ // than the centre of the weapon, and use the slide on a pistol.
+ if(load>=.82&&load<=.885){
+  if(!i){
+   if(left.distanceTo(at(k.slide,V(.068,.146,.046)))>.136)report(3,'左手未握套筒',1)
+  }else{
+   const knob=at(k.bolts[i],V(-.117,0,0));
+   if(right.distanceTo(knob)>.164)report(3,'换弹未握拉柄',-1)
+  }
+ }
+ if(i&&bolt>=.145&&bolt<=.86&&right.distanceTo(at(k.bolts[i],V(-.117,0,0)))>.164)
+  report(3,'右手未握拉柄',-1)
+}
+
+// Preserve speed while keeping the stance inside the short-legged rig's
+// reach. At sprint speed a shorter plant leaves a distinct flight interval.
+function stepSupport352(run){
+ return mix(.68,.625,run)/mix(1.36,2.84,run)
+}
+const loopClip352=c=>['idle','walk','run','sneak','march'].includes(c.id);
+// The rig scales with the body profile. Measure actual centres, not mesh
+// extents (knees and boots overlap at their hems). Keep one anchor for
+// each uninterrupted plant and one independent snapshot for loop closure.
+function checkStride352(c,index,state,prior,report){
+ const delta=prior?.id===c.id?index-prior.index:0;
+ const contiguous=delta===1;
+ const len=.255*(1-.222*body.amount);
+ state.knees=[];state.contacts=[];
+ for(const [j,leg] of legs.entries()){
+  const side=leg.side,label=side<0?'右':'左';
+  const foot=state.ankles[j];
+  const knee=leg.calf.position.clone().multiplyScalar(2).sub(foot);
+  const hip=leg.thigh.position.clone().multiplyScalar(2).sub(knee);
+  state.knees.push(knee);
+  for(const [end,name] of [[hip,'大腿'],[foot,'小腿']]){
+   if(Math.abs(knee.distanceTo(end)-len)>.003)report(2,label+name+'伸缩',side)
+  }
+  // Use actual sole clearance on both frames. A slowing stride may
+  // release its trailing boot before the nominal support interval ends.
+  if(delta>0&&delta<=3&&motion.move>.001&&state.plant[j]<.035&&prior.plant[j]<.035){
+   const offset=side===1?.5:0,from=(prior.phase+offset)%1,to=(state.phase+offset)%1;
+   if(to>from&&to<stepSupport352(motion.run)){
+    const stride=mix(1.36,2.84,motion.run)*(1-.32*motion.low)*(1-.222*body.amount);
+    const travel=contiguous&&motion.advance>0?motion.advance:stride*(to-from);
+    if(Math.abs(foot.z-prior.ankles[j].z+travel)>.012)report(2,label+'支撑脚滑移',side)
+   }
+  }
+  // A stationary planted boot cannot move a fraction each frame until
+  // it has slid a full boot length. Reset only after the sole lifts.
+  const planted=motion.move<.001&&state.plant[j]<.035;
+  const anchor=planted?((contiguous&&prior.contacts?.[j])||foot.clone()):null;
+  state.contacts.push(anchor);
+  if(anchor&&Math.hypot(anchor.x-foot.x,anchor.z-foot.z)>.018)report(2,label+'脚原地滑移',side);
+  if(contiguous&&prior.knees&&prior.knees[j].distanceTo(knee)>.235)report(4,label+'膝跳变',side)
+ }
+ if(!loopClip352(c))return;
+ const gait=c.id!=='idle';
+ state.loopStart=index===0?{
+  phase:state.phase,eyes:eyes.map(e=>e.scale.y),ears:ears.map(e=>e.quaternion.clone()),
+  ankles:state.ankles,head:head.quaternion.clone(),hands:state.hands
+ }:contiguous?prior.loopStart:null;
+ const first=state.loopStart;
+ if(index!==c.frames-1||!first)return;
+ if(gait){
+  const delta=(first.phase-state.phase+1)%1;
+  const normal=(state.phase-prior.phase+1)%1;
+  if(delta<.001||first.ankles.every((p,j)=>p.distanceTo(state.ankles[j])<.001))report(4,'步态首尾重复');
+  else if(Math.abs(delta-normal)>.002)report(4,'步态接缝变速')
+ }
+ if(first.eyes.some((scale,i)=>Math.abs(scale-eyes[i].scale.y)>.12))report(4,'眼睑循环跳变');
+ if(first.ears.some((q,i)=>q.angleTo(ears[i].quaternion)>(gait?.111:.04)))report(4,'耳朵循环跳变');
+ if(first.head.angleTo(head.quaternion)>.09)report(4,'头部循环跳变');
+ if(first.hands.some((p,j)=>p.distanceTo(state.hands[j])>.19))report(4,'手部循环跳变')
+}
+
+// Interpolate in torso space after the gameplay controllers have decided who
+// owns each hand. An interruption starts from the last *rendered* pose.
+// This never delays aiming, changes the reticle, consumes inputs or edits saves.
+const liveHands352={};
+function finishHands352(cache,seconds){
+ const armed=gun.visible,key=armed?'gun':panel==='bag'?'bag':'free';
+ if(cache.owner!==life||seconds>.18){
+  cache.owner=life;cache.previous=cache.source=null
+ }
+ // A number key can abort a magazine or bolt stroke without changing the
+ // hand owner. Carry the previous grip through just the lowering phase.
+ const abort=armed&&cache.working&&combat.drawU>=0;
+ cache.working=armed&&(combat.reloadU>=0||combat.boltU>=0);
+ if(cache.previous&&(key!==cache.key||abort)){
+  cache.source=cache.previous;
+  cache.elapsed=0;
+  cache.duration=abort?.206:armed?.33:key==='bag'?.27:.23
+ }
+ cache.key=key;
+ if(cache.source){
+  cache.elapsed+=seconds;
+  const w=sm(0,cache.duration,cache.elapsed);
+  if(w>=1)cache.source=null;
+  else{
+   const delta=V();
+   for(const [i,a] of arms.entries()){
+    const start=cache.source[i],target=a.paw.position.clone();
+    const from=start.tip.clone(),point=from.lerp(target,w);
+    // Keep the wrists out in front as the supporting paw leaves the stock.
+    const arc=sin(w*PI);
+    point.x+=a.side*.062*arc;point.z+=.08*arc;
+    const pole=start.pole.clone().lerp(a.elbow.clone().sub(a.shoulder),w);
+    pole.x+=a.side*.093*arc;
+    const shoulder=start.shoulder.clone().lerp(a.shoulder,w);
+    solveArm352(a,shoulder,point,pole);
+    if(!i)delta.subVectors(a.paw.position,target)
+   }
+   // A drawn weapon moves with the trigger hand even during a cancelled draw.
+   if(armed)gun.position.add(delta)
+  }
+ }
+ cache.previous=arms.map(a=>({tip:a.paw.position.clone(),shoulder:a.shoulder.clone(),pole:a.elbow.clone().sub(a.shoulder)}))
+}
+
+// A directed cut may be scrubbed backwards, sampled out of order by the
+// checker, or played at low FPS. Reconstruct the short warm-up when needed.
+let chain352=null;
+function sampleChain352(c,index){
+ const key=[c.id,wearing.hat,wearing.coat,wearing.bag].join('/');
+ if(chain352?.key!==key||index!==chain352.next){
+  chain352={key,next:0};
+  Object.assign(fieldPose33,{owner:life,kind:null,rise:0,age:0,progress:0});
+  handScenes.bagPose=null;
+  Object.assign(motion,{x:0,z:0,p:0,t:0,move:0,run:0,low:0,aim:0,armed:0})
+ }
+ const step=()=>({lift:0,slope:0,roll:0});
+ while(chain352.next<=index){
+  const n=chain352.next++,t=n/30,dt=1/30;
+  const patrol=c.id==='watch352',stride=c.id==='pace352',medic=c.id==='medic352',drill=c.id==='service352';
+  const observe=patrol&&n>=18&&n<89;
+  const carry=drill||patrol&&!observe;
+  const move=stride&&n>5&&n<118,run=move&&n>=33&&n<70,low=stride&&n>=82&&n<132;
+  const reload=drill&&n>=39&&n<111?(n-39)/72:-1;
+  const aim=drill&&n>=10&&n<131&&reload<0?1:carry?.5:0;
+  const inputs={move:+move,run:+run,low:+low,aim,armed:carry?.77:run?.74:0,carry,kit:true,turn:0,step};
+  if(!n)Object.assign(motion,{aim,armed:inputs.armed});
+  Object.assign(combat,{weapon:1,primary:1,boltU:-1,reloadU:reload,drawU:-1,elevation:0,kick:drill&&n>=27?Math.exp(-(n-27)*.63):0});
+  rig.pitch=.09;clock=t;
+  pose(dt,inputs);
+  const bag=medic&&n<37,wrap=medic&&!bag&&n<105;
+  gesture(bag?'bag':wrap?'bandage':null,bag?Math.min(.5,n/86):wrap?(n-36)/68:0,wrap?'bandage':null,t,0,1.6);
+  frameFieldPose33(dt,observe?'observe':null,0);
+  finishHands352(chain352,dt);
+  hero.updateWorldMatrix(true,true)
+ }
+}
+
 // The studio and headless checker sample the production rig. Times are
 // integral, 30 frames per second, so scrubbing never depends on render FPS.
 const clips351=[
  ['观察','observe',90,0],['读信','letter',51,0],['查看地图','map',90,0],['指北针','compass',85,0],['蹲下速写','plot',96,0],
  ['站立','idle',96,1],['行走','walk',66,1],['奔跑','run',58,1],['蹲伏','duck',78,1],['蹲行','sneak',54,1],
- ['手枪','pistol',72,2],['步枪','rifle',72,2],['狙击瞄准','scope',80,2],['步枪射击','fire',60,2],['换弹','reload',72,2],['拉栓','bolt',42,2],['持枪行走','march',66,2],
+ ['手枪','pistol',72,2],['步枪','rifle',72,2],['狙击瞄准','scope',80,2],['步枪射击','fire',60,2],['换弹','reload',72,2],['拉栓','bolt',23,2],['持枪行走','march',66,2],
  ['包扎','bandage',80,3,'bandage'],['进食','eat',78,3,'bread'],['喝水','drink',72,3,'water'],['打开行囊','bag',90,3],
- ['采集','pick',65,3,'apple'],['搜寻','search',92,3,'wood'],['生火','light',88,3],['搅拌浓汤','cook',114,3],['撬开木板','pry32',90,3,'boards'],['投掷石子','toss32',51,3]
+ ['采集','pick',65,3,'apple'],['搜寻','search',92,3,'wood'],['生火','light',88,3],['搅拌浓汤','cook',114,3],['撬开木板','pry32',90,3,'boards'],['投掷石子','toss32',51,3],
+ ['手枪换弹','reloadPistol',45,2],['狙击枪换弹','reloadScope',96,2],
+ ['持枪与观察','watch352',120,4],['行走跑蹲','pace352',150,4],['行囊与包扎','medic352',117,4],['射击与换弹','service352',144,4]
 ].map(([label,id,frames,group,item])=>({label,id,frames,group,item}));
 const clip351=id=>clips351.find(c=>c.id===id);
 function sampleClip351(c,index){
+ if(c.group===4)return sampleChain352(c,index);
+ chain352=null;
  const {id,group,item,frames}=c;
- const u=clamp(index/(frames-1),0,1),t=u*frames/30;
+ // Only one side of a loop owns its seam. Non-loops keep the last pose.
+ const periodic=loopClip352(c);
+ const u=clamp(index/(frames-(periodic?0:1)),0,1),t=u*frames/30;
  const loop=id==='run'?4:id==='sneak'?2:3;
  const move=+['walk','run','sneak','march'].includes(id),run=+(id==='run');
  const low=id==='duck'?sm(0,.24,u)*sm(1,.78,u):+(id==='sneak');
  const carry=group===2;
  const aim=carry?(id==='march'?.5:id==='fire'?1:sm(.05,.31,u)*sm(.97,.79,u)):0;
- const armed=carry?.77:run*.74,weapon=id==='pistol'?0:id==='scope'||id==='bolt'?2:1;
+ const armed=carry?.77:run*.74,weapon=id==='pistol'||id==='reloadPistol'?0:id==='scope'||id==='bolt'||id==='reloadScope'?2:1;
  const kick=uid=>u<uid?0:Math.exp(-22*(u-uid));
- Object.assign(combat,{weapon,primary:weapon===2?2:1,reloadU:id==='reload'?u:-1,
+ Object.assign(combat,{weapon,primary:weapon===2?2:1,reloadU:id.startsWith('reload')?u:-1,
   drawU:-1,boltU:id==='bolt'?u:-1,elevation:0,kick:id==='fire'?kick(.23)+kick(.68):0});
  const state={move,run,low,armed,aim,carry,kit:true,turn:0,step:()=>({lift:0,slope:0,roll:0})};
+ if(periodic)state.loopPhase=u*TAU;
  Object.assign(motion,{move,run,low,armed,aim,t,p:u*loop%1,x:0,z:0});
  rig.pitch=.09;clock=t;
  pose(0,state);
@@ -13135,7 +13671,6 @@ function checkRig351(c,index,prior){
  const report=(category,note,side=0)=>issues.push({category,note,side,index,id});
  const local=(o,p)=>o.localToWorld(p.clone());
  const state={id,index,issues,lines,hands:[],elbows:[],ankles:[],phase:motion.p,lengths:[],bends:[],plant:[],shoulders:[]};
- const tight=c.group<=1||['pick','search','cook','toss32'].includes(id);
  const line=(a,b,side,leg=false)=>lines.push({a,b,side,leg});
  const delta=prior&&prior.id===id?index-prior.index:0;
  const finite=p=>Number.isFinite(p.x+p.y+p.z);
@@ -13148,9 +13683,9 @@ function checkRig351(c,index,prior){
   const drift=sh.distanceTo(origin);
   state.hands.push(tip.clone());state.elbows.push(el.clone());state.lengths.push(upper,fore);state.bends.push(angle);state.shoulders.push(drift);
   if(!finite(sh)||!finite(el)||!finite(tip)||!Number.isFinite(angle))report(0,which+'臂坐标无效',side);
-  if(tight?(Math.abs(upper/.255-1)>.1||Math.abs(fore/.266-1)>.1):Math.max(upper,fore)>(c.group===2?.36:.41)||Math.min(upper,fore)<(c.group===2?.245:.15))
+  if(Math.abs(upper-.255)>.003||Math.abs(fore-.266)>.003)
    report(0,which+'臂长度异常',side);
-  if(drift>(id==='observe'?.095:tight?.12:.18))report(0,which+'肩偏移',side);
+  if(drift>.151)report(0,which+'肩偏移',side);
   if(angle<42||el.x*side<-.09)report(0,which+'肘反折',side);
   const w0=local(torso,sh),w1=local(torso,el),w2=local(torso,tip);
   line(w0,w1,side);line(w1,w2,side);
@@ -13176,27 +13711,13 @@ function checkRig351(c,index,prior){
   const lengths=[ankle.distanceTo(knee),knee.distanceTo(hip)];
   if(!finite(knee)||!finite(ankle)||Math.max(...lengths)>.39||Math.min(...lengths)<.045)report(2,which+'腿长度异常',side);
   if(delta>0&&delta<=3&&ankle.distanceTo(prior.ankles[j])>.285*delta)report(4,which+'脚跳变',side);
-  // The stage is stationary. Compensate for the distance the root
-  // would have travelled and check each uninterrupted support interval.
-  if(delta>0&&delta<=3&&motion.move){
-   const offset=l.side===1?.5:0;
-   const before=(prior.phase+offset)%1,phase=(motion.p+offset)%1;
-   const stride=mix(1.36,2.84,motion.run)*(1-.32*motion.low)*(1-.222*body.amount);
-   if(phase>before&&phase<.53-.24*motion.run){
-    const slide=ankle.z-prior.ankles[j].z+stride*(phase-before);
-    if(Math.abs(slide)>.012)report(2,which+'支撑脚滑移',side)
-   }
-  }
   // Sample the actual boot sole, not the ankle centre.
   const base=l.foot.children[0],pos=base.geometry.attributes.position;
   let bottom=Infinity;
   for(let n=0;n<pos.count;n++)bottom=Math.min(bottom,V().fromBufferAttribute(pos,n).applyMatrix4(base.matrix).applyMatrix4(l.foot.matrix).y);
   state.plant.push(bottom);
   if(bottom<-.038)report(2,which+'脚陷入地面',side);
-  if(c.group===2&&!(side<0&&id==='bolt')&&!(side>0&&id==='reload')){
-   const expected=side<0?V(-.049,id==='pistol'?-.046:-.034,0):id==='pistol'?V(.158,-.106,.081):V(.117,-.066,combat.weapon===2?.181:.212);
-   if(!gun.visible||gun.worldToLocal(w2.clone()).distanceTo(expected)>.018)report(3,which+'手脱离枪托',side)
-  }
+
  }
  if(Math.min(...state.plant)>.077&&!motion.run)report(2,'双脚悬空');
  if(state.hands[0].distanceTo(state.hands[1])<.168)report(1,'双手重叠');
@@ -13219,10 +13740,14 @@ function checkRig351(c,index,prior){
    if(!hand.wrap.visible||new T.Line3(brace.elbow,brace.paw.position).closestPointToPoint(pt,true,V()).distanceTo(pt)>.025)report(3,'绷带离开前臂',1)
   }
   if(id==='eat'||id==='drink'){
-   const meal=id==='drink'?hand.water:hand.bread;
+   const meal=hand[c.item]||(id==='drink'?hand.water:hand.bread);
    if(!meal?.visible||meal.getWorldPosition(V()).distanceTo(arms[1].paw.getWorldPosition(V()))>.34)report(3,'食物或水壶脱手')
   }
  }
+ checkProps352(c,index,state,report);
+ checkSet352(c,index,state,report);
+ checkStride352(c,index,state,prior,report);
+ checkWeapon352(c,index,state,report);
  return state
 }
 function inspectClip351(c){
@@ -13241,14 +13766,108 @@ function inspectClip351(c){
  return {id:c.id,frames,first,last,flags:[...flags.values()]}
 }
 
+// Studio only. Model the interaction surfaces in local units and keep them
+// separate from campaign props. A transparent cutaway avoids hiding the paws.
+function rehearsal352(){
+ const marks=stageMarks352,root=group(hero),wood=0xba7241,edge=0x6e402e,iron=0x46535d,gold=0xe6ab51;
+ root.name='交互参照物';
+ const at=key=>group(root,...marks[key]);
+ const stove=at('stove'),pan=at('pot'),drawer=at('drawer'),board=at('board'),fruit=at('fruit');
+ const flight=group(root);
+ const sets={light:stove,cook:pan,search:drawer,pry32:board,pick:fruit,toss32:flight};
+ for(const pit of [stove,pan]){
+  const y=pit===stove?-.33:-.93;
+  for(let j=0;j<10;j++){
+   const a=j/10*TAU;
+   oval(pit,j%2?0x847972:0x9c8d7a,.4*cos(a),y+.081,.39*sin(a),.153,.104,.145,.006)
+  }
+  for(let j=0;j<3;j++){
+   const log=group(pit,0,y+.128+j*.057,0);log.rotation.y=(j-1)*1.05;
+   const trunk=mesh(log,new T.CylinderGeometry(.074,.073,.64,10),edge,.005);trunk.rotation.z=PI/2;
+   for(const s of [-1,1])oval(log,0xe4ad65,.32*s,0,0,.008,.056,.056,0)
+  }
+ }
+ const flames=[pan,stove].map(pit=>{
+  const g=group(pit,0,pit===pan?-.64:-.045,.032);
+  for(let i=-1;i<=1;i++){
+   const fire=mesh(g,new T.ConeGeometry(.123,i?.29:.417,7),i?0xf48136:0xffb331,0);
+   fire.position.set(.122*i,.101,.035*i);fire.rotation.z=-.263*i
+  }
+  return g
+ });
+ turned(pan,iron,[[0,-.39],[.23,-.36],[.325,-.21],[.333,.029],[.293,.039],[.28,-.17],[0,-.29]],1,.007);
+ turned(pan,0xe5a341,[[0,-.042],[.289,-.04],[.289,-.011],[0,-.01]],1,0);
+ for(const s of [-1,1]){
+  box(pan,iron,s*.348,-.045,0,.191,.038,.136,.016);
+  const leg=box(pan,iron,s*.288,-.6,.035,.069,.642,.071);
+  leg.rotation.z=s*.16
+ }
+ for(let i=0;i<6;i++){
+  oval(pan,i%2?0x93ac50:0xf7da93,.213*cos(i*1.047),-.005,.213*sin(i*1.047),.043,.018,.036,.002)
+ }
+ // Low open drawer, brass pull and the back of the cabinet.
+ // The near edge clears the toes. Leave room below the deepest reach
+ // for the knuckles and the bundle of wood on its way out.
+ box(drawer,wood,...marks.drawerBase,.018);
+ for(const s of [-1,1])box(drawer,edge,.616*s,-.104,0,.047,.191,.679);
+ box(drawer,wood,0,-.11,.349,1.28,.233,.072);
+ box(drawer,gold,0,-.085,.409,.22,.049,.06);
+ box(drawer,edge,0,-.018,.595,1.31,.54,.41,.026);
+ box(drawer,wood,0,.255,.595,1.402,.084,.513,.018);
+ for(const s of [-1,1]){
+  box(drawer,0xd79351,.335*s,-.01,.811,.615,.351,.04);
+  oval(drawer,gold,.33*s,.014,.849,.054,.053,.044,.003)
+ }
+ // Two short planks and a nail. Show the fulcrum without a solid barn wall.
+ for(let j=0;j<2;j++){
+  const post=group(board,-.38+.875*j,-.386,.125);
+  box(post,edge,0,0,0,.127,1.32,.122,.016)
+ }
+ const slat=group(board);
+ // A recessed steel strike plate and cheeks around the pry slot.
+ box(board,edge,0,0,marks.slot[2]+.027,.242,.144,.054,.009);
+ for(const side of [-1,1]){
+  box(board,iron,side*.097,0,.017,.047,.181,.053,.009);
+  oval(board,gold,side*.097,0,-.015,.013,.013,.009,.002)
+ }
+ for(const s of [-1,1]){
+  box(s<0?board:slat,wood,.043,s*.161,.04,1.112,.225,.074,.014);
+  for(const x of [-.386,.48])oval(s<0?board:slat,iron,x,s*.143,.083,.029,.03,.019,.003)
+ }
+ for(const x of [-.53,.24,.51]){
+  oval(fruit,0x8eae59,x,-.227,.067,.21,.061,.169,.004)
+ }
+ const apple=handScenes.apple.clone();fruit.add(apple);apple.scale.setScalar(.86);
+ const pebble=handScenes.stone32.clone();flight.add(pebble);pebble.visible=true;pebble.scale.setScalar(1);
+ // Build each station once. Update visibility and joint poses on seek.
+ let enabled=true;
+ const update=(c,index)=>{
+  const u=index/(c.frames-1);
+  root.visible=enabled&&!!sets[c.id];
+  if(!root.visible)return;
+  for(const [id,node] of Object.entries(sets))node.visible=c.id===id;
+  apple.visible=!handScenes.apple.visible&&u<.38;
+  flames[1].visible=u>.483;
+  flames.forEach((g,i)=>g.scale.y=(i?sm(.48,.75,u):1)*(.93+.16*sin(u*39)));
+  slat.rotation.x=-.22*sm(.53,.85,u);
+  flight.visible=c.id==='toss32'&&u>=.49;
+  if(flight.visible){
+   const f=(u-.49)/.51;
+   pebble.position.set(-.756+.62*f,1.085*(1-f)+2.28*f*(1-f)+.09*f,.442+1.64*f)
+  }
+ };
+ return {root,update,toggle(){return enabled=!enabled}}
+}
+
 // A separate boot path. No village generation, player input, clocks or save handling.
 function bootStudio351(){
  document.body.classList.add('studioMode351');
- document.title='归途 · 角色动作检验场 P3.5.1';
+ document.title='归途 · 角色动作检验场 P3.5.2';
  const studio=$('#studio351'),host=$('#canvasHost351');
  studio.hidden=false;host.append(canvas);
  window.removeEventListener?.('resize',fit);
  initArmory();initGestures();setLook32(defaults);
+ const station=rehearsal352();
  const world351=new T.Scene();
  world351.add(hero,sun,sky);sun.intensity=.68;sky.intensity=.56;sun.position.set(-4,6,3.5);
  // A small enamel turntable, engraved ticks and contact shadows.
@@ -13304,16 +13923,26 @@ function bootStudio351(){
  const flag=(id,on)=>$(id).setAttribute('aria-pressed',String(on));
  let cat=0,c=clips351[0],index=35,playing=true,speed=1,elapsed=0,prior=null,dirty=true,
   yaw=-.55,pitch=.187,zoom=1,seq=0,lastTime=null,scanning=false,report={};
- const categories=['探索','移动','战斗','生存'],angles=[['正面',0],['侧面',-PI/2],['背面',PI],['斜侧',-.55]];
+ let triple=false,advance=false;
+ const categories=['探索','移动','战斗','生存','连续动作'],angles=[['正面',0],['侧面',-PI/2],['背面',PI],['斜侧',-.55]];
  const two=n=>String(n).padStart(2,'0');
  const wardrobe351=[defaults,{...defaults,hat:1,coat:1,bag:1,scarf:1},{...defaults,hat:2,scarf:3,bag:2,coat:3},{...defaults,coat:2,scarf:1}];
  $('#total351').textContent=clips351.length+' 项';
  $('#categories351').innerHTML=categories.map((n,j)=>btn(n,'id="cat351-'+j+'"')).join('');
  $('#views351').innerHTML=angles.map(([n],j)=>btn(n,'id="view351-'+j+'"')).join('');
- const refreshViews=()=>angles.forEach((v,i)=>flag('#view351-'+i,Math.abs(vAngle(v[1]-yaw))<.02));
+ const refreshViews=()=>angles.forEach((v,i)=>flag('#view351-'+i,!triple&&Math.abs(vAngle(v[1]-yaw))<.02));
  angles.forEach(([n,angle],j)=>$('#view351-'+j).onclick=()=>{
-  yaw=angle;zoom=1;pitch=.187;dirty=true;refreshViews()
+  multi(false);yaw=angle;zoom=1;pitch=.187;dirty=true;refreshViews()
  });
+ function multi(value){
+  triple=value;
+  $('#heads352').hidden=!triple;
+  flag('#multi352',triple);
+  refreshViews();dirty=true
+ }
+ $('#multi352').onclick=()=>multi(!triple);
+ $('#set352').onclick=()=>{flag('#set352',station.toggle());dirty=true};
+ $('#auto352').onclick=()=>{advance=!advance;flag('#auto352',advance);if(advance)setPlaying(true)};
  function setPlaying(on){
   playing=on;lastTime=null;
   $('#play351').setAttribute('aria-label',on?'暂停':'播放');
@@ -13327,6 +13956,7 @@ function bootStudio351(){
  function choose(entry,frame){
   c=entry;cat=c.group;prior=null;elapsed=0;dirty=true;
   $('#clipName351').textContent=c.label;
+  $('#set352').hidden=!['cook','light','toss32','pick','pry32','search'].includes(c.id);
   $('#clipNo351').textContent=categories[cat]+'  /  '+(c.frames/30).toFixed(2)+' 秒';
   $('#frame351').max=c.frames-1;
   if(frame!==undefined)seek(frame);else{index=Math.floor(c.frames*.42);setPlaying(true)}
@@ -13352,7 +13982,7 @@ function bootStudio351(){
  });
  function resetReport(){
   report={};seq++;scanning=false;
-  $('#report351').innerHTML='<b>拖动旋转 · 滚轮缩放</b><br>空格播放或暂停，方向键逐帧查看。<br>检查当前服装的全部动作，可定位到异常帧。';
+  $('#report351').innerHTML='<b>拖动旋转 · 滚轮缩放</b><br>空格暂停，方向键逐帧查看。<br>「三视图」同步查看三个角度。<br>「场景」切换抽屉、营火等参照物。';
   $('#scan351').disabled=false;
   $('#scan351').innerHTML=ico('M2 8V3H7M17 3H22V8M22 16V21H17M7 21H2V16M7 12L10 15L17 8')+'检查全部动作';
   list()
@@ -13411,6 +14041,7 @@ function bootStudio351(){
  window.onkeyup=null;
  let drag=null;
  canvas.onpointerdown=e=>{
+  if(triple)return;
   if(!drag){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}}
  };
  canvas.onpointermove=e=>{
@@ -13451,13 +14082,27 @@ function bootStudio351(){
   if(!document.hidden){
    if(playing&&lastTime!=null){
     elapsed+=clamp((stamp-lastTime)/1000,0,.16)*30*speed;
-    if(elapsed>=1){index=(index+Math.floor(elapsed))%c.frames;elapsed%=1;dirty=true}
+    if(elapsed>=1){
+     const next=index+Math.floor(elapsed);
+     if(advance&&next>=c.frames){
+      const start=next-c.frames,entry=clips351[(clips351.indexOf(c)+1)%clips351.length];
+      choose(entry);index=start;
+      $('#clip351-'+entry.id).scrollIntoView?.({block:'nearest',inline:'nearest'})
+     }else{index=next%c.frames;elapsed%=1}
+     dirty=true
+    }
    }
    if(dirty){
     // Also inspect the preceding sample on scrub or a slow GPU.
     if(index>0&&prior?.index!==index-1){
      sampleClip351(c,index-1);
      prior=checkRig351(c,index-1)
+    }
+    // A scrub (or a dropped frame) can discard frame zero. Reconstruct
+    // its loop reference without exposing the comparison pose on screen.
+    if(index===c.frames-1&&loopClip352(c)&&!prior.loopStart){
+     sampleClip351(c,0);
+     prior.loopStart=checkRig351(c,0).loopStart
     }
     sampleClip351(c,index);
     const state=checkRig351(c,index,prior);
@@ -13466,11 +14111,27 @@ function bootStudio351(){
      feet[i].position.set(l.foot.position.x,.003,l.foot.position.z);
      feet[i].material.opacity=.6*sm(.18,.006,state.plant[i])
     }
-    const dist=zoom*Math.max(7.85,4.78/camera.aspect);
+    station.update(c,index);
+    const frame=host.getBoundingClientRect(),width=Math.max(1,frame.width),height=Math.max(1,frame.height);
+    function draw(angle,aspect){
+    camera.aspect=aspect;
+    const dist=zoom*Math.max(7.85,(triple?4.32:4.78)/camera.aspect);
     const target=V(0,1.30,0);
-    camera.position.copy(target).addScaledVector(V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)),dist);
+    camera.position.copy(target).addScaledVector(V(sin(angle)*cos(pitch),sin(pitch),cos(angle)*cos(pitch)),dist);
     camera.fov=29;camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-    renderer.render(world351,camera);showFrame(state);
+    renderer.render(world351,camera)
+    }
+    if(triple){
+     renderer.setScissorTest(true);
+     for(let j=0;j<3;j++){
+      const left=Math.round(j*width/3),w=Math.max(1,Math.round((j+1)*width/3)-left);
+      renderer.setViewport(left,0,w,height);
+      renderer.setScissor(left,0,w,height);
+      draw(angles[j][1],w/height)
+     }
+     renderer.setScissorTest(false);renderer.setViewport(0,0,width,height)
+    }else draw(yaw,width/height);
+    showFrame(state);
     dirty=false;prior=state
    }
    lastTime=stamp
@@ -13589,6 +14250,7 @@ function game(t){
  const climate=weather34(),core=body34();
  core.shelter=protected34();core.heat=nearbyHeat34();
  frameBody34(climate,core,dt);
+ finishHands352(liveHands352,dt);
  followView(dt,t===0);
  homeFrame35(dt,null);
  updateCutaway();
