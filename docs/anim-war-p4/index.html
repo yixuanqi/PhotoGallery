@@ -17,7 +17,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
---><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 北坡封锁线 | P4.1-C</title>
+--><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#65c4ef"><title>归途 · 北坡封锁线 | P4.1-D1.5-L10</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#98ddfa;color:#543524;font:16px system-ui,'Microsoft YaHei',sans-serif;touch-action:none;--edge:clamp(18px,2.7vw,47px)}
@@ -565,6 +565,39 @@ body:not(.inside):not(.busy) #message{bottom:64%}
 #continue351{background:#335f4f;border:2px solid #204e41;border-radius:22px;color:#fff9da;padding:10px 35px;margin:auto;font-size:16px}
 #retry351{margin:12px auto 0;font-size:13px;text-decoration:underline}
 #pause351[hidden],#mouseHint351[hidden]{display:none!important}
+
+/* Leave the target lane clear through the whole raise / lower animation.
+   Cover and weapon state sit on the left. The projected contact X is
+   independent of the readout and keeps its actual screen coordinates. */
+body.ridge41{
+ --side41:min(26vmin,50vw - 122px);
+ --left41:calc(50% - var(--side41));
+}
+.ridge41 #combatHUD :is(#cover353:not(.compact353),#loadTimer,#notice3){
+ left:var(--left41);top:50%;transform:translate(-100%,-50%);
+ padding:4px 9px;font-size:clamp(12px,1.8vmin,14px);line-height:1.4;
+ white-space:normal;max-width:min(27vw,150px);min-width:0;width:max-content
+}
+.ridge41 #combatHUD #loadTimer:not([hidden]){min-width:min(25vw,86px)}
+.ridge41 #combatHUD #notice3{top:calc(50% - 28px);transform:translate(-100%,-100%)}
+.ridge41 #combatHUD #cover353:not(.compact353):after{left:auto;right:6px}
+.ridge41 #combatHUD #contact353{z-index:3}
+body.ridge41.glass #encounter31 :is(#wound31,#impact31){
+ left:calc(50% + var(--side41));top:50%;transform:translateY(-50%);
+ white-space:nowrap;padding:3px 8px;font-size:clamp(12px,1.85vmin,15px)
+}
+body.ridge41.glass #encounter31 #impact31{top:calc(50% - 33px)}
+body.ridge41.glass #combatHUD.sight33 #lens em{left:19%;top:23%}
+body.ridge41.glass #scopeEstimate33{top:64%;left:74%}
+@media(max-width:620px) and (orientation:portrait){
+ body.ridge41.glass #encounter31 #alert31{top:calc(var(--top) + 84px)}
+}
+@media(max-height:660px) and (orientation:portrait){
+ body.ridge41.glass #encounter31 #wound31{top:calc(50% - 14px)}
+ body.ridge41.glass #encounter31 #impact31{top:calc(50% - 41px)}
+ body.ridge41.glass #scopeState33{bottom:28%;padding:1px 8px 4px}
+ body.ridge41:not(.glass){--left41:min(27vw,50vw - 74px)}
+}
 /* The leather binocular badge tracks the closest active threat. */
 #encounter31,#markers31,#hurt31{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #encounter31{z-index:2}
@@ -934,6 +967,18 @@ body.reading :is(#message,#notice3),body:is(.looking,.busy,.ended32) #lens33{dis
 #master33{top:26%;left:50%;transform:translateX(-50%) rotate(-1deg);background:#fff3c9;color:#153f39;z-index:5;pointer-events:none;max-width:94vw;display:flex;gap:13px;align-items:center;padding:11px 26px 11px 18px;border-radius:5px 12px 7px 10px;box-shadow:0 3px 0 #ac7445,0 7px 20px #361e165e;animation:ink33 .4s ease-out both}
 #master33 svg{height:35px;width:35px}#master33 b{font-size:17px}#master33 small{color:#825634;white-space:nowrap}
 @keyframes ink33{from{opacity:0;transform:translate(-50%,14px) rotate(-3deg)}}
+/* Below the warning band once the player has fully lowered the weapon. */
+body.ridge41 #master33{top:65%;width:max-content}
+@media(max-height:480px),(max-width:620px){
+ body.ridge41 #master33{top:64%;padding:4px 9px;gap:6px}
+ body.ridge41 #master33 svg{width:24px;height:24px}
+ body.ridge41 #master33 b{font-size:14px}
+ body.ridge41 #master33 small{font-size:12px}
+}
+@media(max-width:620px) and (orientation:portrait){
+ body.ridge41 #master33{left:calc(100% - 82px);top:calc(var(--top) + 115px);max-width:145px;gap:3px;padding:4px 6px}
+ body.ridge41 #master33 small{white-space:normal}
+}
 #paper .openNotes33{background:#e9d6a8;width:100%;padding:10px;color:#604222;border-radius:12px;font-size:15px;margin-top:9px}
 #journal33{z-index:12;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;width:min(780px,95vw);max-height:94vh;padding:clamp(13px,3vh,28px);background:linear-gradient(104deg,#d6a57747,transparent 12%,transparent 85%,#be873a1a),#faeac1;border:7px solid #68422d;outline:2px solid #bf8b54;box-shadow:0 8px 0 #523424,0 12px 60px #2b1c10a1,inset 0 0 12px #ac732962;border-radius:13px 18px 15px 8px;color:#543821}
 #journal33 header,#journal33 nav,#journal33 footer,#journal33 h3,#folio33 button,#folio33 .steps33>div{display:flex;align-items:center;gap:10px}
@@ -1307,7 +1352,7 @@ body.studioMode351>:not(#loading):not(#studio351){display:none!important}
 #belt41{position:absolute;inset:0;pointer-events:none;z-index:4;color:#fff7d6;font-size:14px;font-weight:700}
 #belt41 button{pointer-events:auto}
 #mission41,#bearing41,#call41{position:absolute;top:var(--top);background:#183a32e8;box-shadow:0 2px 5px #281c1326;border-radius:14px}
-#mission41{left:var(--edge);padding:10px 12px;width:193px}
+#mission41{left:var(--edge);padding:10px 12px;width:209px}
 .place41{justify-content:space-between;margin-bottom:4px}
 #time41{color:#c1dbb4;font-size:12px}
 #hp41{display:flex;align-items:center;gap:6px;width:100%;padding:0;font-size:16px}
@@ -1321,7 +1366,7 @@ body.studioMode351>:not(#loading):not(#studio351){display:none!important}
 .quick41 button{flex:1;background:#ffffff18;font-size:13px;border:1px solid #e5deb928;padding:4px 5px;border-radius:8px}
 .quick41 #patch41{flex:1.6}
 .quick41 button:disabled{opacity:.55}
-#bearing41,#call41{left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;font-size:14px;white-space:nowrap;padding:7px 15px;border-radius:28px}
+#bearing41,#call41{transition:none;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;font-size:14px;white-space:nowrap;padding:7px 15px;border-radius:28px}
 #arrow41{width:19px;height:19px}
 #call41{top:calc(var(--top) + 115px);background:#795022ee;color:#fff2bd}
 body.ridge41 #alert31{top:calc(var(--top) + 43px);left:50%}
@@ -1329,7 +1374,7 @@ body.ridge41 #alert31{top:calc(var(--top) + 43px);left:50%}
 .ridge41 #belt41 [hidden],.ridge41 .cover41[hidden],.ridge41 .cover41 [hidden]{display:none!important}
 @media(pointer:coarse){.tap41{display:block}.kb41{display:none}}
 @media(max-width:860px),(max-height:610px){
- #mission41{width:147px;padding:7px 9px;font-size:12px}.quick41{gap:3px;margin-top:4px}.quick41 button{font-size:12px;padding:2px 0}#hp41{font-size:13px;gap:3px}#time41{font-size:10px}
+ #mission41{width:156px;padding:7px 9px;font-size:12px}.quick41{gap:3px;margin-top:4px}.quick41 button{font-size:12px;padding:2px 0}#hp41{font-size:13px;gap:3px}#time41{font-size:10px}
  .titlecard41{width:min(370px,92vw);padding:24px}.brand41{font-size:18px}.brand41 svg{width:30px;height:26px}
  #intro41 h1{font-size:40px;margin-top:12px}#intro41 p{margin-bottom:14px;font-size:14px}#detail41{min-height:38px;font-size:13px;padding:8px 0}
  .select41 button{padding:6px 0}#intro41 .go41{font-size:16px;padding:9px}.options41{margin-top:13px}
@@ -1340,8 +1385,8 @@ body.ridge41 #alert31{top:calc(var(--top) + 43px);left:50%}
 }
 @media(max-width:620px){
  #intro41{justify-content:center;padding:3vh 3vw 7vh}.debrief41{grid-template-columns:1fr;max-width:405px;padding:19px}#map41 svg{height:min(40vh,310px)}
- .legend41{text-align:center;left:4vw;right:4vw}.ridge41 #tools #hide{display:none!important}#bearing41{left:var(--edge);top:calc(var(--top) + 88px);transform:none;border-radius:10px}
- body.ridge41 #alert31{left:50%;top:calc(var(--top) + 128px)}#call41{top:calc(var(--top) + 184px)}
+ .legend41{text-align:center;left:4vw;right:4vw}.ridge41 #tools #hide{display:none!important}#bearing41{left:var(--edge);top:calc(var(--top) + 113px);transform:none;border-radius:10px}
+ body.ridge41 #alert31{left:50%;top:calc(var(--top) + 154px)}#call41{top:calc(var(--top) + 212px)}
 }
 @media(max-height:520px){
  .ridge41 #intro41{padding:10px 5vw}.legend41{display:none}.titlecard41{padding:18px 24px}
@@ -1356,11 +1401,334 @@ body.ridge41 #alert31{top:calc(var(--top) + 43px);left:50%}
 @media(max-height:620px){.preset41{margin-bottom:8px}.preset41 button{padding:3px 0}}
 @media(max-height:410px){#intro41 .options41{margin-top:4px}#intro41 .titlecard41{padding:15px 21px}#intro41 #detail41{font-size:12px;min-height:0}#intro41 h1{font-size:28px;margin:2px 0}#intro41 .brand41 svg{height:21px}#intro41 p{margin:0 0 6px}}
 
+#vitals41{width:100%;display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:12px;padding:2px 0;color:#d5f4d6}
+#vitals41 i{height:5px;flex:1;border-radius:3px;background:#102a28}
+#well41{display:block;height:100%;background:#8fd6a1;border-radius:3px}
+#strain41{font-size:12px;color:#ffcf7a;line-height:1.45;padding:3px 0}
+.injury41{padding:7px 10px;border-radius:9px;background:#a77d3320;font-size:14px;line-height:1.5}
+/* Disabled -> in reach flips both ink and paper. Never tween just the paper. */
+#assist41{transition:none;position:absolute;top:81%;left:50%;transform:translate(-50%,-50%);max-width:min(82vw,460px);padding:10px 18px;font-size:15px;line-height:1.4;color:#173932;background:#ffe3a3;border:2px solid #fff6cd;border-radius:18px;box-shadow:0 3px 8px #23392466}
+#assist41:disabled{background:#1b4339e3;color:#fff4cf;border-color:transparent;pointer-events:none}
+@media(max-width:860px),(max-height:610px){
+ #vitals41,#strain41{font-size:11px}#assist41{top:75%;font-size:12px;padding:7px 11px}
+}
+@media(max-width:620px){
+ #mission41:has(#strain41:not([hidden]))+#bearing41{top:calc(var(--top) + 152px)}
+ #assist41{width:max-content}
+}
+
+@media(max-width:620px){#assist41{top:61%;max-width:73vw}}
+@media(max-height:470px) and (min-width:621px){#assist41{top:73%;max-width:34vw}}
+
+.ridge41 #paper[data-id=bag] .injury41{margin:12px 0 0}
+.ridge41 #paper[data-id=bag] #desc{min-height:66px}
+.ridge41 #paper[data-id=bag] footer{margin-top:7px;padding-top:8px}
+.ridge41 #assist41:enabled:is(:hover,:active,:focus){background:#ffe3a3;color:#173932}
+@media(max-height:500px){
+ .ridge41 #paper[data-id=bag] header{padding:6px 14px}
+ .ridge41 #paper[data-id=bag] article{padding:6px 14px 12px}
+ .ridge41 #paper[data-id=bag] #pockets{margin-top:6px}
+ .ridge41 #paper[data-id=bag] #desc{min-height:0;margin-top:5px}
+ .ridge41 #paper[data-id=bag] #desc .itemArt{width:39px;height:39px}
+ .ridge41 #paper[data-id=bag] #desc p{font-size:12px;margin:0}
+ .ridge41 #paper[data-id=bag] #desc h3{font-size:14px}
+ .ridge41 #paper[data-id=bag] footer{margin-top:4px;padding-top:5px}
+}
+
+/* The primary message must fit even where the secondary line is hidden. */
+body.ridge41 #alert31{left:50%;transform:translateX(-50%);max-width:calc(100vw - 16px);pointer-events:none}
+body.ridge41 #alert31[data-stage=aim] #level31{transition:none}
+body.ridge41 #wound31[data-shot=near]{background:#50391dee;color:#fff2bf;border:1px solid #ffd282}
+body.ridge41 #wound31{white-space:nowrap;top:62%;font-size:15px;pointer-events:none}
+body.ridge41 #impact31:not([hidden])+#wound31{top:62%}
+@media(max-height:550px){body.ridge41 #alert31{top:calc(var(--top) + 35px)}body.ridge41 #wound31{font-size:13px}body.ridge41 #call41{top:calc(var(--top) + 95px)}}
+@media(max-width:620px) and (orientation:portrait){
+ body.ridge41 #alert31{top:calc(var(--top) + 192px)}
+ body.ridge41 #call41{top:calc(var(--top) + 257px)}
+ body.ridge41 #wound31,body.ridge41 #impact31:not([hidden])+#wound31{top:56%}
+}
+
+body.ridge41 #alert31:not([data-other=""]) #tip31{display:block;font-weight:800;color:#8a3724}
+body.ridge41.busy:not(.looking,.clean,.reviewing41,.opening41) #encounter31:not([hidden]){display:block!important}
+body.ridge41.busy #encounter31 :is(#pickup31,#giveup31,#markers31){display:none!important}
+@media(min-height:551px) and (max-height:610px),(min-height:551px) and (min-width:621px) and (max-width:860px){body.ridge41 #call41{top:calc(var(--top) + 112px)}}
+@media(max-height:550px) and (orientation:landscape){body.ridge41 #bearing41{top:var(--top);left:50%;transform:translateX(-50%)}}
+
+/* The risk cue changes ink and edge only; the target never moves under a tap. */
+body.ridge41 #assist41[data-risk="aim"]:enabled{
+ color:#802819;background:#ffe2ab;border-color:#ae4429;box-shadow:0 0 0 2px #fff6d8,0 3px 8px #23392466
+}
+
+@media(max-height:470px) and (orientation:landscape){
+ body.ridge41 #assist41{top:72%;width:max-content;max-width:51vw}
+}
+body.ridge41:has(#assist41[data-risk="aim"]) #alert31 #tip31{display:block}
+
+/* A detailed offer may need two lines. Reserve the crouch control's lane. */
+@media(max-width:620px) and (orientation:portrait){
+ body.ridge41 #assist41{max-width:min(73vw,calc(100vw - 158px));text-wrap:balance}
+}
+@media(max-height:650px) and (max-width:620px) and (orientation:portrait){
+ body.ridge41.armedPlay #pad{width:95px;height:95px;bottom:calc(var(--base3) + 74px)}
+}
+
+body.ridge41 #assist41:disabled{white-space:pre-line}
+
+/* A locked pointer sends every click to the canvas. Show the actual keyboard
+   commands in place of disabled touch controls. Alt restores the original HUD. */
+#pointerKeys415,#gunKeys415{display:none}
+body.ridge41.locked415 #tools>button,
+body.ridge41.locked415 #rangeActs>button:not(#breath3),
+body.ridge41.locked415 :is(#lower,#pad,#mobile),
+body.ridge41.locked415.armedPlay #drawKeys415{display:none!important}
+body.ridge41.locked415 :is(#pointerKeys415,#gunKeys415){
+ display:grid;gap:5px;align-content:center;text-align:right;white-space:nowrap;
+ color:#fff6d7;font:650 12px/1.3 system-ui;padding:7px 10px;
+ border:1px solid #ffefc53b;border-radius:12px;background:#143635df;
+ box-shadow:0 2px 5px #18251029;pointer-events:none
+}
+body.ridge41.locked415 :is(#pointerKeys415,#gunKeys415) kbd{
+ display:inline-block;min-width:17px;box-sizing:border-box;
+ font:800 11px/16px system-ui;text-align:center;padding:0 4px;
+ background:#ffedc4;color:#473823;border-radius:4px;box-shadow:0 1px #9f8961
+}
+body.ridge41.locked415 #rangeActs #breath3{
+ right:0;bottom:65px;height:27px;width:auto;flex-direction:row;gap:6px;
+ color:#fff1cc;background:#133639e6;border:none;border-radius:8px;box-shadow:none;padding:0 10px
+}
+body.ridge41.locked415 #breath3:before{content:'Shift';color:#ffd77d}
+@media(max-width:720px),(max-height:425px){
+ body.ridge41.locked415 :is(#pointerKeys415,#gunKeys415){font-size:10px;gap:3px;padding:4px 6px}
+ body.ridge41.locked415 :is(#pointerKeys415,#gunKeys415) kbd{font-size:10px;line-height:14px;min-width:13px;padding:0 2px}
+}
+
+/* Leave both flags clear and keep the Alt return cue above the weapon strip. */
+@media(max-width:515px) and (orientation:landscape){
+ body.ridge41.locked415 #pointerKeys415{padding-inline:3px}
+}
+@media(max-width:850px){
+ body.ridge41 #mouseHint351{
+  top:calc(var(--top) + 53px);bottom:auto;left:auto;right:calc(var(--edge) + 53px);
+  font-size:11px;padding:5px 7px;transform:none;white-space:normal;
+  text-align:center;max-width:min(130px,calc(100vw - 239px))
+ }
+}
+@media(max-height:470px) and (max-width:540px) and (orientation:landscape){
+ body.ridge41 #assist41{max-width:calc(100vw - 270px);top:69%;padding:6px 8px;text-wrap:balance}
+}
+
+body.ridge41 #actionBar{
+ min-width:210px;padding:9px 16px 12px;background:#13342ff2;border-radius:14px;
+ border:1px solid #ffebb64d;box-shadow:0 3px 8px #14281f3b
+}
+body.ridge41 #doing{
+ display:block;font-size:12px;line-height:1.4;white-space:pre-line;
+ color:#d5edda;font-variant-numeric:tabular-nums
+}
+body.ridge41 #doing::first-line{color:#fff0be;font-size:15px;font-weight:800;line-height:1.55}
+body.ridge41 #progress{background:#ffc458;box-shadow:none}
+@media(max-height:400px){
+ body.ridge41 #actionBar{bottom:4%;padding:6px 12px 9px}
+ body.ridge41 #doing::first-line{font-size:13px}
+}
+
+#stopHelp415[hidden]{display:none!important}
+body.ridge41 #actionBar:has(#stopHelp415:not([hidden])){
+ display:grid;grid-template-columns:auto auto;align-items:center;gap:0 11px;padding-inline:12px
+}
+body.ridge41 #actionBar:has(#stopHelp415:not([hidden])) i{grid-column:1/-1}
+body.ridge41 #stopHelp415{
+ pointer-events:auto;color:#3e2d13;background:#ffdf91;border:1px solid #fff0b4;
+ font-size:14px;min-height:44px;padding:0 12px;border-radius:11px
+}
+
+/* Keep the short-screen action row inside the paper while leaving full-sized buttons. */
+#bagScroll415:not(:empty){display:inline-block;margin-left:9px;color:#375c45;font-weight:750;white-space:nowrap}
+#paper[data-id=bag] article:focus-visible{outline:2px solid #66835380;outline-offset:-3px}
+@media(max-height:345px) and (orientation:landscape){
+ .ridge41 #paper[data-id=bag] header{padding-block:4px}
+ .ridge41 #paper[data-id=bag] #stats>div{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:4px}
+ .ridge41 #paper[data-id=bag] #stats>div>i{grid-column:1/-1}
+ .ridge41 #paper[data-id=bag] #stats>div>strong{font-size:14px;white-space:nowrap}
+}
+@media(max-width:380px){
+ #paper[data-id=bag] header{gap:6px;padding-inline:8px}
+ #paper[data-id=bag] header small{font-size:11px}
+ #bagScroll415:not(:empty){margin-left:4px}
+}
+
+/* In this band the two-line offer reached aim and the rifle slot. */
+@media (pointer:coarse) and (orientation:landscape) and (min-width:541px) and (max-width:660px) and (max-height:470px){
+ body.ridge41 #assist41[data-offer="rescue"]:enabled{max-width:calc(100vw - 316px);top:68%;padding:6px 8px;text-wrap:balance}
+}
+
+/* Use the compass ink for the selected flag, leaving the yellow action for Resume. */
+#route414{margin:10px 0 14px}
+#intel414{font-size:14px;font-weight:600;line-height:1.5;color:#ffdf94;border-left:3px solid #eabb62;padding:2px 0 2px 9px}
+#intel414:empty{display:none}
+#result41,#intel414{text-wrap:balance}
+#route414 [role=group]{display:grid;grid-template-columns:auto repeat(3,1fr);align-items:center;gap:8px;margin-top:9px}
+#compass414{font-size:14px;font-weight:700;color:#b5e7e5;margin-right:4px}
+#route414 button{background:#13322e54;border:1px solid #a8ded782;color:#e3f7e8;border-radius:7px;font-size:14px;min-height:42px;padding:0;transition:none}
+#route414 button[aria-pressed=true]{background:#a5e3de;color:#113c37;border-color:#c3f9f3}
+#route414 button[aria-pressed=true]::before{content:"";width:9px;height:4px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg);margin-right:6px}
+#route414 button:focus-visible{outline-offset:1px}
+#recent41:empty{display:none}
+#recent41>div{display:flex;column-gap:.9em;flex-wrap:wrap}
+#recent41 span{white-space:nowrap}
+#review41 .return41 button{transition:none}
+@media(max-width:860px),(max-height:690px){
+ #route414{margin:7px 0 10px}
+ #route414 [role=group]{gap:6px;margin-top:7px}
+ #route414 button{min-height:40px}
+ #intel414,#compass414{font-size:13px}
+}
+/* Keep the original SVG beside the controls on short, narrow landscape screens. */
+@media(min-width:480px) and (max-height:520px){
+ #review41{padding:1vh 1vw}
+ #review41 .debrief41{width:min(98vw,790px);max-width:none;grid-template-columns:1fr minmax(min(51vw,315px),1fr);padding:14px;gap:12px}
+ #map41 svg{height:auto;max-height:calc(98vh - 30px)}
+}
+@media(max-width:620px) and (min-height:521px) and (max-height:740px){
+ #review41{padding:1vh 2vw}
+ #review41 .debrief41{padding:14px;gap:10px}
+ #map41 svg{height:clamp(190px,36vh,280px)}
+}
+@media(max-height:410px),(max-width:620px) and (max-height:680px){
+ #modeName41{font-size:12px;letter-spacing:1px}
+ #review41 h2{font-size:22px;margin:2px 0}
+ #result41,#recent41{line-height:1.4;margin:5px 0}
+ #route414{margin:6px 0 8px}
+ #route414 [role=group]{margin-top:6px}
+ #route414 button,#review41 .return41 button{padding:0;min-height:38px;font-size:13px}
+ #stats41{gap:3px 9px;padding:5px 0;line-height:1.25}
+ #stats41 small{font-size:12px}
+ #stats41 b{font-size:16px}
+}
+@media(max-height:360px),(max-width:620px) and (max-height:610px){
+ #stats41{grid-template-columns:1fr 1fr 1.3fr}
+ #stats41>div{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+ #stats41 b{font-size:14px}
+ #intel414{padding-block:0;line-height:1.4}
+ #review41 .debrief41{padding:12px;gap:9px}
+}
+/* When there are previous attempts, set them beneath the map rather than
+   pushing Continue off the bottom of the landscape panel. */
+@media(min-width:480px) and (max-height:410px){
+ #review41 .debrief41:has(#recent41:not(:empty)){row-gap:0}
+ .meta41:has(#recent41:not(:empty)){display:contents}
+ .meta41>*{grid-column:2}
+ #map41{grid-column:1;grid-row:1/6}
+ #map41:has(+.meta41 #recent41:not(:empty)) svg{max-height:calc(98vh - 78px)}
+ .meta41>#recent41{grid-column:1;grid-row:6;text-align:center}
+ #recent41>div{justify-content:space-between;column-gap:2px}
+ .return41{grid-row:6}
+}
+
+@media(min-width:480px) and (max-width:560px) and (max-height:360px){
+ #stats41{grid-template-columns:.82fr 1fr 1.29fr;column-gap:4px}
+ #stats41>div{gap:2px}
+ #review41 .debrief41{padding:9px;column-gap:8px}
+ #review41 #route414{margin:4px 0}
+ #review41 #recent41{margin:2px 0}
+}
+
+/* If both flags answer, keep their left/right order even while the closest
+   flag changes. The text specifies a navigation mode, never relative safety. */
+#other415,#otherArrow415,#guide415{display:none}
+#bearing41[data-dual]{width:max-content;gap:5px;padding:4px 12px;line-height:1.15;font-variant-numeric:tabular-nums}
+#bearing41[data-dual] :is(#other415,#guide415,#otherArrow415){display:block}
+#bearing41[data-dual] svg{width:16px;height:16px}
+#bearing41[data-dual] #guide415{
+ order:2;white-space:pre;line-height:1.16;font-size:12px;
+ border-inline:1px solid #bfd9cb55;padding:0 10px;margin:0 4px;color:#b6e4dd
+}
+#bearing41[data-dual=west] #otherArrow415,#bearing41[data-dual=east] #arrow41{order:3}
+#bearing41[data-dual=west] #other415,#bearing41[data-dual=east] #distance41{order:4}
+@media(max-width:860px),(max-height:610px){
+ #bearing41[data-dual]{padding:3px 9px;gap:3px}
+ #bearing41[data-dual] svg{width:14px;height:14px}
+ #bearing41[data-dual] #guide415{padding:0 7px;margin:0 2px;font-size:11px}
+}
+@media(max-width:620px) and (orientation:landscape){
+ #bearing41[data-dual]{padding:3px 5px;gap:2px}
+ #bearing41[data-dual] #guide415{padding:0 4px;margin:0 1px}
+ body.ridge41 #bearing41[data-dual]{left:calc(50% + 32px)}
+ body.ridge41 #mission41:has(#strain41:not([hidden]))+#bearing41{top:var(--top)}
+ body.ridge41 #mission41:has(#strain41:not([hidden]))~#call41{left:calc(50% + 39px)}
+}
+@media(max-width:550px) and (orientation:landscape){
+ body.ridge41 #bearing41[data-dual]{left:calc(50% + 44px);padding-block:2px}
+ #bearing41[data-dual] :is(#distance41,#other415){width:46px;text-align:center;white-space:normal;font-size:11px;line-height:1.16}
+}
+@media(min-width:480px) and (max-height:410px){
+ #map41:has(+.meta41 #recent41:empty){grid-row:1}
+}
+@media(max-width:620px) and (orientation:portrait){
+ body.ridge41 #tools{width:auto}
+ body.ridge41 #bearing41[data-dual]{left:50%;transform:translateX(-50%)}
+}
+@media(max-width:620px) and (max-height:610px) and (orientation:portrait){
+ body.ridge41 #bearing41{top:calc(var(--top) + 100px)}
+ body.ridge41 #call41{top:calc(var(--top) + 137px)}
+ body.ridge41 #mission41:has(#strain41:not([hidden]))+#bearing41{top:calc(var(--top) + 120px)}
+ body.ridge41 #mission41:has(#strain41:not([hidden]))~#call41{top:calc(var(--top) + 156px)}
+}
+
+#result41{white-space:pre-line}
+#result41[data-review="end"]::first-line{font-weight:700;color:#ffdf94}
+#time41{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Compare the active flag and the possible exit without making the latter clickable. */
+body.ridge41 #bearing41[data-plan]{gap:5px;padding:6px 10px}
+body.ridge41 #bearing41[data-plan]::after{
+ content:attr(data-plan);border-left:1px solid #efdfa466;padding-left:7px;
+ font-size:12px;font-weight:650;color:#ffde97
+}
+@media(max-width:620px) and (orientation:landscape){
+ body.ridge41 #bearing41[data-plan]{left:calc(50% + 32px);font-size:11px;gap:3px;padding:5px 6px}
+ body.ridge41 #bearing41[data-plan]::after{font-size:11px;padding-left:5px}
+}
+@media(max-width:550px) and (orientation:landscape){
+ body.ridge41 #bearing41[data-plan]{left:calc(50% + 44px)}
+}
+
+.heading415{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.heading415 h2{flex:none}
+#shotKey415{font-size:12px;line-height:1.3;text-align:right;text-wrap:balance;color:#ffda8a}
+#shotKey415[hidden]{display:none}
+
+/* Keep the two bearings in a fixed west/east order. The navigator may be
+   following the closer flag or a pin. Fill only the tracked pennant. */
+#bearing41[data-dual]{isolation:isolate;--tail415:27px;--end415:6px}
+#bearing41[data-dual] #distance41{position:relative;color:#133932}
+#bearing41[data-dual] #distance41::before{
+ content:"";position:absolute;inset:-4px calc(-1 * var(--end415)) -4px calc(-1 * var(--tail415));
+ background:#ffdf94;border-radius:13px;z-index:-1;pointer-events:none
+}
+#bearing41[data-dual] #arrow41{z-index:1}
+#bearing41[data-dual] #arrow41 path{fill:#16473e;stroke:#16473e}
+#bearing41[data-dual] #otherArrow415 path{fill:none;stroke:#d2f2ed;stroke-width:2.1}
+#bearing41[data-dual] #other415{color:#e0f3ee}
+@media(max-width:860px),(max-height:610px){
+ #bearing41[data-dual]{--tail415:21px;--end415:4px}
+}
+@media(max-width:620px) and (orientation:landscape){
+ #bearing41[data-dual]{--tail415:18px;--end415:2px}
+}
+@media(max-width:550px) and (orientation:landscape){
+ #bearing41[data-dual] #distance41::before{inset-block:-1px}
+}
+
+#location41.stand415{color:#ffde96;text-decoration:underline;text-underline-offset:2px}
+
 </style></head>
 <body>
 <canvas id="field" aria-label="归途，兔兵的乡间小路"></canvas>
 <div id="badge" class="play hud"><svg viewBox="0 0 46 50"><path d="M9 45Q19 26 31 8M18 33Q9 32 10 20Q20 23 18 33 M23 24Q15 20 19 10Q27 16 23 24 M28 16Q24 6 35 2Q37 13 28 16M26 23Q30 13 42 16Q37 26 26 23M20 33Q25 24 37 27Q32 36 20 33M13 42Q24 40 30 44" fill="#ffe78a" stroke="#fffbdf"/></svg><div><small>归途 · P3.4</small><div id="area">风车麦田</div></div></div>
-<div id="tools" class="play hud"><button id="bagButton" title="背包 · I" aria-label="背包"></button>
+<div id="tools" class="play hud">
+<div id="pointerKeys415"><div><kbd>I</kbd> 背包 <kbd>M</kbd> 地图</div><div>按住 <kbd>Alt</kbd> 操作</div><div id="drawKeys415"><kbd>V</kbd> 拔枪</div></div>
+<button id="bagButton" title="背包 · I" aria-label="背包"></button>
 <button title="乡间地图 · M" id="guide" aria-label="乡间地图"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17" fill="#f7d890"/><path d="M3 14l6-4 6 4 6-4" stroke="#82a45a"/></svg><span>地图</span></button>
 <button id="fold" title="试衣间 · B" aria-label="试衣间"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 1 3 3v2L2 18v1h20v-1l-10-7" fill="#b4c373"/></svg><span>换装</span></button>
 <button id="sound" title="环境音" aria-label="环境音"><svg viewBox="0 0 24 24"><path d="M10 4 5 9H2v6h3l5 5Z" fill="#e3965d"/><path id="signal" d="M14 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
@@ -1405,7 +1773,7 @@ body.ridge41 #alert31{top:calc(var(--top) + 43px);left:50%}
 <div id="shade" hidden></div>
 <section id="paper" role="dialog" aria-label="行囊" hidden></section>
 <div id="fade"></div>
-<div id="actionBar" hidden><span id="doing"></span><button id="abort33" hidden>停笔</button><i><em id="progress"></em></i></div>
+<div id="actionBar" hidden><span id="doing"></span><button id="stopHelp415" type="button" hidden>停止救助</button><button id="abort33" hidden>停笔</button><i><em id="progress"></em></i></div>
 
 <button id="story35" class="play hud" title="归途手记 · N" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff0b7" d="M4 21V3H6V21Z"/><path fill="#6bc2d7" d="M6 4L22 9L6 15Z"/><path fill="#fff9df" d="M6 7L16 9L6 12Z"/></svg><span></span></button>
 <button id="touch35" class="play hud" hidden></button>
@@ -1524,6 +1892,7 @@ body.ridge41 #alert31{top:calc(var(--top) + 43px);left:50%}
  <div id="loadTimer" hidden><b></b><div><i></i></div></div>
  <div id="weapons3"></div>
  <div id="rangeActs">
+   <div id="gunKeys415"><div><kbd>右键</kbd> 瞄准　<kbd>左键</kbd> / <kbd>空格</kbd> 射击</div><div><kbd>R</kbd> 换弹　<kbd>V</kbd> 收枪</div></div>
    <button id="breath3" aria-label="屏息" title="屏息 · Shift">屏息</button>
    <button id="reload3" title="换弹 · R" aria-label="换弹"><svg viewBox="0 0 24 24"><path d="M5 7A9 9 0 1 1 3 14M5 2v5h6"/><path fill="#f6b641" d="M10 17V9l2-3 2 3v8Z"/></svg><span>换弹</span></button>
    <button id="aim3" title="开镜 · 右键" aria-label="瞄准"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 1v9m0 12v9M1 16h9m12 0h9"/><circle cx="16" cy="16" r="2" fill="currentColor"/></svg><span>瞄准</span></button>
@@ -1667,16 +2036,19 @@ body.ridge41 #alert31{top:calc(var(--top) + 43px);left:50%}
  <div id="mission41">
   <div class="place41"><span id="location41"></span><small id="time41"></small></div>
   <button id="hp41" title="打开背包"><svg viewBox="0 0 24 24"><path fill="#f87a57" d="M12 21C6 16 2 13 2 8A5.5 5.5 0 0 1 12 5 5.5 5.5 0 0 1 22 8C22 13 18 17 12 21Z"/></svg><b id="life41"></b><i><em id="bar41"></em></i><span id="condition41"></span></button>
+  <button id="vitals41" title="健康影响生命上限，打开背包查看"><span id="health41"></span><i><em id="well41"></em></i><span id="energy41"></span></button>
+  <div id="strain41" hidden></div>
   <div class="quick41"><button id="patch41"></button><button id="check41" title="地图与暂停 · M">地图</button></div>
  </div>
  <button id="bearing41" aria-label="查看蓝白旗方向"><svg viewBox="0 0 24 24" id="arrow41"><path d="m12 2 9 19-9-5-9 5z" fill="#92dbf0" stroke="#edfffb"/></svg><span id="distance41"></span></button>
  <div id="call41" hidden></div>
+ <button id="assist41" hidden></button>
 </div>
 <div id="intro41" class="cover41" hidden>
  <div class="titlecard41">
-  <div class="brand41"><svg viewBox="0 0 46 38"><path d="M6 35 10 3" stroke="#f2d78a" stroke-width="3"/><path fill="#8ee0e1" d="M10 4Q16 1 27 6T43 6L40 24Q32 27 23 22T8 22Z"/><path fill="#fff6d1" d="M9 10Q16 7 26 12T42 12L41 18Q33 21 24 16T8 16Z"/></svg>归 途<i></i><span>P4.1　白盒演练</span></div>
+  <div class="brand41"><svg viewBox="0 0 46 38"><path d="M6 35 10 3" stroke="#f2d78a" stroke-width="3"/><path fill="#8ee0e1" d="M10 4Q16 1 27 6T43 6L40 24Q32 27 23 22T8 22Z"/><path fill="#fff6d1" d="M9 10Q16 7 26 12T42 12L41 18Q33 21 24 16T8 16Z"/></svg>归 途<i></i><span>P4.1-D1.5　北坡演练</span></div>
   <h1>北坡封锁线</h1>
-  <p>穿过封锁线，抵达山脊后的蓝白旗。</p>
+  <p>穿过封锁线，抵达蓝白旗。红旗指示守军调防，北院有通信员求助。</p>
   <div class="select41" role="group" aria-label="选择演练版本">
     <button id="mode41A"><b>A</b>地形</button><button id="mode41B"><b>B</b>换岗</button><button id="mode41C"><b>C</b>火力</button>
   </div>
@@ -1685,15 +2057,15 @@ body.ridge41 #alert31{top:calc(var(--top) + 43px);left:50%}
   <button class="go41" id="enter41">开始演练<span>→</span></button>
   <div class="options41"><button id="sound41">声音开</button><a href="https://yixuanqi.github.io/PhotoGallery/anim-war-p3/?v=3.5.3&amp;front=1" target="_blank" rel="noopener noreferrer">P3.5.3 旧北坡 ↗</a></div>
  </div>
- <div class="legend41"><span class="kb41">WASD 移动　 Shift 跑　 C 蹲起　 左键射击　 右键瞄准　 Alt 光标　 I 背包　 M 地图</span><span class="tap41">左侧移动　·　右侧划屏转向　·　点击枪械切换</span></div>
+ <div class="legend41"><span class="kb41">WASD 移动　 Shift 跑　 C 蹲起　 左键 / 空格射击　 右键瞄准　 F 救助或拾取　 I 背包　 M 地图</span><span class="tap41">左侧移动　·　右侧划屏转向　·　点击枪械切换</span></div>
 </div>
 <div id="review41" class="cover41" hidden>
  <div class="debrief41">
   <div id="map41"></div>
   <div class="meta41"><div class="brand41" id="modeName41"></div>
-   <h2 id="status41"></h2><div id="result41"></div>
+   <div class="heading415"><h2 id="status41"></h2><div id="shotKey415" hidden>空格射击 · 矮墙需绕行</div></div><div id="result41"></div>
    <div id="stats41"></div><div id="recent41"></div>
-   <p class="kb41">Shift 跑　C 蹲起　B 包扎　I 背包<br>1 / 2 / 3 切枪　R 换弹　V 收枪　Alt 光标</p>
+   <p class="kb41">Shift 跑　C 蹲起　B 包扎　F 救助或拾取　I 背包<br>1 / 2 / 3 切枪　R 换弹　V 收枪　Alt 光标</p>
    <div class="return41"><button id="resume41" class="go41">继续</button><button id="retry41">重新出发</button><button id="choose41">选版本</button></div>
   </div>
  </div>
@@ -3548,7 +3920,7 @@ const ridgeBlock41=ridgeCoords41([
  [25,138,12,7],[0,124,9,8],[27,118,10,11],[-63,119,8,7],[-40,114,8,6],
  [-13,111,7,8],[40,121,11,6],[71,124,10,10],[6,96,7,7],[34,92,10,6],
  [-52,84,12,5],[-20,94,10,8],[49,95,6,10],[57,83,13,4],[52,67,5,7],
- [-28,64,9,7],[7,73,10,5],[-55,38,11,7],[31,40,14,7],[-3,30,13,5],[-25,120,3,11],[19,42,3,7],[-5,71,13,6]
+ [-28,64,9,7],[7,73,10,5],[-55,38,11,7],[31,40,14,7],[-3,30,13,5],[-25,120,3,11],[19,42,3,7],[-5,71,13,6],[-5.6,58.55,2.4,.65,'lineStock']
 ]);
 const ridgeBags41=ridgeCoords41([
  [-31,150,8,1],[7,150,7,1],[15.4,134,7,1],[14,112,5,1],[-62,129,6,1],[-40,101,8,1],
@@ -3670,16 +4042,18 @@ canopyDepth34.onBeforeCompile=breezeShader34;
 for(const material of [landscapeMat,contourMat]){
  material.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{bunnyFocus:cutaway,cutawayEnabled,chaseEye,chaseForward});
-  s.vertexShader='varying vec3 cutPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    cutPoint=(modelMatrix*vec4(transformed,1.)).xyz;`);
+  // Preserve the authored surface flag on the paint and the ink. A stone
+  // and foliage can share the same batched draw call and material.
+  s.vertexShader='attribute float intact415; varying vec4 cutPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    cutPoint=vec4((modelMatrix*vec4(transformed,1.)).xyz,intact415);`);
   breezeShader34(s);
-  s.fragmentShader=`varying vec3 cutPoint;
+  s.fragmentShader=`varying vec4 cutPoint;
    uniform vec3 bunnyFocus,chaseEye,chaseForward;
    uniform bool cutawayEnabled;
    `+s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-    if(cutawayEnabled){
+    if(cutawayEnabled&&cutPoint.w<.5){
      vec3 toBody=bunnyFocus-chaseEye;
-     vec3 offset=cutPoint-chaseEye;
+     vec3 offset=cutPoint.xyz-chaseEye;
      float depth=dot(offset,chaseForward);
      float endDepth=dot(toBody,chaseForward);
      // Test camera depth as well as proximity to the rabbit. In particular
@@ -3738,7 +4112,7 @@ function displace(x,z,objs=blocks,duck=false){
  }
  return [x,z]
 }
-function segmentObstruction(a,b,barnCutaway=false){
+function segmentObstruction(a,b,barnCutaway=false,boom415=false){
  let limit=1;
  const minX=Math.min(a.x,b.x)-.25,maxX=Math.max(a.x,b.x)+.25;
  const minZ=Math.min(a.z,b.z)-.25,maxZ=Math.max(a.z,b.z)+.25;
@@ -3748,6 +4122,18 @@ function segmentObstruction(a,b,barnCutaway=false){
    // The same test serves both the close camera and long guard sightlines.
    const pad=p.w+p.d+p.r;
    if(p.x<minX-pad||p.x>maxX+pad||p.z<minZ-pad||p.z>maxZ+pad)continue;
+   // The rear boom can skim the top of the sign beside the timber.
+   // Keep the wider cylinder for walking, sight and the ballistic origin.
+   // Only ease a long orbit that is already clear. Do not enter this
+   // path while raising the scope. The two slope limits avoid flip-flop.
+   if(boom415&&p.stockSign415&&gunReady()&&!task&&!routePlan){
+    const pastLip=combat.eyeDistance>combat.shotSpan415+.02;
+    const run=Math.hypot(dx,dz),slope=run>.01?(b.y-a.y)/run:0;
+    const gap=Math.max(0,Math.hypot(a.x-p.x,a.z-p.z)-(p.r+.07));
+    const margin=pastLip?0:.035;
+    if((pastLip||(!combat.aim&&!combat.zoom))&&slope>0&&
+       a.y>=p.hi-.012&&a.y+(slope-margin)*gap>=p.hi+.037)continue
+   }
    let u=0,v=limit;
    if(p.r>0){
     const dx0=a.x-p.x,dz0=a.z-p.z;
@@ -3772,7 +4158,23 @@ function segmentObstruction(a,b,barnCutaway=false){
    }
    if(u>v)continue;
    const y=a.y-p.grade*(a.z-p.z),dy=b.y-a.y-p.grade*dz;
-   const lo=p.lo-.2,hi=p.hi+(p.r?.27:.2);
+   // Do not mistake the padded space above a crate for its vertical face
+   // when the rear camera ray climbs away from the player. The lens itself
+   // still needs full clearance, as do every AI, projectile and aim query.
+   const lid=boom415&&p.lid415&&dy>0&&y+dy>=p.hi+.24;
+   // An overhead look still needs the full vertical margin. Ease it
+   // back in as the boom ceases to skim the top and turns upwards.
+   let extra=.2;
+   if(lid){
+    // Only preserve a clear orbit. At a grazing angle a lid may rise
+    // across the character again a few degrees later. Require space for
+    // the helmet silhouette (.74 m) and clearance at the closest yaw too.
+    const horizontal=Math.max(.001,Math.hypot(dx,dz)),slope=dy/horizontal;
+    const gap=Math.hypot(Math.max(0,Math.abs(a.x-p.x)-p.w-.24),Math.max(0,Math.abs(a.z-p.z)-p.d-.24));
+    if(gap>=.74&&y+slope*gap>=p.hi+.045)
+     extra=mix(.045,.2,sm(.21,.44,slope))
+   }
+   const lo=p.lo-.2,hi=p.hi+(p.r?.27:extra);
    if(Math.abs(dy)<1e-8){if(y<lo||y>hi)continue}
    else{
     const l=(lo-y)/dy,h=(hi-y)/dy;
@@ -3814,6 +4216,8 @@ function batch(root,parent,dynamic=false){
     a.i=a.pN>65535?new Uint32Array(a.iN):new Uint16Array(a.iN);
     a.f=a.eN>65535?new Uint32Array(a.fN):new Uint16Array(a.fN);
     a.flex=new Uint8Array(a.pN);a.rim=new Uint8Array(a.eN);
+    if(!dynamic&&!a.plank)a.intact=new Uint8Array(a.pN);
+    if(a.eN)a.inkIntact=new Uint8Array(a.eN);
     a.pi=a.ii=a.ei=a.fi=0;
  }
  function visit(o){
@@ -3830,6 +4234,10 @@ function batch(root,parent,dynamic=false){
     const g=o.geometry, ink=o.userData.w||0, c=new T.Color(o.userData.c),pos=g.attributes.position;
     if(!g.attributes.normal)g.computeVertexNormals();
     nmat.getNormalMatrix(mat);const start=a.pi/3,k=a.ei/3,tree=o.userData.tree34;
+    if(o.userData.intact415){
+     a.intact?.fill(1,start,start+pos.count);
+     if(ink>0)a.inkIntact.fill(1,k,k+pos.count)
+    }
     if(tree)a.leafy=true;
     for(let j=0;j<pos.count;j++){
       temp.fromBufferAttribute(pos,j).applyMatrix4(mat);
@@ -3852,8 +4260,10 @@ function batch(root,parent,dynamic=false){
     // Keep the source primitive behind each solid triangle without adding
     // draw calls. Tree crowns and shrubs bend in wind; trunks stay opaque.
     if(parent===world&&!dynamic){
+     a.parts353??=[];
      const leaves=!!o.userData.softSight353;
-     (a.parts353??=[]).push({start:a.ii,count,source:o.id,leaves})
+     // Surface glints share the static draw call but have no thickness in play.
+     if(!o.userData.ripple412)a.parts353.push({start:a.ii,count,source:o.id,leaves})
     }
     for(let i=0;i<count;i++){const ix=indices?indices[i]:i;a.i[a.ii++]=ix+start;if(ink>0)a.f[a.fi++]=ix+k}
    }
@@ -3868,6 +4278,7 @@ function batch(root,parent,dynamic=false){
    }
    g.computeBoundingSphere();
    if(isInk||!dynamic&&!a.plank)g.setAttribute('flex34',new T.BufferAttribute(isInk?a.rim:a.flex,1,true));
+   if(isInk||a.intact)g.setAttribute('intact415',new T.BufferAttribute(isInk?a.inkIntact:a.intact,1));
    const m=new T.Mesh(g,isInk?contourMat:a.plank?plankMat:dynamic?base:landscapeMat);m.castShadow=!isInk&&!a.plank;m.receiveShadow=!!a.plank&&!isInk; if(isInk&&!dynamic){m.userData.ink=true}
    if(a.leafy&&m.castShadow)m.customDepthMaterial=canopyDepth34;
    if(!isInk&&a.parts353)m.userData.parts353=a.parts353;
@@ -4316,7 +4727,7 @@ function stoneBlock(x,y,z,w,h,d,yaw){
   const u=V().fromBufferAttribute(p,i),a=u.clone().clamp(lo,hi),norm=u.sub(a).normalize();
   a.addScaledVector(norm,r);p.setXYZ(i,a.x,a.y,a.z);n.setXYZ(i,norm.x,norm.y,norm.z)
  }
- const m=env.mesh(stage,g,one(stones),.031);m.position.set(x,y,z);m.rotation.y=yaw;
+ const m=env.mesh(stage,g,one(stones),.031);m.position.set(x,y,z);m.rotation.y=yaw;return m
 }
 function wall(ax,az,bx,bz,layers=3){
  const len=Math.hypot(bx-ax,bz-az),yaw=-Math.atan2(bz-az,bx-ax);
@@ -4490,6 +4901,51 @@ function litNorth35(x,z){
  return sq(x-u)+sq(z-v)<sq(3.25)&&segmentObstruction(V(16,land(16,-106)+7,-106),V(x,floorAt(x,z)+1.2,z))>=1
 }
 const westTrail35=ridgeRoads41.west,mainTrail35=ridgeRoads41.road;
+// An abandoned field line crosses the return road, with loose coils by
+// the snag. Keep it on the terrain, not on the player's screen. The paint
+// must not consume the seeded foliage sequence or create cover.
+function lineToRelay415(){
+ const stroke=(points,width,c)=>{
+  pen.beginPath();pen.moveTo(...points[0]);
+  for(let i=1;i<points.length;i++)pen.lineTo(...points[i]);
+  pen.lineWidth=width;pen.strokeStyle=c;pen.stroke()
+ };
+ const wire=(points)=>{
+  stroke(points,.34,'#7d49294d');
+  stroke(points,.205,'#3f392e');
+  stroke(points,.07,'#918362')
+ };
+ pen.save();pen.lineCap='round';pen.lineJoin='round';
+ const run=[[-.7,-167.8],[-.7,-165.2],[.41,-162.66],[.57,-161.8],[.29,-160.2],[.04,-158.8],
+  [-.28,-158],[-.47,-156.2],[.2,-155],[1.04,-154.4],[1.44,-153.9],[1.43,-153.41],[1.02,-153.06],
+  [.38,-153.15],[.05,-153.56],[.05,-154.25],[.49,-154.65],[1.45,-154.55],[2.82,-153.65],[3.3,-152.68]];
+ const tail=[[3.5,-151.6],[3.67,-150.86],[3.14,-150.31],[.23,-148.73],[-.75,-147.36],[-1.64,-145.5],
+  [-2.01,-143.57],[-1.6,-141.5],[-1.67,-139.18],[-2.52,-136.11],[-2.38,-134.2],[-2.89,-133.39]];
+ // Scuffed drag marks in the steep grass, a heel pattern turning towards
+ // the operator. These are old prints, not a breadcrumb or a compass.
+ for(let i=0;i<19;i++){
+  const f=i/18,z=-149.8+14.7*f,x=3.1-5.86*Math.sqrt(f)+.19*cos(i*PI);
+  pen.save();pen.translate(x,z);pen.rotate((i<5?.57:.21)+cos(i*4)*.13);
+  pen.fillStyle=i%3===0?'#6d472966':'#774b2c4f';
+  pen.fillRect(-.16,-.23,.32,.29);pen.fillRect(-.14,.15,.28,.14);pen.restore()
+ }
+ wire(run);wire(tail);
+ for(const [x,z,s] of [[3.3,-152.68,1],[3.5,-151.6,-1]]){
+  stroke([[x,z],[x+.09*s,z+.27*s]],.105,'#c57735');
+  stroke([[x,z],[x-.23*s,z+.23*s]],.078,'#dda851')
+ }
+ // Scraps of the same signal cloth tied to the radio. The long strip is
+ // caught under a loose loop and lies flat across the track.
+ for(const [x,z,a,k] of [[1.36,-153.8,.25,1],[-1.68,-144.66,-.36,.64],[-2.53,-135.04,.52,.51]]){
+  pen.save();pen.translate(x,z);pen.rotate(a);pen.scale(k,k);
+  pen.beginPath();pen.moveTo(-.39,-.42);pen.lineTo(.28,-.56);pen.lineTo(.7,.86);
+  pen.lineTo(.82,2.18);pen.lineTo(.26,1.81);pen.lineTo(-.45,2.36);pen.lineTo(-.33,.64);pen.closePath();
+  pen.fillStyle='#2687a2';pen.fill();pen.strokeStyle='#584632';pen.lineWidth=.095;pen.stroke();
+  stroke([[-.16,-.3],[-.055,.7],[-.16,1.85]],.23,'#ffe5a5');
+  stroke([[-.42,.33],[.5,.15]],.16,'#443a2d');pen.restore()
+ }
+ pen.restore()
+}
 function buildRidge41(){
  const old=seed;seed=4101227;
  const post=fieldBox, bark=0x75442f,moss=0x708449,pine=0x935431,honey=0xd9974d,slate=0x455365,
@@ -4537,7 +4993,29 @@ function buildRidge41(){
  road(ridgeRoads41.drain.slice(7),2.73,'#dfae6c');
  road(mainTrail35,5.56,'#e7a45b',true);
  spot(59,-90,3.1,13.75,'#beaa68');spot(59,-90,2.12,12.1,'#739578');
- spot(-34,-171,8,6,'#d9a657');
+ spot(goal41.x,goal41.z,8,6,'#d9a657');
+ lineToRelay415();
+ // Paint the actual collection area onto the terrain, between the two
+ // posts. No meshes, collision, new randomness or screen-space overlays.
+ const paintRing=(radius,start,end,colour,width)=>{
+  pen.beginPath();pen.arc(goal41.x,goal41.z,radius,start,end);
+  pen.strokeStyle=colour;pen.lineWidth=width;pen.stroke()
+ };
+ pen.save();
+ const rim=rendezvousRadius415-.16;
+ for(let k=0;k<16;k++){
+  const from=k*TAU/16+.022,to=(k+1)*TAU/16-.022;
+  paintRing(rim,from,to,'#85582c',.42);
+  paintRing(rim,from,to,k%2?'#237595':'#fff5cf',.30)
+ }
+ // A pair of crossed canvas strips at the handoff point.
+ pen.translate(goal41.x,goal41.z);pen.rotate(PI/4);
+ for(let k=0;k<2;k++){
+  pen.fillStyle='#245d76';pen.fillRect(-1.44,-.29,2.88,.58);
+  pen.fillStyle='#ffefbb';pen.fillRect(-1.32,-.16,2.64,.32);
+  pen.rotate(PI/2)
+ }
+ pen.restore();
  // Hard cover can be recognised by its dark base stripe. Lighter sandbags
  // are low cover. Their physical top and the actual rounded mesh coincide.
  function sand(x,z,w,h=1.21){
@@ -4584,7 +5062,41 @@ function buildRidge41(){
  for(const [l,r] of ridgeFence41)paling(l,r);
  // Silhouettes vary by route. West is log stacks and a pine shelter,
  // centre is plaster and red oxide, east is limestone and teal sluices.
- function structure(x,z,w,d){
+ // Timbers left for the broken field line. The sign marks the western
+ // end, and the canvas wraps only the last few boards. Keep a flat,
+ // walkable shoulder on both long faces. No visual-only collision box.
+ function lineStock415(x,z,w,d){
+  const high=Math.max(...[-1,1].flatMap(s=>[-1,1].map(t=>land(x+s*w*.5,z+t*d*.5))));
+  const top=high+2.19,base=high-.65;
+  post(x,base+(top-base)*.5,z,w-.045,top-base-.05,d-.06,0x784630,.013);
+  const tones=[0xb67942,0xd3914d,0xba7641,0xd49758,0xb97744,0xb5733e,0xcf8b4d,0xb77140];
+  for(let i=0;i<8;i++){
+   const by=top-.18-.324*i;
+   post(x,by,z,w-.015,.304,d-.02,tones[i],.009);
+   for(const s of [-1,1])for(let j=0;j<3;j++){
+    const ex=x+s*(w*.5-.01),ez=z+d*(j-1)*.32;
+    post(ex,by,ez,.022,.27,d*.292,i%3===j?0xe6ac6a:0xd69a57,.006)
+   }
+  }
+  // A folded rain sheet, bound with two straps and buckles.
+  post(x+.38,top-.034,z,w-.78,.069,d,0x558a81,.009);
+  for(const s of [-1,1]){
+   const sz=z+s*d*.5;
+   post(x+.38,top-.26,sz,w-.78,.53,.047,0x57877f,.009);
+   post(x+.38,top-.46,sz+.025*s,w-.81,.047,.025,0x9bb49a,.004);
+   for(const k of [-1,1]){
+    const px=x+w*k*.334;
+    post(px,top-1.18,sz+.04*s,.102,2.37,.055,steel,.006);
+    post(px,top-.63,sz+.073*s,.143,.159,.035,0xdab47b,.005);
+    post(px,top-.63,sz+.095*s,.076,.067,.018,0x5e5141,0)
+   }
+  }
+  for(const k of [-1,1])post(x+w*k*.334,top,z,.108,.042,d+.14,steel,.005);
+  contact(x,z,w*.68,d*.78);
+  solid(x,z,w,d,0,top-land(x,z)+.02);blocks.at(-1).lid415=true
+ }
+ function structure(x,z,w,d,tag){
+  if(tag==='lineStock')return lineStock415(x,z,w,d);
   const y=land(x,z),wood=x< -18,canal=x>34,booth=x===16&&z===-106;
   const kind=booth?'booth':w===3?'wall':d>=6.95?'house':wood?'logs':canal?'stone':'crate';
   const h={wall:3.12,booth:4.5,house:4.4,logs:2.69,stone:2.8,crate:2.89}[kind];
@@ -4629,6 +5141,9 @@ function buildRidge41(){
    }
    post(x,top+ridgeH+.1,z,w+.76,.22,.41,roof,.012);
    if(!booth)post(x+w*.23,top+.87,z-d*.18,.87,2.65,.78,0xad7754,.015);
+   if((x===-28&&z===-136)||(x===52&&z===-133)){
+    signalRoofs413.push({x:x+(x<0?-.16:.36)*w,y:top+ridgeH+.2,z,wing:x<0?'road':'drain'})
+   }
    solid(x,z,w,d,0,top+ridgeH-y);
   }else{
    if(kind==='logs'){
@@ -4657,19 +5172,22 @@ function buildRidge41(){
     for(const r of [.25,.5,.75])post(x,high+r*h,z,w+.054,.055,d+.045,0xa67e4e,0)
    }
    post(x,top+.058,z,w+.12,.16,d+.12,kind==='wall'?rust:kind==='logs'?pine:kind==='crate'?honey:0xe7c298,.017);
-   solid(x,z,w,d,0,top+.14-y)
+   solid(x,z,w,d,0,top+.14-y);
+   // The lid is flat. Its painted upper face is at top + .138. Only the
+   // rear camera boom may pass above this lid with a closer clearance.
+   if(kind==='crate')blocks.at(-1).lid415=true
   }
   contact(x,z,w*.67,d*.72)
  }
  ridgeBlock41.forEach(a=>structure(...a));
- // The arch is clipped as a single piece when the camera follows a crouched rabbit.
+ // The arch stays visible. Camera clearance is resolved on its solid triangles.
  const bed=waterBed41,xWater=59;
  const water=new T.Mesh(new T.PlaneGeometry(3.76,22.8).rotateX(-PI/2),
   new T.MeshLambertMaterial({color:0x57bbc5,emissive:0x09333a,transparent:true,opacity:.87,depthWrite:false}));
  scene.add(water);water.position.set(xWater,bed+.136,-90);
  for(let i=0;i<48;i++){
   const x=xWater+rr(-1.78,1.78),z=rr(-101,-79),s=rr(.06,.26);
-  post(x,bed+.15,z,s*1.7,.017,.058,one([0x97d2b6,0x8ad6d9,0xdfffec]),0)
+  post(x,bed+.15,z,s*1.7,.017,.058,one([0x97d2b6,0x8ad6d9,0xdfffec]),0).userData.ripple412=true
  }
  for(const side of [-1,1]){
   for(let i=0;i<34;i++){
@@ -4678,13 +5196,19 @@ function buildRidge41(){
    for(const j of [-1,0,1])post(x,land(x,z)+.26,z,.05,rr(.48,.99),.06,one([0x819631,0x92ae42,0x548343]),0).rotation.z=j*.28
   }
   const x=59+side*3;
-  for(let i=0;i<4;i++)for(let row=0;row<8;row++)stoneBlock(x,bed+.21+row*.481,-95.25+i*1.5,2,.51,1.54,0);
+  for(let i=0;i<4;i++)for(let row=0;row<8;row++){
+   const block=stoneBlock(x,bed+.21+row*.481,-95.25+i*1.5,2,.51,1.54,0);
+   block.userData.intact415=true
+  }
   solid(x,-93,2,6,0,3.81);
-  for(const end of [-1,1])for(let k=0;k<6;k++)post(x,bed+1.2+.23*k,-93+end*3.14,.32,.23,.26,k%2?teal:cream,.009)
+  for(const end of [-1,1])for(let k=0;k<6;k++){
+   const marker=post(x,bed+1.2+.23*k,-93+end*3.14,.32,.23,.26,k%2?teal:cream,.009);
+   marker.userData.intact415=true
+  }
  }
  const top=new T.Group(),roof=group(world);
  function slab(x,y,z,w,h,d,c){
-  const m=env.mesh(top,new T.BoxGeometry(w,h,d),c,.018);m.position.set(x,y,z);return m
+  const m=env.mesh(top,new T.BoxGeometry(w,h,d),c,.018);m.position.set(x,y,z);m.userData.intact415=true;return m
  }
  slab(59,bed+2.94,-93,4.21,.64,6,0x8c806e);
  slab(59,bed+3.57,-93,4.26,.65,6.04,0xcfb692);
@@ -4697,8 +5221,9 @@ function buildRidge41(){
   slab(59,bed+4.66,-93+s*2.81,4.28,.15,.16,honey)
  }
  batch(top,roof);
- moving.push(()=>{roof.visible=!(Math.abs(player.x-59)<4.4&&Math.abs(player.z+93)<5||
-  Math.abs(camera.position.x-59)<3.4&&Math.abs(camera.position.z+93)<3.7)});
+ roof.updateMatrixWorld(true);
+ roof412=roof.children.filter(m=>m.isMesh&&!m.userData.ink);
+ for(const m of roof412)m.userData.cover412='bridge';
  // Semaphore arm stays off the road volume, so a lowered arm is never an
  // invisible collision or bullet shield. Motion, not just colour, signals shift.
  const arm=group(scene,7.77,land(7.77,-93)+3.16,-92.61);
@@ -4727,7 +5252,7 @@ function buildRidge41(){
   const f=group(scene,x,y+h-.14,z);
   for(let j=0;j<3;j++){
    const part=new T.Mesh(new T.BoxGeometry(4,.67,.063),new T.MeshLambertMaterial({color:[blue,cream,0x208ccc][j]}));
-   part.position.set(2,-.333-j*.665,0);f.add(part);
+   part.position.set(-2*s,-.333-j*.665,0);f.add(part);
   }
   moving.push(t=>{f.rotation.y=.1+.19*sin(t*1.74+s);f.rotation.z=.04*sin(t*3.15+s)});
   sand(-34+s*8.2,-173,5.85,1.15)
@@ -4758,9 +5283,10 @@ function buildRidge41(){
  }
  // Direction boards live on verge posts. The canvas lettering has no HUD or
  // save dependency. Solid posts and boards use the normal static world batch.
- function board(x,z,rows){
+ function board(x,z,rows,stockSign=false){
   const y=land(x,z);
   post(x,y+1.59,z,.24,3.71,.24,bark,.021);disc(x,z,.14,3.44);
+  if(stockSign)blocks.at(-1).stockSign415=true;
   contact(x,z,.75,.59);
   rows.forEach(([title,c],i)=>{
    const yy=y+3.01-i*.805;
@@ -4782,8 +5308,8 @@ function buildRidge41(){
  board(1.25,-30.9,[['↑  北 坡','#98432c'],['←  杉 林','#446337'],['东 沟  →','#26627a']]);
  board(-55.8,-42,[['↑  西 口','#446337']]);
  board(54.9,-66,[['低 涵 洞','#256579']]);
- board(-6.4,-141,[['↖  蓝 旗','#245f8b']]);
- board(34,-144,[['←  蓝 旗','#245f8b']]);
+ board(-6.4,-141,[['↖  西 旗','#245f8b']],true);
+ board(34,-144,[['←  西 旗','#245f8b']]);
  // A railway-style marker over the checkpoint stays legible over the bend.
  const towerY=land(16,-106)+4.7;
  for(let s of [-1,1]){
@@ -5440,14 +5966,15 @@ function useCamera(dt,snap=false){
  // Pull the pivot down for close inspection, while keeping the standard
  // outdoor composition unchanged when drawing or holstering the weapon.
  const level=mix(1.99,sightHeight,sm(.72,1,rig.zoom))-(life.field31?.captive ? .58:0);
- const anchor=V(player.x,h+mix(level,1.48,q),player.z);
- const radius=mix(sightDistance(),portrait?6.35:5.61,q)*rig.zoom;
+ const anchor=shoulder412(mix(level,1.48,q),a);
+ let radius=mix(sightDistance(),portrait?6.35:5.61,q)*rig.zoom;
  const axis=V(sin(a)*cos(b),sin(b),cos(a)*cos(b));
+ radius=limitLens412(anchor,axis,radius);
  let wish=anchor.clone().addScaledVector(axis,radius);
  // Arc upward before a wall can force the camera inside the helmet.
- const space=inBarn32()?radius:radius*segmentObstruction(anchor,wish,cutBarn32());
+ const space=inBarn32()?radius:radius*segmentObstruction(anchor,wish,cutBarn32(),!dressing&&!snap&&!task&&rig.dist>=5.8);
  const arc=Math.min(5.23,radius*.95);
- const rise=space>=arc?0:Math.max(0,Math.acos(clamp((space-.07)/arc,.032,1))-b)*sm(arc,arc-.78,space);
+ const rise=insideLens412()>.05||space>=arc?0:Math.max(0,Math.acos(clamp((space-.07)/arc,.032,1))-b)*sm(arc,arc-.78,space);
  rig.rise=(!snap&&Number.isFinite(rig.rise)&&rig.rise>rise)?mix(rig.rise,rise,1-Math.exp(-dt*7)):rise;
  let available=space;
  if(rig.rise>.0001){
@@ -5455,13 +5982,13 @@ function useCamera(dt,snap=false){
   axis.set(sin(a)*cos(angle),sin(angle),cos(a)*cos(angle));
   anchor.y-=sm(.04,.79,rig.rise)*(.61-.46*q);
   wish=anchor.clone().addScaledVector(axis,radius);
-  available=radius*segmentObstruction(anchor,wish,cutBarn32());
+  available=radius*segmentObstruction(anchor,wish,cutBarn32(),!dressing&&!snap&&!task&&rig.dist>=5.8);
   if(available<3.46){
     // A glancing collision with a second wall or a trunk.
     const steep=Math.min(1.555,Math.acos(Math.max(.016,(available-.07)*cos(angle)/4.02)));
     axis.set(sin(a)*cos(steep),sin(steep),cos(a)*cos(steep));
     wish=anchor.clone().addScaledVector(axis,radius);
-    available=radius*segmentObstruction(anchor,wish,cutBarn32());
+    available=radius*segmentObstruction(anchor,wish,cutBarn32(),!dressing&&!snap&&!task&&rig.dist>=5.8);
   }
  }
  // Keep the shot below the eaves of low cottages and outside the canopy.
@@ -5474,6 +6001,7 @@ function useCamera(dt,snap=false){
  camera.projectionMatrix.elements[9]=bottomSheet?-Math.min(.30,176/innerHeight)*q:0;
  if(!bottomSheet)camera.projectionMatrix.elements[8]=-q*Math.min(.33,205/innerWidth);
  camera.updateMatrixWorld();
+ if(!dressing&&insideLens412()>.01)hero.visible=heroInFrame412(rig.dist,false,snap);
 }
 function wardrobeCamera(on){
  if(dressing===on)return;
@@ -5491,10 +6019,11 @@ function playerFrame(dt){
  if(!indoors()&&!combat.range)holdDrain35();
  const key=k=>+down.has(k);
  const engage=gunReady()&&!routePlan;
- if(!locked()){
-  const adjust=engage?(combat.aim?.53:1.03)/opticPower():1.94;
+ const looking=lookBandage415(),armedView=engage||looking&&params.carry;
+ if(!locked()||looking){
+  const adjust=armedView?(combat.aim?.53:1.03)/opticPower():1.94;
   rig.targetRot+=(key('ArrowLeft')-key('ArrowRight'))*dt*adjust;
-  if(engage)rig.targetPitch=sightPitch(rig.targetPitch+(key('ArrowDown')-key('ArrowUp'))*dt*adjust*.54)
+  if(armedView)rig.targetPitch=sightPitch(rig.targetPitch+(key('ArrowDown')-key('ArrowUp'))*dt*adjust*.54)
  }
  let x=key('KeyD')-key('KeyA')+input.mx,z=Math.max(key('KeyW'),engage?0:key('ArrowUp'))-Math.max(key('KeyS'),engage?0:key('ArrowDown'))+input.mz;
  const distance=Math.hypot(x,z);
@@ -5520,12 +6049,16 @@ function playerFrame(dt){
  const amt=ready?(combat.range?.93:.77):run?.74:0;
  pose(dt,{move:+walking,run:+run,armed:amt,low:+(params.crouch&&!dressing),aim:ready?Math.max(combat.zoom,combat.raisePose,combat.range?.89:.5):0,carry:canArm32()&&params.carry&&!indoors()&&!locked(),kit:(canArm32()||friendly35()&&!life.field31?.disarmed)&&!indoors()&&!locked(),step,turn,
  strafe:engage?x/Math.max(1,distance):0,forward:engage?z/Math.max(1,distance):1});
+ let pushing=false;
  if(!locked()&&motion.move>.015){
   const m=Math.min(path?gapTo(waypoint):10,motion.advance*clamp(1-.28*Math.abs(turn),.1,1)*(combat.aim?.65:1));
-  const [nx,nz]=walkable(player.x+m*(path||engage?sin(target):s),player.z+m*(path||engage?cos(target):c));
+  const [nx,nz]=avoidGuards41(avoidAlly41(...walkable(player.x+m*(path||engage?sin(target):s),player.z+m*(path||engage?cos(target):c))));
   const actual=Math.hypot(nx-player.x,nz-player.z);life.trek+=actual;
   if(path)routePlan.stuck=actual<.18*m?routePlan.stuck+dt:0;
-  if(Math.hypot(nx-player.x,nz-player.z)<m*.16)motion.move*=Math.exp(-dt*15);
+  if(actual<m*.16){
+   motion.move*=Math.exp(-dt*15);
+   pushing=walking&&!path&&actual<m*.05&&!combat.range&&!combat.aim&&!combat.zoom
+  }
   player.x=combat.range?clamp(nx,-2,2):nx;player.z=combat.range?clamp(nz,14.6,18.5):nz;
   if(path){
    if(gapTo(waypoint)<.055){routePlan.points.shift();if(!routePlan.points.length)finishRoute()}
@@ -5533,6 +6066,9 @@ function playerFrame(dt){
   }
   if(motion.move>.36&&Math.floor(motion.p*2)!==Math.floor(old*2))footfall(nx,nz);
  }
+ // Observe manual input only. A stationary player or a map route never
+ // produces a movement warning. Actual travel and step sounds stay unchanged.
+ ridge41.pushTime=pushing?Math.min(1,(ridge41.pushTime||0)+dt):0;
  const height=indoors()?0:floorAt(player.x,player.z);
  player.y=mix(player.y,height,1-Math.exp(-dt*32));
  hero.position.set(player.x,player.y,player.z);
@@ -5541,7 +6077,7 @@ const moves=new Map();let prevDistance=0;
 // Touch and the wardrobe turntable use captured pointer coordinates.
 // Gameplay mouse buttons are handled separately, including button chords.
 canvas.onpointerdown=e=>{
- if(guideUp){closeGuide();return}if(task||panel||!readied)return;
+ if(guideUp){closeGuide();return}if(panel||!readied||task&&(!lookBandage415()||moves.size))return;
  if(e.pointerType==='mouse'&&!dressing){pointer351.id=e.pointerId;return}
  if(e.pointerType!=='mouse')e.preventDefault();
  if(gunReady())rangePointerStart(e);
@@ -5551,7 +6087,7 @@ function zoomBy(f){if(indoors()&&!dressing){rig.wanted=clamp(rig.wanted*f,.72,1.
 canvas.onpointermove=e=>{
  const p=moves.get(e.pointerId);if(!p)return;
  const n=[e.clientX,e.clientY];moves.set(e.pointerId,n);
- if(gunReady()&&moves.size===1){panSight(e,n[0]-p[0],n[1]-p[1]);return}
+ if((gunReady()||lookBandage415()&&params.carry)&&moves.size===1){panSight(e,n[0]-p[0],n[1]-p[1]);return}
  if(moves.size===1){
    rig.targetRot-=(n[0]-p[0])*4.48/Math.max(510,Math.min(950,innerWidth));
    rig.targetPitch=clamp(rig.targetPitch+(n[1]-p[1])*.0042,indoors()&&!dressing?.24:-.187,indoors()&&!dressing?.92:1.095);
@@ -5665,7 +6201,7 @@ function eatOne(id){
  const v=supplies[id]?.[2];
  if(!v||!getQty(id))return false;
  swallow34(id);changeQty(id,-1);gains(v);
- if(id==='bandage')life.bleeding=false;
+ if(id==='bandage'){life.bleeding=false;settleWound41()}
  if(id in cookbook){life.flags.meal=true;life.meals++}
  return true
 }
@@ -5915,6 +6451,12 @@ function gesture(kind,u,item,time,fireHeight=0,fireDistance=1.42){
   blink=hold>.89&&u<.59;
  }else if(wrap){
   pitch=.255+.032*put;lean=.071+.039*put;twist=.084;look=.16;ear=.125;
+  // The arm targets already use torso space. Follow the crouch solver for the
+  // pelvis and keep the boots planted instead of lifting the head to standing.
+  if(params.crouch&&ridge41.status==='play'){
+   hip=torso.position.y-.006*breath;offset=torso.position.z;
+   lean=torso.rotation.x+.039*put;pitch-=.13*motion.low
+  }
  }else if(bag){
   gear.pack.visible=gear.straps.visible=w<.37&&wearing.bag!==2;
   pitch=.324+.052*sin(time*4.1);lean=.145;look=.138*sin(time*2.24);ear=.16;twist=.05;
@@ -7201,7 +7743,11 @@ function taskStart(kind,seconds,text,stop,item,done,more={}){
  }
  endSurvey33();
  const fromBag=panel==='bag';
- panelClose();routePlan=null;still();awake();params.crouch=false;updateToggles();
+ panelClose();routePlan=null;still();awake();
+ // First aid keeps the stance chosen by the player, including on interruption.
+ // Other interactions still stand up for their authored animation.
+ if(kind!=='bandage'||ridge41.status!=='play')params.crouch=false;
+ updateToggles();
  task={kind,seconds,text,stop,item,done,t:0,u:0,fromBag,...more};
  if(stop)task.bearing=Math.atan2(stop.fx-player.x,stop.fz-player.z);
  document.body.classList.add('busy');
@@ -7308,8 +7854,11 @@ function animateCharacter(){
 }
 const viewEye=V(),lookAt=V();
 function followView(dt,instant=false){
+ // A pause is not a camera-mode change. Keep the last optical axis and
+ // helmet cutaway, even when the rear boom was compressed against cover.
+ if(panel==='review41'&&ridge41.status==='play')return;
  hero.visible=true;
- if(task?.kind==='bandage'&&!indoors()&&params.carry){gunCamera(dt,instant);return}
+ if(task?.kind==='bandage'&&!indoors()&&params.carry){gunCamera(dt,instant);frameAid412(rig.dist);return}
  if(gunReady()&&!routePlan){gunCamera(dt,instant);return}
  combat.smoothEye=false;
  const home=indoors(),a=task,poseShot=a&&a.kind!=='bandage'&&a.kind!=='door'&&a.kind!=='wait',bag=panel==='bag';
@@ -7503,9 +8052,31 @@ const isEmpty=s=>s?.kind==='sign35'?known35(s.id):!!s?.loot&&loadOf(contents(s))
 function say(str,dur=3.3){
  $('#message').textContent=str;$('#message').hidden=false;toastTime=dur
 }
+let bagResize415;
+function releaseBag415(){
+ bagResize415?.disconnect();bagResize415=null
+}
+function bagScroll415(){
+ const body=$('#paper article'),label=$('#bagScroll415');
+ if(!body?.focus||!label)return;
+ const update=()=>{
+  const limit=body.scrollHeight-body.clientHeight;
+  const hint=limit<2?'':body.scrollTop>=limit-1?'↑ 上方物品':'↓ 滚动看详情';
+  if(label.textContent!==hint)label.textContent=hint
+ };
+ body.tabIndex=-1;
+ body.setAttribute('aria-label','行军背包物品与身体状况');
+ body.focus({preventScroll:true});
+ body.onscroll=update;
+ if(typeof ResizeObserver!=='undefined'){
+  bagResize415=new ResizeObserver(update);bagResize415.observe(body)
+ }
+ update()
+}
 function panelClose(){
  if(isDead32())return;
  $('#album35').hidden=true;
+ releaseBag415();
  panel=null;document.body.classList.remove('looking');$('#shade').hidden=$('#paper').hidden=true;
  $('#paper').innerHTML='';still()
 }
@@ -7516,6 +8087,7 @@ function sheet(id,name,art,sub,body,setup){
  if(task)return;
  document.body.classList.remove('clean');
  awake();still();routePlan=null;
+ releaseBag415();
  panel=id;document.body.classList.add('looking');
  $('#message').hidden=true;
  const p=$('#paper');p.hidden=$('#shade').hidden=false;p.dataset.id=id;
@@ -7530,8 +8102,9 @@ function bagMenu(pick){
  const id=chosen,v=supplies[id],ammoKind=boxIds.indexOf(id);
  const stats=['hp','health','food','water','energy'].map(k=>'<div><small>'+statNames[k]+'</small><strong>'+roundStat(k)+(k==='hp'?'<small> / '+hpMax()+'</small>':'')+'</strong><i><b style="width:'+(k==='hp'?100*life.hp/hpMax():life[k])+'%;background:'+({hp:'#d95840',health:'#73a351',water:'#4ba0c0',energy:'#d49336',food:'#c67b42'})[k]+'"></b></i></div>').join('');
  const list=keys.map(k=>'<button class="itemTile '+(k===id?'picked':'')+'" data-key="'+k+'" aria-label="'+labelOf(k)+'">'+itemIcon(k)+'<b>'+getQty(k)+'</b><span>'+labelOf(k)+'</span></button>').join('');
- const slot=v?'<div id="desc">'+itemIcon(id)+'<div><h3>'+labelOf(id)+(cookbook[id]?hotFood34(id)?' · 热食':' · 已凉':'')+'</h3><p>'+v[1]+'</p><b>'+(yields(id)||'每件占 '+units(id)+' 格')+'</b></div></div><footer><button id="drop">丢弃一件</button>'+(ammoKind>=0?'<button class="primary" id="unbox">装入弹袋</button>':v[2]?'<button class="primary" id="consume">'+({eat:'吃掉',drink:'喝下',bandage:'包扎'})[v[3]]+'</button>':'')+'</footer>':'<p class="empty">行囊空空，去农舍找点吃的吧。</p>';
- sheet('bag','行军背包','bag','已用 '+loadOf()+' / '+capacity+' 格　·　时间暂停','<div id="stats">'+stats+'</div>'+comfortPanel34()+'<div id="pockets">'+list+'</div>'+slot,()=>{
+ const slot=v?'<div id="desc">'+itemIcon(id)+'<div><h3>'+labelOf(id)+(cookbook[id]?hotFood34(id)?' · 热食':' · 已凉':'')+'</h3><p>'+v[1]+'</p><b>'+(yields(id)||'每件占 '+units(id)+' 格')+'</b></div></div><footer><button id="drop">丢弃一件</button>'+(ammoKind>=0?'<button class="primary" id="unbox">装入弹袋</button>':v[2]?'<button class="primary" id="consume">'+({eat:'吃掉',drink:'喝下',bandage:'包扎'})[v[3]]+'</button>':'')+'</footer>':'<p class="empty">行囊空了。'+(ridge41.aid?.taken?'':'留意晒场的蓝色急救包。')+'</p>';
+ sheet('bag','行军背包','bag','已用 '+loadOf()+' / '+capacity+' 格 · 时间暂停<span id="bagScroll415"></span>','<div id="stats">'+stats+'</div><div id="pockets">'+list+'</div>'+slot+'<p class="injury41">'+woundInfo41().hint+' 健康会影响生命上限和持枪稳定性。</p>'+comfortPanel34(),()=>{
+  bagScroll415();
   document.querySelectorAll('.itemTile').forEach(b=>b.onclick=()=>bagMenu(b.dataset.key));
   if(!v)return;
   $('#drop').onclick=()=>{const b=$('#drop');b.textContent='确认丢弃';b.onclick=()=>{changeQty(id,-1);remember();bagMenu()}};
@@ -7539,7 +8112,7 @@ function bagMenu(pick){
    changeQty(id,-1);combat.rounds[ammoKind][1]+=gunBook[ammoKind].cap;remember();bagMenu();say(gunBook[ammoKind].name+'备弹 +'+gunBook[ammoKind].cap)
   };
   if(v[2])$('#consume').onclick=()=>{
-   if(!(hotFood34(id)&&body34().temp<36.9||id==='water'&&body34().temp>37.5)&&!Object.keys(v[2]).some(k=>life[k]<(k==='hp'?hpMax():100)-.05)){say('现在不需要用这件物品');return}
+   if(!(id==='bandage'&&life.bleeding)&&!(hotFood34(id)&&body34().temp<36.9||id==='water'&&body34().temp>37.5)&&!Object.keys(v[2]).some(k=>life[k]<(k==='hp'?hpMax():100)-.05)){say('现在不需要用这件物品');return}
    taskStart(v[3],v[3]==='bandage'?2.25:2.65,({eat:'吃',drink:'喝',bandage:'使用'})[v[3]]+v[0],null,id,()=>{
     eatOne(id);say(v[0]+'  ·  '+yields(id))
    })
@@ -8264,7 +8837,7 @@ function restoreAmmo(){
  });
 }
 function resetGunTimers(){
- Object.assign(combat,{kick:0,recoil:0,offset:0,wait:0,calm:0,boltDelay:0,zoom:0,raisePose:0,breath:1,winded:false,aim:false,steady:false,queued:null,drawU:-1,reloadU:-1,boltU:-1,opening:0,smoothEye:false,focusDepth:24,elapsed:0,fatigue:0});
+ Object.assign(combat,{kick:0,recoil:0,offset:0,wait:0,calm:0,boltDelay:0,zoom:0,raisePose:0,breath:1,winded:false,aim:false,steady:false,queued:null,drawU:-1,reloadU:-1,boltU:-1,reloadNext:false,opening:0,smoothEye:false,focusDepth:24,elapsed:0,fatigue:0});
 }
 function rangeAmmo(){combat.rounds=gunBook.map(w=>[w.cap,w.cap*4])}
 function leaveHoles(){
@@ -8343,13 +8916,17 @@ function loadGun(){
 function clearSight(){
  endMouseDrag();
  const c=combat;c.aim=false;c.steady=false;c.queued=null;c.pendingAim=false;c.taps?.clear();
- c.reloadNext=false;
+ // R during a bolt cycle belongs to that cycle, not to a held key.
+ if(panel!=='review41'||ridge41.status!=='play')c.reloadNext=false;
 }
 function setAim(on){
  const c=combat;
  if(!on){endMouseDrag();c.aim=c.steady=false;return}
  // Zoom is independently suppressed by draw, reload and bolt animations.
- if(!gunReady()||!mouseDrag?.right&&(c.drawU>=0||c.reloadU>=0))return;
+ // Remember X and the touch toggle during a weapon change, just like
+ // holding the right button. Zoom and live fire still wait for the draw.
+ const switching=ridge41.status==='play'&&!c.range;
+ if(!gunReady()||!mouseDrag?.right&&((!switching&&c.drawU>=0)||c.reloadU>=0))return;
  awake();routePlan=null;
  if(!c.aim){
   const hit=sightTrace3(camera.getWorldDirection(V()),88);
@@ -8378,8 +8955,18 @@ function requestShot(){
  c.queued={sight,field,scoped:scopeShot33(field),delay:c.zoom>.45||c.raisePose>.4?0:gunData().raise*.47};
  c.raisePose=1;c.calm=.48;c.pendingAim=false
 }
+// A paused RAF restarts the timestamp origin. Snap only a roundoff-sized
+// distance from an animation event, storing the boundary so it fires once.
+function gunEvent415(value,edge){
+ return Math.abs(value-edge)<1e-10?edge:value
+}
 function updateGuns(dt){
  const c=combat,w=gunData();
+ // The pause releases the trigger and ADS, not the half-changed magazine.
+ // No switch, reload or bolt time can elapse while the map covers the field.
+ if(panel==='review41'&&ridge41.status==='play'){
+  c.zoom=0;c.hold=c.glass=false;return
+ }
  if(!gunReady()||routePlan){
   if(c.aim||c.steady||c.queued||mouseDrag?.right)clearSight();
   c.drawU=c.reloadU=c.boltU=-1;c.reloadNext=false;c.boltDelay=0;
@@ -8392,7 +8979,8 @@ function updateGuns(dt){
  c.kick*=Math.exp(-dt*13);c.recoil*=Math.exp(-dt*(c.weapon===2?4.8*settle:8.4));c.offset*=Math.exp(-dt*8);
  if(c.queued)c.queued.delay-=dt;
  if(c.drawU>=0){
-  const prev=c.drawU;c.drawU+=dt/c.drawSeconds;
+  const prev=c.drawU;
+  c.drawU=gunEvent415(gunEvent415(prev+dt/c.drawSeconds,.5),1);
   if(prev<.5&&c.drawU>=.5){
    c.weapon=c.dest;if(c.dest!==0)c.primary=c.dest;
    c.wait=0;c.calm=0;remember()
@@ -8400,7 +8988,9 @@ function updateGuns(dt){
   if(c.drawU>=1)c.drawU=-1
  }
  if(c.reloadU>=0){
-  const prev=c.reloadU;c.reloadU+=dt/w.reload;
+  const prev=c.reloadU;
+  const next=gunEvent415(prev+dt/w.reload,1);
+  c.reloadU=gunEvent415(gunEvent415(gunEvent415(next,.246),.676),.873);
   if(prev<.246&&c.reloadU>=.246)gunSfx('out',c.weapon);
   if(prev<.676&&c.reloadU>=.676)gunSfx('in',c.weapon);
   if(prev<.873&&c.reloadU>=.873)gunSfx('bolt',c.weapon);
@@ -8409,8 +8999,8 @@ function updateGuns(dt){
    box[0]+=take;box[1]-=take;c.reloadU=-1;remember()
   }
  }
- if(c.boltDelay>0&&(c.boltDelay-=dt)<=0){c.boltU=0;gunSfx('bolt',c.weapon)}
- if(c.boltU>=0&&(c.boltU+=dt/.76)>=1){c.boltU=-1;if(c.reloadNext)loadGun()}
+ if(c.boltDelay>0&&(c.boltDelay=gunEvent415(c.boltDelay-dt,0))<=0){c.boltU=0;gunSfx('bolt',c.weapon)}
+ if(c.boltU>=0&&(c.boltU=gunEvent415(c.boltU+dt/.76,1))>=1){c.boltU=-1;if(c.reloadNext)loadGun()}
  const show=c.aim&&c.boltU<0&&c.reloadU<0&&c.drawU<0;
  const steady=show&&!c.winded&&(c.steady||down.has('ShiftLeft')||down.has('ShiftRight'))&&motion.move<.24;
  c.breath=clamp(c.breath+dt*(steady?-1/holdSeconds34():.28*(level>=3?1.15:1)),0,1);
@@ -8420,7 +9010,7 @@ function updateGuns(dt){
  c.zoom=clamp(c.zoom+(show?1:-1)*dt/(show?w.raise:.16),0,1);
  c.raisePose= Math.max(0,Math.min(1,c.raisePose+(c.calm>0?dt*16:-dt*5)));
  // Raise the muzzle toward the sight line from the rabbit's hand height.
- const lift=sightHeight-(1.16-.28*motion.low);
+ const lift=height412()-(1.16-.28*motion.low);
  const depth=c.focusDepth||24;
  c.elevation=Math.atan2(lift-depth*sin(rig.pitch),depth*cos(rig.pitch))+c.recoil
 }
@@ -8431,23 +9021,28 @@ function gunCamera(dt,snap){
  rig.targetPitch=sightPitch(rig.targetPitch);
  rig.pitch=sightPitch(mix(rig.pitch,rig.targetPitch,s));
  const a=sm(0,1,c.zoom),sc=c.weapon===2?sm(.57,1,c.zoom):0;
- const anchor=V(player.x,player.y+sightHeight,player.z);
+ const anchor=shoulder412(sightHeight,rig.rot);
  const power=mix(1,lens351[combat.weapon],a);
  const axis=V(sin(rig.rot)*cos(rig.pitch),sin(rig.pitch),cos(rig.rot)*cos(rig.pitch));
  camera.fov=360/PI*Math.atan(Math.tan(fieldFov()*PI/360)/power);
  if(pointer351.desktop)rig.zoom=mix(rig.zoom,rig.wanted,snap?1:1-Math.exp(-dt*11));
- const span=sightDistance()*(pointer351.desktop?clamp(rig.zoom,.74,1.33):1)-.24*a-.04*c.kick;
- let distance=span;
+ const span=limitLens412(anchor,axis,sightDistance()*(pointer351.desktop?clamp(rig.zoom,.74,1.33):1)-.24*a-.04*c.kick);
+ // Maintain the old ballistic origin while giving the chase camera
+ // extra room over a shallow lid. Smooth the two spans independently.
+ const ease=(length,prev)=>c.smoothEye&&!snap&&length>prev?mix(prev,length,1-Math.exp(-dt*9)):length;
+ let distance=span,shotSpan=span;
  if(!c.range){
   const end=anchor.clone().addScaledVector(axis,span);
+  const fromHit=f=>f<1?Math.max(.05,span*f-.12):span;
   const free=segmentObstruction(anchor,end);
-  if(free<1)distance=Math.max(.05,span*free-.12);
-  // Pull in immediately at a wall. Smooth only the retreat, never the yaw.
-  if(c.smoothEye&&!snap&&distance>c.eyeDistance)
-   distance=mix(c.eyeDistance,distance,1-Math.exp(-dt*9));
+  shotSpan=ease(fromHit(free),c.shotSpan415??c.eyeDistance);
+  // Preserve a long orbit. Do not cut from a close view to the far
+  // side of a box, including at spawn or during a dressing close-up.
+  const orbit=!snap&&c.smoothEye&&c.eyeDistance>=5.8&&!task;
+  distance=ease(free<1&&axis.y>0&&orbit?fromHit(segmentObstruction(anchor,end,false,true)):fromHit(free),c.eyeDistance);
  }
- c.eyeDistance=rig.dist=distance;
- camera.position.copy(anchor).addScaledVector(axis,distance);
+ c.shotSpan415=shotSpan;
+ camera.position.copy(anchor).addScaledVector(axis,shotSpan);
  camera.position.y=Math.max(camera.position.y,floorAt(camera.position.x,camera.position.z)+.46);
  c.smoothEye=true;
  const deficit=(100-life.health)*.009+Math.max(0,36-life.energy)*.016+Math.max(0,24-life.water)*.018;
@@ -8458,16 +9053,27 @@ function gunCamera(dt,snap){
  const pitch=rig.pitch+sin(clock*2.72)*sway+.0015*motion.move*sin(motion.p*TAU*2)-c.recoil;
  const yaw=rig.rot+sin(clock*1.68+.4)*sway*.76+c.offset;
  camera.rotation.set(-pitch,yaw,0,'YXZ');
+ // Recede along the final optical axis, after sway and recoil. The point
+ // under the reticle stays on that ray even when the zoom or arm changes.
+ if(distance>shotSpan+1e-7){
+  const rear=V(0,0,1).applyQuaternion(camera.quaternion);
+  const eye=camera.position.clone().addScaledVector(rear,distance-shotSpan);
+  if(eye.y>=floorAt(eye.x,eye.z)+.46&&segmentObstruction(anchor,eye,false,true)===1)
+   camera.position.copy(eye);
+  else distance=shotSpan
+ }else distance=shotSpan;
+ c.eyeDistance=rig.dist=distance;
  camera.updateProjectionMatrix();camera.updateMatrixWorld();
  c.glass=sc>=.42;
- hero.visible=!c.glass&&distance>1.15;
+ hero.visible=heroInFrame412(distance,c.glass,snap);
 }
 // A branch cut away between the chase camera and the avatar cannot stop a
 // shot in front of the avatar. Leave real cover beyond the pivot in place.
 function sightTrace3(dir,limit){
  const skip=combat.range?0:Math.min(combat.eyeDistance,limit);
  const eye=camera.position.clone().addScaledVector(dir,skip);
- const sight=trace3(eye,dir,limit-skip);
+ const extension=combat.range?0:Math.max(0,skip-(combat.shotSpan415??skip));
+ const sight=trace3(eye,dir,limit-skip+extension);
  sight.d+=skip;
  return sight
 }
@@ -8685,7 +9291,7 @@ function drawCover353(dt=0){
   // Retain the live contact marker without flashing a text box while walking.
   const quiet=!c.aim&&!c.zoom&&!sight.enemy&&field.dist>6;
   warning.classList.toggle('compact353',quiet);
-  put('#cover353',quiet?'':field.reason==='muzzle'?'枪口被挡':'弹道受阻');
+  put('#cover353',quiet?'':field.reason==='muzzle'?'枪口前有障碍':field.result.kind==='dirt'?'开枪会打到地面':'开枪会打到掩体');
   const p=field.result.p.clone().project(camera);
   const x=p.x*innerWidth/2,y=-p.y*innerHeight/2;
   const distance=Math.hypot(x,y);
@@ -8719,12 +9325,14 @@ function endTriggerPointer(e){
    // A tap re-centres the view on the world point, never scores a hit by itself.
    const p=V(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,.5).unproject(camera).sub(camera.position).normalize();
    const at=sightTrace3(p,100).p;
-   const dx=at.x-player.x,dz=at.z-player.z;
+   if(tapInDrain412(at,c))return;
+   const pivot=shoulder412(sightHeight,rig.rot);
+   const dx=at.x-pivot.x,dz=at.z-pivot.z;
    const depth=Math.hypot(dx,dz);
    if(depth>.2){
     rig.targetRot=Math.atan2(-dx,-dz);
-    rig.targetPitch=sightPitch(Math.atan2(player.y+sightHeight-at.y,depth));
-    c.focusDepth=clamp(Math.hypot(depth,player.y+sightHeight-at.y),3,70)
+    rig.targetPitch=sightPitch(Math.atan2(pivot.y-at.y,depth));
+    c.focusDepth=clamp(Math.hypot(depth,pivot.y-at.y),3,70)
    }else{
     rig.targetRot=Math.atan2(-p.x,-p.z);
     rig.targetPitch=sightPitch(-Math.asin(p.y))
@@ -8894,7 +9502,7 @@ function initCombat(){
    else if(outsideStops.some(s=>s.id===id&&s.kind==='crate'))Object.assign(b.items,{pistolBox:1,rifleBox:1,scopeBox:1})
   }
  }
- restoreAmmo();prepBarrel();
+ restoreAmmo();initSignals413();prepBarrel();
  $('#toField').classList.add('fieldEntry');$('#toField').setAttribute('aria-label','进入靶场');
  $('#toField span').textContent='去靶场';
 }
@@ -9364,7 +9972,7 @@ function makePatrol31(){
   e.yaw=vAngle(e.yaw+clamp(diff,-rate*dt,rate*dt));
   return Math.abs(diff)
  }
- function move(e,x,z,speed,dt){
+ function move(e,x,z,speed,dt,finishPost=false){
   let r=e.route;
   if(!r||Math.hypot(r.x-x,r.z-z)>1.2&&r.age>.48){
    r=e.route={x,z,path:plan(e,{x,z}),age:0}
@@ -9373,7 +9981,19 @@ function makePatrol31(){
   const p=r.path[0];
   if(!p){e.speed=0;return true}
   const dx=p.x-e.x,dz=p.z-e.z,d=Math.hypot(dx,dz);
-  if(d<.13){r.path.shift();if(!r.path.length){e.speed=0;return true}return false}
+  if(d<.13){
+   r.path.shift();
+   if(r.path.length)return false;
+   e.speed=0;
+   // A* accepts a cell inside 0.50 m, but sentries scan inside 0.36 m.
+   // Walk the short clear remainder of an ordinary duty route. Never
+   // infer arrival from a blocked route, failed search or a relay order.
+   if(finishPost&&r.x===x&&r.z===z&&Math.hypot(p.x-x,p.z-z)<.5&&
+      Math.hypot(e.x-x,e.z-z)>.36&&clear(e,{x,z})){
+    r.path.push({x,z});return false
+   }
+   return true
+  }
   const angle=turn(e,Math.atan2(dx,dz),dt,e.mode==='patrol'?3:5.4);
   const step=Math.min(d,dt*speed*sm(1.8,.32,angle));
   const [u,v]=displace(e.x+step*dx/d,e.z+step*dz/d);
@@ -9728,8 +10348,8 @@ function loadField31(){
   a.actor.equip41(f.ai.units[i].duty41)
  });
  f.grace=data.guards?2.8:0;f.flash=f.hit=f.close=0;f.outsideTime=life.time;f.near=null;
- f.bootTravel41=0;f.bootTime41=0;f.bootCue41='';
- f.engaged=false;f.banner=0;f.flashText='';
+ f.bootTravel41=0;f.bootTime41=0;f.bootCue41='';f.bootAngle41=null;
+ f.engaged=false;f.banner=f.quiet415=0;f.flashText='';
  if(data.captive&&!data.captive.phase){
   // A P3.1 fall at 0 HP was a capture with a guaranteed recovery.
   // Do not reinterpret a pending rescue from that release as a death.
@@ -9778,12 +10398,13 @@ function playerShot31(result,damage){
   if(e.hp>0)f.ai.alertHit(e);
   else{
    e.mode='down';e.sees=false;e.alert=e.windup=e.speed=0;
+   recordRifle414(e);
    life.field31.drops.push({id:e.id,x:e.x,z:e.z,items:{rifleBox:1,[['bandage','water','tin','scopeBox'][e.id%4]]:1},ammo:[0,0,0]})
   }
   f.hit=1.15;f.flashText=(e.hp<=0?'击倒':result.head?'要害命中':'命中')+'  −'+actual;
   combat.lastShot.enemy=e.id;combat.lastShot.damage=actual
  }else if(combat.lastShot.blocked){
-  f.hit=.85;f.flashText=combat.lastShot.reason==='muzzle'?'枪口被挡':'子弹击中掩体'
+  f.hit=.85;f.flashText=combat.lastShot.reason==='muzzle'?'枪口被挡':result.kind==='dirt'?'子弹击中地面':'子弹击中掩体'
  }
  f.ai.noise(player.x,player.z,[19,36,45][combat.weapon],null,result.kind==='air'?null:result.p)
 }
@@ -9840,11 +10461,12 @@ function enemyFire31(e,committed){
  if(rifle)confirmRound41(e);
  playShotFx(1,from,start,result.p,struck?'air':result.kind);
  if(!burst||e.burst41===1)f.ai.noise(e.x,e.z,18,e);
- if(!struck)return;
+ if(!struck){noteRound41(e,false,0);return}
  const helmet=wearing.hat===0&&closest.y>player.y+1.4-.39*motion.low&&canArm32();
  const loss=Math.round((rifle?rifle.loss:dist<8?21:dist<16?17:14)*(helmet?.8:1));
  const taken=Math.min(Math.ceil(life.hp),loss);
  gains({hp:-loss,health:-2,energy:-3});
+ noteRound41(e,true,taken);
  f.flash=1;f.loss=taken;rate=1;
  if(life.hp<=0){die32('交火中倒下');return}
  if(life.hp<30)life.bleeding=true;
@@ -9868,17 +10490,19 @@ function boxes31(){return [life.field31.cache,...life.field31.drops]}
 function bankSteps41(f,dt){
  const e=f.ai.units[9],previous=f.actors[9].before;
  const d=gapTo(e);
- if(!e.hp||d>22||Math.abs(player.x-59)>4||player.z< -104||player.z> -88){
-  f.bootTime41=f.bootTravel41=0;return
+ if(!e.present41||e.hp<=0||d>22||Math.abs(player.x-59)>4||player.z< -104||player.z> -88){
+  f.bootTime41=f.bootTravel41=0;f.bootAngle41=null;return
  }
  f.bootTime41=Math.max(0,f.bootTime41-dt);
+ if(!f.bootTime41)f.bootAngle41=null;
  const moved=Math.hypot(e.x-previous.x,e.z-previous.z);
  if(moved<dt*.3)return;
  f.bootTravel41+=moved;
  if(f.bootTravel41<.84)return;
  f.bootTravel41%=.84;
  f.bootCue41=d<gapTo(previous)?'脚步声正在靠近':'脚步声渐渐远去';
- f.bootTime41=1.3;
+ // Freeze the direction when a step sounds, including with audio muted.
+ f.bootAngle41=threatAngle41(e);f.bootTime41=1.3;
  rangeFx.audio('wood',0,0,clamp((24-d)*.046,.12,.68))
 }
 function withinReach31(s){
@@ -9966,7 +10590,15 @@ function tickField31(dt){
  if(danger)rate=1;
  const seen=f.ai.units.some(e=>e.hp>0&&(e.mode==='aim'||e.mode==='chase'));
  if(seen)f.engaged=true;
- if(!danger&&f.engaged&&!data.captive){
+ // At the ridge a distant guard can lose sight for a few ticks at cover.
+ // Require a continuous break. A new sighting also retires the old notice.
+ const ridge=ridge41.status==='play';
+ if(ridge){
+  const contact=danger||data.captive||f.ai.units.some(e=>e.hp>0&&e.sees);
+  if(contact)f.banner=0;
+  f.quiet415=contact||!f.engaged?0:f.quiet415+dt
+ }
+ if(!danger&&f.engaged&&!data.captive&&(!ridge||f.quiet415>=.9-1e-7)){
   f.engaged=false;f.banner=3;life.field31.evaded++;remember()
  }
  const cornered=life.hp>0&&life.hp<30&&f.ai.units.some(e=>e.hp>0&&e.hot&&e.sees&&gapTo(e)<2.3&&
@@ -9989,12 +10621,12 @@ function bearing31(e){
 function renderField31(dt){
  const f=front31;
  if(!f.ai)return;
- const out=!indoors()&&!combat.range,show=out&&!locked()&&!inBarn32();
+ const out=!indoors()&&!combat.range,bandaging=task?.kind==='bandage'&&!panel,show=out&&(!locked()||bandaging)&&!inBarn32();
  $('#encounter31').hidden=!show;
  $('#hurt31').hidden=!show||!f.flash;
  if(f.flash)$('#hurt31').style.opacity=String(f.flash);
  const playerEye=V(player.x,player.y+2.1-.36*motion.low,player.z);
- let peak=null,weight=-1;
+ let selected=null,second=null;
  for(const e of f.ai.units){
   const a=f.actors[e.id],o=a.actor.root,d=gapTo(e);
   o.visible=out&&d<80&&a.down<1;a.label.hidden=true;
@@ -10012,10 +10644,9 @@ function renderField31(dt){
     a.bar.hidden=e.hp>=80;a.bar.style.setProperty('--hp',e.hp/80*100+'%')
    }
   }
-  const level={aim:5,chase:4,suspect:3,search:2,patrol:1}[e.mode]||0;
-  if(!seen&&level<2||!seen&&e.mode==='search'&&d>21)continue;
-  const w=level*100+e.windup*12-d;
-  if(w>weight){weight=w;peak=e}
+  const cue=chooseWarning41(e,seen,d);
+  if(cue&&(!selected||cue.score>selected.score)){second=selected;selected=cue}
+  else if(cue&&(!second||cue.score>second.score))second=cue
  }
  const list=out?boxes31():[];f.near=null;
  f.boxes.forEach(({root,pin},i)=>{
@@ -10036,46 +10667,7 @@ function renderField31(dt){
  if(f.near)pickup.textContent=(innerWidth>850?'E　':'')+(f.near===life.field31.cache?'取回装备':'拾取补给');
  yieldButton.hidden=!canYield32();
  if(!yieldButton.hidden)yieldButton.textContent=(innerWidth>850?'Y　':'')+'放下武器 · '+Math.ceil(6-life.field31.mercy)+' 秒';
- const state=peak?.mode||'quiet',danger=state==='aim'||state==='chase';
- let title='',sub='',amount=0;
- const count=f.ai.units.filter(e=>e.hp>0).length;
- if(peak){
-  const d=Math.round(gapTo(peak)),bearing=bearing31(peak);
-  const search=peak.source==='report'?'同伴支援':peak.heard>0&&!peak.hot?'听见动静':
-    peak.subtask==='observe'?'远处观察':'正在搜索';
-  const chase=peak.subtask==='angle'?'敌人换位':peak.subtask==='hold'?'敌人守角':'发现了你';
-  const text={patrol:'巡逻兵',suspect:'正在辨认',search,chase,aim:peak.windup>0?'敌方瞄准':'正在交火'};
-  title=bearing+'  '+text[state]+(state==='search'?'':'  ·  '+d+' m');
-  sub=({patrol:'蹲伏绕行，或瞄准射击',suspect:'蹲下，退到掩体后',search:'保持安静，离开原地',chase:'拉开距离，切断视线',aim:'横向移动或寻找掩体'})[state];
-  if(state==='search'&&peak.subtask==='flank')sub='留意侧路，安静转移';
-  if(state==='chase'&&peak.cover353)sub='蹲下藏好，留意侧方';
-  amount=state==='aim'?peak.windup:peak.alert
- }
- if(state==='patrol'&&!params.carry)sub=innerWidth<851?'点步枪拔枪，或蹲伏绕行':'V 拔枪，或按 C 蹲伏绕行';
- if(peak?.present41){
-  const {label,cue}=guardInfo41(peak);
-  title=title.replace('巡逻兵',label);
-  if(cue){title=bearing31(peak)+'  '+label;sub=cue}
-  else if(peak.mode==='chase'&&peak.subtask==='hold')sub='守军留在阵位，试试绕行';
-  else if(peak.duty41&&peak.mode==='aim'){
-   title=bearing31(peak)+'  '+label+(peak.windup?'瞄准':'拉栓');
-   sub=peak.windup?'蹲下或退回掩体':'留意下一发'
-  }
- }
- if(!canArm32()&&state==='patrol')sub='蹲下绕过看守，注意脚步声';
- if(f.close>0){title='即将被俘';sub='快拉开距离';amount=f.close/1.8}
- if(!danger&&f.banner>0){title='已脱离交火';sub='可以整理背包和包扎伤口'}
- if(f.bootTime41>0&&(state==='quiet'||state==='patrol')){title='涵洞外的脚步';sub=f.bootCue41}
- if(!count&&!peak){title='北坡守军已清除';sub='向北靠近蓝白旗'}
- if(!life.field31.captive&&!danger&&(state==='quiet'||state==='patrol')&&life.field31.cache){title=bearing31(life.field31.cache)+'  遗失装备  ·  '+Math.ceil(gapTo(life.field31.cache))+' m';sub='沿金色箱子标记找回物资'}
- const alert=$('#alert31');alert.hidden=friendly35()||trial34||!title||life.field31.captive&&!danger&&state!=='search'&&state!=='suspect'||(!count&&life.field31.bridged&&!life.field31.cache);
- alert.dataset.tone=f.close||danger?'red':state==='search'||state==='suspect'?'amber':'calm';
- put('#state31',title);put('#tip31',sub);
- $('#gauge31').hidden=!amount;$('#level31').style.width=(100*clamp(amount,0,1)).toFixed(1)+'%';
- const hit=$('#impact31'),wound=$('#wound31');
- hit.hidden=f.hit<=0;wound.hidden=f.flash<=0;
- if(!hit.hidden)hit.textContent=f.flashText;
- if(!wound.hidden)wound.textContent='受伤  −'+f.loss
+ renderWarning41(f,selected,f.ai.units.filter(e=>e.hp>0).length,second)
 }
 
 // A sentry can see over a wall that its carbine cannot clear. Planning uses
@@ -10624,6 +11216,17 @@ const skillData33={
  sniper:['狙击','开镜、蹲伏与屏息','识别呼吸节奏','静止后更快稳住枪','估距刻度与加快换气']
 };
 let stamp33=0;
+// Learning is immediate. Only the visible card spends its four seconds.
+// The lens can stay up after releasing aim, including during a switch.
+function tickMaster33(dt){
+ if(stamp33<=0)return;
+ const card=$('#master33');
+ if(combat.aim||combat.glass||combat.zoom>0||combat.drawU>=0||panel||task){
+  card.hidden=true;return
+ }
+ if(card.hidden){card.hidden=false;return}
+ if((stamp33-=dt)<=0)card.hidden=true
+}
 function pencil33(){
  if(!params.sound||!audioCtx||!bus||!noise)return;
  const a=audioCtx;
@@ -10641,10 +11244,9 @@ function learn33(key,level){
  if(level<=s[key]||level>3)return false;
  s[key]=level;
  s.log.unshift({key,level,time:life.time,area:region()});
- $('#master33').hidden=false;
  $('#masterName33').textContent=skillData33[key][0]+' · '+ranks33[level];
  $('#masterDesc33').textContent=skillData33[key][level+1];
- stamp33=4;pencil33();remember();return true
+ stamp33=4;tickMaster33(0);pencil33();remember();return true
 }
 function checkSkills33(){
  const s=skills33();
@@ -12145,7 +12747,7 @@ function fieldKey33(k){
 }
 function journalFrame33(dt){
  $('#abort33').hidden=task?.kind!=='plot33';
- if(stamp33>0&&(stamp33-=dt)<=0)$('#master33').hidden=true;
+ tickMaster33(dt);
  const bar=$('#navigation33');bar.hidden=true;
  if(combat.range||isDead32())return;
  walkChart33();view33(dt);
@@ -13154,6 +13756,12 @@ function iconSky34(k,h){
 }
 const nameSky34=(k,h)=>k==='sun'&&(h<5||h>=19.6)?'晴夜':k==='mist'&&h>10?'雾气':skyNames34[k];
 function advice34(){
+ if(ridge41.status==='play'){
+  if(body34().temp>=37.9)return '找掩体歇一下，背包里的水可以解渴。';
+  if(damp34()>=25)return '湿衣会带走热量，尽量沿干地走。';
+  if(weather34().mist>.38)return '雾里看不远，留意脚步和警哨。';
+  return '地图和背包暂停时间，包扎时岗哨仍会移动。'
+ }
  const w=weather34(),b=body34();
  if(b.temp>=37.9)return '慢下来，喝水或换薄衬衫。';
  if(b.temp<35.8)return '换干衣、靠近炉火，或喝热汤。';
@@ -13693,13 +14301,14 @@ function endMouseDrag(){
 function releasePointer351(){
  const p=pointer351;
  p.ticket++;p.state='free';p.alt=p.resume=false;
+ document.body.classList.remove('locked415');
  document.body.classList.remove('mouseLook');
  endMouseDrag();
  if(document.pointerLockElement===canvas)document.exitPointerLock()
 }
 function pauseMouse351(){
- releasePointer351();releaseInput();
- if(ridge41.status==='play'&&!panel&&!task)showMap41();
+ if(ridge41.status==='play'&&!panel&&!task)return showMap41();
+ releasePointer351();releaseInput()
 }
 function resumeMouse351(){
  if(panel!=='pause351')return;
@@ -13730,11 +14339,16 @@ function changedMouse351(){
   if(p.state==='look')return;
   if(p.state!=='pending'||!playMouse351()){document.exitPointerLock();return}
   p.state='look';p.denied=p.resume=false;
+  document.body.classList.add('locked415');
   document.body.classList.add('mouseLook')
  }else if(p.state==='look'){
   // Escape may be eaten by the browser and never reach keydown.
   if(document.hidden||document.hasFocus?.()===false){releasePointer351();releaseInput()}
-  else pauseMouse351()
+  // Escape may release native lock without ever sending keydown. Alt,
+  // menus and programmatic release switch state before exiting the lock.
+  else if(ridge41.status==='play'&&task?.aid41){
+   stopAid41();releasePointer351();releaseInput()
+  }else pauseMouse351()
  }
 }
 function pointerKey351(e){
@@ -13766,7 +14380,7 @@ function restoreAlt351(){
 }
 function pressMouse351(e){
  const p=pointer351;
- if(e.target!==canvas||e.sourceCapabilities?.firesTouchEvents||!playMouse351()||task||e.button!==0&&e.button!==2)return;
+ if(e.target!==canvas||e.sourceCapabilities?.firesTouchEvents||!playMouse351()||task&&(!lookBandage415()||e.button!==2)||e.button!==0&&e.button!==2)return;
  e.preventDefault();p.desktop=true;awake();
  if(p.state==='free'){
   if(p.denied)p.state='fallback';
@@ -13791,7 +14405,7 @@ function moveMouse351(e){
  const p=pointer351;
  if(!playMouse351())return;
  if(mouseDrag&&!(e.buttons&2))endMouseDrag();
- if(task||routePlan)return;
+ if(task&&!lookBandage415()||routePlan)return;
  let dx=e.movementX,dy=e.movementY;
  if(!ownsMouse351()){
   if(!mouseDrag||p.state!=='fallback')return;
@@ -13809,7 +14423,7 @@ function moveMouse351(e){
 }
 function rotateMouse351(e,dx,dy){
  if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
- if(gunReady()){panSight(e,dx,dy);return}
+ if(gunReady()||lookBandage415()&&params.carry){panSight(e,dx,dy);return}
  const sens=1.47/Math.max(400,Math.min(920,innerHeight));
  rig.targetRot-=dx*sens;
  rig.targetPitch=clamp(rig.targetPitch+dy*sens,indoors()?.24:-.187,indoors()?.92:1.095)
@@ -13832,13 +14446,13 @@ function pointerFrame351(dt){
  if((p.state!=='free'||p.alt)&&(pointerMenu351()||document.hidden))releasePointer351();
  if(p.state==='pending'&&(p.age+=dt)>3)deniedMouse351();
  const drag=mouseDrag;
- if(p.state==='fallback'&&drag&&(drag.edgeX||drag.edgeY)&&playMouse351()&&!task&&!routePlan){
+ if(p.state==='fallback'&&drag&&(drag.edgeX||drag.edgeY)&&playMouse351()&&(!task||lookBandage415())&&!routePlan){
   drag.edgeTime+=dt;
   const speed=sm(.07,.32,drag.edgeTime)*Math.max(400,Math.min(920,innerHeight))*dt;
   rotateMouse351({type:'mousemove'},drag.edgeX*speed,drag.edgeY*speed*.76)
  }
  if(panel!=='pause351'&&!$('#pause351').hidden)$('#pause351').hidden=true;
- const label=p.state==='look'?'移动转镜 · Alt 光标 · Esc 暂停':p.alt?'松开 Alt 返回':p.state==='pending'?'正在接管…':p.state==='fallback'?'右键拖动 · 方向键转镜':'点击接管视角';
+ const label=p.state==='look'?'移动转镜 · Alt 光标 · Esc 暂停':p.alt?'松开 Alt 返回':p.state==='pending'?'正在接管…':p.state==='fallback'?'右键拖动 · 方向键转镜':'WASD 移动 · 点击接管鼠标';
  put('#turn351',p.desktop?label:'拖动转向');
  const hint=$('#mouseHint351');
  hint.hidden=!p.desktop||!!(pointerMenu351()||task||routePlan||survey33)||gunReady()&&innerWidth>850&&!combat.challenge&&!combat.glass||p.state==='look';
@@ -14888,6 +15502,79 @@ function makeDiagnostics353(){
  }
 }
 
+// Two existing roof ridges carry the yard's red dispatch pennants.
+// A raised pennant records a departure from the post. It is not a live
+// position or life indicator and remains up for the order's whole watch.
+const signalRoofs413=[],signalMasts413=[];
+function initSignals413(){
+ if(signalMasts413.length)return;
+ for(const {x,y,z,wing} of signalRoofs413){
+  // Structural parts participate in the same physical trace as every roof.
+  const pole=box(world,0x785238,x,y+2.12,z,.17,4.54,.17,.018,.014);
+  const crown=box(world,0xffbd59,x,y+4.43,z,.29,.28,.29,.045,.011);
+  pole.updateMatrixWorld(true);crown.updateMatrixWorld(true);
+  // Soft, two-sided signal cloth. Keep the sky visible through its swallowtail.
+  const geo=new T.BufferGeometry(),xyz=[],colors=[],links=[];
+  const points=[0,.075,.16,.24,.33,.41,.50,.59,.68,.77,.85,.93,1];
+  const rows=[0,.09,.40,.50,.60,.91,1];
+  for(let i=0;i<points.length-1;i++)for(let j=0;j<rows.length-1;j++){
+   const stripe=i===1||i===2;
+   const color=new T.Color(stripe?0xffefbe:j===0||j===rows.length-2?0xb72c22:0xf14324);
+   for(const [a,b] of [[i,j],[i+1,j],[i,j+1],[i+1,j],[i+1,j+1],[i,j+1]]){
+    xyz.push(0,0,0);colors.push(color.r,color.g,color.b);
+    links.push([points[a],rows[b]])
+   }
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const cloth=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  cloth.visible=false;cloth.frustumCulled=false;scene.add(cloth);
+  const samples=[.33,.59,.77].map(u=>links.findIndex(([a,b])=>u===a&&b===.50));
+  signalMasts413.push({wing,x,y,z,pole,cloth,links,samples})
+ }
+}
+function flySignals413(){
+ const r=ridge41.relay,t=ridge41.elapsed;
+ for(const {wing,x,y,z,cloth,links} of signalMasts413){
+  const flying=r?.sent&&r.departedAt!=null&&t<r.until&&
+   wing===(r.wing==='drain'?'drain':'road');
+  cloth.visible=!!flying;
+  if(!flying)continue;
+  const up=sm(0,.85,t-r.departedAt)*sm(0,.85,r.until-t);
+  cloth.position.set(x,y+1.19+2.92*up,z);
+  const attr=cloth.geometry.attributes.position;
+  const sign=wing==='road'?-1:1;
+  for(let i=0;i<links.length;i++){
+   const [u,v]=links[i],wind=sin(5*t-7*u+.62*v);
+   const tip=.75*sm(.67,1,u)*(1-2*Math.abs(v-.5));
+   const span=3.33*u-tip;
+   attr.setXYZ(i,sign*(.08+span*(.91+.036*wind)),
+    -v*1.64-.31*u+.11*wind*u,(wing==='road'?.37:.79)*span+.25*wind*u)
+  }
+  attr.needsUpdate=true
+ }
+}
+function reliefCall413(nearby){
+ const t=ridge41.elapsed,r=ridge41.relay;
+ if(r&&!r.sent)return '守军准备传信 · 躲到掩体后';
+ if(r&&t<r.assignedAt+4.8){
+  if(r.westCover&&step41()<25&&t-r.assignedAt<1.65)return '警哨响起 · 林门提前换岗';
+  if(r.departedAt==null)return '警哨响起';
+  return r.wing==='drain'?'东侧升红旗 · 增援去晒场':
+   r.wing==='road'?'西侧升红旗 · 增援去木堆':'西侧升红旗 · 增援去林道'
+ }
+ if(ridge41.mode==='A'||!nearby)return '';
+ const u=step41();
+ if(u>=30&&u<34)return '岗哨响铃 · 即将交接';
+ return shift41()?'换岗中 · 留意守卫移动':''
+}
+function shelfHint413(){
+ // Compass cue for the real shelf, independent of enemies or current alerts.
+ const {x,z}=player;
+ if(!params.crouch||Math.abs(x-59)>1.84||z>-96.8||z< -101.6||cos(rig.rot)<.72||combat.aim)return '';
+ return x<60.47||z> -100.45?'贴右侧蹲行 · 到矮墙处停':'向右看晒场 · 保持蹲姿'
+}
+
 // North Pass only. Atlas coordinates are in metres, with Z 200 south of
 // scene origin. One logical slot per soldier, even when switching variants.
 const duty41=[
@@ -14914,10 +15601,22 @@ function post41(id){
  const row=duty41[id-6];
  if(!row)return {x:0,z:-50,yaw:0};
  const t=step41();
+ // After one minute on gate watch without a pending order, the same
+ // sentry walks the field line on the watch clock. Dispatch takes priority.
+ if(id===8&&ridge41.elapsed>=60&&!ridge41.relay){
+  const lap=t%39;
+  return lap>=13&&lap<26?
+   {x:-26,z:-155,yaw:Math.atan2(18,-15)}:
+   {x:-5,z:-147,yaw:Math.atan2(8,-14)}
+ }
+ // An acknowledged road alarm lets W1 begin the next handover early.
+ // The return leg (46 to 78) stays open. Only the normal patrol movement
+ // changes destination, never a search, aim or ongoing engagement.
+ const early=id===6&&ridge41.relay?.westCover;
  // The dry bank is checked twice per watch. Entering the culvert
  // does not cause a sentry to be created behind the outlet.
  const away=id===9?t%39>=8&&t%39<30:
-   id===6||id===11?t>=25&&t<46:id===8?t>=31&&t<51:
+   id===6||id===11?(early||t>=25)&&t<46:id===8?t>=31&&t<51:
    id===7||id===10?t>=31&&t<46:shift41();
  const [x,z,a,b]=row[away?3:2];
  return {x,z:z-200,yaw:Math.atan2(a-x,b-z)}
@@ -14948,20 +15647,93 @@ function placeGuard41(e){
  e.burst41=e.belts41=e.next41=e.signal41=e.rack41=0;
  e.anchor41={x:e.x,z:e.z};
  e.target41=null;
+ e.defence415=null;e.westSight415=false;e.outside415=0;
  e.arc41=post41(e.id).yaw;
 }
+// Only the initial alarm sector chooses the patrol. The later observation
+// point is fixed now too. Nothing here follows the player through the yard.
+const relief413={
+ road:[[-35,-126.5,-51,-116,2.4],[-33.8,-141,-21,-145]],
+ drain:[[23,-132,36,-134,2.4],[25,-145,7,-149]],
+ west:[[-30,-154,-47,-132]]
+};
+function waypoint413(wing,leg){
+ const [x,z,a,b,wait=0]=relief413[wing][leg];
+ return {x,z,yaw:Math.atan2(a-x,b-z),wait}
+}
+// When a path is cut, prefer the nearest usable face of a real structure.
+// Only try once. The guard still has to walk there, using normal navigation.
+// Sample the wall at chest height independently of the navigation obstacle.
+function shelter413(e,yaw){
+ const spots=[];
+ for(const [cx,cz,w,d] of ridgeBlock41){
+  if(Math.hypot(cx-e.x,cz-e.z)>12+(w+d)*.5)continue;
+  for(const side of [-1,1]){
+   const a=clamp(e.x,cx-w*.5+.68,cx+w*.5-.68);
+   const b=clamp(e.z,cz-d*.5+.68,cz+d*.5-.68);
+   for(const [x,z,nx,nz] of [[cx+side*(w*.5+1),b,-side,0],[a,cz+side*(d*.5+1),0,-side]]){
+    const dist=Math.hypot(x-e.x,z-e.z);
+    if(dist<=12)spots.push({x,z,nx,nz,dist})
+   }
+  }
+ }
+ for(const {x,z,nx,nz,dist} of spots.sort((a,b)=>a.dist-b.dist)){
+  let open=true;
+  const n=Math.ceil(dist/.21)||1;
+  for(let i=1;i<=n;i++){
+   const px=mix(e.x,x,i/n),pz=mix(e.z,z,i/n),[u,v]=displace(px,pz);
+   if(Math.hypot(u-px,v-pz)>.001){open=false;break}
+  }
+  if(!open)continue;
+  const eye=V(x,floorAt(x,z)+1.4,z);
+  if(!vision353(eye,eye.clone().add(V(nx*1.65,0,nz*1.65)))){
+   // A wall at our back or flank, never deliberately face into it.
+   const aligned=sin(yaw)*nx+cos(yaw)*nz;
+   if(aligned>.3)yaw=Math.atan2(nz,-nx)+(sin(yaw)*nz-cos(yaw)*nx<0?PI:0);
+   return {x,z,yaw,nx,nz}
+  }
+ }
+ return null
+}
+function watch413(o,guard){
+ if(o.orderState==='watching')return;
+ o.reachedAt=ridge41.elapsed;
+ o.orderState='watching';
+ o.advanceAt=o.post.wait&&!o.reason?o.reachedAt+o.post.wait:null;
+ guard.route=null
+}
 function returnToPost41(e,dt,move,turn){
- const response=e.id===8&&ridge41.relay?.sent&&ridge41.relay.until>ridge41.elapsed;
+ const order=ridge41.relay;
+ const response=e.id===8&&order?.sent&&order.until>ridge41.elapsed&&
+  (order.orderState==='moving'||order.orderState==='watching');
  const post=response?ridge41.relay.post:post41(e.id),target=e.target41;
  if(!target||target.x!==post.x||target.z!==post.z||target.yaw!==post.yaw){
   e.route=null;e.target41=post
  }
+ e.defence415=null;e.westSight415=false;e.outside415=0;
  e.arc41=post.yaw;
  if(Math.hypot(e.x-post.x,e.z-post.z)>.36){
-  move(e,post.x,post.z,response?3.12:e.id===9?1.96:2.18,dt);
+  const arrived=move(e,post.x,post.z,response?3.12:e.id===9?1.96:2.18,dt,!response&&e.mode==='patrol');
+  if(response){
+   if(order.departedAt==null&&Math.hypot(e.x-order.origin.x,e.z-order.origin.z)>1)order.departedAt=ridge41.elapsed;
+   // Route exhaustion can mean A* stopped at the nearest reachable cell.
+   const remaining=Math.hypot(e.x-post.x,e.z-post.z);
+   order.idle=e.speed<.04?(order.idle||0)+dt:0;
+   if(remaining<=.36)watch413(order,e);
+   else if(arrived&&remaining<.6&&order.idle<.5)e.route=null;
+   else if(arrived||order.idle>.85){
+    const cover=order.reason?null:shelter413(e,post.yaw);
+    order.reason='route-blocked';
+    order.post=cover||{x:e.x,z:e.z,yaw:post.yaw};e.target41=order.post;
+    order.idle=0;e.route=null;
+    order.fallback=cover?'wall':'hold';
+    if(!cover)watch413(order,e)
+   }
+  }
   e.arc41=e.yaw
  }else{
   e.speed=0;e.route=null;
+  if(response)watch413(order,e);
   const scan=(e.id===7?.025:.14)*sin(.84*step41()+e.id);
   turn(e,post.yaw+scan,dt,2.4)
  }
@@ -14992,11 +15764,41 @@ function engage41(e,d,yaw,dt,units,move,turn){
   e.mode='chase';e.subtask='signal';
   turn(e,yaw,dt,3.5);return
  }
- const delta=vAngle(yaw-e.arc41);
+ // N3 can watch the north road after seeing a close crossing at the
+ // drying yard. Only the assigned cone changes. Body, muzzle, turn speed,
+ // recognition, close defence, aim and cooldown keep their normal rules.
+ const order=ridge41.relay;
+ if(e.id===8&&order?.eastApproach415&&e.sees&&e.hot&&d<=9&&e.seenX<e.x){
+  const post=order.post;
+  const [x,z]=ridgeRoads41.drain.at(-2);
+  e.defence415=Math.atan2(x-post.x,z-post.z)
+ }else if(e.defence415!=null&&e.westSight415&&e.sees&&e.hot&&d<=9&&e.seenX>=e.x+.5){
+  // A visible retreat back into the yard releases the rifle. A half metre
+  // of hysteresis prevents tiny sidesteps from toggling the assignment.
+  e.defence415=null;e.westSight415=false;e.outside415=0
+ }
+ // Changing the firing assignment must not drag the normal search arc
+ // with it. Returning to patrol clears the temporary defensive assignment.
+ const delta=vAngle(yaw-(e.defence415??e.arc41));
  const sector=r.spread*PI/180;
  // Close defence is possible for a rifle. A mounted gun cannot spin
  // around the post and engage someone coming out of the northern yard.
- const within=Math.abs(delta)<=sector||(!mg&&(d<=9||r===weapon41.scout));
+ let within=Math.abs(delta)<=sector||(!mg&&(d<=9||r===weapon41.scout));
+ // A reassigned N3 prioritises the fork. After 7.5 seconds of continuous
+ // tracking with a clear shot he may also engage outside that arc.
+ // Start at the edge, including a half-body width on the inside. Once
+ // tracking, crossing the edge is not a loss of contact. Do not bank
+ // time spent fighting at the post or covering the centre of the road.
+ // Authorisation only, never skip normal aim.
+ const covering=e.id===8&&r===weapon41.rifle&&e.defence415!=null;
+ const lane=d<=r.reach&&(within||covering)&&fireLane353(e,units);
+ if(covering){
+  const tracking=e.sees&&e.hot&&lane&&Math.abs(vAngle(yaw-e.yaw))<=.24;
+  const dwell=7.5;
+  const edge=d>9&&(sector-Math.abs(delta))*d<=.45;
+  e.outside415=tracking&&(edge||e.outside415>0)?Math.min(dwell,(e.outside415||0)+dt):0;
+  if(e.outside415>=dwell-1e-7)within=true
+ }
  if((d>r.reach||!within)&&r===weapon41.scout){
   e.mode='chase';e.windup=e.rack41=0;
   if(Math.hypot(e.x-e.anchor41.x,e.z-e.anchor41.z)<r.limit){
@@ -15004,7 +15806,7 @@ function engage41(e,d,yaw,dt,units,move,turn){
    e.arc41=e.yaw;return
   }
  }
- if(!within||d>r.reach||!fireLane353(e,units)){
+ if(!within||!lane){
   cancelGuardBurst41(e);
   e.mode='chase';e.subtask='hold';
   turn(e,mg?e.arc41+clamp(delta,-sector,sector):yaw,dt,mg?1.5:4.2);
@@ -15043,30 +15845,62 @@ function confirmRound41(e){
 function ring41(e){
  if(!e.duty41||e.id===8||ridge41.relay||e.hp<=0)return;
  const wing=e.id===6||e.id===11?'west':e.id===9?'drain':'road';
- const [x,z,a,b]=({road:[-26,-155,-15,-138],west:[-30,-154,-47,-132],drain:[10,-163,30,-143]})[wing];
- ridge41.relay={wing,sender:e.id,bell:ridge41.elapsed+2,post:{x,z,yaw:Math.atan2(a-x,b-z)},sent:false}
+ ridge41.relay={wing,sender:e.id,bell:ridge41.elapsed+2,leg:0,post:waypoint413(wing,0),sent:false}
 }
 function relayTick41(units){
- const r=ridge41.relay;
+ const r=ridge41.relay,n=units[8];
+ // Keep a continuous, close sighting even if the report has expired.
+ // A missing sample invalidates the crossing, never infer it in cover.
+ if(n?.defence415!=null){
+  if(!n.sees||!n.hot||n.hp<=0)n.outside415=0;
+  n.westSight415=n.hp>0&&n.hot&&n.sees&&Math.hypot(n.seenX-n.x,n.seenZ-n.z)<=9&&
+   (n.seenX<n.x||n.westSight415)
+ }
  if(!r)return;
- const e=units[r.sender],n=units[8],t=ridge41.elapsed;
- if(!n.hp||r.sent&&t>=r.until){ridge41.relay=null;return}
- if(r.sent)return;
+ const e=units[r.sender],t=ridge41.elapsed;
+ if(r.sent){
+  if(t>=r.until){ridge41.relay=null;return}
+  // A completed report still exists even if a responder is lost. A fresh
+  // engagement supersedes the order permanently, including on stand-down.
+  if(['moving','watching'].includes(r.orderState)&&(!n.hp||n.mode!=='patrol'||n.hot||n.sees)){
+   r.orderState='cancelled';r.reason=n.hp?'engaged':'down'
+  }else if(r.orderState==='watching'&&r.advanceAt!=null&&t>=r.advanceAt){
+   r.leg++;r.post=waypoint413(r.wing,r.leg);r.requested={...r.post};
+   r.idle=0;r.advanceAt=null;r.orderState='moving'
+  }
+  // This runs before perception, so n.seenX/Z can certify the previous
+  // tick only. Never bridge a missing sighting or a blocked substitute post.
+  if(r.wing==='drain'&&r.leg===0&&r.reachedAt!=null&&!r.fallback){
+   r.eastApproach415=r.orderState==='cancelled'&&r.reason==='engaged'&&
+    n.target41===r.post&&n.hp>0&&n.sees&&n.hot&&n.seenX>=n.x&&
+    Math.hypot(n.x-r.post.x,n.z-r.post.z)<=.36&&Math.hypot(n.seenX-n.x,n.seenZ-n.z)<=9
+  }
+  return
+ }
  if(!e.hp||!e.hot||!e.sees){ridge41.relay=null;return}
  if(t<r.bell)return;
  r.sent=true;r.until=t+42;
- // A report can only redirect a free guard. Existing visual contact wins.
- if(n.mode==='search'&&!n.hot&&!n.sees){n.memory=.001}
+ // Check the roster once at the bell. W2 stays on the gate approach
+ // and W1 walks to his usual relief post. Neither gets a player position.
+ const west=units[6],scout=units[11];
+ r.westCover=r.wing==='road'&&west.hp>0&&west.mode==='patrol'&&scout.hp>0&&scout.mode==='patrol';
+ // Eligibility is sampled once. Never clear an ongoing search to get
+ // a free responder, nor hand a stale order to someone who was busy.
+ const free=n.hp>0&&n.mode==='patrol'&&!n.hot&&!n.sees;
+ r.orderState=free?'moving':'declined';
+ r.reason=free?'':n.hp?'busy':'down';
+ r.assignedAt=t;r.origin={x:n.x,z:n.z};r.requested={...r.post};r.idle=0;
  if(front31.ai?.units===units)rangeFx.audio('start',1,0,.68)
 }
 
 // Standalone, memory-only exercise. All distances are in scene metres.
 const ridge41={mode:'C',phase:0,elapsed:0,status:'menu',shots:0,trail:[],crossing:'',firstContact:null,selected:'C',attempts:[],hp:72};
-const goal41={x:-34,z:-171}, home41={x:-3,z:-26};
+const goal41={x:-34,z:-171}, home41={x:-3,z:-26}, rendezvousRadius415=4;
 const variants41={A:'地形试走',B:'守岗与轮换',C:'完整火力',C0:'六人步枪对照'};
 const routeLabel41={west:'西林门',road:'公路哨卡',drain:'东侧涵洞'};
 function area41(){
  const {x,z}=player;
+ if(ridge41.aid?.helped&&gapTo(eastFlag41)<14)return '东侧接应点';
  if(gapTo(goal41)<14)return '蓝白旗营地';
  if(z< -138)return '背坡草地';
  if(z< -111)return x<-27?'林后小道':x>42?'晒场':'北院';
@@ -15091,8 +15925,9 @@ function bootRidge41(){
  $('#retry41').onclick=()=>{startRidge41(ridge41.mode,ridge41.phase,ridge41.hp);if(pointer351.desktop)takeMouse351()};
  $('#choose41').onclick=()=>{startRidge41(ridge41.mode,0,72,true)};
  $('#guide').onclick=$('#check41').onclick=$('#bearing41').onclick=showMap41;
- $('#bagButton').onclick=$('#hp41').onclick=()=>{if(!locked())bagMenu(life.bleeding?'bandage':undefined)};
+ $('#bagButton').onclick=$('#vitals41').onclick=$('#hp41').onclick=()=>{if(!locked())bagMenu(life.bleeding?'bandage':undefined)};
  $('#patch41').onclick=bandage41;
+ $('#stopHelp415').onclick=()=>{if(ridge41.status==='play'&&task?.aid41)stopAid41()};
  $('#sound41').onclick=()=>{$('#sound').click();audioLabel41()};
  document.body.classList.add('ridge41');
  startRidge41(ridge41.selected,0,72,true)
@@ -15116,13 +15951,14 @@ function startRidge41(mode='C',phase=0,hp=72,menu=false){
  if(guideUp)closeGuide();
  panelClose();task=nearSite=routePlan=missionNow=null;rate=1;ending32=null;
  Object.assign(ridge41,{mode,selected:mode,phase,elapsed:0,status:menu?'menu':'play',shots:0,
-   hp,trail:[[home41.x,home41.z]],crossing:'',firstContact:null,lastShift:'',relay:null,loss:0});
+   hp,warning:newWarning41(),trail:[[home41.x,home41.z]],crossing:'',firstContact:null,lastShift:'',pushTime:0,relay:null,loss:0});
  $('#intro41').hidden=!menu;$('#review41').hidden=true;
  for(const id of ['#message','#story35','#touch35','#notice3','#actionBar','#use','#album35','#hint','#pause351','#master33','#alert31','#impact31','#wound31','#pickup31'])$(id).hidden=true;
  document.body.classList.remove('clean','sniping','looking','glass','trial','busy','armedPlay','reading','ended32');
  document.body.classList.toggle('opening41',menu);document.body.classList.remove('reviewing41');
  $('#fade').style.opacity=0;stamp33=toastTime=saveTicker=hintAge=0;active=!menu;counter=last=clock=0;
  life=freshLife();Object.assign(life,{hp,energy:91,time:14.55,water:80,food:75});
+ initWound41(hp);
  life.field31=freshField31();life.field31.bridged=true;
  body34().seed=410;kit34();skills33().compass=true;learn35('order');
  combat.range=false;combat.course.root.visible=false;combat.challenge=null;combat.lastShot=null;
@@ -15130,18 +15966,19 @@ function startRidge41(mode='C',phase=0,hp=72,menu=false){
  resetGunTimers();restoreAmmo();leaveHoles();loadField31();
  Object.assign(motion,{t:0,low:0,aim:0,armed:0,move:0,run:0,advance:0,p:0});
  reset();Object.assign(player,{...home41,heading:PI,y:floorAt(home41.x,home41.z)});
- hero.position.set(player.x,player.y,player.z);hero.rotation.y=PI;hero.visible=true;
+ hero.position.set(player.x,player.y,player.z);hero.rotation.y=PI;hero.visible=true;combat.cutNear412=false;
  rig.rot=rig.targetRot=0;rig.pitch=rig.targetPitch=.12;rig.dist=sightDistance();rig.zoom=rig.wanted=1;
  params.carry=!menu;params.crouch=params.run=false;updateToggles();
  for(let a of front31.actors){a.actor.root.visible=false;a.label.hidden=true}
  for(const b of front31.boxes){b.root.visible=false;b.pin.hidden=true}
- select41(mode);audioLabel41();
+ initAid41();select41(mode);audioLabel41();
  if(menu)panel='intro41';
  else {active=false;awake();put('#call41','');$('#call41').hidden=true}
  updateToggles();followView(0,true);ridgeHUD41(0)
 }
 function ridgeTravel41(dt){
  if(ridge41.status!=='play'||panel||dt<=0)return;
+ noteContact41();tickWatch414();
  const r=ridge41,pt=r.trail[r.trail.length-1];
  if(Math.hypot(player.x-pt[0],player.z-pt[1])>=1.25)r.trail.push([player.x,player.z]);
  if(!r.firstContact&&front31.ai.units.some(e=>e.hp>0&&e.hot&&e.sees))r.firstContact=r.elapsed;
@@ -15149,9 +15986,11 @@ function ridgeTravel41(dt){
   r.crossing=player.x<-25?'west':player.x>36?'drain':'road';
  }
  if(player.z>-89&&r.crossing)r.crossing='';
- if(r.crossing&&gapTo(goal41)<=4){finishRidge41('won','已抵达蓝白旗');return}
+ if(task?.aid41&&(task.aidHP-life.hp>1||Math.hypot(input.mx,input.mz)>.15))stopAid41();
+ if(r.crossing&&r.aid.helped&&gapTo(eastFlag41)<=4){finishRidge41('won','通信员已联络东侧接应','east');return}
+ if(r.crossing&&gapTo(goal41)<=rendezvousRadius415){finishRidge41('won','已抵达蓝白旗','west');return}
 }
-function finishRidge41(result,reason){
+function finishRidge41(result,reason,exit=''){
  const r=ridge41;
  if(r.status!=='play')return;
  r.status=result;
@@ -15159,9 +15998,14 @@ function finishRidge41(result,reason){
  let units=front31.ai.units.filter(e=>e.present41);
  r.trail.push([player.x,player.z]);
  r.attempts.unshift({mode:r.mode,result,seconds:r.elapsed,hp:Math.max(0,Math.ceil(life.hp)),m:Math.round(life.trek),
- shots:r.shots,kills:units.filter(e=>e.hp<=0).length,enemy:front31.actors.reduce((n,a)=>n+a.shots,0),crossing:r.crossing,reason});
+ shots:r.shots,kills:units.filter(e=>e.hp<=0).length,enemy:front31.actors.reduce((n,a)=>n+a.shots,0),crossing:r.crossing,aided:r.aid.helped,stashed:r.aid.taken,reason,exit});
  r.attempts.length=Math.min(6,r.attempts.length);
  showMap41(true)
+}
+// A bandage occupies the hands and feet. Orbit only, without making the
+// weapon ready or turning a camera key into a movement/cancel request.
+function lookBandage415(){
+ return task?.kind==='bandage'&&ridge41.status==='play'&&!panel&&!guideUp&&!dressing&&!indoors()&&!isDead32()
 }
 function keyRidge41(e){
  const k=e.code,r=ridge41;
@@ -15175,7 +16019,17 @@ function keyRidge41(e){
    e.preventDefault();if(r.status==='play')hideMap41();else if(k==='Escape')$('#choose41').click();else if(k!=='KeyM')$('#retry41').click()
   }return true
  }
+ if(panel==='bag'&&k==='KeyB'&&getQty('bandage')){
+  e.preventDefault();panelClose();bandage41();return true
+ }
+ if(lookBandage415()&&/^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/.test(k)&&
+    (params.carry||k==='ArrowLeft'||k==='ArrowRight')){
+  e.preventDefault();down.add(k);return true
+ }
+ if(task?.aid41&&k==='KeyF'){e.preventDefault();stopAid41();return true}
+ if(task?.aid41&&/^(Arrow|Key[ASDW]|Escape)/.test(k)){stopAid41();if(k==='Escape'){e.preventDefault();return true}}
  if(panel||task)return false;
+ if(k==='KeyF'&&focusAid41(12)){e.preventDefault();if(focusAid41(2.8))actAid41();else say('再走近一些',1);return true}
  if(['Escape','KeyM','KeyN','Slash','KeyT','KeyQ'].includes(k)){e.preventDefault();showMap41();return true}
  if(k==='KeyB'){e.preventDefault();bandage41();return true}
  return false
@@ -15187,60 +16041,857 @@ function bandage41(){
  taskStart('bandage',2.25,'使用绷带',null,'bandage',()=>{if(getQty('bandage')){eatOne('bandage');say('包扎完成',1.6)}})
 }
 function ridgeHUD41(dt){
- if(stamp33>0&&(stamp33-=dt)<=0)$('#master33').hidden=true;
+ tickMaster33(dt);
+ flySignals413();
  if(toastTime>0&&(toastTime-=dt)<=0)$('#message').hidden=true;
  $('#actionBar').hidden=!task;
+ $('#stopHelp415').hidden=!task?.aid41||pointer351.desktop;
+ if(task?.kind==='bandage'){
+  const aid=task.aid41,remaining=Math.ceil(Math.max(0,task.seconds-task.t)*10)/10;
+  const label=aid?'为通信员包扎':'给自己包扎';
+  const cue=aid?(pointer351.desktop?'移动或再按 F 可中断':'中断后退回绷带'):
+   (pointer351.desktop?'暂不能移动 · 包扎后重新按键':'包扎时暂不能移动');
+  put('#doing',label+' · '+remaining.toFixed(1)+' 秒\n'+cue)
+ }
  if(ridge41.status!=='play'||panel)return;
- put('#location41',params.crouch?(underArch35(player.x,player.z)?'低涵 · 蹲行':pointer351.desktop?'蹲行 · C 站起':'蹲行 · 再点蹲'):area41());put('#time41',ridge41.mode+' · '+t41(ridge41.elapsed));
- put('#life41',String(Math.max(0,Math.ceil(life.hp))));
+ // A fast move request never stands the player up. Report the rejected
+ // input in the existing stance label without displacing incoming fire.
+ const fastKey=params.crouch&&(down.has('ShiftLeft')||down.has('ShiftRight'))&&
+  (down.has('KeyW')||down.has('KeyA')||down.has('KeyS')||down.has('KeyD')||down.has('ArrowUp'));
+ const tryingRun=params.crouch&&!task&&!combat.aim&&!combat.glass&&!panel&&
+  (fastKey||Math.hypot(input.mx,input.mz)>.865);
+ const inArch=params.crouch&&underArch35(player.x,player.z);
+ const stance=inArch?'低涵 · 蹲行':tryingRun?(fastKey?'按 C 站起再跑':'点蹲站起再跑'):
+  pointer351.desktop?'蹲行 · C 站起':'蹲行 · 再点蹲';
+ const where=$('#location41');
+ where.classList.toggle('stand415',tryingRun&&!inArch);
+ put('#location41',params.crouch?stance:area41());put('#time41','用时 '+t41(ridge41.elapsed));
+ put('#life41',Math.max(0,Math.ceil(life.hp))+'/'+hpMax());
  $('#bar41').style.width=clamp(life.hp/hpMax()*100,0,100)+'%';
  $('#hp41').classList.toggle('bleed41',!!life.bleeding||life.hp<30);
- put('#condition41',life.bleeding?'流血':body34().wet>5?'湿衣 '+Math.round(body34().wet)+'%':'生命');
- put('#patch41',(innerWidth>820?'B　':'')+'绷带 ×'+getQty('bandage'));
+ const info=woundInfo41();
+ put('#condition41',info.label);put('#health41','健康 '+Math.round(life.health));
+ $('#well41').style.width=clamp(life.health,0,100)+'%';
+ put('#energy41',body34().wet>5?'湿衣 '+Math.round(body34().wet)+'%':'精力 '+Math.round(life.energy));
+ put('#strain41',info.warning);$('#strain41').hidden=!info.warning;
+ drawAid41();
+ put('#patch41',(pointer351.desktop&&innerWidth>820?'B　':'')+'绷带 ×'+getQty('bandage'));
  $('#patch41').disabled=!!task||getQty('bandage')<1;
- const a=azimuth33(goal41),rel=vAngle(a+rig.rot);
- $('#arrow41').style.transform='rotate('+rel+'rad)';
- put('#distance41','蓝白旗　'+Math.ceil(gapTo(goal41))+' m');
- const u=step41();
+ compass415();
  const nearby=player.z<-44&&player.z>-117&&Math.abs(player.x-6)<43;
- const r=ridge41.relay;
- const lowMouth=Math.abs(player.x-59)<3.8&&Math.abs(player.z+93)<10&&!params.crouch;
- const key=lowMouth?(pointer351.desktop?'低涵洞 · 按 C 蹲下通过':'低涵洞 · 点「蹲」通过'):r&&!r.sent?'守军准备传信 · 躲到掩体后':r&&ridge41.elapsed<r.bell+4?'警哨响起 · 北院调防':ridge41.mode==='A'||!nearby?'':u>=30&&u<34?'岗哨响铃 · 即将交接':shift41()?'换岗中 · 留意守卫移动':'';
- if(key!==ridge41.lastShift){ridge41.lastShift=key;put('#call41',key);$('#call41').hidden=!key;if(key)gunSfx('in',0)}
+ // Prompt from either entrance on approach, never from behind on exit.
+ const mouthZ=player.z+93;
+ const lowMouth=!params.crouch&&Math.abs(player.x-59)<3.8&&Math.abs(mouthZ)<10&&
+  (Math.abs(mouthZ)<3.6||Math.sign(mouthZ)*cos(rig.rot)>.28);
+ const aidNote=ridge41.aid.interruptUntil>ridge41.elapsed?'救助中断 · 绷带已收回':'';
+ const call=reliefCall413(false)||aidNote||radioCall414()||(lowMouth?(pointer351.desktop?'低涵洞 · 按 C 蹲下通过':'低涵洞 · 点「蹲」通过'):shelfHint413()||reliefCall413(nearby));
+ // Local feedback never displaces a call or plays the radio sound.
+ const key=call||(ridge41.pushTime>=.75&&!panel&&!task?'走不动了 · 试试侧移':'');
+ if(key!==ridge41.lastShift){ridge41.lastShift=key;put('#call41',key);$('#call41').hidden=!key;if(call)gunSfx('in',0)}
+}
+function exitName415(p){
+ return p.exit==='east'?'东旗':p.exit==='west'?'西旗':''
+}
+function ridgeRecap415(a){
+ // Read only the completed attempt and the direction shown at impact.
+ // A map preference is neither a destination nor proof of extraction.
+ const via=routeLabel41[a.crossing]||'未过哨线';
+ const outcome=a.result==='won'&&exitName415(a)?'抵达'+exitName415(a):a.reason;
+ const h=ridge41.warning?.lastHurt,side=ridge41.warning?.hurtSide415;
+ const wound=h&&side&&h.loss>0?'\n末次中弹 '+t41(h.t)+' · '+side+' −'+h.loss:'';
+ return via+' · '+outcome+' · '+(a.aided?'已救助':'未救助')+'通信员'+wound
 }
 function showMap41(ended=false){
  if(task||panel&&panel!=='review41')return;
  if(ended!==true&&ridge41.status!=='play')return;
- releasePointer351();releaseInput();still();panel='review41';document.body.classList.add('reviewing41');
+ ridge41.pushTime=0;panel='review41';releasePointer351();still();document.body.classList.add('reviewing41');
  $('#review41').hidden=false;const r=ridge41,a=r.attempts[0],play=r.status==='play';
  $('#resume41').hidden=!play;put('#retry41',play?'重新出发':'再走一次');
  put('#status41',play?'行进暂停':r.status==='won'?'穿过封锁线':r.status==='dead'?'倒在了北坡':'被巡逻队俘获');
- put('#modeName41','P4.1-'+r.mode+'　 /　'+variants41[r.mode]);
- put('#result41',play?'地图朝北。圆点是你，旗帜是接应位置。':(a.reason||'')+'　·　'+(a.crossing?routeLabel41[a.crossing]:'未过哨线'));
+ put('#modeName41','D1.5 演练 · '+r.mode+'　 /　'+variants41[r.mode]);
+ $('#shotKey415').hidden=!play||!pointer351.desktop;
+ const rangeWest=Math.ceil(gapTo(goal41))+' m',stock=getQty('bandage');
+ const toMan=Math.ceil(gapTo(relayMan41))+' m';
+ // Start the second leg at the operator. The dashed flag is still not an exit.
+ const toEast=Math.ceil(Math.hypot(relayMan41.x-eastFlag41.x,relayMan41.z-eastFlag41.z))+' m';
+ const options=stock?'距通信员 '+toMan+'（救助耗 1 卷），他距东旗 '+toEast:
+  !r.aid.taken?'先去晒场取绷带，救助通信员可接通东旗。':'绷带用完，东旗未接通。';
+ const plan=r.aid.helped?'东旗已接通。东路临晒场，西路绕西库。就近只比直线距离。':'西旗可接应 '+rangeWest+' · 直线距离 · 绷带 '+stock+' 卷\n'+options;
+ $('#result41').dataset.review=play?'map':'end';
+ put('#result41',play?plan:ridgeRecap415(a));
  const killed=front31.ai.units.filter(e=>e.present41&&e.hp<=0).length;
  const stats=[['用时',t41(r.elapsed)],['路程',Math.round(life.trek)+' m'],['生命',Math.max(0,Math.ceil(life.hp))],['开枪',r.shots],['击倒',killed],['首次暴露',r.firstContact?t41(r.firstContact):'未暴露']];
  $('#stats41').innerHTML=stats.map(([t,v])=>'<div><small>'+t+'</small><b>'+v+'</b></div>').join('');
- $('#recent41').innerHTML=r.attempts.slice(play?0:1,play?2:3).map(p=>'<div>'+p.mode+'　'+(routeLabel41[p.crossing]||'南坡')+'　'+({won:'抵达',dead:'倒下',captured:'被俘'})[p.result]+'　'+t41(p.seconds)+'　'+p.shots+' 发</div>').join('');
- $('#map41').innerHTML=ridgeMap41()
+ $('#recent41').innerHTML=r.attempts.slice(play?0:1,play?2:3).map(p=>'<div>'+[
+  p.mode,routeLabel41[p.crossing]||'南坡',({won:'抵达'+exitName415(p),dead:'倒下',captured:'被俘'})[p.result],t41(p.seconds),p.shots+' 发'
+ ].map(value=>'<span>'+value+'</span>').join(' ')+'</div>').join('');
+ $('#map41').innerHTML=ridgeMap41();drawRoute414()
 }
 function hideMap41(){
  if(panel!=='review41'||ridge41.status!=='play')return;
- document.body.classList.remove('reviewing41');$('#review41').hidden=true;panel=null;last=0;releaseInput();
+ document.body.classList.remove('reviewing41');$('#review41').hidden=true;releaseInput();panel=null;last=0;
  if(pointer351.desktop)takeMouse351()
 }
+const drainExit412=[[59,-104.52],[63.4,-104.52]];
 function ridgeMap41(){
  const poly=(p,c,w,extra='')=>'<polyline points="'+p.map(([x,z])=>x.toFixed(1)+','+z.toFixed(1)).join(' ')+'" fill="none" stroke="'+c+'" stroke-linejoin="round" stroke-width="'+w+'" '+extra+'/>';
  const rect=(p,c)=>p.map(([x,z,w,d])=>'<rect x="'+(x-w/2)+'" y="'+(z-d/2)+'" width="'+w+'" height="'+d+'" fill="'+c+'"/>').join('');
  let s='<svg viewBox="-96 -198 192 184" aria-label="北坡地形图"><defs><pattern id="grid41" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 10V0H10" stroke="#6b8352" stroke-width=".22" opacity=".35"/></pattern></defs><rect x="-96" y="-198" width="192" height="184" fill="url(#grid41)"/>';
- s+=poly([[59,-62],[59,-105],[70,-111]],'#7bb8c2',6);
+ s+=poly([[59,-78.6],[59,-101.4]],'#7bb8c2',3.76);
  for(const p of ridgeLinks41)s+=poly(p,'#ceb686',1.45);
- for(const [k,p] of Object.entries(ridgeRoads41))s+=poly(p,'#d8ae71',k==='road'?5.2:3.1);
+ for(const [k,p] of Object.entries(ridgeRoads41)){
+  // The dry shelf stops at z=-103.34. Draw its walkable gap before turning.
+  if(k!=='drain'){s+=poly(p,'#d8ae71',k==='road'?5.2:3.1);continue}
+  s+=poly(p.slice(0,6),'#d8ae71',3.1);
+  s+=poly([[59,-101.4],...drainExit412,...p.slice(7)],'#d8ae71',2.1);
+  s+=rect([[61.55,-99.76,1.1,7.17],[56,-93,2,6],[62,-93,2,6]],'#826646')
+ }
  s+=rect(ridgeBlock41,'#88775c')+rect(ridgeBags41,'#aa8d5f');
  for(const [x,b] of ridgeFence41)s+=poly([[x,-93],[b,-93]],'#694938',1.2);
- for(const [x,y,t] of [[-34,-181,'蓝白旗'],[-72,-85,'林道'],[25,-83,'关卡'],[72,-77,'水沟'],[0,-18,'出发点'],[82,-181,'↑ 北']])s+='<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="6" fill="#304938" font-weight="750" style="paint-order:stroke;stroke:#fbefcf;stroke-width:1.5">'+t+'</text>';
- s+='<path fill="#14678f" d="M-34 -169v-10l10 2-8 3v5z"/>'+poly(ridge41.trail,'#fdf4cc',2.6)+poly(ridge41.trail,'#a84b2d',1.4);
+ for(const [x,y,t] of [[-36,-136,'西库'],[35,-132,'晒场'],[-72,-85,'林道'],[25,-83,'关卡'],[72,-77,'水沟'],[0,-18,'出发点'],[82,-181,'↑ 北']])s+='<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="6" fill="#304938" font-weight="750" style="paint-order:stroke;stroke:#fbefcf;stroke-width:1.5">'+t+'</text>';
+ s+=poly(ridge41.trail,'#fdf4cc',2.6)+poly(ridge41.trail,'#a84b2d',1.4);
+ if(ridge41.status==='play')s+=mapNotes414();
+ s+=mapAid41()+mapFlags415();
  s+='<g transform="translate('+player.x+' '+player.z+') rotate('+(-rig.rot*180/PI)+')"><circle r="4.7" fill="#1c5046" stroke="#fff4d2" stroke-width=".85"/><path d="M-2 1L0 -3L2 1L0 0Z" fill="#fff7d2"/></g>';
  return s+'</svg>'
+}
+
+// A temporary field dressing only comes loose on the injured start.
+// Strain is measured in seconds of actual running, independent of game hours.
+function initWound41(hp){
+ const injured=hp===34;
+ if(injured)Object.assign(life,{health:55,energy:65});
+ ridge41.wound={injured,stable:false,strain:0,tight:false,trek:life.trek,run:0}
+}
+function tickWound41(dt){
+ const w=ridge41.wound;
+ if(!w?.injured||w.stable||life.bleeding||ridge41.status!=='play'||locked()||!active||dt<=0)return;
+ // Ignore input against walls and the fading run animation after releasing sprint.
+ const moving=motion.stepping&&life.trek-w.trek>.25*dt;
+ const running=moving&&motion.run>.4&&motion.run>=w.run;
+ w.trek=life.trek;w.run=motion.run;
+ w.strain=clamp(w.strain+dt*(running?1:moving?-2:-3),0,10);
+ if(w.strain>=6)w.tight=true;
+ else if(w.strain<=4)w.tight=false;
+ if(w.strain>=10)life.bleeding=true // tickLife owns all blood loss.
+}
+function settleWound41(){
+ const w=ridge41.wound;
+ if(w?.injured){w.stable=true;w.strain=0;w.tight=false}
+}
+function woundInfo41(){
+ const w=ridge41.wound;
+ if(life.bleeding){
+  if(!getQty('bandage')){
+   if(ridge41.aid&&!ridge41.aid.taken)return {label:'流血',warning:'绷带耗尽 · 晒场可能有补给',hint:'生命正缓慢下降，可去晒场找蓝色急救包。'};
+   return {label:'流血',warning:'仍在流血 · 尽快赶到蓝白旗',hint:'绷带用完了，生命会缓慢下降，沿掩体尽快赶到蓝白旗。'}
+  }
+  const button=pointer351.desktop?'按 B 包扎':'点绷带包扎';
+  return {label:'流血',warning:task?.kind==='bandage'?'':'正在流血 · '+button,hint:'走停都不能止血，找好掩体再用绷带包扎。'}
+ }
+ if(!w?.injured)return {label:'生命',warning:'',hint:'受重伤流血时，用绷带止血。'};
+ if(w.stable)return {label:'已包扎',warning:'',hint:'旧伤已包扎稳妥，可以放心奔跑。'};
+ if(w.tight)return {label:'伤口绷紧',warning:'伤口绷紧 · 改走或停下',hint:'再跑会流血，停步或走一段，等伤口放松。'};
+ return {label:'旧伤',warning:'',hint:'旧伤只做了临时包扎，短跑后走几步，别一直奔跑。'}
+}
+
+// North yard. The second extraction is signalled only after a completed dressing.
+// These are exercise-only objects. Supply and exit eligibility never persist across trials.
+const relayMan41={x:-3,z:-133.35},aidKit41={x:48.5,z:-133},eastFlag41={x:12,z:-161};
+const aidCost414=2.25;
+let propsAid41;
+function initAid41(){
+ ridge41.aid={taken:false,helped:false,at:null,watch:startWatch414(),report:null,prefer:''};
+ if(!propsAid41){
+  const yard=group(scene),man=companion35({yard},relayMan41.x,relayMan41.z,PI,0);
+  man.glasses.visible=false;man.base.name='负伤的通信员';
+  man.chest.rotation.order='YXZ';
+  // Bow the whip behind the helmet. The cloth is tied above the ear tips and
+  // catches the breeze across the yard, so it has a profile from either end.
+  const radio=group(man.chest,-.33,.27,-.27);
+  box(radio,0x364339,0,0,0,.27,.55,.32,.04);
+  cord(radio,0x333f3a,[[-.054,.21,-.12],[.055,.48,-.575],[.065,1.21,-.66],
+   [.016,1.79,-.48],[-.125,2.39,.19],[-.125,2.56,.23],[-.125,2.77,.24]],.014);
+  const cloth=group(radio,-.125,2.63,.23);
+  for(const [colour,h,y] of [[0x349db9,.238,0],[0xffefa5,.085,-.16]]){
+   const g=new T.BoxGeometry(.64,h,.024,10,1,1),p=g.attributes.position;
+   for(let i=0;i<p.count;i++){
+    const u=.5-p.getX(i)/.64;
+    p.setXYZ(i,p.getX(i),p.getY(i)-.042*u*u,p.getZ(i)+.061*sin(TAU*u))
+   }
+   g.computeVertexNormals();
+   mesh(cloth,g,colour,.003).position.set(-.32,y,0)
+  }
+  box(radio,0xeec568,0,.17,.17,.14,.06,.025);
+  const wrap=group(man.chest,0,.29,0);
+  oval(wrap,0xffedc5,0,0,0,.39,.102,.341,.003);wrap.rotation.z=.21;
+  const kit=group(yard,aidKit41.x,land(aidKit41.x,aidKit41.z),aidKit41.z);
+  kit.rotation.y=-.73;
+  box(kit,0x433122,0,.6,0,.46,.28,.13,.055);
+  box(kit,0x287693,0,.32,0,1.02,.64,.66,.106);
+  box(kit,0x72c6d2,0,.51,0,1.06,.18,.68,.07);
+  for(const k of [-1,1])box(kit,0xffe6a8,k*.27,.335,0,.105,.65,.69,.028);
+  const pole=group(yard,eastFlag41.x,land(eastFlag41.x,eastFlag41.z),eastFlag41.z);
+  box(pole,0x91603a,0,1.75,0,.105,3.5,.105);
+  const pennant=group(pole,0,3.31,0);
+  for(let i=0;i<3;i++)box(pennant,i===1?0xfff3da:0x329bbf,.78-.08*i,-.265*i,0,1.54-.16*i,.27,.044,.014,.003);
+  oval(pole,0xfdd877,0,3.55,0,.14,.14,.14);
+  propsAid41={yard,man,kit,pole,pennant,wrap,cloth}
+ }
+ propsAid41.yard.visible=ridge41.status!=='menu';
+ propsAid41.kit.visible=true;propsAid41.pole.visible=propsAid41.wrap.visible=false;
+ $('#assist41').hidden=true;$('#assist41').onclick=actAid41;
+ poseAid41(0)
+}
+function poseAid41(t){
+ const {man:n,pennant,cloth}=propsAid41,ok=ridge41.aid.helped;
+ cloth.rotation.y=1.02+.094*sin(t*2.3)+.035*sin(t*4.9);
+ cloth.rotation.z=-.12+.046*sin(3.1*t);
+ if(ok)pennant.rotation.y=.19*sin(t*3.5);
+ // Turn a shoulder toward someone squeezing in behind him at the crate.
+ // This takes the whip clear of the helper's helmet before they bend down.
+ const dx=player.x-relayMan41.x,dz=player.z-relayMan41.z,d=Math.max(.93,Math.hypot(dx,dz));
+ n.chest.rotation.y=mix(.85,-1.26,sm(-.26,.26,dx))*sm(-.05,.59,dz/d)*sm(1.8,.955,d);
+ n.chest.rotation.x=ok?0:.22+.021*sin(t*3);
+ n.skull.rotation.y=ok?0:scan414(t,d);
+ n.skull.rotation.x=ok?-.1:.15+.052*sin(t*1.8);
+ for(const a of n.paws){
+  const s=a.side,hand=s<0?V(-.425,.122,.19):ok?V(.68+.08*sin(t*7),.952,.26):V(.046,.27,.431);
+  solveArm352(a,V(.336*s,.538,.006),hand,V(s,-.86,.07))
+ }
+}
+// The little radio cloth can cross the follow target or fill the lens
+// when a wall pushes the camera onto the helper. Work in the waving
+// cloth's own frame. Hide paint and outline together, never the actor,
+// the antenna or either destination. No collision or material changes.
+const radioView415={
+ inverse:new T.Matrix4(),ray:new T.Ray(),point:V(),
+ bounds:new T.Box3(V(-.648,-.252,-.08),V(.008,.126,.08)),
+ padded:new T.Box3()
+};
+function clearRadioView415(){
+ if(!propsAid41?.yard.visible)return;
+ const {cloth}=propsAid41;
+ if(gapTo(relayMan41)>14){cloth.visible=true;return}
+ const {inverse,ray,point,bounds,padded}=radioView415;
+ cloth.updateWorldMatrix(true,false);
+ inverse.copy(cloth.matrixWorld).invert();
+ ray.origin.copy(camera.position).applyMatrix4(inverse);
+ camera.getWorldDirection(ray.direction).transformDirection(inverse);
+ const near=bounds.distanceToPoint(ray.origin),hidden=!cloth.visible;
+ // Leave a wider release margin at the edge of the reticle. Keep the
+ // distant identifying silhouette when looking at the yard from afar.
+ const margin=(hidden?.026:.015)*near+.016;
+ cloth.visible=near>(hidden?1.27:1.02)&&
+  (near>(hidden?11.3:10.5)||!ray.intersectBox(padded.copy(bounds).expandByScalar(margin),point))
+}
+// Resolve the player's step before the patrol tick. Let the soldier
+// keep their footing when the player holds forwards. The normal scene
+// solver still handles hard scenery, the operator and ducking.
+function avoidGuards41(step){
+ if(ridge41.status!=='play'||!front31.ai||combat.range||indoors())return step;
+ const units=front31.ai.units,px=player.x,pz=player.z,r=1.12;
+ let [x,z]=step,changed=false;
+ for(const e of units){
+  if(!e.present41||e.hp<=0)continue;
+  const dx=x-e.x,dz=z-e.z;
+  if(dx*dx+dz*dz>=r*r)continue;
+  const old=Math.hypot(px-e.x,pz-e.z),limit=Math.min(old,r+.00001);
+  const d=Math.hypot(dx,dz);
+  if(d>=limit)continue; // May always leave an existing overlap.
+  if(d<1e-6)return [px,pz];
+  [x,z]=avoidAlly41(...walkable(e.x+dx*limit/d,e.z+dz*limit/d));
+  changed=true
+ }
+ if(!changed)return step;
+ // A second body or the side of a crate can invalidate the circular
+ // projection. Never push through a gap, nor gain speed from a correction.
+ if(Math.hypot(x-px,z-pz)>Math.hypot(step[0]-px,step[1]-pz)+.0001)return [px,pz];
+ for(const e of units){
+  if(!e.present41||e.hp<=0)continue;
+  if(Math.hypot(x-e.x,z-e.z)+1e-7<Math.min(r,Math.hypot(px-e.x,pz-e.z)))return [px,pz]
+ }
+ return [x,z]
+}
+function avoidAlly41(x,z){
+ const dx=x-relayMan41.x,dz=z-relayMan41.z,d=Math.hypot(dx,dz);
+ if(d>=.93||!ridge41.aid)return [x,z];
+ return displace(relayMan41.x+.93*dx/(d||1),relayMan41.z+.93*(d?dz/d:-1),blocks,params.crouch)
+}
+function clearAid41(p){
+ return segmentClear353(V(player.x,player.y+1.26,player.z),V(p.x,land(p.x,p.z)+(p===aidKit41?.43:1.24),p.z))
+}
+function focusAid41(range){
+ const a=ridge41.aid;
+ if(!a.taken&&gapTo(aidKit41)<=range&&clearAid41(aidKit41))return aidKit41;
+ if(!a.helped&&gapTo(relayMan41)<=range&&clearAid41(relayMan41))return relayMan41;
+ return null
+}
+function stopAid41(){
+ if(!task?.aid41)return;
+ // A shot after movement can arrive before the next animation frame.
+ if(params.carry&&!indoors())gunCamera(0);
+ task=null;document.body.classList.remove('busy');$('#actionBar').hidden=true;$('#stopHelp415').hidden=true;
+ ridge41.aid.interruptUntil=ridge41.elapsed+1.8
+}
+function actAid41(){
+ if(locked()||ridge41.status!=='play')return;
+ const p=focusAid41(2.8),a=ridge41.aid;
+ if(p===aidKit41){
+  if(loadOf()+units('bandage')>capacity)return say('背包已满，先腾出一格。');
+  a.taken=true;propsAid41.kit.visible=false;changeQty('bandage',1);say('拾得绷带 ×1',1.5);return
+ }
+ if(p!==relayMan41)return;
+ if(!getQty('bandage'))return say(a.taken?'绷带已用完，西侧蓝白旗仍在接应。':'缺绷带，东边晒场的仓库旁还有一份。',3);
+ ridge41.aid.interruptUntil=0;
+ taskStart('bandage',aidCost414,'替通信员包扎',null,'bandage',()=>{
+  if(a!==ridge41.aid||!getQty('bandage')||focusAid41(2.8)!==relayMan41||ridge41.status!=='play')return;
+  changeQty('bandage',-1);a.helped=true;a.at=ridge41.elapsed;
+  propsAid41.wrap.visible=propsAid41.pole.visible=true;
+  handover414(a)
+ },{aid41:true,aidHP:life.hp})
+}
+function nearestFlag41(){
+ const a=ridge41.aid;
+ if(!a.helped||a.prefer==='west')return goal41;
+ if(a.prefer==='east')return eastFlag41;
+ return gapTo(eastFlag41)<gapTo(goal41)?eastFlag41:goal41
+}
+function kitHint415(metres){
+ // Same camera convention as the incoming-fire indicators. Only called
+ // after focusAid41 has checked the real distance, stock and sightline.
+ const arrow=sector41(threatAngle41(aidKit41)).split(' ')[0];
+ const first=arrow+' 蓝色急救包 '+metres;
+ if(loadOf()+units('bandage')>capacity)return first+'\n背包已满';
+ const self=life.bleeding||life.hp<hpMax(),ally=!ridge41.aid.helped;
+ const use=ally?(self?'自救或救人':'可救通信员'):(self?'可自救':'可备用');
+ return first+'\n绷带 1 卷 · '+use
+}
+function drawAid41(){
+ const b=$('#assist41'),p=focusAid41(12);
+ if(gapTo(relayMan41)<50)poseAid41(ridge41.elapsed);
+ b.hidden=!p||!!task;
+ b.dataset.offer='';b.dataset.risk='';
+ // Movement can finish after F was pressed. Retire only the range notice.
+ if($('#message').textContent==='再走近一些'&&(b.hidden||gapTo(p)<=2.8)){
+  $('#message').hidden=true;toastTime=0
+ }
+ if(b.hidden)return;
+ const close=gapTo(p)<=2.8,kit=p===aidKit41;
+ b.disabled=!close;
+ if(close&&!kit&&getQty('bandage'))b.dataset.offer='rescue';
+ const press=pointer351.desktop?'F　':'点此';
+ const interrupted=ridge41.aid.interruptUntil>ridge41.elapsed;
+ if(close&&!kit&&interrupted&&getQty('bandage')&&reliefCall413(false)){
+  put('#assist41','绷带已收回 · '+press+'再救 1 卷 / '+aidCost414+' 秒');return
+ }
+ const msg=kit?'拾取绷带 ×1':getQty('bandage')?'救助（按一次）· 1 卷绷带 · '+aidCost414+' 秒 · 联络东旗':ridge41.aid.taken?'没有绷带 · 可去西侧蓝白旗':'缺绷带 · 东边晒场有补给';
+ // From the west corner the player can already bypass the yard. Explain
+ // the cost before they leave that cover, without extending the use range.
+ const metres=Math.ceil(gapTo(p))+' m';
+ const terms=getQty('bandage')?'1 卷绷带 / '+aidCost414+' 秒 · 可联络东旗':'缺绷带 · 西旗可撤';
+ const near=kit?kitHint415(metres):'伤员 '+metres+' · '+terms;
+ put('#assist41',close?(kit||getQty('bandage')?press:'')+msg:near)
+}
+function mapAid41(){
+ const a=ridge41.aid;
+ let s='';
+ for(const [p,t,c] of [[relayMan41,a.helped?'已救助':'通信员','#a04430'],[aidKit41,a.taken?'':'绷带','#155777']]){
+  if(!t)continue;
+  s+='<g transform="translate('+p.x+' '+p.z+')" fill="'+c+'" stroke="#fff4d2"><circle r="2.1" stroke-width=".7"/><text y="-4" text-anchor="middle" font-size="5.7" font-weight="750" stroke-width="1.5" style="paint-order:stroke">'+t+'</text></g>'
+ }
+ return s
+}
+
+// The wounded radio operator faces the back slope. No access to guard orders,
+// targets, combat timers or the future patrol route. Keep observation private
+// until the player completes a dressing. Game time is the only clock here.
+function startWatch414(){
+ return {next:0,track:null,person:null,flag:null}
+}
+function scan414(t,d){
+ // Glance across the yard unaided. Face forward before someone reaches the kit.
+ return .74*sin(t*.84)*sm(3.5,7,d)
+}
+function seenZone414(x,z){
+ if(x< -16)return z< -143?'西库北侧':z< -129?'西库旁':'木堆边';
+ if(x>15)return z< -139?'晒场北沿':'晒场边';
+ return z< -147?'背坡':'北院'
+}
+function tickWatch414(){
+ const a=ridge41.aid,t=ridge41.elapsed,w=a?.watch;
+ if(!w||t+1e-7<w.next||a.helped||panel||ridge41.status!=='play')return;
+ w.next=(Math.floor(4*t+1e-6)+1)*.25;
+ // Pose the real head even while the player is out of drawing range.
+ poseAid41(t);
+ const m=propsAid41.man;
+ const eye=m.eyePair[0].getWorldPosition(V()).lerp(m.eyePair[1].getWorldPosition(V()),.5);
+ const face=m.skull.getWorldDirection(V());face.y=0;face.normalize();
+ function visible(p,range){
+  const dx=p.x-eye.x,dz=p.z-eye.z,d=Math.hypot(dx,dz);
+  if(d>range||d<.1||face.x*dx+face.z*dz<.34*d||Math.abs(eye.y-p.y)>d*.94)return false;
+  // The helping rabbit can also get between the observer and a distant lane.
+  const u=((player.x-eye.x)*dx+(player.z-eye.z)*dz)/(d*d);
+  if(u>0&&u<1&&Math.hypot(player.x-eye.x-u*dx,player.z-eye.z-u*dz)<.47){
+   const y=mix(eye.y,p.y,u);
+   if(y>=player.y&&y<player.y+2.1-motion.low*.39)return false
+  }
+  return vision353(eye,p)
+ }
+ // Only the north-yard relief rifleman is relevant to these two crossings.
+ const e=front31.ai.units[8];
+ if(e?.present41&&e.hp>0&&e.duty41===weapon41.rifle&&
+   visible(V(e.x,e.y+1.94,e.z),38)&&visible(V(e.x,e.y+1.35,e.z),38)){
+  const prev=w.track;
+  if(prev&&t>prev.at&&t-prev.at<=.38){
+   const dx=e.x-prev.x,dz=e.z-prev.z,step=Math.hypot(dx,dz);
+   let move=w.person?.move||null;
+   if(step>=.32&&step<=4.4*(t-prev.at)){
+    const dir=['北','东北','东','东南','南','西南','西','西北'][(Math.round(Math.atan2(dx,-dz)*4/PI)+8)%8];
+    move={at:t,dir}
+   }
+   w.person={at:t,place:seenZone414(e.x,e.z),move}
+  }
+  w.track={x:e.x,z:e.z,at:t}
+ }else w.track=null;
+ // A red pennant records a deployment, even when the man never reaches his
+ // post. Sample three actual vertices away from the pole. No reading through
+ // buildings. A stationary lowered mast is not an observation.
+ flySignals413();
+ for(const mast of signalMasts413){
+  const {cloth,wing,y}=mast;
+  if(!cloth.visible||cloth.position.y-y<3.8)continue;
+  let count=0;
+  for(const index of mast.samples){
+   const p=V().fromBufferAttribute(cloth.geometry.attributes.position,index).add(cloth.position);
+   if(visible(p,64))count++
+  }
+  if(count>=2)w.flag={at:t,side:wing==='road'?'西库':'晒场'}
+ }
+}
+function handover414(a){
+ // Forget the underlying coordinates. The report is not a live actor marker.
+ const {person,flag}=a.watch;
+ if(person?.move)Object.freeze(person.move);
+ a.report=Object.freeze({person:person&&Object.freeze(person),flag:flag&&Object.freeze(flag)});
+ a.watch=null
+}
+function reportItem414(){
+ const a=ridge41.aid,p=a?.report;
+ if(!a?.helped||!p)return null;
+ const person=p.person,flag=p.flag;
+ // Prefer direct observations. After 20 s a newer pennant is more useful.
+ if(person&&(!flag||a.at-person.at<20||flag.at<person.at+8))return person;
+ return flag
+}
+// Only reconcile a past report with a confirmed player takedown. No
+// live status check: a report remains historical when a sentry disappears.
+function recordRifle414(e){
+ const a=ridge41.aid;
+ if(a&&ridge41.status==='play'&&e.id===8&&e.present41&&e.duty41===weapon41.rifle&&e.hp===0)
+  a.rifleDownAt=ridge41.elapsed
+}
+function resolved414(entry){
+ const at=ridge41.aid?.rifleDownAt;
+ return !!entry?.place&&at!=null&&entry.at<=at
+}
+function intelLine414(){
+ const a=ridge41.aid;
+ if(!a?.helped||!a.report)return '';
+ const e=reportItem414(),now=ridge41.elapsed;
+ if(!e)return '通信员 · 没看清守军的去向';
+ if(resolved414(e))return e.place+'目击 · 你已击倒这名步枪手';
+ const age=Math.max(0,Math.floor(now-e.at));
+ if(age>=35)return '消息已过时 · '+t41(e.at)+' 曾在'+(e.place||e.side)+'看见'+(e.place?'步枪手':'红旗');
+ const text=(age>=15?'旧消息':'通信员')+' · '+(age?age+' 秒前':'刚才');
+ if(!e.place)return text+'见'+e.side+'红旗，没看清人';
+ const move=e.move,dt=move?Math.floor(now-move.at):0;
+ return text+'在'+e.place+'见到步枪手'+(move&&dt<35?'，'+(dt>age+1?dt+' 秒前':'')+'往'+move.dir+'走':'')
+}
+function radioCall414(){
+ const a=ridge41.aid;
+ if(!a?.helped||!a.report)return '';
+ const t=ridge41.elapsed-a.at;
+ if(t>4.75)return '';
+ const e=reportItem414();
+ if(!e)return '通信员 · 没看清守军去向';
+ if(resolved414(e))return e.place+' · 你已击倒这名步枪手';
+ const prefix=(ridge41.elapsed-e.at>=15?'旧报 ':'目击 ')+t41(e.at)+' · ';
+ if(!e.place)return prefix+e.side+'红旗，没看清人';
+ return prefix+e.place+'见步枪手'+(e.move&&e.at-e.move.at<=1?'往'+e.move.dir+'走':'')
+}
+
+// Pencil annotations cover a named area, never an actor's exact location.
+// A pennant alone only marks a roof. Fade last sightings and retire stale ink.
+function mapNotes414(){
+ const e=reportItem414();
+ if(!e||resolved414(e))return '';
+ const age=ridge41.elapsed-e.at;
+ if(age>=35)return '';
+ const zones={'西库北侧':[-33,-149],'西库旁':[-31,-137],'木堆边':[-45,-120],
+  '晒场北沿':[30,-145],'晒场边':[27,-132],'北院':[0,-135],'背坡':[-9,-156]};
+ const [x,z]=e.place?zones[e.place]:e.side==='晒场'?[53.8,-133]:[-29.44,-136];
+ const ink=e.place?'#a63829':'#b13a21';
+ const stamp=e.place?
+  '<ellipse rx="11.5" ry="7.7" transform="rotate(-12)" fill="#f4805233" stroke-dasharray="3.5 1.8"/>':
+  '<path d="M0 1v-11l8 1.4-2.6 2 2.6 2-8-.6" fill="#cd513a"/>';
+ return '<g transform="translate('+x+' '+z+')" stroke="'+ink+'" stroke-width="1.1" opacity="'+(age>=15?.55:1)+'">'+stamp+'</g>'
+}
+
+// Both arrows are in camera space. Keep west on the left even if the nearest
+// destination changes. The existing arrow and distance remain the active pair.
+function compass415(){
+ const b=$('#bearing41'),a=ridge41.aid,flag=nearestFlag41();
+ const spin=(id,p)=>{$(id).style.transform='rotate('+vAngle(azimuth33(p)+rig.rot)+'rad)'};
+ const range=p=>Math.ceil(gapTo(p))+' m';
+ spin('#arrow41',flag);
+ // The prospective rendezvous is a promise, never a second eligible target.
+ // Only compare it in-world if we can see and can still help the operator.
+ const offer=!a.helped&&!task&&!panel&&getQty('bandage')&&
+  gapTo(relayMan41)<=12&&focusAid41(12)===relayMan41;
+ if(offer){
+  const note='救助后可去东旗 '+range(eastFlag41);
+  if(b.dataset.plan!==note)b.dataset.plan=note
+ }else if(b.dataset.plan)delete b.dataset.plan;
+ if(!a.helped){
+  if(b.dataset.dual){
+   delete b.dataset.dual;
+   b.setAttribute('aria-label','查看蓝白旗方向')
+  }
+  const approach=gapTo(goal41)<12;
+  put('#distance41',(approach?'蓝白旗接应区 ':offer?'西旗 ':'蓝白旗　')+range(goal41));return
+ }
+ if(!b.dataset.dual&&!$('#guide415')){
+  b.insertAdjacentHTML('beforeend','<span id="guide415"></span><svg viewBox="0 0 24 24" id="otherArrow415" aria-hidden="true"><path d="m12 2 9 19-9-5-9 5z" fill="#92dbf0" stroke="#edfffb"/></svg><span id="other415"></span>')
+ }
+ const west=flag===goal41,other=west?eastFlag41:goal41;
+ const side=west?'west':'east';
+ if(b.dataset.dual!==side){
+  b.dataset.dual=side;
+  b.removeAttribute('aria-label')
+ }
+ const label=p=>(p===goal41?'西侧旗 ':'东侧旗 ')+range(p);
+ spin('#otherArrow415',other);
+ put('#distance41',label(flag));
+ put('#other415',label(other));
+ put('#guide415',(a.prefer?'指定':'就近')+(west?'·西旗':'·东旗')+'\n'+(pointer351.desktop?'M 选旗':'点此选旗'))
+}
+
+function mapFlags415(){
+ const both=ridge41.aid.helped;
+ const pending=!both&&ridge41.status==='play';
+ const condition=getQty('bandage')||!ridge41.aid.taken?'救助后':'未接通';
+ // Dashed empty flag, no data-flag415, no focus or preference action.
+ const plan=pending?'<g data-planned415="east" transform="translate('+eastFlag41.x+' '+eastFlag41.z+')" stroke="#945626"><path fill="#fff2cc" stroke-width=".85" stroke-dasharray="2 1.1" d="M0 1v-10l10 2-10 4"/><text text-anchor="middle" x="3" y="-11" font-size="6" fill="#84461b" stroke="#fff5da" stroke-width="1.65" font-weight="750" style="paint-order:stroke">东旗 · '+condition+'</text></g>':'';
+ return plan+(both?[goal41,eastFlag41]:[goal41]).map(flag=>{
+  const west=flag===goal41;
+  const label=both?(west?'西侧接应 ':'东侧接应 ')+Math.ceil(gapTo(flag))+' m':pending?'西侧蓝白旗':'蓝白旗';
+  return '<g transform="translate('+flag.x+' '+flag.z+')"><path data-flag415="'+(west?'west':'east')+'" fill="#14678f" stroke="#fff4d2" stroke-width=".55" d="M-1 1v-10l10 2-8 3v5z"/><text text-anchor="middle" y="-10.5" font-size="6" font-weight="750" fill="#174e69" stroke="#fbefcf" stroke-width="1.5" style="paint-order:stroke">'+label+'</text></g>'
+ }).join('')
+}
+
+// Only the compass preference changes here. Both extraction checks stay in ridgeTravel41.
+function drawRoute414(){
+ const a=ridge41.aid;
+ $('#route414')?.remove?.();
+ // A sighting is actionable only while this attempt is still live.
+ if(!a.helped||ridge41.status!=='play')return;
+ const route=document.createElement('div');
+ route.id='route414';
+ const intel=document.createElement('div');
+ intel.id='intel414';intel.textContent=intelLine414();
+ route.append(intel);
+ $('#result41').after?.(route);
+
+ const group=document.createElement('div');
+ group.setAttribute('role','group');
+ group.setAttribute('aria-labelledby','compass414');
+ group.innerHTML='<span id="compass414">指南针</span>';
+ route.append(group);
+ const buttons=[];
+ function mark(){
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.prefer===(a.prefer||'')))
+ }
+ for(const [key,label] of [['west','西旗'],['','就近'],['east','东旗']]){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=label;b.dataset.prefer=key;
+  b.onclick=e=>{
+   if(!route.isConnected||panel!=='review41'||ridge41.status!=='play'||ridge41.aid!==a||!a.helped)return;
+   a.prefer=key;mark();
+   if(e.detail)b.blur()
+  };
+  buttons.push(b);group.append(b)
+ }
+ // Enter and Space activate a keyboard-focused option. M and Escape still resume.
+ group.onkeydown=e=>{if(e.code==='Enter'||e.code==='Space')e.stopPropagation()};
+ mark()
+}
+
+// P4.1-D1. A reaction cue is not a target marker. Off-screen directions come
+// from a confirmed line of sight / an actual aim, never from a search path.
+// Hits and footsteps keep the original world bearing. For active contact
+// use the last known point so walking past a sentry does not reverse the HUD.
+// Never poll a hidden guard's current position to update a stored contact.
+function newWarning41(){
+ return {known:new Map(),lastRound:null,lastHurt:null,firstSee:null,firstAim:null,firstRound:null,firstHurt:null}
+}
+function threatAngle41(e){return Math.atan2(player.x-e.x,player.z-e.z)}
+function sector41(angle){
+ const i=(Math.round(vAngle(angle-rig.rot)*4/PI)+8)%8;
+ return ['↑ 前方','↖ 左前','← 左侧','↙ 左后','↓ 后方','↘ 右后','→ 右侧','↗ 右前'][i]
+}
+function rememberPost415(m,e){
+ m.x=e.x;m.z=e.z;m.angle=threatAngle41(e);m.noted=ridge41.elapsed
+}
+function noteContact41(){
+ const w=ridge41.warning,t=ridge41.elapsed;
+ if(!w)return;
+ for(const e of front31.ai.units){
+  if(!e.present41||e.hp<=0||!e.sees){w.known.delete(e.id);continue}
+  if(w.firstSee===null)w.firstSee=t;
+  let m=w.known.get(e.id);
+  if(!m){m={aim:false,hot:false};w.known.set(e.id,m)}
+  const hot=e.hot,aim=e.mode==='aim'&&(e.windup>0||e.burst41>0);
+  if(hot&&!m.hot||aim&&!m.aim)rememberPost415(m,e);
+  if(hot&&!m.hot)m.since=t;
+  if(aim&&w.firstAim===null)w.firstAim=t;
+  m.hot=hot;m.aim=aim
+ }
+}
+function noteRound41(e,struck,loss){
+ const w=ridge41.warning;
+ if(!w||!e.present41||ridge41.status!=='play')return;
+ const t=ridge41.elapsed,angle=threatAngle41(e);
+ w.firstRound??=t;w.lastRound={t,angle};
+ const m=w.known.get(e.id);
+ if(m)rememberPost415(m,e);
+ if(struck){w.firstHurt??=t;w.lastHurt={t,angle,loss};w.hurtSide415=sector41(angle)}
+}
+function chooseWarning41(e,visible,d){
+ const w=ridge41.warning,m=w?.known.get(e.id);
+ if(!e.present41||e.hp<=0)return null;
+ const hot=e.sees&&e.hot;
+ // Sound-only investigations and undetected searches provide no live compass.
+ if(!visible&&!hot&&!(e.sees&&e.mode==='suspect'))return null;
+ const code=guardInfo41(e),r=e.duty41;
+ if(visible&&hot&&m)rememberPost415(m,e);
+ const recent=hot&&m?.angle!=null&&ridge41.elapsed-m.noted<=2.5&&gapTo(m)>.5;
+ const facing=visible?sector41(threatAngle41(e)):recent?sector41(threatAngle41(m)):'';
+ const cue=(stage,rank,title,sub,amount=0,tone='red')=>({
+  id:e.id,stage,score:rank-d*.001,title:(facing?facing+'  ':'')+title,sub,amount,tone
+ });
+ if(hot&&e.mode==='aim'){
+  if(e.burst41>0)return cue('burst',105,'机枪扫射','回到硬掩体后',1);
+  if(e.windup>0){
+   const seconds=(1-e.windup)*(r?.aim||(1.25+e.id*.1));
+   // Prioritise the shortest windup. Do not promise an exact time to hit.
+   return cue('aim',100-Math.max(seconds,e.cooldown),r===weapon41.belt?'机枪架起':'正在瞄准',
+    visible?code.label+' · 找掩体':'横移，切断视线',e.windup)
+  }
+  if(e.cooldown>(r?.aim||0)){
+   if(!visible)return null;
+   const pause=cue('cooldown',50,'火力间歇',code.label+' · 注意下一发',0,'amber');
+   // Never label a second direction as the origin of that last round.
+   pause.title=code.label+' · 火力间歇';pause.sub='观察下一次举枪';return pause
+  }
+ }
+ if(hot){
+  const report=r===weapon41.watch&&e.signal41>0;
+  return cue('confirm',report?76:72,report?'观察哨传信':'已被发现',
+   report?'离开观察哨视野':'找掩体，切断视线')
+ }
+ if(e.sees&&e.mode==='suspect')return cue('recognize',60,'正在辨认','蹲下，退到掩体后',e.alert,'amber');
+ if(!visible)return null;
+ if(e.mode==='search'||e.mode==='suspect')return cue('search',30,'正在搜索','保持安静，离开原地',0,'amber');
+ if(e.mode==='patrol')return cue('patrol',10,code.label+' · '+Math.round(d)+' m','观察路线或绕行',0,'calm');
+ return null
+}
+function renderWarning41(f,selected,count,other){
+ const w=ridge41.warning,t=ridge41.elapsed,box=$('#alert31');
+ let a=selected;
+ const passive=!a||a.stage==='patrol';
+ if(f.close>0)a={stage:'capture',title:'即将被俘',sub:'拉开距离',amount:f.close/1.8,tone:'red'};
+ else if(passive){
+  if(f.bootTime41>0&&f.bootAngle41!=null){
+   const label=innerHeight<=550?f.bootCue41:'涵洞外的脚步';
+   a={stage:'steps',title:sector41(f.bootAngle41)+'  '+label,sub:f.bootCue41,tone:'amber'}
+  }
+  else if(f.banner>0&&!fieldDanger31()&&!f.ai.units.some(e=>e.hp>0&&e.sees))a={stage:'clear',title:'已脱离交火',sub:'留意周围动静'};
+  else if(!count)a={stage:'clear',title:'北坡守军已清除',sub:'按旗标前往接应点'};
+  else if(life.field31.cache)a={stage:'cache',title:bearing31(life.field31.cache)+' 遗失装备',sub:'沿金色箱子标记找回物资'}
+ }
+ const second=other&&other.score>90&&a===selected&&a.score>90?other:null;
+ box.dataset.other=second?String(second.id):'';
+ box.hidden=!a;
+ box.dataset.actor=a?.id==null?'':String(a.id);
+ box.dataset.stage=a?.stage||'quiet';
+ box.dataset.tone=a?.tone||'calm';
+ // Derive rescue advice only from the warning already shown to the player.
+ // A second incoming direction takes precedence over a contextual hint.
+ const offer=$('#assist41');
+ const risk=offer.dataset.offer==='rescue'&&!offer.hidden&&a?.stage==='aim';
+ offer.dataset.risk=risk?'aim':'';
+ put('#state31',a?.title||'');
+ put('#tip31',second?'另有 '+second.title:risk?'先换位 · 中枪会中断救助':(a?.sub||''));
+ const amount=clamp(a?.amount||0,0,1);
+ $('#gauge31').hidden=amount<=0;$('#level31').style.width=(100*amount).toFixed(1)+'%';
+ const hit=$('#impact31'),hurt=$('#wound31');
+ hit.hidden=f.hit<=0;
+ if(!hit.hidden)put('#impact31',f.flashText);
+ const h=w?.lastHurt,r=w?.lastRound;
+ const hurtNow=h&&t-h.t<1.5,shotNow=r&&t-r.t<1.1;
+ hurt.hidden=!hurtNow&&!shotNow;
+ hurt.dataset.shot=hurtNow?'hit':shotNow?'near':'quiet';
+ put('#wound31',hurtNow?sector41(h.angle)+' 来火  −'+h.loss:shotNow?sector41(r.angle)+' 来火':'')
+}
+
+// Low clearances in the north drain. The deck remains a physical, visible
+// surface. Lower both camera modes and keep the barrel's independent trace.
+let roof412=null;
+const roofRay412=new T.Raycaster();
+function insideLens412(yaw=rig.rot){
+ if(combat.range||indoors())return 0;
+ const dz=player.z+93;
+ // The trailing lens clears the arch later than the avatar. Extend only
+ // the exit, avoiding an unnecessary shoulder view on approach.
+ const tail=sm(-.5,.9,Math.sign(-dz)*cos(yaw));
+ return sm(10.6+5*tail,5.8+3*tail,Math.abs(dz))*sm(4.3,1.92,Math.abs(player.x-59))
+}
+function lowEye412(pitch=rig.pitch){
+ return 1.46-.45*sm(.09,.30,pitch)
+}
+function levelWeight412(k){
+ // Once the trailing lens is beyond the last stone, regain height first.
+ // Waiting for full boom recovery would put the reticle inside a standing head.
+ return k*sm(10.38,8.82,Math.abs(player.z+93))
+}
+function height412(level=sightHeight){
+ return mix(level,lowEye412(),levelWeight412(insideLens412()))
+}
+function shoulder412(level,yaw,pitch=rig.pitch){
+ const k=insideLens412(yaw);
+ const p=V(player.x,player.y+mix(level,lowEye412(pitch),levelWeight412(k)),player.z);
+ if(k<=0)return p;
+ // Never push an eye through a side wall when hugging the entrance.
+ const shift=1.18*sm(0,.50,k);
+ const side=clamp(59+1.18-player.x,0,shift);
+ const x=player.x+clamp(shift*cos(yaw),-clamp(player.x-59+1.18,0,shift),side);
+ const z=player.z-shift*sin(yaw);
+ p.x=x;p.z=z;
+ return p
+}
+function tapInDrain412(at,c){
+ // The current shoulder offset may be zero even when the requested turn
+ // enters the exit transition. Bound by the footprint, not the old yaw.
+ if(combat.range||indoors()||Math.abs(player.z+93)>=15.6||Math.abs(player.x-59)>=4.3||
+    Math.hypot(at.x-player.x,at.z-player.z)<2.1)return false;
+ // For a target at least 2.1 m away the 1.18 m shoulder cannot reach
+ // either edge of this bracket. Bisection remains stable when the
+ // shoulder shifts at the rim, including across the yaw wrap.
+ const centre=Math.atan2(player.x-at.x,player.z-at.z);
+ let left=centre-.8,right=centre+.8;
+ for(let j=0;j<16;j++){
+  const test=(left+right)*.5,origin=shoulder412(sightHeight,test);
+  const error=vAngle(Math.atan2(origin.x-at.x,origin.z-at.z)-test);
+  if(error>0)left=test;else right=test
+ }
+ const yaw=(left+right)*.5;
+ const p=shoulder412(sightHeight,yaw);
+ const d=Math.hypot(p.x-at.x,p.z-at.z);
+ let a=sightPitch(-PI/2),b=sightPitch(PI/2);
+ for(let j=0;j<16;j++){
+  const mid=(a+b)*.5;
+  if(shoulder412(sightHeight,yaw,mid).y-at.y>d*Math.tan(mid))a=mid;else b=mid
+ }
+ rig.targetRot=yaw;rig.targetPitch=(a+b)*.5;
+ c.focusDepth=clamp(d/cos(rig.targetPitch),3,70);
+ return true
+}
+function limitLens412(anchor,axis,span){
+ const k=insideLens412();
+ if(!roof412||Math.abs(player.x-59)>span+4||Math.abs(player.z+93)>span+4)return span;
+ // Ease down in advance instead of cutting on the first protruding stone.
+ const short=Math.min(5.15, Math.max(.05,(1.98-lowEye412())/Math.max(.001,axis.y)));
+ // At the right lip the wall clips the shoulder offset. When looking
+ // across the shelf, shorten the boom along the existing sight axis.
+ // Keep the pivot, player input and physical ray stops unchanged.
+ const rim=sm(59.75,60.40,player.x)*sm(-99,-100.9,player.z)*sm(-104,-102,player.z);
+ const across=sm(.84,.92,-sin(rig.rot))*sm(.05,.3,cos(rig.rot));
+ const requested=mix(span,Math.min(span,short,5.15-1.68*rim*across),k);
+ // Use the real overhang, including the individual voussoirs, as camera stops.
+ // This does not add a box to navigation, line-of-sight or projectile tests.
+ roofRay412.set(anchor,axis);roofRay412.near=.001;roofRay412.far=requested+.13;
+ const hit=roofRay412.intersectObjects(roof412,false)[0];
+ return hit?Math.max(.05,Math.min(requested,hit.distance-.14)):requested
+}
+function heroInFrame412(distance,scoped,snap){
+ if(scoped||distance<=1.15)return false;
+ if(combat.range)return true;
+ // A shortened boom can frame only the ears. Read the posed helmet centre,
+ // not the standing height, so crouching, slopes and zoom behave consistently.
+ const local=head.getWorldPosition(V()).applyMatrix4(camera.matrixWorldInverse);
+ const width=-local.z*Math.tan(camera.fov*PI/360)*camera.aspect;
+ const p=local.clone().applyMatrix4(camera.projectionMatrix);
+ const was=!!combat.cutNear412&&!snap;
+ const fringe=was?.87:.975;
+ // At a low wall a crouched helmet can still be a useful body reference
+ // when its centre sits exactly at the bottom of the frame. Do not
+ // reframe the camera or change what is under the reticle.
+ const crouched=!snap&&!task&&!panel&&!dressing&&!routePlan&&!indoors()&&!portrait&&
+  distance>=4&&distance<5.8&&params.crouch&&motion.low>.95&&motion.run<.1&&
+  !combat.aim&&!combat.zoom&&!combat.glass&&!combat.queued&&
+  combat.drawU<0&&combat.reloadU<0&&combat.boltU<0&&insideLens412()<=.01&&
+  Math.abs(camera.fov-fieldFov())<.001;
+ const bottom=crouched?(was?1:1.035):fringe;
+ const out=p.z<0||p.z>=1||p.y>fringe||p.y< -bottom||Math.abs(p.x)>1.08;
+ const near=distance<5.8||insideLens412()>.01;
+ const covers=near&&Math.hypot(local.x,local.y)<(was?.85:.74);
+ const steep=rig.pitch>(was?.73:.81);
+ const tooWide=width<(was?1.18:1.08);
+ combat.cutNear412=out||covers||steep||tooWide;
+ return !combat.cutNear412
+}
+
+// During a locked dressing, frame the upper bodies along the current bearing.
+// Cover limits the available space behind their shoulders. If they line up,
+// favour the injured rabbit instead of revealing a helmet across his face.
+function frameAid412(distance){
+ if(!task?.aid41||combat.glass||distance>=5.8)return;
+ const n=propsAid41.man,face=n.skull.getWorldPosition(V());
+ // Looking up can put the face below the frame even when the chase arm
+ // is partly extended. Blend by its actual screen position in that case.
+ const low=sm(.72,1,-face.clone().project(camera).y);
+ const framing=Math.max(sm(3.45,2.3,distance),low*sm(5.8,4.6,distance));
+ // At a wall the normal gun view can show only ears. Keep the two-shot
+ // to both ends of the locked action, then cut straight back to the gun.
+ const fade=sm(0,.30,task.t)*sm(0,.30,task.seconds-task.t);
+ const k=framing*Math.max(fade,low*sm(.45,.24,distance));
+ if(k<=0)return;
+
+ const chest=n.chest.localToWorld(V(0,.53,0));
+ const helper=head.getWorldPosition(V()),back=V(sin(camera.rotation.y),0,cos(camera.rotation.y));
+ const apart=Math.abs((player.x-relayMan41.x)*back.z-(player.z-relayMan41.z)*back.x);
+ const wide=sm(.6,1.48,camera.aspect),dual=sm(.32,.86,apart)*wide;
+ const pivot=face.clone().lerp(chest,.28).lerp(helper,.03+.45*dual);
+ pivot.y+=.27*(1-dual)+.05;
+ const slide=.44*back.x*(1-dual)*wide;
+ pivot.x+=back.z*slide;pivot.z-=back.x*slide;
+
+ // Probe the horizontal clearance first. Also check the actual blended
+ // segment and both subjects before lowering the eye beside the crate.
+ const limit=segmentObstruction(pivot,pivot.clone().addScaledVector(back,2.7));
+ const run=Math.max(.05,limit*2.7-.065);
+ const eye=pivot.clone().addScaledVector(back,run);
+ eye.y=player.y+mix(4.15,1.63+2.52*dual+.42*sm(1.22,2.70,apart),wide);
+ const pos=camera.position.clone().lerp(eye,k);
+ if(segmentObstruction(camera.position,pos)<1||segmentObstruction(face,pos)<1||
+    segmentObstruction(chest,pos)<1||segmentObstruction(helper,pos)<1)return;
+
+ camera.position.copy(pos);
+ camera.rotation.x=mix(camera.rotation.x,-Math.atan2(eye.y-pivot.y,run),k);
+ camera.fov=mix(camera.fov,76,k*sm(2.7,1.6,run));
+ camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ if(k>.08)hero.visible=dual>.75&&helper.distanceTo(pos)>1
 }
 
 let guideUp=false;
@@ -15337,6 +16988,7 @@ function game(t){
   if(ridge41.status!=='play')break;
   ridge41.elapsed+=slice;
   playerFrame(slice*.5);playerFrame(slice*.5);
+  tickWound41(slice);
   tickField31(slice);
   ridgeTravel41(slice)
  }
@@ -15372,6 +17024,7 @@ function game(t){
   const center=o.geometry.boundingSphere.center;
   o.visible=sq(center.x-focus.x)+sq(center.z-focus.z)<sq(quality===2?39:68);
  }
+ clearRadioView415();
  debugFrame353?.(dt);
  renderer.render(scene,camera);requestAnimationFrame(game)
 }
