@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 75,
+  "catalogVersion": 76,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-30",
@@ -1419,7 +1419,7 @@
         "icon": "🧸",
         "category": "online",
         "description": "波普潮玩手账风动作肉鸽：选好发条玩偶与实体武器，用冲刺一脚踹飞异常敌人保龄撞怪、两段拆飞 Boss 零件并收编队友发动三人合体大招！",
-        "note": "v3.1 · 支持键盘（WASD + Space 翻滚踹飞 + Q 大招）、移动端触控与标准 Gamepad 手柄；内置波间自动续玩存档与发条工坊永久天赋树。",
+        "note": "v3.2 · 新增玩具房弹力弹簧垫（保龄超级弹射）、可撞塌积木高塔与 Boss/精英拆件可拾取增益！支持键盘、移动端触控与 Gamepad 手柄，内置波间续玩与发条工坊永久天赋树。",
         "linkText": "↗ 立即开始拆家",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/dangerbaby",
         "palette": [
