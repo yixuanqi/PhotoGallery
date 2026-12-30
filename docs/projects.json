@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 76,
+  "catalogVersion": 77,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
   "updatedAt": "2026-12-30",
@@ -1397,7 +1397,7 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "published",
-      "summary": "波普潮玩手账风动作肉鸽！操控发条熊、发条鸭与补丁兔在午后玩具房大闹一场，一脚踹飞异常小怪保龄破盾、手拆三位 Boss 零件并收编合体！",
+      "summary": "波普潮玩手账风动作肉鸽！8 位发条玩偶 × 9 位玩具屋 Boss，在午后玩具房一脚踹飞异常小怪保龄破盾、撞塌积木塔、手拆 Boss 零件并收编合体！",
       "tags": [
         "动作肉鸽",
         "Canvas 2D",
@@ -1419,7 +1419,7 @@
         "icon": "🧸",
         "category": "online",
         "description": "波普潮玩手账风动作肉鸽：选好发条玩偶与实体武器，用冲刺一脚踹飞异常敌人保龄撞怪、两段拆飞 Boss 零件并收编队友发动三人合体大招！",
-        "note": "v3.2 · 新增玩具房弹力弹簧垫（保龄超级弹射）、可撞塌积木高塔与 Boss/精英拆件可拾取增益！支持键盘、移动端触控与 Gamepad 手柄，内置波间续玩与发条工坊永久天赋树。",
+        "note": "v3.3 · 扩充至 8 位可玩玩偶与 9 位玩具屋 Boss（主线随机首领池 + 无尽全轮换），内置弹力弹簧垫、可撞塌积木塔、Boss/精英拆件可拾取、波间续玩与发条工坊永久天赋树。",
         "linkText": "↗ 立即开始拆家",
         "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/dangerbaby",
         "palette": [
