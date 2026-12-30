@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 74,
+  "catalogVersion": 75,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-30",
   "projects": [
     {
       "id": "galaxy",
@@ -1389,6 +1389,55 @@
         "radius": 1.92
       },
       "lastUpdated": "2026-12-13"
+    },
+    {
+      "id": "dangerbaby",
+      "name": "发条玩偶大乱斗",
+      "nameEn": "DangerBaby · Toybox Roguelite",
+      "kind": "interactive-web",
+      "category": "game",
+      "status": "published",
+      "summary": "波普潮玩手账风动作肉鸽！操控发条熊、发条鸭与补丁兔在午后玩具房大闹一场，一脚踹飞异常小怪保龄破盾、手拆三位 Boss 零件并收编合体！",
+      "tags": [
+        "动作肉鸽",
+        "Canvas 2D",
+        "波普潮玩",
+        "Boss 拆件"
+      ],
+      "techStack": [
+        "HTML5 Canvas 2D",
+        "JavaScript",
+        "Web Audio API",
+        "Vite"
+      ],
+      "primaryUrl": "https://yixuanqi.github.io/PhotoGallery/dangerbaby/",
+      "primaryAction": "开始拆家",
+      "repositoryUrl": "https://github.com/yixuanqi/PhotoGallery",
+      "sourcePath": "docs/dangerbaby/index.html",
+      "sortOrder": 27,
+      "galaxy": {
+        "icon": "🧸",
+        "category": "online",
+        "description": "波普潮玩手账风动作肉鸽：选好发条玩偶与实体武器，用冲刺一脚踹飞异常敌人保龄撞怪、两段拆飞 Boss 零件并收编队友发动三人合体大招！",
+        "note": "v3.1 · 支持键盘（WASD + Space 翻滚踹飞 + Q 大招）、移动端触控与标准 Gamepad 手柄；内置波间自动续玩存档与发条工坊永久天赋树。",
+        "linkText": "↗ 立即开始拆家",
+        "sourceUrl": "https://github.com/yixuanqi/PhotoGallery/tree/main/docs/dangerbaby",
+        "palette": [
+          "#E84B4B",
+          "#F5C242",
+          "#2E4374"
+        ],
+        "atmo": "#F5C242",
+        "ring": "#FAF3E3",
+        "style": "banded",
+        "position": [
+          -42,
+          2.4,
+          14
+        ],
+        "radius": 1.95
+      },
+      "lastUpdated": "2026-12-30"
     }
   ]
 }

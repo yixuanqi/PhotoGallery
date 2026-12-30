@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DangerBaby</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231e1526'/%3E%3Ccircle cx='16' cy='18' r='10' fill='%23d99257'/%3E%3Cpath d='M6 15 A10 10 0 0 1 26 15 Z' fill='%23f5c242'/%3E%3C/svg%3E" />
+  <script type="module" crossorigin src="./assets/index-BNza8EDQ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Ctk4zNQu.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 商业级开场斜切拉幕（0.7s 自动拉开，直入实时阳光玩具房舞台） -->
+  <div id="boot-curtain" class="boot-curtain">
+    <div class="boot-half top"></div>
+    <div class="boot-half bottom"></div>
+    <div class="boot-emblem">
+      <div id="boot-key-art" class="boot-key-art"></div>
+      <div class="boot-word">DANGERBABY</div>
+    </div>
+  </div>
+
+  <!-- 商业级出击过场漫画印章（发条上满… -> 拆家开始!!） -->
+  <div id="intro-stamp" class="intro-stamp" data-phase="windup">
+    <div class="intro-ribbon">
+      <div id="intro-stamp-sub" class="intro-sub">WAVE 1</div>
+      <div id="intro-stamp-main" class="intro-main">发条上满…</div>
+    </div>
+  </div>
+
+  <!-- 波普潮玩手账封面主界面（左侧杂志斜切菜单 + 右侧留空直接展示实时地毯主角！） -->
+  <div id="title-screen" class="title-screen">
+    <!-- 主封面：1-Click 直接出击 + 当前装备贴纸条 + 可选整备抽屉 -->
+    <div id="title-main" class="title-main">
+      <div class="logo-card">
+        <div id="title-key-badge" class="title-key-badge"></div>
+        <div class="logo-tag">TOYBOX ROGUELITE</div>
+        <h1 class="game-logo">DANGER<br/>BABY</h1>
+        <div class="logo-sub">发条玩偶大乱斗</div>
+      </div>
+
+      <!-- 当前出战配置贴纸条（一眼看清所选玩偶与武器，点击即开换装抽屉） -->
+      <button id="loadout-strip" class="loadout-strip" type="button" title="点击更换玩偶、武器或难度"></button>
+
+      <nav class="main-menu-list">
+        <button id="btn-menu-continue" class="pop-menu-btn continue hidden" type="button">
+          <span class="pm-main">▶ 继续上次拆家</span>
+          <span id="continue-sub" class="pm-sub">W2 · D0</span>
+        </button>
+        <button id="btn-menu-play" class="pop-menu-btn primary" type="button">
+          <span class="pm-main">▶ 直接出击</span>
+          <span class="pm-sub">PLAY</span>
+        </button>
+        <div class="menu-sub-row">
+          <button id="btn-menu-prep" class="pop-menu-btn secondary" type="button">换装整备</button>
+          <button id="btn-menu-codex" class="pop-menu-btn secondary" type="button">玩具图鉴</button>
+        </div>
+        <button id="btn-menu-workshop" class="pop-menu-btn secondary workshop-btn" type="button">
+          <span>发条工坊 · 永久天赋</span><em id="menu-gears-badge" class="menu-pill">⚙ 0</em>
+        </button>
+        <div class="menu-foot-row">
+          <button id="btn-menu-settings" class="pop-chip-btn" type="button">⚙ 设置</button>
+          <button id="btn-menu-about" class="pop-chip-btn" type="button">关于 · 隐私</button>
+          <div id="title-record-badge" class="record-tag">成就 0/8 · 最高 W0</div>
+        </div>
+        <div id="title-version-bar" class="version-bar">v3.1.0 · 适龄提示 8+ · 本地存档</div>
+      </nav>
+    </div>
+
+    <!-- 左侧停靠式「潮玩整备抽屉」：打开时右侧玩具房里的实时主角保持 100% 可见，点选立刻换装弹跳！ -->
+    <aside id="title-drawer" class="title-drawer hidden">
+      <div class="drawer-head">
+        <div class="drawer-ribbon">
+          <span class="dr-tag">TOY BOX</span>
+          <strong id="title-char-name">暴走发条熊</strong>
+        </div>
+        <button id="btn-drawer-close" class="btn-pop ghost small" type="button">← 返回</button>
+      </div>
+
+      <div id="title-char-perk" class="drawer-perk-note"></div>
+
+      <div class="prep-group">
+        <div class="prep-label">玩偶</div>
+        <div id="char-picker-row" class="tile-grid cols-3"></div>
+      </div>
+
+      <div class="prep-group">
+        <div class="prep-label">难度 <span id="danger-desc" class="prep-inline-stat"></span></div>
+        <div id="danger-picker-row" class="tile-grid cols-4"></div>
+      </div>
+
+      <div class="prep-group">
+        <div class="prep-label">首发武器</div>
+        <div id="starter-list" class="tile-grid cols-5"></div>
+        <div id="starter-brief" class="prep-brief-bar"></div>
+      </div>
+
+      <div class="drawer-foot">
+        <button id="btn-start" class="btn-pop primary full big" type="button">▶ 就这样出击！</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 奶油贴纸风清晰战斗 HUD -->
+  <div id="hud-layer" class="hud-layer hidden">
+    <div class="hud-top-left">
+      <div class="hud-row">
+        <div id="hud-hp" class="hud-chip hp-chip"></div>
+        <div id="hud-mats" class="hud-chip mats-chip"></div>
+      </div>
+      <div class="hud-row bars-row">
+        <span id="hud-lv" class="lv-tag">Lv.1</span>
+        <div class="xp-track"><div id="hud-xp-fill" class="xp-fill"></div></div>
+        <div class="fever-box">
+          <div class="fever-track"><div id="hud-fever-fill" class="fever-fill"></div></div>
+          <button id="btn-ult" class="ult-btn" type="button">Q</button>
+        </div>
+      </div>
+      <div id="hud-weapons" class="weapon-bar"></div>
+    </div>
+
+    <div class="hud-top-center">
+      <div class="wave-badge">
+        <span id="hud-danger" class="hud-danger-tag">D0</span>
+        <span id="hud-wave" class="hud-wave-num">W1</span>
+        <strong id="hud-time" class="hud-timer">28</strong>
+      </div>
+      <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
+        <div id="boss-bar-name" class="boss-name">Boss</div>
+        <div class="boss-track"><div id="boss-bar-fill" class="boss-fill"></div><i class="boss-notch n33"></i><i class="boss-notch n66"></i></div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <button id="btn-aim" class="ico-btn" type="button" title="自动/手动瞄准 (Tab)"></button>
+      <button id="btn-bgm" class="ico-btn" type="button" title="背景音乐"></button>
+      <button id="btn-mute" class="ico-btn" type="button" title="静音"></button>
+      <button id="btn-pause" class="ico-btn" type="button" title="暂停 (Esc)"></button>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <div id="tutorial-banner" class="tutorial-banner hidden">
+      <span class="tut-badge">教学</span>
+      <span id="tutorial-text"></span>
+    </div>
+    <div id="hud-perf" class="hud-perf hidden">60 FPS</div>
+
+    <!-- 移动端横屏自适应触控层 -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div id="touch-joy-zone" class="touch-joy-zone">
+        <div id="touch-joy-base" class="touch-joy-base">
+          <div id="touch-joy-knob" class="touch-joy-knob"></div>
+        </div>
+        <span class="joy-hint">拖动走位</span>
+      </div>
+      <div class="touch-actions">
+        <button id="touch-btn-ult" class="touch-act-btn ult" type="button">
+          <span id="touch-ult-ico" class="ta-ico"></span>
+          <span id="touch-ult-label" class="ta-txt">0%</span>
+        </button>
+        <button id="touch-btn-dash" class="touch-act-btn dash" type="button">
+          <span id="touch-dash-ico" class="ta-ico"></span>
+          <span id="touch-dash-label" class="ta-txt">翻滚</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="hud-bottom" class="hud-bottom">
+      <span><kbd>WASD</kbd>移动</span>
+      <span><kbd>Space</kbd>翻滚/踹飞</span>
+      <span><kbd>Q</kbd>合体大招</span>
+      <span><kbd>Tab</kbd>切瞄准</span>
+    </div>
+  </div>
+
+  <!-- 移动端竖屏轻提示 -->
+  <div id="rotate-hint" class="rotate-hint hidden">
+    <div class="rotate-card">
+      <div class="rot-ico">📱↻</div>
+      <strong>横屏视野更佳</strong>
+      <button id="btn-dismiss-rotate" class="btn-mini sell" type="button">竖屏继续</button>
+    </div>
+  </div>
+
+  <!-- 动漫全屏斜切 Cut-in 特写横幅 -->
+  <div id="cutin-banner" class="cutin-banner" data-theme="hero">
+    <div class="cutin-stripe">
+      <div id="cutin-portraits" class="cutin-portraits" data-count="1"></div>
+      <div class="cutin-text">
+        <div id="cutin-name" class="cutin-name">DangerBaby</div>
+        <div id="cutin-quote" class="cutin-quote">「超级声波大暴走！」</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 波后升级加点（波普斜切奶油票签 + 破框大贴纸图标） -->
+  <div id="perk-modal" class="modal-mask">
+    <div class="zine-box upgrade-box">
+      <div class="zine-ribbon-head">
+        <h2 id="perk-title">选择加点</h2>
+      </div>
+      <div id="perk-cards" class="upgrade-cards"></div>
+    </div>
+  </div>
+
+  <!-- 波间玩具屋补给手账（暖奶油卡纸 + 斜切撞色条 + 破框商品贴纸） -->
+  <div id="shop-modal" class="modal-mask">
+    <div class="zine-box shop-box">
+      <div class="shop-header">
+        <div class="shop-head-left">
+          <div class="shop-title-row">
+            <h2 id="shop-wave-title" class="shop-ribbon-title">玩具屋补给</h2>
+            <div id="shop-stats-line" class="shop-stats-pills"></div>
+          </div>
+          <div id="shop-owned-mods" class="shop-owned-mods"></div>
+        </div>
+        <div class="shop-head-right">
+          <span id="shop-materials" class="shop-mats">0</span>
+          <button id="btn-shop-reroll" class="btn-pop ghost reroll-btn" type="button">刷新</button>
+        </div>
+      </div>
+
+      <div id="shop-cards" class="shop-cards"></div>
+      <div id="shop-synergy-bar" class="shop-synergy-bar"></div>
+
+      <div class="shop-equip-section">
+        <div class="equip-head">
+          <span>装备托盘（点击同类同阶合成升阶）</span>
+          <div id="slot-action-bar" class="slot-action-bar hidden"></div>
+        </div>
+        <div id="shop-weapon-slots" class="shop-weapon-slots"></div>
+      </div>
+
+      <div class="shop-footer">
+        <button id="btn-shop-next-wave" class="btn-pop primary full big" type="button">▶ 出发</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 玩具图鉴 & 成就墙手账 -->
+  <div id="codex-modal" class="modal-mask">
+    <div class="zine-box codex-box">
+      <div class="codex-head">
+        <div>
+          <h2 class="shop-ribbon-title">玩具图鉴</h2>
+          <div id="codex-summary" class="codex-sub"></div>
+        </div>
+        <button id="btn-codex-close" class="btn-pop ghost small" type="button">关闭</button>
+      </div>
+
+      <div id="codex-tabs" class="codex-tabs">
+        <button class="codex-tab active" data-tab="ach" type="button">角色与成就</button>
+        <button class="codex-tab" data-tab="items" type="button">武器与改装</button>
+        <button class="codex-tab" data-tab="records" type="button">战绩</button>
+      </div>
+
+      <div id="codex-body" class="codex-body"></div>
+
+      <div class="codex-foot">
+        <button id="btn-codex-unlock-all" class="btn-mini merge hidden" type="button">体验全解锁</button>
+        <button id="btn-codex-reset" class="btn-mini sell" type="button">清空存档</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 波普卡纸暂停页 -->
+  <div id="pause-modal" class="modal-mask">
+    <div class="zine-box modal-card pause-card">
+      <div class="zine-ribbon-head"><h2>PAUSED · 已暂停</h2></div>
+      <div class="pause-tools">
+        <button id="btn-pause-settings" class="btn-mini sell" type="button">⚙ 设置</button>
+        <button id="btn-toggle-touch" class="btn-mini sell" type="button">触控：关</button>
+        <button id="btn-toggle-perf" class="btn-mini sell hidden" type="button">FPS：关</button>
+        <button id="btn-stress-wave" class="btn-mini merge hidden" type="button">65怪压测</button>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-resume" class="btn-pop primary" type="button">继续</button>
+        <button id="btn-pause-restart" class="btn-pop ghost" type="button">重开</button>
+        <button id="btn-pause-title" class="btn-pop ghost" type="button">主菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 商业级独立设置面板 -->
+  <div id="settings-modal" class="modal-mask">
+    <div class="zine-box modal-card settings-card">
+      <div class="zine-ribbon-head"><h2>SETTINGS · 游戏设置</h2></div>
+      <div class="settings-list">
+        <label class="set-row">
+          <span>背景音乐音量</span>
+          <div class="set-ctrl">
+            <input id="set-bgm-vol" type="range" min="0" max="100" value="80" />
+            <strong id="set-bgm-val">80%</strong>
+          </div>
+        </label>
+        <label class="set-row">
+          <span>音效音量</span>
+          <div class="set-ctrl">
+            <input id="set-sfx-vol" type="range" min="0" max="100" value="90" />
+            <strong id="set-sfx-val">90%</strong>
+          </div>
+        </label>
+        <div class="set-toggles">
+          <button id="set-bgm-on" class="btn-mini sell" type="button">背景音乐：开</button>
+          <button id="set-mute-all" class="btn-mini sell" type="button">总静音：关</button>
+          <button id="set-auto-aim" class="btn-mini sell" type="button">自动瞄准：开</button>
+          <button id="set-shake" class="btn-mini sell" type="button">屏幕震动：开</button>
+          <button id="set-flash" class="btn-mini sell" type="button">漫画闪屏：开</button>
+          <button id="set-low-fx" class="btn-mini sell" type="button">省电粒子：关</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-settings-close" class="btn-pop primary" type="button">保存并返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通用二次确认弹窗（防误触清空存档） -->
+  <div id="confirm-modal" class="modal-mask">
+    <div class="zine-box modal-card confirm-card">
+      <div class="zine-ribbon-head"><h2 id="confirm-title">确认操作</h2></div>
+      <p id="confirm-desc"></p>
+      <div class="modal-actions">
+        <button id="btn-confirm-cancel" class="btn-pop ghost" type="button">取消</button>
+        <button id="btn-confirm-ok" class="btn-pop primary" type="button">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关于 / 隐私与合规声明 -->
+  <div id="about-modal" class="modal-mask">
+    <div class="zine-box modal-card about-card">
+      <div class="zine-ribbon-head"><h2>关于 · 合规与隐私</h2></div>
+      <div class="about-body">
+        <p><strong>DangerBaby</strong> · 版本 <span id="about-version">v3.1.0</span></p>
+        <p><strong>操作支持：</strong>键盘（WASD / 方向键、Space 翻滚踹飞、Q 大招、Tab 瞄准、Esc 暂停）、移动端虚拟摇杆、标准 Gamepad 手柄。</p>
+        <p><strong>隐私声明：</strong>本游戏所有进度、成就与偏好设置仅保存在您的设备本地浏览器存储中，不收集、不上传任何个人身份信息。</p>
+        <p class="health-notice">健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-about-close" class="btn-pop primary" type="button">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发条工坊（局外永久天赋树） -->
+  <div id="workshop-modal" class="modal-mask">
+    <div class="zine-box workshop-box">
+      <div class="codex-head">
+        <div>
+          <h2 class="shop-ribbon-title">发条工坊 · 永久天赋</h2>
+          <div class="codex-sub">每局拆家均可赚取齿轮币，永久强化全体玩偶</div>
+        </div>
+        <div class="ws-head-right">
+          <span id="workshop-gears" class="shop-mats ws-gears">⚙ 0</span>
+          <button id="btn-workshop-close" class="btn-pop ghost small" type="button">关闭</button>
+        </div>
+      </div>
+      <div id="workshop-grid" class="workshop-grid"></div>
+      <div class="codex-foot">
+        <button id="btn-workshop-respec" class="btn-mini sell" type="button">免费洗点（全额返还）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局异常兜底界面 -->
+  <div id="fatal-overlay" class="modal-mask">
+    <div class="zine-box modal-card">
+      <div class="zine-ribbon-head"><h2>玩具屋遇到了一点小故障</h2></div>
+      <p id="fatal-msg">程序发生未预期异常，您可以重新加载游戏继续游玩。</p>
+      <div class="modal-actions">
+        <button id="btn-fatal-reload" class="btn-pop primary" type="button">重新加载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 结算战报卡 -->
+  <div id="end-modal" class="modal-mask">
+    <div class="zine-box modal-card end-card">
+      <div id="end-badge" class="pill-badge win">通关</div>
+      <div id="end-portrait" class="end-portrait"></div>
+      <h2 id="end-title">「天降乐高」</h2>
+      <p id="end-sub"></p>
+      <div id="end-stats" class="end-stats"></div>
+      <div id="end-gears-bar" class="end-gears-bar"></div>
+      <button id="btn-end-endless" class="btn-pop endless-btn full hidden" type="button">进入无尽模式 (W8+) →</button>
+      <div class="modal-actions">
+        <button id="btn-end-replay" class="btn-pop primary" type="button">再来一局</button>
+        <button id="btn-end-title" class="btn-pop ghost" type="button">换玩偶</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
