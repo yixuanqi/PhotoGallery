@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 79,
+  "catalogVersion": 80,
   "repository": "yixuanqi/PhotoGallery",
   "baseUrl": "https://yixuanqi.github.io/PhotoGallery/",
-  "updatedAt": "2027-01-01",
+  "updatedAt": "2027-01-02",
   "projects": [
     {
       "id": "galaxy",
@@ -1446,7 +1446,7 @@
       "kind": "interactive-web",
       "category": "game",
       "status": "published",
-      "summary": "在 Aster-7 造一辆双轮车，试出自己的转弯规则。穿越通信盲区救援失联车，沿光谱线索寻找隐藏的陨晶。",
+      "summary": "造一辆双轮车，拖动交点预测轨迹，组合自己的转向与停车规则。救援失联车后，在晨光平原测深、取样、寻找陨晶。",
       "tags": [
         "机器人",
         "工程沙盒",
@@ -1467,8 +1467,8 @@
       "galaxy": {
         "icon": "🤖",
         "category": "online",
-        "description": "在 Aster-7 造一辆双轮车，试出自己的转弯规则。穿越通信盲区救援失联车，沿光谱线索寻找隐藏的陨晶。",
-        "note": "R9 · 晨光平原 12 项任务和 4 处野外考察点。可拖动直线预测轨迹，借用不同轮距的底盘挑战反向弯。",
+        "description": "造一辆双轮车，拖动交点预测轨迹，组合自己的转向与停车规则。救援失联车后，在晨光平原测深、取样、寻找陨晶。",
+        "note": "R10 · 12 项主线任务，4 种野外作业。换一副轮轴，看看你的程序还能不能带车穿过弯道。",
         "linkText": "↗ 开始远征",
         "palette": [
           "#FF852F",
@@ -1485,7 +1485,7 @@
         ],
         "radius": 1.95
       },
-      "lastUpdated": "2027-01-01"
+      "lastUpdated": "2027-01-02"
     }
   ]
 }
